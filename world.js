@@ -87734,7 +87734,7 @@ G.C = C;
      неудача — молча; новая попытка — когда ведьмак вырастет в уровне (g.vedId.t[вещь] = уровень попытки).
    • Зельеварение («Приготовление зелий»): ведьмаку характеристика не нужна ни на одну ступень, предел — эксперт; варит так,
      будто Мудрость у него не ниже C.VED.brewWis (дар, а не учёность).
-   • Бесплодие: от ведьмака (и у ведьмачки) дитя — редкость (C.VED.fert от обычного): в ночь дома (C.kidsNight), с знакомыми
+   • Бесплодие: от ведьмака (и у ведьмачки) дитя — редкость (двойная помеха: из трёх бросков на зачатие — худший): в ночь дома (C.kidsNight), с знакомыми
      (C.kvMaybeKid) и зимой между главами (C.interlude). При первой ночи в браке — тёплая строка, без смакования.
    • Вдовы с детьми: подпись «вдова, при ней двое малых» — у знакомых (сцена, «Навестить»), у жителей улицы (town_folk); брак — её дети
      в доме героя (kv_heart: приёмные, k.step) и могут стать наследниками (C.kidHeirKid), запись в родовую книгу. Попадаются всем,
@@ -87893,9 +87893,12 @@ if (C.brewChance) { const bc0 = C.brewChance; C.brewChance = function (h) { cons
 
 /* ================= почти бесплоден ================= */
 const barrenNow = () => R.rand() >= VED.fert;
+/* Ник 29.11: «бросок с двойной помехой» — из трёх бросков на зачатие берётся худший */
+const worst3 = () => Math.max(R.rand(), R.rand(), R.rand());
 if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h, o, force) {
-  if (h && h.cls === 'vedmak' && !force && barrenNow()) return null;
-  return mk0.apply(this, arguments); }; }
+  if (!(h && h.cls === 'vedmak') || force) return mk0.apply(this, arguments);
+  const r0 = R.rand; let first = 1; R.rand = function () { if (first) { first = 0; return worst3(); } return r0.apply(this, arguments); }; // первый бросок — зачатие
+  try { return mk0.apply(this, arguments); } finally { R.rand = r0; } }; }
 const BARREN_SAY = {
   m: (h, sp) => `${h.name} не таит от ${decl(first(sp), 'f').g}: у ведьмаков дети почти не родятся — зелья и чёрная работа выжигают это из тела. ${first(sp)} долго молчит, потом берёт его ладонь в свои: «Значит, будем беречь то, что есть».`,
   f: (h, sp) => `${h.name} не таит от мужа: ведьмачки почти никогда не носят — зелья и война с нежитью берут своё. ${first(sp)} только кивает: «Я не за детьми к тебе шёл».`};
@@ -87904,7 +87907,7 @@ if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) {
   try { const r = (g.folkRel || {})[key]; h = r && heroById(g, r.who); F = r && g.w2kids && g.w2kids.fam ? g.w2kids.fam[key + '|' + r.who] : null; } catch (e) {}
   if (!(h && h.cls === 'vedmak')) return kn0.apply(this, arguments);
   const had = F && F.preg;
-  let out; if (barrenNow()) { const kr = C.kidsRand; C.kidsRand = () => 0.999999; try { out = kn0.apply(this, arguments); } finally { C.kidsRand = kr; } } else out = kn0.apply(this, arguments);
+  let out; { const kr = C.kidsRand; let n = F && F.barren != null ? 1 : 2; /* бросок бездетности (если ещё не было) и бросок зачатия — худший из трёх; пол дитяти — как обычно */ const nb = n === 2; C.kidsRand = () => { if (n <= 0) return kr(); const k = n--; return nb && k === 2 ? Math.min(kr(), kr(), kr()) : Math.max(kr(), kr(), kr()); }; // бездетность — легче, зачатие — с двойной помехой try { out = kn0.apply(this, arguments); } finally { C.kidsRand = kr; } } // двойная помеха
   try { const r = (g.folkRel || {})[key], F2 = g.w2kids && g.w2kids.fam && r ? g.w2kids.fam[key + '|' + r.who] : null;
     if (F2 && !F2.vedSaid && !had) { F2.vedSaid = 1; const sp = (F2.sp && F2.sp.n) || (h.spouse && h.spouse.n) || ''; if (sp) C.note(g, BARREN_SAY[h.sex === 'f' ? 'f' : 'm'](h, sp)); } } catch (e) {}
   return out; }; }
