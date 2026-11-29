@@ -87768,15 +87768,20 @@ const placeName = (g, at) => (nodes(g)[at] || {}).name || 'село';
 
 /* ================= бой: добыча ведьмака ================= */
 const grpOf = t => String((t && ((t.ref && t.ref.group) || t.group)) || '');
-C.VED_PREY = ['нежить', 'чудовища', 'змеи'];
+C.VED_PREY = ['нежить', 'чудовища']; // змеи и полозы — звери (Ник 29.11): не добыча ведьмака
 C.vedPrey = t => !!(t && t.kind === 'monster' && !t.pet && C.VED_PREY.includes(grpOf(t)));
 C.vedLiving = t => C.vedPrey(t) && grpOf(t) !== 'нежить';
 const vedU = u => !!(u && u.kind !== 'monster' && u.cls === 'vedmak' && u.ref && u.summonLeft == null);
 C.vedHit = lvl => Math.min(VED.hitMax, 1 + Math.floor((lvl || 1) / VED.hitStep));
 const foeOf = (u, t) => vedU(u) && t && t.side !== u.side && C.vedPrey(t);
+/* нечисть (Ник 29.11): и меткость, и урон — растут по очереди, через одно, со ступенями знания (бестиарий):
+   1-я ступень — меткость, 2-я — урон, 3-я — меткость, … */
+const nechK = (S, u, t) => (vedU(u) && t && t.side !== u.side && t.kind === 'monster' && !C.vedPrey(t) && (t.nechist || grpOf(t) === 'нечисть') && C.bkStage ? (C.bkStage(S, t) || 0) : 0);
+C.vedNechK = nechK;
 /* меткость по добыче */
 if (B.hitMods) { const hm0 = B.hitMods; B.hitMods = function (S, u, t, ranged) { const r = hm0.apply(this, arguments);
   try { if (foeOf(u, t)) { r[0] += C.vedHit(u.level); r[1].push('ведьмачья выучка'); } } catch (e) {}
+  try { const k = nechK(S, u, t); if (k) { r[0] += Math.ceil(k / 2); r[1].push('знает эту нечисть'); } } catch (e) {}
   return r; }; }
 /* опытный ведьмак (с C.VED.twoAt-го уровня) по добыче бьёт дважды за ход, как воин — но только по ней */
 { const at0 = B.attack; B.attack = function (S, u, t, ranged) {
@@ -87790,6 +87795,7 @@ const oilDice = u => ((u.level || 1) >= 9 ? '2d6' : '1d6');
     if (!ranged && u.vedOil > 0) { const x = R.dice(oilDice(u)); d += x; u.vedOil--;
       if (!u.vedOilSaid) { u.vedOilSaid = 1; B.log(S, `Масло на клинке ${decl(u.name, u.sex).g} шипит на ране — ${t.name} дёргается, будто обожгло.`, 'crit', `масло: +${x} урона`); }
       if (u.vedOil <= 0) { u.vedOil = 0; B.log(S, `Масло на клинке ${decl(u.name, u.sex).g} стёрлось.`, ''); } } } } catch (e) {}
+  try { const k = nechK(S, u, t); if (k) d += Math.floor(k / 2); } catch (e) {}
   return d; }; }
 /* запас масла на бой */
 const T = (h, id) => (C.profTier ? C.profTier(h, id) || 0 : 0);
@@ -87852,7 +87858,7 @@ C.vedIdentScan = function (g) {
   const w = ws.slice().sort((a, z) => (z.stats.wis || 10) - (a.stats.wis || 10) || (z.level || 1) - (a.level || 1))[0], L = w.level || 1;
   let n = 0;
   ids.forEach(id => {
-    if (S.t[id] != null && S.t[id] >= L) return; // уже пробовал на этом уровне — ждать, пока вырастет
+    if (S.t[id] != null) return; // Ник 29.11: проверка один раз — при получении вещи
     const P = C.vedItemPower(id); if (!P) return;
     const r = R.check(w, 'wis', null, P.dc - Math.floor(L / VED.idLvlDiv));
     if (!r || !r.ok) { S.t[id] = L; return; }
