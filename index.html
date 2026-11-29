@@ -50457,7 +50457,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291359"></script><script>
+</script><script src="world.js?v=202611291415"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54125,6 +54125,9 @@ function playFollow(c, r, u) { if (u && !camMine(u)) return; if (c != null && ge
 /* одна запись: сколько ждать до следующей — по смыслу */
 async function playEv(S, e) {
   const now = () => performance.now(), k = e.kind;
+  // битва войск (war_host.js): десяток шагает и бьёт разом — шаги не ждут друг друга, удары — коротко, «sqwait» — дождаться шагов
+  if (e.par && k !== 'move') { if (k === 'sqwait') { PLAY.gate = e.n; await pwait(e.ms || 0); return; } if (k === 'shot') { const u = pU(S, e.uid); if (u) { PLAY.aim = {a: e.uid, b: e.tid, from: e.from, to: e.to, t0: now(), dur: 160 * pk(), side: u.side}; playKick(); await pwait(60); } }
+    if (k === 'hit' || k === 'miss' || k === 'helm' || k === 'block') { const t = pU(S, e.tid); if (t) playHit(S, e, t, pU(S, e.by)); } PLAY.gate = e.n; if (k === 'hit') await pwait(35); return; }
   if (k === 'move') {
     const u = pU(S, e.id); if (!u || !e.path || e.path.length < 2) { delete PLAY.pos[e.id]; return; }
     const end = e.path[e.path.length - 1];
@@ -54135,7 +54138,7 @@ async function playEv(S, e) {
     PLAY.anim[e.id] = {k: 'walk', pts, cells: e.path, t0: now(), step: STEP_MS * pk()}; PLAY.pos[e.id] = pts[0]; playKick();
     const fin = () => { if (PLAY.anim[e.id] && PLAY.anim[e.id].k === 'walk' && PLAY.anim[e.id].pts === pts) delete PLAY.anim[e.id]; PLAY.pos[e.id] = pts[pts.length - 1]; PLAY.posK[e.id] = end.c + ',' + end.r; playKick(); };
     // прогулка: прохожие идут все разом, не по очереди — без задержек (Ник 25.11: «лагает при перемещениях»)
-    if (S.walk && !S.walk.fight && u.side !== 'party') { setTimeout(fin, STEP_MS * pk() * (pts.length - 1)); return; }
+    if ((S.walk && !S.walk.fight && u.side !== 'party') || e.par) { setTimeout(fin, STEP_MS * pk() * (pts.length - 1)); return; }
     await pwait(STEP_MS * (pts.length - 1));
     fin(); return;
   }
@@ -55483,9 +55486,9 @@ document.addEventListener('click', e => { const c = battle && e.target.closest('
 const BMORE = {open: false}; // «Ещё приёмы» в бою: раскрыто ли (помнится до перезагрузки)
 const BMORE2 = {open: false}; // «Ещё на поле» — группы приёмов модулей (B.bfPanel)
 /* порядок групп B.bfPanel в панели боя — одним местом (меньше — выше); неизвестные группы — внизу */
-const BF_GRP_W = {'Камора': 0.5, 'Округа': 0.5, 'Здесь': 0.6, 'Прогулка': 1, 'Походка': 1.5, 'Люди': 2, 'Ловчий': 2.5, 'Тёмное дело': 3, 'Скрытно': 5, 'Бегущие': 10, 'Побег': 12, 'Приёмы': 20, 'Рядом': 25, 'Удаль': 28, 'Дверь': 30, 'Ограда': 32, 'Дерево': 34, 'Конь': 36, 'Бой': 40, 'Звёзды': 50};
+const BF_GRP_W = {'Войско': 0.4, 'Камора': 0.5, 'Округа': 0.5, 'Здесь': 0.6, 'Прогулка': 1, 'Походка': 1.5, 'Люди': 2, 'Ловчий': 2.5, 'Тёмное дело': 3, 'Скрытно': 5, 'Бегущие': 10, 'Побег': 12, 'Приёмы': 20, 'Рядом': 25, 'Удаль': 28, 'Дверь': 30, 'Ограда': 32, 'Дерево': 34, 'Конь': 36, 'Бой': 40, 'Звёзды': 50};
 const BF_GRP_WAR = new Set(['Приёмы', 'Бегущие', 'Побег', 'Бой', 'Удаль', 'Ловчий']); // на прогулке без боя этих групп нет
-const BF_GRP_TOP = new Set(['Камора', 'Округа', 'Здесь', 'Прогулка', 'Походка', 'Дверь', 'Люди', 'Ловчий', 'Тёмное дело', 'Скрытно', 'Бегущие', 'Побег']);
+const BF_GRP_TOP = new Set(['Войско', 'Камора', 'Округа', 'Здесь', 'Прогулка', 'Походка', 'Дверь', 'Люди', 'Ловчий', 'Тёмное дело', 'Скрытно', 'Бегущие', 'Побег']);
 /* лента очерёдности (waveA): лица в порядке хода от текущего; текущий выделен, следующий подписан, невидимый враг — пустой силуэт */
 let TL_KEY = '';
 function drawTurnLine() {
@@ -55652,7 +55655,7 @@ function drawPanel() {
       const top = gl.filter(k => BF_GRP_TOP.has(k)), rest = gl.filter(k => !BF_GRP_TOP.has(k)), nRest = rest.reduce((n, k) => n + grp[k].length, 0);
       const restOn = rest.some(k => grp[k].some(x => x.on || (x.mode && mode === x.mode))), fold = nRest > 3;
       const html = top.map(ghtml).join('') + (!rest.length ? '' : fold ? `<details class="bmore" id="b-more2" ${BMORE2.open || restOn ? 'open' : ''}><summary>Ещё на поле <i>${rest.reduce((n, k) => n + grp[k].filter(x => !x.dis).length, 0)}</i></summary><div class="bmore-g">${rest.map(ghtml).join('')}</div></details>` : rest.map(ghtml).join(''));
-      const box = document.createElement('div'); box.className = 'bfacts'; box.innerHTML = html; const foot = acts.querySelector('.bfoot'); if (foot) acts.insertBefore(box, foot); else acts.appendChild(box);
+      const box = document.createElement('div'); box.className = 'bfacts'; box.innerHTML = html; const foot = grp['Войско'] ? acts.querySelector('.grp') || acts.querySelector('.bfoot') : acts.querySelector('.bfoot'); if (foot) acts.insertBefore(box, foot); else acts.appendChild(box); // битва войск: приказы — сверху
       { const dm = box.querySelector('#b-more2'); if (dm) dm.ontoggle = () => { BMORE2.open = dm.open; }; }
       box.querySelectorAll('[data-bfi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.bfi]; if (x.mode) { mode = mode === x.mode ? null : x.mode; redraw(); return; } go('bf', {k: x.k, t: x.t, p: x.p, pa: x.a, v: x.v, s: x.s}, !x.reset); }); } }
     if (mode === 'bf_stone') { const h0 = acts.querySelector('.hint'); const t0 = 'Куда бросить камешек: клетка на виду, не дальше восьми шагов.'; if (h0) h0.textContent = t0; else acts.insertAdjacentHTML('afterbegin', `<div class="hint">${t0}</div>`); }

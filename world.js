@@ -87105,6 +87105,682 @@ if (drop0) C.dropOf = function (u, g) { const out = drop0.apply(this, arguments)
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* war_host.js */
+/* Колдовство — битва войск на большом поле (Ник 29.11: «Военные походы. Управление десятками солдат на поле»). Без DOM.
+   • Поле — большое (bf_terrain, BF.fromPlace) без тумана и без дорастания: два войска стоят строем друг против друга.
+   • Войско — отряды-«десятки» (S.war.sq): у каждого бойца u.wq — номер его десятка. Десяток ходит разом, в ход первого
+     своего бойца по очерёдности: все шагают (на показе — одновременно), потом все бьют. Остальные бойцы десятка в этот круг
+     хода не получают (B.startTurn пропускает). ИИ десятка дешёвый: общая цель и место в строю, без обхода по всему полю.
+   • Приказы (героем-командиром, на его ходу, группа «Войско» в панели, B.bfPanel / B.bfOp): стоять, наступать, держать строй
+     (бить строй труднее), охватить фланг, стрелкам — бить, отступить; своей дружине — «за мной». Приказ — словом, без траты хода;
+     ободрить дрогнувший десяток — малое действие.
+   • Мораль десятка (тайное число sq.mor, в интерфейсе — словами): падает от потерь, от гибели вожака, от бегства соседей,
+     когда бьют с двух сторон; растёт рядом с героем-вожаком и когда бежит враг. Мало — «дрогнули», ноль — «бегут»:
+     бегущие уходят к своему краю и пропадают. Войско, у которого бегут все десятки (или осталась малая часть), разбито.
+     Нежить не бежит: её держит вожак — падёт он, и мертвецы рассыпаются.
+   • Побеждает тот, у кого враг бежит (bf_escape доделывает: одни бегущие на поле — разбежались). Своё войско разбито — бой
+     проигран, даже если герои ещё на ногах (их уносит общим отступлением).
+   • Числа — C.WARH. Сам поход (сбор, переходы, итог) — war_campaign.js. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !C || !B.BF || !B.BF.fromPlace || !C.battleStart) return;
+const BF = B.BF;
+C.WARH = Object.assign({W: 38, H: 24, LV: 0.5, XPK: 0.25, SHAKE: 4, MOR: 10, NEAR: 4, BREAK: 0.3, LOOT_K: 0.2}, C.WARH || {});
+const K = () => C.WARH;
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const nameOf = u => String((u && u.name) || '').split(',')[0];
+const isWar = S => !!(S && S.war && S.war.sq);
+const SQ = (S, u) => (u && u.wq != null && isWar(S) ? S.war.sq[u.wq] : null);
+const live = (S, sq) => sq.ids.map(id => B.U(S, id)).filter(u => u && B.active(u));
+const cen = L => { if (!L.length) return null; let c = 0, r = 0; L.forEach(u => { c += u.c; r += u.r; }); return {c: Math.round(c / L.length), r: Math.round(r / L.length)}; };
+const wordN = n => n <= 0 ? 'никого' : n === 1 ? 'одного' : n === 2 ? 'двоих' : n === 3 ? 'троих' : n <= 5 ? 'нескольких' : 'многих';
+
+/* ---------- бойцы войска: обычные существа, подогнанные под уровень (C.MON['wq_<образец>_<уровень>']) ---------- */
+const scaleDmg = (s, d) => { const m = String(s).match(/^(\d*d\d+)([+-]\d+)?$/); if (!m) return s; const b = Math.max(0, (+m[2] || 0) + Math.round(d / 2)); return m[1] + (b ? '+' + b : ''); };
+/* статы — не от образца (у княжьего дружинника и у разбойника разница в доспехе — пропасть), а от уровня и рода войска,
+   с малой поправкой по народу: войска равны по силе при равном уровне, разница — в числе, духе и приказах */
+const FAC = {hird_t: {atk: 1, def: -1}, terak_hird: {atk: 1}, strelok_t: {}, hird_a: {atk: 1}, legioner: {def: 1}, legion_tyazhely: {def: 1, hp: 1.1, atk: -1}, legion_arbaletchik: {def: 1}, centurion: {def: 1},
+  stepnoy_rubaka: {atk: 1, def: -1}, bagatur: {def: 1, hp: 1.1}, konny_luchnik: {}, dorozhny_razboynik: {def: -1}, razboynik: {def: -2, atk: -1, hp: 0.9}, druzhinnik_k: {def: 1}, griden: {def: 1}, opolchenets: {def: -1, atk: -1},
+  sledopyt: {}, kostyak: {hp: 0.9}, myortvy_ratnik: {def: 1, hp: 1.1}, mertvyak: {hp: 1.25, def: -2}, mertvyy_vityaz: {def: 1}, gorets_voin: {hp: 1.1}, losskiy_voin: {atk: 1, def: -1}, lesnoy_luchnik: {atk: 1}, morskoy_ratnik: {}};
+C.WAR_FAC = FAC;
+C.warTpl = function (base, L, lead) {
+  const id = 'wq_' + base + '_' + L + (lead ? 'v' : ''); if (C.MON[id]) return id;
+  const m = C.MON[base] || (G.DATA && G.DATA.beast[base]); if (!m) return null;
+  const f = FAC[base] || {}, bow = (m.attacks || []).some(a => /клет/.test(a.name || '')), k = lead ? 1.7 : 1;
+  const dmg = a => { const mm = String(a.dmg).match(/^(\d*d\d+)/); const b = Math.floor(L / 2) + (f.dmg || 0) + (lead ? 2 : 0); return (mm ? mm[1] : '1d6') + (b > 0 ? '+' + b : ''); };
+  C.MON[id] = Object.assign({}, m, {id, level: L, hp: Math.max(6, Math.round((8 + 5.5 * L) * (f.hp || 1) * k)), atk: Math.max(1, L + 1 + (f.atk || 0) + (lead ? 1 : 0)), def: Math.max(10, 13 + Math.floor(L / 2) + (f.def || 0) - (bow ? 2 : 0) + (lead ? 2 : 0)),
+    attacks: (m.attacks || []).map(a => Object.assign({}, a, {dmg: dmg(a)})), save: 6 + Math.floor(L / 2), xp: R.monXP(L), wqBase: base});
+  // облик — как у образца (рисунок ищется по id)
+  [B.HUMAN_SPR, B.BEAST, B.SPR_ALIAS, B.LOOK2].forEach(T => { if (T && T[base] && !T[id]) T[id] = T[base]; });
+  return id;
+};
+{ const bt0 = C.beast; C.beast = function (id) { const m = bt0.apply(this, arguments); if (m || typeof id !== 'string' || !/^wq_/.test(id)) return m;
+    const mm = id.match(/^wq_(.+)_(\d+)(v?)$/); if (mm && C.warTpl(mm[1], +mm[2], !!mm[3])) return C.MON[id]; return m; }; }
+
+/* ---------- поле ---------- */
+C.warField = function (plan) {
+  const keep = R.curRng ? R.curRng() : null; if (keep) R.useRng(R.rng((plan.seed >>> 0) || 1));
+  try {
+    const W = K().W, H = K().H;
+    const F = BF.fromPlace({center: plan.center || 'meadow', w: W, h: H, road: !!plan.road, ford: !!plan.ford, kind: plan.ford ? 'ford' : null, night: false});
+    F.fog = false; F.bf.kind = 'war'; F.war = 1; delete F.dense;
+    // места строя — чистые: деревья, камни и бочаги по краям расчищены (вода реки остаётся)
+    Object.values(F.cells).forEach(x => { const side = x.c <= 11 || x.c >= W - 12; if (!side || x.river) return; if (x.o != null) return; if (B.TERRAIN[x.t] && B.TERRAIN[x.t].block) x.t = 'grass'; });
+    if (F.objs) F.objs.forEach(o => { if (o.cells.some(q => q.c <= 11 || q.c >= W - 12)) o.cells.forEach(q => { const x = F.cells[q.c + ',' + q.r]; if (x) { x.t = 'grass'; delete x.o; } }); });
+    return F;
+  } finally { if (keep) R.useRng(keep); }
+};
+/* строй: клетки по рядам — передний ряд, за ним второй */
+const block = (c0, r0, n, dir, rows) => { const out = [], per = rows || Math.max(1, Math.ceil(n / 2)); for (let i = 0; i < n; i++) out.push([c0 - dir * Math.floor(i / per), r0 + (i % per)]); return out; };
+/* расстановка: plan.party / plan.foe — списки десятков {n, bow, guard, d}; nHero — героев с наёмниками */
+const layout = (F, plan, nHero, nDru) => {
+  const W = F.w, H = F.h, mid = Math.floor(H / 2);
+  const side = (L, dir, front, heroes, dru) => { const cells = [], back = front - dir * 4, melee = L.filter(s => !s.bow && !s.guard), bows = L.filter(s => s.bow), guards = L.filter(s => s.guard);
+    const rowsM = [[3, 4], [mid + 4, 4], [7, 4]];
+    const pos = new Map(); melee.forEach((s, i) => { const [r0, rr] = rowsM[i % 3]; pos.set(s, block(front, r0 + (i >= 3 ? 1 : 0), s.n, dir, rr)); });
+    bows.forEach((s, i) => pos.set(s, block(back, mid - 3 + i * 3, s.n, dir, 6)));
+    guards.forEach(s => pos.set(s, block(front + dir * 1 - dir * 3, mid - 1, s.n, dir, 3)));
+    if (heroes) block(front - dir, mid - 1, heroes, dir, 4).forEach(x => cells.push(x));
+    L.filter(s => !s.d).forEach(s => pos.get(s).forEach(x => cells.push(x)));
+    if (dru) block(front, mid - 1, dru, dir, 4).forEach(x => cells.push(x));
+    return cells; };
+  F.spawn = {party: 6, foe: W - 7, mid, partyCells: side(plan.party, 1, 10, nHero, nDru), foeCells: side(plan.foe, -1, W - 11, 0, 0)};
+};
+
+/* ---------- запуск боя: spec.field.war — план битвы (переживает сохранение: field уходит в g.pendingBattle) ---------- */
+/* одинаковые id бойцов (союзники из spec.allies объектом {id, name}: id образца становится id бойца — у дружины так было у всех)
+   разводим: k-й повтор получает «~k» и в S.units, и в S.order; иначе второй дружинник не ходит, а B.U находит первого */
+const dedupe = S => { if (!S || !S.units) return; const seen = {}, ren = {};
+  S.units.forEach(u => { const k = String(u.id); const n = seen[k] = (seen[k] || 0) + 1; if (n > 1) { u.id = k + '~' + n; (ren[k] = ren[k] || []).push(u.id); } });
+  if (!Object.keys(ren).length || !Array.isArray(S.order)) return; const cnt = {};
+  S.order = S.order.map(id => { const k = String(id); if (!ren[k]) return id; const n = cnt[k] = (cnt[k] || 0) + 1; return n > 1 ? ren[k][n - 2] || id : id; }); };
+C.battleDedupe = dedupe;
+const bs0 = C.battleStart;
+C.battleStart = function (g, spec, auto) {
+  const plan = spec && spec.field && spec.field.war;
+  if (!plan) { const S0 = bs0.apply(this, arguments); try { dedupe(S0); } catch (e) {} return S0; }
+  const F = C.warField(plan), nHero = C.alive(g).length + (g.mercs || []).length;
+  const dru = g.ws && g.ws.n > 0 && !spec.noAllies ? g.ws.n : 0;
+  layout(F, plan, nHero, dru);
+  const sp = Object.assign({}, spec, {field: F}); arguments[1] = sp;
+  const S = bs0.apply(this, arguments);
+  try { dedupe(S); C.warSetup(S, g, plan, !auto); } catch (e) { if (typeof console !== 'undefined') console.error('warSetup', e); }
+  return S;
+};
+C.warSetup = function (S, g, plan, human) {
+  S.noGrow = 1; S.noFlee = false; S.field.fog = false;
+  const sq = []; const mk = (side, s, k) => ({id: sq.length, side, nm: s.nm, gen: s.gen || '', who: s.who || '', bow: !!s.bow, guard: !!s.guard, d: !!s.d, undead: !!s.undead, ord: s.ord || (s.bow ? 'shoot' : s.d ? 'follow' : s.guard ? 'stand' : side === 'party' && human ? 'stand' : 'adv'),
+    mor: s.mor != null ? s.mor : K().MOR, st: 'ok', ids: [], home: side === 'party' ? S.field.c0 || 0 : (S.field.c0 || 0) + S.field.w - 1, c0: null, acted: 0, ran: 0, lost: 0, half: 0, key: k});
+  // бойцы по порядку: свои войска (wq_ — не дружина), дружина (wsSold), враги (wq_) — в том же порядке, что в плане
+  const isWq = u => u.kind === 'monster' && u.ref && /^wq_/.test(u.ref.id || '');
+  const myA = S.units.filter(u => u.side === 'party' && isWq(u) && !u.wsSold), myF = S.units.filter(u => u.side === 'foe' && isWq(u)), dru = S.units.filter(u => u.side === 'party' && u.wsSold);
+  const attach = (q, u, nm) => { u.wq = q.id; q.ids.push(u.id); u.morale = false; u.xp = Math.round((u.xp || 0) * K().XPK); if (nm) u.name = nm; };
+  let ia = 0, ifo = 0;
+  plan.party.forEach((s, k) => { if (s.d) { if (dru.length) { const q = mk('party', s, k); sq.push(q); dru.forEach(u => attach(q, u)); } return; } const q = mk('party', s, k); sq.push(q); for (let i = 0; i < s.n && ia < myA.length; i++) attach(q, myA[ia++], s.unm); });
+  let lead = null;
+  plan.foe.forEach((s, k) => { const q = mk('foe', s, k); sq.push(q); for (let i = 0; i < s.n && ifo < myF.length; i++) { const u = myF[ifo]; if (plan.leadIdx === ifo) { lead = u; attach(q, u, plan.leadNm); u.leader = true; u.xp = R.monXP(u.level); } else attach(q, u, s.unm); ifo++; } });
+  if (plan.surprise) S.units.forEach(u => { if (u.side === 'foe' && u.wq != null) u.conds.surprised = 1; });
+  sq.forEach(q => { const L = live(S, q); const c = cen(L); q.c0 = c ? c.c : q.home; q.ax = c; });
+  const cmd = C.alive(g).filter(h => C.wrTier).sort((a, b) => C.wrTier(b) - C.wrTier(a))[0];
+  S.war = {kind: plan.kind, human: human ? 1 : 0, sq, lead: lead ? lead.id : null, cmd: cmd ? cmd.id : null, pick: null, broke: null, n0: {party: sq.filter(q => q.side === 'party').reduce((a, q) => a + q.ids.length, 0), foe: sq.filter(q => q.side === 'foe').reduce((a, q) => a + q.ids.length, 0)}, said: {}};
+  B.log(S, plan.open || 'Два войска стоят друг против друга. Ветер треплет стяги, кто-то в строю шепчет имена своих.', 'round');
+};
+
+/* ---------- мораль ---------- */
+const MOR_W = (q) => q.st === 'gone' ? 'пали' : q.st === 'rout' ? 'бегут' : q.undead ? 'стоят мёртво' : q.mor >= 9 ? 'рвутся в бой' : q.mor >= 7 ? 'твёрдо стоят' : q.mor > K().SHAKE ? 'держатся' : 'дрогнули';
+C.warMorWord = MOR_W;
+const routSq = (S, q, why) => {
+  if (q.st === 'rout' || q.st === 'gone' || q.undead) return;
+  q.st = 'rout'; q.ran = 0; live(S, q).forEach(u => { u.bfRout = 1; u.conds.running = 1; delete u.conds.ready; });
+  if (why !== ' ') B.log(S, why || pick([`${q.nm} не выдерживают — бросают строй и бегут!`, `${q.nm} ломаются: кто-то первым поворачивает назад, и за ним бегут все.`, `Строй ${q.gen || q.nm.toLowerCase()} рассыпается — бегут!`]), q.side === 'foe' ? 'good' : 'bad');
+  // соседи своей стороны падают духом, враги ободряются
+  const c = cen(live(S, q)) || {c: q.c0, r: S.field.h / 2};
+  S.war.sq.forEach(o => { if (o === q || o.st === 'gone' || o.undead) return; const oc = cen(live(S, o)); if (!oc) return;
+    if (o.side === q.side) { if (B.dist(oc, c) <= 7) morAdd(S, o, -2); } else morAdd(S, o, 1); });
+};
+const morAdd = (S, q, d, why) => {
+  if (!q || q.undead || q.st === 'gone' || q.st === 'rout' || !d) return;
+  q.mor = Math.max(-2, Math.min(12, q.mor + d));
+  if (q.mor <= 0) return routSq(S, q, why);
+  if (q.st === 'ok' && q.mor <= K().SHAKE) { q.st = 'shaken'; B.log(S, pick([`${q.nm} дрогнули: пятятся, оглядываются назад.`, `${q.nm} колеблются — строй гнётся.`]), q.side === 'foe' ? 'good' : 'bad'); }
+  else if (q.st === 'shaken' && q.mor >= K().SHAKE + 3) { q.st = 'ok'; B.log(S, `${q.nm} снова сомкнули строй.`, q.side === 'party' ? 'good' : ''); }
+};
+C.warMorAdd = morAdd;
+/* потери: свой пал — десяток падает духом; полдесятка — сильнее; вожак врага пал — всё вражье войско */
+const onFall = (S, t) => {
+  if (!isWar(S) || !t || t._wqFell) return; t._wqFell = 1;
+  const q = SQ(S, t);
+  if (q) { q.lost++; morAdd(S, q, -2); const n = q.ids.length; if (!q.half && q.lost * 2 >= n) { q.half = 1; morAdd(S, q, -2); }
+    const tc = {c: t.c, r: t.r}; S.war.sq.forEach(o => { if (o === q || o.side !== q.side) return; const oc = cen(live(S, o)); if (oc && B.dist(oc, tc) <= K().NEAR) morAdd(S, o, -1); });
+    if (!live(S, q).length) { q.st = 'gone'; B.log(S, `${q.nm} легли все, до последнего.`, q.side === 'foe' ? 'good' : 'bad'); } }
+  if (S.war.lead && t.id === S.war.lead) {
+    if (S.war.kind === 'dead') { // нежить держит вожак: пал — рассыпаются
+      B.log(S, 'Вожак падает — и мёртвое войско словно отпускают: кости осыпаются, мертвецы валятся там, где стояли. Над полем — тишина и запах сырой земли.', 'good');
+      S.units.filter(u => u.side === 'foe' && B.active(u) && u.undead).forEach(u => { u.dead = true; u.down = true; u.hp = 0; u._wqFell = 1; });
+      S.war.sq.filter(o => o.side === 'foe').forEach(o => { o.st = 'gone'; });
+    } else { B.log(S, t.yielded ? 'Вожак врага сдался — по вражьему строю бежит ропот.' : 'Вожак врага пал — по вражьему строю бежит ропот.', 'good'); S.war.sq.filter(o => o.side === 'foe').forEach(o => morAdd(S, o, -4)); }
+  }
+  if (S.war.cmd && t.ref && t.ref.id === S.war.cmd && t.kind === 'hero') { B.log(S, `${nameOf(t)} падает — и свои это видят. По строю: «Воевода пал!»`, 'bad'); S.war.sq.filter(o => o.side === 'party').forEach(o => morAdd(S, o, -3)); }
+};
+const dm0 = B.damage;
+B.damage = function (S, t) {
+  const up = t && B.active(t); const r = dm0.apply(this, arguments);
+  try { if (isWar(S) && up && !B.active(t)) onFall(S, t); } catch (e) {}
+  return r;
+};
+/* общая мораль ядра (каждый трус сам по себе) — не в битве войск: тут дух у десятка */
+const mo0 = B.morale;
+B.morale = function (S) { if (isWar(S)) return; return mo0.apply(this, arguments); };
+/* строй: по стоящему в сомкнутом строю бить труднее; бегущего — легче */
+const hm0 = B.hitMods;
+B.hitMods = function (S, u, t) {
+  const out = hm0.apply(this, arguments);
+  try { const q = SQ(S, t); if (q) {
+      if (q.st === 'rout') { out[0] += 2; out[1].push('бегущий +2'); }
+      else if ((q.ord === 'line' || q.ord === 'stand') && B.neigh(t.c, t.r).filter(n => { const x = B.unitAt(S, n.c, n.r); return x && x.wq === q.id; }).length >= 2) { out[0] -= 2; out[1].push('строй −2'); } } } catch (e) {}
+  return out;
+};
+
+/* ---------- ход десятка ---------- */
+const st0 = B.startTurn;
+B.startTurn = function (S, u) {
+  if (isWar(S) && u && u.wq != null && !S._wqIn) { const q = SQ(S, u); if (q && q.acted === S.round) return false; }
+  return st0.apply(this, arguments);
+};
+const at0 = B.aiTurn;
+B.aiTurn = function (S) {
+  const u = B.current(S);
+  if (!isWar(S) || !u || u.wq == null || S.over) return at0.apply(this, arguments);
+  try { sqAct(S, SQ(S, u), u); } catch (e) { if (typeof console !== 'undefined') console.error('sqAct', e); }
+  if (!S.over) B.endTurn(S);
+};
+/* окрик над полем — коротко и не каждый ход */
+const say = (S, q, k, lines) => { const key = q.id + ':' + k; if (S.war.said[key] && S.round - S.war.said[key] < 3) return; S.war.said[key] = S.round; B.log(S, pick(lines), q.side === 'party' ? 'good' : ''); };
+/* куда десятку: якорь строя и место бойца в нём */
+const DIR = q => (q.side === 'party' ? 1 : -1);
+const slotOf = (S, q, A, i, n) => { const per = n > 5 ? Math.ceil(n / 2) : n, rank = Math.floor(i / per), file = i % per, F = S.field, c0 = F.c0 || 0, r0 = F.r0 || 0;
+  return {c: Math.max(c0, Math.min(c0 + F.w - 1, A.c - DIR(q) * rank)), r: Math.max(r0 + 1, Math.min(r0 + F.h - 2, A.r - Math.floor((per - 1) / 2) + file))}; };
+const nearestTo = (p, L) => { let b = null, bd = 1e9; for (const x of L) { const d = B.dist(p, x); if (d < bd) { bd = d; b = x; } } return b; };
+/* ИИ стороны: какие приказы у его десятков (враг всегда; свои — когда командира нет или он под ИИ) */
+const aiOrders = (S, q, foes) => {
+  const ai = q.side === 'foe' || !S.war.human;
+  if (!ai || q.st === 'rout') return;
+  if (q.guard) { if (S.round >= 4 || foes.some(e => B.dist(e, cen(live(S, q)) || e) <= 6)) q.ord = 'adv'; else q.ord = 'stand'; return; }
+  if (q.d && q.side === 'party') { q.ord = 'follow'; return; }
+  if (q.bow) { q.ord = 'shoot'; return; }
+  if (q.st === 'shaken') { q.ord = 'line'; return; }
+  if (q.ord === 'line' || q.ord === 'stand') q.ord = 'adv';
+};
+/* боец: начало его «хода» внутри хода десятка (состояния, кровь, страх) */
+const memberStart = (S, u, trig) => {
+  if (u === trig) return true;
+  u.reacted = false; delete u.conds.disengage; delete u.conds.dodge;
+  S._wqIn = 1; let ok = true; try { ok = B.startTurn(S, u); } catch (e) { ok = true; } finally { S._wqIn = 0; }
+  const pc = u.conds || {}; for (const k of ['atkUp', 'defUp', 'atkDown', 'defDown', 'blind', 'slow', 'shield', 'raging', 'song']) if (pc[k]) { pc[k]--; if (!pc[k]) delete pc[k]; }
+  if (pc.fear && typeof pc.fear === 'object') { pc.fear.n--; if (pc.fear.n <= 0) delete pc.fear; }
+  return ok && B.active(u);
+};
+const keepLog = (S, t, cls) => { if (cls === 'death' || cls === 'win' || cls === 'loss') return true; const hs = S.units.filter(x => x.kind === 'hero' || (S.war.lead && x.id === S.war.lead)).map(nameOf).filter(Boolean); return hs.some(n => String(t).includes(n)); };
+function sqAct(S, q, trig) {
+  if (!q) return;
+  q.acted = S.round;
+  const W = S.war, F = S.field;
+  let mem = live(S, q);
+  if (!mem.length) { q.st = 'gone'; return; }
+  const ok = mem.filter(u => memberStart(S, u, trig));
+  const foes0 = S.units.filter(x => x.side !== q.side && x.side !== 'civ' && B.active(x) && !x.conds.charm);
+  aiOrders(S, q, foes0);
+  // дух: рядом герой-вожак — крепче; бьют с двух сторон — слабее
+  if (!q.undead && q.st !== 'rout') {
+    const c = cen(mem); const hero = q.side === 'party' && S.units.some(h => h.side === 'party' && h.kind === 'hero' && B.active(h) && B.dist(h, c) <= 4);
+    if (hero && q.mor < K().MOR) morAdd(S, q, 1);
+    const from = new Set(); mem.forEach(u => B.neigh(u.c, u.r).forEach(n => { const x = B.unitAt(S, n.c, n.r); if (x && x.side !== q.side && x.wq != null && B.active(x)) from.add(x.wq); }));
+    if (from.size >= 2) { morAdd(S, q, -1); if (q.st !== 'rout') say(S, q, 'flank', [`${q.nm}: «Обходят! С боку заходят!»`, `${q.nm} бьются на две стороны.`]); }
+  }
+  mem = live(S, q);
+  const lg0 = B.log, keep = [];
+  const deadBefore = new Set(S.units.filter(x => !B.active(x)).map(x => x.id));
+  B.log = function (S2, t, cls) { if (S2 === S && keepLog(S, t, cls)) keep.push([t, cls]); };
+  S._wqPar = 1;
+  const saved = {moved: S.moved, acted: S.acted, bonus: S.bonus, attacked: S.attacked};
+  let longest = 0;
+  try {
+    const foesOf = u => B.enemiesOf(S, u).filter(x => x.side !== 'civ' && !x.conds.charm && !x.down);
+    // цель десятка: ближний вражий десяток (его середина), фланг — крайний
+    const myC = cen(mem) || {c: q.c0, r: F.h / 2};
+    const eq = W.sq.filter(o => o.side !== q.side && o.st !== 'gone' && o.st !== 'rout').map(o => ({o, c: cen(live(S, o))})).filter(x => x.c);
+    let tgt = eq.length ? eq.reduce((a, b) => B.dist(a.c, myC) <= B.dist(b.c, myC) ? a : b).c : (foes0.length ? cen(foes0) : null);
+    if (q.ord === 'flank' && eq.length) { const ends = eq.slice().sort((a, b) => a.c.r - b.c.r), e = Math.abs(ends[0].c.r - myC.r) <= Math.abs(ends[ends.length - 1].c.r - myC.r) ? ends[0] : ends[ends.length - 1];
+      const out = e.c.r < F.h / 2 ? -1 : 1; tgt = {c: e.c.c + DIR(q) * 1, r: Math.max(1, Math.min(F.h - 2, e.c.r + out * 4))}; if (B.dist(myC, tgt) <= 3) q.ord = 'adv'; }
+    // якорь строя
+    if (q.ord === 'adv' || q.ord === 'flank') { if (tgt) { const ln = BF.line(myC, tgt), st = Math.max(2, Math.min(...mem.map(u => u.steps))); q.ax = ln[Math.min(ln.length - 1, st)] || myC; } }
+    else if (q.ord === 'follow') { const h = S.units.find(x => x.side === 'party' && x.kind === 'hero' && B.active(x) && x.ref && x.ref.id === W.cmd) || S.units.find(x => x.side === 'party' && x.kind === 'hero' && B.active(x)); q.ax = h ? {c: h.c + DIR(q), r: h.r} : myC; }
+    else if (q.ord === 'back') q.ax = {c: q.c0, r: myC.r};
+    else if (!q.ax) q.ax = myC;
+    const idx = mem.slice().sort((a, b) => a.r - b.r || a.c - b.c);
+    // путь в обход (река, роща): один разлив от цели на весь десяток — B.walkDist (на большом поле он и так кешируется на ход)
+    const goalCell = q.st === 'rout' ? null : (q.ord === 'adv' || q.ord === 'flank') && tgt ? tgt : q.ax;
+    let wd = null; if (goalCell) { const gc = B.cell(S, goalCell.c, goalCell.r) && !B.blockAt(S, B.cell(S, goalCell.c, goalCell.r)) ? goalCell : (BF.nearFree ? BF.nearFree(F, goalCell, x => x && !B.blockAt(S, x)) : null) || goalCell; try { wd = B.walkDist(S, gc); } catch (e) { wd = null; } }
+    const wdOf = (x, fb) => { const v = wd && wd[B.key(x.c, x.r)]; return v != null ? v : fb + 40; };
+    // 1. шаг: все разом
+    for (const u of idx) { if (!ok.includes(u) || !B.active(u)) continue;
+      S.moved = 0; S.acted = false; S.bonus = false; S.attacked = false;
+      const en = foesOf(u), adj = en.filter(e => B.dist(e, u) === 1);
+      let goal = null, toFoe = null;
+      if (q.st === 'rout') { goal = {c: q.home, r: u.r}; S.moved = -u.steps; delete u.conds.disengage; }
+      else if (q.ord === 'back') { goal = {c: q.c0 - DIR(q) * 2, r: u.r}; u.conds.disengage = 1; }
+      else if (adj.length) goal = null;
+      else if (q.ord === 'stand') goal = null;
+      else if (q.bow && q.ord === 'shoot') { const inR = en.some(e => B.rangeBand(u, e) !== null && B.dist(e, u) > 1); const close = en.filter(e => B.dist(e, u) <= 2);
+        if (close.length) { goal = {c: u.c - DIR(q) * 3, r: u.r}; u.conds.disengage = 1; } else if (!inR && en.length) toFoe = nearestTo(u, en); }
+      else if (q.ord === 'line') goal = slotOf(S, q, q.ax, idx.indexOf(u), idx.length);
+      else { const e = en.length ? nearestTo(u, en) : null; if (e && B.dist(e, u) <= u.steps + 3 && q.st !== 'shaken') toFoe = e; else goal = q.ax ? slotOf(S, q, q.ax, idx.indexOf(u), idx.length) : null; }
+      if (!goal && !toFoe) continue;
+      const reach = B.reach(S, u); let best = null;
+      for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue;
+        const dF = toFoe ? B.dist(x, toFoe) : 0, dG = goal ? B.dist(x, goal) : 0;
+        const v = toFoe ? (dF === 1 ? 0 : 20 + (dF <= 3 || !wd ? dF : wdOf(x, dF)) * 10) + x.cost : (q.st === 'rout' || q.ord === 'back' || !wd || B.dist(u, goal) <= 4 ? dG * 10 : wdOf(x, dG) * 10 + dG * 2) + x.cost; if (!best || v < best.v) best = {c: x.c, r: x.r, v}; }
+      if (best && (best.c !== u.c || best.r !== u.r)) { const p0 = {c: u.c, r: u.r}; B.move(S, u, best.c, best.r); u._wqMv = S.moved; longest = Math.max(longest, B.dist(p0, u)); }
+      else u._wqMv = 0;
+      if (q.st === 'rout' && B.active(u)) { const b = BF.bounds ? BF.bounds(F) : {c0: 0, c1: F.w - 1}; if (u.c <= b.c0 + 1 || u.c >= b.c1 - 1 || q.ran >= 2) { u.gone = true; u.fled = true; delete u.bfRout; delete u.conds.running; } }
+    }
+    if (q.st === 'rout') q.ran++;
+    B.evPush(S, {n: (S.fxn = (S.fxn || 0) + 1), kind: 'sqwait', ms: Math.min(900, longest * 120)});
+    // 2. удар: все разом
+    if (q.st !== 'rout') for (const u of idx) { if (!ok.includes(u) || !B.active(u)) continue;
+      S.moved = u._wqMv || 0; S.acted = false; S.bonus = false; S.attacked = false;
+      const en = foesOf(u), adj = en.filter(e => B.dist(e, u) === 1);
+      if (adj.length) { const t = adj.sort((a, b) => (a.hp - b.hp) || (a.kind === 'hero' ? -1 : 1))[0]; B.attack(S, u, t, false); continue; }
+      if (u.ranged && q.ord !== 'back' && (q.ord !== 'stand' || q.bow)) { const L = en.filter(e => B.rangeBand(u, e) !== null).sort((a, b) => B.dist(a, u) - B.dist(b, u)).slice(0, 4); const t = L.find(e => !B.los || B.los(S, u, e)); if (t) B.attack(S, u, t, true); }
+    }
+  } finally { B.log = lg0; S._wqPar = 0; Object.assign(S, saved); }
+  keep.forEach(([t, cls]) => B.log(S, t, cls));
+  // итог хода десятка — одной строкой
+  const fell = S.units.filter(x => x.side !== q.side && !deadBefore.has(x.id) && !B.active(x) && !x.fled).length;
+  const own = S.units.filter(x => x.wq === q.id && !deadBefore.has(x.id) && (x.dead || x.down)).length;
+  if (q.st === 'rout') { if (!live(S, q).length) { q.st = 'gone'; B.log(S, `${q.nm} скрылись с поля.`, q.side === 'foe' ? 'good' : 'bad'); } }
+  else if (fell) B.log(S, `${q.nm}: ${pick(['сшиблись и рубятся', 'теснят врага', 'бьют без передышки'])} — врагов на земле: ${wordN(fell)}${own ? `, своих — ${wordN(own)}` : ''}.`, q.side === 'party' ? 'good' : 'bad');
+  else if (own) B.log(S, `${q.nm} теряют ${wordN(own)}.`, q.side === 'party' ? 'bad' : 'good');
+}
+C.warSqAct = sqAct;
+/* показ: шаги и удары десятка идут разом (ui.js смотрит e.par) */
+const ep0 = B.evPush;
+B.evPush = function (S, e) { if (S && S._wqPar && e) e.par = 1; return ep0.apply(this, arguments); };
+
+/* ---------- конец боя: разбитое войско ---------- */
+const ce0 = B.checkEnd;
+B.checkEnd = function (S) {
+  if (!isWar(S) || S.over) return ce0.apply(this, arguments);
+  try {
+    const W = S.war;
+    for (const side of ['foe', 'party']) {
+      const L = W.sq.filter(q => q.side === side), up = L.filter(q => q.st !== 'gone' && q.st !== 'rout' && live(S, q).length);
+      const men = up.reduce((a, q) => a + live(S, q).length, 0), n0 = W.n0[side] || 1;
+      if (L.length && up.length && men < n0 * K().BREAK && !up.every(q => q.undead)) { B.log(S, side === 'foe' ? 'Вражье войско поредело и не держится: остатки бегут.' : 'Своих осталось слишком мало — остатки войска бегут.', side === 'foe' ? 'good' : 'bad'); up.forEach(q => routSq(S, q, ' ')); }
+    }
+    const fUp = W.sq.filter(q => q.side === 'foe' && q.st !== 'gone' && q.st !== 'rout' && live(S, q).length);
+    if (!fUp.length) { // войско врага бежит: его вожак и прочие — следом
+      S.units.filter(u => u.side === 'foe' && B.active(u) && !u.bfRout).forEach(u => { if (u.undead && W.kind === 'dead') { u.dead = true; u.down = true; } else { u.bfRout = 1; u.conds.running = 1; } });
+      if (!W.broke) { W.broke = 'foe'; B.log(S, W.kind === 'dead' ? 'Мёртвое войско лежит на поле. Те, кто стоял, — стоят: живые.' : 'Враг бежит по всему полю! Поле — ваше.', 'win'); }
+    }
+    const pUp = W.sq.filter(q => q.side === 'party' && q.st !== 'gone' && q.st !== 'rout' && live(S, q).length);
+    if (!pUp.length && W.sq.some(q => q.side === 'party') && fUp.length) { W.broke = 'party';
+      S.units.filter(u => u.side === 'party' && u.kind === 'hero' && B.active(u)).forEach(u => { u.gone = true; u.escaped = true; });
+      S.over = 'loss'; B.log(S, 'Своё войско бежит, и вас уносит общим отступлением. Поле осталось за врагом.', 'loss'); return true; }
+  } catch (e) { if (typeof console !== 'undefined') console.error('war checkEnd', e); }
+  return ce0.apply(this, arguments);
+};
+
+/* ---------- приказы: группа «Войско» в панели командира ---------- */
+const ORD = {stand: ['Стоять', 'стоят', 'Ни шагу назад: стоять на месте и бить того, кто подойдёт'], adv: ['Наступать', 'наступают', 'Идти на ближний вражий строй и рубиться'],
+  line: ['Держать строй', 'держат строй', 'Сомкнуться плечом к плечу: бить их труднее, но вперёд не идут'], flank: ['Охватить фланг', 'обходят', 'Зайти врагу с края и ударить сбоку'],
+  shoot: ['Стрелкам — бить', 'бьют стрелами', 'Стрелять по ближнему врагу, в сшибку не лезть'], back: ['Отступить', 'отходят', 'Отойти назад, к своим, без бегства'], follow: ['За мной', 'идут за вами', 'Держаться рядом с вами']};
+C.WAR_ORD = ORD;
+const SHOUT = {stand: ['«Стоять! Ни шагу!»', '«Стой, где стоишь!»'], adv: ['«Вперёд! Бей!»', '«За мной — на них!»', '«Пошли, ребята!»'], line: ['«Плечом к плечу! Щиты сомкнуть!»', '«Строй держать!»'],
+  flank: ['«Заходи с края! В бок им!»', '«Обходи!»'], shoot: ['«Стрелы — по ним!»', '«Луки! Бей!»'], back: ['«Отходи! Не бежать — отходить!»', '«Назад, к своим!»'], follow: ['«За мной держитесь!»', '«Ко мне!»']};
+const ordsFor = q => Object.keys(ORD).filter(k => (k !== 'shoot' || q.bow) && (k !== 'follow' || q.d));
+const commander = (S, u) => isWar(S) && u && u.side === 'party' && u.kind === 'hero' && !u.ai && u.ref && (u.ref.id === S.war.cmd || !S.units.some(x => x.kind === 'hero' && x.ref && x.ref.id === S.war.cmd && B.active(x)));
+const bp0 = B.bfPanel;
+B.bfPanel = function (S, u, mode) {
+  const out = bp0 ? bp0.apply(this, arguments) || [] : [];
+  try { if (commander(S, u)) { S.war.human = 1;
+      const mine = S.war.sq.filter(q => q.side === 'party' && q.st !== 'gone');
+      const pk = mine.find(q => q.id === S.war.pick) || null;
+      mine.forEach(q => out.push({k: 'war_pick', s: q.id, label: `${q.nm}: ${MOR_W(q)}${q.st === 'rout' ? '' : ', ' + ORD[q.ord][1]}`, on: pk === q, title: `${q.who ? q.who + '. ' : ''}Выбрать — и отдать приказ`, grp: 'Войско'}));
+      if (mine.length > 1) out.push({k: 'war_pick', s: 'all', label: 'Всем десяткам', on: S.war.pick === 'all', title: 'Один приказ — всем, кому он годится', grp: 'Войско'});
+      const tgt = S.war.pick === 'all' ? mine.filter(q => q.st !== 'rout') : pk && pk.st !== 'rout' ? [pk] : [];
+      if (tgt.length) { const ks = Object.keys(ORD).filter(k => tgt.some(q => ordsFor(q).includes(k)));
+        ks.forEach(k => out.push({k: 'war_ord', v: k, s: S.war.pick, label: ORD[k][0], on: tgt.length === 1 && tgt[0].ord === k, title: ORD[k][2] + '. Окрик — без траты хода', grp: 'Войско'}));
+        const sh = tgt.filter(q => q.st === 'shaken' || q.mor <= K().SHAKE + 1);
+        if (sh.length === 1 || (tgt.length === 1 && sh.length)) { const q = sh[0], far = !live(S, q).some(x => B.dist(x, u) <= 5);
+          out.push({k: 'war_cheer', s: q.id, label: `Ободрить: ${q.nm}`, dis: S.bonus ? 'Малое действие уже потрачено.' : far ? 'Далеко: подойдите ближе, чтобы вас услышали.' : '', ck: {stat: 'cha', skill: 'Убеждение', dc: 12}, title: 'Малое действие: слово вожака — дрогнувшие могут снова встать в строй', grp: 'Войско'}); } }
+    } } catch (e) { if (typeof console !== 'undefined') console.error(e); }
+  return out;
+};
+const bo0 = B.bfOp;
+B.bfOp = function (S, u, a) {
+  if (!a || !/^war_/.test(a.k || '') || !isWar(S)) return bo0 ? bo0.apply(this, arguments) : 'Так нельзя.';
+  if (!commander(S, u)) return 'Приказы отдаёт тот, кто ведёт войско.';
+  const W = S.war, mine = W.sq.filter(q => q.side === 'party' && q.st !== 'gone');
+  if (a.k === 'war_pick') { W.pick = a.s === 'all' ? 'all' : +a.s; return ''; }
+  if (a.k === 'war_ord') { const L = a.s === 'all' ? mine.filter(q => q.st !== 'rout' && ordsFor(q).includes(a.v)) : mine.filter(q => q.id === +a.s && q.st !== 'rout' && ordsFor(q).includes(a.v));
+    if (!L.length) return 'Этот приказ им не годится.';
+    L.forEach(q => { q.ord = q.bow && a.s === 'all' && (a.v === 'adv' || a.v === 'flank') ? 'shoot' : a.v; const c = cen(live(S, q)); if (a.v === 'line' || a.v === 'stand') q.ax = c; }); // всем «вперёд» — стрелкам это «бить»
+    B.log(S, `${nameOf(u)}${L.length > 1 ? ' — всему войску' : ' — ' + L[0].nm.replace(/^./, c => c.toLowerCase())}: ${pick(SHOUT[a.v])}`, 'say party'); return ''; }
+  if (a.k === 'war_cheer') { const q = mine.find(x => x.id === +a.s); if (!q || q.st === 'rout') return 'Некого ободрять.'; if (S.bonus) return 'Малое действие уже потрачено.';
+    if (!live(S, q).some(x => B.dist(x, u) <= 5)) return 'Далеко — не услышат.';
+    S.bonus = true; const c = u.ref && R.check ? R.check(u.ref, 'cha', 'Убеждение', 12) : {ok: R.rand() < 0.5};
+    if (c && c.ok) { morAdd(S, q, 4); B.log(S, `${nameOf(u)} встаёт перед строем: ${pick(['«Кто побежит — того свои не пустят на порог! Стоять!»', '«Глядите на меня! Я стою — и вы стоите!»', '«Деды смотрят на вас — не срамите их!»'])} ${q.nm} снова держатся.`, 'good'); }
+    else { morAdd(S, q, 1); B.log(S, `${nameOf(u)} кричит своим, но голос тонет в гуле боя.`, ''); }
+    return ''; }
+  return 'Так нельзя.';
+};
+/* подсказка в листе бойца: чей он и как держится */
+C.warUnitLine = (S, u) => { const q = SQ(S, u); return q ? `${q.nm}: ${MOR_W(q)}` : ''; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* war_campaign.js */
+/* Колдовство — военный поход (Ник 29.11: «Военные походы. Управление десятками солдат на поле»). Без DOM.
+   Редкое крупное событие для воина со званием от сотника (C.wrTier ≥ 4), который на службе (g.ws.liege), не чаще раза в сезон.
+   1. Сбор: грамота — «идём походом на …» (враг по краю: разбойничья вольница, теракский набег, степной улус, имперский отряд,
+      мёртвые на рубеже). Отказ — слава и милость вниз, промах по службе (как неявка на приказ); срок вышел — то же.
+   2. Поход: два–четыре перехода (сцены) с решениями командира — путь (трактом, лесом, через брод), разведка, ночлег, запасы;
+      дух войска и запасы — словами. Мелкие стычки — обычным боем.
+   3. Битва — war_host.js: большое поле, десятки против десятков, приказы командира.
+   4. Итог: победа — слава и знаковое событие (повышение), добыча, выкуп за знатных пленных, дар за службу (masterwork), молва;
+      поражение — отступление, потери дружины, плен героя — выкуп по знатности (знатного не добивают).
+   Состояние: g.wcp {st: call|march|field|after, foe, plan, leg, legs, sup, mor, …}, g.wcpSeason. Числа — C.WARC. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, Q = C && C.Q;
+if (!R || !C || !B || !Q || !C.sceneOf || !C.wrTier || !C.warTpl) return;
+C.WARC = Object.assign({TIER: 4, P_DAY: 0.06, MIN_SD: 8, DUE: 5, GLORY: 8, GL_MATE: 3, REFUSE_GL: -3, FLEE_GL: -4, LOSS_GL: -2, LOOT: 450, BUY: 500, RANSOM: 25, CAPT_H: 72}, C.WARC || {});
+const K = () => C.WARC;
+const day = g => g.day || 1;
+const hsh = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const nodeOf = (g, at) => nodes(g)[at == null ? g.loc : at] || {};
+const alive = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const first = n => String(n || '').split(' ')[0];
+const up1 = s => String(s).replace(/^./, c => c.toUpperCase());
+const insert = (sc, c) => { const L = sc.choices[sc.choices.length - 1]; const b = L && /^(Назад|Уйти|На карту)/.test(L.label || L.t || '') ? 1 : 0; c.i = Math.max(0, ...sc.choices.map(x => x.i || 0)) + 1; sc.choices.splice(sc.choices.length - b, 0, c); };
+const chief = g => alive(g).filter(h => C.wrHasLadder && C.wrHasLadder(h)).sort((a, b) => C.wrTier(b) - C.wrTier(a))[0] || null;
+const seasonIx = g => Math.floor(Math.max(0, day(g) - 1) / (C.SEASON_DAYS || 90));
+const back = g => nodeOf(g).scene || 'map';
+const liegeWho = g => (g.ws && g.ws.liege && g.ws.liege.who) || 'тот, кому вы служите';
+
+/* ---------- враги по краю ---------- */
+const FOE = {
+  band: {t: 'разбойничья вольница', na: 'вольницу', ppl: 'nolgrim', center: 'meadow', road: 1, mor: 8,
+    why: 'Вольница атамана с большой дороги собрала голытьбу со всего края: жгут хутора, держат броды, берут дань с обозов. Пора кончать.',
+    lead: ['dorozhny_razboynik', 'Атаман вольницы'], mel: [['dorozhny_razboynik', 'Ватажник', 'Ватага атамана', 'ватаги'], ['razboynik', 'Голытьба', 'Голытьба с кистенями', 'голытьбы'], ['dorozhny_razboynik', 'Ватажник', 'Лихие с большой дороги', 'лихих']],
+    bow: ['razboynik', 'Лучник вольницы', 'Лучники вольницы', 'лучников'], guard: ['Есаулы атамана', 'есаулов'],
+    open: 'Вольница стоит толпой, не строем: кто с рогатиной, кто с кистенём, впереди атаман на гнедом. Свистят, бранятся через поле.'},
+  terak: {t: 'теракский набег', na: 'теракский набег', ppl: 'terak', center: 'hills', mor: 10,
+    why: 'С гор спустился теракский набег: хирд херсира прошёл перевал и жжёт сёла по долине. Встретить и отбросить за перевал.',
+    lead: ['hird_a', 'Херсир набега'], mel: [['hird_t', 'Теракский воин', 'Хирд херсира', 'хирда'], ['terak_hird', 'Теракский воин', 'Щитовая стена', 'щитовой стены'], ['hird_t', 'Теракский воин', 'Хирд с топорами', 'хирда']],
+    bow: ['strelok_t', 'Теракский стрелок', 'Стрелки набега', 'стрелков'], guard: ['Дружина херсира', 'дружины херсира'],
+    open: 'Теракцы молча смыкают щиты — стена от края до края. Над стеной поднимается рог, и горы отвечают эхом.'},
+  step: {t: 'степной улус', na: 'степной улус', ppl: 'stepnyak', center: 'steppe', mor: 9,
+    why: 'Улус бека перешёл рубеж и угоняет скот и людей. Говорят, бек хочет взять дань со всего порубежья. Перехватить у реки и разбить.',
+    lead: ['bagatur', 'Батыр улуса'], mel: [['stepnoy_rubaka', 'Степной рубака', 'Рубаки улуса', 'рубак'], ['bagatur', 'Багатур', 'Багатуры бека', 'багатуров'], ['stepnoy_rubaka', 'Степной рубака', 'Сотня улуса', 'сотни']],
+    bow: ['konny_luchnik', 'Степной лучник', 'Степные лучники', 'лучников'], guard: ['Нукеры батыра', 'нукеров'],
+    open: 'Улус гарцует на дальнем краю поля, над ним бунчуки с конскими хвостами. Степняки кричат по-своему — «ушли за ветром» будет про ваших, если дрогнете.'},
+  imp: {t: 'имперский отряд', na: 'имперский отряд', ppl: 'imperets', center: 'field', road: 1, mor: 10,
+    why: 'Когорта Империи вошла в порубежье «наводить порядок» и уже ставит свои межевые камни на чужой земле. Выставить вон.',
+    lead: ['centurion', 'Центурион когорты'], mel: [['legioner', 'Легионер', 'Легионеры когорты', 'легионеров'], ['legion_tyazhely', 'Тяжёлый легионер', 'Тяжёлая центурия', 'центурии'], ['legioner', 'Легионер', 'Вторая центурия', 'центурии']],
+    bow: ['legion_arbaletchik', 'Легионный арбалетчик', 'Арбалетчики', 'арбалетчиков'], guard: ['Знаменосцы центуриона', 'знаменосцев'],
+    open: 'Имперцы стоят ровными прямоугольниками, как по книге: щит к щиту, над строем орёл на древке. Трубит медь, книжным голосом выкликают команды.'},
+  dead: {t: 'мёртвые на рубеже', na: 'мёртвых на рубеже', ppl: null, center: 'wasteland', mor: 10, undead: 1,
+    why: 'На рубеже поднялись старые курганы: мёртвые встали строем, как стояли при дедах, и идут на живые сёла. Ведёт их мёртвый витязь. Остановить.',
+    lead: ['mertvyy_vityaz', 'Мёртвый витязь'], mel: [['kostyak', 'Костяк', 'Костяки из курганов', 'костяков'], ['myortvy_ratnik', 'Мёртвый ратник', 'Мёртвая дружина', 'мёртвой дружины'], ['kostyak', 'Костяк', 'Костяки с рубежа', 'костяков'], ['mertvyak', 'Мертвяк', 'Мертвяки', 'мертвяков']],
+    bow: null, guard: ['Свита витязя', 'свиты'],
+    open: 'Мёртвые стоят без звука. Ни рога, ни крика — только скрип костей да запах сырой земли. Позади них — курганы с разрытыми боками.'}};
+C.WAR_FOE = FOE;
+const POOL = {dead_water: ['band', 'dead', 'step', 'terak'], ashes: ['band', 'dead', 'step'], late_olsha: ['band', 'dead', 'step'], late_dub: ['band', 'dead', 'terak'], sud: ['band', 'step', 'dead'],
+  edvin: ['band', 'dead', 'imp'], late_edvin: ['dead', 'band', 'imp'], terak: ['terak', 'band', 'dead'], late_terak: ['terak', 'dead', 'band'], swamp: ['dead', 'band'], late_boloto: ['dead', 'band'],
+  late_navi: ['dead', 'band'], late2_podzem: ['dead', 'band', 'terak'], late2_moshchi: ['dead', 'band', 'imp'], late2_zakat: ['dead', 'band', 'step'], free: ['band', 'terak', 'step', 'imp', 'dead']};
+C.warFoePool = (g, h) => { const own = (h && h.people) || 'nolgrim'; return (POOL[g.camp] || POOL.free).filter(k => FOE[k].ppl !== own); };
+/* своё войско — по народу того, кому служат */
+const OWN = {nolgrim: {mel: [['druzhinnik_k', 'Ратник'], ['griden', 'Гридень'], ['opolchenets', 'Ополченец']], bow: ['sledopyt', 'Стрелец']},
+  terak: {mel: [['hird_t', 'Хирдман'], ['terak_hird', 'Хирдман'], ['hird_t', 'Хирдман']], bow: ['strelok_t', 'Стрелок']},
+  imperets: {mel: [['legioner', 'Легионер'], ['legion_tyazhely', 'Тяжёлый легионер'], ['legioner', 'Легионер']], bow: ['legion_arbaletchik', 'Арбалетчик']},
+  stepnyak: {mel: [['stepnoy_rubaka', 'Рубака'], ['bagatur', 'Багатур'], ['stepnoy_rubaka', 'Рубака']], bow: ['konny_luchnik', 'Лучник']},
+  gorets: {mel: [['gorets_voin', 'Горец'], ['gorets_voin', 'Горец'], ['gorets_rudokop', 'Горец с молотом']], bow: ['strelok_t', 'Стрелок']},
+  loss: {mel: [['losskiy_voin', 'Воин рода'], ['losskiy_voin', 'Воин рода'], ['lesnoy_dozornyy', 'Дозорный']], bow: ['lesnoy_luchnik', 'Лучник']},
+  yuzhnober: {mel: [['morskoy_ratnik', 'Ратник лиги'], ['naemnik', 'Наёмник'], ['morskoy_ratnik', 'Ратник лиги']], bow: ['legion_arbaletchik', 'Арбалетчик']}};
+const ownOf = h => OWN[(h && h.people) || 'nolgrim'] || OWN.nolgrim;
+
+/* ---------- слова ---------- */
+const MOR_T = m => m >= 8 ? 'войско весело, на ходу поют' : m >= 6 ? 'идут ровно, без ропота' : m >= 4 ? 'ворчат, на привалах тихо' : 'ропщут, кое-кто отстаёт по ночам';
+const SUP_T = s => s >= 3 ? 'возы полны' : s === 2 ? 'запасов вдоволь' : s === 1 ? 'запасы на исходе' : 'доедают последнее';
+C.warMoodText = g => g.wcp ? `${up1(MOR_T(g.wcp.mor))}; ${SUP_T(g.wcp.sup)}.` : '';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mor = (g, d) => { g.wcp.mor = clamp((g.wcp.mor || 6) + d, 0, 10); };
+const sup = (g, d) => { g.wcp.sup = clamp((g.wcp.sup || 0) + d, 0, 3); };
+const say = (g, t) => { g.wcp.last = t; };
+
+/* ---------- сбор: грамота ---------- */
+C.warCall = function (g, foe) {
+  const h = chief(g); if (!h || !g.ws || !g.ws.liege) return null;
+  const pool = C.warFoePool(g, h); const k = foe && FOE[foe] ? foe : pool[hsh(g.camp + day(g) + h.id) % pool.length] || 'band';
+  const F = FOE[k], N = nodes(g), at = g.ws.liege.at && N[g.ws.liege.at] ? g.ws.liege.at : g.loc;
+  g.wcp = {st: 'call', foe: k, day: day(g), due: day(g) + K().DUE, hid: h.id, at, seed: hsh(g.camp + ':' + day(g) + ':' + k) || 7, sup: 3, mor: 6, leg: 0};
+  g.wcpSeason = seasonIx(g);
+  const txt = `${up1(liegeWho(g))} шлёт грамоту с печатью: «Идём походом на ${F.na}. ${F.why} Сбор — ${(N[at] || {}).name || 'у ставки'}, не мешкая. Веди своих».`;
+  g.mail = (g.mail || []).concat({from: liegeWho(g), t: 'сюзерен', kind: 'war', head: 'Грамота: поход', to: h.name, text: txt, day: day(g)}).slice(-6);
+  C.note(g, txt); return g.wcp;
+};
+const refuse = (g, why) => { const h = chief(g), W = g.ws || {}; if (h && C.wrGlory) C.wrGlory(g, h, K().REFUSE_GL, ''); W.miss = (W.miss || 0) + 1; W.fav = (W.fav || 0) - 2;
+  C.note(g, why); if (W.liege && W.miss >= ((C.WS && C.WS.MISS_MAX) || 3)) { C.note(g, 'Присяга снята: кто не идёт по зову, тому не платят. Дружину содержите сами.'); W.liege = null; W.miss = 0; } g.wcp = null; };
+/* день: зов приходит редко; срок вышел — отказ */
+const tick = g => { try {
+    if (!g || !g.heroes || g.net) return;
+    const w = g.wcp;
+    if (w) { if (w.st === 'call' && day(g) > w.due) refuse(g, 'Срок сбора вышел, а вас не было. В ставке это запомнили: в поход ушли без вас.');
+      if (w && w.st !== 'call' && g.ws && g.ws.order && !g.ws.order.done) g.ws.order.due = Math.max(g.ws.order.due, day(g) + 2); // в походе приказы ждут
+      return; }
+    const W = g.ws; if (!W || !W.liege || g.waCapt || g.pendingBattle) return; const h = chief(g); if (!h || C.wrTier(h) < K().TIER) return;
+    if (g.wcpSeason === seasonIx(g) || (C.seasonDay && C.seasonDay(g) < K().MIN_SD)) return;
+    if (R.rand() >= K().P_DAY) return;
+    C.warCall(g);
+  } catch (e) {} };
+if (C.KV_TICK) C.KV_TICK.push(tick);
+C.warTick = tick;
+
+/* ---------- план войск (один раз, при выступлении) ---------- */
+const heroDecl = (n, c) => (Q.decl(n, 'm') || {})[c] || n;
+C.warPlan = function (g) {
+  const w = g.wcp, h = (g.heroes || []).find(x => x.id === w.hid) || chief(g), F = FOE[w.foe], pl = C.partyLevel(g), T = h ? C.wrTier(h) : 4;
+  const L = Math.max(2, Math.round(pl * ((C.WARH && C.WARH.LV) || 0.5))), O = ownOf(h), ppl = (h && h.people) || 'nolgrim';
+  const party = [], foe = [], nM = T >= 5 ? 3 : 2;
+  for (let i = 0; i < nM; i++) { const [b, unm] = O.mel[i % O.mel.length], n = first(Q.person(g, 'm', ppl).n); party.push({tpl: C.warTpl(b, L), unm, nm: `Десяток ${heroDecl(n, 'g')}`, gen: `десятка ${heroDecl(n, 'g')}`, who: unm.toLowerCase() + ' — пешие', n: nM > 2 ? 6 : 7}); }
+  { const [b, unm] = O.bow, n = first(Q.person(g, 'm', ppl).n); party.push({tpl: C.warTpl(b, L), unm, nm: `Стрелки ${heroDecl(n, 'g')}`, gen: `стрелков ${heroDecl(n, 'g')}`, who: 'стрелки', bow: 1, n: 6}); }
+  party.push({d: 1, nm: 'Ваша дружина', gen: 'вашей дружины', who: 'свои, с вами с самого начала', n: (g.ws && g.ws.n) || 0, mor: 11});
+  const nF = 3, sz = F.undead ? 6 : 7, LF = F.undead ? Math.max(2, L - 1) : L;
+  for (let i = 0; i < nF; i++) { const [b, unm, nm, gen] = F.mel[i % F.mel.length]; foe.push({tpl: C.warTpl(b, LF), unm, nm, gen, who: unm.toLowerCase(), n: sz, undead: F.undead ? 1 : 0, mor: F.mor}); }
+  if (F.bow) { const [b, unm, nm, gen] = F.bow; foe.push({tpl: C.warTpl(b, L), unm, nm, gen, who: 'стрелки', bow: 1, n: sz - 1, mor: F.mor}); }
+  else if (T >= 5) { const [b, unm, nm, gen] = F.mel[3 % F.mel.length]; foe.push({tpl: C.warTpl(b, L), unm, nm, gen, who: unm.toLowerCase(), n: sz - 1, undead: 1, mor: F.mor}); }
+  const gb = F.mel[0][0], leadTpl = C.warTpl(F.lead[0], Math.max(L + 2, pl - 1), true);
+  foe.push({tpl: C.warTpl(gb, L + 1), leadTpl, unm: F.mel[0][1], nm: F.guard[0], gen: F.guard[1], who: 'вожак и его ближние', guard: 1, n: 4, undead: F.undead ? 1 : 0, mor: F.mor + 1});
+  const leadIdx = foe.slice(0, -1).reduce((a, s) => a + s.n, 0);
+  w.plan = {party, foe, leadIdx, leadNm: F.lead[1], L, pl};
+  return w.plan;
+};
+/* битва: spec для C.battleStart (план — в spec.field.war: уходит в сохранение вместе с боем) */
+C.warBattleSpec = function (g) {
+  const w = g.wcp, F = FOE[w.foe]; if (!w.plan) C.warPlan(g); const P = w.plan;
+  const allies = [], foes = [];
+  P.party.forEach(s => { if (s.d) return; for (let i = 0; i < s.n; i++) allies.push(s.tpl); });
+  P.foe.forEach(s => { for (let i = 0; i < s.n; i++) foes.push(s.guard && i === 0 ? s.leadTpl : s.tpl); });
+  const dm = Math.round(((w.mor || 6) - 6) / 2) - (w.sup ? 0 : 2) + (w.scout ? 1 : 0);
+  const plan = {kind: w.foe, seed: w.seed, center: w.route === 'ford' ? 'meadow' : F.center, ford: w.route === 'ford' ? 1 : 0, road: F.road ? 1 : 0, surprise: w.surprise ? 1 : 0, leadIdx: P.leadIdx, leadNm: P.leadNm, open: F.open,
+    party: P.party.map(s => ({nm: s.nm, gen: s.gen, who: s.who, bow: s.bow || 0, d: s.d || 0, n: s.n, unm: s.unm, mor: clamp((s.mor || 10) + dm, 3, 12)})),
+    foe: P.foe.map(s => ({nm: s.nm, gen: s.gen, who: s.who, bow: s.bow || 0, guard: s.guard || 0, undead: s.undead || 0, n: s.n, unm: s.unm, mor: s.mor}))};
+  return {title: `Битва: ${F.t}`, foes, allies, field: {war: plan}, win: 'war_won', lose: 'war_lost', xpBonus: 25 * (P.pl || C.partyLevel(g)), place: (nodeOf(g).name || '') };
+};
+/* стычка в пути: передовой разъезд врага — обычный бой */
+C.warSkirmish = function (g, what) {
+  const w = g.wcp, F = FOE[w.foe]; if (!w.plan) C.warPlan(g); const L = (w.plan.L || 3) + 1;
+  const ids = F.mel.slice(0, 2).map(m => C.warTpl(m[0], L)).concat(F.bow ? [C.warTpl(F.bow[0], L)] : []);
+  let list = []; for (let i = 0; i < 4; i++) list = list.concat(ids); let foes; try { foes = C.fit(g, list, 1.0, 3); } catch (e) { foes = ids.slice(0, 3); }
+  const fld = Object.assign({}, C.fieldFor(F.center === 'steppe' || F.center === 'field' ? 'plains' : F.center === 'hills' ? 'mountains' : 'forest'), {warSk: what || 1});
+  return {title: `Стычка: ${F.t}`, foes, field: fld, win: 'war_leg', lose: 'war_leg', xpBonus: 5 * C.partyLevel(g)};
+};
+
+/* ---------- переходы ---------- */
+const LEGS = n => n <= 2 ? ['path', 'camp'] : n === 3 ? ['path', 'scout', 'camp'] : ['path', 'scout', 'supply', 'camp'];
+const march = (g, hours) => { if (C.passH) C.passH(g, hours || 24); else C.pass(g, 4); };
+/* шаг перехода: прошёл день — запасы тают; голодно — дух падает */
+const legDone = (g, hours) => { const w = g.wcp; march(g, hours); if (!g.wcp) return; sup(g, -1); if (!w.sup && w.leg > 0) mor(g, -1); w.leg++; if (w.leg >= w.legs.length) w.st = 'field'; };
+const chk = (g, stat, skill, dc) => { try { return C.bestCheck(g, stat, skill, dc); } catch (e) { return {ok: R.rand() < 0.5}; } };
+const LEG = {
+  path: g => { const w = g.wcp, F = FOE[w.foe];
+    return {head: 'Путь', text: `Войско вытянулось по дороге: возы, кони, пешие. До ${F.undead ? 'рубежа' : 'врага'} — несколько дневных переходов. Проводник говорит, что можно трактом, можно лесом, а можно напрямик — через брод.`,
+      ch: [{t: 'Трактом — быстро, пока враг не ждёт', do: g2 => { const ww = g2.wcp; mor(g2, -1); ww.route = 'road'; legDone(g2, 18);
+          if (R.rand() < 0.4) { say(g2, 'На тракте — вражий разъезд: и вы его видите, и он вас. Сшиблись прямо на дороге.'); return {battle: C.warSkirmish(g2, 'road')}; }
+          say(g2, 'Шли до темноты, без привалов. Ноги гудят, но дорога позади.'); return 'war_leg'; }},
+        {t: 'Лесом — скрытно, хоть и дольше', do: g2 => { const ww = g2.wcp, c = chk(g2, 'dex', 'Скрытность', 13); ww.route = 'wood'; legDone(g2, 36); sup(g2, -1);
+          if (c.ok) { ww.surprise = 1; say(g2, 'Лесом шли тихо, без песен и без костров. Похоже, враг вас не учуял — ударите первыми.'); } else say(g2, 'В лесу плутали, возы вязли. Кто-то спугнул стаю ворон — если враг смотрел, он видел.'); return 'war_leg'; }},
+        {t: 'Через брод — напрямик', do: g2 => { const ww = g2.wcp, c = chk(g2, 'str', 'Атлетика', 12); ww.route = 'ford'; legDone(g2, 12);
+          if (c.ok) { mor(g2, 1); say(g2, 'Брод взяли с ходу: вода по пояс, кони фыркают, а на том берегу — сухо и тихо. Выгадали день.'); }
+          else { sup(g2, -1); mor(g2, -1); say(g2, 'Течение сбило два воза — мешки с крупой ушли вниз по реке. Мокрые и злые, но на том берегу.'); } return 'war_leg'; }}]}; },
+  scout: g => { const w = g.wcp;
+    return {head: 'Разведка', text: 'Впереди — холмы и перелески: где враг, сколько его и как стоит — не видно. Десятники ждут слова.',
+      ch: [{t: 'Выслать дозор', do: g2 => { const ww = g2.wcp, c = chk(g2, 'wis', 'Выживание', 13); legDone(g2, 24);
+          if (c.ok) { ww.scout = 1; mor(g2, 1); say(g2, 'Дозор вернулся к ночи: видели вражий стан, сочли костры, знают, где у врага стрелки. Войско повеселело — знают, на что идут.'); }
+          else { mor(g2, -1); say(g2, 'Дозор вернулся без двоих — нарвались на вражьих дозорных. Что видели — толком не сказать.'); } return 'war_leg'; }},
+        {t: 'Пойти с дозором самим', do: g2 => { legDone(g2, 24); g2.wcp.scout = 1; say(g2, 'Вышли сами — и наткнулись на передовой разъезд.'); return {battle: C.warSkirmish(g2, 'scout')}; }},
+        {t: 'Идти без разведки', do: g2 => { legDone(g2, 20); say(g2, 'Без разведки шли быстрее. Только вот на чужих холмах каждый куст кажется засадой.'); return 'war_leg'; }}]}; },
+  supply: g => { const w = g.wcp, low = (w.sup || 0) <= 1;
+    return {head: 'Запасы', text: low ? 'Возы пустеют. Повара скребут котлы, кони смотрят на пустые торбы. Без хлеба войско долго не идёт.' : 'Привал у дороги. Обозные считают мешки: пока хватает, но путь не кончен.',
+      ch: [{t: `Купить у купеческого обоза — ${R.priceText(K().BUY)}`, if: g2 => (g2.purse || 0) >= K().BUY, off: 'не хватает денег', do: g2 => { g2.purse -= K().BUY; sup(g2, 2); legDone(g2, 24); say(g2, 'Купцы содрали втридорога, но возы снова полны: хлеб, крупа, овёс коням.'); return 'war_leg'; }},
+        {t: 'Взять у ближнего села — на нужды войска', do: g2 => { sup(g2, 2); try { if (C.repAdd) C.repAdd(g2, g2.wcp.at || g2.loc, -1, 'войско взяло хлеб у села'); } catch (e) {} legDone(g2, 24); say(g2, 'Мужики отдали хлеб молча, глядя исподлобья. Бабы плакали у амбаров. Войско сыто — а молва о вас в том краю будет худая.'); return 'war_leg'; }},
+        {t: 'Урезать пайку и идти дальше', do: g2 => { mor(g2, -2); legDone(g2, 20); say(g2, 'Пайку урезали вдвое. Ворчали, но шли.'); return 'war_leg'; }}]}; },
+  camp: g => { const w = g.wcp;
+    return {head: 'Ночлег', text: 'Последний ночлег перед битвой: враг близко, за тем гребнем. Войско ставит стан, десятники спрашивают — жечь ли костры.',
+      ch: [{t: 'Костры, каша, песни — пусть люди отдохнут', do: g2 => { const ww = g2.wcp; mor(g2, 2); ww.surprise = 0; legDone(g2, 12); say(g2, 'У костров пели про тех, кто не вернулся при дедах, — и про тех, кто вернулся. Утром встали бодрыми. Враг, конечно, видел огни.'); return 'war_leg'; }},
+        {t: 'Холодный стан, без огня', do: g2 => { mor(g2, -1); legDone(g2, 12); say(g2, 'Ночь без огня: жевали сухари, кутались в плащи, стучали зубами. Зато враг не знает, сколько вас.'); return 'war_leg'; }},
+        {t: 'Выставить дозоры вокруг стана', do: g2 => { const c = chk(g2, 'wis', 'Восприятие', 12); legDone(g2, 12);
+          if (c.ok) { mor(g2, 1); say(g2, 'Ночью дозорные спугнули вражьих лазутчиков у возов — те ушли ни с чем. Войско спало спокойно.'); }
+          else { sup(g2, -1); say(g2, 'Дозоры проглядели: под утро у возов вспыхнуло — лазутчики подожгли сено и ушли в темноту.'); } return 'war_leg'; }}]}; }};
+
+/* битва — с утра (войска не сходятся в темноте): ждём рассвета */
+const dawn = g => { try { const hr = C.hourOf ? C.hourOf(g) : 8; if (hr >= 12 || hr < 5) march(g, (30 - hr) % 24); } catch (e) {} };
+/* ---------- сцены ---------- */
+const capeT = g => { const h = (g.heroes || []).find(x => x.id === (g.wcp && g.wcp.hid)) || chief(g); return h; };
+const SC = {
+  war_call: g => { const w = g.wcp; if (!w || w.st !== 'call') return {title: 'Грамота', bg: 'town', lines: [['n', 'Грамоты нет.']], choices: [{t: 'Назад', do: back}]};
+    const F = FOE[w.foe], h = capeT(g), N = nodes(g);
+    return {title: 'Грамота: поход', bg: 'town', lines: [['n', `Гонец с печатью ждёт ответа. ${up1(liegeWho(g))} зовёт: «Идём походом на ${F.na}». ${F.why}`], ['n', `Сбор — ${(N[w.at] || {}).name || 'у ставки'}. Под ваше начало дают ${C.wrTier(h) >= 5 ? 'три десятка пеших и стрелков' : 'два десятка пеших и стрелков'} — да своя дружина. Вести их будете вы.`]],
+      choices: [{own: h && h.id, t: 'Идти в поход', do: g2 => { const ww = g2.wcp; ww.st = 'march'; ww.leg = 0; ww.legs = LEGS(2 + (ww.seed % 3)); ww.day0 = day(g2); C.warPlan(g2);
+          say(g2, 'Войско выступает на рассвете. Бабы провожают до околицы, мальчишки бегут следом до самого леса.'); if (C.wrBook) C.wrBook(g2, capeT(g2), `${fx(capeT(g2), 'повёл', 'повела')} войско в поход: ${F.t}`); return 'war_leg'; }},
+        {own: h && h.id, t: 'Отказаться от похода', do: g2 => { refuse(g2, `Вы отсылаете гонца с отказом. Поход уйдёт без вас — а ${liegeWho(g2)} такое запоминает надолго. Слава ваша от этого не растёт.`); return back(g2); }},
+        {t: 'Ответить позже', do: back}]}; },
+  war_leg: g => { const w = g.wcp; if (!w || w.st === 'call') return {title: 'Поход', bg: 'road', lines: [['n', 'Похода нет.']], choices: [{t: 'Дальше', do: back}]};
+    if (w.st === 'field') return SC.war_field(g); if (w.st === 'after') return w.won ? SC.war_won(g) : SC.war_lost(g);
+    const k = w.legs[w.leg], L = LEG[k](g), F = FOE[w.foe];
+    const lines = [['n', `Поход на ${F.na}. ${L.text}`], ['n', `В войске: ${C.warMoodText(g)}`]];
+    if (w.last) lines.push(['n', w.last]);
+    return {title: `Поход: ${L.head.toLowerCase()}`, bg: k === 'camp' ? 'camp' : 'road', lines, choices: L.ch.map(c => Object.assign({}, c, {do: g2 => { g2.wcp.last = null; return c.do(g2); }}))}; },
+  war_field: g => { const w = g.wcp; if (!w || w.st !== 'field') return SC.war_leg(g); const F = FOE[w.foe]; if (!w.plan) C.warPlan(g);
+    const lines = [['n', `Утро. За гребнем — поле, на дальнем краю — ${F.t}. ${F.open}`]];
+    if (w.scout) lines.push(['n', `Дозор говорит: у врага ${w.plan.foe.filter(s => !s.guard).map(s => s.nm.toLowerCase()).join(', ')}; сам вожак — с ближними, в середине.`]);
+    if (w.surprise) lines.push(['n', 'Враг вас не ждёт: стан у них ещё дымит кострами.']);
+    if (w.route === 'ford') lines.push(['n', 'Поле перерезает река с бродами — кто перейдёт её первым, тот и в силе.']);
+    lines.push(['n', `В войске: ${C.warMoodText(g)}`]); if (w.last) lines.push(['n', w.last]);
+    return {title: 'Перед битвой', bg: 'road', lines, choices: [{t: 'Построить войско и дать бой', do: g2 => { g2.wcp.last = null; dawn(g2); return {battle: C.warBattleSpec(g2)}; }},
+      {t: 'Отступить, не приняв боя', do: g2 => { const h = capeT(g2); if (h && C.wrGlory) C.wrGlory(g2, h, K().FLEE_GL, ''); g2.ws && (g2.ws.fav = (g2.ws.fav || 0) - 3, g2.ws.miss = (g2.ws.miss || 0) + 1);
+          C.note(g2, `Войско повернуло назад, не приняв боя. ${F.undead ? 'Мёртвые' : 'Враги'} провожают вас ${F.undead ? 'молчанием' : 'свистом'}. Об этом будут говорить.`); g2.wcp = null; return back(g2); }}]}; },
+  war_won: g => { const w = g.wcp || {}, r = w.res || {}, F = FOE[w.foe] || FOE.band;
+    const lines = [['n', F.undead ? 'Поле затихло. Мёртвые лежат там, где стояли, — теперь уже насовсем. Живые снимают шлемы и долго молчат.' : `Поле за вами: ${F.t} бежит, бросая щиты и возы. Войско кричит, гремит оружием о щиты.`]];
+    (r.L || []).forEach(t => lines.push(['n', t]));
+    return {title: 'Победа в походе', bg: 'road', lines, choices: [{t: 'Вести войско домой', do: g2 => { g2.wcp = null; return back(g2); }}]}; },
+  war_lost: g => { const w = g.wcp || {}, r = w.res || {};
+    const lines = [['n', r.capt ? 'Очнулись связанными. Чужие голоса, чужие костры — и долгое ожидание.' : 'Войско отходит, огрызаясь. Раненых несут на плащах, кто-то оглядывается на поле, где остались свои.']];
+    (r.L || []).forEach(t => lines.push(['n', t]));
+    return {title: 'Поражение в походе', bg: 'road', lines, choices: [{t: 'Дальше', do: g2 => { const cap = g2.wcp && g2.wcp.res && g2.wcp.res.capt; g2.wcp = null; if (cap) march(g2, K().CAPT_H); return back(g2); }}]}; }};
+const regSC = () => Object.values(C.CAMPS || {}).forEach(cp => { if (!cp || !cp.scenes) return; Object.entries(SC).forEach(([id, f]) => { if (!cp.scenes[id]) cp.scenes[id] = f; }); });
+regSC(); if (C.register) { const r0 = C.register; C.register = function () { const r = r0.apply(this, arguments); try { regSC(); } catch (e) {} return r; }; }
+C.WAR_SC = SC;
+/* в своём месте — грамота или «поход: дальше» */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so0.apply(this, arguments);
+  try { const w = g && g.wcp; if (!sc || !w || !Array.isArray(sc.choices) || /^war_/.test(id)) return sc; const n = nodeOf(g); if (id !== n.scene) return sc; const h = capeT(g);
+    if (w.st === 'call') insert(sc, {own: h && h.id, label: `Грамота: поход на ${FOE[w.foe].na}`, do: () => 'war_call'});
+    else if (w.st === 'march' || w.st === 'field') insert(sc, {own: h && h.id, label: 'Поход: войско ждёт', do: () => 'war_leg'});
+    else if (w.st === 'after') insert(sc, {own: h && h.id, label: 'Поход: итоги', do: () => 'war_leg'});
+  } catch (e) { if (typeof console !== 'undefined') console.error(e); }
+  return sc;
+};
+
+/* ---------- итог битвы и стычек ---------- */
+const lvl2 = L => Math.max(1, L) * Math.max(1, L);
+const warAfter = (g, S, spec, res, downH, p0) => {
+  const w = g.wcp; if (!w) return; const F = FOE[w.foe] || FOE.band, h = capeT(g), T = h ? C.wrTier(h) : 4, L = [];
+  // добыча — своя, не по головам (иначе с поля в полсотни бойцов — казна целого края)
+  if (res.loot) { g.purse = Math.max(0, (g.purse || 0) - res.loot); res.loot = 0; }
+  if (!res.won && res.robbed) { g.purse = (g.purse || 0) + res.robbed; res.robbed = 0; }
+  const W = g.ws || {};
+  if (res.won) {
+    const loot = F.undead ? Math.round(K().LOOT * T * 0.4) : K().LOOT * T; g.purse = (g.purse || 0) + loot; res.loot = loot;
+    L.push(F.undead ? `В курганах, откуда встали мёртвые, нашлось старое серебро: ${R.priceText(loot)} — на войско и на вас.` : `Добыча — возы, кони, серебро из вражьего стана: ваша доля — ${R.priceText(loot)}.`);
+    if (h && C.wrGlory) C.wrGlory(g, h, K().GLORY, `${fx(h, 'привёл', 'привела')} войско к победе: ${F.t}`, 'war');
+    alive(g).filter(x => x !== h && C.wrWarrior && C.wrWarrior(x)).forEach(x => C.wrGlory(g, x, K().GL_MATE, `${fx(x, 'бился', 'билась')} в большой битве: ${F.t}`));
+    const lead = S.units.find(u => u.id === S.war.lead);
+    if (!F.undead && lead && !lead.yielded && !lead.dead && R.rand() < 0.5) { const sum = (C.KC ? C.KC.RANSOM : 15) * lvl2(lead.level || 5); g.purse += sum;
+      L.push(`В погоне взяли знатных пленных — ${F.lead[1].toLowerCase()} ушёл, но его ближние нет. За них родня шлёт выкуп: ${R.priceText(sum)}.`); }
+    else if (lead && lead.yielded) L.push(`${F.lead[1]} сдался на вашу милость. Его не добили — по обычаю за него возьмут выкуп.`);
+    let gift = null; try { if (h && C.mwGift) { const kind = T >= 5 && !(h.mwGot || {}).grivna ? 'grivna' : R.rand() < 0.5 ? 'weapon' : 'armor'; gift = C.mwGift(g, h, kind, T >= 6 ? 3 : 2); } } catch (e) { gift = null; }
+    const who = liegeWho(g);
+    if (gift) { const txt = `${up1(who)} шлёт ${Q.decl(h.name, h.sex).d} за победу в походе: ${R.item(gift).name.replace(/^./, c => c.toLowerCase())}.`; g.mail = (g.mail || []).concat({from: who, t: 'сюзерен', kind: 'gift', head: 'Жалованная грамота', to: h.name, text: txt, day: day(g)}).slice(-6); C.note(g, txt); L.push(txt); }
+    W.miss = 0; W.fav = (W.fav || 0) + 2;
+    try { if (C.repAdd) C.repAdd(g, w.at || g.loc, 2, 'победа в походе'); } catch (e) {}
+    L.push(`По краю пойдёт молва: ${h ? h.name : 'ваш воевода'} разбил${h ? fx(h, '', 'а') : ''} ${F.na}. Гусляры уже подбирают слова.`);
+    C.note(g, `Победа в походе: ${F.t} разбит${F.undead ? 'ы' : ''}. Войско возвращается с добычей.`);
+    if (C.wrBook && h) C.wrBook(g, h, `${fx(h, 'разбил', 'разбила')} в поле ${F.na}`);
+  } else {
+    const fled = S.over === 'fled' && !(S.war && S.war.broke === 'party');
+    if (h && C.wrGlory) C.wrGlory(g, h, fled ? K().FLEE_GL : K().LOSS_GL, '');
+    W.fav = (W.fav || 0) - (fled ? 3 : 1);
+    if (fled) L.push('Вы ушли с поля раньше войска. Войско это видело — и отступило следом. Такое не забывают.');
+    else L.push(S.war && S.war.broke === 'party' ? 'Строй не выдержал: десятки побежали один за другим, и поле осталось за врагом.' : 'Поле осталось за врагом.');
+    if (W.n > 0) { W.n = Math.max(0, W.n - 1); L.push('В отступлении дружина недосчиталась ещё одного: отстал, раненый, и больше его не видели.'); }
+    const capt = downH.filter(id => (g.heroes || []).some(x => x.id === id && !x.dead));
+    if (capt.length && !F.undead) { const hs = capt.map(id => g.heroes.find(x => x.id === id)), sum = hs.reduce((a, x) => a + K().RANSOM * lvl2(x.level || 1), 0);
+      w.res = {capt: 1};
+      if (W.liege && (W.fav || 0) > -6) { W.fav = (W.fav || 0) - 2; L.push(`${hs.map(x => x.name).join(', ')} — в плену. Знатного не добивают: за ${hs.length > 1 ? 'них' : fx(hs[0], 'него', 'неё')} просят выкуп по роду и званию. ${up1(liegeWho(g))} платит — ${R.priceText(sum)}, — но запомнит, во что обошёлся этот поход.`); }
+      else { const pay = Math.min(g.purse || 0, sum); g.purse = (g.purse || 0) - pay; L.push(`${hs.map(x => x.name).join(', ')} — в плену. Выкуп по знатности — ${R.priceText(sum)}; из своего кошеля отдали ${R.priceText(pay)}, остальное родня собрала в долг.`); }
+      hs.forEach(x => { x.hp = Math.max(1, Math.min(x.hp || 1, Math.ceil((x.hpMax || 10) / 4))); });
+    } else if (capt.length) L.push('Мёртвые пленных не берут: павших вынесли свои, на плащах, через всё поле.');
+    C.note(g, `Поражение в походе: ${F.t} ${F.undead ? 'устояли' : 'устоял'}. Войско отходит.`);
+    if (C.wrBook && h) C.wrBook(g, h, `${fx(h, 'проиграл', 'проиграла')} битву: ${F.t}`);
+  }
+  w.res = Object.assign(w.res || {}, {L}); w.won = !!res.won; w.st = 'after';
+};
+const skAfter = (g, S, res) => { const w = g.wcp; if (!w) return; if (res.won) { mor(g, 1); say(g, (w.last ? w.last + ' ' : '') + 'Разъезд разбит, кто уцелел — ускакал к своим. Войско видело — и повеселело.'); }
+  else { mor(g, -2); sup(g, -1); if (res.robbed) { g.purse = (g.purse || 0) + res.robbed; res.robbed = 0; } say(g, (w.last ? w.last + ' ' : '') + 'Стычку проиграли: отошли к войску, бросив воз. По десяткам шепчутся.'); } };
+const be0 = C.battleEnd;
+C.battleEnd = function (g, S, spec) {
+  const war = !!(S && S.war && S.war.sq && g && g.wcp), sk = !!(spec && spec.field && spec.field.warSk && g && g.wcp);
+  const downH = [];
+  if (war) S.units.forEach(u => { if (u.side === 'party' && u.kind === 'hero' && u.down && !u.dead) { u.stable = true; downH.push(u.ref && u.ref.id); } }); // знатного не добивают
+  const p0 = g ? g.purse || 0 : 0;
+  const res = be0.apply(this, arguments);
+  try { if (war && g.wcp) { if (!C.alive(g).length) g.wcp = null; else warAfter(g, S, spec, res, downH, p0); }
+    if (sk && g.wcp) { if (!C.alive(g).length) g.wcp = null; else skAfter(g, S, res); } } catch (e) { if (typeof console !== 'undefined') console.error('war end', e); }
+  return res;
+};
+/* в Био: поход */
+if (C.heroBio) { const hb0 = C.heroBio; C.heroBio = function (g, h) { const out = hb0.apply(this, arguments) || []; try { const w = g && g.wcp; if (w && w.hid === h.id && w.st !== 'call') { const sec = out.find(s => s.t === 'Род и служба'); const t = `В походе: ${FOE[w.foe].t}. ${C.warMoodText(g)}`; if (sec) sec.L = sec.L.concat(t); else out.push({t: 'Род и служба', L: [t]}); } } catch (e) {} return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* guslyar_art.js */
 /* Колдовство — гусляр как мирная игра (Ник 29.11: «интересно отыграть женщину-гусляра, в которую влюблено полсела…
    Добавить гусляру танцы, песни и музыку разную. Дать доступ к тому самому лору в виде сказок и записей»). Без DOM.
