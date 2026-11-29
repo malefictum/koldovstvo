@@ -50507,7 +50507,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291902"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291902"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291902"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291902"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291910"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291910"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291910"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291910"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53180,9 +53180,21 @@ function feedShow(id, sc) { const F = FEED; FEED = null; try { const box = $('#m
   if (!d.textContent.trim()) return;
   box.prepend(d); if (F.label) { const pk = document.createElement('div'); pk.className = 'line n pick'; pk.textContent = '— ' + F.label; d.after(pk); TYPED_TXT.add(pk.textContent); }
   setTimeout(() => { try { (d.nextElementSibling || d).scrollIntoView({block: 'start', behavior: 'smooth'}); } catch (e) {} }, 30); } catch (e) {} }
+function askSum(id, i, o) {
+  const max = Math.max(0, g.purse || 0), zm = Math.floor(max / 100);
+  openModal(`<h3 class="ttl">${esc(o.title || 'Сколько?')}</h3><p>${esc(o.text || '')}</p>
+    <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><label>золотых <input type="number" id="sum-z" min="0" max="${zm}" value="0" style="width:6em"></label>
+    <label>серебряных <input type="number" id="sum-s" min="0" max="999" value="${Math.min(5, Math.floor(max / 10))}" style="width:6em"></label></div>
+    <p class="note">В кошеле — ${esc(R.priceText(max))}.</p><div class="row"><button class="btn primary" id="sum-go">${esc(o.go || 'Отдать')}</button><button class="btn" id="sum-no">Передумать</button></div>`);
+  const val = () => Math.max(0, Math.round((+$('#sum-z').value || 0) * 100 + (+$('#sum-s').value || 0) * 10));
+  $('#sum-no').onclick = () => closeModal();
+  $('#sum-go').onclick = () => { const v = val(); if (!v) return toast('Пустыми руками не дарят.'); if (v > (g.purse || 0)) return toast('Столько в кошеле нет.'); closeModal(); g._sum = v; g._sumFor = id + '#' + i; choose(id, i); };
+}
 function choose(id, i) {
   feedKeep(id, i);
   { const sc0 = C.sceneOf(g, id), c0 = sc0 && sc0.choices.find(x => x.i === i); if (c0 && c0.roof) return roofShow(id); }
+  /* выбор с суммой (Ник 29.11: подарок — сумму вводишь сам, угадал ли — решает она): спросить, сколько, и только потом выбрать */
+  { const sc0 = C.sceneOf(g, id), c0 = sc0 && sc0.choices.find(x => x.i === i); if (c0 && c0.sum && g._sumFor !== id + '#' + i) return askSum(id, i, c0.sum); g._sumFor = null; }
   if (NET() && g && g.net && C.splitOn && C.splitOn(g)) { const w = splitWaiting(myPid()); if (w) return toast(w); }
   if (NET()) { const sc = C.sceneOf(g, id), c = sc && sc.choices.find(x => x.i === i);
     if (c && c.swap && !c.dis) return showSwap(id);

@@ -18787,7 +18787,7 @@ C.kvRankWord = (r, who) => { const R0 = rankOf(r); return who === 'hb' ? (R0.t[0
 const makeLoc = (g, G0, rel) => {
   g.kvSeq = (g.kvSeq || 0) + 1; const id = 'kl' + g.kvSeq;
   const hbSex = G0.sex === 'f' ? 'm' : 'f';
-  const r = {id, camp: g.camp, at: G0.at, hid: G0.hid, n: G0.n, sex: G0.sex, face: G0.face, ppl: G0.ppl, st: G0.st, t: G0.t, rel: rel, met: day(g), nights: 0};
+  const r = {id, camp: g.camp, at: G0.at, hid: G0.hid, n: G0.n, sex: G0.sex, face: G0.face, ppl: G0.ppl, st: G0.st, t: G0.t, rel: rel, met: day(g), nights: 0}; if (G0.rank && !r.rank) r.rank = G0.rank;
   if (G0.st === 'wife') { const hn = nameOf(g, hbSex, G0.ppl); r.hb = {n: hn, sex: hbSex, face: faceOf(hbSex, hn + '|' + G0.at)}; }
   if (G0.st === 'wife') r.rank = G0.rank || C.kvRankRoll(g, G0.at); // чей дом: мужик, мастер, купец, староста, тиун, боярин (Ник 25.11)
   locs(g)[id] = r; return r;
@@ -18850,6 +18850,11 @@ const stWord = r => {
 const pregWith = (g, r) => (C.kvPregOf ? C.kvPregOf(g, 'loc:' + r.id) : null);
 /* близость растёт встречами: ночи и подарки без разговоров дальше «по сердцу» не пускают */
 /* старые знакомства (до счёта встреч): встречи — по ночам и близости */
+/* сколько ждут (тайна): по сословию и положению; чем теплее к вам — тем меньше нужно, чем выше ваше звание — тем больше ждут */
+C.kvGiftWant = function (g, x) { const RK = {muzhik: 30, master: 60, kupec: 300, starosta: 400, tiun: 700, boyar: 1000, power: 1500, knyaz: 2500};
+  let w = RK[x.rank] || (x.st === 'widow' ? 50 : 30); if (x.st === 'wife') w *= 1.3; if (x.st === 'freed') w *= 0.6;
+  const h = (g.heroes || []).find(y => y.id === x.hid); const T = h && C.wrTier ? C.wrTier(h) : 0; w *= 1 + 0.15 * Math.max(0, T - 2);
+  w *= Math.max(0.5, 1.3 - (x.rel || 0) / 120); return Math.max(10, Math.round(w)); };
 const meetsOf = x => { if (x.meets == null) x.meets = Math.max(x.nights || 0, Math.floor(((x.rel || 0) - 40) / 6)); return x.meets; };
 const relCap = x => Math.max(x.rel || 0, Math.min(100, K().REL_CAP0 + K().REL_CAP_MEET * meetsOf(x) + (x.st === 'freed' ? 40 : 0)));
 C.kvRelCap = relCap;
@@ -18906,16 +18911,27 @@ SC.kv_local = g => {
     const rkv = x.st === 'wife' && C.KV_RANK && C.KV_RANK[x.rank] ? (C.KV_RANK[x.rank].power ? 'power' : x.rank === 'kupec' ? 'kupec' : null) : null;
     const vv = C.kvVoice ? ((rkv && R.rand() < 0.5 && C.kvVoice('talkRank', rkv, x.sex)) || (R.rand() < 0.65 && C.kvVoice('talk', x.st, x.sex))) : null;
     g2.kvLast = fill(vv || pick(T.talk[x.sex === 'f' ? 'f' : 'm']), {h: hh, p}) + (dirty ? ` Только морщится украдкой: от ${decl(hh.name, hh.sex).g} несёт дорогой.` : ''); return 'kv_local'; }});
-  ch.push({own: h.id, t: `Принести гостинец — ${R.priceText(K().GIFT_P)}`, if: g2 => (C.kvLocOf(g2, r.id) || {}).giftDay !== day(g2) && canPay(g2, K().GIFT_P), off: g2 => ((C.kvLocOf(g2, r.id) || {}).giftDay === day(g2) ? 'сегодня уже дарили' : 'не хватает денег'), do: g2 => {
-    const x = C.kvLocOf(g2, r.id); if (!x || !canPay(g2, K().GIFT_P)) return 'kv_local'; g2.purse -= K().GIFT_P; x.giftDay = day(g2); delete g2.kvArt; x.rel = Math.min(relCap(x), x.rel + Math.max(1, Math.round(K().REL_GIFT * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW))));
-    g2.kvLast = x.sex === 'f' ? `Платок с вышитыми птицами, медовый пряник, бусы из речного жемчуга. ${x.n} прячет улыбку, но гостинец прибирает в сундук, бережно.` : `Новый нож с костяной рукоятью, кисет, хмельной мёд в жбане. ${x.n} крутит нож в руках и смеётся: «Угадала ведь»`;
+  /* гостинец — сумму выбирает игрок, а угадал ли — решает она (Ник 29.11): по сословию, по положению и по тому, как к вам относится.
+     Мало — обида; в самый раз — теплее; лишку — неловко (а замужнюю — муж приметит). Порога никто не говорит. */
+  ch.push({own: h.id, t: 'Принести гостинец', sum: {title: `Гостинец для ${decl(r.n, r.sex).g}`, text: 'Сколько потратить? Сколько ждут — не скажут: угадывай сам.', go: 'Купить и принести'},
+    if: g2 => (C.kvLocOf(g2, r.id) || {}).giftDay !== day(g2) && (g2.purse || 0) >= 10, off: g2 => ((C.kvLocOf(g2, r.id) || {}).giftDay === day(g2) ? 'сегодня уже дарили' : 'не хватает денег'), do: g2 => {
+    const x = C.kvLocOf(g2, r.id); const sum = Math.max(0, Math.min(g2.purse || 0, g2._sum || K().GIFT_P)); delete g2._sum; if (!x || !sum) return 'kv_local';
+    g2.purse -= sum; x.giftDay = day(g2); delete g2.kvArt;
+    const q = sum / C.kvGiftWant(g2, x), f = x.sex === 'f', up = n => { x.rel = Math.min(relCap(x), Math.max(0, x.rel + n)); };
+    const base = Math.max(1, Math.round(K().REL_GIFT * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW)));
+    g2.kvGiftMood = q < 0.35 ? 'low' : q < 0.8 ? 'cold' : q <= 2.5 ? 'ok' : 'much';
+    if (q < 0.35) { up(-(3 + Math.floor(R.rand() * 4))); g2.kvLast = f ? `${x.n} вертит в руках дешёвую ленточку и поджимает губы: «Это ты мне? Спасибо… Соседке Мишка с мельницы и то бусы принёс». Обиделась.` : `${x.n} глядит на гостинец и хмыкает: «Щедро. На вечер хватит — на семечки». Обиделся.`; }
+    else if (q < 0.8) { up(1); g2.kvLast = f ? `${x.n} благодарит — вежливо, но без огонька: «Спасибо. Пригодится». Видно, ждала другого.` : `${x.n} кивает: «Спасибо». И только.`; }
+    else if (q <= 2.5) { up(base + (q >= 1.3 ? 1 : 0)); g2.kvLast = f ? `Платок с вышитыми птицами, медовый пряник, бусы из речного жемчуга. ${x.n} прячет улыбку, но гостинец прибирает в сундук, бережно.` : `Новый нож с костяной рукоятью, кисет, хмельной мёд в жбане. ${x.n} крутит нож в руках и смеётся: «Угадала ведь»`; }
+    else { up(Math.max(1, base - 1)); g2.kvLast = f ? `${x.n} ахает и прячет гостинец за спину: «Ты с ума сошёл? Люди увидят — что скажут?» Рада — и напугана.` : `${x.n} неловко отводит глаза: «Это слишком. Я не из тех, кого покупают». Но гостинец всё же берёт.`;
+      if (x.st === 'wife') x.husbHint = (x.husbHint || 0) + 1; }
     return 'kv_local'; }});
   const nw = C.kvLocalWhy(g, r, 'night');
   ch.push({own: h.id, t: 'Остаться на ночь', if: g2 => !C.kvLocalWhy(g2, C.kvLocOf(g2, r.id), 'night'), off: nw || 'нельзя', do: g2 => {
     const x = C.kvLocOf(g2, r.id), hh = heroById(g2, r.hid); if (!x || !hh || C.kvLocalWhy(g2, x, 'night')) return 'kv_local';
     x.nightDay = day(g2); x.nights = (x.nights || 0) + 1; x.rel = Math.min(relCap(x), x.rel + Math.max(1, Math.round(K().REL_NIGHT * K().GAIN)));
     freeNight(g2, 'peasant', placeName(g2, x.at));
-    const caught = !!(x.hb && x.st === 'wife' && R.rand() < Math.min(K().HUSB_MAX, K().HUSB + K().HUSB_N * (x.nights - 1) + (x.hb.knows ? K().HUSB_KNOWS : 0))); // ушла от мужа — муж больше не ходит (Ник 25.11); и при живом муже не каждую ночь
+    const caught = !!(x.hb && x.st === 'wife' && R.rand() < Math.min(K().HUSB_MAX, K().HUSB + K().HUSB_N * (x.nights - 1) + 0.05 * (x.husbHint || 0) + (x.hb.knows ? K().HUSB_KNOWS : 0))); // ушла от мужа — муж больше не ходит (Ник 25.11); и при живом муже не каждую ночь
     const say = T.nightSay && T.nightSay[x.st] && T.nightSay[x.st][x.sex === 'f' ? 'f' : 'm']; // у каждой — свои слова ночью (Ник 25.11)
     let txt = pick(T.nightLocal) + (caught ? '' : ' ' + fill(pick(say && say.length ? say : T.guestMorning.local), {h: hh, p, hb: x.hb || {n: x.sex === 'f' ? 'муж' : 'жена', sex: x.sex === 'f' ? 'm' : 'f'}}));
     const more = C.kvAfter(g2, hh, {kind: 'local', p, spirit: 1, loc: x.id}); if (more.length) txt += '\n' + more.join('\n');
@@ -30633,7 +30649,7 @@ const FL = {ok: {a: ['{n} не отнимает руки,', '{n} смеётся,
     b: ['«Не нынче. Иди, иди»', '«Ишь, разошёлся!»', '«Рано ещё. Подожди»', '«Соседи глазастые. В другой раз»', '«Не торопи меня»']}};
 const RX = {fl: /^Заигрывать/, gift: /^Принести гостинец/, kiss: /^Поцеловать на прощание/, sup: /^Дать на дитя/, kid: /^Побыть с /};
 const gen = {
-  gift: (g, x, h) => { if (x.sex === 'f') { const it = pk(GIFT_F.i); return `${it[0][0].toUpperCase() + it[0].slice(1)}, ${it[1]}, ${it[2]}. ${pk((GIFT_F.r[x.st] || []).concat(GIFT_F.r.any)).replace(/\{n\}/g, first(x.n))}`; }
+  gift: (g, x, h) => { const md = g.kvGiftMood; delete g.kvGiftMood; if (md && md !== 'ok') return null; /* мало или лишку — своя строка (vesely.js) */ if (x.sex === 'f') { const it = pk(GIFT_F.i); return `${it[0][0].toUpperCase() + it[0].slice(1)}, ${it[1]}, ${it[2]}. ${pk((GIFT_F.r[x.st] || []).concat(GIFT_F.r.any)).replace(/\{n\}/g, first(x.n))}`; }
     const it = pk(GIFT_M.i); return `${it[0][0].toUpperCase() + it[0].slice(1)}, ${it[1]}, ${it[2]}. ${pk(GIFT_M.r).replace(/\{n\}/g, first(x.n))}`; },
   kiss: (g, x) => { const a = sx(pk(KISS.a), x.sex === 'f').replace(/\{n\}/g, first(x.n)), b = pk(KISS.b); return a + (b[0] === ',' ? b : ' ' + b); },
   sup: (g, x, h) => { const ks = kidsOf(g, x), k = ks.length ? pk(ks) : {sex: 'm'}; const fix = sx(pk(SUP.s), k.sex === 'f').replace(/\{тятей\}/g, h.sex === 'f' ? 'мамкой' : 'тятей').replace(/\{отца\}/g, h.sex === 'f' ? 'матери' : 'отца');
