@@ -10022,6 +10022,299 @@ if (C.nravTagOf) { const nt0 = C.nravTagOf;
   C.nravTagOf = function (g, sceneId, ch) { if (ch && ch._lab0 && typeof ch.nrav !== 'string') return nt0.call(this, g, sceneId, Object.assign({}, ch, {label: ch._lab0})); return nt0.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* knight_horse.js */
+/* Колдовство — рыцарские кони, конская броня и натиск (Ник 29.11: «Кони рыцарские стоили долго, как и латы и дорогие мечи именные»).
+   1. Рыцарский конь — редкий, дорогой (заводской боевой конь знатной породы, в разы дороже тяжёлого): звучная кличка, порода, масть,
+      нрав, родословная словами («от Сапсана из табуна князя Ольшанского»), лучшие хиты и прыть, выучен под копьё (в седле крепче).
+      Бывает только в городских конюшнях (и у конюха в городе), и то не каждую седмицу.
+      id: «порода~кличка~масть~прыть~груз~хиты~нрав~kn.отец.табун.выучка» — восьмое поле читает только этот модуль.
+   2. Конская броня (бард): стёганая попона, кожаная, кольчужная попона, чешуя (неполная и полная), пластинчатая — у бронника и
+      кузнеца в городе и в городской конюшне, по седмицам разная. В бою: конь держит больше (хиты), броня снимает часть каждого
+      удара по коню (mounted.js: m.soak); тяжёлая — конь на шаг медленнее (ездовому — на два). Рисуется на коне (ui.js: drawBard).
+   3. Натиск: всадник разгоняет коня по прямой (C.KH.RUN клеток по ровному) и бьёт с разбега — точнее и сильнее; конное копьё — вдвое.
+      Тяжёлый (или выученный рыцарский) конь может сбить пешего с ног: тайная проверка Силы цели. Кнопка «Натиск» — в группе «Конь».
+   4. Конь в награду: князь (тот, кому присягнул) дарит выученного рыцарского коня за победу в походе (war_campaign)
+      и за новое звание (warrior_rank) — с жалованной грамотой и родословной; конь — в «Био».
+   5. Конь как знак сословия: знатный воин (C.wrTier ≥ 3, не ярый) без боевого коня — слава копится медленнее, к сватам выше себя
+      не пускают; с рыцарским конём — молва и прибавка славы. Только словами. Числа — C.KH. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, Q = C && C.Q;
+if (!R || !C || !Q || typeof DATA === 'undefined' || !C.horseOf) return;
+C.KH = Object.assign({
+  RUN: 3,            // клеток прямого разбега перед ударом
+  HIT: 2,            // к попаданию с разбега
+  KNOCK: {kon_boevoy_tyazhelyy: 15, kn: 12}, // сложность устоять: тяжёлый конь; выученный рыцарский боевой
+  STOCK_P: 0.3,      // седмица, когда в городской конюшне есть рыцарский конь
+  MUL: {kon_boevoy_legkiy: 6, kon_boevoy: 5.5, kon_boevoy_tyazhelyy: 5}, // во сколько раз дороже простого той же стати
+  GL_NONE: 0.75, GL_KN: 1.25, // слава знатного без боевого коня / с рыцарским
+  RUMOR_P: 0.12,     // день в городе: о коне заговорят
+  GIFT_TIER: 3,      // с какой ступени сюзерен дарит коня за новое звание (без присяги коня не дарят: «попроще» — одна вещь, masterwork.js)
+}, C.KH || {});
+const K = () => C.KH;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const up1 = s => String(s).replace(/^./, c => c.toUpperCase());
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const nodeOf = (g, at) => nodes(g)[at == null ? g.loc : at] || null;
+const CITY = ['город', 'крепость'];
+const isCity = g => { const n = nodeOf(g); return !!n && CITY.includes(n.kind); };
+const alive = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
+const heroById = (g, id) => (g.heroes || []).find(h => h.id === id) || null;
+const WAR = ['kon_boevoy_legkiy', 'kon_boevoy', 'kon_boevoy_tyazhelyy'];
+
+/* ================= 1. рыцарский конь ================= */
+const SIRES = [['Сапсан', 'Сапсана'], ['Тулпар', 'Тулпара'], ['Буран', 'Бурана'], ['Алмаз', 'Алмаза'], ['Гордец', 'Гордеца'], ['Беркут', 'Беркута'], ['Громобой', 'Громобоя'], ['Булат', 'Булата']];
+const HERDS = ['князя Ольшанского', 'коровинского князя', 'эдвинского наместника', 'ольшанских бояр', 'теракского ярла', 'степного хана', 'горных старейшин'];
+const PPL_HERD = {nolgrim: 'князя Ярополка', terak: 'ярла ставки', imperets: 'легата Седьмого легиона', stepnyak: 'хана Тугая', gorets: 'старейшины Гудмунда', loss: 'вождя Вилгайлиса', yuzhnober: 'синдика торговой лиги', parnass: 'совета школ Пар-Насса'};
+const PPL_KEYS = Object.keys(PPL_HERD);
+const herdW = i => i < HERDS.length ? HERDS[i] : PPL_HERD[PPL_KEYS[i - HERDS.length]] || HERDS[0];
+const herdOfPpl = ppl => HERDS.length + Math.max(0, PPL_KEYS.indexOf(ppl || 'nolgrim'));
+const KN_NAMES = ['Громобой', 'Булат', 'Златогрив', 'Буревей', 'Светозар', 'Огнегрив', 'Сапсан', 'Тулпар', 'Буран', 'Алмаз', 'Гордец', 'Беркут', 'Янтарь', 'Сокол', 'Вихрь', 'Яхонт', 'Ратибор', 'Светлогор'];
+const KN_WORD = {kon_boevoy_legkiy: 'Лёгкий рыцарский конь', kon_boevoy: 'Рыцарский конь', kon_boevoy_tyazhelyy: 'Тяжёлый рыцарский конь'};
+C.KH_SIRES = SIRES; C.KH_HERDS = HERDS;
+/* родословная из восьмого поля */
+const kn0 = C.horseOf;
+C.horseOf = function (id) {
+  const o = kn0.apply(this, arguments); if (!o || typeof id !== 'string') return o;
+  const p = id.split('~')[7]; if (!p || !/^kn\./.test(p)) return o;
+  const [, s, hd, t] = p.split('.'); o.kn = {s: (+s || 0) % SIRES.length, h: +hd || 0, t: +t ? 1 : 0}; return o;
+};
+C.isKnightHorse = id => { const o = typeof id === 'string' && id.indexOf('~') > 0 ? C.horseOf(id) : null; return !!(o && o.kn); };
+C.isWarHorse = id => !!id && WAR.includes(String(id).split('~')[0]);
+C.khPedigree = id => { const o = C.horseOf(id); if (!o || !o.kn) return ''; return `от ${SIRES[o.kn.s][1]} из табуна ${herdW(o.kn.h)}`; };
+C.khMake = function (o) { // {base, name, coat, spd, cap, hp, temper, s, h, t}
+  const hp = o.hp != null ? o.hp : (kn0(o.base) || {hp: 19}).hp + 6;
+  return [o.base, o.name, o.coat || 'black', o.spd || 0, o.cap || 0, hp, o.temper || 'steady', `kn.${o.s || 0}.${o.h || 0}.${o.t ? 1 : 0}`].join('~');
+};
+{ const hf0 = C.horseFacts; C.horseFacts = function (id) { const t = hf0.apply(this, arguments); const o = C.horseOf(id);
+  if (!o || !o.kn) return t;
+  return `рыцарский конь знатной породы, ${C.khPedigree(id)}${o.kn.t ? '; выучен под копьё и к натиску, в седле на нём сидят крепко' : ''}; ${t}`; }; }
+{ const it0 = R.item; R.item = function (id) {
+  const x = it0.apply(this, arguments);
+  if (!x || x._kn || typeof id !== 'string' || id.split('~').length < 8) return x;
+  const o = C.horseOf(id); if (!o || !o.kn || !KN_WORD[o.base]) return x;
+  x._kn = 1; x.name = `${KN_WORD[o.base]} «${o.name}»`; x.price = Math.round(x.price * (K().MUL[o.base] || 5) / 100) * 100; x.kn = 1;
+  return x; }; }
+/* городская конюшня: раз в иную седмицу приводят рыцарского коня */
+C.khStockHorse = function (g) {
+  const n = nodeOf(g); if (!n || !CITY.includes(n.kind)) return null;
+  const wk = Math.floor((day(g) - 1) / 7), seed = hsh(`kn:${g.camp}:${g.loc}:${wk}:${g.seed || 0}`);
+  let st = seed; const rnd = () => { st = (Math.imul(st, 1103515245) + 12345) >>> 0; return st / 4294967296; }, pick = a => a[Math.floor(rnd() * a.length)];
+  if (rnd() >= K().STOCK_P) return null;
+  const r = rnd(), base = r < 0.15 ? 'kon_boevoy_legkiy' : r < 0.7 ? 'kon_boevoy' : 'kon_boevoy_tyazhelyy';
+  const s = Math.floor(rnd() * SIRES.length); let name = pick(KN_NAMES); if (name === SIRES[s][0]) name = KN_NAMES[(KN_NAMES.indexOf(name) + 5) % KN_NAMES.length];
+  return C.khMake({base, name, coat: pick(['black', 'black', 'grey', 'bay']), spd: base === 'kon_boevoy_tyazhelyy' ? pick([0, 0, 1]) : pick([0, 1, 1]), cap: pick([5, 10, 15]),
+    hp: (kn0(base) || {hp: 19}).hp + 4 + Math.floor(rnd() * 5), temper: pick(['steady', 'calm', 'hardy', 'hot', 'strong']), s, h: Math.floor(rnd() * HERDS.length), t: 1});
+};
+{ const hs0 = C.horseStock; C.horseStock = function (g) {
+  const out = hs0.apply(this, arguments) || [];
+  try { const id = C.khStockHorse(g); if (id && !out.includes(id)) {
+    const own = new Set(alive(g).concat(g.mercs || []).flatMap(h => h.inv || []).concat(Object.values(g.stable || {}).flatMap(s => (s.items || []).map(x => x.id))).concat(Object.keys(g.horseGone || {})));
+    if (!own.has(id)) out.push(id); } } catch (e) {}
+  return out; }; }
+
+/* ================= 2. конская броня ================= */
+if (!DATA.items.plastinchatyy_konskiy_dospeh) DATA.items.plastinchatyy_konskiy_dospeh = {_t: 'g', id: 'plastinchatyy_konskiy_dospeh', category: 'сбруя', name: 'Пластинчатый конский доспех', price: 180000, weight_kg: 40, notes: ''};
+C.KH.BARD = Object.assign({
+  steganyy_konskiy_dospeh: {hp: 4, soak: 1, bk: 'quilt', w: 'стёганая попона', t: 'Стёганая попона на коня: лёгкая, гасит скользящие удары — конь в бою держится дольше.'},
+  kozhanyy_konskiy_dospeh: {hp: 6, soak: 1, bk: 'leather', w: 'кожаная броня', t: 'Кожаная броня на грудь и шею коня: от ножа и стрелы бережёт, бегу не мешает.'},
+  kolchuzhnaya_popona: {hp: 8, soak: 2, bk: 'mail', w: 'кольчужная попона', t: 'Кольчужная попона: конь держит и рубящий удар, и стрелу. Тяжела, но прыти не отнимает.'},
+  cheshuychatyy_konskiy_dospeh_nepolnyy: {hp: 8, soak: 2, bk: 'scale', w: 'чешуйчатый нагрудник', t: 'Чешуя на грудь и шею коня: бережёт крепко, бегу не мешает.'},
+  cheshuychatyy_konskiy_dospeh: {hp: 12, soak: 3, slow: 1, bk: 'scale', w: 'чешуйчатая броня', t: 'Полная чешуйчатая броня на коня: удар по коню почти не страшен, но конь под ней тяжелеет и идёт на шаг медленнее. Ездовому под нею вовсе тяжко.'},
+  plastinchatyy_konskiy_dospeh: {hp: 14, soak: 4, slow: 1, bk: 'plate', w: 'пластинчатая броня', t: 'Пластинчатая броня на коня — работа для знатных: конь под нею как за стеной, но тяжелеет и идёт на шаг медленнее. Ездовому под нею вовсе тяжко.'},
+}, C.KH.BARD || {});
+const BARD = () => C.KH.BARD;
+Object.entries(BARD()).forEach(([id, b]) => { const x = DATA.items[id]; if (x) x.notes = b.t; if (C.TRD_BARD) C.TRD_BARD[id] = b.hp; });
+C.khBardOf = h => { const inv = (h && h.inv) || []; let best = null; Object.keys(BARD()).forEach(id => { if (!inv.includes(id)) return; const b = BARD()[id]; if (!best || b.soak > best.b.soak || (b.soak === best.b.soak && b.hp > best.b.hp)) best = {id, b}; }); return best; };
+{ const ih0 = C.isHorseGood; C.isHorseGood = id => !!(BARD()[id]) || !!(ih0 && ih0(id)); }
+/* где броню продают: городская конюшня, бронник и кузнец в городе — по седмицам разное */
+const BARD_P = {
+  horse: {steganyy_konskiy_dospeh: 0.7, kozhanyy_konskiy_dospeh: 0.6, kolchuzhnaya_popona: 0.35, cheshuychatyy_konskiy_dospeh_nepolnyy: 0.3, cheshuychatyy_konskiy_dospeh: 0.2},
+  bronnik: {kolchuzhnaya_popona: 0.5, cheshuychatyy_konskiy_dospeh_nepolnyy: 0.5, cheshuychatyy_konskiy_dospeh: 0.4, plastinchatyy_konskiy_dospeh: 0.25},
+  kuzn: {kolchuzhnaya_popona: 0.35, cheshuychatyy_konskiy_dospeh_nepolnyy: 0.3},
+};
+const BARD_CITY = ['город', 'крепость', 'торг', 'площадь'];
+C.khBardStock = function (g, where, key) {
+  const at = key && C.trdKeyParts && C.trdLocOf ? C.trdLocOf(C.trdKeyParts(key)[1]) : g.loc, n = nodeOf(g, at); if (!n || !BARD_CITY.includes(n.kind)) return [];
+  const wk = Math.floor((day(g) - 1) / 7), P = BARD_P[where] || {};
+  return Object.keys(P).filter(id => DATA.items[id] && (hsh(`bard:${where}:${g.camp}:${key || g.loc}:${wk}:${id}`) % 1000) / 1000 < P[id]);
+};
+{ const sx0 = C.shopExtra; C.shopExtra = function (g, city) { const out = sx0 ? sx0.apply(this, arguments) || [] : [];
+  try { if (g && g.shopMode === 'horse') C.khBardStock(g, 'horse').forEach(id => { if (!out.includes(id)) out.push(id); }); } catch (e) {}
+  return out; }; }
+if (C.trdStock) { const ts0 = C.trdStock; C.trdStock = function (g, key) { const out = ts0.apply(this, arguments) || [];
+  try { const role = (C.trdKeyParts(key) || [])[0]; if (role === 'bronnik' || role === 'kuzn') C.khBardStock(g, role, key).forEach(id => { if (!out.includes(id)) out.push(id); }); } catch (e) {}
+  return out; }; }
+
+/* ================= конь в бою: выучка, броня, тяжесть ================= */
+if (B && B.mountUp) { const mu0 = B.mountUp; B.mountUp = function (S, u, id) {
+  const r = mu0.apply(this, arguments);
+  try { const m = u && u.mount; if (!m) return r; const o = C.horseOf(id) || {};
+    m.base = o.base; if (o.kn) { m.kn = 1; if (o.kn.t) m.sit += 2; }
+    const bd = C.khBardOf(u.ref);
+    if (bd) { m.soak = bd.b.soak; m.bk = bd.b.bk; m.bardW = bd.b.w; m.bardId = bd.id;
+      if (bd.b.slow) { const k = bd.b.slow + (WAR.includes(o.base) ? 0 : 1); u.steps = Math.max(4, u.steps - k); m.bonus -= k; m.slow = k; } }
+  } catch (e) {}
+  return r; }; }
+
+/* ================= 3. натиск ================= */
+const CUBE = [[1, 0, -1], [1, -1, 0], [0, -1, 1], [-1, 0, 1], [-1, 1, 0], [0, 1, -1]];
+const fromCube = (x, y) => ({c: x + (y - (y & 1)) / 2, r: y});
+const leftOf = (S, u) => u.steps - (S.moved || 0) - (u.conds && u.conds.slow ? Math.ceil(u.steps / 2) : 0);
+/* разбег к врагу: прямая из RUN клеток по ровному, последняя — рядом с ним; начало — где стоит всадник или куда он доедет */
+B.chargePlan = function (S, u, t) {
+  if (!u || !t || !u.mount || !B.active(u) || !B.active(t) || t.side === u.side) return null;
+  const N = K().RUN, left = leftOf(S, u); if (left < N) return null;
+  const T = B.toCube(t.c, t.r), foes = B.enemiesOf(S, u), reach = B.reach(S, u); let best = null;
+  CUBE.forEach(d => {
+    const cells = []; for (let k = 1; k <= N + 1; k++) cells.push(fromCube(T[0] - d[0] * k, T[1] - d[1] * k)); // cells[0] — рядом с врагом, cells[N] — начало
+    for (let k = 0; k < N; k++) { const p = cells[k], x = B.cell(S, p.c, p.r); if (!x || B.blockAt(S, x) || B.costAt(S, x) !== 1) return;
+      const o = B.unitAt(S, p.c, p.r); if (o && o !== u) return;
+      if (k > 0 && foes.some(e => e !== t && B.dist(e, p) === 1 && B.holdsZone(e))) return; } // мимо чужого бойца не проскочить
+    const st = cells[N], here = u.c === st.c && u.r === st.r, rc = here ? {cost: 0} : reach[B.key(st.c, st.r)];
+    if (!rc || rc.cost + N > left) return;
+    if (!here) { const sx = B.cell(S, st.c, st.r); if (!sx || B.costAt(S, sx) !== 1) return; }
+    if (!best || rc.cost < best.cost) best = {t: t.id, start: st, run: cells.slice(0, N).reverse(), cost: rc.cost + N};
+  });
+  return best;
+};
+B.chargeTargets = (S, u) => !u || !u.mount ? [] : B.visibleEnemies(S, u).filter(t => !!B.chargePlan(S, u, t));
+B.chargeWhy = function (S, u) {
+  if (!u.mount) return 'Ты пеший.';
+  if (S.acted) return 'Основное действие уже потрачено.';
+  if (S.walk && !S.walk.fight) return 'Не с кем биться.';
+  if (leftOf(S, u) < K().RUN) return 'Шагов на разгон уже не осталось.';
+  if (!B.chargeTargets(S, u).length) return 'Негде разогнаться: до врага нужен ровный прямой разбег, без кустов, ям и чужих бойцов на пути.';
+  return '';
+};
+const lanceOf = u => { const w = u.ref && u.ref.eq && u.ref.eq.weapon, b = w && (R.baseId ? R.baseId(w) : w); return b === 'kopyo_konnoe' || /копь[её] конн/i.test(((u.attacks || [])[0] || {}).name || ''); };
+const BIG = /великан|волот|змей|медвед|тур\b|чудо|лихо|голем|тролл|инрог|грифон|полкан/i;
+/* удар с разбега (без движения: движение — в B.charge) */
+B.chargeHit = function (S, u, t) {
+  const m = u.mount; if (!m) return;
+  const heavy = m.base === 'kon_boevoy_tyazhelyy', dc = heavy ? K().KNOCK.kon_boevoy_tyazhelyy : m.kn && m.base === 'kon_boevoy' ? K().KNOCK.kn : 0;
+  u._chg = {lance: lanceOf(u), heavy}; const hp0 = t.hp;
+  try { B.attack(S, u, t, false); } finally { delete u._chg; }
+  S.acted = true;
+  // конь грудью: тяжёлый сшибает пешего (тайная проверка Силы цели)
+  if (dc && B.active(t) && !t.mount && !(t.bsize >= 1.4) && !BIG.test(String(t.name || '') + ' ' + String((t.ref && t.ref.name) || '')) && !(t.fx && t.fx.flying)) {
+    const sm = t.ref && t.ref.stats ? R.mod(t.ref.stats.str || 10) : Math.floor(((t.saves && t.saves.fort) || 0) / 2);
+    const stands = R.d(20) + sm + Math.floor((t.level || 1) / 2) >= dc;
+    if (stands) B.log(S, `${m.name || 'Конь'} налетает грудью — ${t.name} шатается, но удерживается на ногах.`, '', 'конь не сбил');
+    else { t.conds.prone = 1; B.log(S, `${m.name || 'Конь'} налетает грудью — ${t.name} катится под копыта и не сразу поднимется.`, 'hit', 'сбит с ног: ближний бой по нему легче'); }
+  }
+  return t.hp < hp0;
+};
+B.charge = function (S, u, t) {
+  const p = B.chargePlan(S, u, t); if (!p) return 'К нему не разогнаться: нужен ровный прямой разбег.';
+  if (u.c !== p.start.c || u.r !== p.start.r) { if (!B.move(S, u, p.start.c, p.start.r) || !B.active(u)) return ''; }
+  const m = u.mount; if (!m) return '';
+  const hA = m.name ? (Q.decl(m.name, /а$/.test(m.name) ? 'f' : 'm').a || m.name) : 'коня';
+  B.log(S, `${u.name} пускает ${hA} вскачь, копыта бьют землю — ${t.name} не успевает уйти с дороги!`, 'buff', 'натиск: разбег по прямой');
+  for (const c of p.run) { if (!B.move(S, u, c.c, c.r) || !B.active(u) || !u.mount) return ''; }
+  if (B.active(u) && B.active(t) && B.dist(u, t) === 1) B.chargeHit(S, u, t); else S.acted = true;
+  return '';
+};
+/* попадание и сила удара с разбега */
+if (B.hitMods) { const hm0 = B.hitMods; B.hitMods = function (S, u, t, ranged) { const r = hm0.apply(this, arguments);
+  try { if (u && u._chg && !ranged && Array.isArray(r)) { r[0] += K().HIT; r[1] = (r[1] || []).concat('натиск +' + K().HIT); } } catch (e) {} return r; }; }
+{ const dh0 = B && B.dmgHook; if (B) B.dmgHook = function (S, u, t, ranged, i) { let d = dh0 ? dh0.apply(this, arguments) : 0;
+  try { if (u && u._chg && !ranged && !i) { const a = (u.attacks || [])[0] || {};
+    d += R.dice(a.dmg || '1d6', {L: u.level, mod: 0}) + (u._chg.lance ? (a.bonus || 0) : 0); // разгон: ещё раз кость оружия; конное копьё — весь удар вдвое
+    if (u._chg.heavy) d += 2; } } catch (e) {}
+  return d; }; }
+/* кнопка «Натиск» */
+if (B && B.bfPanel) { const bp0 = B.bfPanel; B.bfPanel = function (S, u, mode) { const out = bp0.apply(this, arguments) || [];
+  try { if (S && u && u.side === 'party' && !u.ai && B.active(u) && u.mount && !(S.walk && !S.walk.fight)) {
+    const w = B.chargeWhy(S, u), ts = w ? [] : B.chargeTargets(S, u);
+    out.push({k: 'dnd', v: 'charge', label: mode === 'bfx_charge' ? 'Натиск: на кого?' : 'Натиск', dis: w, mode: ts.length > 1 ? 'bfx_charge' : null, t: ts.length === 1 ? ts[0].id : null, grp: 'Конь', reset: 1,
+      title: 'Основное действие: разогнать коня по прямой и ударить с разбега — точнее и сильнее простого удара; конным копьём — вдвое. Тяжёлый конь может и сбить пешего с ног. Нужен ровный прямой разбег'}); } } catch (e) {}
+  return out; }; }
+if (B) { const bh0 = B.bfHint; B.bfHint = m => m === 'bfx_charge' ? 'Кого взять в натиск: врага, к которому есть ровный прямой разбег.' : bh0 ? bh0(m) : ''; }
+if (B && B.bfOp) { const bo0 = B.bfOp; B.bfOp = function (S, u, a) {
+  if (!a || a.k !== 'dnd' || a.v !== 'charge') return bo0.apply(this, arguments);
+  const w = B.chargeWhy(S, u); if (w) return w; const t = a.t != null ? B.U(S, a.t) : null; if (!t || t.side === u.side || !B.active(t)) return 'Не та цель.';
+  return B.charge(S, u, t) || ''; }; }
+
+/* ================= 4. конь в награду ================= */
+const ownedHorses = (g, h) => ((h && h.inv) || []).concat(Object.values(g.stable || {}).flatMap(s => (s.items || []).filter(x => x.owner === h.id).map(x => x.id))).filter(id => typeof id === 'string' && id.indexOf('~') > 0 || WAR.includes(id));
+C.khOwns = (g, h) => ownedHorses(g, h);
+C.khGift = function (g, h, why, opt) {
+  if (!g || !h) return null; opt = opt || {};
+  const T = C.wrTier ? C.wrTier(h) : 3, base = opt.base || (T >= 5 ? 'kon_boevoy_tyazhelyy' : 'kon_boevoy');
+  const sd = hsh(`${h.id}:${day(g)}:${why}`), s = sd % SIRES.length; let name = KN_NAMES[(sd >>> 4) % KN_NAMES.length]; if (name === SIRES[s][0]) name = KN_NAMES[((sd >>> 4) + 5) % KN_NAMES.length];
+  const id = C.khMake({base, name, coat: ['black', 'grey', 'bay'][(sd >>> 9) % 3], spd: 1, cap: 10, hp: (kn0(base) || {hp: 19}).hp + 6, temper: ['steady', 'calm', 'hardy'][(sd >>> 12) % 3], s, h: herdOfPpl(h.people), t: 1});
+  h.inv.push(id); const x = R.item(id);
+  const who = opt.who || (g.ws && g.ws.liege && g.ws.liege.who) || (C.wsLiegeName ? C.wsLiegeName(h) : 'князь');
+  h.kh = (h.kh || []).concat({id, why, day: day(g), from: who}).slice(-6); (h.khSeen = h.khSeen || {})[id] = 1;
+  const txt = `${up1(who)} шлёт ${Q.decl(h.name, h.sex).d} ${why} коня из своего табуна: ${x.name.replace(/^./, c => c.toLowerCase())}, ${C.horseOf(id).coat === 'grey' ? 'серый в яблоках' : C.horseOf(id).coat === 'black' ? 'вороной' : 'гнедой'}, ${C.khPedigree(id)}. Выучен под копьё. В грамоте — родословная до третьего колена.`;
+  g.mail = (g.mail || []).concat({from: who, t: C.lordW ? C.lordW(g, 'n') : 'князь', kind: 'gift', head: 'Жалованная грамота', to: h.name, text: txt, day: day(g)}).slice(-6);
+  C.note(g, txt); if (C.wrBook) C.wrBook(g, h, `${fx(h, 'пожалован', 'пожалована')} конём: ${name}, ${C.khPedigree(id)}`);
+  try { if (C.repAdd) C.repAdd(g, g.loc, 1, 'княжий конь'); } catch (e) {}
+  return {id, text: txt};
+};
+/* за новое звание: с десятника, от того, кому присягнул, раз в жизни героя */
+if (C.wrKey) { const wk0 = C.wrKey; C.wrKey = function (g, h) { const r = wk0.apply(this, arguments);
+  try { if (r === true && h && !h.khRank && g.ws && g.ws.liege && C.wrTier(h) >= K().GIFT_TIER && !ownedHorses(g, h).some(C.isKnightHorse)) {
+    h.khRank = day(g); const o = C.khGift(g, h, 'за новое звание'); if (o) g._mwSay = {t: o.text}; } } catch (e) {}
+  return r; }; }
+/* за победу в походе — воеводе, если у него ещё нет рыцарского коня */
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) {
+  const war = !!(S && S.war && S.war.sq && g && g.wcp);
+  const res = be0.apply(this, arguments);
+  try { const w = g && g.wcp; if (war && w && w.st === 'after' && w.won && !w.khDone) { w.khDone = 1;
+    const h = heroById(g, w.hid) || alive(g).filter(x => C.wrHasLadder && C.wrHasLadder(x)).sort((a, b) => C.wrTier(b) - C.wrTier(a))[0];
+    if (h && !ownedHorses(g, h).some(C.isKnightHorse)) { const o = C.khGift(g, h, 'за победу в походе'); if (o && w.res && Array.isArray(w.res.L)) w.res.L.push(o.text); } } } catch (e) { if (typeof console !== 'undefined') console.error('kh war', e); }
+  return res; }; }
+
+/* ================= 5. конь как знак сословия ================= */
+C.khStatus = function (g, h) {
+  if (!h || !C.wrWarrior || !C.wrWarrior(h) || h.cls === 'yaryi' || !C.wrTier || C.wrTier(h) < 3) return '';
+  const hs = ownedHorses(g, h); return hs.some(C.isKnightHorse) ? 'knight' : hs.some(C.isWarHorse) ? 'war' : 'none';
+};
+if (C.wrGlory) { const wg0 = C.wrGlory; C.wrGlory = function (g, h, n, why, key) {
+  try { if (g && h && n > 0) { const st = C.khStatus(g, h), k = st === 'none' ? K().GL_NONE : st === 'knight' ? K().GL_KN : 1;
+    if (k !== 1) { const w = h.wr = h.wr || {r: 0, gl: 0, book: []}, v = n * k + (w.khFr || 0); n = Math.floor(v + 1e-9); w.khFr = Math.round((v - n) * 100) / 100;
+      if (!n) return key && C.wrKey ? C.wrKey(g, h, key, why) : undefined; } } } catch (e) {} // славы не прибавилось, а знаковое событие — в силе
+  return wg0.call(this, g, h, n, why, key); }; }
+/* новый рыцарский конь — молва; в городе о нём говорят */
+const tick = g => { try { alive(g).forEach(h => { const seen = h.khSeen = h.khSeen || {};
+    ownedHorses(g, h).filter(C.isKnightHorse).forEach(id => { if (seen[id]) return; seen[id] = 1; const x = R.item(id), o = C.horseOf(id);
+      C.note(g, `Молва бежит впереди: ${h.name} ${fx(h, 'выехал', 'выехала')} на рыцарском коне — ${o.name}, ${C.khPedigree(id)}. У коновязей только о том и толкуют.`);
+      try { if (C.repAdd) C.repAdd(g, g.loc, 1, 'рыцарский конь'); } catch (e) {}
+      if (C.wrWarrior && C.wrWarrior(h) && h.cls !== 'yaryi' && C.wrGlory) C.wrGlory(g, h, 1, ''); });
+    if (isCity(g) && C.khStatus(g, h) === 'knight' && R.rand() < K().RUMOR_P && (h.khRum || -99) < day(g) - 6) { h.khRum = day(g);
+      try { if (C.repAdd) C.repAdd(g, g.loc, 1, 'рыцарский конь'); } catch (e) {} } }); } catch (e) {} };
+C.KV_TICK = C.KV_TICK || []; C.KV_TICK.push(tick);
+C.khTick = tick;
+/* в Био: свои рыцарские кони с родословной и что говорят о коне */
+if (C.heroBio) { const hb0 = C.heroBio; C.heroBio = function (g, h) { const out = hb0.apply(this, arguments) || [];
+  try { const L = [], gifts = h.kh || [];
+    ownedHorses(g, h).filter(C.isKnightHorse).forEach(id => { const o = C.horseOf(id), x = R.item(id), gft = gifts.find(z => z.id === id);
+      L.push(`${x.name}: ${o.coat === 'grey' ? 'серый в яблоках' : o.coat === 'black' ? 'вороной' : 'гнедой'}, ${(C.TEMPER[o.temper] || {}).w || 'ровный'}, ${C.khPedigree(id)}${gft ? `; ${fx(h, 'пожалован', 'пожалована')} ${gft.why} — ${gft.from}, день ${gft.day}, грамота при нём` : ''}.`); });
+    const st = C.khStatus(g, h);
+    if (st === 'none') L.push(`Боевого коня у ${fx(h, 'него', 'неё')} нет — люди примечают: знатному без коня и слава даётся труднее, и сваты смотрят косо.`);
+    else if (st === 'knight') L.push('О коне говорят у каждой коновязи — и о седоке заодно: славы прибывает скорее.');
+    if (L.length) out.push({t: 'Конь', L}); } catch (e) {}
+  return out; }; }
+/* сватовство: знатному без боевого коня выше себя не свататься; с рыцарским — сваха говорит иначе */
+{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (id === 'wr_brides' && sc && Array.isArray(sc.choices) && g && g.heroes) {
+      const h = heroById(g, g.wrHero) || alive(g).find(x => C.wrWarrior && C.wrWarrior(x)), st = h ? C.khStatus(g, h) : '';
+      if (st === 'none') { const T = C.wrTier(h), above = (C.wrBrides ? C.wrBrides(g, h) : []).filter(b => b.tier > T);
+        sc.lines.push(['n', 'Сваха косится в окно, на коновязь: «А конь-то ваш где боевой? Знатная родня на это смотрит — ниже себя на пешего жениха ещё глянут, а выше — и не ждите»']);
+        sc.choices.forEach(c => { const lb = c.t || c.label || ''; if (above.some(b => lb.indexOf(b.t) >= 0 && lb.indexOf(String(b.n).split(' ')[0]) >= 0)) { c.if = () => false; c.off = 'знатному без боевого коня выше себя не свататься'; } }); }
+      else if (st === 'knight') sc.lines.push(['n', 'Сваха кивает на коновязь: «А конь-то у вас, сказывают, знатный — от доброго отца, из княжьего табуна. Родня невесты такое примечает»']); }
+    // конюшня: рыцарский конь и конская броня — словами
+    if (id === 'stable' && sc && Array.isArray(sc.lines) && g) { const kn = C.horseStock(g).find(C.isKnightHorse), bd = C.khBardStock(g, 'horse');
+      if (kn) { const o = C.horseOf(kn); sc.lines.splice(Math.max(1, sc.lines.length - 1), 0, ['n', `Конюх понижает голос: «А вон тот, ${o.coat === 'grey' ? 'серый в яблоках' : o.coat === 'black' ? 'вороной' : 'гнедой'}, — не для всякого. ${o.name}, ${C.khPedigree(kn)}, выучен под копьё. Такого раз в год приводят, и стоит он как добрый двор»`]); }
+      if (bd.length) sc.lines.push(['n', `На стене у шорника — конская броня: ${bd.map(i => (R.item(i) || {}).name.toLowerCase()).join(', ')}.`]); } } catch (e) {}
+  return sc; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под
