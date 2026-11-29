@@ -89757,6 +89757,85 @@ if (C.crFaithCard) { const fc0 = C.crFaithCard; C.crFaithCard = function (f) { c
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* my_people.js */
+/* Колдовство — «Мои люди» (Ник 29.11): все свои в одном списке, по местам — жёны и мужья, дети, младшие жёны, зазнобы,
+   спасённые и тайная сеть, наделы и своё село, господин, дружина, спутники, недруги. Только слова, без чисел. Без DOM.
+   C.myPeople(g) → {places: [{at, name, home, rows: [{n, w, k}]}], road: [{n, w, k}], far: [{n, w, k}]}
+   k — род строки: fam (семья), kid, heart, net, land, lord, road, foe, warm. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !C.CAMPS) return;
+const nodes = (g, camp) => ((C.CAMPS[camp || g.camp] || {}).map || {}).nodes || {};
+const nName = (g, at, camp) => ((nodes(g, camp)[at] || {}).name) || '';
+const first = n => String(n || '').split(' ')[0];
+const fx = (sex, m, f) => (sex === 'f' ? f : m);
+const decl = (n, sex) => (Q && Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const KIDW = {m: ['младенец', 'малец', 'отрок', 'юноша'], f: ['младенец', 'малая', 'отроковица', 'девушка']};
+const heroesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
+const ST = {maid: 'знакомая', lover: 'зазноба', wife: 'чужая жена', widow: 'вдова', bride: 'невеста'};
+const DRUZH = n => n <= 1 ? 'один воин' : n <= 4 ? 'несколько воинов' : n <= 6 ? 'полдесятка воинов' : n <= 12 ? 'десяток воинов' : n <= 30 ? 'несколько десятков воинов' : 'целая сотня';
+
+C.myPeople = function (g) {
+  const out = {places: [], road: [], far: []}; if (!g || !g.heroes) return out;
+  const H = heroesOf(g), many = H.length > 1, byId = id => H.find(h => h.id === id), whose = id => { const h = byId(id); return many && h ? ` (${first(h.name)})` : ''; };
+  const P = {}, seen = new Set();
+  const xy = at => { if (!/^xy:/.test(String(at || ''))) return at; try { const c = G.W && G.W.world(g).cells[String(at).slice(3)]; return c && c.node ? c.node : null; } catch (e) { return null; } };
+  const names = new Set(); const put = (at, camp, row, home) => { if ((row.k === 'warm' || row.k === 'heart') && names.has(row.n)) return; if (row.k !== 'foe') names.add(row.n); const a0 = at; at = xy(at); if (a0 && !at) { out.far.push(Object.assign({}, row, {w: row.w + ' — в другом краю'})); return; }
+    if (camp && camp !== g.camp) { out.far.push(Object.assign({}, row, {w: row.w + (nName(g, at, camp) ? ' — в другом краю' : '')})); return; }
+    if (!at || !nodes(g)[at]) { out.far.push(row); return; }
+    const key = row.k + '|' + first(row.n) + '|' + at; if (seen.has(key)) return; seen.add(key);
+    const x = P[at] || (P[at] = {at, name: nName(g, at), home: false, rows: []}); if (home) x.home = true; x.rows.push(row); };
+  /* семья: супруги */
+  H.forEach(h => { const s = h.spouse; if (s) put(s.at, s.camp, {n: s.n, w: (s.sex === 'f' ? 'жена' : 'муж') + whose(h.id), k: 'fam'}, true); });
+  Object.values(g.homeSp || {}).forEach(s => { if (!s) return; const h = byId(s.hero || s.exHero);
+    if (s.widow && !s.gone) put(s.at, s.camp, {n: s.n, w: fx(s.sex, 'вдовец', 'вдова') + ' в вашем доме', k: 'fam'}, true);
+    else if (h && (s.gone || s.abandoned) && s.exHero === h.id) put(s.at, s.camp, {n: s.n, w: fx(s.sex, 'брошенный муж', 'брошенная жена') + whose(h.id), k: 'fam'}); });
+  /* дети */
+  try { (C.kidsFams ? C.kidsFams(g) : []).forEach(F => { if (!F || !byId(F.hero)) return; (F.kids || []).filter(k => !k.dead && !k.went).forEach(k => {
+    const stg = C.kidStage ? C.kidStage(g, k) : 1, w = KIDW[k.sex === 'f' ? 'f' : 'm'][stg] || 'дитя', mom = F.sp && F.sp.n ? first(F.sp.n) : '';
+    put(F.at, F.camp, {n: k.n || (k.sex === 'f' ? 'дочь' : 'сын'), w: (k.sex === 'f' ? 'дочь' : 'сын') + ', ' + w + (mom ? ', от ' + (decl(mom, F.sp.sex || 'f').g || mom) : '') + whose(F.hero), k: 'kid'}, true); }); }); } catch (e) {}
+  /* наделы, своё село */
+  try { (C.estates ? C.estates(g) : []).forEach(e => { const E = (C.ESTATE || {})[e.kind]; put(e.node, null, {n: E ? E.name : 'надел', w: e.steward ? 'своё хозяйство, при управляющем' : 'своё хозяйство', k: 'land'}, true); }); } catch (e) {}
+  const W = g.ws || {};
+  if (W.fief) put(W.fief, null, {n: 'Своё село', w: 'люди кланяются вам в пояс', k: 'land'}, true);
+  if (W.liege) { const row = {n: W.liege.who || (C.wsLiegeName ? C.wsLiegeName(byId(W.hid) || H[0]) : 'господин'), w: 'ваш господин: служба, жалование, приказы', k: 'lord'}; if (W.liege.at) put(W.liege.at, null, row); else out.far.push(row); }
+  /* младшие жёны, зазнобы, знакомые */
+  Object.values(g.kvLoc || {}).forEach(r => { if (!r || !byId(r.hid) || r.st === 'gone' || r.st === 'wed') return; const h = byId(r.hid);
+    if (h.spouse && (h.spouse.kv === r.id || first(h.spouse.n) === first(r.n))) return;
+    const jun = r.junior || (r.fromBansh && r.forest);
+    if (jun) { put(r.at, r.camp, {n: r.n, w: (h.sex === 'f' ? 'младший муж' : 'младшая жена') + whose(h.id), k: 'fam'}); return; }
+    if (r.fromBansh) { put(r.at, r.camp, {n: r.n, w: 'спасённая' + (C.rnMembers ? ', из своих' : '') + whose(h.id), k: 'net'}); return; }
+    if ((r.rel || 0) >= 30) put(r.at, r.camp, {n: r.n, w: (r.t || ST[r.st] || 'знакомая') + whose(h.id), k: 'heart'}); });
+  /* тайная сеть — жёны из спасённых */
+  try { (C.rnMembers ? C.rnMembers(g) : []).forEach(m => { if (m.kind === 'wife' && !H.some(h => h.spouse && first(h.spouse.n) === first(m.n))) put(m.at, null, {n: m.n, w: 'жена, из своих — тайная сеть', k: 'net'}); }); } catch (e) {}
+  /* мастера, что к вам расположены */
+  Object.entries(g.folkRel || {}).forEach(([key, v]) => { if (!v || (v.rep || 0) < 30) return; const j = key.indexOf('@'); if (j < 0) return; const role = key.slice(0, j), at = key.slice(j + 1), camp = v.camp || g.camp;
+    if (camp !== g.camp || !C.FOLK || !C.FOLK[role]) return; let p = null; try { p = C.folkPerson(g, role, at); } catch (e) {} if (!p) return;
+    put(at, camp, {n: p.n, w: (p.t || role) + ((v.rep || 0) >= 60 ? ', друг' : ', расположен' + fx(p.sex, '', 'а')), k: 'warm'}); });
+  /* недруги */
+  try { (C.foesOf ? C.foesOf(g) : []).forEach(f => { const row = {n: f.n, w: 'недруг' + (f.why ? ': за то, что ' + f.why : '') + (C.foeMood ? '; ' + C.foeMood(f) : '') + whose(f.hid), k: 'foe'};
+    if (f.at && (!f.camp || f.camp === g.camp)) put(f.at, null, row); else out.far.push(row); }); } catch (e) {}
+  /* в дороге с отрядом */
+  ((g.mercs || []).concat((C.alive(g) || []).filter(h => h.kind === 'merc' && !(g.mercs || []).includes(h)))).filter(m => m && !m.dead).forEach(m => out.road.push({n: m.name, w: (C.clsWord ? C.clsWord(m.cls, m.sex) : 'спутник') + (m.sgSquire ? ', дядька-оруженосец' : m.fwComp ? ', жена по лесному закону' : ', спутник'), k: 'road'}));
+  if (W.n) out.road.push({n: 'Дружина', w: DRUZH(W.n) + (W.liege ? ', жалование платит господин' : ', на вашем жаловании'), k: 'road'});
+  (g.mercIdle || []).forEach(x => { if (x && x.hero) put(x.at, null, {n: x.hero.name, w: 'бывший спутник, ждёт в корчме', k: 'warm'}); });
+  const O = {fam: 0, kid: 1, land: 2, lord: 3, net: 4, heart: 5, warm: 6, foe: 7};
+  out.places = Object.values(P).map(x => (x.rows.sort((a, b) => (O[a.k] || 0) - (O[b.k] || 0)), x)).sort((a, b) => (b.home - a.home) || (b.rows.length - a.rows.length) || a.name.localeCompare(b.name));
+  return out;
+};
+C.myPeopleCount = g => { const M = C.myPeople(g); return M.places.length + M.road.length + M.far.length; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const MARK = {fam: '♥', kid: '•', land: '⌂', lord: '★', net: '✦', heart: '♡', warm: '·', foe: '✕', road: '›'};
+C.myPeopleHTML = function (g) {
+  const M = C.myPeople(g); const row = r => `<li class="mp-${r.k}"><span class="mp-m">${MARK[r.k] || '·'}</span> <b>${esc(r.n)}</b> — ${esc(r.w)}</li>`;
+  const block = (t, L, sub) => L.length ? `<div class="it" style="display:block"><b>${esc(t)}</b>${sub ? ` <span class="note">${esc(sub)}</span>` : ''}<ul class="jold" style="margin:4px 0 8px;list-style:none;padding-left:4px">${L.map(row).join('')}</ul></div>` : '';
+  const html = block('В дороге', M.road) + M.places.map(x => block(x.name, x.rows, x.home ? 'дом' : (x.at === g.loc ? 'вы здесь' : ''))).join('') + block('В другом краю и без места', M.far);
+  return html ? `<div class="list">${html}</div>` : '<p class="note">Своих людей пока нет: ни дома, ни родни, ни друзей по сёлам.</p>';
+};
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под

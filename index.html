@@ -50455,7 +50455,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291113"></script><script>
+</script><script src="world.js?v=202611291312"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51803,6 +51803,7 @@ function showJournal(tab) {
   if (isFreeJ) { if ((g.taleLore || []).length) tabs.push(['lore', 'Летопись']); if (C.facVisible) tabs.push(['world', 'Силы']); if (camp.scenes.w2_fame) tabs.push(['fame', 'Молва']); if (g.w2lb && Object.keys(g.w2lb.got || {}).length && camp.scenes.w2_lorebits) tabs.push(['texts', 'Письмена']); }
   if (C.bookSections && C.bookSections(g).length) tabs.push(['book', 'Книга']); // всё прочитанное: грамотки, сказы, записки, летопись дел (Ник 29.11)
   if (C.heroBio && C.alive(g).some(h => C.heroBio(g, h).length)) tabs.push(['bio', 'Био']); // семья, младшие жёны и где живут, спасённые, дела (Ник 29.11)
+  if (C.myPeopleHTML && C.myPeopleCount(g)) tabs.push(['ppl', 'Мои люди']); // все свои по местам (Ник 29.11)
   if (C.bestiaryHTML) tabs.push(['beast', 'Бестиарий']); // w2_bestiary: книга знания о врагах — во всех сценариях
   const loreT = () => `<div class="list">${(g.taleLore || []).slice().reverse().map(x => `<div class="it"><span class="r" style="margin:0;min-width:56px">день ${x.day || ''}</span><span><b>${esc(x.title || '')}</b><br>${esc(x.t || '')}</span></div>`).join('')}</div>`;
   const worldT = () => `<div class="list">${(C.facVisible ? C.facVisible(g) : []).map(id => { const F = C.FACTIONS[id]; const pk = (C.facPerks ? C.facPerks(g, id) : []).map(x => x.t).filter(Boolean), th = (C.facThreats ? C.facThreats(g, id) : []).map(x => x.t).filter(Boolean);
@@ -51811,7 +51812,7 @@ function showJournal(tab) {
     return `<div class="stabs">${S.map(x => `<button class="btn small ${x.id === cur.id ? 'on' : ''}" data-bks="${x.id}">${esc(x.t)}</button>`).join('')}</div><div class="list">${cur.items.map((it, k) => `<details class="it" style="display:block"${k === 0 ? ' open' : ''}><summary><b>${esc(it.h)}</b>${it.sub ? ` <span class="note">${esc(it.sub)}</span>` : ''}</summary><p style="margin:6px 0 4px;line-height:1.5;white-space:pre-line">${esc(it.text)}</p></details>`).join('')}</div>`; };
   const bioT = () => C.alive(g).filter(h => h.kind !== 'merc').map(h => { const B = C.heroBio(g, h); return B.length ? `<h4 class="jh">${esc(h.name)}</h4>${B.map(x => `<div class="it" style="display:block"><b>${esc(x.t)}</b><ul class="jold" style="margin:4px 0 8px">${x.L.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}` : ''; }).join('') || '<p class="note">Пока писать нечего.</p>';
   openModal(`<h3 class="ttl"><span class="ui-i i-write"></span>Журнал · ${esc(camp.name)}</h3><div class="stabs jtabs">${tabs.map(([k, t]) => `<button class="btn small ${JTAB === k ? 'on' : ''}" data-jtab="${k}">${t}</button>`).join('')}</div>
-    <div class="jbody">${JTAB === 'jobs' ? deals : JTAB === 'notes' ? notes : JTAB === 'lore' && isFreeJ ? loreT() : JTAB === 'world' && isFreeJ ? worldT() : JTAB === 'fame' && isFreeJ ? scLines('w2_fame') : JTAB === 'texts' && isFreeJ ? scLines('w2_lorebits') : JTAB === 'beast' && C.bestiaryHTML ? C.bestiaryHTML(g, BK_F) : JTAB === 'bio' && C.heroBio ? `<div class="list">${bioT()}</div>` : JTAB === 'book' && C.bookSections ? bookT() : main}</div>`);
+    <div class="jbody">${JTAB === 'jobs' ? deals : JTAB === 'notes' ? notes : JTAB === 'lore' && isFreeJ ? loreT() : JTAB === 'world' && isFreeJ ? worldT() : JTAB === 'fame' && isFreeJ ? scLines('w2_fame') : JTAB === 'texts' && isFreeJ ? scLines('w2_lorebits') : JTAB === 'beast' && C.bestiaryHTML ? C.bestiaryHTML(g, BK_F) : JTAB === 'bio' && C.heroBio ? `<div class="list">${bioT()}</div>` : JTAB === 'book' && C.bookSections ? bookT() : JTAB === 'ppl' && C.myPeopleHTML ? C.myPeopleHTML(g) : main}</div>`);
   const m = $('#modal');
   m.querySelectorAll('[data-jtab]').forEach(b => b.onclick = () => showJournal(b.dataset.jtab));
   m.querySelectorAll('[data-bkf]').forEach(b => b.onclick = () => { BK_F = b.dataset.bkf; showJournal('beast'); });
