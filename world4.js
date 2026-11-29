@@ -10777,7 +10777,9 @@ const take = (x) => { const i = x.h.inv.indexOf(x.id); if (i >= 0) x.h.inv.splic
 const SVAT_ST = ['widow', 'maid', 'left', 'freed'];
 const exempt = r => !r || !!(r.forest || r.fromBansh || r.junior || r.noble != null || r.rich);
 const svOf = (g, r) => ((g && g.svat) || {})['kv:' + (r && r.id)] || null;
-C.ringNeeded = (g, r) => !!(r && SVAT_ST.includes(r.st) && !exempt(r) && !r.ringGiven && !svOf(g, r));
+/* ждёт ребёнка (или бросила ремесло ради него) — кольца не нужно (Ник 29.11: «нет») */
+const pregOf = (g, r) => { try { return !!(C.kvPregOf && C.kvPregOf(g, 'loc:' + r.id)); } catch (e) { return false; } };
+C.ringNeeded = (g, r) => !!(r && SVAT_ST.includes(r.st) && r.st !== 'freed' && !pregOf(g, r) && !exempt(r) && !r.ringGiven && !svOf(g, r));
 const hinted = r => !!(r && (r.svatHint || r.st === 'freed' || r.demand || r.promise || r.wedPush));
 C.ringHinted = hinted;
 const she = r => (r && r.sex === 'f' ? 'она' : 'он');

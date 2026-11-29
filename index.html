@@ -41702,12 +41702,15 @@ function folkTalk(g, sc, role, at, p, r, k, fam) {
         g2.folkJobs = g2.folkJobs || {}; const bk = at + '#' + role; g2.folkJobs[bk] = g2.folkJobs[bk] || {day: g2.day, offers: []}; g2.folkJobs[bk].offers.push(j);
         g2.jobOffer = j.id; g2.jobFrom = g2.folkAt ? 'road' : 'town'; g2.folkLast = null; return 'q_offer'; }});
     }
+    /* мастерица — тоже с кольцом (Ник 29.11: «да»): любимый камень скажет сама, когда любит; без кольца с ним предложения нет */
+    const ringR = (C.ringStone && who && who.sex !== p.sex && p.sex === 'f') ? {id: 'folk:' + k, n: p.n, t: p.t, rank: 'master', st: 'maid', hid: who.id} : null;
+    if (ringR && r.love && r.rep >= 90 && !r.stoneKnown) { r.stoneKnown = 1; lines.push(['n', fill(`{N} перебирает бусы и вдруг говорит, не глядя: «Матушка носила колечко с камушком — ${C.ringStoneWord(C.ringStone(ringR), 'a')}. Вот бы и мне такое… да кто ж подарит»`, p, who)]); }
     if (who && r.love && r.rep >= 100) {
       const wed = who.sex !== p.sex;
       if (wed && p.sex === 'm') lines.push(['n', fill('{N} вдруг опускается на одно колено. В руке — кольцо: «{h}. Я не умею красиво. Выходи за меня»', p, who)]);
       ch.push({own: who.id, t: wed ? (p.sex === 'm' ? `${who.name}: ответить «да»` : `${who.name}: сделать предложение`) : `${who.name}: побрататься${p.sex === 'f' ? ' — стать посестрами' : ''}`,
-        if: g2 => !(wed ? bonded(g2, who, 'wed') || who.spouse : bonded(g2, who, 'brat')), off: wed ? 'у героя уже есть семья' : 'у героя уже есть побратим',
-        do: g2 => { const rr = C.relOf(g2, role, at), h2 = heroById(g2, rr.who); if (!h2) return 'folk'; rr.bond = wed ? 'wed' : 'brat'; rr.bondDay = g2.day; rr.giftAt = g2.day;
+        if: g2 => !(wed ? bonded(g2, who, 'wed') || who.spouse : bonded(g2, who, 'brat')) && !(ringR && !(r.stoneKnown && C.ringFind(g2, ringR))), off: wed ? (ringR && !(r.stoneKnown && C.ringFind(g, ringR)) ? (r.stoneKnown ? 'нужно обручальное кольцо с её камнем — у ювелира' : 'рано: она ещё не сказала, что ей по сердцу') : 'у героя уже есть семья') : 'у героя уже есть побратим',
+        do: g2 => { const rr = C.relOf(g2, role, at), h2 = heroById(g2, rr.who); if (!h2) return 'folk'; if (ringR) { const x = C.ringFind(g2, ringR); if (!x) return 'folk'; const i = x.h.inv.indexOf(x.id); if (i >= 0) x.h.inv.splice(i, 1); } rr.bond = wed ? 'wed' : 'brat'; rr.bondDay = g2.day; rr.giftAt = g2.day;
           if (wed) h2.spouse = {n: p.n, role, at, camp: g2.camp, sex: p.sex}; if (wed) C.relSettle(g2);
           if (C.spiritAdd) C.spiritAdd(g2, wed ? 2 : 1, wed ? 'Свадьба! Гуляли до утра.' : 'Братчина: пили из одного ковша.');
           if (C.passH) C.passH(g2, wed ? 6 : 2);
@@ -42149,7 +42152,7 @@ const staffLvl = e => +((/Уровень материала (\d)/.exec(e.notes |
 STAFFS().forEach(e => { const id = 'zag_' + e.id.replace(/^posoh_/, ''), L = staffLvl(e); if (DATA.items[id]) return;
   DATA.items[id] = {id, _t: 'g', category: 'материалы', name: 'Заготовка для посоха: ' + e.name.replace(/^Посох:\s*/, '').toLowerCase(), price: [0, 3000, 6000, 12000, 25000][L] || 3000, weight_kg: 1.5,
     notes: `Резчик сделает из неё посох: ${e.effect} Нужна «Резьба» не ниже ${['', 'обученного', 'профессионала', 'мастера', 'эксперта'][L]}.`}; e._zag = id; e._lvl = L; });
-const RARE = [['podzemnoe_serebro', 'Подземное серебро, 1 ед.', 3000, 'yuvelir_podzemnoe_serebro'], ['alatyr', 'Алатырь-камень', 8000, 'yuvelir_alatyr'], ['navya_ruda', 'Навья руда, 1 ед.', 5000, 'yuvelir_navya_ruda'], ['gromovaya_strela', 'Громовая стрела (камень Перуна)', 6000, 'yuvelir_gromovaya_strela']];
+const RARE = [['podzemnoe_serebro', 'Подземное серебро, 1 ед.', 3000, 'yuvelir_podzemnoe_serebro'], ['alatyr', 'Алатырь-камень', 40000, 'yuvelir_alatyr'], ['navya_ruda', 'Навья руда, 1 ед.', 5000, 'yuvelir_navya_ruda'], ['gromovaya_strela', 'Громовая стрела (камень Перуна)', 6000, 'yuvelir_gromovaya_strela']];
 RARE.forEach(([id, name, price]) => { if (!DATA.items[id]) DATA.items[id] = {id, _t: 'g', category: 'материалы', name, price, weight_kg: 0.3, notes: 'Редкость: из неё ювелир сделает кольцо или оберег.'}; });
 
 
@@ -50507,7 +50510,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291936"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291936"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291936"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291936"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291943"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291943"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291943"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291943"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
