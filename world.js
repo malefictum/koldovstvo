@@ -89732,6 +89732,31 @@ if (C.giveXP) { const gx0 = C.giveXP; C.giveXP = function (g) { const hs = (g &&
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* faith_perks.js */
+/* Колдовство — малые прибавки веры к проверкам (Ник 29.11: «вера должна давать какие-то малые бонусы проверкам»).
+   У каждой веры — два навыка по её нраву. Принял веру — эти проверки чуть легче; ревнителю и выше — ещё чуть легче.
+   Око — Дипломатия и Вера (порядок и слово); Перун — Запугивание и Атлетика (гроза и сила); Велес — Выживание и Знахарство
+   (тропа и скот); Мокошь — Медицина и Знахарство (роды и доля); Сварог — Ловкость рук и Торговля (ремесло и цена работы);
+   Стрибог — Поиск и Выживание (ветер и дорога); Чернобог — Обман и Скрытность (тень); Каменные Деды — Грамота и Атлетика
+   (память рода и межа); Вечное Небо — Выживание и Запугивание (степь и слово под небом); Круг Созвездий — Грамота и Поиск.
+   Тайная прибавка к броску (C.FPK), в интерфейсе — только слова в карточке веры. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !R.check) return;
+C.FPK = Object.assign({BASE: 1, HIGH: 2, HIGH_ST: 3}, C.FPK || {});
+C.FAITH_SKILLS = {oko: ['Дипломатия', 'Вера'], perun: ['Запугивание', 'Атлетика'], veles: ['Выживание', 'Знахарство'], mokosh: ['Медицина', 'Знахарство'],
+  svarog: ['Ловкость рук', 'Торговля'], stribog: ['Поиск', 'Выживание'], chernobog: ['Обман', 'Скрытность'], dedy: ['Грамота', 'Атлетика'], nebo: ['Выживание', 'Запугивание'], zvezdy: ['Грамота', 'Поиск']};
+const faithOf = h => { try { const p = C.fpOf ? C.fpOf(h) : null; return p && p.f ? p.f : null; } catch (e) { return null; } };
+C.faithCheckBonus = function (h, skill) { const f = h && skill ? faithOf(h) : null; if (!f || !(C.FAITH_SKILLS[f] || []).includes(skill)) return 0;
+  const st = C.fpStage ? C.fpStage(h) : 0; return st >= C.FPK.HIGH_ST ? C.FPK.HIGH : C.FPK.BASE; };
+const ck0 = R.check;
+R.check = function (h, stat, skill, dc) { const r = ck0.apply(this, arguments); try { const b = C.faithCheckBonus(h, skill); if (b && r && typeof r.total === 'number') { r.total += b; r.ok = r.roll === 20 || (r.roll !== 1 && r.total >= dc); } } catch (e) {} return r; };
+C.faithSkillsWord = f => { const L = C.FAITH_SKILLS[f]; return L ? `Помогает в делах, что ей близки: ${L.map(x => '«' + x + '»').join(' и ')} — чуть легче; ревнителю и выше — заметнее.` : ''; };
+if (C.crFaithCard) { const fc0 = C.crFaithCard; C.crFaithCard = function (f) { const c = fc0.apply(this, arguments); try { if (c && C.FAITH_SKILLS[f]) c.parts.splice(1, 0, {h: 'В проверках', t: C.faithSkillsWord(f)}); } catch (e) {} return c; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под
