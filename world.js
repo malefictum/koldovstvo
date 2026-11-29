@@ -20227,7 +20227,7 @@ C.fdgReveal = function (g, id, via) {
   if (hidden(g, F)) { const cell = siteCell(g, F); if (cell) { const s = {id: poiOf(F), kind: F.kind === 'kurgan' ? 'barrow' : 'ruins', c: cell.c, r: cell.r, boost: 0, name: F.name, day: g.day, fx: F.id};
     g.rumorSites = (g.rumorSites || []).concat(s); W.world(g); W.reveal(g, W.world(g).cells[W.key(s.c, s.r)], 1); } }
   const near = hidden(g, F) && C.CAMPS[g.camp].map.nodes[anchorOf(g, F)];
-  C.note(g, `${F.name}: ${via === 'note' && F.note ? F.note : F.rumor || 'теперь известно, где это место'}${near ? ` Место — неподалёку от ${near.name}, отмечено на карте.` : ''}`);
+  C.note(g, `${F.name}: ${via === 'note' && F.note ? F.note : F.rumor || 'теперь известно, где это место'}${near ? ` Место — ${C.placeAt ? C.placeAt('неподалёку от', near.name) : 'неподалёку от места «' + near.name + '»'}, отмечено на карте.` : ''}`);
   return F;
 };
 /* скрытые, о которых ещё не знают, — по краю */
@@ -57905,7 +57905,9 @@ if (C.enter) { const en0 = C.enter; C.enter = function (g, id) {
   try { if (isFree(g) && id === 'free_place' && !g._preview) C.blightTry(g); } catch (e) {}
   return en0.apply(this, arguments); }; }
 /* строки и кнопка на сцене места; молва о бедах соседей */
-const offersOf = (g, loc) => { const b = C.blightAt(g, loc); if (!b) return []; const taken = new Set((g.jobs || []).map(j => j.id)); return (g.w2bl.at[loc].offers || []).filter(j => !taken.has(j.id)); };
+const offersOf = (g, loc) => { const b = C.blightAt(g, loc); if (!b) return []; const taken = new Set((g.jobs || []).map(j => j.id));
+  // одно и то же дело от двух людей («разогнать лихих людей» у купца и у старосты) — одной кнопкой (QA 29.11)
+  const seen = new Set(); return (g.w2bl.at[loc].offers || []).filter(j => !taken.has(j.id)).filter(j => { let k = j.kind; try { k = Q.title(j).toLowerCase(); } catch (e) {} if (seen.has(k)) return false; seen.add(k); return true; }); };
 if (FREE.scenes.free_place) { const fp0 = FREE.scenes.free_place; FREE.scenes.free_place = function (g) {
   const sc = fp0.apply(this, arguments);
   if (!isFree(g) || !sc || !Array.isArray(sc.lines)) return sc;
@@ -57916,7 +57918,7 @@ if (FREE.scenes.free_place) { const fp0 = FREE.scenes.free_place; FREE.scenes.fr
       else if (!C.w2fresh || C.w2fresh(g, 'bl:' + g.loc, 1)) add.push(Ln(pk(b.D.still, g.day + g.loc), 1));
       const offs = offersOf(g, g.loc);
       if (offs.length && Array.isArray(sc.choices)) { const k = sc.choices.findIndex(c => /^Уйти на карту/.test(c.t || ''));
-        const ch = {t: 'Беда: чем помочь', w2: 'bl', free: 1, do: () => 'w2bl_help'}; if (k >= 0) sc.choices.splice(k, 0, ch); else sc.choices.push(ch); } }
+        const ch = {t: 'Беда: чем помочь', bl: 1, free: 1, do: () => 'w2bl_help'}; /* не w2: беда — на площади, не под «Люди и вести» (QA 29.11) */ if (k >= 0) sc.choices.splice(k, 0, ch); else sc.choices.push(ch); } }
     else if (W && W.world && n.reg) {
       const w = W.world(g), here = w.nodeAt[g.loc];
       const near = C.blightsLive(g).filter(x => x.loc !== g.loc && NODES[x.loc] && NODES[x.loc].reg === n.reg && here && w.nodeAt[x.loc] && W.dist(here, w.nodeAt[x.loc]) <= K.rumorDist)[0];
@@ -57957,7 +57959,11 @@ if (C.buyPrice) { const bp0 = C.buyPrice; C.buyPrice = function (g, h, x) { cons
   const m = C.blightPriceMul(g, x); return m === 1 ? p : Math.max(1, Math.round(p * m)); }; }
 if (C.freeHirePrice) { const hp0 = C.freeHirePrice; C.freeHirePrice = function (g) { const p = hp0.apply(this, arguments); const b = isFree(g) && C.blightAt(g, g.loc);
   return b && b.k === 'nabor' && p ? Math.round(p * K.hire / 10) * 10 : p; }; }
-/* мор: корчма заперта */
+/* мор: корчма заперта — и кнопок «Корчма…» на площади нет (вход ставит folk.js через Q.inject; «Корчма: сменить героя» — тоже
+   за её дверью); «Дела войны» остаются на площади: free.js кладёт их в корчму, только если вход в неё есть (QA 29.11) */
+if (Q.inject) { const inj0 = Q.inject; Q.inject = function (g, sceneId, choices) { let out = inj0.apply(this, arguments);
+  try { const b = isFree(g) && sceneId === 'free_place' && C.blightAt(g, g.loc); if (b && b.k === 'mor' && Array.isArray(out)) out = out.filter(c => !(c && (c.go === 'folk_tavern' || (c.swap && /^Корчма/.test(c.label || ''))))); } catch (e) {}
+  return out; }; }
 if (FREE.scenes.folk_tavern) { const ft0 = FREE.scenes.folk_tavern; FREE.scenes.folk_tavern = function (g) { const b = isFree(g) && C.blightAt(g, g.loc);
   if (b && b.k === 'mor') return {title: 'Корчма', bg: 'tavern', art: 'tavern', lines: [['n', 'Двери корчмы заколочены досками, на них углём начерчена восьмилучевая звезда и пучок полыни. Пока мор, здесь не наливают и не пускают.']],
     choices: [{t: 'Назад', free: 1, go: 'free_place'}]};
@@ -74732,6 +74738,7 @@ const day = g => g.day || 1;
 const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const heroById = (g, id) => (g.heroes || []).find(h => h.id === id) || null;
 const nodeName = (g, at) => { try { return C.CAMPS[g.camp].map.nodes[at].name; } catch (e) { return 'селе'; } };
+const nodeIn = (g, at) => { const n = nodeName(g, at); return n !== 'селе' && C.placeAt ? C.placeAt('в', n) : 'в ' + n; }; // «в Ольшанке», а не «в Ольшанка»
 const atKey = g => g.folkAt || g.loc;
 const SV = g => (g.svat = g.svat || {});
 const WED_RX = {kv_local: /^(Посвататься|Взять в жёны)/, folk: /: (сделать предложение|ответить «да»)$/};
@@ -74773,7 +74780,7 @@ C.sceneOf = function (g, id) {
     if (E.stage === 'agreed') { put({label: 'Сговор: о выкупе и дне свадьбы', t: 'Сговор', dis: null, do: g2 => { g2.svCur = Object.assign({}, src); return 'sv_sgovor'; }}); return sc; }
     if (E.stage === 'set') {
       if (d === E.wedDay) { put({label: 'Сыграть свадьбу — сегодня ваш день', t: 'Свадьба', dis: c && c.dis ? c.dis : null, do: g2 => { g2.svCur = Object.assign({}, src); return 'sv_wed'; }}); }
-      else { if (i >= 0) sc.choices.splice(i, 1); lines.push(['n', `Свадьба назначена на ${E.wedDay}-й день${d < E.wedDay ? ` — через ${E.wedDay - d} дн.` : ''}. Играть — здесь, в ${nodeName(g, E.at)}.`]); }
+      else { if (i >= 0) sc.choices.splice(i, 1); lines.push(['n', `Свадьба назначена на ${E.wedDay}-й день${d < E.wedDay ? ` — через ${E.wedDay - d} дн.` : ''}. Играть — здесь, ${nodeIn(g, E.at)}.`]); }
       return sc; }
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
@@ -74791,7 +74798,7 @@ SC.sv_sgovor = g => { const E0 = g.svCur, E = E0 && SV(g)[E0.key]; if (!E) retur
   const v = vykupOf(E);
   return {title: 'Сговор', bg: 'village', art: 'village', lines: [['n', `Родня ${ona(E)} сажает за стол, режут каравай. Говорят о выкупе — ${R.priceText(v)}, «как у людей заведено» — и о дне свадьбы.`]],
     choices: K().DAYS.map(n => ({t: `Ударить по рукам: свадьба через ${n === 7 ? 'неделю' : 'две недели'} (выкуп ${R.priceText(v)})`, if: g2 => (g2.purse || 0) >= v, off: 'не хватает на выкуп', do: g2 => { const X = SV(g2)[E.key]; if (!X || (g2.purse || 0) < v) return 'sv_sgovor';
-      g2.purse -= v; X.stage = 'set'; X.wedDay = day(g2) + n; X.vykup = v; if (C.note) C.note(g2, `Сговорились: свадьба с ${X.n} — на ${X.wedDay}-й день, в ${nodeName(g2, X.at)}. Не опоздать бы.`); return backTo(g2); }}))
+      g2.purse -= v; X.stage = 'set'; X.wedDay = day(g2) + n; X.vykup = v; if (C.note) C.note(g2, `Сговорились: свадьба с ${X.n} — на ${X.wedDay}-й день, ${nodeIn(g2, X.at)}. Не опоздать бы.`); return backTo(g2); }}))
       .concat([{t: 'Подумать ещё', do: backTo}])}; };
 SC.sv_wed = g => { const E0 = g.svCur; if (!E0) return {title: 'Свадьба', bg: 'village', lines: [['n', 'Свадьбы нет.']], choices: [{t: 'Назад', do: backTo}]};
   const W = ['Скромно: свои да родня', 'Всем селом: столы на улице', 'Пир горой: гусли, медовуха, три дня гулять'];
@@ -74824,9 +74831,9 @@ C.svDay = function (g) {
       try { const h = hero(g, E); if (h && C.grimeStage && C.grimeStage(h) >= 1) p -= 0.15; } catch (e) {}
       p -= 0.05 * (rankM(E) - 1);
       const yes = (hsh(E.key + '|ans|' + E.sent) % 1000) / 1000 < Math.max(0.15, Math.min(0.95, p));
-      if (yes) { E.stage = 'agreed'; if (C.note) C.note(g, `Сваты вернулись от родни ${E.n}: согласны! Теперь — сговор: о выкупе и дне свадьбы, в ${nodeName(g, E.at)}.`); }
+      if (yes) { E.stage = 'agreed'; if (C.note) C.note(g, `Сваты вернулись от родни ${E.n}: согласны! Теперь — сговор: о выкупе и дне свадьбы, ${nodeIn(g, E.at)}.`); }
       else { E.stage = 'refused'; E.retry = d + K().RETRY; relDown(g, E, 10); if (C.note) C.note(g, `Сваты вернулись ни с чем: родня ${E.n} отказала. «Не ко двору», — сказали.`); } }
-    if (E.stage === 'set' && d === E.wedDay && E.toldDay !== d) { E.toldDay = d; if (C.note) C.note(g, `Сегодня свадьба с ${E.n} — в ${nodeName(g, E.at)}. Гости ждут.`); }
+    if (E.stage === 'set' && d === E.wedDay && E.toldDay !== d) { E.toldDay = d; if (C.note) C.note(g, `Сегодня свадьба с ${E.n} — ${nodeIn(g, E.at)}. Гости ждут.`); }
     if (E.stage === 'set' && d > E.wedDay) { delete SV(g)[E.key]; relDown(g, E, K().MISS_REL);
       try { if (C.repAdd) C.repAdd(g, E.at, K().MISS_REP, 'жених не пришёл на свадьбу'); } catch (e) {}
       if (C.note) C.note(g, `В свой день на свадьбу не пришли. Столы стояли накрытые, гости разошлись. ${E.n} в обиде, сговор расторгнут, по селу — худая молва.`); } }); };
@@ -79937,11 +79944,20 @@ QT.def = t => QT.defOf(t.tid, t.gen);
 QT.ctx = (g, t) => Object.assign({}, t.cast, {f: t.f, at: t.at || '', g, t});
 /* имя села в падежах: «в Ольшанке», «из Ольшанки», «к Ольшанке» */
 /* падежи мест: Липки — в Липках, из Липок; Коровино — в Коровине (как на карте); Выселки, Бугры… (QA 29.11: «в Липки») */
-C.placeDecl = function (n) { n = String(n || ''); if (!n) return null; if (/\s/.test(n)) return {n, g: n, d: n, a: n, i: n, p: n};
+/* «Брод на Ольше», «Курган под бором»: склоняется первое слово, хвост с предлогом — как есть («у Брода на Ольше»); прочие составные
+   имена («Старая мельница») не склоняем — для них C.placeAt(предлог, имя) говорит «у места «…»» (QA 29.11) */
+const PLACE_TAIL = /^(\S+)(\s+(?:на|под|у|за|при|над|в|во|с|со|из|до|близ|возле|от|по|меж|между|посреди)\s.*)$/;
+C.placeDecl = function (n) { n = String(n || ''); if (!n) return null;
+  if (/\s/.test(n)) { const m0 = n.match(PLACE_TAIL); if (m0 && /^[А-ЯЁ][а-яё-]+$/.test(m0[1])) { const d = C.placeDecl(m0[1]); if (d) { const o = {n}; ['g', 'd', 'a', 'i', 'p'].forEach(k => { o[k] = d[k] + m0[2]; }); return o; } }
+    return {n, g: n, d: n, a: n, i: n, p: n, fixed: 1}; }
   let m; if ((m = n.match(/^(.*[кгх])и$/))) return {n, g: m[1].replace(/([кгх])$/, 'о$1'), d: m[1] + 'ам', a: n, i: m[1] + 'ами', p: m[1] + 'ах'};
   if ((m = n.match(/^(.*)ы$/))) return {n, g: m[1], d: m[1] + 'ам', a: n, i: m[1] + 'ами', p: m[1] + 'ах'};
   if ((m = n.match(/^(.*[^и])о$/))) return {n, g: m[1] + 'а', d: m[1] + 'у', a: n, i: m[1] + 'ом', p: m[1] + 'е'};
   const f = /[ая]$/.test(n), d = Object.assign({}, Q.decl(n, f ? 'f' : 'm')); if (!f) d.a = n; return d; }; // город — не живой: «в Таррен», не «в Таррена»
+/* предлог + место в нужном падеже; несклоняемое составное — «у места «Старая мельница»» */
+C.placeAt = function (prep, n) { const d = C.placeDecl(n); if (!d) return ''; const k = {у: 'g', от: 'g', из: 'g', до: 'g', близ: 'g', возле: 'g', около: 'g', 'неподалёку от': 'g', к: 'd', в: 'p', во: 'p', о: 'p', на: 'p', 'в_': 'a', с: 'i', за: 'i', под: 'i', над: 'i'}[prep] || 'g';
+  const pr = prep === 'в_' ? 'в' : prep; if (!d.fixed) return `${pr} ${d[k]}`;
+  const mesto = {g: 'места', d: 'месту', a: 'место', i: 'местом', p: 'месте'}[k]; return `${pr} ${mesto} «${n}»`; };
 QT.atF = c => { const n = (c.t && c.t.atName) || ''; if (!n) return null; return C.placeDecl(n); };
 QT.inAt = c => { const f = QT.atF(c); return f ? 'в ' + f.p : 'в селе'; };
 QT.fromAt = c => { const f = QT.atF(c); return f ? 'из ' + f.g : 'из села'; };
@@ -89206,7 +89222,9 @@ function onEnter(g, id) {
     if (b && b.k === 'mor' && raw && !raw.vedOff) {
       const j = C.vedMakeJob(g, 'cure', 'starosta', ['undead', 'ghost', 'swamp', 'imps']);
       raw.vedOff = j ? j.id : 'none';
-      if (j) { j.w2bl = g.loc; j.blight = 'mor'; j.node = g.loc; j.vedMor = 1; (raw.offers = raw.offers || []).push(j); }
+      if (j) { j.w2bl = g.loc; j.blight = 'mor'; j.node = g.loc; j.vedMor = 1;
+        // «Унять мор» — одно: дело старосты для ведьмака заменяет такое же у знахарки (если его ещё не взяли) (QA 29.11)
+        const taken = new Set((g.jobs || []).map(x => x.id)); raw.offers = (raw.offers || []).filter(o => o.kind !== 'cure' || taken.has(o.id)); raw.offers.push(j); }
     }
   }
   okoTry(g);
@@ -89971,6 +89989,10 @@ C.sceneOf = function (g, id) {
         const o = C.rgChest(g2, {tier: (dd.bossDown || dd.lvl >= 8) ? 4 : 3, L: dd.lvl, where: 'dungeon'});
         if (o) { o.lines.forEach(t => dd.msg.push(t)); if (dd.loot) { dd.loot.m = (dd.loot.m || 0) + o.m; o.items.forEach(x => dd.loot.items.push(x)); } }
         return 'dungeon'; }}); }
+    // вставленные выше выборы приходят «сырыми» ({t, do}) — уже после того, как сцена собрана: без label и i кнопка выходила
+    // пустой («undefined»), а нажатие попадало по чужому номеру (QA 29.11, хозяйский тайник в сокровищнице)
+    if (sc && Array.isArray(sc.choices)) { let nx = sc.choices.reduce((m, c) => (c && typeof c.i === 'number' ? Math.max(m, c.i) : m), -1) + 1;
+      sc.choices.forEach(c => { if (c && c.label == null && c.t != null) { c.label = typeof c.t === 'function' ? c.t(g, C.ctx ? C.ctx(g) : {}) : c.t; if (typeof c.i !== 'number') c.i = nx++; } }); }
   } catch (e) {}
   return sc;
 };
@@ -90838,6 +90860,105 @@ if (G.B && G.B.duelStart) { const ds0 = G.B.duelStart; G.B.duelStart = function 
     if ((hsh('dr' + day(g) + g.camp) % 1000) / 1000 < K().DREAM_P) { const t = C.gmDream(g); if (t && t !== S.dream && C.note) { S.dream = t; C.note(g, `Сон. ${t}`); } }
     Object.keys(S.mem).forEach(at => { S.mem[at] = S.mem[at].filter(x => day(g) - x.d < K().MEM_KEEP); if (!S.mem[at].length) delete S.mem[at]; }); } } catch (e) {}
   return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ui_words.js */
+/* Колдовство — числа в подписях кнопок словами (правило Ника: в интерфейсе только слова, в подписях кнопок числа — только цены;
+   QA 29.11). Без DOM.
+   • C.uiWords(текст) — переписывает в подписи то, что не цена: сложность проверки («сложность 13» → «трудно»), уровень
+     («6-й ур.» → «с большим опытом»), круг чар («2-й круг» → «второй круг»), ступени («со 2-й ступени» → «со второй ступени»),
+     прибавки («+1/+2/+3/+4 к попаданию» → «растущая со ступенью прибавка к попаданию», «+2 за ступень» → «прибавка с каждой
+     ступенью», «+1 к Воле» → «небольшая прибавка к Воле»), сроки и очки («2 дня» → «два дня», «2 очка» → «два очка»),
+     счёт вещей («×3» → «(три штуки)», «(есть 2)» → «(есть)»). Цены («3 зм 7 см») не трогает.
+   • Применяется ко всем выборам сцены (label и причина неактивности dis) обёрткой C.sceneOf — до scene_tidy.
+   • C.dcWord(сложность), C.lvlWord(уровень), C.numWord(n, род), C.ordWord(n, падеж) — для интерфейса боя и окон (ui.js).
+   Что оставлено числом: цены, названия вещей (стрелы «(20)», верёвка «15 м», «1 ед.» — имя товара в данных), лист героя. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.sceneOf) return;
+const M = ['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять', 'десять', 'одиннадцать', 'двенадцать', 'тринадцать', 'четырнадцать', 'пятнадцать', 'шестнадцать', 'семнадцать', 'восемнадцать', 'девятнадцать'];
+const TENS = ['', '', 'двадцать', 'тридцать', 'сорок', 'пятьдесят', 'шестьдесят', 'семьдесят', 'восемьдесят', 'девяносто'];
+/* n словами: род 'm' | 'f' | 'n' (один / одна / одно, два / две) */
+C.numWord = function (n, sex) {
+  n = Math.round(+n); if (!(n >= 0)) return String(n); if (n === 0) return 'ноль'; if (n >= 100) return n === 100 ? 'сто' : 'много';
+  const one = sex === 'f' ? 'одна' : sex === 'n' ? 'одно' : 'один', two = sex === 'f' ? 'две' : 'два';
+  const small = k => k === 1 ? one : k === 2 ? two : M[k];
+  if (n < 20) return small(n);
+  const t = Math.floor(n / 10), u = n % 10; return TENS[t] + (u ? ' ' + small(u) : '');
+};
+const plural = (n, a, b, c) => { const k = Math.abs(n) % 100, u = k % 10; return k > 10 && k < 20 ? c : u === 1 ? a : u >= 2 && u <= 4 ? b : c; };
+C.numPhrase = (n, a, b, c, sex) => `${C.numWord(n, sex)} ${plural(n, a, b, c)}`;
+/* порядковые: 'm' — именительный мужского («первый круг»), 'fg' — родительный женского («с третьей ступени») */
+const ORD_M = ['', 'первый', 'второй', 'третий', 'четвёртый', 'пятый', 'шестой', 'седьмой', 'восьмой', 'девятый', 'десятый'];
+const ORD_FG = ['', 'первой', 'второй', 'третьей', 'четвёртой', 'пятой', 'шестой', 'седьмой', 'восьмой', 'девятой', 'десятой'];
+C.ordWord = (n, kind) => { const L = kind === 'fg' ? ORD_FG : ORD_M; return L[n] || (C.numWord(n) + (kind === 'fg' ? '-й' : '-й')); };
+/* сложность проверки — словами */
+C.dcWord = dc => { dc = +dc || 0; return dc <= 10 ? 'легко' : dc <= 13 ? 'непросто' : dc <= 16 ? 'трудно' : dc <= 19 ? 'очень трудно' : 'почти невозможно'; };
+/* уровень спутника — словами (без рода: подходит и к «ведьмаку», и к «ведьмачке») */
+C.lvlWord = L => { L = +L || 1; return L <= 2 ? 'новичок' : L <= 5 ? 'с опытом' : L <= 9 ? 'с большим опытом' : L <= 14 ? 'из лучших' : 'из лучших во всём Порубежье'; };
+/* прибавка одним числом — словами */
+const bonusWord = (n, neg) => { n = +n; const w = n <= 1 ? 'небольшая' : n <= 2 ? 'заметная' : n <= 4 ? 'большая' : 'огромная'; return `${w} ${neg ? 'помеха' : 'прибавка'}`; };
+const SEQ = '[+−-]?\\d+(?:\\/[+−-]?\\d+){2,}';
+const PRICE_RX = /\d[\d\s]*\s*(?:зм|см|мм)(?![а-яё])/g;
+const NOUN_GEN = {хита: 'хитов', хит: 'хитов', ход: 'ходов', хода: 'ходов', Силы: 'Силы', урона: 'урона'};
+C.uiWords = function (s) {
+  if (typeof s !== 'string' || !/\d/.test(s)) return s;
+  // цены — в сторону, чтобы их не задеть
+  const keep = []; let t = s.replace(PRICE_RX, m => { keep.push(m); return '\u0001' + (keep.length - 1) + '\u0002'; });
+  if (!/\d/.test(t.replace(/\u0001\d+\u0002/g, ''))) return s;
+  t = t
+    .replace(/сложность (\d+)/g, (m, n) => C.dcWord(n))
+    .replace(/(\d+)-й ур\.(?:,)?/g, (m, n) => C.lvlWord(n) + (m.endsWith(',') ? ',' : ''))
+    .replace(/(\d+)-й круг/g, (m, n) => C.ordWord(+n, 'm') + ' круг')
+    .replace(/, круг (\d+)(?!\d)/g, (m, n) => ', ' + C.ordWord(+n, 'm') + ' круг')
+    .replace(/(^|[\s(«])(со?) (\d+)-й(?= ступен|,|\s|$)/g, (m, a, p, n) => `${a}${+n === 2 ? 'со' : 'с'} ${C.ordWord(+n, 'fg')}`)
+    // ступенчатые ряды прибавок
+    .replace(new RegExp(`(?:на )?(${SEQ}) (сильнее|больше|слабее|хуже)`, 'g'), (m, q, w) => `тем ${w}, чем выше ступень`)
+    .replace(new RegExp(`(дешевле|хуже) на (${SEQ})( Силы)?`, 'g'), (m, w) => `${w} — тем заметнее, чем выше ступень`)
+    .replace(new RegExp(`(${SEQ}) вместо [+−-]?\\d+`, 'g'), 'тем меньше, чем выше ступень')
+    .replace(new RegExp(`(${SEQ}) к `, 'g'), 'растущая со ступенью прибавка к ')
+    .replace(new RegExp(`(${SEQ}) (урона|хитов|Силы)`, 'g'), (m, q, w) => `${w === 'хитов' ? 'хиты' : w === 'Силы' ? 'Сила' : 'урон'} — тем больше, чем выше ступень`)
+    .replace(new RegExp(`: (${SEQ})(?=$|[;.,)])`, 'g'), ' — тем больше, чем выше ступень')
+    .replace(new RegExp(`(${SEQ})`, 'g'), 'растущая со ступенью прибавка')
+    .replace(/(растущая со ступенью прибавка к [^,;—]+?)(?:,| и)? растущая со ступенью прибавка к/g, '$1 и к')
+    // «+2 за ступень», «+3 хита за каждую ступень», «+1 к Воле за ступень»
+    .replace(/\+\d+ к ([^,;—()]+?) за (?:каждую )?ступень/g, 'прибавка к $1 с каждой ступенью')
+    .replace(/\+\d+ ([А-Яа-яё]+) за (?:каждую )?ступень/g, (m, w) => `больше ${NOUN_GEN[w] || w} с каждой ступенью`)
+    .replace(/\+\d+ за (?:каждую )?ступень/g, 'прибавка с каждой ступенью')
+    .replace(/на (\d+) хита? больше за ступень/g, 'тем больше, чем выше ступень')
+    .replace(/(\d+) хита? больше за ступень/g, 'больше с каждой ступенью')
+    .replace(/\(\+\d+ мастеру, \+\d+ эксперту\)/g, '(у мастера и эксперта — больше)')
+    .replace(/\(\+\d+ у эксперта\)/g, '(у эксперта — больше)')
+    .replace(/, \+\d+ у эксперта/g, ', у эксперта — больше')
+    .replace(/(?:на )?\+(\d+) (\([^)]*\) )?(сильнее|больше)/g, (m, n, par, w) => `${+n <= 1 ? 'немного' : 'заметно'} ${w}${par ? ' ' + par.trim() : ''}`)
+    .replace(/([+−-])(\d+) (к|ко) /g, (m, sg, n, k) => `${bonusWord(n, sg !== '+')} ${k} `)
+    .replace(/с −(\d+)(?=$|[;.,)])/g, 'с помехой')
+    .replace(/\+(\d+) (урона|хита|хитов|ход|хода)/g, (m, n, w) => `больше ${NOUN_GEN[w] || w}`)
+    // сроки, очки, штуки
+    .replace(/(\d+) (день|дня|дней)(?![а-яё])/g, (m, n) => C.numPhrase(+n, 'день', 'дня', 'дней'))
+    .replace(/(\d+) (седмица|седмицы|седмиц)(?![а-яё])/g, (m, n) => C.numPhrase(+n, 'седмица', 'седмицы', 'седмиц', 'f'))
+    .replace(/(\d+) (час|часа|часов)(?![а-яё])/g, (m, n) => C.numPhrase(+n, 'час', 'часа', 'часов'))
+    .replace(/(\d+) (очко|очка|очков)(?![а-яё])/g, (m, n) => C.numPhrase(+n, 'очко', 'очка', 'очков', 'n'))
+    .replace(/\s*\(есть (\d+)\)/g, (m, n) => +n > 0 ? ' (есть)' : ' (нет)')
+    .replace(/\s*\(есть (\d+), нужно (\d+)\)/g, (m, a, b) => +a >= +b ? ' (есть)' : ' (не хватает)')
+    .replace(/нужно (\d+), есть (\d+)/g, (m, a, b) => +b >= +a ? 'есть' : 'не хватает')
+    .replace(/ ×(\d+)/g, (m, n) => +n <= 1 ? '' : ` (${C.numPhrase(+n, 'штука', 'штуки', 'штук', 'f')})`)
+    .replace(/ по (\d+)(?= —)/g, (m, n) => ' по ' + C.numWord(+n))
+    .replace(/(\d+) ч(?![а-яё])/g, (m, n) => C.numPhrase(+n, 'час', 'часа', 'часов'))
+    .replace(/, 1 ед\.(?![а-яё])/g, '')
+    .replace(/растёт до \d+d\d+/g, 'растёт со ступенью')
+    .replace(/ещё \+1(?!\d)/g, 'ещё немного').replace(/ещё \+(\d+)/g, 'ещё больше')
+    .replace(/Защита от крита \+\d+ \(враг критует на \d+ реже\)/g, 'защита от крита: враг реже бьёт наверняка')
+    .replace(/−\d+ за каждый кубик/g, 'слабее на каждый кубик')
+    // «перековать на сталь (+1)», «Сделать: добротная (+1)» — имя ступени уже сказано словом
+    .replace(/\s\(\+\d\)/g, '');
+  return t.replace(/\u0001(\d+)\u0002/g, (m, k) => keep[+k]);
+};
+const tidy = c => { if (!c) return; if (typeof c.label === 'string') c.label = C.uiWords(c.label); if (typeof c.dis === 'string') c.dis = C.uiWords(c.dis); };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments); try { if (sc && Array.isArray(sc.choices)) sc.choices.forEach(tidy); } catch (e) {} return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 

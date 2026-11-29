@@ -26269,7 +26269,7 @@ C.nearestRaise = function (g) {
 const SCENES = {
   carry_dead: g => { const k = g.carryDead, bs = C.bodies(g); if (!k || !bs.length) return {title: 'Дорога', bg: 'road', lines: [['n', 'Нести больше некого. Дорога ведёт дальше.']], choices: [{t: 'Дальше', go: 'map'}]};
     const n = C.CAMPS[g.camp].map.nodes[k.to] || {name: 'храм', kind: 'храм'}, ms = g.mercs.map(m => m.name).join(', '), b = bs[bs.length - 1];
-    return {title: 'Тело несут', bg: 'road', lines: [['n', `${b.name} пал${(b.hero || b).sex === 'f' ? 'а' : ''}. ${ms} ${g.mercs.length > 1 ? 'не бросили: заворачивают тело в плащ и несут' : ((g.mercs[0] || {}).sex === 'f' ? 'не бросила' : 'не бросил') + ': заворачивает тело в плащ и несёт'} в ${n.name} — туда, где ещё могут вернуть из Нави.`]],
+    return {title: 'Тело несут', bg: 'road', lines: [['n', `${b.name} пал${(b.hero || b).sex === 'f' ? 'а' : ''}. ${ms} ${g.mercs.length > 1 ? 'не бросили: заворачивают тело в плащ и несут' : ((g.mercs[0] || {}).sex === 'f' ? 'не бросила' : 'не бросил') + ': заворачивает тело в плащ и несёт'} ${C.placeAt ? C.placeAt('в_', n.name) : 'в ' + n.name} — туда, где ещё могут вернуть из Нави.`]],
       choices: [{t: k.h ? `Донести до места: ${n.name} (${C.hoursText ? C.hoursText(k.h) : k.h + ' ч'})` : 'Внести внутрь', do: g2 => { const kk = g2.carryDead; if (!kk) return 'map'; if (kk.h) C.passH(g2, kk.h); g2.loc = kk.to; g2.pos = null; g2.posNode = null; if (W && W.isHex && W.isHex(g2)) W.pos(g2); return 'carry_dead2'; }}]};
   },
   carry_dead2: g => { const bs = C.bodies(g), n = C.CAMPS[g.camp].map.nodes[g.loc] || {kind: 'храм'}, oko = n.kind !== 'капище';
@@ -27057,6 +27057,9 @@ const apply = function (h, id, t) {
 /* выучить: how = {mentor:true} — платно, {teacher: hero} — у товарища, {free:true} — наёмник сам */
 /* занятость: герой учится, пока остальные свободны. Время — четверти дня. */
 C.qNow = g => g.day * 4 + (g.time || 0);
+/* сколько ждать — словами, без числа дня (правило Ника для подписей кнопок): «до вечера», «до завтрашнего утра», «ещё два дня» */
+C.qLeftText = (g, q) => { const now = C.qNow(g), d = Math.floor(q / 4) - g.day, t = q % 4, T = ['утра', 'полудня', 'вечера', 'ночи'];
+  if (q <= now) return 'уже скоро'; if (d <= 0) return 'до ' + T[t]; if (d === 1) return 'до завтрашнего ' + (['утра', 'полудня', 'вечера', 'ночи'][t]); return 'ещё ' + (C.numPhrase ? C.numPhrase(d, 'день', 'дня', 'дней') : d + ' дн.'); };
 C.qText = q => { const d = Math.floor(q / 4), t = q % 4; return `${d}-го дня, ${(C.TIMES && C.TIMES[t]) || ''}`.replace(/, $/, ''); };
 C.busyText = (g, h) => h.busy ? `${h.name} учится («${h.busy.what}») до ${C.qText(h.busy.until)}` : '';
 C.busyHeroes = g => C.alive(g).filter(h => h.busy);
@@ -27373,7 +27376,7 @@ C.learnChoices = function (g, idsFor, back) {
     no.slice(0, 6).forEach(a => ch.push({t: `${nm}${P[a.id].name} → ${C.TIER_NAME[a.n.t]}`, own: h.id, learn: {h: h.id, id: a.id}, if: () => false, off: a.n.err}));
   });
   const busy = C.busyHeroes(g);
-  if (busy.length) { const until = Math.max(...busy.map(h => h.busy.until)); ch.push({t: `Ждать, пока доучатся (до ${C.qText(until)})`, do: g2 => { C.waitBusy(g2); g2.profLast = null; return back; }}); }
+  if (busy.length) { const until = Math.max(...busy.map(h => h.busy.until)); ch.push({t: `Ждать, пока доучатся (${C.qLeftText ? C.qLeftText(g, until) : 'до ' + C.qText(until)})`, do: g2 => { C.waitBusy(g2); g2.profLast = null; return back; }}); }
   return {lines, choices: ch};
 };
 Object.keys(C.MENTORS).forEach(key => {
@@ -29086,7 +29089,7 @@ C.outCastOpts = function (g, h, id) {
 C.outCast = function (g, h, id, arg) {
   const s = DATA.spellById[id], o = C.outCastOpts(g, h, id).find(x => x.arg === arg); if (!o || o.why) return {err: o ? o.why : 'нельзя'};
   h.power -= R.spellCost(h, s);
-  if (C.OUTCAST[id] === 'pero') { const n = C.CAMPS[g.camp].map.nodes[arg]; g.loc = arg; g.posNode = arg; if (G.W && G.W.isHex(g)) { const c = G.W.world(g).nodeAt[arg]; g.pos = {c: c.c, r: c.r}; G.W.reveal(g, c, 2); } C.pass(g, 1); const t = `${h.name} творит «Перо вестника» — и отряд стоит в ${n.name}.`; C.note(g, t); return {ok: true, text: t, scene: n.scene}; }
+  if (C.OUTCAST[id] === 'pero') { const n = C.CAMPS[g.camp].map.nodes[arg]; g.loc = arg; g.posNode = arg; if (G.W && G.W.isHex(g)) { const c = G.W.world(g).nodeAt[arg]; g.pos = {c: c.c, r: c.r}; G.W.reveal(g, c, 2); } C.pass(g, 1); const t = `${h.name} творит «Перо вестника» — и отряд стоит ${C.placeAt ? C.placeAt('в', n.name) : 'в ' + n.name}.`; C.note(g, t); return {ok: true, text: t, scene: n.scene}; }
   if (C.OUTCAST[id] === 'gold') { const pct = Math.min(100, 20 + 5 * h.level + 5 * R.mod(h.stats.int)), v = Math.round(R.item(arg).price * pct / 100); h.inv.splice(h.inv.indexOf(arg), 1); if (g.net) h.gold = (h.gold || 0) + v; else g.purse += v; g.goldDay = g.day + ':' + h.id; const t = `${R.item(arg).name} у ${h.name} в руках становится золотом: ${R.priceText(v)}.`; C.note(g, t); return {ok: true, text: t}; }
   if (C.OUTCAST[id] === 'ritual') { let k = 0; h.inv = h.inv.filter(x => { if (k < 2 && (R.item(x) || {}).category === 'компоненты') { k++; return false; } return true; }); h.ritual = g.day + 30; while (C.isNight && !C.isNight(g)) C.pass(g, 1); C.pass(g, 2); const t = `${h.name} всю ночь творит обряд над заговорённой безделицей: +1 ко всем проверкам до ${h.ritual}-го дня.`; C.note(g, t); return {ok: true, text: t}; }
   return {err: 'нельзя'};
@@ -31983,9 +31986,9 @@ B.startTurn = function (S, u) {
 };
 C.TRICKS = {
   steal: {name: 'Стащить', text: 'Срезать кошель или вытащить склянку из-за пояса. Добыча — после боя.'},
-  disarm: {name: 'Выбить оружие', text: 'Враг два хода дерётся голыми руками: −3 к попаданию, урон с кулака.'},
+  disarm: {name: 'Выбить оружие', text: 'Враг два хода дерётся голыми руками: попадает хуже, бьёт как кулаком.'},
   dust: {name: 'Пыль в глаза', text: 'Горсть пыли в лицо: враг ослеп на ход. Не берёт слепых от рождения, духов и мёртвых.'},
-  trip: {name: 'Подножка', text: 'Враг летит наземь: по лежачему вблизи +2, встать — полхода.'},
+  trip: {name: 'Подножка', text: 'Враг летит наземь: по лежачему вблизи бить легче, встать — полхода.'},
 };
 B.trickWhy = function (S, u, k, t) {
   if (!isCls(u, 'tat')) return 'не тать';
@@ -32242,8 +32245,10 @@ Q.inject = function (g, sceneId, choices) {
   let out = inj0.apply(this, arguments);
   const n = nodeOf(g); if (!n || n.scene !== sceneId || !['село', 'город', 'подворье', 'стан'].includes(n.kind)) return out;
   out = out.slice(); let i = out.length ? Math.max(...out.map(c => c.i)) + 1 : 0;
-  if (thief(g) && (g.time || 0) < 3) out.push({i: i++, label: 'Потолкаться на торгу', go: 'rogue_pick'});
-  if (burgler(g) && (g.time || 0) === 3) out.push({i: i++, label: 'Присмотреть богатый дом', go: 'rogue_night'});
+  // rogueNow — дело можно сделать прямо сейчас (не было кражи здесь сегодня / дом — не раньше чем через три дня):
+  // у татя и душегуба такие кнопки стоят на площади, а не в «По городу» (free.js, QA 29.11)
+  if (thief(g) && (g.time || 0) < 3) out.push({i: i++, label: 'Потолкаться на торгу', go: 'rogue_pick', rogue: 1, rogueNow: g.pickDay !== g.day + ':' + g.loc});
+  if (burgler(g) && (g.time || 0) === 3) out.push({i: i++, label: 'Присмотреть богатый дом', go: 'rogue_night', rogue: 1, rogueNow: (g.burgDay || -9) + 3 <= g.day});
   return out;
 };
 /* отметки в описании классов */
@@ -32271,7 +32276,7 @@ C.META = {
   over: {name: 'Перегрузка', text: 'Вложить больше Силы: урон и сложность как у круга выше. Может ударить отдачей.', cost: s => Math.max(1, s.circle || 1)},
   far: {name: 'Дальше', text: 'Чары летят вдвое дальше.', cost: () => 1},
   quiet: {name: 'Тихо', text: 'Без жеста и слова: враг рядом не успеет ударить.', cost: () => 1},
-  twin: {name: 'Двойная', text: 'Одиночные чары по врагу — ещё по одной цели в 3 клетках от первой.', cost: s => Math.max(1, s.circle || 1)},
+  twin: {name: 'Двойная', text: 'Одиночные чары по врагу — ещё по одной цели неподалёку от первой.', cost: s => Math.max(1, s.circle || 1)},
 };
 B.metaToggle = function (S, u, k) {
   if (!isCls(u, 'charovnik') || !C.META[k]) return 'не колдун';
@@ -34345,11 +34350,13 @@ C.estateSell = function (g, e, k) {
 };
 C.estateSteward = function (g, e, on) { e.steward = !!on; e.payDay = g.day; return {ok: true}; };
 C.stewardShare = g => Math.max(0.15, 0.3 - 0.05 * best(g, 'torgovlya'));
+/* в подписи кнопки — словами, без чисел (правило Ника): треть, четверть, пятая часть, шестая часть */
+C.stewardShareText = g => { const s = C.stewardShare(g); return s >= 0.29 ? 'без малого треть дохода' : s >= 0.24 ? 'четверть дохода' : s >= 0.19 ? 'пятую часть дохода' : 'шестую часть дохода'; };
 
 /* ---------- сутки: доход копится, управляющий шлёт серебро, случаются беды ---------- */
 const TROUBLE = {
-  raid: {name: 'набег', news: (g, e) => `Гонец из ${(nodes(g)[e.node] || {}).name || 'села'}: лихие люди наведались ${E[e.kind].short === 'надел' ? 'на ваш надел' : 'к вашему хозяйству'} и обещали вернуться.`},
-  fire: {name: 'пожар', news: (g, e) => `Дурная весть: ${E[e.kind].short} в ${(nodes(g)[e.node] || {}).name || 'селе'} горел${e.kind === 'izba' || e.kind === 'dvor' || e.kind === 'ugol' ? '' : 'а'}. Что уцелело — ждёт хозяина.`},
+  raid: {name: 'набег', news: (g, e) => `Гонец ${(nodes(g)[e.node] || {}).name && C.placeAt ? C.placeAt('из', nodes(g)[e.node].name) : 'из села'}: лихие люди наведались ${E[e.kind].short === 'надел' ? 'на ваш надел' : 'к вашему хозяйству'} и обещали вернуться.`},
+  fire: {name: 'пожар', news: (g, e) => `Дурная весть: ${E[e.kind].short} ${(nodes(g)[e.node] || {}).name && C.placeAt ? C.placeAt('в', nodes(g)[e.node].name) : 'в селе'} горел${e.kind === 'izba' || e.kind === 'dvor' || e.kind === 'ugol' ? '' : 'а'}. Что уцелело — ждёт хозяина.`},
   blight: {name: 'неурожай', news: (g, e) => e.kind === 'dvor' ? `Из ${(nodes(g)[e.node] || {}).name || 'села'} пишут: на скот напал падёж.` : `Из ${(nodes(g)[e.node] || {}).name || 'села'} пишут: хлеб полёг, колос пустой.`},
 };
 C.ESTATE_TROUBLE = TROUBLE;
@@ -34373,7 +34380,7 @@ C.estateDay = function (g) {
     } else if (g.day - e.trouble.day >= 10) C.estateResign(g, e, true);
     if (e.steward && !e.trouble && g.day - e.payDay >= 7) {
       e.payDay = g.day; const sum = Math.floor(e.acc), mine = r10(sum * (1 - C.stewardShare(g)));
-      if (mine > 0) { if (C.estateCredit) C.estateCredit(g, e, mine); else g.purse += mine; e.acc = 0; C.note(g, `Управляющий из ${(nodes(g)[e.node] || {}).name || 'села'} прислал ${R.priceText(mine)}: столько за седмицу дал${['izba', 'dvor', 'ugol'].includes(e.kind) ? '' : 'а'} ${E[e.kind].short}. Свою долю он, как уговорено, оставил себе.`); }
+      if (mine > 0) { if (C.estateCredit) C.estateCredit(g, e, mine); else g.purse += mine; e.acc = 0; C.note(g, `Управляющий ${(nodes(g)[e.node] || {}).name && C.placeAt ? C.placeAt('из', nodes(g)[e.node].name) : 'из села'} прислал ${R.priceText(mine)}: столько за седмицу дал${['izba', 'dvor', 'ugol'].includes(e.kind) ? '' : 'а'} ${E[e.kind].short}. Свою долю он, как уговорено, оставил себе.`); }
     }
   });
 };
@@ -34486,6 +34493,8 @@ C.stash = g => { g.stash = g.stash || []; return g.stash; };
 const eqCount = (h, id) => Object.values(h.eq || {}).filter(x => x === id).length;
 C.stashFree = (h) => [...new Set(h.inv)].filter(id => h.inv.filter(x => x === id).length > eqCount(h, id));
 C.stashCap = g => { const e = C.estates(g).find(x => x.kind === 'ugol'); return e ? [0, 20, 40, 80][e.level] : 0; };
+/* наполненность сундука — словами для подписи кнопки */
+C.stashFillText = g => { const n = C.stash(g).length, cap = C.stashCap(g) || 1, k = n / cap; return !n ? 'пустой' : k >= 1 ? 'полон' : k >= 0.75 ? 'почти полон' : k >= 0.4 ? 'наполовину' : 'почти пустой'; };
 C.stashPut = function (g, h, id) {
   if (!C.estatesHere(g).some(e => e.kind === 'ugol')) return {err: 'своего угла здесь нет'};
   if (C.stash(g).length >= C.stashCap(g)) return {err: 'сундук полон'};
@@ -34553,7 +34562,7 @@ SC.est_home = g => {
     if (e.acc >= 10) ch.push({t: `Забрать накопленное (${R.priceText(r10(Math.floor(e.acc)))})`, own: e.owner || undefined, do: g2 => { const t = C.estateCollect(g2, true); g2.estLast = t.join(' ') || 'Пока нечего забирать.'; return 'est_home'; }});
     if (e.level < 3) { const pr = C.estatePrice(e.kind, e.level + 1);
       ch.push({t: `Расширить: ${K.lv[e.level + 1]} — ${R.priceText(pr)}`, own: e.owner || undefined, if: g2 => g2.purse >= pr, off: `не хватает серебра: нужно ${R.priceText(pr)}`, do: g2 => { const r = C.estateUpgrade(g2, C.estates(g2).find(x => x.id === e.id)); g2.estLast = r.err || r.text; return 'est_home'; }}); }
-    if (K.week) ch.push({own: e.owner || undefined, t: e.steward ? 'Отказать управляющему — забирать самим' : `Поставить управляющего (берёт ${Math.round(C.stewardShare(g) * 100)} из сотни)`,
+    if (K.week) ch.push({own: e.owner || undefined, t: e.steward ? 'Отказать управляющему — забирать самим' : `Поставить управляющего (берёт ${C.stewardShareText ? C.stewardShareText(g) : 'долю дохода'})`,
       do: g2 => { const x = C.estates(g2).find(y => y.id === e.id); C.estateSteward(g2, x, !x.steward); g2.estLast = x.steward ? 'Управляющий кланяется: «Каждую седмицу гонец будет у вас с серебром».' : 'Управляющему заплатили за труды и отпустили.'; return 'est_home'; }});
     if (e.kind === 'kuznya') {
       ch.push({t: 'Наточить оружие отряду (даром)', do: g2 => { const r = C.estateSharpen(g2); g2.estLast = r.err || r.text; return 'est_home'; }});
@@ -34561,7 +34570,7 @@ SC.est_home = g => {
     }
     if (e.kind === 'ugol') {
       ch.push({t: 'Заночевать в своём углу', do: g2 => { C.rest(g2, true); g2.estLast = 'Своя горница, свой засов. Выспались без чужого храпа и без платы.'; C.note(g2, 'Ночь в своём углу: выспались, раны затянулись.'); return 'est_home'; }});
-      ch.push({t: `Открыть сундук (${C.stash(g).length} из ${C.stashCap(g)})`, do: g2 => { g2.estChest = null; return 'est_chest'; }});
+      ch.push({t: `Открыть сундук (${C.stashFillText ? C.stashFillText(g) : 'свой'})`, do: g2 => { g2.estChest = null; return 'est_chest'; }});
     }
     ch.push({own: e.owner || undefined, t: `Продать: ${K.short} (${R.priceText(r10(e.invested * 0.6) + r10(Math.floor(e.acc)))})`, do: g2 => { const r = C.estateSell(g2, C.estates(g2).find(x => x.id === e.id), 0.6); g2.estLast = r.text; return C.estatesHere(g2).length ? 'est_home' : nodeScene(g2); }});
   });
@@ -40789,6 +40798,7 @@ const grpOf = c => {
   if (c.swap) return 'swap';
   if (c.inn) return 'inn';
   if (c.go === 'war_hub') return 'war';
+  if (c.rogue && c.rogueNow && rogueCls(G0)) return 'other'; // тать и душегуб: кража, которую можно сделать сейчас, — на площади
   if (c.place === 'hub' || (typeof c.go === 'string' && HUB_GO.has(c.go))) return 'hub';
   if (/^Своё хозяйство/.test(t)) return 'dg0';
   return 'other';
@@ -40798,7 +40808,8 @@ const hubLabel = n => (KIND_TOWN.includes(n.kind) ? 'По городу: маст
 const freeI = (chs, want) => { const used = new Set(chs.map(c => c.i)); let i = want; while (used.has(i)) i++; return i; };
 const freeIs = (chs, want, n) => { const used = new Set(chs.map(c => c.i)), out = []; let i = want; while (out.length < n) { if (!used.has(i)) out.push(i); i++; } return out; };
 /* разложить полную сцену места: что наверх, что в корчму, что к людям, что в «ещё просят» */
-C.placeSplit = function (g, sc) {
+let G0 = null; const rogueCls = g => !!(g && C.alive(g).some(h => h.cls === 'tat' || h.cls === 'dushegub'));
+C.placeSplit = function (g, sc) { G0 = g;
   const n = camp.map.nodes[g.loc] || {}, ch = sc.choices.filter(c => !(c.inn && /только в (городах|столицах)/.test(c.dis || '')));
   const by = {}; ch.forEach(c => { const k = grpOf(c); (by[k] = by[k] || []).push(c); });
   const tavE = (by.tav || [])[0], hubE = (by.hubEntry || [])[0];
@@ -41630,7 +41641,7 @@ function folkTalk(g, sc, role, at, p, r, k, fam) {
   else if (t === 3) lines.splice(0, 1, ['n', fill(pickL(g, CLOSE, k), p, kn || C.alive(g)[0])]);
   else if (t >= 1) lines.splice(0, 1, ['n', fill(pickL(g, GREET[t], k), p, C.alive(g)[0])]);
   // подарки, что накопились
-  if (fam && r.gifts && r.gifts.length) ch.unshift({t: `Забрать, что ${p.sex === 'f' ? 'она' : 'он'} отложил${p.sex === 'f' ? 'а' : ''}: ${r.gifts.length}`, do: g2 => { const rr = C.relOf(g2, role, at), h2 = heroById(g2, rr.who) || C.alive(g2)[0];
+  if (fam && r.gifts && r.gifts.length) ch.unshift({t: `Забрать, что ${p.sex === 'f' ? 'она' : 'он'} отложил${p.sex === 'f' ? 'а' : ''}${r.gifts.length > 1 ? ' — гостинцы' : ' — гостинец'}`, do: g2 => { const rr = C.relOf(g2, role, at), h2 = heroById(g2, rr.who) || C.alive(g2)[0];
     const got = (rr.gifts || []).splice(0); got.forEach(id => h2.inv.push(id)); g2.folkLast = `${h2.name} получает: ${got.map(id => (R.item(id) || {}).name || id).join(', ').toLowerCase()}.`; C.note(g2, g2.folkLast); return 'folk'; }});
   // поговорить
   if (!r.bond) ch.push({t: 'Поговорить', do: g2 => { const rr = C.relOf(g2, role, at), h2 = C.alive(g2)[0]; const tt = C.relTier(rr);
@@ -43124,9 +43135,9 @@ const unkN = g => C.alive(g).reduce((n, x) => n + (x.inv || []).filter(y => /^m\
 const jewelBag = g => C.alive(g).reduce((n, x) => n + (x.inv || []).filter(y => C.isJewelGood(y)).length, 0);
 C.jewelTradeCh = function (g, back) {
   const n = unkN(g), ip = C.identPrice ? C.identPrice() : 5000;
-  return [{t: n ? `Распознать находки (${n}) — по ${R.priceText(ip)} за вещь` : 'Распознать находки', free: 1, if: () => n > 0, off: 'нераспознанных находок нет',
+  return [{t: n ? `Распознать находки — по ${R.priceText(ip)} за вещь` : 'Распознать находки', free: 1, if: () => n > 0, off: 'нераспознанных находок нет',
       do: g2 => { g2.shopMode = 'jewel'; g2.shopBack = back; g2.shopIdent = 1; return {shop: true, back}; }},
-    {t: `Торг украшениями и камнями${jewelBag(g) ? ` (ваших ${jewelBag(g)})` : ''}`, free: 1,
+    {t: `Торг украшениями и камнями${jewelBag(g) ? ' (есть свои на продажу)' : ''}`, free: 1,
       do: g2 => { g2.shopMode = 'jewel'; g2.shopBack = back; g2.shopIdent = null; return {shop: true, back}; }}];
 };
 C.templeIdentCh = function (g, back) { const n = unkN(g); if (!n) return null;
@@ -50457,7 +50468,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291415"></script><script>
+</script><script src="world.js?v=202611291450"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51784,7 +51795,7 @@ function showJournal(tab) {
   try { const G0 = camp.goals && camp.goals(g); if (G0) { const d = G0.list.filter(x => x.done).length;
     main += `<div class="jcard"><b>${esc(G0.title)}</b><ul class="jgoals">${G0.list.map(x => `<li class="${x.done ? 'ok' : ''}">${x.done ? '✓' : '·'} ${esc(x.name[0].toUpperCase() + x.name.slice(1))}</li>`).join('')}</ul></div>`; } } catch (e) {}
   const lead = g.journal.filter(j => j.main).slice(-4).reverse();
-  main += `<div class="jcard"><b>Что известно по главной нити</b>${lead.length ? `<p class="jlead">${esc(lead[0].t)}</p>${lead.length > 1 ? `<ul class="jold">${lead.slice(1).map(j => `<li><span class="note">день ${j.day}</span> ${esc(j.t)}</li>`).join('')}</ul>` : ''}` : `<p class="note">Пока ничего. Расспросите людей в ${esc((camp.map.nodes[camp.map.start] || {}).name || 'селе')} — с этого начинается глава.</p>`}</div>`;
+  main += `<div class="jcard"><b>Что известно по главной нити</b>${lead.length ? `<p class="jlead">${esc(lead[0].t)}</p>${lead.length > 1 ? `<ul class="jold">${lead.slice(1).map(j => `<li><span class="note">день ${j.day}</span> ${esc(j.t)}</li>`).join('')}</ul>` : ''}` : `<p class="note">Пока ничего. Расспросите людей ${esc((camp.map.nodes[camp.map.start] || {}).name && C.placeAt ? C.placeAt('в', camp.map.nodes[camp.map.start].name) : 'в селе')} — с этого начинается глава.</p>`}</div>`;
   if (C.stableText && C.stableText(g)) main += `<div class="jcard"><b>Кони в стойле</b><p class="note">${esc(C.stableText(g))}. Забрать — в конюшне того же места.</p></div>`;
   if (C.estateText && g.estate && g.estate.length) main += `<div class="jcard"><b>Хозяйство</b><p class="note">${esc(C.estateText(g)).replace(/\n/g, '<br>')}</p></div>`;
   try { const he = C.heErrandsText ? C.heErrandsText(g) : []; if (he.length) main += `<div class="jcard"><b>Домашние поручения</b>${he.map(t => `<p class="note">${esc(t)}</p>`).join('')}</div>`; } catch (e) {} // home_errands.js
@@ -52526,14 +52537,16 @@ function showRooms(id) {
 function checkText(chk) { return chk.groupLine ? chk.groupLine : `${chk.hero ? chk.hero.name : ''}: бросок ${chk.rolls ? `${chk.rolls.join(' и ')} — ${chk.adv > 0 ? 'с преимуществом' : 'с помехой'}${chk.advWhy ? ' (' + chk.advWhy + ')' : ''}, берётся ${chk.roll}` : chk.roll}, итог ${chk.total} против ${chk.dc} — ${chk.ok ? 'удача' : 'неудача'}.${chk.helpSay ? ' ' + chk.helpSay : ''}`; }
 function checkHTML(chk) { return `<div class="check ${chk.ok ? '' : 'bad'}">${esc(checkText(chk))}</div>${chk.say ? lineHTML(['n', chk.say]) : ''}`; }
 /* подпись проверки под кнопкой: навык, сложность, кто бросит — как в сценах мест */
+/* правило Ника: в интерфейсе только слова — сложность словом (C.dcWord), без числа прибавки бросающего */
+const dcW = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc), uiW = t => (C.uiWords ? C.uiWords(t) : t);
 function chkSmall(stat, skill, dc, who, bonus, all) { const sn = C.STAT_NAME[stat] || stat;
-  return `<small class="chk">${esc(sn)}${skill ? ', ' + esc(skill) : ''} · сложность ${dc}${all ? ' · бросают все' : who && C.alive(g).length > 1 ? ` · бросит ${esc(who)} (${bonus >= 0 ? '+' : '−'}${Math.abs(bonus)})` : ''}</small>`; }
+  return `<small class="chk">${esc(sn)}${skill ? ', ' + esc(skill) : ''} · ${esc(dcW(dc))}${all ? ' · бросают все' : who && C.alive(g).length > 1 ? ` · бросит ${esc(who)}` : ''}</small>`; }
 function choiceBtn0(id, c) {
   let label = c.label, chk = ''; const cl0 = g.claimHero; if (NET() && CLAIM && myHeroes().some(h => h.id === CLAIM)) g.claimHero = CLAIM; let pv; try { pv = C.checkPreview(g, id, c.i); } finally { g.claimHero = cl0; }
   // проверка — отдельной строкой под действием: само действие читается первым
   if (pv) { const sn = C.STAT_NAME[pv.stat];
     label = label.replace(/\s*\((Сила|Ловкость|Телосложение|Мудрость|Интеллект|Очарование)[^)]*\)\s*$/, '');
-    chk = chkSmall(pv.stat, pv.skill, pv.dc, pv.who, pv.bonus).replace('<small class="chk">', `<small class="chk" title="Проверка: ${esc(sn)}${pv.skill ? ', ' + esc(pv.skill) : ''}, сложность ${pv.dc}">`); }
+    chk = chkSmall(pv.stat, pv.skill, pv.dc, pv.who, pv.bonus).replace('<small class="chk">', `<small class="chk" title="Проверка: ${esc(sn)}${pv.skill ? ', ' + esc(pv.skill) : ''} — ${esc(dcW(pv.dc))}">`); }
   const tag = c.tag ? `<span class="tag">${esc(typeof c.tag === 'function' ? c.tag(g) : c.tag)}</span>` : '';
   return `<button class="btn ch${c.tag ? ' tagged' : ''}" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ui-i i-${kindOf(c, pv)}"></span><span class="ct">${tag}${esc(label)}${chk}${c.dis ? `<small class="dis-why"> — ${esc(c.dis)}</small>` : ''}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
 }
@@ -52569,7 +52582,7 @@ function tileBtn(id, c, kind, hs) {
 function orderCard(c) {
   const o = c.order, x = R.item(o.id) || {name: o.id}, k = Math.min(1, (o.have || 0) / (o.n || 1));
   return `<button class="btn ch morder" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><canvas class="sico" data-ico="${iconOf(o.id) || ''}" width="56" height="56"></canvas>
-    <span class="ct"><b>${esc(x.name)} ×${o.n}</b><small>Есть ${Math.min(o.have || 0, o.n)} из ${o.n}${c.dis ? '' : ' — можно отдать'}</small><span class="mbar"><i style="width:${Math.round(k * 100)}%"></i></span></span>
+    <span class="ct"><b>${esc(x.name)}${o.n > 1 ? ' — ' + esc(C.numPhrase ? C.numPhrase(o.n, 'штука', 'штуки', 'штук', 'f') : '×' + o.n) : ''}</b><small>${!(o.have > 0) ? 'Пока нет' : o.have >= o.n ? 'Собрано всё' : o.have / o.n >= 0.5 ? 'Собрано больше половины' : 'Собрано немного'}${c.dis ? '' : ' — можно отдать'}</small><span class="mbar"><i style="width:${Math.round(k * 100)}%"></i></span></span>
     <span class="mpay">${esc(R.priceText(o.pay))}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
 }
 /* меню-лавки (стойка, доска работы, конюшня, свой двор…) — всё плитками; сюжетные развилки и реплики — обычными кнопками */
@@ -55523,7 +55536,7 @@ function drawPanel() {
     const bw = (id, bonus) => B.beltWhy ? B.beltWhy(S, u, id, bonus) : (bonus ? (Bn ? 'Малое действие уже потрачено.' : '') : (A ? 'Действие уже потрачено в этот ход.' : '')), bl = id => !B.onBelt || B.onBelt(u, id) ? ' · с пояса' : ' · из сумы';
     const left = Math.max(0, u.steps - S.moved - (u.conds.slow ? Math.ceil(u.steps / 2) : 0));
     const btn = (id, label, dis, title, cls) => `<button class="btn small ${cls || ''}" id="${id}" ${dis ? 'disabled' : ''} title="${esc(title || '')}">${label}</button>`;
-    const tgtHint = {mark: 'Выбери врага для метки.', cut: 'Выбери врага рядом, чтобы подрезать.', trick_steal: 'Выбери врага рядом: стащить.', trick_disarm: 'Выбери врага рядом: выбить оружие.', trick_dust: 'Выбери врага рядом: пыль в глаза.', trick_trip: 'Выбери врага рядом: подножка.', hands: 'Выбери раненого: себя (свою клетку) или соседа.', help: 'Выбери врага рядом: следующий удар своих по нему +4.', offhand: 'Выбери врага рядом для удара второй рукой.', shove: 'Выбери врага рядом, чтобы толкнуть щитом.'};
+    const tgtHint = {mark: 'Выбери врага для метки.', cut: 'Выбери врага рядом, чтобы подрезать.', trick_steal: 'Выбери врага рядом: стащить.', trick_disarm: 'Выбери врага рядом: выбить оружие.', trick_dust: 'Выбери врага рядом: пыль в глаза.', trick_trip: 'Выбери врага рядом: подножка.', hands: 'Выбери раненого: себя (свою клетку) или соседа.', help: 'Выбери врага рядом: следующий удар своих по нему — с преимуществом.', offhand: 'Выбери врага рядом для удара второй рукой.', shove: 'Выбери врага рядом, чтобы толкнуть щитом.'};
     const hint = mode && mode.pot ? (mode.tgm === 'area' ? `Куда бросить «${esc(R.item(mode.pot).name)}»: клетка не дальше пяти.` : `Кому: союзник в соседней клетке.`) : mode && mode.spell ? `Цель для «${esc(mode.spell.name)}»: ${esc(mode.spell.effect.slice(0, 120))}` : mode === 'shoot' ? `Выбери цель для выстрела: ${esc(u.ranged.name)}.` : tgtHint[mode] || `Клетка — идти. Враг — подойти и ударить: ${esc(u.attacks[0].name.replace(/\s*\(.*\)/, '').replace(/\s*«[^»]*»?/g, '').trim())}.${u.ranged ? ' Для выстрела нажми «Стрелять».' : ''}`;
     const tat = u.cls === 'tat', CL = R.CLASSES[u.cls] || {};
     const bookOpen = mode === 'spells' || !!(mode && mode.book); if (bookOpen) setTimeout(() => tip1('spell'), 200);
@@ -55531,18 +55544,21 @@ function drawPanel() {
     const adjWhy = adjE.length ? '' : 'Нужен враг в соседней клетке.';
     const afterHitWhy = adjWhy || (S.attacked ? '' : 'Сначала ударь основным оружием.');
     const usedA = A ? 'Основное действие уже потрачено.' : '', usedB = Bn ? 'Малое действие уже потрачено.' : '';
-    const spellWhy = sp.length ? '' : CL.power && u.level < CL.power.from ? `Сила и чары откроются на ${CL.power.from}-м уровне.` : (u.spells || []).length ? 'Не хватает Силы ни на одно заклинание.' : '';
+    const spellWhy = sp.length ? '' : CL.power && u.level < CL.power.from ? 'Сила и чары откроются позже, с опытом.' : (u.spells || []).length ? 'Не хватает Силы ни на одно заклинание.' : '';
     const handsWhy = (CL.layOnHands || u.layOnHands) ? B.handsWhy(S, u) : null, turnWhy = CL.turn ? B.turnWhy(S, u) : null;
-    const rageWhy = CL.rage || u.rage ? (u.conds.raging ? 'Ярость уже кипит: ещё ' + B.plural(u.conds.raging, 'ход', 'хода', 'ходов') + '.' : !u.rage ? 'Ярость на этот бой исчерпана.' : usedB) : null;
+    const rageWhy = CL.rage || u.rage ? (u.conds.raging ? 'Ярость уже кипит: ещё ' + (C.numPhrase ? C.numPhrase(u.conds.raging, 'ход', 'хода', 'ходов') : B.plural(u.conds.raging, 'ход', 'хода', 'ходов')) + '.' : !u.rage ? 'Ярость на этот бой исчерпана.' : usedB) : null;
     const songWhy = CL.song ? '' : null;
     const windWhy = u.cls === 'druzhinnik' ? (u.windUsed ? 'Второе дыхание в этом бою уже было.' : usedB) : null;
     const poisonWhy = CL.poison ? B.poisonWhy(S, u) : null;
     const tip = (why, what) => why ? why + ' — ' + what : what;
-    const bandB = suck ? btn('b-band', 'Выгнать яд: ' + esc(fallen[0].name), A, tip(usedA, `Надрезать, высосать и прижечь: Медицина против ${fallen[0].conds.dot.dc || 12} — яд уходит`))
-      : btn('b-band', (B.hasPotion(u) ? 'Зелье' : 'Перевязать') + (fallen.length ? ': ' + esc(fallen[0].name) : ''), A || !fallen.length, tip(fallen.length ? usedA : 'Рядом нет упавших союзников.', B.hasPotion(u) ? 'Влить зелье упавшему соседу: 2d4+2 хитов' : 'Перевязать упавшего соседа, чтобы не истёк кровью: Медицина против 10'));
+    /* правило Ника: на кнопках боя — слова, а не счётчики и кубики (QA 29.11) */
+    const ammoW = n => n <= 0 ? 'пусто' : n <= 2 ? 'на исходе' : n <= 6 ? 'мало' : n >= 20 ? 'полон колчан' : 'есть',
+      leftW = n => n <= 0 ? 'нет' : n <= 1 ? 'последний раз' : n <= 3 ? 'на исходе' : 'вдоволь', dcW2 = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc);
+    const bandB = suck ? btn('b-band', 'Выгнать яд: ' + esc(fallen[0].name), A, tip(usedA, `Надрезать, высосать и прижечь: Медицина (${dcW2(fallen[0].conds.dot.dc || 12)}) — яд уходит`))
+      : btn('b-band', (B.hasPotion(u) ? 'Зелье' : 'Перевязать') + (fallen.length ? ': ' + esc(fallen[0].name) : ''), A || !fallen.length, tip(fallen.length ? usedA : 'Рядом нет упавших союзников.', B.hasPotion(u) ? 'Влить зелье упавшему соседу: поднимет и подлечит' : 'Перевязать упавшего соседа, чтобы не истёк кровью: Медицина (легко)'));
     const rare = [u.mount ? btn('b-unmount', 'Спешиться', false, `Слезть с коня: ${esc(u.mount.name || 'коня')} уведут за край поля, после боя он снова с вами; шаги — пешие`) : '', btn('b-dash', 'Рывок', A, tip(usedA, 'Ещё столько же шагов в этот ход')), btn('b-dis', 'Отход', A, tip(usedA, 'До конца хода уходишь из сшибки без ударов вдогонку')),
-      tat ? btn('b-tdash', 'Хитрость: рывок', Bn, tip(usedB, 'Малым действием: ещё 2 шага')) : '', tat ? btn('b-tdis', 'Хитрость: отход', Bn, tip(usedB, 'Отход малым действием')) : '',
-      B.fleeWhy ? (() => { const fw = B.fleeWhy(S, u); return S.field && S.field.big ? btn('b-flee', 'Сбежать', !!fw, tip(fw, 'Основное действие: скрылся с глаз, рядом никого, враги не ближе шести шагов — уйти. Упавшего соседа унесёшь с собой. Когда уйдут все — бой кончен; видели, куда ушли, — пойдут по следу')) : btn('b-flee', 'Уйти с поля', !!fw, tip(fw, 'Покинуть бой. Упавшего соседа унесёшь с собой. Когда уйдут все — бой кончен, а уцелевшие враги пойдут по следу')); })() : '',
+      tat ? btn('b-tdash', 'Хитрость: рывок', Bn, tip(usedB, 'Малым действием: ещё пара шагов')) : '', tat ? btn('b-tdis', 'Хитрость: отход', Bn, tip(usedB, 'Отход малым действием')) : '',
+      B.fleeWhy ? (() => { const fw = B.fleeWhy(S, u); if (S.field && S.field.big && fw === '' && B.bfPanel) return ''; /* скрылся — «Сбежать» уже стоит на виду (bf_escape.js), второй такой кнопки в «Ещё приёмах» не нужно (QA 29.11) */ return S.field && S.field.big ? btn('b-flee', 'Сбежать', !!fw, tip(fw, 'Основное действие: скрылся с глаз, рядом никого, враги не ближе шести шагов — уйти. Упавшего соседа унесёшь с собой. Когда уйдут все — бой кончен; видели, куда ушли, — пойдут по следу')) : btn('b-flee', 'Уйти с поля', !!fw, tip(fw, 'Покинуть бой. Упавшего соседа унесёшь с собой. Когда уйдут все — бой кончен, а уцелевшие враги пойдут по следу')); })() : '',
       btn('b-help', 'Помощь', A || !adjE.length, tip(adjWhy || usedA, 'Отвлечь врага рядом: следующий удар своих по нему — с преимуществом'), mode === 'help' ? 'on' : ''),
       btn('b-hide', 'Затаиться', A || !!hideWhy, tip(hideWhy || usedA, 'Проверка Ловкости (Скрытность). Спрятанного не видят издали; первый удар из укрытия — со спины')),
       fallen.length ? '' : bandB].concat(u.cls === 'tat' && B.trickWhy ? Object.entries(C.TRICKS).map(([k, x]) => { const w = B.trickWhy(S, u, k); return btn('b-tr-' + k, x.name, !!w, tip(w, x.text + ' Основное действие, только подбежав к врагу в этот ход'), mode === 'trick_' + k ? 'on' : ''); }) : []).filter(Boolean);
@@ -55553,42 +55569,46 @@ function drawPanel() {
         const why = s => okIds.has(s.id) ? '' : (u.power || 0) < spellCost(u.ref, s) ? 'Не хватает Силы' : 'Сейчас не сотворить';
         const circles = [...new Set(all.map(x => x.circle))].sort((a, b) => a - b);
         let cc = bs ? bs.circle : BOOKSEL['c' + u.id]; if (!circles.includes(cc)) cc = circles[0];
-        const tabs = circles.map(c => `<button class="stab ${c === cc ? 'on' : ''}" data-bcirc="${c}">${c ? c + ' круг' : 'Приёмы'}<i>${all.filter(x => x.circle === c).length}</i></button>`).join('');
+        const tabs = circles.map(c => `<button class="stab ${c === cc ? 'on' : ''}" data-bcirc="${c}">${c ? (C.ordWord ? C.ordWord(c, 'm') : c + '-й') + ' круг' : 'Приёмы'}</button>`).join('');
         const grid = `<div class="sgrid">${all.filter(x => x.circle === cc).map(x => { const w = why(x), cst = spellCost(u.ref, x); return `<button class="sch ${bs && bs.id === x.id ? 'on' : ''} ${w ? 'off' : ''}" data-bsp="${x.id}" title="${esc(w || '')}">${sigil(x.school)}<span>${esc(x.name)}</span><i>${cst || '·'}</i></button>`; }).join('')}</div>`;
         return `<div class="grp">Книга заклинаний · Сила ${u.power}/${u.powerMax}</div><div class="sbook bb"><div class="stabs">${tabs}</div>${grid}${bs ? `<div class="spcard sm">${spellCard(u.ref, bs, true)}<div class="sc-b">${btn('b-cast', 'Сотворить', A || !okIds.has(bs.id), why(bs) || usedA, 'primary')}</div></div>` : '<div class="hint">Выбери заклинание — откроется, как оно работает.</div>'}</div>`; })() : `
       <div class="grp">Основное действие</div>
-      ${btn('b-melee', 'Ударить: ' + (S && S.tlFist ? 'кулаком' : esc(u.attacks[0].name.replace(/\s*\(.*\)/, '').replace(/\s*«[^»]*»?/g, '').trim())), A, tip(usedA, 'Ближний бой: нажми на врага — рядом или вдали, герой подойдёт сам' + (u.nAtt > 1 ? `; ударов за ход: ${u.nAtt}` : '')), mode !== 'shoot' && !(mode && mode.spell) && !tgtHint[mode] ? 'on' : '')}
-      ${u.ranged ? btn('b-shoot', 'Стрелять: ' + esc(u.ranged.name.replace(/\s*\(.*\)/, '').replace(/\s*«[^»]*»?/g, '').trim()) + (u.ammoKind && u.ref ? ` (${C.ammoCount(u.ref, u.ammoKind)})` : ''), A, tip(usedA, 'Выстрел: нажми на врага' + (u.shots > 1 ? '; два выстрела за действие' : '')), mode === 'shoot' ? 'on' : '') : ''}
-      ${sp.length || spellWhy ? btn('b-spells', sp.length ? `Чары (${sp.length})` : 'Чары', A || !sp.length, tip(spellWhy || usedA, 'Сотворить заклинание'), mode && (mode.spell || mode.book) || mode === 'spells' ? 'on' : '') : ''}
-      ${pots.length || healN ? btn('b-pots', `Снадобья (${pots.length + (healN ? 1 : 0)})`, A && Bn, tip(A && Bn ? 'Действия на этот ход потрачены.' : '', 'Выпить (малое действие), дать соседу или швырнуть склянку (действие)'), mode === 'pots' || (mode && mode.pot) ? 'on' : '') : ''}
-      ${scs.length ? btn('b-scrolls', `Свиток (${scs.length})`, A, tip(usedA, 'Прочесть свиток: заклинание сработает без Силы, а свиток сгорит'), mode === 'scrolls' || (mode && mode.scroll) ? 'on' : '') : ''}
-      ${handsWhy !== null ? btn('b-hands', `Возложить руки (${u.layOnHands})`, !!handsWhy, tip(handsWhy, 'Исцелить себя или соседа: в запасе ' + B.plural(u.layOnHands, 'хит', 'хита', 'хитов') + ' на бой'), mode === 'hands' ? 'on' : '') : ''}
-      ${turnWhy !== null ? btn('b-turn', 'Изгнание нечисти' + (u.turns ? ` (${u.turns})` : ''), !!turnWhy, tip(turnWhy, `Нежить и нечисть в 3 клетках: спасбросок Воли против ${B.turnDC(u)}, иначе бегут в страхе; ${Math.floor(u.level / 2) ? `слабые (уровня ${Math.floor(u.level / 2)} и ниже) гибнут` : 'самая мелкая погань гибнет'}`)) : ''}
+      ${btn('b-melee', 'Ударить: ' + (S && S.tlFist ? 'кулаком' : esc(u.attacks[0].name.replace(/\s*\(.*\)/, '').replace(/\s*«[^»]*»?/g, '').trim())), A, tip(usedA, 'Ближний бой: нажми на врага — рядом или вдали, герой подойдёт сам' + (u.nAtt > 1 ? `; за ход — ${C.numPhrase ? C.numPhrase(u.nAtt, 'удар', 'удара', 'ударов') : u.nAtt + ' удара'}` : '')), mode !== 'shoot' && !(mode && mode.spell) && !tgtHint[mode] ? 'on' : '')}
+      ${u.ranged ? btn('b-shoot', 'Стрелять: ' + esc(u.ranged.name.replace(/\s*\(.*\)/, '').replace(/\s*«[^»]*»?/g, '').trim()) + (u.ammoKind && u.ref ? ` — ${ammoW(C.ammoCount(u.ref, u.ammoKind))}` : ''), A, tip(usedA, 'Выстрел: нажми на врага' + (u.shots > 1 ? '; два выстрела за действие' : '')), mode === 'shoot' ? 'on' : '') : ''}
+      ${sp.length || spellWhy ? btn('b-spells', 'Чары', A || !sp.length, tip(spellWhy || usedA, 'Сотворить заклинание'), mode && (mode.spell || mode.book) || mode === 'spells' ? 'on' : '') : ''}
+      ${pots.length || healN ? btn('b-pots', 'Снадобья', A && Bn, tip(A && Bn ? 'Действия на этот ход потрачены.' : '', 'Выпить (малое действие), дать соседу или швырнуть склянку (действие)'), mode === 'pots' || (mode && mode.pot) ? 'on' : '') : ''}
+      ${scs.length ? btn('b-scrolls', scs.length > 1 ? 'Свитки' : 'Свиток', A, tip(usedA, 'Прочесть свиток: заклинание сработает без Силы, а свиток сгорит'), mode === 'scrolls' || (mode && mode.scroll) ? 'on' : '') : ''}
+      ${handsWhy !== null ? btn('b-hands', 'Возложить руки', !!handsWhy, tip(handsWhy, 'Исцелить себя или соседа: целительной силы на этот бой — ' + (u.layOnHands <= 0 ? 'не осталось' : u.layOnHands <= 4 ? 'на исходе' : u.layOnHands <= 10 ? 'немного' : 'вдоволь')), mode === 'hands' ? 'on' : '') : ''}
+      ${turnWhy !== null ? btn('b-turn', 'Изгнание нечисти', !!turnWhy, tip(turnWhy, `Нежить и нечисть рядом: кто не устоит Волей (${dcW2(B.turnDC(u))}), бежит в страхе; ${Math.floor(u.level / 2) ? 'самые слабые гибнут' : 'самая мелкая погань гибнет'}${u.turns ? ` · в этом бою — ${leftW(u.turns)}` : ''}`)) : ''}
       ${btn('b-def', 'Уклонение', A, tip(usedA, 'До твоего хода по тебе бьют с помехой'))}
       ${fallen.length ? bandB : ''}
-      ${u.cls === 'dushegub' && B.cutWhy ? btn('b-cut', 'Подрезать', !!B.cutWhy(S, u) || !adjE.length, tip(B.cutWhy(S, u) || adjWhy, 'Удар по жилам: кровь 3 хода и хромота'), mode === 'cut' ? 'on' : '') : ''}
-      ${rare.length ? `<details class="bmore" id="b-more" ${rareOpen ? 'open' : ''}><summary>Ещё приёмы${rareOn ? ` <i>${rareOn}</i>` : ''}</summary><div class="bmore-g">${rare.join('')}</div></details>` : ''}
+      ${u.cls === 'dushegub' && B.cutWhy ? btn('b-cut', 'Подрезать', !!B.cutWhy(S, u) || !adjE.length, tip(B.cutWhy(S, u) || adjWhy, 'Удар по жилам: кровь несколько ходов и хромота'), mode === 'cut' ? 'on' : '') : ''}
+      ${rare.length ? `<details class="bmore" id="b-more" ${rareOpen ? 'open' : ''}><summary>Ещё приёмы</summary><div class="bmore-g">${rare.join('')}</div></details>` : ''}
       <div class="grp">Малое действие</div>
-      ${u.cls === 'dushegub' && B.markWhy ? btn('b-mark', 'Метка', !!B.markWhy(S, u), tip(B.markWhy(S, u), 'Малое действие: по выбранному врагу +2 к попаданию и крит с 19. Пала цель — перенести даром'), mode === 'mark' ? 'on' : '')  : ''}
-      ${B.hasPotion(u) && !pots.length ? btn('b-pot', 'Выпить зелье' + bl('zele_lecheniya'), !!bw('zele_lecheniya', true) || u.hp >= u.hpMax, tip(u.hp >= u.hpMax ? 'Ты не ранен.' : bw('zele_lecheniya', true), B.onBelt && !B.onBelt(u, 'zele_lecheniya') ? '2d4+2 хитов; не на поясе — из сумы уйдёт целое действие' : '2d4+2 хитов, малое действие')) : ''}
+      ${u.cls === 'dushegub' && B.markWhy ? btn('b-mark', 'Метка', !!B.markWhy(S, u), tip(B.markWhy(S, u), 'Малое действие: по выбранному врагу легче попасть, и чаще выходит удар наверняка. Пала цель — перенести даром'), mode === 'mark' ? 'on' : '')  : ''}
+      ${B.hasPotion(u) && !pots.length ? btn('b-pot', 'Выпить зелье' + bl('zele_lecheniya'), !!bw('zele_lecheniya', true) || u.hp >= u.hpMax, tip(u.hp >= u.hpMax ? 'Ты не ранен.' : bw('zele_lecheniya', true), B.onBelt && !B.onBelt(u, 'zele_lecheniya') ? 'Залечит раны; не на поясе — из сумы уйдёт целое действие' : 'Залечит раны, малое действие')) : ''}
       ${B.duelWhy && B.duelWhy(S, u) !== null ? (B.duelWhy(S, u) ? btn('b-duel', 'Вызвать на поединок', true, tip(B.duelWhy(S, u), '')) : B.duelTargets(S, u).map(x => `<button class="btn small" data-duel="${x.id}" title="Один на один: никто не встревает">Вызвать на поединок: ${esc(x.name)}</button>`).join('')) : ''}
-      ${windWhy !== null ? btn('b-wind', 'Второе дыхание', !!windWhy, tip(windWhy, `Раз за бой: вернуть 1d10 + ${u.level} (уровень) хитов`)) : ''}
+      ${windWhy !== null ? btn('b-wind', 'Второе дыхание', !!windWhy, tip(windWhy, 'Раз за бой: вернуть часть хитов — тем больше, чем опытнее боец')) : ''}
       ${B.callWhy && B.callWhy(S, u) != null ? (() => { const cw = B.callWhy(S, u), ms = B.orderMercs(S), row = (who, n, cur) => `<div class="ordrow"><b>${esc(n)}</b>${B.ORDERS.map(([v, t]) => `<button class="btn small ${cur === v ? 'on' : ''}" data-ord="${v}" data-who="${who}" ${cw ? 'disabled' : ''} title="${esc(cw || 'Малое действие: приказ словами. Окрик слышат и враги')}">${t}</button>`).join('')}</div>`;
         return `<details class="bmore" id="b-ord"><summary>Приказ своим</summary><div class="bmore-g">${ms.length > 1 ? row('all', 'Все', null) : ''}${ms.map(m => row(m.id, m.n, m.ord)).join('')}</div></details>`; })() : ''}
       ${B.canSneak && B.canSneak(S, u) ? btn('b-sneak', u.bfSneak ? 'В полный шаг' : 'Красться', false, u.bfSneak ? 'Обычный шаг: все шаги, но слышно и видно издали' : 'Свободно: шагов вдвое меньше, зато тихо — издали заметить трудно', u.bfSneak ? 'on' : '') : ''}
       ${tat || (B.shadowHide && B.shadowHide(u)) ? btn('b-thide', tat ? 'Хитрость: затаиться' : 'В тень', Bn || !!hideWhy, tip(hideWhy || usedB, 'Затаиться малым действием')) : ''}
-      ${u.cls === 'dushegub' || u.offhand ? btn('b-off', 'Вторая рука' + (u.offhand ? ': ' + esc(u.offhand.name) : ''), Bn || !!afterHitWhy, tip(afterHitWhy || usedB, `После удара основным оружием — ещё удар левой рукой (${u.offhand ? u.offhand.dmg : '1d4'})`), mode === 'offhand' ? 'on' : '') : ''}
-      ${poisonWhy !== null ? btn('b-poison', `Яд на клинок (${u.poison})`, !!poisonWhy, tip(poisonWhy, 'Следующий удачный удар вблизи отравит цель: урон в начале её хода три хода подряд. Нежить, духов и истуканов яд не берёт')) : ''}
+      ${u.cls === 'dushegub' || u.offhand ? btn('b-off', 'Вторая рука' + (u.offhand ? ': ' + esc(u.offhand.name) : ''), Bn || !!afterHitWhy, tip(afterHitWhy || usedB, 'После удара основным оружием — ещё удар левой рукой'), mode === 'offhand' ? 'on' : '') : ''}
+      ${poisonWhy !== null ? btn('b-poison', 'Яд на клинок', !!poisonWhy, tip(poisonWhy, 'Следующий удачный удар вблизи отравит цель: урон в начале её хода три хода подряд. Нежить, духов и истуканов яд не берёт')) : ''}
       ${u.shield ? btn('b-shove', 'Толчок щитом', Bn || !!afterHitWhy, tip(afterHitWhy || usedB, 'После удара: Сила против врага — отбросить или сбить с ног'), mode === 'shove' ? 'on' : '') : ''}
       ${u.cls === 'charovnik' && C.META ? Object.entries(C.META).map(([k, x]) => btn('b-meta-' + k, x.name, !!A, tip(usedA, x.text + ' Ставится перед заклинанием, стоит Силы сверху'), u.meta && u.meta[k] ? 'on' : '')).join('') : ''}
-      ${rageWhy !== null ? btn('b-rage', `Ярость (${u.rage})`, !!rageWhy, tip(rageWhy, '+2 к урону, но по тебе +2 к попаданию; 4 хода')) : ''}
+      ${rageWhy !== null ? btn('b-rage', 'Ярость', !!rageWhy, tip(rageWhy, 'Бьёшь сильнее, но и по тебе попадать легче; несколько ходов')) : ''}
       ${songWhy !== null ? (u.performing ? btn('b-keep', 'Держать: ' + esc(C.REPERT[u.performing.id].name), !!B.keepWhy(S, u), tip(B.keepWhy(S, u), 'Малое действие. Не подержишь или займёшь малое действие чем-то другим — напев оборвётся')) : '') + btn('b-song', u.performing ? 'Сменить напев' : 'Завести напев', !!usedA, tip(usedA, 'Основное действие: песнь, мелодия или танец. Дальше держать малым действием каждый ход'), mode === 'songs' ? 'on' : '') : ''}
       ${B.canGuard(u) && B.alliesOf(S, u).some(x => x !== u && B.active(x) && B.dist(x, u) === 1) ? '<div class="grp">Свободно</div>' : ''}
-      ${B.canGuard(u) ? B.alliesOf(S, u).filter(x => x !== u && B.active(x) && B.dist(x, u) === 1).map(x => `<button class="btn small guardb ${u.guarding === x.id && B.guardOf(S, x) === u ? 'on' : ''}" data-guard="${x.id}" title="Удары в ближнем бою по ${esc(x.name)} принимает ${esc(u.name)}, пока стоит рядом. Не тратит ход.">${u.guarding === x.id && B.guardOf(S, x) === u ? 'Прикрываешь' : 'Прикрыть'}: ${esc(x.name)}</button>`).join('') : ''}
+      ${B.canGuard(u) ? (() => { const gs = B.alliesOf(S, u).filter(x => x !== u && B.active(x) && B.dist(x, u) === 1);
+        /* одинаковые имена (два «Дружинника») — различаем по месту рядом с героем, а не по номеру (QA 29.11) */
+        const side = x => { const dc = x.c - u.c, dr = x.r - u.r; return [dr < 0 ? 'выше' : dr > 0 ? 'ниже' : '', dc < 0 ? 'слева' : dc > 0 ? 'справа' : ''].filter(Boolean).join(' и ') || 'рядом'; };
+        const nm = x => gs.filter(y => y.name === x.name).length > 1 ? `${x.name} (${side(x)})` : x.name;
+        return gs.map(x => `<button class="btn small guardb ${u.guarding === x.id && B.guardOf(S, x) === u ? 'on' : ''}" data-guard="${x.id}" title="Удары в ближнем бою по ${esc(x.name)} принимает ${esc(u.name)}, пока стоит рядом. Не тратит ход.">${u.guarding === x.id && B.guardOf(S, x) === u ? 'Прикрываешь' : 'Прикрыть'}: ${esc(nm(x))}</button>`).join(''); })() : ''}
       `}
-      ${mode === 'pots' ? `<div class="spells">${healN ? `<button class="btn" data-hpot="self" ${bw('zele_lecheniya', true) || u.hp >= u.hpMax ? 'disabled' : ''} title="${esc(bw('zele_lecheniya', true) || (B.onBelt && !B.onBelt(u, 'zele_lecheniya') ? '2d4+2 хитов. Не на поясе: достать из сумы — целое действие' : '2d4+2 хитов, малое действие'))}">Выпить: Лечебный настой${healN > 1 ? ' ×' + healN : ''}${bl('zele_lecheniya')}</button>${nbrsAll.length ? nbrsAll.map(x => `<button class="btn" data-hpot="${x.id}" ${bw('zele_lecheniya', false) || (!x.down && x.hp >= x.hpMax) ? 'disabled' : ''} title="Целое действие: 2d4+2 хитов${x.down ? ', поднимет упавшего' : ''}">Дать ${esc(C.Q && C.Q.decl && x.ref ? C.Q.decl(x.name, x.ref.sex).d || x.name : x.name)}: Лечебный настой</button>`).join('') : `<button class="btn" disabled title="Дать можно тому, кто стоит вплотную, в соседней клетке.">Дать соседу — рядом никого</button>`}` : ''}${pots.map(id => { const it = R.item(id), tg = B.potTarget(id), n = u.ref.inv.filter(x => x === id).length; const sw = bw(id, tg.mode === 'selfOrAlly'); return `<button class="btn" data-pot="${id}" ${sw ? 'disabled' : ''} title="${esc(sw || it.notes || '')}">${tg.mode === 'area' ? 'Бросить' : tg.mode === 'self' ? 'На клинок' : tg.mode === 'ally' ? 'Влить павшему' : 'Выпить'}: ${esc(it.name)}${n > 1 ? ' ×' + n : ''}${bl(id)}</button>${tg.mode === 'selfOrAlly' ? (nbrs.length ? nbrs.map(x => `<button class="btn" data-pot="${id}" data-potto="${x.id}" ${bw(id, false) ? 'disabled' : ''} title="Целое действие: склянку передают и вливают в рот.">Дать ${esc(C.Q && C.Q.decl && x.ref ? C.Q.decl(x.name, x.ref.sex).d || x.name : x.name)}: ${esc(it.name)}</button>`).join('') : `<button class="btn" disabled title="Дать можно тому, кто стоит вплотную, в соседней клетке.">Дать соседу — рядом никого</button>`) : ''}`; }).join('')}</div>` : ''}
+      ${mode === 'pots' ? `<div class="spells">${healN ? `<button class="btn" data-hpot="self" ${bw('zele_lecheniya', true) || u.hp >= u.hpMax ? 'disabled' : ''} title="${esc(bw('zele_lecheniya', true) || (B.onBelt && !B.onBelt(u, 'zele_lecheniya') ? 'Залечит раны. Не на поясе: достать из сумы — целое действие' : 'Залечит раны, малое действие'))}">Выпить: Лечебный настой${bl('zele_lecheniya')}</button>${nbrsAll.length ? nbrsAll.map(x => `<button class="btn" data-hpot="${x.id}" ${bw('zele_lecheniya', false) || (!x.down && x.hp >= x.hpMax) ? 'disabled' : ''} title="Целое действие: залечит раны${x.down ? ', поднимет упавшего' : ''}">Дать ${esc(C.Q && C.Q.decl && x.ref ? C.Q.decl(x.name, x.ref.sex).d || x.name : x.name)}: Лечебный настой</button>`).join('') : `<button class="btn" disabled title="Дать можно тому, кто стоит вплотную, в соседней клетке.">Дать соседу — рядом никого</button>`}` : ''}${pots.map(id => { const it = R.item(id), tg = B.potTarget(id), n = u.ref.inv.filter(x => x === id).length; const sw = bw(id, tg.mode === 'selfOrAlly'); return `<button class="btn" data-pot="${id}" ${sw ? 'disabled' : ''} title="${esc(sw || it.notes || '')}">${tg.mode === 'area' ? 'Бросить' : tg.mode === 'self' ? 'На клинок' : tg.mode === 'ally' ? 'Влить павшему' : 'Выпить'}: ${esc(it.name)}${bl(id)}</button>${tg.mode === 'selfOrAlly' ? (nbrs.length ? nbrs.map(x => `<button class="btn" data-pot="${id}" data-potto="${x.id}" ${bw(id, false) ? 'disabled' : ''} title="Целое действие: склянку передают и вливают в рот.">Дать ${esc(C.Q && C.Q.decl && x.ref ? C.Q.decl(x.name, x.ref.sex).d || x.name : x.name)}: ${esc(it.name)}</button>`).join('') : `<button class="btn" disabled title="Дать можно тому, кто стоит вплотную, в соседней клетке.">Дать соседу — рядом никого</button>`) : ''}`; }).join('')}</div>` : ''}
       ${mode === 'songs' ? `<div class="spells">${C.repertOf(u.ref || u).map(id => { const p = C.REPERT[id]; return `<button class="btn" data-perf="${id}" ${A ? 'disabled' : ''} title="${esc(p.text)}">${esc(p.kind[0].toUpperCase() + p.kind.slice(1))}: ${esc(p.name)}</button>`; }).join('')}</div>` : ''}
-      ${mode === 'scrolls' ? `<div class="spells">${scs.map(id => { const s = C.scrollSpell(id); const sw = bw(id, false); return `<button class="btn" data-scr="${id}" ${sw ? 'disabled' : ''} title="${esc(sw || s.effect)}">Свиток: ${esc(s.name)}${bl(id)}${u.ref.inv.filter(x => x === id).length > 1 ? ' ×' + u.ref.inv.filter(x => x === id).length : ''}</button>`; }).join('')}</div>` : ''}
+      ${mode === 'scrolls' ? `<div class="spells">${scs.map(id => { const s = C.scrollSpell(id); const sw = bw(id, false); return `<button class="btn" data-scr="${id}" ${sw ? 'disabled' : ''} title="${esc(sw || s.effect)}">Свиток: ${esc(s.name)}${bl(id)}</button>`; }).join('')}</div>` : ''}
       <div class="bfoot">${mode ? `<button class="btn small" id="b-cancel">${bookOpen ? 'Закрыть книгу' : 'Отмена'}</button>` : ''}<button class="btn small primary" id="b-next">Конец хода</button></div>
 `;
     // прогулка по месту без боя (town_walk.js): ни ударов, ни малых действий — только её кнопки; «Конец хода» — «Дальше»
@@ -55650,11 +55670,11 @@ function drawPanel() {
       // порядок групп — одним местом: сверху основное и малое действие (их рисует панель), ниже группы модулей по весу;
       // всегда на виду — скрытность, бегущие и побег; прочее, если его много, — в раскрывающемся «Ещё на поле»
       const gw = k => BF_GRP_W[k] != null ? BF_GRP_W[k] : 60, gl = Object.keys(grp).sort((a, b) => gw(a) - gw(b));
-      const bhtml = xs => xs.map(x => `<button class="btn small ${x.on || (mode === x.mode && x.mode) ? 'on' : ''}" data-bfi="${L.indexOf(x)}" ${x.dis ? 'disabled' : ''} title="${esc(x.dis || x.title || '')}">${esc(x.label)}${x.ck && !x.dis ? chkSmall(x.ck.stat, x.ck.skill, x.ck.dc, x.ck.who, x.ck.bonus) : ''}</button>`).join('');
+      const bhtml = xs => xs.map(x => `<button class="btn small ${x.on || (mode === x.mode && x.mode) ? 'on' : ''}" data-bfi="${L.indexOf(x)}" ${x.dis ? 'disabled' : ''} title="${esc(uiW(x.dis || x.title || ''))}">${esc(uiW(x.label))}${x.ck && !x.dis ? chkSmall(x.ck.stat, x.ck.skill, x.ck.dc, x.ck.who, x.ck.bonus) : ''}</button>`).join('');
       const ghtml = k => `<div class="grp">${esc(k === 'Скрытно' ? 'Скрытно — вас не видят' : k)}</div>` + bhtml(grp[k]);
       const top = gl.filter(k => BF_GRP_TOP.has(k)), rest = gl.filter(k => !BF_GRP_TOP.has(k)), nRest = rest.reduce((n, k) => n + grp[k].length, 0);
       const restOn = rest.some(k => grp[k].some(x => x.on || (x.mode && mode === x.mode))), fold = nRest > 3;
-      const html = top.map(ghtml).join('') + (!rest.length ? '' : fold ? `<details class="bmore" id="b-more2" ${BMORE2.open || restOn ? 'open' : ''}><summary>Ещё на поле <i>${rest.reduce((n, k) => n + grp[k].filter(x => !x.dis).length, 0)}</i></summary><div class="bmore-g">${rest.map(ghtml).join('')}</div></details>` : rest.map(ghtml).join(''));
+      const html = top.map(ghtml).join('') + (!rest.length ? '' : fold ? `<details class="bmore" id="b-more2" ${BMORE2.open || restOn ? 'open' : ''}><summary>Ещё на поле</summary><div class="bmore-g">${rest.map(ghtml).join('')}</div></details>` : rest.map(ghtml).join(''));
       const box = document.createElement('div'); box.className = 'bfacts'; box.innerHTML = html; const foot = grp['Войско'] ? acts.querySelector('.grp') || acts.querySelector('.bfoot') : acts.querySelector('.bfoot'); if (foot) acts.insertBefore(box, foot); else acts.appendChild(box); // битва войск: приказы — сверху
       { const dm = box.querySelector('#b-more2'); if (dm) dm.ontoggle = () => { BMORE2.open = dm.open; }; }
       box.querySelectorAll('[data-bfi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.bfi]; if (x.mode) { mode = mode === x.mode ? null : x.mode; redraw(); return; } go('bf', {k: x.k, t: x.t, p: x.p, pa: x.a, v: x.v, s: x.s}, !x.reset); }); } }
