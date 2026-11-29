@@ -23802,7 +23802,7 @@ C.kidsNight = function (g, key) {
   const young = (F.kids || []).some(k => (g.day || 1) - k.born < K.SPACE); // пока младшему нет двух лет — не понести
   if (F.barren == null) F.barren = C.kidsRand() < (K.BARREN || 0) ? 1 : 0; // бездетная пара (Ник 25.11): невысоко, но бывает
   const p2 = F.lastNight != null && (g.day || 1) - F.lastNight === 1 ? (K.P2 || K.P) : K.P; F.lastNight = g.day || 1; // вторая ночь дома подряд — вернее
-  if (!F.preg && !F.barren && !young && (F.kids || []).length < K.MAX && (g.day || 1) - (F.wed || 0) >= K.SEASON && F.nights >= K.NIGHTS && C.kidsRand() < p2) {
+  if (!F.preg && !F.barren && !young && ((F.kids || []).length < K.MAX || (C.wifeKind && C.wifeKind(g, key) === 'forest')) && /* лесным — сколько даст лес (Ник 30.11) */ (g.day || 1) - (F.wed || 0) >= K.SEASON && F.nights >= K.NIGHTS && C.kidsRand() < p2) {
     F.preg = {start: g.day || 1, due: (g.day || 1) + K.TERM, mom: F.hi.sex === 'f' ? 'hero' : 'sp', told: 0};
   }
   return F.preg;

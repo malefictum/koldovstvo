@@ -954,6 +954,44 @@ const nearBath = (g, h) => { try { const N = nodes(g); const L = Object.keys(N).
       if (add.length) sc.lines = sc.lines.concat(add.map(t => ['n', t])); } } } } catch (e) {}
   return sc; }; }
 
+/* ---------- младшие — как старшая (Ник 30.11: «старшая просто первая; остальные ничуть не хуже, может, и любят сильнее») ----------
+   • Дитя: у лесных младших тот же счёт, что у жены в доме (C.KIDS): ночь — P, вторая ночь подряд — P2; пока младшему нет двух лет — не понести. Предела «не больше трёх» у лесных нет — он для обычных жён.
+   • Любовь у лесных жён растёт дальше обычной (C.kvRelMax — до 200).
+   • Очень любит (C.WIVES.PULL и выше) — пришёл в её село, и без спроса уводит в постель: благодарит за спасение. Раз в день, одна. */
+C.WIVES.PULL = C.WIVES.PULL || 150; C.WIVES.PULL_P = C.WIVES.PULL_P == null ? 0.6 : C.WIVES.PULL_P;
+if (C.kvMaybeKid) { const mkW = C.kvMaybeKid; C.kvMaybeKid = function (g, h, o, force) {
+  try { if (!force && g && h && o && o.kind === 'local' && o.loc && h.sex !== 'f' && C.kvLocOf) { const r = C.kvLocOf(g, o.loc);
+      if (r && isForestLoc(r) && r.sex === 'f') { const K0 = C.KIDS || {P: 0.15, P2: 0.25, SPACE: 720, MAX: 3}, d = day(g), pid = 'loc:' + r.id;
+        const p = r.kidLastN === d - 1 ? (K0.P2 || K0.P) : K0.P; r.kidLastN = d;
+        const kids = (C.kidsFams ? C.kidsFams(g) : []).filter(f => f && f.kv && f.kv.pid === pid).reduce((a, f) => a.concat(f.kids || []), []);
+        if (kids.some(k => d - (k.born || 0) < (K0.SPACE || 720))) return null;
+        if (R.rand() >= p) return null;
+        return mkW.call(this, g, h, o, true); } } } catch (e) {}
+  return mkW.apply(this, arguments); }; }
+const PULL_T = ['Вы не успеваете и шагу ступить за околицу — {n} уже тут: выскочила навстречу босая, хватает вас за руку и молча тянет к себе. Дверь — на засов. «Потом расскажешь, где был. Потом», — шепчет она.',
+  '{n} видит вас с порога — и не говорит ни слова. Только снимает с вас пояс, как снимают с родного, и уводит за занавеску. «За то, что живая. За то, что не там. Молчи».',
+  'Едва вы входите, {n} бросает веретено, обнимает так, что хрустят кости, и тянет к лавке: «Наши говорят — спасителя благодарят не словом». Спорить с ней бесполезно. Вы и не спорите.',
+  '{n} встречает вас у колодца, забирает ведро у соседки, сунув ей в руки, — и ведёт вас к себе быстрым шагом, не оглядываясь. Соседка смеётся вслед. «Пусть смеётся. Ей не понять».'];
+const placeIds = g => { const n = (C.CAMPS[g.camp] && C.CAMPS[g.camp].map.nodes || {})[g.loc]; return [n && n.scene, 'free_place'].filter(Boolean); };
+const soP = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = soP.apply(this, arguments);
+  try {
+    if (!sc || !g || !g.kvLoc || g.battle || !placeIds(g).includes(id) || C.lastScene === 'kv_local') return sc; const d = day(g), came = g.wvPullAt !== g.loc; g.wvPullAt = g.loc; if (!came) return sc; // только когда пришли в село, а не на каждый показ
+    const L = Object.values(g.kvLoc).filter(r => r && isForestLoc(r) && r.sex === 'f' && r.at === g.loc && (r.rel || 0) >= K().PULL && r.nightDay !== d && heroById(g, r.hid) && C.alive(g).some(h => h.id === r.hid) && !(C.kvLocalWhy && C.kvLocalWhy(g, r, 'night')));
+    if (!L.length || R.rand() >= K().PULL_P) return sc;
+    const r = L.sort((a, b) => (b.rel || 0) - (a.rel || 0))[0], h = heroById(g, r.hid);
+    g.kvCur = r.id; if (!C.kvLocalNight) return sc;
+    const intro = fillAll(pk(PULL_T, r.id + d), {n: String(r.n || '').split(' ')[0], sex: 'f', ppl: r.banshPpl || r.ppl}, h);
+    r.pullN = (r.pullN || 0) + 1;
+    { const T = C.KVT || {}, ns = T.nightSay, gm = T.guestMorning; T.nightSay = null; T.guestMorning = Object.assign({}, gm, {local: ['']}); // сельские «отец узнает» — не про неё
+      try { C.kvLocalNight(g, r.id, true); } finally { T.nightSay = ns; T.guestMorning = gm; } }
+    if (typeof g.kvLast === 'string') g.kvLast = g.kvLast.replace(/\s{2,}/g, ' ');
+    g.kvLast = intro + (g.kvLast ? '\n' + g.kvLast : ''); return C.sceneOf(g, 'kv_local');
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc;
+};
+
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
