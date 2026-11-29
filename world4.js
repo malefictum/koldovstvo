@@ -10407,7 +10407,7 @@ C.cavTpl = function (base, L) {
 };
 { const bt0 = C.beast; C.beast = function (id) { const m = bt0.apply(this, arguments); if (m || typeof id !== 'string' || !/^cv_/.test(id)) return m;
     const mm = id.match(/^cv_(.+)_(\d+)$/); if (mm && C.cavTpl(mm[1], +mm[2])) return C.MON[id]; return m; }; } // после загрузки сохранения шаблон собирается заново
-const cavOf = u => (u && u.kind === 'monster' && u.ref && u.ref.cav) || null;
+const cavOf = u => (u && u.cavAlly) || (u && u.kind === 'monster' && u.ref && u.ref.cav) || null; // cavAlly — свои конные (cav_more.js)
 C.cavOf = cavOf;
 
 /* ================= 2. в седло: в начале любого боя ================= */
@@ -10437,7 +10437,7 @@ B.start = function (o) {
     cav.forEach(u => { if (!u.look) u.look = Object.assign({}, cavOf(u).look); });
     if (S.field && S.field.noHorse) { if (!S.war) B.log(S, 'Конные спешиваются: здесь коням не развернуться.'); return S; }
     if (S.field && !S.war && (S.field.dense || /marsh|swamp/.test(String(S.field.bg || '')))) { B.log(S, 'Конные спешиваются и ведут коней в поводу: в чаще и в топи верхом не биться.'); return S; } // конные не дерутся верхом в лесу и в болоте
-    const up = cav.filter(u => C.cavMount(S, u));
+    const up = cav.filter(u => C.cavMount(S, u)).filter(u => u.side !== 'party');
     if (up.length && !S.war) {
       const names = [...new Set(up.map(nm))];
       B.log(S, up.length === 1 ? `${names[0]} — верхом: держитесь подальше от его разбега.` : `Враги в сёдлах: ${names.join(', ')}. На ровном месте им есть где разогнаться.`, 'bad');
@@ -10641,6 +10641,60 @@ C.cavize = function (g, battle, opt) {
         const p = z && z.people === 'stepnyak' ? K().P_STEP : c && c.road ? K().P_ROAD : K().P_OPEN;
         if (R.rand() < p) C.cavize(g, e.battle); } } catch (er) { if (typeof console !== 'undefined') console.error('cav enc', er); }
     return e; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* cav_more.js */
+/* Колдовство — конница: решения Ника (29.11). Без DOM.
+   • Трофей: после победы кони убитых, сдавшихся и сброшенных врагов (если конь жив) — ваши: уходят в суму вождя отряда (в бою —
+     как свои кони: продать в конюшне, оседлать). Не больше C.CAVM.TROPHY за бой.
+   • Своя конница на высоких званиях: у воина от C.CAVM.TIER ступени часть дружины — в сёдлах (один конный на пятерых пеших),
+     бьют натиском, как вражьи всадники; в походе у такого воеводы — свой конный десяток.
+   • В походе у врага конных — один на пятерых пеших (лишние конные десятки — пешие). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B;
+if (!R || !C || !B || !B.mountUp) return;
+C.CAVM = Object.assign({TROPHY: 2, TIER: 5, RATIO: 5}, C.CAVM || {});
+const K = () => C.CAVM;
+const chief = g => (C.alive(g) || []).filter(h => h.kind !== 'merc').sort((a, b) => (C.wrTier ? C.wrTier(b) - C.wrTier(a) : 0))[0];
+const OWN_CAV = {nolgrim: 'chuzhoy_druzhinnik', gorets: 'chuzhoy_druzhinnik', loss: 'chuzhoy_druzhinnik', terak: 'terak_konny_griden', imperets: 'imp_kavalerist', stepnyak: 'stepnoy_kopeyshchik'};
+const COAT = {bay: 'гнедой', black: 'вороной', grey: 'серый в яблоках'};
+
+/* ---------- трофейные кони ---------- */
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S) {
+  const won = S && S.over === 'win'; let got = [];
+  try { if (won && S.units) {
+    const thrown = new Map((S.horses || []).filter(x => x.how !== 'killed').map(x => [x.unit, x.id]));
+    S.units.filter(u => u.side === 'foe' && u.kind === 'monster' && u.ref && u.ref.cav).forEach(u => { if (got.length >= K().TROPHY) return;
+      const id = u.mount && (u.dead || u.yielded) && !u.fled ? u.mount.id : thrown.get(u.id); if (id) got.push({id, who: u.name}); });
+  } } catch (e) {}
+  const res = be0.apply(this, arguments);
+  try { if (got.length) { const h = chief(g); if (h) { got.forEach(x => { (h.inv = h.inv || []).push(x.id); });
+    const w = got.map(x => { const o = C.horseOf ? C.horseOf(x.id) : null; return `${o && COAT[o.coat] ? COAT[o.coat] + ' конь' : 'конь'} — ${String(x.who || '').split(',')[0]}`; });
+    if (C.note) C.note(g, `Трофей: ${w.join('; ')}. Кони ведут в поводу за отрядом — можно оседлать или продать в конюшне.`); } } } catch (e) {}
+  return res; }; }
+
+/* ---------- своя конница: дружина в сёдлах на высоких званиях ---------- */
+if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g) { const S = bs0.apply(this, arguments);
+  try { const h = chief(g); if (S && S.units && !S.war && h && C.wrTier && C.wrTier(h) >= K().TIER && !(S.field && (S.field.noHorse || S.field.dense))) {
+    const sold = S.units.filter(u => u.wsSold && u.side === 'party' && !u.mount && B.active(u)); const n = Math.ceil(sold.length / (K().RATIO + 1));
+    sold.slice(0, n).forEach(u => { B.mountUp(S, u, 'kon_boevoy'); if (u.mount) { u.mount.sit = (u.mount.sit || 0) + 2; u.cavAlly = {role: 'lance', look: {}}; u.cavRole = 'lance'; } });
+    if (n && sold[0] && sold[0].mount) B.log(S, n === 1 ? 'Один из ваших дружинников — в седле: ударит с разгона.' : 'Часть вашей дружины — в сёдлах: ударят с разгона.'); } } catch (e) {}
+  return S; }; }
+
+/* ---------- поход: один конный на пятерых пеших; у воеводы высокого звания — свой конный десяток ---------- */
+if (C.warPlan) { const wp0 = C.warPlan; C.warPlan = function (g) { const plan = wp0.apply(this, arguments);
+  try { if (plan && plan.foe && !plan.cavR) { plan.cavR = 1;
+    const isCav = s => { const m = s.tpl && C.beast(s.tpl); return !!(m && m.cav); };
+    const fix = (L, footTpl) => { const inf = L.filter(s => !isCav(s) && !s.d).reduce((a, s) => a + (s.n || 0), 0), cav = L.filter(s => isCav(s) && !s.guard), target = Math.max(2, Math.round(inf / K().RATIO));
+      let left = target; cav.forEach((s, i) => { if (left <= 0 && footTpl) { s.tpl = footTpl(s); s.who = String(s.who || '').replace(/^конн\S* /, ''); return; } s.n = i === cav.length - 1 ? Math.max(2, left) : Math.max(2, Math.min(s.n, Math.ceil(target / cav.length))); left -= s.n; }); };
+    const foot0 = plan.foe.find(s => !isCav(s) && !s.guard); fix(plan.foe, () => foot0 && foot0.tpl);
+    const h = (g.heroes || []).find(x => x.id === (g.wcp || {}).hid) || chief(g);
+    if (h && C.wrTier && C.wrTier(h) >= K().TIER && C.warTpl && !plan.party.some(isCav)) { const inf = plan.party.filter(s => !s.d).reduce((a, s) => a + (s.n || 0), 0), base = OWN_CAV[h.people] || 'chuzhoy_druzhinnik';
+      plan.party.splice(plan.party.length - 1, 0, {tpl: C.warTpl(base, plan.L), unm: 'Конный дружинник', nm: 'Конный десяток', gen: 'конного десятка', who: 'конные, бьют с разгона', n: Math.max(2, Math.round(inf / K().RATIO))}); }
+    if (plan.leadIdx != null) plan.leadIdx = plan.foe.slice(0, -1).reduce((a, s) => a + s.n, 0); } } catch (e) {}
+  return plan; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
