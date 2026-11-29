@@ -50455,7 +50455,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291035"></script><script>
+</script><script src="world.js?v=202611291041"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -52232,7 +52232,7 @@ function showChron(ch) {
 function showCreate(first, opts) {
   renderTop();
   const NO = opts || null, LV = NO ? NO.level : !NET() && trialLevel() ? trialLevel() : (g && C.newHeroLevel ? C.newHeroLevel(g) : g.startLevel), G0 = g || {fallen: [], heroes: [], flags: {}};
-  const st = {cls: 'druzhinnik', sex: 'm', people: 'nolgrim', name: '', rolls: null, assign: null, portrait: null, school: 'white', picks: [], step: 'cls', seen: {cls: 1}, faith: '', lookOpen: false};
+  const st = {cls: 'druzhinnik', sex: 'm', people: 'nolgrim', name: '', rolls: null, assign: null, portrait: null, school: 'white', picks: [], step: 'ppl', seen: {ppl: 1}, faith: '', lookOpen: false};
   const NAMES_M = ['Ратибор', 'Всеслав', 'Милонег', 'Добрян', 'Гостомысл', 'Будимир', 'Ждан', 'Твердислав', 'Остромир', 'Вышеслав', 'Радим', 'Борислав'];
   const NAMES_F = ['Милава', 'Забава', 'Любава', 'Веселина', 'Ярослава', 'Злата', 'Велимира', 'Негода', 'Голуба', 'Росава'];
   const reroll = () => { st.rolls = Array.from({length: 6}, () => R.roll4d6()).sort((a, b) => b - a); autoAssign(); };
@@ -52271,15 +52271,15 @@ function showCreate(first, opts) {
     const spellsOk = !pool.length || st.picks.length === need;
     const why = !reqOk() ? 'не хватает характеристик для ремесла — «Расставить под класс» или «Бросить заново» на шаге «Характеристики»' : !st.name.trim() ? 'нужно имя' : !spellsOk ? `выбери заклинания 1-го круга: ${need} (шаг «Чары»)` : '';
     const STEPS = [
+      {id: 'ppl', n: 'Пол и народ', hint: 'Мужчина или женщина — кнопками слева, под обликом. Откуда герой родом: народ даёт прибавку к одной характеристике и навык с рождения, а воинам — свою лестницу званий.'},
       {id: 'cls', n: 'Ремесло', hint: 'Ремесло решает, как герой бьётся и чем живёт вне боя. Фигура слева сразу берёт снаряжение ремесла.'},
-      {id: 'ppl', n: 'Народ', hint: 'Откуда герой родом: народ даёт прибавку к одной характеристике и навык с рождения, а воинам — свою лестницу званий.'},
       {id: 'faith', n: 'Вера', on: !!C.FAITH || !!c.pickGod, hint: c.pickGod ? 'Жрец служит одному богу — от него и молитвы. Выбор делается раз и навсегда.' : fixedFaith() ? 'Вера дана ремеслом.' : 'Веру можно принять сейчас или позже, у святыни, — или прожить без неё.'},
       {id: 'stats', n: 'Характеристики', bad: !reqOk(), hint: 'Шесть бросков: из четырёх костей берутся три лучшие. Значения можно менять местами в списке под каждой характеристикой.'},
       {id: 'roots', n: ORl.length ? 'Корни' : 'Нрав', on: ORl.length > 0 || dndOn, hint: ORl.length ? 'Корни — связь с миром: свой человек, долг или враг и личные сказания. Ниже — правда, привязанность и слабость: поступки по ним дают удаль.' : 'Правда, привязанность и слабость: поступки по ним дают удаль.'},
       {id: 'magic', n: 'Чары', on: magicOn, bad: !spellsOk, hint: c.pickSchool && !c.pickGod ? 'Школа — на всю жизнь; первые заклинания — из неё.' : 'Первые заклинания героя.'},
       {id: 'face', n: 'Облик', hint: 'Лица подобраны по годам героя.'},
       {id: 'sheet', n: 'Лист', sheet: 1, hint: 'Всё, что получилось, — одним листом.'}].filter(s => s.on !== false);
-    if (!STEPS.some(s => s.id === st.step)) st.step = 'cls';
+    if (!STEPS.some(s => s.id === st.step)) st.step = 'ppl';
     const SI = STEPS.findIndex(s => s.id === st.step), CUR = STEPS[SI], NEXT = STEPS[SI + 1] && !STEPS[SI + 1].sheet ? STEPS[SI + 1] : null;
     st.seen[st.step] = 1;
     // любой шаг открыт: пройденные отмечены, непройденные бледнее; где не хватает — красная метка
