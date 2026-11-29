@@ -18700,8 +18700,9 @@ if (!R || !C || !C.CAMPS || !C.KVT || !C.kvAfter) return;
 const T = C.KVT, fill = C.kvFill;
 Object.assign(C.KV, Object.assign({
   GUEST_CH: [0.1, 0.25, 0.45], GUEST_GAP: 3, LOCAL_V: 0.55, LOCAL_T: 0.35, LOCAL_ST: {widow: 0.35, maid: 0.35, wife: 0.3},
-  LATER: 0.6, LATER_DAYS: [6, 25], REL_GUEST: 40, REL_NO: 20, REL_TALK: 6, REL_GIFT: 8, REL_NIGHT: 5, NIGHT_MIN: 35,
-  SVAT_REL: 80, SVAT_PREG: 50, SVAT_DAYS: 21, SVAT_MEETS: 6, REL_SLOW: 120, REL_CAP0: 55, REL_CAP_MEET: 5, RUN_REL: 85, GIFT_P: 50, HUSB: 0.12, HUSB_N: 0.06, HUSB_KNOWS: 0.3, HUSB_MAX: 0.45, VIRA: 150, FIGHT_DC: 13,
+  LATER: 0.6, LATER_DAYS: [6, 25], REL_GUEST: 40, REL_NO: 20, REL_TALK: 6, REL_GIFT: 8, REL_NIGHT: 5, NIGHT_MIN: 50, GAIN: 0.4, // Ник 29.11: «слишком быстро» — прирост вдвое-втрое медленнее, ночь не с первого дня
+ 
+  SVAT_REL: 80, SVAT_PREG: 50, SVAT_DAYS: 21, SVAT_MEETS: 12, REL_SLOW: 120, REL_CAP0: 55, REL_CAP_MEET: 3, RUN_REL: 85, GIFT_P: 50, HUSB: 0.12, HUSB_N: 0.06, HUSB_KNOWS: 0.3, HUSB_MAX: 0.45, VIRA: 150, FIGHT_DC: 13,
 }, C.KV.VES || {}));
 const K = () => C.KV;
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
@@ -18900,19 +18901,19 @@ SC.kv_local = g => {
     let add = K().REL_TALK + 2 * R.mod((hh.stats || {}).cha || 10) + Math.floor(R.rand() * 5) + Math.round(2 * (C.kvAgeMod ? C.kvAgeMod(hh, x.st === 'maid' ? 19 : x.st === 'widow' ? 40 : 28, {widow: x.st === 'widow'}) : 0)); if (dirty) add = Math.floor(add / 2);
     if (C.dressRelMul && C.kvRankWho) add = Math.round(add * C.dressRelMul(hh, C.kvRankWho(x))); // наряд — по сословию того, кто смотрит
     if (x.meetDay !== day(g2)) { x.meetDay = day(g2); x.meets = meetsOf(x) + 1; }
-    add = Math.round(add * Math.max(0.25, 1 - x.rel / K().REL_SLOW));   // чем ближе, тем медленнее (Ник 25.11: не влюбляются за неделю)
+    add = Math.round(add * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW));   // чем ближе, тем медленнее (Ник 25.11: не влюбляются за неделю; 29.11 — ещё медленнее)
     x.rel = Math.min(relCap(x), x.rel + Math.max(1, add)); if (C.passH) C.passH(g2, 1);
     const rkv = x.st === 'wife' && C.KV_RANK && C.KV_RANK[x.rank] ? (C.KV_RANK[x.rank].power ? 'power' : x.rank === 'kupec' ? 'kupec' : null) : null;
     const vv = C.kvVoice ? ((rkv && R.rand() < 0.5 && C.kvVoice('talkRank', rkv, x.sex)) || (R.rand() < 0.65 && C.kvVoice('talk', x.st, x.sex))) : null;
     g2.kvLast = fill(vv || pick(T.talk[x.sex === 'f' ? 'f' : 'm']), {h: hh, p}) + (dirty ? ` Только морщится украдкой: от ${decl(hh.name, hh.sex).g} несёт дорогой.` : ''); return 'kv_local'; }});
   ch.push({own: h.id, t: `Принести гостинец — ${R.priceText(K().GIFT_P)}`, if: g2 => (C.kvLocOf(g2, r.id) || {}).giftDay !== day(g2) && canPay(g2, K().GIFT_P), off: g2 => ((C.kvLocOf(g2, r.id) || {}).giftDay === day(g2) ? 'сегодня уже дарили' : 'не хватает денег'), do: g2 => {
-    const x = C.kvLocOf(g2, r.id); if (!x || !canPay(g2, K().GIFT_P)) return 'kv_local'; g2.purse -= K().GIFT_P; x.giftDay = day(g2); delete g2.kvArt; x.rel = Math.min(relCap(x), x.rel + Math.max(1, Math.round(K().REL_GIFT * Math.max(0.25, 1 - x.rel / K().REL_SLOW))));
+    const x = C.kvLocOf(g2, r.id); if (!x || !canPay(g2, K().GIFT_P)) return 'kv_local'; g2.purse -= K().GIFT_P; x.giftDay = day(g2); delete g2.kvArt; x.rel = Math.min(relCap(x), x.rel + Math.max(1, Math.round(K().REL_GIFT * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW))));
     g2.kvLast = x.sex === 'f' ? `Платок с вышитыми птицами, медовый пряник, бусы из речного жемчуга. ${x.n} прячет улыбку, но гостинец прибирает в сундук, бережно.` : `Новый нож с костяной рукоятью, кисет, хмельной мёд в жбане. ${x.n} крутит нож в руках и смеётся: «Угадала ведь»`;
     return 'kv_local'; }});
   const nw = C.kvLocalWhy(g, r, 'night');
   ch.push({own: h.id, t: 'Остаться на ночь', if: g2 => !C.kvLocalWhy(g2, C.kvLocOf(g2, r.id), 'night'), off: nw || 'нельзя', do: g2 => {
     const x = C.kvLocOf(g2, r.id), hh = heroById(g2, r.hid); if (!x || !hh || C.kvLocalWhy(g2, x, 'night')) return 'kv_local';
-    x.nightDay = day(g2); x.nights = (x.nights || 0) + 1; x.rel = Math.min(relCap(x), x.rel + K().REL_NIGHT);
+    x.nightDay = day(g2); x.nights = (x.nights || 0) + 1; x.rel = Math.min(relCap(x), x.rel + Math.max(1, Math.round(K().REL_NIGHT * K().GAIN)));
     freeNight(g2, 'peasant', placeName(g2, x.at));
     const caught = !!(x.hb && x.st === 'wife' && R.rand() < Math.min(K().HUSB_MAX, K().HUSB + K().HUSB_N * (x.nights - 1) + (x.hb.knows ? K().HUSB_KNOWS : 0))); // ушла от мужа — муж больше не ходит (Ник 25.11); и при живом муже не каждую ночь
     const say = T.nightSay && T.nightSay[x.st] && T.nightSay[x.st][x.sex === 'f' ? 'f' : 'm']; // у каждой — свои слова ночью (Ник 25.11)
