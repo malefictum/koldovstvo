@@ -50468,7 +50468,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291450"></script><script>
+</script><script src="world.js?v=202611291505"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -52546,7 +52546,8 @@ function choiceBtn0(id, c) {
   // проверка — отдельной строкой под действием: само действие читается первым
   if (pv) { const sn = C.STAT_NAME[pv.stat];
     label = label.replace(/\s*\((Сила|Ловкость|Телосложение|Мудрость|Интеллект|Очарование)[^)]*\)\s*$/, '');
-    chk = chkSmall(pv.stat, pv.skill, pv.dc, pv.who, pv.bonus).replace('<small class="chk">', `<small class="chk" title="Проверка: ${esc(sn)}${pv.skill ? ', ' + esc(pv.skill) : ''} — ${esc(dcW(pv.dc))}">`); }
+    // Ник 29.11: «Герой сам не знает, что будет проверяться, пока не нажмёт» — под кнопкой ничего о проверке
+    chk = C.CHK_SHOW ? chkSmall(pv.stat, pv.skill, pv.dc, pv.who, pv.bonus).replace('<small class="chk">', `<small class="chk" title="Проверка: ${esc(sn)}${pv.skill ? ', ' + esc(pv.skill) : ''} — ${esc(dcW(pv.dc))}">`) : ''; }
   const tag = c.tag ? `<span class="tag">${esc(typeof c.tag === 'function' ? c.tag(g) : c.tag)}</span>` : '';
   return `<button class="btn ch${c.tag ? ' tagged' : ''}" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ui-i i-${kindOf(c, pv)}"></span><span class="ct">${tag}${esc(label)}${chk}${c.dis ? `<small class="dis-why"> — ${esc(c.dis)}</small>` : ''}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
 }
@@ -53906,7 +53907,7 @@ function meetBattle(spec) {
   let mchk = null;
   const draw = () => { const v = C.meetView(g, spec);
     openModal(`<h3 class="ttl big"><span class="ui-i i-ev_danger"></span>${spec.hunt ? 'Погоня' : 'Встреча'}</h3>${v.lines.map(l => `<p>${esc(l)}</p>`).join('')}${mchk ? checkHTML(mchk) : ''}
-      <div class="meet">${v.opts.map(o => `<button class="btn ${o.k === 'fight' ? 'primary' : ''}" data-meet="${o.k}" ${o.dis ? 'disabled' : ''}><b>${esc(o.t)}</b><small>${esc(o.dis || o.d)}</small>${o.ck && !o.dis ? chkSmall(o.ck.stat, o.ck.skill, o.ck.dc, o.ck.who, o.ck.bonus, o.ck.all) : ''}</button>`).join('')}</div>`);
+      <div class="meet">${v.opts.map(o => `<button class="btn ${o.k === 'fight' ? 'primary' : ''}" data-meet="${o.k}" ${o.dis ? 'disabled' : ''}><b>${esc(o.t)}</b><small>${esc(o.dis || o.d)}</small>${o.ck && !o.dis ? (C.CHK_SHOW ? chkSmall(o.ck.stat, o.ck.skill, o.ck.dc, o.ck.who, o.ck.bonus, o.ck.all) : '') : ''}</button>`).join('')}</div>`);
     $('#modal').querySelector('.x').hidden = true;
     $('#modal').querySelectorAll('[data-meet]').forEach(b => b.onclick = () => { g.lastMeetCheck = null; const r = C.meetDo(g, spec, b.dataset.meet); mchk = g.lastMeetCheck || null; g.lastMeetCheck = null; save(); renderTop();
       if (r.again) return draw();
