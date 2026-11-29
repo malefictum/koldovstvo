@@ -84024,10 +84024,10 @@ C.heroineSafeWord = (g, h) => !C.heroineSafe(g, h) ? '' : h.noKidTo - day(g) <= 
 if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { if (C.heroineSafe(g, h)) return null; return mk0.apply(this, arguments); }; }
 if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { try { const r = (g.folkRel || {})[key], h = r && heroById(g, r.who); if (C.heroineSafe(g, h)) { const kr = C.kidsRand; C.kidsRand = () => 0.999999; try { return kn0.apply(this, arguments); } finally { C.kidsRand = kr; } } } catch (e) {} return kn0.apply(this, arguments); }; }
 /* где купить */
-const buyCh = (back, who) => ({i: 0, free: 1, label: `${who}: отвар пустоцвета — ${R.priceText(K().PRICE)}`, do: g2 => { if ((g2.purse || 0) < K().PRICE) return back; const h = C.alive(g2).find(x => x.sex === 'f' && x.kind !== 'merc') || C.alive(g2)[0]; if (!h) return back;
+const buyCh = (back, who) => ({i: 0, free: 1, label: `${who}: отвар пустоцвета — ${R.priceText(K().PRICE)}`, do: g2 => { if ((g2.purse || 0) < K().PRICE) return back; const h = C.alive(g2).find(x => x.sex === 'f' && x.kind !== 'merc' && !(C.vowChaste && C.vowChaste(x))) || C.alive(g2)[0]; if (!h) return back;
   g2.purse -= K().PRICE; (h.inv = h.inv || []).push(K().ID); const t = `${h.name} прячет в суму склянку с тёмным отваром. Продавали тихо, не глядя в глаза — как всегда продают такое.`; if (back === 'folk') g2.folkLast = t; else g2.kvLast = t; C.note(g2, t); return back; }});
 const insert = (sc, c) => { const b = sc.choices.length && /^(Назад|Уйти|На карту)/.test(sc.choices[sc.choices.length - 1].label || '') ? 1 : 0; c.i = Math.max(0, ...sc.choices.map(x => x.i || 0)) + 1; sc.choices.splice(sc.choices.length - b, 0, c); };
-const hasWoman = g => C.alive(g).some(h => h.sex === 'f' && h.kind !== 'merc');
+const hasWoman = g => C.alive(g).some(h => h.sex === 'f' && h.kind !== 'merc' && !(C.vowChaste && C.vowChaste(h))); // сёстрам Ока и обетницам отвар не предлагают (QA 29.11)
 const nodeOf = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes[g.loc]) || {};
 /* ===== уловки героини ===== */
 const TR = [
@@ -84471,6 +84471,8 @@ const so0 = C.sceneOf;
 C.sceneOf = function (g, id) {
   const sc = so0.apply(this, arguments);
   try { if (!sc || !g || !g.heroes || !Array.isArray(sc.choices)) return sc;
+    // знакомая у человека Ока (старое сохранение): ни ночи, ни сватовства (QA 29.11)
+    if (id === 'kv_local' && g.kvCur) { const r = (g.kvLoc || {})[g.kvCur], h = r && heroById(g, r.hid); if (h && C.vowChaste(h)) sc.choices = sc.choices.filter(c => !/Остаться|ночь|Заслать сватов|Посвататься|Взять в жёны|Поцелов|Уловка/i.test(c.label || c.t || '')); }
     // баня и весёлый дом: людям Ока услуг нет
     if (id === 'kv_banya' || id === 'kv_vesely') sc.choices = sc.choices.filter(c => { const h = c && c.own && heroById(g, c.own); return !(h && C.vowChaste(h) && SVC_RX.test(c.t || c.label || '')); });
     // чистая душой — видят люди Ока
@@ -84492,9 +84494,9 @@ C.sceneOf = function (g, id) {
         g2.folkLast = `Ночь у камня длинная и тихая. Свечи оплывают, звезда о восьми лучах блестит в темноте. К утру ${hh.name} выходит на крыльцо — усталость есть, а тяжести нет.`; return 'folk'; }}));
       // освятить оружие
       alive(g).forEach(h => { const free = C.vowChaste(h), pr = free ? 0 : K().BLESS;
-        insert(sc, {own: h.id, label: `${h.name}: освятить оружие — ${free ? 'своему брату даром' : R.priceText(pr)}`, if: g2 => (g2.purse || 0) >= pr && !((heroById(g2, h.id) || {}).okBlessN > 0), off: g2 => ((heroById(g2, h.id) || {}).okBlessN > 0 ? 'освящено, ещё не выдохлось' : 'не хватает денег'),
+        insert(sc, {own: h.id, label: `${h.name}: освятить оружие — ${free ? (h.sex === 'f' ? 'своей сестре даром' : 'своему брату даром') : R.priceText(pr)}`, if: g2 => (g2.purse || 0) >= pr && !((heroById(g2, h.id) || {}).okBlessN > 0), off: g2 => ((heroById(g2, h.id) || {}).okBlessN > 0 ? 'освящено, ещё не выдохлось' : 'не хватает денег'),
           do: g2 => { const hh = heroById(g2, h.id); if (!hh || (g2.purse || 0) < pr) return 'folk'; g2.purse -= pr; hh.okBlessN = K().BLESS_N;
-            g2.folkLast = `Служитель проводит по клинку ${hh.name} маслом с пеплом от храмовых свечей и чертит звезду о восьми лучах. «Нежить и нечисть это железо будут помнить. Не всегда — пока звезда не сотрётся»`; C.note(g2, `${hh.name}: оружие освящено.`); return 'folk'; }}); });
+            g2.folkLast = `${(C.folkPerson(g2, 'temple', g2.folkAt || g2.loc) || {}).sex === 'f' ? 'Жрица проводит' : 'Служитель проводит'} по клинку ${Q.decl(hh.name, hh.sex).g || hh.name} маслом с пеплом от храмовых свечей и чертит звезду о восьми лучах. «Нежить и нечисть это железо будут помнить. Не всегда — пока звезда не сотрётся»`; C.note(g2, `${hh.name}: оружие освящено.`); return 'folk'; }}); });
       // милостыня
       insert(sc, {label: `Подать на бедных при храме — ${R.priceText(K().ALMS)}`, if: g2 => (g2.purse || 0) >= K().ALMS && !(O.alms && day(g2) - O.alms < K().ALMS_DAYS), off: g2 => ((g2.purse || 0) < K().ALMS ? 'не хватает денег' : 'подавали недавно'),
         do: g2 => { g2.purse -= K().ALMS; O.alms = day(g2); try { if (C.repAdd) C.repAdd(g2, g2.loc, 1, 'подали на бедных'); } catch (e) {} if (C.spiritAdd) C.spiritAdd(g2, 1, 'Медь звенит в кружке для бедных.');
@@ -84502,7 +84504,7 @@ C.sceneOf = function (g, id) {
       // где живёт чистая душой
       const ob = alive(g).find(h => h.cls === 'obetnik' && !h.vowLove && !h.vowLone);
       if (ob && !O.pureAsk) insert(sc, {own: ob.id, label: `${ob.name}: спросить, где живёт чистая душой`, do: g2 => { O.pureAsk = day(g2); const L = pureList(g2, ob);
-        g2.folkLast = L.length ? `Служитель долго смотрит на ${Q.decl(ob.name, ob.sex).a}. «Обетник любит один раз. Знаешь ли ты это?» Потом говорит тихо: «${L.map(x => `${x.nm} — ${x.t} по имени ${x.n}`).join('; ')}. Чиста душой. Только не торопись: такую не берут — такую заслуживают»`
+        g2.folkLast = L.length ? `Служитель долго смотрит на ${Q.decl(ob.name, ob.sex).a}. «${ob.sex === 'f' ? 'Обетница любит' : 'Обетник любит'} один раз. Знаешь ли ты это?» Потом говорит тихо: «${L.map(x => `${x.nm} — ${x.t} по имени ${x.n}`).join('. ')}. ${ob.sex === 'f' ? 'Чист' : 'Чиста'} душой. Только не торопись: ${ob.sex === 'f' ? 'такого' : 'такую'} не берут — ${ob.sex === 'f' ? 'такого' : 'такую'} заслуживают»`
           : '«Не знаю такой поблизости, — говорит служитель. — Это не беда. Обетник может быть и один. Многие лучшие из нас — были»'; return 'folk'; }});
     }
     // брат Ока в селе: требы и проповедь
@@ -84511,7 +84513,7 @@ C.sceneOf = function (g, id) {
       if (br) { const tr = TREBA[hsh(g.loc + '|' + Math.floor(day(g) / K().TREBA_DAYS)) % TREBA.length];
         insert(sc, {own: br.id, label: `${br.name}: требы — ${tr.t}`, if: g2 => !(O.treba[g2.loc] && day(g2) - O.treba[g2.loc] < K().TREBA_DAYS), off: 'здесь недавно служили', do: g2 => { const hh = heroById(g2, br.id); if (!hh) return n.scene; O.treba[g2.loc] = day(g2); if (C.passH) C.passH(g2, 3);
           const c = R.check(hh, 'wis', 'Вера', K().DC - 2); try { if (C.repAdd) C.repAdd(g2, g2.loc, c && c.ok ? 1 : 0, 'требы'); if (C.sideAdd) C.sideAdd(g2, 'oko', 0.2); } catch (e) {} if (C.fpAdd) C.fpAdd(g2, hh, c && c.ok ? 2 : 1, 'требы');
-          C.note(g2, (c && c.ok ? tr.ok : tr.no).replace(/\{h\}/g, hh.name)); return n.scene; }});
+          C.note(g2, (c && c.ok ? tr.ok : tr.no).replace(/\{h_a\}/g, Q.decl(hh.name, hh.sex).a || hh.name).replace(/\{проводил\}/g, hh.sex === 'f' ? 'проводила' : 'проводил').replace(/\{h\}/g, hh.name)); return n.scene; }});
       }
       const pr = alive(g).find(h => C.vowChaste(h) || (oko(h) && C.fpStage && C.fpStage(h) >= 2));
       if (pr) insert(sc, {own: pr.id, label: `${pr.name}: сказать слово о звезде на площади`, if: g2 => !(O.preach[g2.loc] && day(g2) - O.preach[g2.loc] < K().PREACH_DAYS), off: 'говорили здесь недавно', do: g2 => { const hh = heroById(g2, pr.id); if (!hh) return n.scene; O.preach[g2.loc] = day(g2); if (C.passH) C.passH(g2, 2);
@@ -84526,12 +84528,12 @@ C.sceneOf = function (g, id) {
 const TREBA = [
   {t: 'благословить поле', ok: '{h} обходит поле со звездой в руках, и мужики идут следом без шапок. Хозяин на прощание суёт за пазуху краюху: «Чтоб уродилось — и тебе доля»', no: '{h} обходит поле со звездой. Мужики смотрят из-под руки: им бы дождя, а не слов. Но поблагодарили.'},
   {t: 'наречь младенца', ok: '{h} нарекает младенца у звёздного камня. Мать держит дитя, как держат последнее, а отец впервые за весь день улыбается.', no: 'Младенец орёт всё наречение, бабки шепчутся о худой примете. {h} доводит обряд до конца, но родня смотрит косо.'},
-  {t: 'проводить покойника', ok: '{h} провожает старика до могилы — со звездой, со словом, без спешки. Вдова держит {h} за рукав до самого конца: «Хорошо проводил. Как надо»', no: '{h} провожает покойника. Родня спорит у могилы о наделе, и слово тонет в их крике. Похоронили — и ладно.'},
+  {t: 'проводить покойника', ok: '{h} провожает старика до могилы — со звездой, со словом, без спешки. Вдова держит {h_a} за рукав до самого конца: «Хорошо {проводил}. Как надо»', no: '{h} провожает покойника. Родня спорит у могилы о наделе, и слово тонет в их крике. Похоронили — и ладно.'},
   {t: 'примирить соседей', ok: 'Два соседа третий год судятся из-за межи. {h} сажает их за один стол и говорит не о меже, а о детях. К вечеру межу делят надвое.', no: 'Соседи слушают {h} молча — и расходятся, так и не подав руки. Межа осталась кривой.'}];
 const pureList = (g, h) => { const N = nodes(g), out = [];
   Object.keys(N).forEach(at => { const nd = N[at]; if (!nd || !['село', 'город', 'подворье', 'выселки', 'хутор'].includes(nd.kind)) return; try { if (nd.if && !nd.if(g, C.ctx ? C.ctx(g) : {})) return; } catch (e) { return; }
     PURE_ROLES.forEach(role => { if (!C.pureOf(g, role, at)) return; const r = (g.folkRel || {})[role + '@' + at]; if (r && (r.bond === 'wed' || (r.who && r.who !== h.id))) return;
-      let p; try { p = C.folkPerson(g, role, at); } catch (e) { return; } if (!p || p.sex === h.sex) return; const pl = C.placeDecl ? C.placeDecl(nd.name) : null; out.push({at, role, n: first(p.n), t: p.t, nm: (pl ? 'в ' + pl.p : nd.name).replace(/^в /, 'В ')}); }); });
+      let p; try { p = C.folkPerson(g, role, at); } catch (e) { return; } if (!p || p.sex === h.sex) return; const pl = C.placeDecl ? C.placeDecl(nd.name) : null; out.push({at, role, n: first(p.n), t: p.t, nm: (pl && !/\s/.test(nd.name) ? 'В ' + pl.p : 'У места «' + nd.name + '»')}); }); });
   return out.sort((a, b) => hsh(a.at + a.role + h.id) - hsh(b.at + b.role + h.id)).slice(0, 2); };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -86517,7 +86519,7 @@ C.wrRank = h => { if (!C.wrHasLadder(h)) return ''; const L = lad(h); return (h.
 /* сословный вес: ступень звания; у воительницы без лестницы — по славе (её знают, но чина не дают) */
 C.wrTier = h => { if (!C.wrWarrior(h)) return 0; const w = W(h); if (C.wrHasLadder(h)) return w.r; return Math.min(3, K().GL.filter(x => x <= w.gl).length - 1); };
 const GLW = ['о нём не слышали', 'о нём говорят в своём краю', 'имя его знают в дружинах', 'славен', 'громко славен', 'имя его поют гусляры'];
-C.wrGloryWord = h => { const g0 = W(h).gl || 0, i = g0 >= 55 ? 5 : g0 >= 30 ? 4 : g0 >= 15 ? 3 : g0 >= 6 ? 2 : g0 >= 1 ? 1 : 0; const t = GLW[i]; return h.sex === 'f' ? t.replace('о нём', 'о ней').replace('имя его', 'имя её') : t; };
+C.wrGloryWord = h => { const g0 = W(h).gl || 0, i = g0 >= 55 ? 5 : g0 >= 30 ? 4 : g0 >= 15 ? 3 : g0 >= 6 ? 2 : g0 >= 1 ? 1 : 0; const t = GLW[i]; return h.sex === 'f' ? t.replace('о нём', 'о ней').replace('имя его', 'имя её').replace(/славен$/, 'славна') : t; };
 /* род: от имени основателя */
 C.rodName = h => { if (!h) return ''; if (h.rod) return h.rod; const n = first(h.name);
   if (h.sex === 'f') return 'род ' + (Q.decl(n, 'f').g || n);
@@ -86571,20 +86573,24 @@ const brides = (g, h) => { const at = g.loc, S = (g.wrB = g.wrB || {}), key = at
   return (S[key] = out); };
 C.wrBrides = brides;
 const wed = (g, h, b) => { const r = C.kvMakeLoc(g, {at: g.loc, hid: h.id, n: b.n, sex: b.sex, face: b.face, ppl: b.ppl, st: 'maid', t: b.t}, 100); r.met = day(g) - 60; r.meets = 99; r.noble = b.tier; r.rank = b.tier >= 5 ? 'boyar' : b.tier >= 3 ? 'tiun' : 'kupec';
-  const t = C.kvLocalWed && C.kvLocalWed(g, r); if (!t) { delete (g.kvLoc || {})[r.id]; return null; } return r; };
+  const t = C.kvLocalWed && C.kvLocalWed(g, r); if (!t) { delete (g.kvLoc || {})[r.id]; return null; } C.wrKeepTitle(g, h, r.role, b.t); return r; };
+/* знатная после свадьбы остаётся знатной, а не «швеёй» по роли дома (QA 29.11) */
+C.wrKeepTitle = (g, h, role, t) => { try { const sp = (g.homeSp || {})[role]; if (sp) { sp.nobleT = t; sp.t = t; } if (h && h.spouse) h.spouse.t = t; } catch (e) {} };
+{ const fp0 = C.folkPerson; if (fp0) C.folkPerson = function (g, role, at) { const p = fp0.apply(this, arguments); try { const sp = g && g.homeSp && g.homeSp[role]; if (p && sp && sp.nobleT && (!at || sp.at === at)) p.t = sp.nobleT; } catch (e) {} return p; }; }
 SCN();
 function SCN() { const S = C.CAMPS && Object.values(C.CAMPS); (S || []).forEach(cp => { if (!cp || !cp.scenes || cp.scenes.wr_brides) return; cp.scenes.wr_brides = g => sceneBrides(g); }); }
 if (C.register) { const r0 = C.register; C.register = function () { const r = r0.apply(this, arguments); try { SCN(); } catch (e) {} return r; }; }
+const wrCands = (g, h) => { const T = C.wrTier(h), up = h.sex === 'f' && !C.wrHasLadder(h) ? 2 : 1; return brides(g, h).filter(b => b.tier <= T + up && b.tier >= Math.max(2, T - 2)); };
 const sceneBrides = g => { const h = heroById(g, g.wrHero) || alive(g).find(C.wrWarrior); const back = nodeOf(g).scene || 'map';
   if (!h) return {title: 'Сватовство', bg: 'town', lines: [['n', 'Свататься некому.']], choices: [{t: 'Назад', do: () => back}]};
-  const T = C.wrTier(h), w = W(h), L = brides(g, h).filter(b => b.tier <= T + 1 && b.tier >= Math.max(2, T - 2));
-  const lines = [['n', `Сваха при городских воротах знает всех, кто на выданье, — и знает, кто вы. «${C.rodName(h).replace(/^род /, 'Из рода ').replace(/^дом /, 'Из дома ')}, ${C.wrRank(h) || 'воин'}… — Она прикидывает в уме. — Вот кто за вас пойдёт, а кто и не взглянет»`]];
+  const T = C.wrTier(h), w = W(h), L = wrCands(g, h);
+  const lines = [['n', `Сваха при городских воротах знает всех, кто на выданье, — и знает, кто вы. «${C.rodName(h).replace(/^род /, 'Из рода ').replace(/^дом /, 'Из дома ')}, ${C.wrRank(h) || (h.sex === 'f' ? 'воительница' : 'воин')}… — Она прикидывает в уме. — Вот кто за вас пойдёт, а кто и не взглянет»`]];
   if (g.wrLast) lines.push(['n', g.wrLast]);
   const ch = L.map(b => { const above = b.tier > T, ok = !above || (w.gl || 0) >= K().GL[Math.min(7, b.tier + 1)] , wait = (w.bNo || {})[b.id] && day(g) - w.bNo[b.id] < K().BRIDE_WAIT;
     return {own: h.id, t: `${h.sex === 'f' ? 'Принять сватов' : 'Заслать сватов'}: ${first(b.n)}, ${b.t}${K().DOWRY[b.tier] ? ' — приданое ' + R.priceText(K().DOWRY[b.tier]) : ''}`, if: g2 => !wait && !h.spouse, off: h.spouse ? `${h.name} в браке` : 'отказали — не скоро забудут',
       do: g2 => { const hh = heroById(g2, h.id); if (!hh) return 'wr_brides'; if (!ok) { (W(hh).bNo = W(hh).bNo || {})[b.id] = day(g2); g2.wrLast = `Родня ${first(b.n)} отвечает вежливо и холодно: «Не по чину». Ступенью выше вас — и это слышно в каждом слове.`; return 'wr_brides'; }
         const r = wed(g2, hh, b); if (!r) { g2.wrLast = 'Сговор расстроился: свадьбу играть негде — дом не готов.'; return 'wr_brides'; }
-        g2.purse = (g2.purse || 0) + K().DOWRY[b.tier]; book(g2, hh, `${fx(hh, 'взял в жёны', 'вышла за')} ${b.n}, ${b.t}`); C.note(g2, `${first(b.n)}, ${b.t}, — ${fx(hh, 'жена', 'муж')} ${Q.decl(hh.name, hh.sex).g}. Свадьбу играют по обычаю её рода${K().DOWRY[b.tier] ? ', приданое — в сундук' : ''}. ${C.rodName(hh).replace(/^./, c => c.toUpperCase())} теперь в родстве с теми, к кому прежде не пускали на порог.`);
+        g2.purse = (g2.purse || 0) + K().DOWRY[b.tier]; book(g2, hh, `${fx(hh, 'взял в жёны', 'вышла за')} ${hh.sex === 'f' ? (Q.decl(first(b.n), 'm').a || b.n) : (Q.decl(first(b.n), 'f').a || b.n)}, ${b.t}`); C.note(g2, `${first(b.n)}, ${b.t}, — ${fx(hh, 'жена', 'муж')} ${Q.decl(hh.name, hh.sex).g}. Свадьбу играют по обычаю её рода${K().DOWRY[b.tier] ? ', приданое — в сундук' : ''}. ${C.rodName(hh).replace(/^./, c => c.toUpperCase())} теперь в родстве с теми, к кому прежде не пускали на порог.`);
         g2.wrLast = null; return back; }}; });
   if (!ch.length) lines.push(['n', '«Пока — никого, — разводит руками сваха. — Подниметесь в чине — приходите»']);
   ch.push({t: 'Назад', do: g2 => { g2.wrLast = null; return back; }});
@@ -86605,14 +86611,14 @@ C.sceneOf = function (g, id) {
   const sc = so0.apply(this, arguments);
   try { if (!sc || !g || !g.heroes || !Array.isArray(sc.choices)) return sc; const n = nodeOf(g);
     // город: сваха
-    if (id === n.scene && isCity(n)) { alive(g).filter(h => C.wrWarrior(h) && !h.spouse && !(C.forestTaken && C.forestTaken(g, h)) && (C.wrTier(h) >= 2 || (h.sex === 'f' && (W(h).gl || 0) >= K().LORD_GL))).forEach(h => {
+    if (id === n.scene && isCity(n)) { alive(g).filter(h => C.wrWarrior(h) && !h.spouse && !(C.vowChaste && C.vowChaste(h)) && !(C.forestTaken && C.forestTaken(g, h)) && wrCands(g, h).length && (C.wrTier(h) >= 2 || (h.sex === 'f' && (W(h).gl || 0) >= K().LORD_GL))).forEach(h => {
         insert(sc, {own: h.id, label: `${h.name}: ${h.sex === 'f' ? 'сваты от знатного дома' : 'сваха: знатные невесты'}`, do: g2 => { g2.wrHero = h.id; g2.wrLast = null; return 'wr_brides'; }}); }); }
     // дом жены: изгнать по слуху
     if (id === 'folk' && g.folkRole) { const key = g.folkRole + '@' + (g.folkAt || g.loc); alive(g).forEach(h => { const rm = C.wrRumorOf(h); if (!rm || rm.key !== key || wifeKey(h) !== key) return;
         insert(sc, {own: h.id, label: `${h.name}: изгнать ${fx(h, 'жену', 'мужа')} — по слуху об измене`, do: g2 => { const hh = heroById(g2, h.id); if (!hh || !hh.spouse) return 'folk'; const nm = first(hh.spouse.n), truth = rm.truth;
           const n0 = C.note; C.note = () => {}; let ok = null; try { ok = C.heLeave ? C.heLeave(g2, key, 'изгнание') : null; } finally { C.note = n0; }
           if (!ok) return 'folk'; hh.deeds = (hh.deeds || []).filter(x => !/брошен/.test(x)).concat(`${fx(hh, 'изгнал жену', 'изгнала мужа')}: ${nm}`).slice(-12); try { if (C.spiritAdd) C.spiritAdd(g2, 2, '', hh); } catch (e) {}
-          delete W(hh).rum; book(g2, hh, `${fx(hh, 'изгнал жену', 'изгнала мужа')} ${nm} по слуху об измене`);
+          delete W(hh).rum; book(g2, hh, `${fx(hh, 'изгнал жену', 'изгнала мужа')} ${Q.decl(nm, hh.sex === 'f' ? 'm' : 'f').a || nm} по слуху об измене`);
           if (!truth) { try { if (C.repAdd) C.repAdd(g2, (key.split('@')[1]), -1, 'изгнал жену по пустому слуху'); if (C.foeAdd) C.foeAdd(g2, hh, {kind: 'brother', n: Q.person(g2, 'm', 'nolgrim').n, sex: 'm', at: key.split('@')[1], why: 'изгнал сестру по пустому слуху'}); } catch (e) {} }
           g2.folkLast = truth ? `${nm} не спорит — молча собирает узел. У порога оборачивается: «Ты бы и без слуха выгнал${fx(hh, '', 'а')}. Просто теперь можно». Соседи отводят глаза: такой, как вы, может.`
             : `${nm} плачет и клянётся звездой и всеми богами, что слух пустой. Соседи шепчутся, что так и есть. Но слово сказано, а у таких, как вы, слово — закон. Её брат ушёл со двора, не простившись.`;
@@ -86748,16 +86754,16 @@ const tick = g => { try { const W = S(g), h = chief(g); if (!h) { if (W.n) { W.n
     if (W.n && !W.liege) { const pay = W.n * K().WAGE; if ((g.purse || 0) >= pay) g.purse -= pay; else { W.n--; C.note(g, 'Жалованья нечем платить — один дружинник ушёл молча.'); } }
     if (W.liege) { if (!W.inc || day(g) - W.inc >= 7) { W.inc = day(g); const s = K().INCOME[C.wrTier(h)] || 0; if (s) { g.purse = (g.purse || 0) + s; C.note(g, `Гонец от того, кому вы присягнули (${W.liege.who}): жалование за седмицу — ${R.priceText(s)}.`); } }
       lands(g, h);
-      const O = W.order; if (O && !O.done && day(g) > O.due) { O.done = 1; W.miss = (W.miss || 0) + 1; if (C.wrGlory) C.wrGlory(g, h, -3, ''); C.note(g, `Приказ не исполнен: в ${O.placeP || 'назначенном месте'} вас не дождались. ${W.liege.who.replace(/^./, c => c.toUpperCase())} недоволен.`);
+      const O = W.order; if (O && !O.done && day(g) > O.due) { O.done = 1; W.miss = (W.miss || 0) + 1; if (C.wrGlory) C.wrGlory(g, h, -3, ''); C.note(g, `Приказ не исполнен: ${O.inPl ? O.inPl.replace(/^к месту/, 'у места') : 'в назначенном месте'} вас не дождались. ${W.liege.who.replace(/^./, c => c.toUpperCase())} недоволен.`);
         if (W.miss >= K().MISS_MAX) { C.note(g, `Присяга снята: тому, кто трижды не явился по зову, не платят. Дружину содержите сами.`); W.liege = null; W.miss = 0; } }
       if ((!O || O.done) && day(g) - (W.last || 0) >= K().ORDER_GAP) orderNew(g, h); }
   } catch (e) {} };
 if (C.KV_TICK) C.KV_TICK.push(tick);
 const vis = (g, k) => { const n = nodes(g)[k]; try { return !!n && !(n.if && !n.if(g, C.ctx ? C.ctx(g) : {})); } catch (e) { return false; } };
 const orderNew = (g, h) => { const W = S(g); const N = nodes(g), L = Object.keys(N).filter(k => k !== g.loc && vis(g, k) && ['село', 'хутор', 'застава', 'выселки', 'подворье', 'брод', 'перевал'].includes(N[k].kind)); if (!L.length) return;
-  const at = L[hsh(g.camp + day(g)) % L.length], dirty = R.rand() < K().DIRTY && L.length > 1, pl = C.placeDecl ? C.placeDecl(N[at].name) : null;
-  W.order = {at, due: day(g) + K().ORDER_DAYS, dirty: dirty ? 1 : 0, placeP: pl ? pl.p : N[at].name, done: 0, day: day(g)}; W.last = day(g);
-  const txt = dirty ? `Приказ: в ${W.order.placeP} — хутор чужаков, что, говорят, кормят врага. Сжечь, людей не щадить. Срок — неделя с небольшим.` : `Приказ: явиться в ${W.order.placeP} и оборонить рубеж — туда идут лихие люди. Срок — неделя с небольшим.`;
+  const at = L[hsh(g.camp + day(g)) % L.length], dirty = R.rand() < K().DIRTY && L.length > 1, pl = C.placeDecl && !/\s/.test(N[at].name) ? C.placeDecl(N[at].name) : null;
+  W.order = {at, due: day(g) + K().ORDER_DAYS, dirty: dirty ? 1 : 0, placeP: pl ? pl.p : N[at].name, inPl: pl ? 'в ' + pl.p : 'к месту «' + N[at].name + '»', done: 0, day: day(g)}; W.last = day(g);
+  const txt = dirty ? `Приказ: ${W.order.inPl} — там хутор чужаков, что, говорят, кормят врага. Сжечь, людей не щадить. Срок — неделя с небольшим.` : `Приказ: явиться ${W.order.inPl} и оборонить рубеж — туда идут лихие люди. Срок — неделя с небольшим.`;
   g.mail = (g.mail || []).concat({from: W.liege.who, t: 'господин', kind: 'order', head: 'Приказ', to: h.name, text: txt, day: day(g)}).slice(-6); C.note(g, `Гонец с печатью: ${txt}`); };
 /* наделы по званию */
 const lands = (g, h) => { const W = S(g), T = C.wrTier(h); W.land = W.land || {}; const vil = () => { const N = nodes(g); return Object.keys(N).filter(k => vis(g, k) && N[k].kind === 'село').sort((a, b) => hsh(a + h.id) - hsh(b + h.id))[0]; };
@@ -86769,7 +86775,9 @@ const lands = (g, h) => { const W = S(g), T = C.wrTier(h); W.land = W.land || {}
   if (W.fief && (!W.fiefInc || day(g) - W.fiefInc >= 7)) { W.fiefInc = day(g); const s = 1500; g.purse = (g.purse || 0) + s; C.note(g, `Оброк со своего села: ${R.priceText(s)}.`); } };
 C.wsTick = tick;
 /* бой за рубеж */
-const fight = (g, O) => { let foes = ['razboynik', 'razboynik', 'naemnik', 'tat'].filter(id => C.beast(id)); try { foes = C.fit(g, foes, 1, 2); } catch (e) {}
+const POOL = ['zk_hird_a', 'nuker', 'morskoy_ratnik', 'legion_tyazhely', 'starover_voin', 'hird6', 'terak_druzh', 'naemnik', 'razboynik', 'tat'];
+const fight = (g, O) => { const pl = C.partyLevel ? C.partyLevel(g) : 1; let L = POOL.filter(id => C.beast(id) && C.beast(id).level <= pl + 1); if (!L.length) L = ['razboynik'];
+  let foes = []; for (let i = 0; i < 6; i++) foes = foes.concat(L); try { foes = C.fit(g, foes, 1.1, 2); } catch (e) { foes = L.slice(0, 3); } // QA 29.11: враги под отряд, а не разбойники на тысяцкого
   return {title: 'Рубеж', foes, field: C.fieldFor ? C.fieldFor('plains') : null, win: 'ws_won', lose: 'ws_lost', xpBonus: 10 * (C.partyLevel ? C.partyLevel(g) : 1)}; };
 const SC = {
   ws_won: g => { const W = S(g), h = chief(g), O = W.order || {}; if (!O.done) { O.done = 1; W.miss = 0; if (h && C.wrGlory) C.wrGlory(g, h, 4, `${fx(h, 'отстоял', 'отстояла')} рубеж по приказу`, 'prikaz'); }
@@ -86809,6 +86817,346 @@ C.sceneOf = function (g, id) {
 if (C.heroBio) { const hb0 = C.heroBio; C.heroBio = function (g, h) { const out = hb0.apply(this, arguments) || []; try { const W = g && g.ws; if (W && chief(g) === h && (W.n || W.liege)) { const L = [];
       if (W.liege) L.push(`На службе: ${W.liege.who}.`); if (W.n) L.push(`С вами ${plW(W.n)}.`); if (W.fief) L.push(`Своё село: ${(nodes(g)[W.fief] || {}).name}.`);
       const sec = out.find(s => s.t === 'Род и служба'); if (sec) sec.L = sec.L.concat(L); else out.push({t: 'Род и служба', L}); } } catch (e) {} return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* masterwork.js */
+/* Колдовство — мастерская работа: оружие и доспехи доброй ковки, гербовые щиты, жалованные украшения (слой сословий воина).
+   Ник 29.11: «Система качества оружия и доспехов. Всё оружие +0 без магических свойств получает особенности и ценность как
+   мастерские. Их не нужно распознавать — это не магические предметы. Бонусы к защите от физических видов урона (колющее,
+   режущее, рубящее от 1 до 6), усиление против определённых классов доспехов урона 1d4 или 1d6. Добавить кузнецам и
+   оружейникам. Цена дорогая. Воины высших сословий получают их в награду от сюзеренов. Гербовые щиты (иконка как у нашего,
+   но пишется, какой). Украшения».
+   • Вещь живёт в суме как обычная «m:основа::::mw/…» (magic.js) — бонуса нет, свойств нет, неопознанной не бывает; особое поле
+     начинается с «mw/». Части: q<1..3> — рука мастера (добрая, мастерская, славная); r.<удар>.<1..6> — держит удар
+     (slash — рубящий и режущий, pierce — колющий и стрелы, blunt — дробящий), вычет из урона этого рода; v.<класс>.<4|6> —
+     прибавка 1d4/1d6 против доспеха врага (kozha — кожа, стёганка, шкура; kolch — кольчуга; laty — латы, чешуя, броня;
+     shchit — щит); g.R.<род> / g.L.<народ> — герб рода или господина; z.<grivna|persten|poyas> и f.<народ> — жалованное
+     украшение и от кого. Всё в интерфейсе — словами; числа — только в цене.
+   • Защита по удару: со всех доспешных вещей (тело, щит, шлем) складывается, но не больше шести на удар; урон не ниже единицы.
+   • Мастерское — не чары: против бесплотных и прочих, кого простое железо не берёт, оно простое (foes_steel.js).
+   • Кузнец (оружие) и бронник (доспехи, щиты, шлемы) у торговцев: заказ новой вещи и перековка своей простой вещи. Знакомым и
+     ближе; рука мастера — от места (город, крепость лучше) и самого мастера; срок — по руке, половину вперёд.
+   • Перековать мастерскую вещь в стальную (+1) нельзя: сталь кладут на простое железо, добрую ковку только испортишь.
+   • Награды: присягнувший воин при новом звании получает дар от господина (оружие, гербовый щит, гривна, перстень, пояс,
+     доспех — по ступени); за исполненный приказ — изредка вещь (не чаще раза в месяц). Грамотой и в журнал.
+   • Добыча: у сильных людей-воинов (гридни, витязи, херсиры, центурионы, латники…) изредка — их оружие или доспех доброй работы.
+   Числа — C.MW. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, Q = C && C.Q;
+if (!R || !C || !B || !C.magicId || !C.magicParse) return;
+C.MW = Object.assign({
+  CAP: 6,                                   // защита по одному роду удара со всех вещей
+  RES: [[0, 0], [1, 2], [2, 4], [4, 6]],    // рука мастера → разброс защиты
+  PT: {body: 4000, other: 2500},            // цена очка защиты: доспех на тело / щит и шлем
+  DIE: {4: 8000, 6: 15000},                 // цена прибавки к урону против класса доспеха
+  WORK: [0, 1, 2, 3],                       // ×цена основы за работу
+  GERB: 5000, ORN: {grivna: 25000, persten: 12000, poyas: 15000},
+  DAYS: [0, 4, 7, 12], TIER: 3,             // срок заказа по руке; с какой ступени торговца берут заказ
+  LOOT: 0.04, LOOT_MAX: 0.08, GIFT_GAP: 30, ORDER_GIFT: 0.3,
+}, C.MW || {});
+const K = () => C.MW;
+const hsh = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = seed => { let x = (seed >>> 0) || 1; return () => { x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; }; };
+const r10 = v => Math.round(v / 10) * 10;
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const day = g => (g && g.day) || 1;
+const alive = g => (g && g.heroes && C.alive ? C.alive(g) : []);
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const nodeOf = g => nodes(g)[g.loc] || {};
+
+/* ---------- id ---------- */
+const enc = s => encodeURIComponent(String(s || '').replace(/[^а-яёА-ЯЁa-zA-Z \-]/g, '').trim());
+const dec = s => { try { return decodeURIComponent(s || ''); } catch (e) { return ''; } };
+C.mwParse = function (id) {
+  const o = C.magicParse(id); if (!o || !/^mw\//.test(o.special || '')) return null;
+  const P = {o, base: o.base, q: 1, res: {}, vs: {}, gerb: null, orn: '', from: ''};
+  o.special.split('/').slice(1).forEach(p => { const [k, a, b] = p.split('.');
+    if (k[0] === 'q') P.q = Math.max(1, Math.min(3, +k.slice(1) || 1));
+    else if (k === 'r' && a) P.res[a] = Math.max(1, Math.min(6, +b || 1));
+    else if (k === 'v' && a) P.vs[a] = +b === 6 ? 6 : 4;
+    else if (k === 'g' && a) P.gerb = {k: a, v: dec(p.slice(4))};
+    else if (k === 'z') P.orn = a || '';
+    else if (k === 'f') P.from = a || ''; });
+  return P;
+};
+C.isMasterwork = id => !!C.mwParse(id);
+C.mwMake = function (o) {
+  const parts = ['mw', 'q' + (o.q || 1)];
+  Object.entries(o.res || {}).forEach(([k, v]) => { if (v) parts.push(`r.${k}.${v}`); });
+  Object.entries(o.vs || {}).forEach(([k, v]) => { if (v) parts.push(`v.${k}.${v}`); });
+  if (o.gerb) parts.push(`g.${o.gerb.k}.${enc(o.gerb.v)}`);
+  if (o.orn) parts.push('z.' + o.orn); if (o.from) parts.push('f.' + o.from);
+  return C.magicId({base: o.base, bonus: 0, props: [], special: parts.join('/'), curse: '', hist: o.hist || ''});
+};
+/* простая вещь: без чар (или «m:» без бонуса, свойств, особого и проклятия — родовая вещь wb_items) */
+C.mwPlain = function (id) {
+  if (!id) return false; const o = C.magicParse(id); const b = R.item(o ? o.base : id); if (!b || !(b._t === 'w' || b._t === 'a')) return false;
+  if (!o) return true; return !o.unknown && !o.bonus && !(o.props || []).length && !o.special && !o.curse;
+};
+
+/* ---------- слова ---------- */
+const NONMETAL = /steganka|kozhanyi|shchit|luk|samostrel|posoh|dubina|prashcha|lapti|sapogi|ponozhi_kozh|perchatki|kapyushon|shapka|plashch|mantiya|svita|korzno|kaftan|rubaha|onuchi/;
+const metal = b => !NONMETAL.test(b.id + ' ' + (b.group || ''));
+const QW = ['', 'доброй', 'мастерской', 'славной'];
+const RES_T = {slash: 'рубящий и режущий удар', pierce: 'колющий удар и стрелы', blunt: 'дробящий удар'};
+const resWord = v => v >= 5 ? 'почти не пропускает' : v >= 3 ? 'крепко держит' : 'держит';
+const VS_T = {kozha: 'кожу и звериную шкуру', kolch: 'кольчугу', laty: 'латы и чешую', shchit: 'щиты'};
+const vsWord = (cls, die, kind) => { const blunt = kind === 'blunt', six = die === 6;
+  if (cls === 'kozha') return six ? 'вспарывает кожу и звериную шкуру, как холст' : 'режет кожу и звериную шкуру';
+  if (cls === 'kolch') return blunt ? (six ? 'сминает кольчугу вместе с костью' : 'мнёт кольчугу') : (six ? 'рвёт кольчугу, как сеть' : 'рвёт кольчугу');
+  if (cls === 'laty') return blunt ? (six ? 'гнёт латы и чешую, как жесть' : 'мнёт латы и чешую') : (six ? 'пробивает латы и чешую насквозь' : 'находит щель в латах и чешуе');
+  return blunt ? (six ? 'разбивает щиты в щепу' : 'ломает щиты') : (six ? 'разваливает щиты надвое' : 'рубит щиты'); };
+const WTYPE = {'рубящее': 'slash', 'режущее': 'slash', 'колющее': 'pierce', 'дробящее': 'blunt'};
+const kindOf = b => (b && WTYPE[b.type]) || (b && /luk|samostrel/.test(b.id) ? 'pierce' : 'blunt');
+const LIEGE_G = {nolgrim: 'князя Ярополка', terak: 'ярла ставки', imperets: 'легата Седьмого легиона', stepnyak: 'хана Тугая', gorets: 'старейшины Гудмунда', loss: 'вождя Вилгайлиса', yuzhnober: 'торговой лиги', parnass: 'совета школ Пар-Насса'};
+const LIEGE_N = p => (C.wsLiegeName ? C.wsLiegeName({people: p}) : 'господин');
+const rodG = r => String(r || '').replace(/^род /, 'рода ').replace(/^дом /, 'дома ');
+const ORN = {grivna: {base: 'grivna_zolotaya', name: 'Гривна жалованная', sk: {Дипломатия: 1}, word: 'знак высокой милости: с носящим охотнее говорят, а недруги робеют'},
+  persten: {base: 'persten_pechatka', name: 'Перстень жалованный', sk: {Торговля: 1}, word: 'печать с гербом дарителя: перед ней расступаются и в торгу, и в палатах'},
+  poyas: {base: 'poyas_ratnyy', name: 'Пояс с бляхами жалованный', sk: {Дипломатия: 1, Запугивание: 1}, word: 'бляхи по чину: кто понимает, тот видит, кто перед ним'}};
+C.MW_ORN = ORN;
+const gerbName = P => P.gerb.k === 'L' ? LIEGE_G[P.gerb.v] || 'господина' : rodG(P.gerb.v) || 'рода';
+C.mwFeatWords = function (P, b) {
+  const out = [], k = kindOf(b);
+  Object.entries(P.res).forEach(([t, v]) => out.push(`${resWord(v)} ${RES_T[t] || t}`));
+  Object.entries(P.vs).forEach(([c, d]) => out.push(vsWord(c, d, k)));
+  return out;
+};
+
+/* ---------- предмет: имя, описание, цена ---------- */
+const it0 = R.item;
+R.item = function (id) {
+  const x = it0.apply(this, arguments); if (!x || x._mw || !x.magic || !/^mw\//.test(x.magic.special || '')) return x;
+  const P = C.mwParse(id), b = it0(P.base); if (!P || !b) return x;
+  x._mw = 1; x.mw = P;
+  const work = metal(b) && b._t === 'w' ? 'ковки' : 'работы';
+  let nm;
+  if (P.orn && ORN[P.orn]) nm = ORN[P.orn].name;
+  else if (P.gerb) nm = `Щит с гербом ${gerbName(P)}`;
+  else nm = `${b.name} ${QW[P.q]} ${work}`;
+  x.name = !x.name || x.name === b.name ? nm : x.name.indexOf(b.name) === 0 ? x.name.replace(b.name, nm) : (P.orn || P.gerb ? nm : `${x.name} ${QW[P.q]} ${work}`); // имя от прошлого вещи (wb_items) — сохраняем
+  const L = [];
+  if (P.orn) { L.push(ORN[P.orn].word); if (P.from) L.push('жалует: ' + LIEGE_N(P.from)); }
+  else { L.push(P.gerb ? (P.gerb.k === 'L' ? 'щит господина: человеку на его службе отворяют ворота и говорят с ним, как с его посланцем' : 'родовой герб: под ним своим в бою веселее, страх берёт меньше, а знатные узнают род') : `${QW[P.q]} ${work}, без чар: видно с первого взгляда, распознавать нечего`);
+    C.mwFeatWords(P, b).forEach(w => L.push(w)); }
+  x.notes = L.join(' · ');
+  const body = b._t === 'a' && b.slot === 'тело', pts = Object.values(P.res).reduce((s, v) => s + v, 0), dice = Object.values(P.vs).reduce((s, d) => s + (K().DIE[d] || 0), 0);
+  x.price = Math.round((b.price || 100) * (1 + (P.orn ? 0 : K().WORK[P.q])) + pts * (body ? K().PT.body : K().PT.other) + dice + (P.gerb ? K().GERB : 0) + (P.orn ? (K().ORN[P.orn] || 0) : 0));
+  return x;
+};
+
+/* ---------- особенности: по руке мастера ---------- */
+const VS_BY = {slash: ['kozha', 'shchit', 'kolch'], pierce: ['kolch', 'laty', 'kozha'], blunt: ['laty', 'kolch', 'shchit']};
+C.mwRoll = function (baseId, q, rnd) {
+  rnd = rnd || R.rand; const b = R.item(baseId); q = Math.max(1, Math.min(3, q || 1)); if (!b) return null;
+  const n = q === 1 ? 1 : q === 2 ? (rnd() < 0.5 ? 2 : 1) : 2, o = {base: baseId, q, res: {}, vs: {}};
+  if (b._t === 'w') { const L = (/luk|samostrel/.test(b.id) ? ['kozha', 'kolch'] : VS_BY[kindOf(b)]).slice();
+    for (let i = 0; i < n && L.length; i++) { const c = L.splice(Math.floor(rnd() * L.length), 1)[0]; o.vs[c] = q === 3 ? (i === 0 || rnd() < 0.5 ? 6 : 4) : q === 2 && i === 0 && rnd() < 0.5 ? 6 : 4; } }
+  else { const L = b.slot === 'голова' ? ['blunt', 'slash'] : ['slash', 'pierce', 'blunt'], [lo, hi] = K().RES[q];
+    for (let i = 0; i < n && L.length; i++) { const t = L.splice(Math.floor(rnd() * L.length), 1)[0]; const v = lo + Math.floor(rnd() * (hi - lo + 1)); o.res[t] = Math.max(1, i ? v - 1 : v); } }
+  return o;
+};
+/* что можно отдать в работу: оружие — железное (кузнец), доспех — на тело, щит, шлем (бронник) */
+C.mwBaseOk = (b, role) => !!b && !!b.price && !C.isMagic(b.id) && !/^tr_|^wb_|^rl_/.test(b.id) &&
+  (role === 'kuzn' ? b._t === 'w' && metal(b) && !/strel|bolt|drotik/.test(b.id) : role === 'bronnik' ? b._t === 'a' && ['тело', 'щит', 'голова'].includes(b.slot) : (b._t === 'w' || (b._t === 'a' && ['тело', 'щит', 'голова'].includes(b.slot))));
+
+/* ---------- бой: что держит герой, чем бьёт ---------- */
+const ARM = ['body', 'shield', 'head'];
+C.mwRes = function (h, type) {
+  if (!h || !h.eq) return 0; const t = type === 'arrow' ? 'pierce' : type; let s = 0;
+  ARM.forEach(k => { const P = C.mwParse(h.eq[k]); if (P && P.res[t]) s += P.res[t]; });
+  return Math.min(K().CAP, s);
+};
+const PEOPLE = ['люди', 'степные дикари', 'лесные племена', 'народы-горцы', 'люди Подземья'];
+const CASTER = /чародей|колдун|жрец|жриц|ведун|шаман|песнопевец|гусляр|чернец|волхв|мудрец/i;
+C.mwFoeArmor = function (t) {
+  const out = new Set(); if (!t) return out;
+  if (t.ref && t.ref.eq) { const e = t.ref.eq, b = e.body && R.item(R.baseId(e.body)), s = e.shield && R.item(R.baseId(e.shield));
+    if (b) out.add(/kolch/.test(b.id) ? 'kolch' : /cheshuy|laty|doshchat|kuyak|bekht|kovan/.test(b.id) ? 'laty' : 'kozha');
+    if (s && s._t === 'a' && s.slot === 'щит') out.add('shchit'); return out; }
+  const m = t.ref || {}, sp = (m.specials || []).join('; ').toLowerCase(), nm = (m.name || t.name || '').toLowerCase(), gr = m.group || t.group || '';
+  const armed = PEOPLE.includes(gr) || /полкан|песьеглав/.test(nm);
+  if (armed && !CASTER.test(nm) && /(^|[^а-яё])щит|со щитом/.test(sp)) out.add('shchit');
+  let a = /(^|[^а-яё])лат|полн\S* доспех|панцир|бехтер|чешуйчат|(^|[^а-яё])брон/.test(sp) ? 'laty' : /кольчуг/.test(sp) ? 'kolch' : /лёгк\S* доспех|кожан|стёган/.test(sp) ? 'kozha' : '';
+  if (!a) {
+    if (armed) a = CASTER.test(nm) ? '' : (m.def || t.def || 0) >= 19 ? 'laty' : (m.def || t.def || 0) >= 16 ? 'kolch' : 'kozha';
+    else if (gr === 'змеи' || /змей|аспид|ящер|чешу/.test(nm + ' ' + sp)) a = 'laty';
+    else if ((gr === 'духи' && /истукан/.test(nm)) || /гаргул/.test(nm)) a = 'laty';
+    else if (gr === 'звери' || gr === 'чудовища') a = 'kozha';
+  }
+  if (a) out.add(a);
+  return out;
+};
+const wpnOf = (u, ranged) => { const h = u && u.ref; if (!h || !h.eq) return null; return ranged ? h.eq.ranged : u._off ? h.eq.shield : h.eq.weapon; };
+C.mwVsBonus = function (u, t, ranged) { const P = C.mwParse(wpnOf(u, ranged)); if (!P || !Object.keys(P.vs).length) return null; const A = C.mwFoeArmor(t);
+  let best = null; Object.entries(P.vs).forEach(([c, d]) => { if (A.has(c) && (!best || d > best.d)) best = {c, d}; }); return best; };
+const dh0 = B.dmgHook;
+B.dmgHook = function (S, u, t, ranged, i, sneaky) {
+  let d = dh0 ? dh0.apply(this, arguments) : 0;
+  try { const v = t && u && u.kind !== 'monster' ? C.mwVsBonus(u, t, ranged) : null;
+    if (v) { const e = R.d(v.d); d += e; u._mwSaid = u._mwSaid || {};
+      if (!u._mwSaid[v.c]) { u._mwSaid[v.c] = 1; const b = R.item(R.baseId(wpnOf(u, ranged))) || {}; const w = vsWord(v.c, v.d, kindOf(b));
+        const wn = (R.item(wpnOf(u, ranged)) || {}).name || 'клинок'; B.log(S, `${u.name}: ${wn.charAt(0).toLowerCase() + wn.slice(1)} ${w}.`, 'good', `мастерская работа: +${e}`); } } } catch (e) {}
+  return d;
+};
+/* мастерское — не чары: для стойких к простому железу оно простое */
+const at0 = B.attack;
+B.attack = function (S, u, t, ranged) { const keep = S && S._mwA; if (S) S._mwA = {u, ranged}; try { return at0.apply(this, arguments); } finally { if (S) S._mwA = keep; } };
+const th0 = B.takeHook;
+B.takeHook = function (S, t, d, src, by) {
+  try { const A = S && S._mwA; if (A && S._wpn && S._wpn.magic && A.u && A.u.ref && A.u.ref.eq) { const P = C.mwParse(wpnOf(A.u, A.ranged)); if (P && !A.u.slayer && !A.u.ghostCut) S._wpn = Object.assign({}, S._wpn, {magic: false}); } } catch (e) {}
+  d = th0 ? th0.apply(this, arguments) : d;
+  try { if (d > 0 && t && t.ref && t.ref.eq && S && S._dt && S._dt.phys && !S._dt.spell) { const v = C.mwRes(t.ref, S._dt.phys);
+      if (v) { const was = d; d = Math.max(1, d - v); if (d < was) { t._mwRes = t._mwRes || {}; const k = S._dt.phys === 'arrow' ? 'pierce' : S._dt.phys;
+          if (!t._mwRes[k]) { t._mwRes[k] = 1; B.log(S, `${t.name}: доспех доброй работы держит ${RES_T[k] || 'удар'}.`, 'buff', `${C.DT_RU ? C.DT_RU[S._dt.phys] : ''}: ${was} → ${d}`); } } } } } catch (e) {}
+  return d;
+};
+/* родовой герб: своим рядом с щитоносцем — веселее в бою; самому — страх берёт меньше */
+const gerbOf = h => { const P = h && h.eq && C.mwParse(h.eq.shield); return P && P.gerb ? P : null; };
+const fh0 = B.fromHero;
+B.fromHero = function (h, side, ai) { const u = fh0.apply(this, arguments); try { const P = gerbOf(h); if (P && P.gerb.k === 'R') { u.mwGerb = 1; u.mindSave = (u.mindSave || 0) + 1; } } catch (e) {} return u; };
+const am0 = B.atkMod;
+if (am0) B.atkMod = function (S, u, t, ranged) { let m = am0.apply(this, arguments);
+  try { if (u && !u.mwGerb && S && S.units && S.units.some(x => x !== u && x.mwGerb && x.side === u.side && B.active(x) && B.dist(x, u) <= 2)) m += 1; } catch (e) {}
+  return m; };
+
+/* ---------- вне боя: украшения и гербы — к речам; описание словами; продажа ---------- */
+const sk0 = R.skill;
+R.skill = function (h, skill) { let v = sk0.apply(this, arguments); if (!h || !h.eq || !skill) return v;
+  try { ['neck', 'ring1', 'ring2', 'belt'].forEach(k => { const P = C.mwParse(h.eq[k]); if (P && P.orn && ORN[P.orn] && ORN[P.orn].sk[skill]) v += ORN[P.orn].sk[skill]; });
+    const g = gerbOf(h); if (g) { if (g.gerb.k === 'L' && (skill === 'Дипломатия' || skill === 'Запугивание')) v += 1; if (g.gerb.k === 'R' && skill === 'Дипломатия' && C.wrTier && C.wrTier(h) >= 3) v += 1; } } catch (e) {}
+  return v; };
+if (C.wearFx) { const wf0 = C.wearFx; C.wearFx = function (x) { const P = x && C.mwParse(x.id); if (P && P.orn && ORN[P.orn]) return P.orn === 'poyas' ? 'четыре места под руку; звякает — таиться трудно' : ''; return wf0.apply(this, arguments); }; }
+if (C.sellPrice) { const sp0 = C.sellPrice; C.sellPrice = function (g, h, x) { const p = sp0.apply(this, arguments);
+  try { const P = x && C.mwParse(x.id); if (!P) return p; const b = R.item(P.base); if (!b || !b.price) return p; const pb = sp0.call(this, g, h, b) || 0; let v = Math.floor(pb * x.price / b.price);
+    const buy = C.buyPrice ? C.buyPrice(g, h, x) : x.price; if (buy) v = Math.min(v, Math.floor(buy * 0.9)); return Math.max(p, v); } catch (e) { return p; } }; }
+/* сталь на добрую ковку не кладут */
+const NO_FORGE = 'добрую ковку перековкой только испортишь: мастерская вещь остаётся такой, какой её сделали';
+['craftSelf', 'forgeSelf', 'forgeProp'].forEach(fn => { const f0 = C[fn]; if (!f0) return; C[fn] = function (g, h, id) { if (C.isMasterwork(id)) return {err: NO_FORGE}; return f0.apply(this, arguments); }; });
+
+/* ---------- кузнец и бронник: заказ и перековка ---------- */
+const ROLE_OK = ['kuzn', 'bronnik'];
+C.mwHand = function (g, key) { const at = String(key).split('@')[1] || '', n = nodes(g)[at] || nodeOf(g), big = ['город', 'крепость'].includes(n.kind);
+  return Math.min(3, 1 + (big ? 1 : 0) + (hsh(g.camp + '|' + key) % 3 === 0 ? 1 : 0)); };
+const HAND_W = ['', 'Руки у мастера крепкие, но без затей: добрую ковку сделает, выше — не возьмётся.', 'Мастер добрый — о его работе говорят по торгам. Сделает и мастерскую вещь.', 'Славный мастер: его клеймо знают и в княжьих палатах. Ему по руке любая работа.'];
+const daysW = d => d <= 1 ? 'к завтрему' : d <= 4 ? 'за несколько дней' : d <= 8 ? 'за седмицу' : 'за две седмицы';
+const comeW = d => d <= 1 ? 'завтра' : d <= 4 ? 'через несколько дней' : d <= 8 ? 'через седмицу' : 'через две седмицы';
+const QN = ['', 'добрая ковка', 'мастерская работа', 'славная работа'];
+C.mwDays = (q, rework) => Math.max(1, K().DAYS[q] - (rework ? 1 : 0));
+C.mwPrice = function (g, key, id, reworkOf) { const pin = i => (C.trdPriceIn ? C.trdPriceIn(g, key, i) : (R.item(i) || {}).price || 0);
+  return r10(reworkOf ? Math.max(1000, (pin(id) - pin(R.baseId(reworkOf))) * 1.1) : pin(id) * 1.1); };
+const ords = g => (g.mwOrd = Array.isArray(g.mwOrd) ? g.mwOrd : []);
+/* варианты на сегодня: по три на руку мастера, меняются раз в седмицу */
+C.mwOffers = function (g, key, baseId) { const hand = C.mwHand(g, key), per = Math.floor(day(g) / 7), out = [];
+  for (let q = 1; q <= hand; q++) for (let i = 0; i < 2; i++) { const o = C.mwRoll(baseId, q, rng(hsh(key + '|' + baseId + '|' + per + '|' + q + '|' + i))); if (!o) continue; const id = C.mwMake(o); if (!out.includes(id)) out.push(id); }
+  return out; };
+C.mwOrder = function (g, key, id, h, reworkOf) {
+  const P = C.mwParse(id); if (!P) return {err: 'такого не делают'}; if (C.trdTier && C.trdTier(g, key) < K().TIER) return {err: 'заказы мастер берёт только у знакомых'};
+  if (P.q > C.mwHand(g, key)) return {err: 'такая работа мастеру не по руке'};
+  const price = C.mwPrice(g, key, id, reworkOf), pre = r10(price / 2); if ((g.purse || 0) < pre) return {err: `вперёд нужно ${R.priceText(pre)}`};
+  if (reworkOf) { if (!h || !(h.inv || []).includes(reworkOf) || !C.mwPlain(reworkOf)) return {err: 'вещи нет'}; const i = h.inv.indexOf(reworkOf); h.inv.splice(i, 1); Object.keys(h.eq || {}).forEach(k => { if (h.eq[k] === reworkOf && !h.inv.includes(reworkOf)) h.eq[k] = null; });
+    const o0 = C.magicParse(reworkOf); if (o0 && o0.hist) id = C.mwMake(Object.assign({}, P, {hist: o0.hist})); }
+  g.purse -= pre; const days = C.mwDays(P.q, !!reworkOf), o = {key, id, price, paid: pre, day: day(g), due: day(g) + days, hero: h ? h.id : null, from: reworkOf || null};
+  ords(g).push(o); return {ok: true, o, pre, days};
+};
+C.mwTake = function (g, i) { const L = ords(g), o = L[i]; if (!o) return {err: 'заказа нет'}; if (day(g) < o.due) return {err: 'ещё не готово'};
+  const rest = Math.max(0, o.price - o.paid); if ((g.purse || 0) < rest) return {err: `доплатить ${R.priceText(rest)}`};
+  g.purse -= rest; const h = alive(g).find(x => x.id === o.hero) || (C.recipient ? C.recipient(g, o.id) : alive(g)[0]); if (!h) return {err: 'некому взять'};
+  h.inv.push(o.id); L.splice(i, 1); if (C.trdRelAdd) C.trdRelAdd(g, o.key, 3, 'заказ'); return {ok: true, h, rest, id: o.id}; };
+const say = (g, who, t) => { if (C.trdSay) C.trdSay(g, who, t); else g.trdLast = [{who, text: t}]; };
+const fill = (t, p, g) => (C.trdFill ? C.trdFill(t, p, g) : t.replace(/\{n\}/g, p.n));
+if (C.trdExtraChoices) { const ex0 = C.trdExtraChoices; C.trdExtraChoices = function (g, key, p, t) { const out = ex0.apply(this, arguments) || [];
+  try { if (!p || !ROLE_OK.includes(p.role) || /^road:/.test(String(p.at))) return out;
+    ords(g).forEach((o, i) => { if (o.key !== key) return; const x = R.item(o.id); if (!x) return; const rest = Math.max(0, o.price - o.paid);
+      if (day(g) >= o.due) out.push({t: `Забрать работу: ${x.name}${rest ? ' — доплатить ' + R.priceText(rest) : ''}`, if: g2 => (g2.purse || 0) >= rest, off: 'не хватает серебра на доплату',
+        do: g2 => { const j = ords(g2).findIndex(z => z.key === key && z.id === o.id && z.due === o.due); const r = C.mwTake(g2, j); g2.trdLast = null; say(g2, 'o', r.err || fill(`{n} выносит работу, обтирает ветошью и подаёт ${Q.decl(r.h.name, r.h.sex).d}: «${x.name}. Моя рука, моё клеймо — не стыдно»`, p, g2)); if (r.ok) C.note(g2, `${r.h.name} забирает у мастера: ${x.name}.`); return 'trd'; }});
+      else out.push({t: `Мастерская работа: ${x.name} — ${o.due - day(g) <= 1 ? 'будет к завтрему' : 'ещё в работе'}`, free: 1, if: () => false, off: 'ещё не готово'}); });
+    out.push({t: p.role === 'kuzn' ? 'Оружие доброй ковки: заказать или перековать своё' : 'Доспех мастерской работы: заказать или перековать свой', free: 1, if: () => t >= K().TIER, off: 'заказы мастер берёт только у знакомых',
+      do: g2 => { g2.mwO = {key}; g2.trdLast = null; return 'mw_order'; }}); } catch (e) {}
+  return out; }; }
+const SC = {};
+SC.mw_order = g => {
+  const o = g.mwO || {}, key = o.key || g.trdKey, p = key && C.trdPerson ? C.trdPerson(g, key) : null;
+  if (!p) return {title: 'Мастерская работа', lines: [['n', 'Мастера нет на месте.']], choices: [{t: 'Назад', do: () => 'trd'}]};
+  const D = (C.TRD && C.TRD[p.role]) || {}, hand = C.mwHand(g, key), ch = [], lines = [];
+  lines.push(['n', fill(p.role === 'kuzn' ? '{n} откладывает молот: «Добрую вещь на заказ? Можно. Только дёшево не будет: железо выбирать, калить, править — дни уходят»' : '{n} проводит ладонью по кольчужному полотну: «Доспех на заказ — дело долгое. Или свой принесите — переберу, перекую, будет не узнать»', p, g)]);
+  lines.push(['n', HAND_W[hand]]);
+  if (g.mwLast) lines.push(['n', g.mwLast]);
+  const back = {t: 'Назад', free: 1, end: 1, do: g2 => { g2.mwO = null; g2.mwLast = null; return 'trd'; }};
+  if (!o.base) {
+    alive(g).forEach(h => [...new Set(h.inv || [])].filter(id => C.mwPlain(id) && C.mwBaseOk(R.item(R.baseId(id)), p.role)).slice(0, 6).forEach(id => ch.push({t: `${h.name}: перековать — ${R.item(id).name}`, own: h.id, free: 1, do: g2 => { g2.mwO = {key, base: R.baseId(id), hero: h.id, from: id}; g2.mwLast = null; return 'mw_order'; }})));
+    const all = Object.values(DATA.items).filter(x => C.mwBaseOk(x, p.role) && x.price <= (hand >= 2 ? 60000 : 12000)).sort((a, b) => a.price - b.price);
+    const PREF = p.role === 'kuzn' ? ['mech', 'sablya', 'sekira', 'sekira_dvuruch', 'bulava', 'kopyo', 'kinzhal', 'topor'] : ['kolchuga_korot', 'kolchuga_dolgaya', 'cheshuya', 'kozhanyi_blyahi', 'shchit_kruglyi', 'shchit_mindal', 'shelom', 'shlem_barmitsa'];
+    const pick = PREF.map(id => all.find(x => x.id === id)).filter(Boolean); all.forEach(x => { if (pick.length < 10 && !pick.includes(x)) pick.push(x); });
+    pick.forEach(x => ch.push({t: `Новая вещь: ${x.name}`, free: 1, do: g2 => { g2.mwO = {key, base: x.id}; g2.mwLast = null; return 'mw_order'; }}));
+  } else {
+    const b = R.item(o.base), h = o.hero ? alive(g).find(x => x.id === o.hero) : null;
+    lines.push(['n', fill(o.from ? `{n} берёт в руки: «${R.item(o.from).name}. Переберу. Вот что выйдет — выбирайте»` : `{n}: «${b.name}, значит. Вот что могу — выбирайте»`, p, g)]);
+    C.mwOffers(g, key, o.base).forEach(id => { const P = C.mwParse(id), x = R.item(id), pr = C.mwPrice(g, key, id, o.from), pre = r10(pr / 2), d = C.mwDays(P.q, !!o.from);
+      ch.push({t: `${QN[P.q].replace(/^./, c => c.toUpperCase())}: ${C.mwFeatWords(P, b).join(', ')} — ${R.priceText(pr)}, ${daysW(d)}`, if: g2 => (g2.purse || 0) >= pre, off: `вперёд нужно ${R.priceText(pre)}`,
+        do: g2 => { const hh = o.hero ? alive(g2).find(y => y.id === o.hero) : null; const r = C.mwOrder(g2, key, id, hh, o.from); if (r.err) { g2.mwLast = r.err; return 'mw_order'; }
+          g2.mwO = null; g2.mwLast = null; say(g2, 'o', fill(`{n} берёт задаток и чиркает по бересте: «${x.name}. Приходите ${comeW(r.days)}. Задаток — ${R.priceText(r.pre)}»`, p, g2));
+          C.note(g2, `${p.n} берёт в работу: ${x.name}.`); return 'trd'; }}); });
+    ch.push({t: 'Другую вещь', free: 1, do: g2 => { g2.mwO = {key}; g2.mwLast = null; return 'mw_order'; }});
+  }
+  ch.push(back);
+  return {title: `${p.n}: мастерская работа`, bg: D.bg || 'town', art: D.art || 'town', lines, choices: ch};
+};
+const regSC = () => Object.values(C.CAMPS || {}).forEach(cp => { if (cp && cp.scenes) Object.entries(SC).forEach(([id, f]) => { cp.scenes[id] = f; }); });
+regSC(); if (C.register) { const r0 = C.register; C.register = function () { const r = r0.apply(this, arguments); try { regSC(); } catch (e) {} return r; }; }
+
+/* ---------- награды от господина ---------- */
+const chief = g => alive(g).filter(h => C.wrHasLadder && C.wrHasLadder(h)).sort((a, b) => C.wrTier(b) - C.wrTier(a))[0] || null;
+const plainOr = (id, role, def) => { const b = id && R.item(R.baseId(id)); return b && C.mwBaseOk(b, role) ? b.id : def; };
+const got = h => (h.mwGot = h.mwGot || {});
+C.mwGift = function (g, h, kind, q) {
+  const ppl = (h && h.people) || 'nolgrim'; let id = null;
+  if (kind === 'weapon') id = C.mwMake(C.mwRoll(plainOr(h.eq && h.eq.weapon, 'kuzn', 'mech'), q));
+  else if (kind === 'armor') { const b = plainOr(h.eq && h.eq.body, 'bronnik', 'kolchuga_korot'); id = C.mwMake(C.mwRoll(R.item(b).slot === 'тело' ? b : 'kolchuga_korot', q)); }
+  else if (kind === 'gerbL' || kind === 'gerbR') { const o = C.mwRoll(kind === 'gerbL' ? 'shchit_mindal' : plainOr(h.eq && h.eq.shield, 'bronnik', 'shchit_kruglyi'), q); if (R.item(o.base).slot !== 'щит') o.base = 'shchit_kruglyi';
+    o.gerb = kind === 'gerbL' ? {k: 'L', v: ppl} : {k: 'R', v: C.rodName ? C.rodName(h) : 'род'}; id = C.mwMake(o); }
+  else if (ORN[kind]) id = C.mwMake({base: ORN[kind].base, q: 2, orn: kind, from: ppl});
+  if (!id || !R.item(id)) return null; h.inv.push(id); got(h)[kind] = day(g); return id;
+};
+/* что жалуют по ступени (новое звание): по одному-два дара, без повторов */
+const BY_TIER = {3: [['weapon', 1]], 4: [['gerbL', 2], ['persten', 2]], 5: [['grivna', 2], ['gerbR', 2]], 6: [['poyas', 2], ['armor', 2]], 7: [['weapon', 3], ['grivna', 2]]};
+const giftMail = (g, h, ids, why) => { const W = g.ws || {}, who = (W.liege && W.liege.who) || (C.wsLiegeName ? C.wsLiegeName(h) : 'господин');
+  const what = ids.map(i => R.item(i).name.replace(/^./, c => c.toLowerCase())).join(' и ');
+  const txt = `${who.replace(/^./, c => c.toUpperCase())} шлёт ${Q.decl(h.name, h.sex).d} ${why}: ${what}.`;
+  g.mail = (g.mail || []).concat({from: who, t: 'господин', kind: 'gift', head: 'Жалованная грамота', to: h.name, text: txt, day: day(g)}).slice(-6);
+  C.note(g, txt); if (C.wrBook) C.wrBook(g, h, `${fx(h, 'пожалован', 'пожалована')}: ${what}`); g._mwSay = {t: txt}; return txt; };
+C.mwRankGift = function (g, h) { if (!g || !h || !(g.ws && g.ws.liege) || !C.wrTier) return []; const T = C.wrTier(h), L = BY_TIER[T] || [], ids = [];
+  L.forEach(([k, q]) => { if (got(h)[k] && !['weapon', 'grivna'].includes(k)) return; if (k === 'grivna' && got(h).grivna && T < 7) return; const id = C.mwGift(g, h, k, q); if (id) ids.push(id); });
+  if (ids.length) giftMail(g, h, ids, 'за службу и новое звание'); return ids; };
+if (C.wrKey) { const wk0 = C.wrKey; C.wrKey = function (g, h) { const r = wk0.apply(this, arguments); try { if (r === true) C.mwRankGift(g, h); } catch (e) {} return r; }; }
+/* за исполненный приказ — изредка вещь, не чаще раза в месяц */
+C.mwOrderGift = function (g, h) { if (!g || !h || !(g.ws && g.ws.liege) || !C.wrTier || C.wrTier(h) < 3) return null; const last = g.mwGiftDay || -999; if (day(g) - last < K().GIFT_GAP) return null;
+  if (R.rand() >= K().ORDER_GIFT) return null; g.mwGiftDay = day(g);
+  const k = !got(h).persten ? 'persten' : R.rand() < 0.5 ? 'weapon' : 'armor', id = C.mwGift(g, h, k, C.wrTier(h) >= 6 ? 2 : 1); if (id) giftMail(g, h, [id], 'за исполненный приказ'); return id; };
+if (C.wrGlory) { const wg0 = C.wrGlory; C.wrGlory = function (g, h, n, why, key) { const r = wg0.apply(this, arguments); try { if (key === 'prikaz' && n > 0 && chief(g) === h) C.mwOrderGift(g, h); } catch (e) {} return r; }; }
+/* весть о даре — внизу сцены, где она пришла (рубеж, приказ) */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (id === 'folk_craft' && sc && Array.isArray(sc.choices) && g.craft && g.craft.item && C.isMasterwork(g.craft.item)) { // в мастерской: добрую ковку не перековывают
+      sc.choices = sc.choices.filter(c => !/^(Сделать|Наложить)/.test(c.label || c.t || '')); if (Array.isArray(sc.lines)) sc.lines.push(['n', NO_FORGE.charAt(0).toUpperCase() + NO_FORGE.slice(1) + '.']); } } catch (e) {}
+  try { if (g && g._mwSay && sc && Array.isArray(sc.lines)) { if (!g._mwSay.at) g._mwSay.at = id; if (g._mwSay.at === id) sc.lines.push(['n', g._mwSay.t]); else delete g._mwSay; } } catch (e) {}
+  return sc; };
+
+/* ---------- добыча: у сильных людей-воинов изредка — их вещь доброй работы ---------- */
+const STRONG = /гридн|гриден|витяз|херсир|центурион|багатур|латник|дружинн|хирдман|легионер|ратник|стражник|мечник|нукер|батыр|рубак|воин|ветеран|сотник|десятник/i;
+const W_BY = [[/сабл/, 'sablya'], [/двуруч\S* меч/, 'mech'], [/меч|клинок/, 'mech'], [/секир/, 'sekira'], [/топор/, 'sekira'], [/булав|кистен|молот/, 'bulava'], [/копь|рогатин|алебард/, 'kopyo'], [/кинжал|нож/, 'kinzhal']];
+C.mwLootFor = function (u) { const m = u.ref || {}, A = C.mwFoeArmor(u), an = (((u.attacks || m.attacks || [])[0] || {}).name || '').toLowerCase();
+  const wb = (W_BY.find(([re]) => re.test(an)) || [])[1] || 'mech', ab = A.has('laty') ? 'cheshuya' : A.has('kolch') ? 'kolchuga_korot' : 'kozhanyi_blyahi';
+  const L = Math.max(1, u.level || m.level || 1), q = L >= 9 && R.rand() < 0.3 ? 3 : L >= 6 && R.rand() < 0.5 ? 2 : 1;
+  const r = R.rand(), base = r < 0.5 ? wb : A.has('shchit') && r < 0.7 ? 'shchit_kruglyi' : ab; return R.item(base) ? C.mwMake(C.mwRoll(base, q)) : null; };
+const drop0 = C.dropOf;
+if (drop0) C.dropOf = function (u, g) { const out = drop0.apply(this, arguments);
+  try { const m = (u && u.ref) || {}, L = Math.max(1, (u && u.level) || m.level || 1), nm = ((u && u.name) || '') + ' ' + (m.name || '');
+    if (u && u.side !== 'party' && !u.wsSold && PEOPLE.includes(m.group || u.group) && L >= 4 && STRONG.test(nm) && !CASTER.test(nm)) {
+      const p = Math.min(K().LOOT_MAX, K().LOOT + 0.005 * (L - 4)); if (R.rand() < p) { const id = C.mwLootFor(u); if (id) out.push(id); } } } catch (e) {}
+  return out; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -87565,7 +87913,7 @@ const richTick = g => { try { if (!g || !g.heroes || richOf(g)) return; const n 
   const h = yars(g).filter(x => canRich(g, x)).sort((a, b) => C.yrGlory(b) - C.yrGlory(a))[0]; if (!h || R.rand() >= (K().RICH_P[C.yrGlory(h)] || 0)) return;
   const sx = h.sex === 'f' ? 'm' : 'f', T = RICH[sx][Math.floor(R.rand() * RICH[sx].length)], ppl = n.ppl || (C.kvPpl ? C.kvPpl(g) : 'nolgrim'); let p; try { p = Q.person(g, sx, ppl); } catch (e) { p = Q.person(g, sx, 'nolgrim'); }
   g.yrRich = {hid: h.id, at: g.loc, camp: g.camp, n: p.n, face: p.face, ppl, sex: sx, t: T[0], st: T[1], dowry: K().DOWRY[C.yrGlory(h)] || 0, until: day(g) + K().RICH_DAYS};
-  C.note(g, sx === 'f' ? `По ${placeName(g)} идёт молва о ${Q.decl(first(h.name), 'm').p || h.name}. ${first(p.n)}, ${T[0]}, присылает сваху: ей нужен не чин, а славный муж.` : `По ${placeName(g)} идёт молва о ${Q.decl(first(h.name), 'f').p || h.name}. ${first(p.n)}, ${T[0]}, шлёт сватов: ему нужна не родовитая, а славная жена.`); } catch (e) {} };
+  C.note(g, sx === 'f' ? `${(C.placeDecl && C.placeDecl(placeName(g)) ? 'В ' + C.placeDecl(placeName(g)).p : 'По округе')} идёт молва о ${Q.decl(first(h.name), 'm').p || h.name}. ${first(p.n)}, ${T[0]}, присылает сваху: ей нужен не чин, а славный муж.` : `${(C.placeDecl && C.placeDecl(placeName(g)) ? 'В ' + C.placeDecl(placeName(g)).p : 'По округе')} идёт молва о ${Q.decl(first(h.name), 'f').p || h.name}. ${first(p.n)}, ${T[0]}, шлёт сватов: ему нужна не родовитая, а славная жена.`); } catch (e) {} };
 C.yrRichTick = richTick;
 if (C.KV_TICK) C.KV_TICK.push(richTick);
 const sceneRich = g => { const x = richOf(g), back = nodeOf(g).scene || 'map', h = x && heroById(g, x.hid);
@@ -87577,9 +87925,9 @@ const sceneRich = g => { const x = richOf(g), back = nodeOf(g).scene || 'map', h
       const r = C.kvMakeLoc(g2, {at: g2.loc, hid: hh.id, n: y.n, sex: y.sex, face: y.face, ppl: y.ppl, st: y.st, t: y.t}, 100); r.met = day(g2) - 60; r.meets = 99; r.rank = 'kupec'; r.rich = 1;
       const why = C.kvLocalWhy ? C.kvLocalWhy(g2, r, 'svat') : ''; const t = !why && C.kvLocalWed ? C.kvLocalWed(g2, r) : null;
       if (!t) { delete (g2.kvLoc || {})[r.id]; g2.yrLast = why && /бан|гряз|дорог/.test(why) ? `«В таком виде к невесте не ходят, — морщится ${f ? 'сват' : 'сваха'}. — Сперва в баню»` : `Сговор расстроился: свадьбу играть негде — дом не готов.`; return 'yr_rich'; }
-      g2.purse = (g2.purse || 0) + (y.dowry || 0); delete g2.yrRich; g2.yrLast = null;
-      try { if (C.wrBook) C.wrBook(g2, hh, `${fx(hh, 'взял в жёны', 'вышла за')} ${y.n}, ${y.t} — повезло`); } catch (e) {}
-      C.note(g2, `${first(y.n)}, ${y.t}, — ${fx(hh, 'жена', 'муж')} ${Q.decl(hh.name, hh.sex).g}. Свой дом, полный двор${y.dowry ? ', приданое — в сундук' : ''}. Чина у ярого нет — а повезло, как не всякому родовитому.`);
+      try { if (C.wrKeepTitle) C.wrKeepTitle(g2, hh, r.role, y.t); } catch (e) {} g2.purse = (g2.purse || 0) + (y.dowry || 0); delete g2.yrRich; g2.yrLast = null;
+      try { if (C.wrBook) C.wrBook(g2, hh, `${fx(hh, 'взял в жёны', 'вышла за')} ${Q.decl(first(y.n), y.sex).a || y.n}, ${y.t} — повезло`); } catch (e) {}
+      C.note(g2, `${first(y.n)}, ${y.t}, — ${fx(hh, 'жена', 'муж')} ${Q.decl(hh.name, hh.sex).g}. Свой дом, полный двор${y.dowry ? ', приданое — в сундук' : ''}. Чина у ${fx(hh, 'ярого', 'ярой')} нет — а повезло, как не всякому родовитому.`);
       return back; }},
     {own: h.id, t: 'Отказать', do: g2 => { const hh = heroById(g2, h.id); if (hh) hh.yrRichNo = day(g2); delete g2.yrRich; g2.yrLast = null; C.note(g2, `${h.name} ${fx(h, 'отказал', 'отказала')} свахе богатого дома. Вольному — воля.`); return back; }},
     {t: 'Назад', do: g2 => { g2.yrLast = null; return back; }}];
@@ -87789,7 +88137,7 @@ B.lovHint = function (S, u, sp) {
   u.lovHintR = S.round;
   const L = LINES[x.gr] || LINES['звери'];
   const yar = B.alliesOf(S, u).some(a => a !== u && a.cls === 'yaryi' && B.active(a));
-  B.log(S, `${first(u.name)} — своим, про ${x.n.toLowerCase()}: «${pick(S, 'lovhint_' + (x.gr || 'z'), L)}»${yar ? ' Ярый скалится в ответ: понял.' : ''}`, 'buff',
+  B.log(S, `${first(u.name)} — своим, про ${(C.Q && C.Q.decl ? (C.Q.decl(x.n, x.sex === "f" ? "f" : "m").a || x.n) : x.n).toLowerCase()}: «${pick(S, 'lovhint_' + (x.gr || 'z'), L)}»${yar ? ' Ярый скалится в ответ: понял.' : ''}`, 'buff',
     'подсказка ловчего: свои бьют этого зверя вернее и сильнее до его следующего хода');
   B.ev && B.ev(S, {kind: 'buff', tid: u.id});
   return '';
@@ -88062,7 +88410,7 @@ C.vedIdentScan = function (g) {
     delete S.t[id]; let k = id;
     team(g).forEach(h => { if ((h.inv || []).includes(id) || Object.values(h.eq || {}).includes(id)) k = C.identify(h, id); });
     const it = R.item(k) || {name: k};
-    C.note(g, `${w.name} берёт находку в руки, нюхает металл, слушает, как ${fx(w, 'он', 'она')} звенит под ногтем, — и узнаёт: ${it.name}.${P.o.curse ? ' Дурная вещь: проклятие ведьмачий нюх чует сразу.' : ''}`);
+    C.note(g, `${w.name} берёт находку в руки, нюхает металл, слушает, как металл звенит под ногтем, — и узнаёт: ${it.name}.${P.o.curse ? ' Дурная вещь: проклятие ведьмачий нюх чует сразу.' : ''}`);
     n++;
   });
   return n;
