@@ -87907,7 +87907,7 @@ if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) {
   try { const r = (g.folkRel || {})[key]; h = r && heroById(g, r.who); F = r && g.w2kids && g.w2kids.fam ? g.w2kids.fam[key + '|' + r.who] : null; } catch (e) {}
   if (!(h && h.cls === 'vedmak')) return kn0.apply(this, arguments);
   const had = F && F.preg;
-  let out; { const kr = C.kidsRand; let n = F && F.barren != null ? 1 : 2; /* бросок бездетности (если ещё не было) и бросок зачатия — худший из трёх; пол дитяти — как обычно */ const nb = n === 2; C.kidsRand = () => { if (n <= 0) return kr(); const k = n--; return nb && k === 2 ? Math.min(kr(), kr(), kr()) : Math.max(kr(), kr(), kr()); }; // бездетность — легче, зачатие — с двойной помехой try { out = kn0.apply(this, arguments); } finally { C.kidsRand = kr; } } // двойная помеха
+  let out; { const kr = C.kidsRand; let n = F && F.barren != null ? 1 : 2; /* бросок бездетности (если ещё не было) и бросок зачатия — худший из трёх; пол дитяти — как обычно */ const nb = n === 2; C.kidsRand = () => { if (n <= 0) return kr(); const k = n--; return nb && k === 2 ? Math.min(kr(), kr(), kr()) : Math.max(kr(), kr(), kr()); }; /* бездетность — легче, зачатие — с двойной помехой */ try { out = kn0.apply(this, arguments); } finally { C.kidsRand = kr; } } // двойная помеха
   try { const r = (g.folkRel || {})[key], F2 = g.w2kids && g.w2kids.fam && r ? g.w2kids.fam[key + '|' + r.who] : null;
     if (F2 && !F2.vedSaid && !had) { F2.vedSaid = 1; const sp = (F2.sp && F2.sp.n) || (h.spouse && h.spouse.n) || ''; if (sp) C.note(g, BARREN_SAY[h.sex === 'f' ? 'f' : 'm'](h, sp)); } } catch (e) {}
   return out; }; }
