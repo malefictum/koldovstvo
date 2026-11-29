@@ -37688,8 +37688,8 @@ B.damage = function (S, t, d, src, by) {
       B.log(S, `Удар приходится по коню: ${m.name || 'конь'} падает замертво, ${t.name} летит наземь.`, 'bad', `конь пал (−${d}); ${t.name} теряет ход`);
     } else {
       const dc = 10 + Math.floor(d / 2) - m.sit;
-      if (B.saveRoll(t, 'refl', dc)) B.log(S, `Удар приходится по коню (−${d}): ${m.name || 'конь'} шарахается, но ${t.name} удерживается в седле.`, '', `Реакция против ${dc}: удержался; у коня хиты ${m.hp}/${m.hpMax}`);
-      else { B.dismount(S, t, 'thrown'); t.conds.thrown = 1; B.log(S, `Удар по коню (−${d}): ${m.name || 'конь'} встаёт на дыбы и сбрасывает ${t.name}, а сам уносится прочь.`, 'bad', `Реакция против ${dc}: не удержался; теряет ход`); }
+      if (B.saveRoll(t, 'refl', dc)) B.log(S, `Удар приходится по коню: ${m.name || 'конь'} шарахается, но ${t.name} удерживается в седле.`, '', `Реакция против ${dc}: удержался; у коня хиты ${m.hp}/${m.hpMax}`);
+      else { B.dismount(S, t, 'thrown'); t.conds.thrown = 1; B.log(S, `Удар по коню: ${m.name || 'конь'} встаёт на дыбы и сбрасывает ${t.name}, а сам уносится прочь.`, 'bad', `Реакция против ${dc}: не удержался; теряет ход`); }
     }
     return;
   }
@@ -50507,7 +50507,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291621"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291621"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291621"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291621"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291642"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291642"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291642"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291642"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

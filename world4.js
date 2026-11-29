@@ -10315,6 +10315,335 @@ if (C.heroBio) { const hb0 = C.heroBio; C.heroBio = function (g, h) { const out 
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* enemy_cav.js */
+/* Колдовство — вражеская конница (Ник 29.11: «вражеская конница, которая тоже бьёт натиском»).
+   1. Конные враги в бестиарии (DATA.beast, поле cav): атаман на коне, степной всадник-лучник, степной копейщик,
+      теракский конный гридень, имперский конный разведчик и кавалерист, конный дружинник чужого князя.
+      Конь — порода из horses.js; в бою всадник садится в седло так же, как герой (mounted.js: B.mountUp): у коня свои хиты,
+      удар по всаднику иногда приходится по коню, конь пал — всадник летит наземь и дальше бьётся пешим.
+      Для дальних краёв — та же стать, подогнанная под уровень: C.cavTpl(образец, уровень) → C.MON['cv_<образец>_<уровень>'].
+   2. ИИ: копейщик и всадник с клинком — натиск (knight_horse.js: B.chargePlan / B.chargeHit; тяжёлый или выученный конь
+      сбивает пешего тайной проверкой Силы), если к цели есть ровный прямой разбег; лучник стреляет с коня и держит дистанцию;
+      иначе — обычный ход боя. В походе (war_host) конный десяток бьёт с разгона, если доскакал до врага по ровному.
+   3. «Встретить копьём»: пеший с копьём, рогатиной или пикой, который на своём ходу не сходил с места и ещё не отвечал
+      в этот круг, бьёт первым по налетающему коню (удар — по коню, с упором древка — сильнее). Конь пал или сбросил
+      седока — натиск сорван. Работает и против натиска героев.
+   4. Встречи: на открытой земле и на трактах (не в лесу, не на болоте, не в горах и пещерах) люди бывают конными:
+      разбойников ведёт атаман на коне, в степи — всадники, у имперцев — разъезд, у теракцев — конный гридень,
+      у чужих дружин — конный дружинник. Походы: у степного улуса — конные лучники и конная сотня, у имперцев — конница.
+   5. Рисуется на коне, как герой верхом (ui.js: drawMounted по u.mount и u.look — облик даёт этот модуль).
+   Числа — C.ECAV. Слова в журнале — без чисел. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, Q = C && C.Q;
+if (!R || !C || !B || typeof DATA === 'undefined' || !B.mountUp || !B.chargePlan || !B.chargeHit || !C.horseOf) return;
+C.ECAV = Object.assign({
+  P_OPEN: 0.3,    // люди на открытой земле: кто-то из них конный
+  P_ROAD: 0.45,   // на тракте
+  P_STEP: 0.6,    // в степи
+  KEEP: 4,        // лучник держится не ближе стольких клеток от врага
+  BRACE: 1,       // упор древка: ещё столько раз кость оружия по коню
+  HORSE_HP: 2,    // коню врага — прибавка хитов за каждые три уровня всадника
+  WAR_LESS: 2,    // в походе конный десяток на столько бойцов меньше пешего
+}, C.ECAV || {});
+const K = () => C.ECAV;
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const nm = u => String((u && u.name) || '').split(',')[0];
+
+/* ================= 1. бестиарий ================= */
+const LOOT = '4×M×d20 см; d20: 1–4 оружие, 5–8 доспех или снаряжение, 9 зелье, 10 драгоценность, 11 конская сбруя, 12 еда, иначе пусто';
+const HAB_OPEN = ['равнины (конные — на трактах и в поле)', 'пустоши (конные)', 'пустыни (конные)'];
+const RIDERS = {
+  konny_ataman: {name: 'Атаман на коне', group: 'люди', level: 4, hp: 26, atk: 5, def: 14, attacks: [{name: 'сабля', dmg: '1d8+2'}], speed: 3,
+    specials: ['атаман лихой ватаги, верхом: налетает с разгона, конь под ним горячий', 'конь пал — дерётся пешим'],
+    cav: {role: 'rider', horse: 'kon_boevoy_legkiy', temper: ['hot', 'hot', 'steady'], coat: ['bay', 'black'], look: {base: 'm_leather', wm: 'sword', wr: null, weapon: 'sword', off: null, shield: null, helm: 'fur', cloak: 'c1'}},
+    was: 'Атаман разбойников (верхом)', spr: 'lsword'},
+  stepnoy_vsadnik: {name: 'Степной всадник', group: 'степные дикари', level: 3, hp: 18, atk: 4, def: 14, attacks: [{name: 'сабля', dmg: '1d6+2'}, {name: 'тугой лук, 24 клеток', dmg: '1d6+2'}], speed: 3,
+    specials: ['стреляет с коня на скаку и не даёт себя догнать', 'подошли вплотную — разворачивает коня и уходит из сшибки'],
+    cav: {role: 'archer', sit: 2, horse: 'kon_boevoy_legkiy', temper: ['hot', 'hardy', 'steady'], coat: ['bay', 'grey', 'black'], look: {base: 'm_leather', wm: 'sword', wr: 'bow', weapon: 'bow', off: null, shield: null, helm: 'fur', cloak: null}},
+    was: 'Конный лучник степи', spr: 'bow'},
+  stepnoy_kopeyshchik: {name: 'Степной копейщик', group: 'степные дикари', level: 4, hp: 24, atk: 5, def: 15, attacks: [{name: 'копьё конное', dmg: '1d8+2'}], speed: 3,
+    specials: ['бьёт натиском: разгоняет коня и колет с разбега', 'лёгкий доспех, круглый щит'],
+    cav: {role: 'lancer', sit: 2, horse: 'kon_boevoy_legkiy', temper: ['hardy', 'hot', 'steady'], coat: ['bay', 'grey'], look: {base: 'm_leather', wm: 'spear', wr: null, weapon: 'spear', off: null, shield: 'round', helm: 'conical', cloak: null}},
+    was: 'Конный копейщик степи', spr: 'spear_sh'},
+  terak_konny_griden: {name: 'Теракский конный гридень', group: 'люди', level: 6, hp: 34, atk: 7, def: 18, attacks: [{name: 'копьё конное', dmg: '1d8+3'}], speed: 2,
+    specials: ['гридень ярла на выученном коне: с разгона конь сшибает пешего грудью', 'кольчуга, каплевидный щит; конь под стёганой бронёй'],
+    cav: {role: 'lancer', horse: 'kon_boevoy', kn: 1, temper: ['steady', 'calm', 'hardy'], coat: ['black', 'grey'], bard: {soak: 1, bk: 'quilt', w: 'стёганая броня'},
+      look: {base: 'm_mail', wm: 'spear', wr: null, weapon: 'spear', off: null, shield: 'kite', helm: 'aventail', cloak: 'c3'}},
+    was: 'Конный дружинник ярла', spr: 'hpike'},
+  imp_konny_razvedchik: {name: 'Имперский конный разведчик', group: 'люди Империи', level: 4, hp: 22, atk: 5, def: 14, attacks: [{name: 'короткий меч', dmg: '1d6+2'}, {name: 'дротик, 12 клеток', dmg: '1d6+2'}], speed: 4,
+    specials: ['разъезд легиона: мечет дротики с седла и держится на расстоянии', 'доносит в лагерь обо всём, что видел'],
+    cav: {role: 'archer', horse: 'kon_ezdovoy', temper: ['steady', 'calm', 'hot'], coat: ['bay', 'grey'], look: {base: 'm_leather', wm: 'sword', wr: 'spear', weapon: 'sword', off: null, shield: 'buckler', helm: 'conical', cloak: 'c2'}},
+    was: 'Конный разведчик легиона', spr: 'lsword'},
+  imp_kavalerist: {name: 'Имперский кавалерист', group: 'люди Империи', level: 6, hp: 32, atk: 7, def: 17, attacks: [{name: 'копьё конное', dmg: '1d8+3'}], speed: 3,
+    specials: ['конница легиона: строем, с опущенными копьями', 'чешуя, каплевидный щит; конь в кожаной броне'],
+    cav: {role: 'lancer', horse: 'kon_boevoy', temper: ['steady', 'hardy'], coat: ['bay', 'black', 'grey'], bard: {soak: 1, bk: 'leather', w: 'кожаная броня'},
+      look: {base: 'm_scale', wm: 'spear', wr: null, weapon: 'spear', off: null, shield: 'kite', helm: 'conical', cloak: 'c2'}},
+    was: 'Кавалерист легиона', spr: 'hpike'},
+  chuzhoy_druzhinnik: {name: 'Конный дружинник чужого князя', group: 'люди', level: 7, hp: 38, atk: 8, def: 19, attacks: [{name: 'копьё конное', dmg: '1d8+4'}], speed: 2,
+    specials: ['княжий дружинник в дощатом доспехе на тяжёлом коне: с разгона конь сшибает пешего', 'конь в кольчужной броне — удар по коню держит'],
+    cav: {role: 'lancer', horse: 'kon_boevoy_tyazhelyy', temper: ['steady', 'strong', 'hardy'], coat: ['black', 'bay'], bard: {soak: 2, bk: 'mail', w: 'кольчужная броня'},
+      look: {base: 'm_lamellar2', wm: 'spear', wr: null, weapon: 'spear', off: null, shield: 'kite', helm: 'mask', cloak: 'c5'}},
+    was: 'Конный дружинник (тяжёлый)', spr: 'ppike'},
+};
+Object.entries(RIDERS).forEach(([id, o]) => {
+  if (DATA.beast[id]) return;
+  DATA.beast[id] = {id, name: o.name, group: o.group, was: o.was, level: o.level, hp: o.hp, atk: o.atk, def: o.def, attacks: o.attacks, save: o.level + 5, save_bonus: 0,
+    speed: o.speed, morale: true, xp: R.monXP ? R.monXP(o.level) : o.level * 100, specials: o.specials, habitat: HAB_OPEN.slice(), loot: LOOT,
+    notes: 'конный враг: в бою верхом (enemy_cav.js)', cav: o.cav};
+  if (B.HUMAN_SPR && !B.HUMAN_SPR[id]) B.HUMAN_SPR[id] = o.spr; // запасной облик пешим, если рисунка героя нет
+});
+C.CAV_IDS = Object.keys(RIDERS);
+/* та же стать под другой уровень (в дальнем краю всадник сильнее) */
+C.cavTpl = function (base, L) {
+  const m = DATA.beast[base]; if (!m || !m.cav) return null;
+  L = Math.max(1, Math.round(L)); if (L === m.level) return base;
+  const id = 'cv_' + base + '_' + L; if (C.MON[id]) return id;
+  const d = L - m.level, hk = (8 + 5.5 * L) / (8 + 5.5 * m.level), bump = s => { const mm = String(s).match(/^(\d*d\d+)([+-]\d+)?$/); if (!mm) return s; const b = Math.max(0, (+mm[2] || 0) + Math.floor(d / 2)); return mm[1] + (b ? '+' + b : ''); };
+  C.MON[id] = Object.assign({}, m, {id, level: L, hp: Math.max(8, Math.round(m.hp * hk)), atk: Math.max(1, m.atk + d), def: Math.max(10, Math.min(23, m.def + Math.floor(d / 2))),
+    attacks: m.attacks.map(a => Object.assign({}, a, {dmg: bump(a.dmg)})), save: Math.max(4, m.save + Math.floor(d / 2)), xp: R.monXP ? R.monXP(L) : m.xp, cavBase: base});
+  if (B.HUMAN_SPR && B.HUMAN_SPR[base]) B.HUMAN_SPR[id] = B.HUMAN_SPR[base];
+  return id;
+};
+{ const bt0 = C.beast; C.beast = function (id) { const m = bt0.apply(this, arguments); if (m || typeof id !== 'string' || !/^cv_/.test(id)) return m;
+    const mm = id.match(/^cv_(.+)_(\d+)$/); if (mm && C.cavTpl(mm[1], +mm[2])) return C.MON[id]; return m; }; } // после загрузки сохранения шаблон собирается заново
+const cavOf = u => (u && u.kind === 'monster' && u.ref && u.ref.cav) || null;
+C.cavOf = cavOf;
+
+/* ================= 2. в седло: в начале любого боя ================= */
+const horseIdFor = (cv, L) => {
+  const base = C.horseOf(cv.horse) || {hp: 16};
+  const hp = base.hp + K().HORSE_HP * Math.floor((L || 1) / 3);
+  const f = [cv.horse, '', pick(cv.coat || ['bay']), cv.horse === 'kon_boevoy_tyazhelyy' ? 0 : pick([0, 0, 1]), 0, hp, pick(cv.temper || ['steady'])];
+  if (cv.kn) f.push('kn.0.0.1');
+  return f.join('~');
+};
+C.cavMount = function (S, u) {
+  const cv = cavOf(u); if (!cv || u.mount || !B.active(u)) return false;
+  B.mountUp(S, u, horseIdFor(cv, u.level));
+  const m = u.mount; if (!m) return false;
+  m.name = ''; // у вражьего коня клички в журнале нет: «конь»
+  m.sit = (m.sit || 0) + 2 + (cv.sit || 0); // в своём седле, к коню привычен (mounted.js без седла даёт −2)
+  if (cv.bard) { m.soak = Math.max(m.soak || 0, cv.bard.soak || 0); m.bk = m.bk || cv.bard.bk; m.bardW = m.bardW || cv.bard.w; }
+  u.cavRole = cv.role;
+  return true;
+};
+const st0 = B.start;
+B.start = function (o) {
+  const S = st0.apply(this, arguments);
+  try {
+    const cav = S.units.filter(u => cavOf(u) && !u.dead && !u.gone);
+    if (!cav.length) return S;
+    cav.forEach(u => { if (!u.look) u.look = Object.assign({}, cavOf(u).look); });
+    if (S.field && S.field.noHorse) { if (!S.war) B.log(S, 'Конные спешиваются: здесь коням не развернуться.'); return S; }
+    if (S.field && !S.war && (S.field.dense || /marsh|swamp/.test(String(S.field.bg || '')))) { B.log(S, 'Конные спешиваются и ведут коней в поводу: в чаще и в топи верхом не биться.'); return S; } // конные не дерутся верхом в лесу и в болоте
+    const up = cav.filter(u => C.cavMount(S, u));
+    if (up.length && !S.war) {
+      const names = [...new Set(up.map(nm))];
+      B.log(S, up.length === 1 ? `${names[0]} — верхом: держитесь подальше от его разбега.` : `Враги в сёдлах: ${names.join(', ')}. На ровном месте им есть где разогнаться.`, 'bad');
+    }
+  } catch (e) { if (typeof console !== 'undefined') console.error('enemy_cav start', e); }
+  return S;
+};
+
+/* сброшенный или спешенный враг: конь уносится с поля (village.js оставляет коня на поле — это для своих коней) */
+{ const dmx = B.dismount; B.dismount = function (S, u, how) { const m = dmx.apply(this, arguments);
+    try { if (m && u && u.side !== 'party' && S && S.units) S.units.forEach(x => { if (x.horseOnly && x.horse && x.horse.owner === u.id && !x.gone) { x.gone = true; x.removed = 1; } }); } catch (e) {}
+    return m; }; }
+
+/* ================= 3. встретить копьём ================= */
+const SPEAR = /коп[ьъ]|рогатин|пик[аи]?\b|пика|сулиц|бердыш|алебард|глеф|протазан|совн|трезуб/i;
+C.cavSpearOf = u => !!(u && (u.attacks || [])[0] && SPEAR.test(u.attacks[0].name || ''));
+/* стоял ли пеший на своём ходу: шагнул на своём ходу — уже не успеет упереть древко */
+{ const sT0 = B.startTurn; B.startTurn = function (S, u) { const r = sT0.apply(this, arguments); try { if (r && u && !S._wqIn) u._stood = 1; } catch (e) {} return r; }; }
+{ const mv0 = B.move; B.move = function (S, u, c, r) { const was = u && (u.c !== c || u.r !== r); const ok = mv0.apply(this, arguments);
+    try { if (ok && was && u && B.current(S) === u) u._stood = 0; } catch (e) {} return ok; }; }
+C.cavBraceReady = function (S, t, u) {
+  if (!t || !u || !u.mount || t.mount || !B.active(t) || t.side === u.side || t.reacted) return false;
+  const c = t.conds || {}; if (c.held || c.sleep || c.prone || c.surprised || c.fear || c.charm || c.running || t.bfRout) return false;
+  if (t._stood === 0) return false;
+  return C.cavSpearOf(t);
+};
+/* удар по коню (тот же счёт, что в mounted.js: броня коня, удержаться в седле) */
+const horseHit = function (S, t, d, by) {
+  const m = t.mount; if (!m) return;
+  const soak = Math.min(d, Math.max(0, m.soak || 0)); d -= soak;
+  if (d <= 0) { B.log(S, `Копьё скользит по броне коня: ${nm(t)} удерживается в седле и не сбавляет хода.`, '', 'конская броня приняла удар'); return; }
+  m.hp -= d;
+  if (m.hp <= 0) { B.dismount(S, t, 'killed'); t.conds.thrown = 1;
+    B.log(S, pick([`Конь с разбега налетает грудью на древко и валится; ${nm(t)} летит через его голову наземь.`, `Древко входит коню в грудь — конь падает, ${nm(t)} кубарем катится в траву.`]), 'hit', 'конь пал; всадник теряет ход'); return; }
+  const dc = 12 + Math.floor(d / 2) - (m.sit || 0);
+  if (B.saveRoll(t, 'refl', dc)) B.log(S, `Конь шарахается от копья, но ${nm(t)} удерживается в седле.`, '', 'удержался');
+  else { B.dismount(S, t, 'thrown'); t.conds.thrown = 1; B.log(S, `Конь встаёт на дыбы от удара копьём и сбрасывает седока: ${nm(t)} на земле, натиск сорван.`, 'hit', 'сброшен; теряет ход'); }
+};
+{ const dm0 = B.damage; B.damage = function (S, t, d, src, by) {
+    if (S && S._cavBrace && t && t.id === S._cavBrace && t.mount && by && by._react && d > 0) return horseHit(S, t, d, by);
+    return dm0.apply(this, arguments); }; }
+if (B.dmgHook) { const dh0 = B.dmgHook; B.dmgHook = function (S, u, t, ranged, i) { let d = dh0.apply(this, arguments);
+    try { if (S && S._cavBrace && u && u._react && t && t.id === S._cavBrace && !ranged) { const a = (u.attacks || [])[0] || {}; for (let k = 0; k < K().BRACE; k++) d += R.dice(a.dmg || '1d6', {L: u.level, mod: 0}); } } catch (e) {}
+    return d; }; }
+C.cavBrace = function (S, t, u) {
+  t.reacted = true;
+  B.log(S, pick([`${nm(t)} упирает древко в землю и встречает коня копьём!`, `${nm(t)} не бежит: ставит копьё навстречу налетающему коню.`, `${nm(t)} опускает копьё под грудь коню — пусть сам налетит.`]), 'buff', 'встретить копьём: удар первым, по коню');
+  const n = t.nAtt; t.nAtt = 1; t._react = 1; S._cavBrace = u.id;
+  try { B.attack(S, t, u, false); } finally { t.nAtt = n; delete t._react; delete S._cavBrace; }
+  return !!u.mount && B.active(u);
+};
+{ const ch0 = B.chargeHit; B.chargeHit = function (S, u, t) {
+    try { if (C.cavBraceReady(S, t, u) && !C.cavBrace(S, t, u)) { S.acted = true; return false; } } catch (e) { if (typeof console !== 'undefined') console.error('cav brace', e); }
+    return ch0.apply(this, arguments); }; }
+
+/* ================= 4. ИИ конных ================= */
+const LINES = {
+  lancer: [(u, t) => `${nm(u)} берёт разбег и врезается в строй — на пути ${nm(t)}!`, (u, t) => `${nm(u)} опускает копьё и пускает коня вскачь; ${nm(t)} — прямо под удар.`,
+    (u, t) => `Земля гудит под копытами: ${nm(u)} летит с разгона, и ${nm(t)} не успевает уйти с дороги.`],
+  rider: [(u, t) => `${nm(u)} гикает и гонит коня во весь опор — сабля над головой, ${nm(t)} прямо впереди.`, (u, t) => `${nm(u)} пришпоривает коня и налетает с разгона — ${nm(t)} едва успевает обернуться.`,
+    (u, t) => `${nm(u)} берёт разбег и врезается в строй — на пути ${nm(t)}!`],
+};
+const say = (S, k, u, t) => { const L = LINES[k] || LINES.lancer, key = '_cavL'; let i = Math.floor(R.rand() * L.length); if (S[key] === k + i) i = (i + 1) % L.length; S[key] = k + i; B.log(S, L[i](u, t), 'bad', 'натиск: разбег по прямой'); };
+/* натиск ИИ: тот же разбег, что у героя (B.chargePlan), свои слова */
+C.cavCharge = function (S, u, t) {
+  const p = B.chargePlan(S, u, t); if (!p) return false;
+  if (u.c !== p.start.c || u.r !== p.start.r) { if (!B.move(S, u, p.start.c, p.start.r) || !B.active(u) || !u.mount) return true; }
+  say(S, u.cavRole === 'rider' ? 'rider' : 'lancer', u, t);
+  for (const c of p.run) { if (!B.move(S, u, c.c, c.r) || !B.active(u) || !u.mount) { S.acted = true; return true; } }
+  if (B.active(u) && B.active(t) && B.dist(u, t) === 1) B.chargeHit(S, u, t); else S.acted = true;
+  return true;
+};
+const canAct = (S, u) => B.active(u) && u.mount && cavOf(u) && !S.war && !(S.walk && !S.walk.fight) && !u.bfRout && !u.yielded && !u.bfUnaware && !u.summonLeft
+  && !(u.conds && (u.conds.fear || u.conds.charm || u.conds.held || u.conds.sleep || u.conds.running));
+const foesFor = (S, u) => B.visibleEnemies(S, u).filter(e => !e.conds.charm && e.side !== 'civ' && !e.down);
+/* кого брать в натиск: пешего и слабого, ближнего; того, кто ждёт с копьём, — в последнюю очередь */
+const chargeScore = (S, u, t, p) => (C.cavBraceReady(S, t, u) ? 40 : 0) + (t.mount ? 8 : 0) + p.cost * 0.6 + t.hp * 0.3 + (t.def || 10) * 0.5 - (t.kind === 'hero' ? 2 : 0);
+const aiCharge = function (S, u) {
+  if (S.acted) return false;
+  const en = foesFor(S, u); if (!en.length) return false;
+  if (en.some(e => B.dist(e, u) === 1)) return false; // в сшибке — рубится как обычно
+  let best = null;
+  for (const t of en) { const p = B.chargePlan(S, u, t); if (!p) continue; const v = chargeScore(S, u, t, p); if (!best || v < best.v) best = {t, v}; }
+  if (best) return C.cavCharge(S, u, best.t);
+  return aiApproach(S, u, en);
+};
+/* разбега нет: подъехать на дистанцию разгона и придержать коня — не лезть вплотную шагом */
+const aiApproach = function (S, u, en) {
+  const N = C.KH.RUN, live = en.filter(e => !e.down); if (!live.length) return false;
+  // ждать там, куда пеший за ход не дойдёт, но откуда в следующий ход хватит шагов на разбег
+  const foot = Math.max(...live.map(e => (e.mount ? 0 : e.steps || 3))), want = Math.max(N + 2, Math.min(foot + 2, u.steps + 1));
+  const dmin0 = Math.min(...live.map(e => B.dist(e, u)));
+  if (Math.abs(dmin0 - want) <= 1 && dmin0 > N) { S.acted = true; sayWait(S, u); return true; }
+  const reach = B.reach(S, u); let best = null;
+  for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue;
+    const d = Math.min(...live.map(e => B.dist(e, x))); if (d < N + 1) continue;
+    const v = Math.abs(d - want) * 10 + x.cost * 0.2; if (!best || v < best.v) best = {x, v, d}; }
+  if (!best || Math.abs(best.d - want) >= Math.abs(dmin0 - want)) return false; // лучше не встать — обычный ход
+  B.move(S, u, best.x.c, best.x.r); if (B.active(u)) { S.acted = true; sayWait(S, u); }
+  return true;
+};
+const sayWait = (S, u) => { if (u._cavW) return; u._cavW = 1; B.log(S, pick([`${nm(u)} придерживает коня и высматривает, где разогнаться.`, `${nm(u)} гарцует поодаль, выбирая, на кого пустить коня.`, `${nm(u)} осаживает коня на краю сшибки — ждёт ровной дорожки.`]), ''); };
+/* лучник: встать так, чтобы цель была на выстреле, а враг — не ближе KEEP; вплотную — уйти из сшибки и стрелять */
+const seenFrom = (S, u, x, e) => { if (!B.seen) return true; const c0 = u.c, r0 = u.r; u.c = x.c; u.r = x.r; try { return B.seen(S, u, e); } catch (er) { return true; } finally { u.c = c0; u.r = r0; } };
+const aiArcher = function (S, u) {
+  if (!u.ranged || S.acted) return false;
+  const en = foesFor(S, u); if (!en.length) return false;
+  const keep = K().KEEP, adj = en.filter(e => B.dist(e, u) === 1);
+  if (adj.length && !S.bonus && !u.conds.disengage) { u.conds.disengage = 1; S.bonus = true;
+    B.log(S, pick([`${nm(u)} разворачивает коня и уходит из сшибки.`, `${nm(u)} поднимает коня в галоп и отрывается от пеших.`, `${nm(u)} рвёт повод — конь выносит его из свалки.`]), '', 'отход: без ударов вдогонку'); }
+  const reach = B.reach(S, u), cand = [];
+  for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue;
+    let dmin = 99; for (const e of en) { const d = B.dist(x, e); if (d < dmin) dmin = d; }
+    const inR = en.filter(e => { const d = B.dist(x, e), rg = u.ranged.range || [5, 9, 14]; return d > 1 && d <= rg[1]; }).length;
+    const v = (inR ? 100 : 0) + Math.min(dmin, keep) * 12 - (dmin < keep ? (keep - dmin) * 10 : 0) - (dmin > keep + 3 ? (dmin - keep - 3) * 4 : 0) - x.cost * 0.3;
+    cand.push({x, v, inR}); }
+  cand.sort((a, b) => b.v - a.v);
+  let spot = null;
+  for (const c of cand.slice(0, 10)) { if (!c.inR) { if (!spot) spot = c; continue; } if (en.some(e => B.dist(c.x, e) > 1 && B.dist(c.x, e) <= (u.ranged.range || [5, 9, 14])[1] && seenFrom(S, u, c.x, e))) { spot = c; break; } }
+  if (spot && (spot.x.c !== u.c || spot.x.r !== u.r)) { B.move(S, u, spot.x.c, spot.x.r); if (!B.active(u)) return true; }
+  const ts = foesFor(S, u).filter(e => B.rangeBand(u, e) !== null && B.dist(e, u) > 1 && (!B.seen || B.seen(S, u, e))).sort((a, b) => (a.hp - b.hp) || (B.dist(u, a) - B.dist(u, b)));
+  if (ts.length) { B.attack(S, u, ts[0], true); S.acted = true; return true; }
+  if (spot) { S.acted = true; return true; } // отъехал и выжидает
+  return false;
+};
+{ const ai0 = B.ai; B.ai = function (S, u) {
+    try { if (canAct(S, u)) { const done = u.cavRole === 'archer' ? aiArcher(S, u) : aiCharge(S, u); if (done) return; } } catch (e) { if (typeof console !== 'undefined') console.error('cav ai', e); }
+    return ai0.apply(this, arguments); }; }
+C.cavAI = (S, u) => (u.cavRole === 'archer' ? aiArcher(S, u) : aiCharge(S, u));
+
+/* ================= 5. поход: конный десяток бьёт с разгона ================= */
+/* в ходе десятка (war_host: sqAct) бойцы сперва скачут, потом бьют; доскакал по ровному не меньше чем на разбег — удар натиском */
+{ const at0 = B.attack; B.attack = function (S, u, t, ranged) {
+    try { if (S && S._wqPar && !ranged && u && u.mount && !u._cavIn && cavOf(u) && u.cavRole !== 'archer' && (u._wqMv || 0) >= C.KH.RUN && B.dist(u, t) === 1 && !t.mount) {
+        const path = u.lastPath || [], tail = path.slice(-(C.KH.RUN + 1));
+        if (tail.length > C.KH.RUN && tail.every(p => { const x = B.cell(S, p.c, p.r); return x && B.costAt(S, x) === 1; })) {
+          u._cavIn = 1; try { return B.chargeHit(S, u, t); } finally { delete u._cavIn; } } } } catch (e) { if (typeof console !== 'undefined') console.error('cav war', e); }
+    return at0.apply(this, arguments); }; }
+/* степной улус: конные лучники и конная сотня; имперский отряд — конница */
+if (C.WAR_FOE) {
+  const F = C.WAR_FOE;
+  if (F.step && !F.step._cav) { F.step._cav = 1; F.step.bow = ['stepnoy_vsadnik', 'Степной всадник', 'Конные лучники улуса', 'конных лучников'];
+    if (F.step.mel && F.step.mel.length >= 3) F.step.mel[2] = ['stepnoy_kopeyshchik', 'Степной копейщик', 'Конная сотня улуса', 'конной сотни']; }
+  if (F.imp && !F.imp._cav) { F.imp._cav = 1; if (F.imp.mel && F.imp.mel.length >= 3) F.imp.mel[2] = ['imp_kavalerist', 'Имперский кавалерист', 'Имперская конница', 'конницы']; }
+}
+
+/* конный десяток меньше пешего: конь сам по себе стоит бойца (иначе поход против улуса заметно тяжелеет) */
+if (C.warPlan) { const wp0 = C.warPlan; C.warPlan = function (g) { const plan = wp0.apply(this, arguments);
+    try { if (plan && plan.foe && !plan.cavN) { plan.cavN = 1; plan.foe.forEach(s => { const m = s.tpl && C.beast(s.tpl); if (m && m.cav && !s.guard) s.n = Math.max(3, s.n - K().WAR_LESS); });
+      if (plan.leadIdx != null) plan.leadIdx = plan.foe.slice(0, -1).reduce((a, s) => a + s.n, 0); } } catch (e) {} // вожак — в последнем десятке
+    return plan; }; }
+
+/* ================= 6. встречи: кто приезжает верхом ================= */
+const OPEN = ['plains', 'wastes', 'desert', 'snow'];
+const CLOSED_CELL = ['forest', 'marsh', 'mountains', 'hills', 'cave', 'cavewall', 'sea', 'town', 'water'];
+const HUMAN_G = /^(люди|степные дикари|люди Империи)$/;
+const BANDIT = /razboyn|^tat$|ataman|dorozh|naemnyy_ubiytsa|lovets|kontraband|pirat/;
+const WARRIOR = /griden|druzhinnik|mechnik|naemnik|strazhnik|ratnik|legion|centurion/;
+const TERAK = /hird|terak|strelok_t|griden_t/;
+const cellHere = g => { try { if (!g || g.camp !== 'free' || !g.pos || !G.W || !G.W.world) return null; return G.W.world(g).cells[G.W.key(g.pos.c, g.pos.r)] || null; } catch (e) { return null; } };
+C.cavOpenGround = function (g, terrain) {
+  const c = cellHere(g);
+  if (c) return !CLOSED_CELL.includes(c.t);
+  return OPEN.includes(terrain || 'plains');
+};
+const idOf = f => (typeof f === 'string' ? f : f && f.id);
+const cavKind = (g, ids) => {
+  const z = C.zoneOf ? C.zoneOf(g) : null, ppl = z && z.people;
+  const grp = ids.map(id => (C.beast(id) || {}).group);
+  if (ppl === 'stepnyak' || grp.includes('степные дикари')) return 'step';
+  if (ids.some(id => TERAK.test(id)) || ppl === 'terak') return 'terak';
+  if (grp.includes('люди Империи') || (ppl === 'imperets' && !ids.some(id => BANDIT.test(id)))) return 'imp';
+  if (ids.some(id => BANDIT.test(id))) return 'band';
+  if (ids.some(id => WARRIOR.test(id))) return 'dru';
+  return 'band';
+};
+const POOL = {step: ['stepnoy_vsadnik', 'stepnoy_kopeyshchik', 'stepnoy_vsadnik'], imp: ['imp_konny_razvedchik', 'imp_kavalerist'], terak: ['terak_konny_griden'], band: ['konny_ataman'], dru: ['chuzhoy_druzhinnik']};
+C.cavize = function (g, battle, opt) {
+  opt = opt || {};
+  const foes = battle && battle.foes; if (!foes || !foes.length) return 0;
+  const ids = foes.map(idOf);
+  if (ids.some(id => /^(cv_|wq_)/.test(id || '') || RIDERS[id])) return 0;
+  const hum = ids.map((id, i) => ({id, i, m: C.beast(id)})).filter(x => x.m && HUMAN_G.test(x.m.group || '') && !x.m.cav);
+  if (!hum.length) return 0;
+  const kind = opt.kind || cavKind(g, ids), pool = POOL[kind] || POOL.band;
+  const n = kind === 'step' && hum.length >= 3 ? 2 : 1;
+  hum.sort((a, b) => b.m.level - a.m.level || (BANDIT.test(b.id) ? 1 : 0) - (BANDIT.test(a.id) ? 1 : 0));
+  let done = 0;
+  for (const x of hum.slice(0, n)) {
+    const base = kind === 'band' ? 'konny_ataman' : pool[done % pool.length];
+    const L = Math.max(1, x.m.level), id = C.cavTpl(base, L); if (!id) continue;
+    foes[x.i] = id; done++;
+  }
+  if (done) battle.cav = kind;
+  return done;
+};
+{ const en0 = C.encounter; C.encounter = function (g, terrain) {
+    const e = en0.apply(this, arguments);
+    try { if (e && e.battle && e.battle.foes && !e.battle.setup && !e.battle.setupKey && !(e.battle.field && e.battle.field.noHorse) && C.cavOpenGround(g, terrain)) {
+        const z = C.zoneOf ? C.zoneOf(g) : null, c = cellHere(g);
+        const p = z && z.people === 'stepnyak' ? K().P_STEP : c && c.road ? K().P_ROAD : K().P_OPEN;
+        if (R.rand() < p) C.cavize(g, e.battle); } } catch (er) { if (typeof console !== 'undefined') console.error('cav enc', er); }
+    return e; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под
