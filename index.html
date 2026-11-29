@@ -4672,13 +4672,20 @@ Q.gift = function (g, j, GV, ex) {
   if (GV.gift === 'blessing') { C.alive(g).concat(g.mercs).forEach(x => { x.hp = x.hpMax; }); j.notes.push('Паломница шепчет над вами молитву, и раны затягиваются на глазах.'); }
   if (GV.gift === 'honey') { C.alive(g).concat(g.mercs).forEach(x => { x.hp = Math.min(x.hpMax, x.hp + 3); }); }
 };
+/* «есть кое-что получше» (Ник 30.11: «беру на 270, падают копейки»): вещь дороже недоданного серебра — продашь хоть за полцены, выйдет не меньше */
+Q.giftFor = function (lost, arms) {
+  if (!(lost > 0)) return null; const D = (typeof DATA !== 'undefined' && DATA.items) || {}, lo = lost * 1.6, hi = lost * 3, aim = lost * 2;
+  const ok = x => x && x.price > 0 && !x.magic && !x.quest && !x.unique && (arms ? (x._t === 'w' || x._t === 'a') : (x._t === 'w' || x._t === 'a' || ['зелья', 'самоцветы'].includes(x.category)));
+  let L = Object.values(D).filter(x => ok(x) && x.price >= lo && x.price <= hi);
+  if (!L.length && !arms) return null; if (!L.length) return Q.giftFor(lost, false);
+  L.sort((a, b) => Math.abs(a.price - aim) - Math.abs(b.price - aim)); return R.pick(L.slice(0, 4)).id; };
 /* отчёт в селе */
 Q.report = function (g, j, mode) {
   const tw = j.twist && Q.TWIST[j.twist].report ? j.twist : null;
   let pay = j.ex && j.ex.noPay ? 0 : Math.round(j.pay * (j.mul || 1) / 10) * 10;
   if (tw === 'short' && mode !== 'press') pay = Math.round(pay / 2 / 10) * 10;
   if (tw === 'short' && mode === 'press') { const r = C.bestCheck(g, 'str', 'Запугивание', Q.dc(g, j, 2)); g.lastCheck = r; if (!r.ok) { pay = Math.round(pay / 2 / 10) * 10; g.fame = (g.fame || 0) - 1; } }
-  if (tw === 'gift') { pay = Math.round(pay * 0.4 / 10) * 10; const h = C.recipient(g); const G2 = Q.GIVER[j.giverId]; const it = G2.gift === 'weapon' ? R.pick(['kinzhal', 'topor', 'mech']) : R.pick(['zele_lecheniya', 'protivoyadie', 'zele_lecheniya']); if (h) h.inv.push(it); j.giftItem = it; }
+  if (tw === 'gift') { const full = pay; pay = Math.round(pay * 0.4 / 10) * 10; const h = C.recipient(g); const G2 = Q.GIVER[j.giverId]; const it = Q.giftFor(full - pay, G2.gift === 'weapon'); if (!it) pay = full; else { if (h) h.inv.push(it); j.giftItem = it; } }
   if (tw === 'short' && mode === 'wait') { g.fame = (g.fame || 0) + 1; }
   g.purse += pay; j.paid = pay; j.status = 'paid'; g.fame = (g.fame || 0) + 1;
   Q.gift(g, j, Q.GIVER[j.giverId], j.ex);
@@ -50515,7 +50522,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611292208"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611292208"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611292208"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611292208"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611300044"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611300044"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611300044"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611300044"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
