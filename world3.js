@@ -30312,6 +30312,7 @@ C.banterTry = function (g, topic, o) {
      перебивает скрытность героя (10 + Ловкость + Скрытность + 2; в кольчуге и тяжёлом доспехе — без +2 и без навыка).
      Кого враг уже держит на глазу (он стоит там, где враг его видел в последний раз, ±1 клетка), тот так не пропадёт.
    • Рывок и удар не снимают «крадучись», но удар выдаёт (как обычно: из тени — один раз). Бег (рывок) снимает.
+   • Присесть может всякий; у кого не воровское ремесло — бросок с помехой. В зарослях — помеха стрелкам. Ударили — встаёт.
    • В ночной прогулке по селу своя походка (town_walk) — там кнопка не показывается. */
 (function (G) {
 'use strict';
@@ -30337,12 +30338,36 @@ B.bfOp = function (S, u, a) {
   return bo0 ? bo0.apply(this, arguments) : 'Так нельзя.';
 };
 if (B.dash) { const d0 = B.dash; B.dash = function (S, u) { if (u && u.bfSneak) setS(u, false); return d0.apply(this, arguments); }; }
+/* Ник 29.11: присесть может всякий, но тихо выходит не у всех — у кого не воровское ремесло, бросок с помехой.
+   В кустах, соломе, ржи, камыше, у деревьев крадущийся — подспорье: стрелкам помеха, а заметить его труднее и ближе.
+   Стукнули — выпрямляется сам. */
+const SNEAKY = ['tat', 'dushegub', 'lovchiy'];
+const COVER = ['brush', 'rye', 'reeds', 'hay', 'ogorod', 'uproot', 'ravine', 'log'];
+const inCover = (S, u) => { try { const x = B.cell(S, u.c, u.r); if (!x) return false; if (COVER.includes(x.t)) return true;
+  return B.neigh(u.c, u.r).some(p => { const y = B.cell(S, p.c, p.r); return y && (y.t === 'tree' || y.t === 'wood'); }); } catch (e) { return false; } };
+B.sneakCover = inCover;
+/* бросок крадущегося — один на круг */
+const roll = (S, u) => { const k = S.round || 0; if (u.bfSR && u.bfSR.k === k) return u.bfSR.v;
+  const h = u.ref || u, dis = BF.loud && BF.loud(u) || !SNEAKY.includes(h.cls || u.cls), r1 = R.d(20), r2 = R.d(20);
+  const v = (dis ? Math.min(r1, r2) : r1) + stealth(u) - 10; u.bfSR = {k, v}; return v; };
+B.sneakRoll = roll;
 if (BF.foeSees) { const fs0 = BF.foeSees; BF.foeSees = function (S, f, h) {
   const r = fs0.apply(this, arguments);
-  try { if (r && h && h.bfSneak && f && f.c != null && B.dist(f, h) > 2) {
-      if (f.bfSpot && Math.max(Math.abs(f.bfSpot.c - h.c), Math.abs(f.bfSpot.r - h.r)) <= 1) return r; // уже на глазу
-      const p = (BF.passive ? BF.passive(S, f) : 10) + (B.dist(f, h) <= 4 ? 2 : 0);
-      if (stealth(h) >= p) return false; } } catch (e) {}
+  try { if (r && h && h.bfSneak && f && f.c != null) { const cov = inCover(S, h), d = B.dist(f, h);
+      if (d > (cov ? 1 : 2)) {
+        if (f.bfSpot && Math.max(Math.abs(f.bfSpot.c - h.c), Math.abs(f.bfSpot.r - h.r)) <= 1 && !cov) return r; // уже на глазу, а прятаться негде
+        const p = (BF.passive ? BF.passive(S, f) : 10) + (d <= 4 ? 2 : 0);
+        if (roll(S, h) + (cov ? 4 : 0) >= p) return false; } } } catch (e) {}
+  return r; }; }
+/* стрелку по пригнувшемуся в зарослях — помеха */
+if (B.advOf) { const ad0 = B.advOf; B.advOf = function (S, u, t, ranged) { const o = ad0.apply(this, arguments);
+  try { if (ranged && t && t.bfSneak && big(S) && B.dist(u, t) > 1 && inCover(S, t) && !o.D.includes('пригнулся в зарослях')) {
+      const A = o.A, D = o.D.concat(['пригнулся в зарослях']), a = A.length && !D.length ? 1 : D.length && !A.length ? -1 : 0;
+      return {a, A, D, why: a > 0 ? 'преимущество: ' + A.join(', ') : a < 0 ? 'помеха: ' + D.join(', ') : `преимущество и помеха гасят друг друга (${A.concat(D).join(', ')})`}; } } catch (e) {}
+  return o; }; }
+/* стукнули — выпрямился */
+if (B.damage) { const dm0 = B.damage; B.damage = function (S, t, d) { const r = dm0.apply(this, arguments);
+  try { if (t && t.bfSneak && d > 0 && !t.dead) { setS(t, false); delete t.bfSR; if (B.log) B.log(S, `${nm(t)} от удара выпрямляется во весь рост.`, '', 'больше не крадётся'); } } catch (e) {}
   return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 

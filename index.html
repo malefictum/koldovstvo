@@ -45306,7 +45306,7 @@ BF.notice = function (S, f, x) {
 /* бросок героя на переход: {roll, adv} */
 BF.sneakRoll = function (S, u) {
   const st = u.ref && u.ref.stats ? u.ref.stats : null, bon = (st ? R.mod(st.dex) + R.skill(u.ref, 'Скрытность') : Math.floor((u.level || 1) / 2)) + (SNEAKY.includes(u.cls) ? 2 : 0) + (u.mount ? -4 : 0);
-  const r1 = R.d(20), r2 = R.d(20), r = loud(u) ? Math.min(r1, r2) : r1;
+  const r1 = R.d(20), r2 = R.d(20), r = loud(u) || !SNEAKY.includes(u.cls) ? Math.min(r1, r2) : r1; // Ник 29.11: не тать и не душегуб — шумит, бросок с помехой
   return {r, bon, tot: r + bon};
 };
 /* подспорье клетки: кусты, тень, темень; факел — наоборот */
@@ -50515,7 +50515,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611292000"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611292000"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611292000"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611292000"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611292208"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611292208"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611292208"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611292208"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
