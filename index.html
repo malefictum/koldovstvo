@@ -4602,7 +4602,7 @@ Q.accept = function (g, j) {
   j.status = 'open'; g.jobs = g.jobs || []; g.jobs.push(j);
   g.qObSeen = (g.qObSeen || []).concat(j.stages || []).slice(-10); // недавние препятствия — по взятым делам, не по всем предложенным (Ник 26.11: «повторяются»)
   if (j.site && W()) W().reveal(g, W().world(g).cells[W().key(j.site.c, j.site.r)], 1);
-  C.note(g, `Взялись: «${Q.title(j)}» — ${Q.giverName(j)}. Срок — до ${j.dl}-го дня.`);
+  C.note(g, `Взялись: «${Q.title(j)}» — ${Q.giverName(j)}.${j.noDl ? ' Срока нет.' : ` Срок — до ${j.dl}-го дня.`}`);
   if (g.jobBoard && g.jobBoard[j.node]) g.jobBoard[j.node].offers = g.jobBoard[j.node].offers.filter(x => x.id !== j.id);
 };
 
@@ -4638,7 +4638,7 @@ Q.SCENES = {
     if (Q.busyN(g) >= 4) lines.push(L('n', 'У отряда и так на руках четыре чужие беды. Пятую уже не потянуть — сперва бы с этими разделаться.'));
     const ch = [];
     if (Q.busyN(g) < 4) ch.push({t: Q.GIVER[j.giverId].omen ? 'Пойти туда' : 'Взяться', do: g2 => { const jj = Q.offerJob(g2); Q.accept(g2, jj); g2.jobOffer = null; return W() && W().isHex(g2) ? backTo(g2) : 'q_site_go'; }});
-    if (!Q.GIVER[j.giverId].omen && !j.haggled) ch.push({t: 'Поторговаться (Очарование, Торговля)', do: g2 => { const jj = Q.offerJob(g2); jj.haggled = 1; const r = C.bestCheck(g2, 'cha', 'Торговля', Q.dc(g2, jj, 0)); g2.lastCheck = r;
+    if (!Q.GIVER[j.giverId].omen && !j.haggled && !j.noHaggle) ch.push({t: 'Поторговаться (Очарование, Торговля)', do: g2 => { const jj = Q.offerJob(g2); jj.haggled = 1; const r = C.bestCheck(g2, 'cha', 'Торговля', Q.dc(g2, jj, 0)); g2.lastCheck = r;
       const V = Q.voice(jj); const was = jj.pay; jj.payBase = was; if (r.ok) { jj.pay = Math.round(jj.pay * 1.3 / 10) * 10; jj.note = '«' + R.pick(V.haggleOk) + '» Сошлись на ' + R.priceText(jj.pay) + ' вместо ' + R.priceText(was) + '.'; } else if (r.total - r.dc <= -5) { jj.pay = Math.round(jj.pay * 0.9 / 10) * 10; jj.note = '«' + R.pick(V.haggleNo) + '» Заказчик обиделся и сбавил цену: теперь только ' + R.priceText(jj.pay) + ' вместо ' + R.priceText(was) + '.'; } else jj.note = '«' + R.pick(V.haggleNo) + '»'; return 'q_offer'; }});
     ch.push({t: 'Отказаться', do: g2 => { const jj = Q.offerJob(g2); if (jj && jj.src !== 'town') jj.status = 'gone'; g2.jobOffer = null; return backTo(g2); }});
     if (j.note) lines.push(L('n', j.note));
@@ -36940,7 +36940,7 @@ const stockOf = g => { let x = hash(fk(g) + ':tov') || 1; const rnd = () => { x 
   const signs = [...new Set(own.length ? own : ['znak_zvezdy', 'obereg_znak_boga'])];
   const out = [pk(['vorovskoy_nabor']), pk(['gusli', 'gudok_ili_dudka']), pk(signs)];
   out.push(mk(pk(['vorovskoy_nabor', 'gusli'].concat(signs)), 1));
-  if (rnd() < 0.45) out.push(mk(pk(['vorovskoy_nabor', 'gusli'].concat(signs)), 2));
+  /* +2 и выше не продаются (правило Ника) */
   return [...new Set(out)].filter(id => R.item(id)); };
 const KIND_FOR = {thief: ['tat', 'dushegub'], music: ['guslyar'], holy: DIVINE};
 const ownerFor = (g, id) => { const t = C.toolOf ? C.toolOf(id) : null, all0 = team(g), mine = g.net && g._actorPid ? all0.filter(h => g.net.own && g.net.own[h.id] === g._actorPid) : [], all = mine.length ? mine : all0; const want = t ? KIND_FOR[t.kind] || [] : [];
@@ -41978,7 +41978,7 @@ C.sceneOf = function (g, id) {
       const B = ['Ночью в избе тихо и тепло.', 'Ночью за стеной шуршит мышь, а под одеялом — тепло и спокойно.', 'Ночью ветер гудит в трубе, а в избе — как у печки за пазухой.', 'Ночью спится так, как в дороге не спится никогда.', 'Ночью слышно только, как потрескивает печь.'];
       const Cc = [`Утром ${h.name} просыпается отдохнувш${sf}, как не бывало с самого похода.`, `Утром ${h.name} встаёт бодр${h.sex === 'f' ? 'ой' : 'ым'} и будто моложе.`, `К утру от усталости не остаётся и следа.`, `Утром ${h.name} долго не хочет вставать — и всё-таки встаёт отдохнувш${sf}.`];
       const rq = a => a[Math.floor(R.rand() * a.length)];
-      const say = `${rq(A)} ${rq(B)} ${rq(Cc)}`;
+      const say = `${rq(A)} ${rq(B)}\n${rq(Cc)}`;
       g2.folkLast = say; C.note(g2, say); return 'folk'; }});
     if (back) ch.push(back);
     sc.choices = ch;
@@ -50390,7 +50390,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611281304"></script><script>
+</script><script src="world.js?v=202611290502"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51232,7 +51232,7 @@ function renderSide() {
   if (g.ended) goals = `<section><h4>Сага края пройдена</h4><p class="note">Можно ещё бродить по краю: доделать дела, продать добро, поучиться у наставников. Когда будете готовы — закончите главу, и летопись перейдёт к следующей.</p><button class="btn small" id="side-end">Закончить главу</button></section>`;
   const escH = C.escorts ? C.escorts(g).map(e => { const d = C.ESCORT[e.id], n = camp.map.nodes[d.to]; return `<li><b>${esc(d.name)}</b> — до места «${esc(n ? n.name : '?')}»<small>${d.dl ? 'до ' + (e.day + d.dl) + '-го дня' : ''}${d.kind !== 'deliver' || d.risky ? (d.dl ? ' · ' : '') + 'проиграете бой — не уберечь' : ''}</small></li>`; }).join('') : '';
   const jobs = (g.jobs || []).filter(j => j.status === 'open' || j.status === 'done');
-  const jhtml = (C.taleHtml ? C.taleHtml(g, esc) : '') + (escH ? `<section><h4>В пути с отрядом</h4><ul>${escH}</ul></section>` : '') + (jobs.length ? `<section><h4>Дела</h4><ul>${jobs.map(j => `<li>${esc(Q.title(j))}<small>${j.status === 'done' ? `сделано — за платой: ${jobWhere(j)}` : `${jobGiver(j)} · до ${j.dl}-го дня`}</small></li>`).join('')}</ul></section>` : '');
+  const jhtml = (C.taleHtml ? C.taleHtml(g, esc) : '') + (escH ? `<section><h4>В пути с отрядом</h4><ul>${escH}</ul></section>` : '') + (jobs.length ? `<section><h4>Дела</h4><ul>${jobs.map(j => `<li>${esc(Q.title(j))}<small>${j.status === 'done' ? `сделано — за платой: ${jobWhere(j)}` : `${jobGiver(j)} · ${j.noDl ? 'без срока' : 'до ' + j.dl + '-го дня'}`}</small></li>`).join('')}</ul></section>` : '');
   const news = []; for (const j of g.journal.slice(-24).reverse()) { const last = news[news.length - 1]; if (last && last.t === j.t && last.day === j.day) last.n = (last.n || 1) + 1; else if (news.length < 4) news.push({day: j.day, t: j.t}); else break; }
   if (!$('#side-main')) side.innerHTML = '<div id="side-main"></div><section class="schat" hidden><h4>Чат стола</h4><div id="side-chat"></div></section>';
   const sm = $('#side-main');
@@ -51511,7 +51511,7 @@ function heroSheet(h) {
     <div><h4 class="jh" title="Спасброски">Стойкость духа и тела</h4><div class="kv"><div ${whyA('fort')}><span>Стойкость</span><b>+${D.saves.fort}</b></div><div ${whyA('refl')}><span>Реакция</span><b>+${D.saves.refl}</b></div><div ${whyA('will')}><span>Воля</span><b>+${D.saves.will}</b></div></div></div></div>
     ${C.heroResText ? C.heroResText(h).map(t => `<div class="note" style="margin-top:4px">${esc(t)}.</div>`).join('') : ''}
     ${C.spiritText ? `<div class="note spirit s${C.spiritOf(h)}" style="margin-top:4px"><b>Боевой дух:</b> ${esc(C.spiritText(h))}</div>` : ''}
-    ${C.heroBond && g && C.heroBond(g, h).length ? `<div class="note" style="margin-top:4px"><b>Родные:</b> ${esc(C.heroBond(g, h).join('; '))}</div>` : ''}
+    ${C.heroBond && g && C.heroBond(g, h).length ? `<div class="note" style="margin-top:4px"><b>Родные:</b> ${esc(C.heroBond(g, h).slice(0, 3).join('; '))}${C.heroBond(g, h).length > 3 ? ' — и другие: всё в журнале, «Био»' : ''}</div>` : ''}
     ${h.kind === 'merc' && C.bondText ? `<div class="note" style="margin-top:4px">${esc(C.bondText(h))}</div>` : ''}
     ${(h.buffs || []).length ? `<div class="note" style="margin-top:4px;color:#2f5a7a"><b>Действует сейчас:</b> ${esc(h.buffs.map(b => b.stat ? `зелье — ${STAT_RU[b.stat] || b.stat} ${b.val}` : `зелье — защита: ${String(b.res).split('+').map(x => x === 'spell' ? 'чары' : (C.DT_RU && C.DT_RU[x]) || x).join(', ')}`).join('; '))}, до конца ближайшего боя.</div>` : ''}
     ${h.w2late && !(C.ailText && C.ailText(h)) ? `<div class="note" style="margin-top:4px;color:#8a3b2b"><b>На сносях:</b> тяжелее на ногу: в бою на шаг меньше, ловкость и проворство −1.</div>` : ''}
@@ -51723,7 +51723,7 @@ function showJournal(tab) {
   try { const he = C.heErrandsText ? C.heErrandsText(g) : []; if (he.length) main += `<div class="jcard"><b>Домашние поручения</b>${he.map(t => `<p class="note">${esc(t)}</p>`).join('')}</div>`; } catch (e) {} // home_errands.js
   // --- дела
   const ST = {open: 'в работе', done: 'сделано — идти за платой', late: 'срок вышел'};
-  const jobCard = j => { const left = j.dl != null ? j.dl - g.day : null, site = j.site && j.status === 'open';
+  const jobCard = j => { const left = j.dl != null && !j.noDl ? j.dl - g.day : null, site = j.site && j.status === 'open';
     const where = j.status === 'done' ? `за платой — к ${esc(Q.giverName(j))}, ${esc(jobNode(j))}${j.node === g.loc ? ' (вы здесь)' : ''}` : site ? `место: ${esc(j.v && j.v.place ? j.v.place.n : 'на карте')}` : `выдал: ${esc(Q.giverName(j))}, ${esc(jobNode(j))}`;
     return `<div class="jcard job ${j.status}"><div class="jh2"><b>${esc(Q.title(j))}</b><span class="tag">${ST[j.status] || ''}</span></div>
       <p class="note">${where}${j.status === 'open' && j.stages ? ` · шаг ${Math.min(j.stage + 1, j.stages.length)} из ${j.stages.length}` : ''}${left != null && j.status === 'open' ? ` · ${left > 0 ? 'осталось ' + B.plural(left, 'день', 'дня', 'дней') : left === 0 ? 'срок — сегодня' : 'срок вышел'}` : ''}</p>
@@ -51736,12 +51736,14 @@ function showJournal(tab) {
   // Вечный мир: летопись сказаний, силы мира, молва, найденные письмена — из сцен систем мира
   const isFreeJ = camp && camp.free, scLines = id => { try { const sc = C.sceneOf(g, id); return sc ? sc.lines.map(l => `<p class="${l[0] === 'n' ? '' : 'q'}">${esc(l[1] || '')}</p>`).join('') : ''; } catch (e) { return ''; } };
   if (isFreeJ) { if ((g.taleLore || []).length) tabs.push(['lore', 'Летопись']); if (C.facVisible) tabs.push(['world', 'Силы']); if (camp.scenes.w2_fame) tabs.push(['fame', 'Молва']); if (g.w2lb && Object.keys(g.w2lb.got || {}).length && camp.scenes.w2_lorebits) tabs.push(['texts', 'Письмена']); }
+  if (C.heroBio && C.alive(g).some(h => C.heroBio(g, h).length)) tabs.push(['bio', 'Био']); // семья, младшие жёны и где живут, спасённые, дела (Ник 29.11)
   if (C.bestiaryHTML) tabs.push(['beast', 'Бестиарий']); // w2_bestiary: книга знания о врагах — во всех сценариях
   const loreT = () => `<div class="list">${(g.taleLore || []).slice().reverse().map(x => `<div class="it"><span class="r" style="margin:0;min-width:56px">день ${x.day || ''}</span><span><b>${esc(x.title || '')}</b><br>${esc(x.t || '')}</span></div>`).join('')}</div>`;
   const worldT = () => `<div class="list">${(C.facVisible ? C.facVisible(g) : []).map(id => { const F = C.FACTIONS[id]; const pk = (C.facPerks ? C.facPerks(g, id) : []).map(x => x.t).filter(Boolean), th = (C.facThreats ? C.facThreats(g, id) : []).map(x => x.t).filter(Boolean);
     return `<div class="it"><span><b>${esc(F.name)}</b> — ${esc(C.facPhrase(g, id))}${pk.length ? `<br><span class="note">${esc(pk.join('; '))}</span>` : ''}${th.length ? `<br><span class="note">${esc(th.join('; '))}</span>` : ''}</span></div>`; }).join('')}</div>${C.nechPactsText && C.nechPactsText(g) ? `<h4 class="jh">Уговоры</h4><p>${esc([].concat(C.nechPactsText(g)).join(' '))}</p>` : ''}`;
+  const bioT = () => C.alive(g).filter(h => h.kind !== 'merc').map(h => { const B = C.heroBio(g, h); return B.length ? `<h4 class="jh">${esc(h.name)}</h4>${B.map(x => `<div class="it" style="display:block"><b>${esc(x.t)}</b><ul class="jold" style="margin:4px 0 8px">${x.L.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}` : ''; }).join('') || '<p class="note">Пока писать нечего.</p>';
   openModal(`<h3 class="ttl"><span class="ui-i i-write"></span>Журнал · ${esc(camp.name)}</h3><div class="stabs jtabs">${tabs.map(([k, t]) => `<button class="btn small ${JTAB === k ? 'on' : ''}" data-jtab="${k}">${t}</button>`).join('')}</div>
-    <div class="jbody">${JTAB === 'jobs' ? deals : JTAB === 'notes' ? notes : JTAB === 'lore' && isFreeJ ? loreT() : JTAB === 'world' && isFreeJ ? worldT() : JTAB === 'fame' && isFreeJ ? scLines('w2_fame') : JTAB === 'texts' && isFreeJ ? scLines('w2_lorebits') : JTAB === 'beast' && C.bestiaryHTML ? C.bestiaryHTML(g, BK_F) : main}</div>`);
+    <div class="jbody">${JTAB === 'jobs' ? deals : JTAB === 'notes' ? notes : JTAB === 'lore' && isFreeJ ? loreT() : JTAB === 'world' && isFreeJ ? worldT() : JTAB === 'fame' && isFreeJ ? scLines('w2_fame') : JTAB === 'texts' && isFreeJ ? scLines('w2_lorebits') : JTAB === 'beast' && C.bestiaryHTML ? C.bestiaryHTML(g, BK_F) : JTAB === 'bio' && C.heroBio ? `<div class="list">${bioT()}</div>` : main}</div>`);
   const m = $('#modal');
   m.querySelectorAll('[data-jtab]').forEach(b => b.onclick = () => showJournal(b.dataset.jtab));
   m.querySelectorAll('[data-bkf]').forEach(b => b.onclick = () => { BK_F = b.dataset.bkf; showJournal('beast'); });
@@ -53136,7 +53138,7 @@ function showHexMap() {
     ${(() => { const js = (g.jobs || []).filter(j => j.status === 'open' || j.status === 'done'); if (!js.length) return '';
       return `<div class="grp2">Дела</div>` + js.map(j => { if (j.status === 'done') { const n = camp.map.nodes[j.node]; return `<div class="info jobi">✔ ${esc(Q.title(j))} — за платой: ${esc(n ? n.name : 'в село')}</div>`; }
         const cell = j.site && W.world(g).cells[W.key(j.site.c, j.site.r)], pc = cell && W.pathCost(g, cell);
-        return `<button class="btn jobb" data-jgo="${j.id}" ${pc && lead ? '' : 'disabled'}><span class="ui-i i-hint"></span>${esc(Q.title(j))}${pc ? ' · ' + esc(W.costText(pc.cost)) : ''}<small>до ${j.dl}-го дня · ${esc(j.v.place.n)}</small></button>`; }).join(''); })()}
+        return `<button class="btn jobb" data-jgo="${j.id}" ${pc && lead ? '' : 'disabled'}><span class="ui-i i-hint"></span>${esc(Q.title(j))}${pc ? ' · ' + esc(W.costText(pc.cost)) : ''}<small>${j.noDl ? 'без срока' : 'до ' + j.dl + '-го дня'} · ${esc(j.v.place.n)}</small></button>`; }).join(''); })()}
     ${g.hunt && C.huntText ? `<div class="info hunt">${esc(C.huntText(g))}</div>` : ''}
     <div class="grp2">Как идти${(() => { const nz = C.partyNoise && C.partyNoise(g); return nz && nz.v ? ` · <span title="${esc('Шум отряда: ' + nz.why.join(', ') + '. Встречи в пути чаще на ' + Math.round((nz.mul - 1) * 100) + '%.')}">шум: ${esc(C.NOISE_W[nz.lvl])}</span>` : ''; })()}</div>
     <div class="march">${Object.entries(W.MARCH).map(([k, m]) => `<button class="btn small ${(g.march || 'normal') === k ? 'on' : ''}" ${dis || (C.marchOk && !C.marchOk(g, k) ? 'disabled' : '')} data-march="${k}" title="${esc(C.marchHint ? C.marchHint(g, k) : '')}">${m.name[0].toUpperCase() + m.name.slice(1)}</button>`).join('')}</div>
@@ -53667,10 +53669,14 @@ function drawWorld() {
   // свой дом и владения на карте края (Ник 25.11): домик над селом — где семья, кружок с числом — сколько владений
   try { const homes = {}; (g.heroes || []).forEach(h => { const s0 = h && h.spouse; if (s0 && s0.at && (!s0.camp || s0.camp === g.camp)) homes[s0.at] = (homes[s0.at] || 0) | 1; });
     (g.estate || []).forEach(e => { if (e && e.node) homes[e.node] = (homes[e.node] || 0) | 2; });
-    Object.entries(homes).forEach(([at, f]) => { const cell = w.nodeAt[at], nd = camp.map.nodes[at]; if (!cell || (nd && nd.if && !nd.if(g, C.ctx ? C.ctx(g) : {}))) return; // скрытое место — без домика const p = wxy(cell.c, cell.r), x0 = p.x - s * 0.62, y0 = p.y - s * 0.62, r0 = s * 0.38;
+    Object.entries(homes).forEach(([at, f]) => { const cell = w.nodeAt[at], nd = camp.map.nodes[at]; if (!cell || (nd && nd.if && !nd.if(g, C.ctx ? C.ctx(g) : {}))) return; /* скрытое место — без домика */ const p = wxy(cell.c, cell.r), x0 = p.x - s * 0.62, y0 = p.y - s * 0.62, r0 = s * 0.38;
       x2.beginPath(); x2.arc(x0, y0, r0, 0, Math.PI * 2); x2.fillStyle = f & 1 ? '#7a4a1e' : '#4a5a3a'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#f3e3bd'; x2.stroke();
       x2.beginPath(); x2.moveTo(x0 - r0 * 0.55, y0 + r0 * 0.05); x2.lineTo(x0, y0 - r0 * 0.55); x2.lineTo(x0 + r0 * 0.55, y0 + r0 * 0.05); x2.closePath(); x2.fillStyle = '#f3e3bd'; x2.fill();
       x2.fillRect(x0 - r0 * 0.38, y0 + r0 * 0.02, r0 * 0.76, r0 * 0.48); x2.fillStyle = f & 1 ? '#7a4a1e' : '#4a5a3a'; x2.fillRect(x0 - r0 * 0.1, y0 + r0 * 0.18, r0 * 0.2, r0 * 0.32); }); } catch (e) {}
+  // спасённые (младшие жёны): зелёный листок над селом, где живут (без чисел) (Ник 29.11: «как на карте их увидеть»)
+  try { const L = C.savedHomes ? C.savedHomes(g) : {}; Object.entries(L).forEach(([at, n]) => { const cell = w.nodeAt[at], nd = camp.map.nodes[at]; if (!cell || (nd && nd.if && !nd.if(g, C.ctx ? C.ctx(g) : {}))) return; const p = wxy(cell.c, cell.r), x0 = p.x + s * 0.62, y0 = p.y - s * 0.62, r0 = s * 0.3;
+      x2.beginPath(); x2.arc(x0, y0, r0, 0, Math.PI * 2); x2.fillStyle = '#2f5a34'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#f3e3bd'; x2.stroke();
+      x2.fillStyle = '#cfe8b0'; x2.beginPath(); x2.ellipse(x0, y0, r0 * 0.62, r0 * 0.3, -0.7, 0, Math.PI * 2); x2.fill(); x2.strokeStyle = '#2f5a34'; x2.lineWidth = 1; x2.beginPath(); x2.moveTo(x0 - r0 * 0.45, y0 + r0 * 0.4); x2.lineTo(x0 + r0 * 0.4, y0 - r0 * 0.35); x2.stroke(); }); } catch (e) {}
   C.escorts(g).forEach(e => { const cell = w.nodeAt[C.ESCORT[e.id].to]; if (!cell) return; const p = wxy(cell.c, cell.r); hex(p, s * 0.98); x2.lineWidth = Math.max(2.5, s * 0.16); x2.setLineDash([s * 0.35, s * 0.2]); x2.strokeStyle = '#7fd0a0'; x2.stroke(); x2.setLineDash([]); });
   if (g.necro && C.bodies(g).length) { const p = wxy(g.necro.c, g.necro.r); x2.beginPath(); x2.arc(p.x, p.y - s * 0.2, s * 0.46, 0, Math.PI * 2); x2.fillStyle = '#2a1838'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#b89be0'; x2.stroke();
     x2.fillStyle = '#d9c8f5'; x2.font = `700 ${Math.round(s * 0.6)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('☾', p.x, p.y - s * 0.2 + s * 0.2); }
