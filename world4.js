@@ -10255,9 +10255,9 @@ C.khGift = function (g, h, why, opt) {
   try { if (C.repAdd) C.repAdd(g, g.loc, 1, 'княжий конь'); } catch (e) {}
   return {id, text: txt};
 };
-/* за новое звание: с десятника, от того, кому присягнул, раз в жизни героя */
+/* за новое звание: с десятника, от князя своего народа — с присягой или без (Ник 29.11), раз в жизни героя */
 if (C.wrKey) { const wk0 = C.wrKey; C.wrKey = function (g, h) { const r = wk0.apply(this, arguments);
-  try { if (r === true && h && !h.khRank && g.ws && g.ws.liege && C.wrTier(h) >= K().GIFT_TIER && !ownedHorses(g, h).some(C.isKnightHorse)) {
+  try { if (r === true && h && !h.khRank && C.wrTier(h) >= K().GIFT_TIER && !ownedHorses(g, h).some(C.isKnightHorse)) {
     h.khRank = day(g); const o = C.khGift(g, h, 'за новое звание'); if (o) g._mwSay = {t: o.text}; } } catch (e) {}
   return r; }; }
 /* за победу в походе — воеводе, если у него ещё нет рыцарского коня */
