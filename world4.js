@@ -1018,12 +1018,28 @@ C.sceneOf = function (g, id) {
   const sc = soK.apply(this, arguments);
   try {
     if (!sc || !g || !g.kvLoc || g.battle || !placeIds(g).includes(id)) return sc;
-    C.alive(g).forEach(h => { if (!C.krugReady(g, h)) return; const L = C.krugWives(g, h), first = String(L[0].n || '').split(' ')[0];
+    C.alive(g).forEach(h => { if (!C.krugReady(g, h)) { C.krugWaitOffer(g, h, sc, id); return; } const L = C.krugWives(g, h), first = String(L[0].n || '').split(' ')[0];
       sc.lines = (sc.lines || []).concat([['n', fillAll(pk(KRUG_CALL, h.id + day(g)), {n: first, sex: 'f'}, h)]]);
       const b = sc.choices.length && /^(Назад|Уйти|В путь|На карту)/.test(sc.choices[sc.choices.length - 1].label || '') ? 1 : 0, i = Math.max(0, ...sc.choices.map(c => c.i || 0)) + 1;
       sc.choices.splice(sc.choices.length - b, 0, {i, own: h.id, label: 'Уйти с жёнами в лес на лунный хоровод', do: g2 => C.krugDo(g2, h.id) || id}); });
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc;
+};
+/* до луны близко — зовут остаться и подождать (Ник 30.11: «а вдруг пропустишь») */
+C.WIVES.KRUG_WAIT = C.WIVES.KRUG_WAIT || 10;
+const moonIn = g => { for (let d = 1; d <= 30; d++) { if (moonNow({day: day(g) + d, camp: g.camp})) return d; } return 99; };
+const waitWord = n => n <= 1 ? 'до завтрашней ночи' : n <= 3 ? 'несколько дней' : n <= 8 ? 'около седмицы' : 'полторы седмицы';
+const KRUG_WAIT_T = ['{n} провожает вас до калитки и вдруг держит за рукав: «Скоро наша луна. Останься. Мы все просим»',
+  '{n} смотрит на небо, на тонкий серп, и говорит, не оборачиваясь: «Луна растёт. Когда станет полной — у нас ночь. Будь тут. Остальные тоже ждут»'];
+C.krugWaitOffer = function (g, h, sc, id) {
+  if (!h || moonNow(g) || C.krugWives(g, h).length < K().KRUG_N) return; const n = moonIn(g); if (n > K().KRUG_WAIT) return;
+  const fut = {day: day(g) + n, camp: g.camp}; if (h.krugKey === krugKey(fut)) return;
+  const L = C.krugWives(g, h), first = String(L[0].n || '').split(' ')[0];
+  sc.lines = (sc.lines || []).concat([['n', fillAll(pk(KRUG_WAIT_T, h.id + Math.floor(day(g) / 28)), {n: first, sex: 'f'}, h)]]);
+  const b = sc.choices.length && /^(Назад|Уйти|В путь|На карту)/.test(sc.choices[sc.choices.length - 1].label || '') ? 1 : 0, i = Math.max(0, ...sc.choices.map(c => c.i || 0)) + 1;
+  sc.choices.splice(sc.choices.length - b, 0, {i, own: h.id, label: `Остаться у жён до полнолуния — ${waitWord(n)}`, do: g2 => {
+    const k = moonIn(g2); for (let d = 0; d < k && d < 30; d++) { C.pass(g2, 4); if (g2.battle) break; } g2.awake = 0; g2.wvPullAt = null;
+    C.note(g2, `${h.name} остаётся в селе ждать полной луны.`); return id; }});
 };
 C.krugDo = function (g, hid) {
   const h = heroById(g, hid); if (!h || !C.krugReady(g, h)) return null; const L = C.krugWives(g, h); h.krugKey = krugKey(g);
