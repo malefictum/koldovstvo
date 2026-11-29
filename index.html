@@ -50510,7 +50510,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291943"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291943"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291943"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291943"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291953"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291953"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291953"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291953"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -52605,7 +52605,10 @@ const NPC_FACE = {m: ['p32', 'p33', 'p34', 'p35', 'p41', 'p43', 'p25', 'p27', 'p
 const hashS = t => { let x = 2166136261; for (const ch of String(t)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
 function giverFace(j) { if (!j || !j.v || !j.v.giver) return null; const GV = C.Q.GIVER[j.giverId] || {}; if (GV.omen) return null;
   if (j.folk && j.folkAt && C.folkPerson) { const p = C.folkPerson(g, j.folk, j.folkAt); return {id: p.face, n: p.n, sub: p.t}; }
-  const gv = j.v.giver, sex = gv.sex === 'f' ? 'f' : 'm', L = NPC_FACE[sex]; return {id: gv.face || L[hashS(gv.n + j.giverId) % L.length], n: gv.n, sub: GV.t || ''}; }
+  const gv = j.v.giver, sex = gv.sex === 'f' ? 'f' : 'm', L = NPC_FACE[sex];
+  /* дело от своего человека (жена, знакомая) — его лицо, а не случайное */
+  let own = ''; if (!gv.face && gv.n) { const f1 = String(gv.n).split(' ')[0]; const hit = Object.values(g.homeSp || {}).concat(Object.values(g.kvLoc || {})).find(x => x && x.face && x.sex === gv.sex && String(x.n || '').split(' ')[0] === f1); if (hit) own = hit.face; }
+  return {id: gv.face || own || L[hashS(gv.n + j.giverId) % L.length], n: gv.n, sub: GV.t || ''}; }
 function sceneFace(sc, id, who, lines) {
   try {
     if (sc.face) return {id: sc.face, n: sc.faceName, sub: sc.faceSub};

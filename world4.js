@@ -1282,7 +1282,7 @@ C.sceneOf = function (g, id) {
     const b = sc.choices.length && /^(Назад|Уйти)/.test(sc.choices[sc.choices.length - 1].label || '') ? 1 : 0, i = Math.max(0, ...sc.choices.map(c => c.i || 0)) + 1;
     sc.choices.splice(sc.choices.length - b, 0, {i, own: h.id, label: 'Попросить рассказать сказ', do: g2 => { const rr = (g2.folkRel || {})[key]; if (second) rr.navTale2 = day(g2); else rr.navTale = day(g2);
       const mat = Object.assign(Q.person(g2, 'f', 'nolgrim'), {role: 'мать'}), syn = Object.assign(Q.person(g2, 'm', 'nolgrim'), {role: 'сын'}), doch = Object.assign(Q.person(g2, 'f', 'nolgrim'), {role: 'дочь'});
-      const sh = Object.assign(Q.decl(n, 'f'), {sex: 'f', role: '', ppl: s.ppl});
+      const sh = Object.assign(Q.decl(n, 'f'), {sex: 'f', role: '', ppl: s.ppl, face: s.face || (C.folkPerson ? (C.folkPerson(g2, g2.folkRole, at) || {}).face : '')}); // её лицо, а не случайное
       const j = second ? C.navtStart(g2, 'navpryaha', at, {she: sh, mat, doch}) : C.navtStart(g2, 'navgolos', at, {she: sh, mat, syn}); if (!j) return 'folk'; g2.jobOffer = j.id; g2.curJob = j.id; return 'q_offer'; }});
   } catch (e) {}
   return sc;

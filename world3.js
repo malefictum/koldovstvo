@@ -34578,7 +34578,7 @@ if (QT) QT.T.banshkin = {id: 'banshkin', title: 'Лесная родня', manua
     ]}}};
 C.banshKin = function (g, h, b, at) {
   if (!QT || !QT.T.banshkin) return null;
-  const br = Object.assign(Q.person(g, 'm', b.ppl), {role: v(b, 'старший брат из лесного рода', 'старший брат из лесного рода')}), she = Object.assign(Q.decl(b.n, b.sex), {sex: b.sex, role: '', ppl: b.ppl});
+  const br = Object.assign(Q.person(g, 'm', b.ppl), {role: v(b, 'старший брат из лесного рода', 'старший брат из лесного рода')}), she = Object.assign(Q.decl(b.n, b.sex), {sex: b.sex, role: '', ppl: b.ppl, face: b.face});
   const t = QT.start(g, QT.T.banshkin, at, {br, she}); t.status = 'on'; t.offer = null;
   t.pending.push({sid: 'k1', due: day(g) + 10 + (hsh(b.key) % 6), via: 'meet', from: 'br'}); return t;
 };
