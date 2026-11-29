@@ -43713,8 +43713,7 @@ if (C.register) { const r0 = C.register; C.register = function (camp) { const r 
    Наёмник идёт с отрядом не только за плату: с поля боя он берёт своё.
    • Серебро: каждый уцелевший наёмник берёт половину доли героя. Два героя и два наёмника — наёмникам треть добычи.
      Деньги ложатся в кошель наёмника (h.gold) и с ним остаются.
-   • Мелочь с поля (трофеи: шкуры, клыки, кольца, обереги — то, что продают за полцены) наёмники делят так же:
-     примерно их доля просто уходит к ним.
+   • Мелочь с поля (трофеи) наёмники не берут — она им не нужна (Ник 30.11).
    • Вещи: неопознанное волшебное — отряду, как было. Опознанное и простое оружие, доспех, щит, шлем наёмник берёт себе,
      если в этом месте у него пусто или хуже, и если по классу может носить; сразу надевает. Не больше одной вещи на наёмника за бой.
    В игре с друзьями доля наёмников вычитается до дележа: остальное делится между героями поровну, как и раньше. */
@@ -43787,7 +43786,7 @@ function share(g, S, res) {
   }
   const items = res.items || [];
   // мелочь с поля
-  const junk = items.filter(x => isJunk(x.id));
+  const junk = []; // Ник 30.11: мелочь наёмникам не нужна — остаётся отряду; берут только снаряжение, что лучше своего
   if (junk.length) {
     const n = Math.min(junk.length, Math.floor(junk.length * f + R.rand()));
     const gone = R.shuffle(junk.slice()).slice(0, n).filter(x => takeFrom(hs, x.id, x.hero));
@@ -50522,7 +50521,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611300044"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611300044"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611300044"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611300044"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611300049"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611300049"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611300049"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611300049"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
