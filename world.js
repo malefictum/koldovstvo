@@ -89392,8 +89392,9 @@ Q.board = function (g) {
   try { const b = g.jobBoard && g.jobBoard[g.loc]; if (!b || b.rgF || !Array.isArray(offers)) return offers; b.rgF = 1;
     if (C.CAMPS[g.camp] && C.CAMPS[g.camp].noJobs) return offers;
     const busy = Object.values(QT.st(g)).some(t => t && t.camp === g.camp && t.status !== 'done' && FOLK.some(T0 => T0.id === tidOf(t)));
-    if (busy || R.rand() >= (C.alive(g).some(isTat) ? K().FOLK_TAT : K().FOLK)) return offers;
-    const T0 = pick(FOLK), t = QT.start(g, T0, g.loc); t.offer = QT.make(g, t, 's1');
+    const roll = (hsh(g.camp + '|' + g.loc + '|' + (g.day || 1) + '|rgf') % 1000) / 1000; // без общего ГСЧ: доска не сдвигает другие случайности
+    if (busy || roll >= (C.alive(g).some(isTat) ? K().FOLK_TAT : K().FOLK)) return offers;
+    const T0 = FOLK[hsh(g.loc + '|' + (g.day || 1)) % FOLK.length], t = QT.start(g, T0, g.loc); t.offer = QT.make(g, t, 's1');
     b.offers = [t.offer].concat(b.offers.filter(o => o !== t.offer)); return b.offers;
   } catch (e) {}
   return offers;
