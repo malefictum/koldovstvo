@@ -1057,6 +1057,17 @@ C.krugDo = function (g, hid) {
 { const so0 = C.sceneOf; C.sceneOf = function (g, id) { if (id !== 'krug_morning') return so0.apply(this, arguments);
   return {title: 'Лунный хоровод', bg: 'forest', lines: [['n', g.krugLast || 'Ночь в лесу.']], choices: [{i: 1, label: 'Домой — спать', t: '', go: g2 => { const n = (C.CAMPS[g2.camp] && C.CAMPS[g2.camp].map.nodes || {})[g2.loc]; return n && n.scene ? n.scene : 'map'; }}]}; }; }
 
+/* ---------- в селе, где живут лесные жёны, отряд кормят они (Ник 30.11: «скудно, но они компенсируют иначе») ---------- */
+C.wivesFeedHere = g => { if (!g || !g.heroes) return false; const hs = C.alive(g).map(h => h.id);
+  return Object.values(g.kvLoc || {}).some(r => r && isForestLoc(r) && r.at === g.loc && (!r.camp || r.camp === g.camp) && hs.includes(r.hid))
+    || Object.values(g.homeSp || {}).some(s => s && s.forest && !s.gone && s.at === g.loc && hs.includes(s.hero)); };
+const FEED_T = ['Кормят жёны: каша на воде, репа, хлеб с отрубями. Скудно — зато подкладывают вам лучший кусок, а сами едят после.',
+  'Жёны делят с отрядом, что есть: щи без мяса, печёная репа, кислое молоко. Не пир — но голодным никто не ляжет.'];
+if (C.dailyMeal) { const dm0 = C.dailyMeal; C.dailyMeal = function (g) {
+  try { if (g && !C.FOOD_OFF && C.wivesFeedHere(g)) { const prev = (g.day || 1) - 1; C.alive(g).concat(g.mercs || []).forEach(h => { if (h) h.fedDay = prev; });
+      if (g.wvFedAt !== g.loc) { g.wvFedAt = g.loc; C.note(g, pk(FEED_T, g.loc + g.day)); } } else if (g) g.wvFedAt = null; } catch (e) {}
+  return dm0.apply(this, arguments); }; }
+
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 

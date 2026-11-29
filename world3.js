@@ -29772,7 +29772,7 @@ const forget = (g, r, h) => { const d = day(g); const P = (C.FOLK_NAMES || {})[r
 const kd0 = C.kvKidsDay;
 C.kvKidsDay = function (g) { kd0.apply(this, arguments); const d = day(g);
   Object.values(g.kvLoc || {}).forEach(r => { try { if (!r || r.camp && r.camp !== g.camp) return; C.kvOwnKids(g, r);
-    if (!['maid', 'widow', 'left', 'freed'].includes(r.st) || r.newHome || r.promise || r.demand) return; const h = heroById(g, r.hid); if (!h) return;
+    if (!['maid', 'widow', 'left', 'freed'].includes(r.st) || r.newHome || r.promise || r.demand || r.junior || (r.forest && r.fromBansh)) return; /* лесная жена мужа не меняет (Ник 30.11) */ const h = heroById(g, r.hid); if (!h) return;
     const ls = lastSeen(r); if (!ls || d - ls < K.FORGET) return; if (R.rand() < K.FORGET_P) forget(g, r, h); } catch (e) {} }); };
 
 /* ---------- муж: дома или в отъезде; подозрение растёт с каждой ночью; узнал — разборка или лихие люди (Ник 27.11) ---------- */
