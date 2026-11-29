@@ -90058,6 +90058,113 @@ C.saveTrim = function (g) {
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* gm_life.js */
+/* Колдовство — то, что мастер делает между сценами (Ник 29.11: «передать реальный опыт игры с живым гейммастером»). Без DOM.
+   • «А тем временем…» — изредка, при смене дня, короткая врезка «за кадром»: недруг готовится, князь хмурится над донесением,
+     брошенная жена у окна, дитя дома ждёт отца, земляк-разбойник у костра, мор ползёт к соседям. В журнал, словами.
+   • Место помнит (C.placeMem): пепелище сожжённого хутора — и как его отстраивают; спасённые с хутора кланяются; отбитый рубеж;
+     отведённая беда (мор, недород); свадьба героя. В сцене места — строка, меняется со временем (сразу → через сезон → через год).
+   • Сны: редкой ночью мастер подталкивает — сон о недруге, о нити, о павшем товарище, знак своего бога жрецу и волхву.
+   • Вдохновение (C.inspire): поступил по своему нраву себе во вред (отказ от грязного приказа, милостыня, пощада, поединок
+     один на один, отказ от награды) — один раз выручит в проверке: провал перебрасывается («вдохновение выручает»).
+     Не копится: одно на героя. Числа — C.GML (тайна мастера). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !C.CAMPS) return;
+C.GML = Object.assign({CUT_GAP: [5, 9], DREAM_P: 0.09, MEM_KEEP: 720}, C.GML || {});
+const K = () => C.GML;
+const hsh = s => { let h = 2166136261 >>> 0; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
+const day = g => (g && g.day) || 1;
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const nm = (g, at) => (nodes(g)[at] || {}).name || '';
+const inPl = (g, at) => { const n = nm(g, at); if (!n) return ''; if (/\s/.test(n)) return `у места «${n}»`; const d = C.placeDecl ? C.placeDecl(n) : null; return 'в ' + ((d && d.p) || n); };
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const first = n => String(n || '').split(' ')[0];
+const decl = (n, sex) => (Q && Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const heroes = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
+const pickH = (L, salt) => (L.length ? L[hsh(salt) % L.length] : null);
+const st = g => (g.gml = g.gml || {cut: 0, last: {}, mem: {}});
+
+/* ---------- «А тем временем…» ---------- */
+const CUTS = [
+  g => { const F = (C.foesOf ? C.foesOf(g) : []).filter(f => (f.anger || 0) >= 50); const f = pickH(F, 'cf' + day(g)); if (!f) return null;
+    return f.hire ? `${f.n} отсчитывает серебро чужим людям и называет им ваши приметы.` : `${f.n} ${f.sex === 'f' ? 'не спит ночами' : 'точит нож у порога'}${f.at ? ' ' + inPl(g, f.at) : ''} — и поминает вас недобрым словом.`; },
+  g => { const W = g.ws; if (!W || !W.liege) return null; const lw = C.lordW ? C.lordW(g, 'n') : 'князь';
+    return (W.miss || 0) > 0 ? `${lw[0].toUpperCase() + lw.slice(1)} перечитывает донесение о вашей службе и хмурится. Писарь ждёт, что скажут дальше.` : `${lw[0].toUpperCase() + lw.slice(1)} поминает вас за столом: «На этого можно положиться». Ближние запоминают.`; },
+  g => { const s = Object.values(g.homeSp || {}).find(x => x && x.abandoned && !x.gone); if (!s) return null; return `${first(s.n)} сидит у окна ${inPl(g, s.at)} и смотрит на дорогу. Соседки уже не спрашивают, кого она ждёт.`; },
+  g => { const FF = (C.kidsFams ? C.kidsFams(g) : []).filter(F => F && (F.kids || []).some(k => !k.dead && !k.went) && heroes(g).some(h => h.id === F.hero) && g.loc !== F.at); const F = pickH(FF, 'ck' + day(g)); if (!F) return null;
+    const h = heroes(g).find(x => x.id === F.hero), k = (F.kids || []).find(x => !x.dead && !x.went); return `${inPl(g, F.at).replace(/^./, c => c.toUpperCase())} ${k && k.n ? k.n : 'дитя'} спрашивает у матери, скоро ли ${fx(h, 'отец', 'мать')} вернётся. Ответа нет.`.replace('у матери', F.sp && F.sp.sex === 'm' ? 'у отца' : 'у матери'); },
+  g => { const E = ((g.pb || {}).road || []).find(x => x.st === 'bandit' && x.camp === g.camp); if (!E) return null; return `У лесного костра ${E.p.n} слушает, как старшой хвалится добычей, и молчит. Дома ${E.p.sex === 'f' ? 'её' : 'его'} всё ещё ждут.`; },
+  g => { const B = C.blightsLive ? C.blightsLive(g).filter(b => b.loc !== g.loc) : []; const b = pickH(B, 'cb' + day(g)); if (!b) return null; return `${inPl(g, b.loc).replace(/^./, c => c.toUpperCase())} заколачивают ещё одну избу. Беда не уходит сама.`; },
+  g => { const W = g.ws; if (!W || !W.n || W.liege) return null; return 'Дружинники у костра считают, сколько им должны, — вполголоса, чтобы не услышали.'; }];
+C.gmCut = function (g) { const S = st(g), out = []; CUTS.forEach((f, i) => { try { const t = f(g); if (t && S.last[i] !== t) out.push([i, t]); } catch (e) {} });
+  if (!out.length) return null; const [i, t] = out[hsh('cut' + day(g)) % out.length]; S.last[i] = t; return t; };
+
+/* ---------- место помнит ---------- */
+C.placeMem = function (g, at, k, o) { if (!g || !at) return; const S = st(g); const L = S.mem[at] = (S.mem[at] || []).filter(x => x.k !== k); L.push(Object.assign({k, d: day(g)}, o || {})); };
+const MEM = {
+  burn: (g, x, a) => a < 90 ? 'За околицей чернеет пепелище хутора. Его сожгли по приказу — и тут знают, чей отряд жёг. На вас смотрят исподлобья, детей уводят в избы.'
+    : a < 360 ? 'На старом пепелище ставят новые срубы. Работники замолкают, когда вы проходите мимо.' : 'Хутор отстроили заново. Старики ещё помнят, кто его жёг, — но молодые уже не знают ваших лиц.',
+  trick: (g, x, a) => a < 360 ? 'Люди с хутора, который вы «сожгли пустым», живут теперь здесь. Завидев вас, кланяются в пояс и молчат: тайна общая.' : null,
+  rubezh: (g, x, a) => a < 180 ? 'У околицы свежие могилы лихих людей. Мальчишки играют «в ваш отряд» — кто-то всегда хочет быть вами.' : a < 540 ? 'Здесь помнят, как вы держали рубеж: в корчме за ваш стол не берут денег за первую кружку.' : null,
+  blight: (g, x, a) => a < 360 ? (x.what === 'мор' ? 'У колодца на берёзе повязаны ленты — в память о том, как вы отвели мор. Женщины, завидев вас, творят знак Ока.' : 'Здесь помнят, как вы отвели беду: хлеба у вас просят меньше, а дают — больше.') : null,
+  wed: (g, x, a) => a < 720 ? `Здесь гуляли свадьбу ${x.who || 'вашего отряда'} — и до сих пор вспоминают, как плясали до утра.` : null};
+C.placeMemLines = function (g, at) { const S = st(g); return (S.mem[at] || []).map(x => { const a = day(g) - x.d; try { return MEM[x.k] ? MEM[x.k](g, x, a) : null; } catch (e) { return null; } }).filter(Boolean); };
+/* что запоминается: грязный приказ, рубеж, отведённая беда, свадьба */
+{ const ch0 = C.choose; C.choose = function (g, sceneId, idx) { let lab = ''; let O = null; try { const sc = C.sceneOf(g, sceneId), ch = sc && (sc.choices.find(c => c.i === idx) || sc.choices[idx]); lab = ch && !ch.dis ? String(ch.label || ch.t || '') : ''; O = g.ws && g.ws.order ? Object.assign({}, g.ws.order) : null; } catch (e) {}
+  const res = ch0.apply(this, arguments);
+  try { if (lab) {
+    if (O && O.dirty && /^Приказ: сжечь хутор/.test(lab)) C.placeMem(g, O.at, 'burn');
+    if (O && O.dirty && /^Схитрить: вывести людей/.test(lab)) C.placeMem(g, O.at, 'trick');
+    inspireBy(g, lab); } } catch (e) {}
+  return res; }; }
+if (C.blightLift) { const bl0 = C.blightLift; C.blightLift = function (g, loc, why) { const b = g && g.w2bl && g.w2bl.at[loc]; const ok = bl0.apply(this, arguments);
+  try { if (ok && (why || 'job') === 'job') C.placeMem(g, loc, 'blight', {what: b && C.BLIGHT && C.BLIGHT[b.k] ? C.BLIGHT[b.k].n : ''}); } catch (e) {} return ok; }; }
+{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && g && g.loc && id === (nodes(g)[g.loc] || {}).scene && !g.folkAt) { const L = C.placeMemLines(g, g.loc); if (L.length) sc.lines = sc.lines.concat(L.map(t => ['n', t])); }
+    if (sc && id === 'ws_won' && g.ws && g.ws.order && g.ws.order.at && !(st(g).mem[g.ws.order.at] || []).some(x => x.k === 'rubezh' && day(g) - x.d < 5)) C.placeMem(g, g.ws.order.at, 'rubezh'); } catch (e) {}
+  return sc; }; }
+/* свадьба героя — память места */
+['kvLocalWed'].forEach(fn => { if (!C[fn]) return; const f0 = C[fn]; C[fn] = function (g, r) { const res = f0.apply(this, arguments); try { if (res && r && r.at) { const h = heroes(g).find(x => x.id === r.hid); C.placeMem(g, r.at, 'wed', {who: h ? decl(h.name, h.sex).g : ''}); } } catch (e) {} return res; }; });
+
+/* ---------- сны ---------- */
+const DREAMS = [
+  (g, h) => { const f = (C.foesOf ? C.foesOf(g, h) : [])[0]; if (!f) return null; return `${h.name} видит во сне чужую тень у своего порога. Лица не разглядеть, но голос — знакомый: ${f.sex === 'f' ? 'женский' : 'мужской'}, злой. Проснул${fx(h, 'ся', 'ась')} с тяжёлой головой.`; },
+  (g, h) => { const T = Object.values(g.threads || {}).filter(t => t && t.status === 'on' && t.camp === g.camp && t.at && t.at !== g.loc); const t = pickH(T, 'dt' + day(g)); if (!t) return null;
+    return `${decl(h.name, h.sex).d} снится ${nm(g, t.at) ? 'место «' + nm(g, t.at) + '»' : 'дорога'}: ночь, огонёк в окне и кто-то зовёт по имени. Недоделанное не отпускает.`; },
+  (g, h) => { const f = pickH((g.fallen || []).filter(x => x && x.name), 'df' + day(g)); if (!f) return null; return `${decl(h.name, h.sex).d} снится ${f.name}: сидит у костра, как прежде, и молча кивает. Утром на душе и горько, и светло.`; },
+  (g, h) => { const fp = h.fp && h.fp.f; if (!fp) return null; const W = {oko: 'Во сне над головой горит восьмиконечная звезда — ближе, чем бывает наяву. Око видит.', perun: 'Во сне гремит гром, и сквозь него — голос: «Не опускай руки».', veles: 'Во сне медведь выходит из чащи, смотрит и уходит. Велес помнит своих.', mokosh: 'Во сне прялка крутится сама, и нить тянется далеко-далеко. Мокошь прядёт и вашу.'}[fp];
+    return W ? `${h.name}: ${W}` : null; },
+  (g, h) => { const E = ((g.pb || {}).road || []).find(x => x.camp === g.camp && x.st !== 'away'); if (!E) return null; return `${decl(h.name, h.sex).d} снится незнакомое лицо — молодое, усталое. «Я из ${nm(g, E.home) || 'дальнего села'}», — говорит оно и уходит в туман.`; }];
+C.gmDream = function (g) { const H = heroes(g); if (!H.length) return null; const h = H[hsh('dh' + day(g)) % H.length]; const L = DREAMS.map(f => { try { return f(g, h); } catch (e) { return null; } }).filter(Boolean);
+  return L.length ? L[hsh('dd' + day(g)) % L.length] : null; };
+
+/* ---------- вдохновение ---------- */
+const isOko = h => !!(h && ((h.fp && h.fp.f === 'oko') || ['obetnik', 'chernets'].includes(h.cls)));
+const INSP = [
+  [/на мирных руку не подниму/i, h => isOko(h) || ['druzhinnik', 'obetnik'].includes(h.cls), 'не поднял руки на мирных', 'не подняла руки на мирных'],
+  [/^Подать на бедных/i, isOko, 'подал на бедных', 'подала на бедных'],
+  [/пощадить|отпустить (его|её|их|пленн)/i, h => isOko(h) || h.cls === 'obetnik', 'пощадил', 'пощадила'],
+  [/даром|без платы|не надо денег|отказаться от награды/i, h => ['obetnik', 'chernets', 'vedmak'].includes(h.cls) || isOko(h), 'не взял платы', 'не взяла платы'],
+  [/один на один|сразиться одн|поединок/i, h => ['yaryi', 'druzhinnik'].includes(h.cls), 'вышел один на один', 'вышла одна на одну']];
+C.inspire = function (g, h, why) { if (!h || h.insp) return false; h.insp = {d: day(g), why}; if (C.note) C.note(g, `${h.name} ${why} — и на душе светло. Это ещё выручит.`); return true; };
+const inspireBy = (g, lab) => { INSP.forEach(([rx, who, m, f]) => { if (rx.test(lab)) heroes(g).filter(who).forEach(h => C.inspire(g, h, fx(h, m, f))); }); };
+if (G.B && G.B.duelStart) { const ds0 = G.B.duelStart; G.B.duelStart = function (S, a) { const r = ds0.apply(this, arguments); try { const h = a && a.ref; if (h && !h.insp && h.kind !== 'merc') h.insp = {d: 0, why: 'поединок'}; } catch (e) {} return r; }; }
+{ const ck0 = R.check; R.check = function (h) { const r = ck0.apply(this, arguments);
+  try { if (r && !r.ok && h && h.insp && r.roll !== 20) { const why = h.insp.why; delete h.insp; const r2 = ck0.apply(this, arguments); if (r2) { r2.insp = 1; r2.inspWhy = why; if ((C._g || C._lastG) && C.note) C.note(C._g || C._lastG, `${h.name}: вдохновение выручает — вторая попытка.`); return r2; } } } catch (e) {}
+  return r; }; }
+/* ---------- смена дня: врезки и сны ---------- */
+{ const pass0 = C.pass; if (pass0) C.pass = function (g) { const d0 = g && g.day; C._lastG = g; const r = pass0.apply(this, arguments);
+  try { if (g && g.day !== d0 && g.heroes && C.alive(g).length) { const S = st(g);
+    if (!S.cut) S.cut = day(g) + K().CUT_GAP[0] + hsh('cg' + day(g)) % (K().CUT_GAP[1] - K().CUT_GAP[0] + 1);
+    else if (day(g) >= S.cut) { const t = C.gmCut(g); if (t && C.note) C.note(g, `А тем временем… ${t}`); S.cut = day(g) + K().CUT_GAP[0] + hsh('cg' + day(g)) % (K().CUT_GAP[1] - K().CUT_GAP[0] + 1); }
+    if ((hsh('dr' + day(g) + g.camp) % 1000) / 1000 < K().DREAM_P) { const t = C.gmDream(g); if (t && t !== S.dream && C.note) { S.dream = t; C.note(g, `Сон. ${t}`); } }
+    Object.keys(S.mem).forEach(at => { S.mem[at] = S.mem[at].filter(x => day(g) - x.d < K().MEM_KEEP); if (!S.mem[at].length) delete S.mem[at]; }); } } catch (e) {}
+  return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под
