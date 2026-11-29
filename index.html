@@ -624,6 +624,67 @@ body.notop #app{grid-template-rows:minmax(0,1fr)}
 .mfoot{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:16px -26px -22px;padding:12px 26px;background:url(img/parchment.webp) center/256px;border-top:1px solid rgba(107,85,55,.4);box-shadow:0 -8px 16px rgba(60,40,20,.12)}
 .mfoot .mwhy{flex:1 1 260px;margin:0;color:var(--blood)}
 .mfoot #c-go{padding:11px 24px;font-size:16px}
+#modal .paper.crx .mfoot{bottom:-22px} /* липкий низ окна: до самого края, без просвета снизу (Chrome отступает на padding прокрутки) */
+/* создание героя в духе NWN2 (Ник 29.11): слева облик, справа шаги, выбор и описание; на телефоне — шаги лентой сверху */
+#modal .paper.crx{--mw:1180px}
+@media (min-width:701px){#modal .paper.crx{min-height:min(860px,calc(100vh - 32px));display:flex;flex-direction:column}#modal .paper.crx>.mbody{flex:1 0 auto;display:flex;flex-direction:column}#modal .paper.crx .mfoot{margin-top:auto}#modal .paper.crx .crw{margin-bottom:16px}}
+.cr.crw{display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr);grid-template-areas:"look steps" "look main";grid-template-rows:auto 1fr;gap:10px 22px;align-items:start}
+.crsteps{grid-area:steps;display:flex;flex-wrap:wrap;gap:5px;counter-reset:crs}
+.crsteps button{counter-increment:crs;font:600 13px/1.1 var(--t-label);letter-spacing:.03em;background:#f3e7cb;border:1px solid #b9a27a;border-radius:16px;padding:4px 11px 4px 5px;color:var(--ink);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.crsteps button::before{content:counter(crs);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#d9c49a;color:#3a2410;font:700 12px var(--t-label)}
+.crsteps button.done::before{background:var(--moss);color:#f3e7cb}
+.crsteps button.bad::before{background:var(--blood);color:#f3e7cb}
+.crsteps button.on{border-color:#6b3b12;background:#e8d29e;box-shadow:inset 0 0 0 1px #6b3b12}
+.crsteps button.new{opacity:.72;background:#efe2c2}.crsteps button.new.bad{opacity:1}
+.crsteps button.sheet{margin-left:auto;padding-left:11px;background:#e9dcbc}.crsteps button.sheet::before{display:none}
+.crsteps button.sheet.on{background:#e8d29e}
+.crlook{grid-area:look;position:sticky;top:0;display:grid;gap:8px;align-content:start;min-width:0}
+.crfig{position:relative;border-radius:8px;background:linear-gradient(rgba(20,14,9,.55),rgba(20,14,9,.75)),url(img/leather.webp) center/256px;border:1px solid var(--rim);box-shadow:inset 0 0 30px rgba(0,0,0,.6);display:grid;place-items:center;padding:6px;min-height:80px}
+.crfig .dfig{width:auto;max-width:100%;height:min(34vh,320px)}
+.crfig .crface{position:absolute;left:8px;bottom:8px;width:64px;height:64px;border-radius:6px;border:2px solid #8a6d44;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.crid{display:grid;gap:6px;min-width:0}
+#modal .crid label{margin:0}
+.crrow{display:flex;gap:6px;align-items:center;min-width:0}
+.crrow input{flex:1;min-width:0}
+.crsex .btn{flex:1;text-align:center}
+.crwho{margin:2px 0 0;display:grid;gap:1px}.crwho b{font:400 21px var(--t-display);color:#3a2410;overflow-wrap:anywhere}.crwho span{font-size:14px;color:var(--ink-2)}
+.crlook .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+.crlt{display:none}
+.crmain{grid-area:main;min-width:0}
+#modal .crhead{margin:2px 0 2px}.crhint{margin:0 0 10px}
+.crpane{display:none}.crpane.on{display:block}
+.crsplit{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:16px;align-items:start}
+.crlist.cls{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}.crlist.cls.one{grid-template-columns:1fr;max-height:min(56vh,520px);overflow:auto;padding-right:2px}.crlist.one button b{font:600 15px/1.25 var(--t-text)}
+.crdesc{position:sticky;top:0;background:rgba(255,248,230,.5);border:1px solid #c9b48b;border-radius:8px;padding:12px 16px 14px;box-shadow:inset 0 0 18px rgba(120,90,50,.12);min-width:0}
+.crct{margin:0;font:400 24px var(--t-display);color:#3a2410}
+.crsub{margin:2px 0 8px;font-style:italic;color:var(--ink-2)}
+.crways{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.crways span{font:600 12px var(--t-label);background:#e8d9b5;border:1px solid #c9b48b;border-radius:10px;padding:2px 8px;color:#5b3c1c}
+.crpart{margin:9px 0 0}.crpart b{display:block;font:700 12px var(--t-label);letter-spacing:.08em;text-transform:uppercase;color:#6b4a26}.crpart p{margin:2px 0 0;line-height:1.45}
+.crpart.sm p{font-size:13px;color:var(--ink-2)}.crpart.key b{color:#8a3f12}
+.stats div.crkey{border-color:#6b3b12;background:#e8d29e}
+.crdnd{margin-top:6px}
+.crspells .it{align-items:flex-start;cursor:pointer}.crspells .it.on{background:rgba(232,210,158,.55)}.crspells .it input{margin-top:3px;flex:none}
+.crfaces{max-height:none;grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
+.crsheet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px}
+.crtab{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.crtab th,.crtab td{border-bottom:1px solid #c9b48b;padding:4px 6px;text-align:left;font-weight:400;color:var(--ink);background:none;font-family:var(--t-text);text-transform:none;letter-spacing:0}.crtab td.n{font:700 18px var(--t-label);text-align:right;font-variant-numeric:tabular-nums;width:3em}.crtab td.m{color:var(--ink-2);text-align:right;width:3em;font-variant-numeric:tabular-nums}.crtab tr.key th{font-weight:700;color:#8a3f12}
+@media (max-width:960px){.crsplit{grid-template-columns:1fr}.crdesc{position:static}}
+@media (max-width:700px){
+ .cr.crw{grid-template-columns:minmax(0,1fr);grid-template-areas:"steps" "look" "main";gap:10px}
+ .crsteps{gap:4px}.crsteps button{padding:3px 8px 3px 4px;font-size:12px}.crsteps button::before{width:18px;height:18px;font-size:11px}.crsteps button.sheet{margin-left:0}
+ .crlook{position:static;grid-template-columns:76px minmax(0,1fr);gap:6px 10px;align-items:start}
+ .crfig{padding:4px;min-height:0;background:none;border:0;box-shadow:none}.crfig .dfig{display:none}.crfig .crface{position:static;width:72px;height:72px}
+ .crlook.open .crfig{grid-column:1/-1;background:linear-gradient(rgba(20,14,9,.55),rgba(20,14,9,.75)),url(img/leather.webp) center/256px;border:1px solid var(--rim);padding:6px}
+ .crlook.open .crfig .dfig{display:block;height:min(34vh,260px)}.crlook.open .crfig .crface{position:absolute;width:56px;height:56px}
+ .crlook.open .crid{grid-column:1/-1}
+ .crlook .kv{grid-template-columns:repeat(4,minmax(0,1fr))}.crlook .kv b{font-size:16px}
+ .crlt{display:inline-block;justify-self:start}
+ .crlist.cls{grid-template-columns:repeat(2,minmax(0,1fr))}.crlist.cls.one{max-height:none}
+ .crsheet{grid-template-columns:1fr}
+ .crdesc{padding:10px 12px}
+ .crwho b,.crnx{display:none}
+ .crx .mfoot{gap:6px;padding:8px 16px}.crx .mfoot .btn{flex:1 1 0;padding:8px 6px;font-size:13px;text-align:center}.crx .mfoot #c-go{flex:1 1 100%;padding:10px}.crx .mfoot .mwhy{flex:1 1 100%;font-size:12.5px}
+}
+
 /* окно героя */
 .htabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 56px 4px 0}
 .hhead{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;margin:16px 52px 0 0}
@@ -50394,7 +50455,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611290956"></script><script>
+</script><script src="world.js?v=202611291035"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -52163,71 +52224,157 @@ function showChron(ch) {
    ${ch.fallen.length ? `<h4 class="jh">Павшие саги</h4><div class="fallen">${ch.fallen.map(f => `<div class="f">${faceHTML(f.portrait, '')}<div><b>${esc(f.name)}</b><div class="note">${esc(f.clsName)}, ${f.level}-й ур. — «${esc(f.camp || '')}».</div><div class="note">${esc(f.place)} — ${esc(f.cause)}.</div></div></div>`).join('')}</div>` : ''}`);
 }
 
-/* ---------- создание героя ---------- */
+/* ---------- создание героя ----------
+   Окно в духе NWN2 (Ник 29.11): слева облик — кукла в снаряжении ремесла, лицо, имя, пол и главные цифры листа; справа шаги
+   по порядку (ремесло → народ → вера → характеристики → корни и нрав → чары → облик → лист) с отметкой пройденных, выбор шага
+   и большое описание выбранного (тексты — create_lore.js). Все шаги лежат в окне сразу, лишние скрыты: проверки, превью и
+   кнопка «Вступить в отряд» работают с любого шага, как раньше. Имя и пол — всегда под рукой в облике. */
 function showCreate(first, opts) {
   renderTop();
   const NO = opts || null, LV = NO ? NO.level : !NET() && trialLevel() ? trialLevel() : (g && C.newHeroLevel ? C.newHeroLevel(g) : g.startLevel), G0 = g || {fallen: [], heroes: [], flags: {}};
-  const st = {cls: 'druzhinnik', sex: 'm', people: 'nolgrim', name: '', rolls: null, assign: null, portrait: null, school: 'white', picks: []};
+  const st = {cls: 'druzhinnik', sex: 'm', people: 'nolgrim', name: '', rolls: null, assign: null, portrait: null, school: 'white', picks: [], step: 'cls', seen: {cls: 1}, faith: '', lookOpen: false};
   const NAMES_M = ['Ратибор', 'Всеслав', 'Милонег', 'Добрян', 'Гостомысл', 'Будимир', 'Ждан', 'Твердислав', 'Остромир', 'Вышеслав', 'Радим', 'Борислав'];
   const NAMES_F = ['Милава', 'Забава', 'Любава', 'Веселина', 'Ярослава', 'Злата', 'Велимира', 'Негода', 'Голуба', 'Росава'];
   const reroll = () => { st.rolls = Array.from({length: 6}, () => R.roll4d6()).sort((a, b) => b - a); autoAssign(); };
   const autoAssign = () => {
-    const c = R.CLASSES[st.cls]; const order = (c.order || [c.key, 'con', 'dex', 'str', 'wis', 'int', 'cha']).filter((v, i, a) => a.indexOf(v) === i);
+    // под класс: главная характеристика, затем те, что ремесло требует (большие требования — раньше), затем прочие
+    const c = R.CLASSES[st.cls], rq = Object.entries(c.req || {}).sort((x, y) => y[1] - x[1]).map(x => x[0]);
+    const order = (c.order || [c.key].concat(rq, ['con', 'dex', 'str', 'wis', 'int', 'cha'])).filter((v, i, a) => a.indexOf(v) === i);
     st.assign = {}; order.forEach((k, i) => st.assign[k] = st.rolls[i]);
   };
   reroll();
   st.name = R.pick(NAMES_M); st.portrait = R.pick(C.PORTRAITS_M);
   const stats = () => Object.assign({}, st.assign);
-  const reqOk = () => Object.entries(R.CLASSES[st.cls].req || {}).every(([k, v]) => (st.assign[k] + ((R.PEOPLES[st.people] || {}).stat === k ? 1 : 0)) >= v);
+  const pBon = k => ((R.PEOPLES[st.people] || {}).stat === k ? 1 : 0);
+  const reqOk = () => Object.entries(R.CLASSES[st.cls].req || {}).every(([k, v]) => (st.assign[k] + pBon(k)) >= v);
   const preview = () => { try { return R.newHero({name: st.name || 'Безымянный', cls: st.cls, sex: st.sex, people: st.people, stats: stats(), level: LV, school: st.school, portrait: st.portrait, spellPicks: st.picks}); } catch (e) { return null; } };
   // корни героя (Вечный мир): выбор при создании; иначе — в дороге
   const ORIG = () => { try { return G0 && C.CAMPS[G0.camp] && C.CAMPS[G0.camp].free && C.originsFor ? C.originsFor({id: 'new', people: st.people, cls: st.cls, sex: st.sex}) : []; } catch (e) { return []; } };
+  const sxT = s => String(s == null ? '' : s).replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (x, a, b) => st.sex === 'f' ? b : a);
+  const hlOf = () => ({id: 'new', people: st.people, cls: st.cls, sex: st.sex, school: st.school, origin: st.origin || null});
+  // вера: служителям дана ремеслом (жрецу — его бог), остальным — по желанию, как у святыни
+  const fixedFaith = () => C.crFaithFixed ? C.crFaithFixed(hlOf()) : null;
+  const canFaith = () => !!(C.FAITH && C.crFaithFree && C.crFaithFree(hlOf()));
+  const card = cd => cd ? `<div class="crcard"><h4 class="crct">${esc(cd.title)}</h4>${cd.sub ? `<p class="crsub">${esc(cd.sub)}</p>` : ''}${cd.ways && cd.ways.length ? `<div class="crways">${cd.ways.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}${cd.parts.map(p => `<div class="crpart${p.small ? ' sm' : ''}"><b>${esc(p.h)}</b><p>${esc(p.t)}</p></div>`).join('')}</div>` : '';
+  const WANT_W = ['', 'одно', 'два', 'три'];
   const draw = () => {
     if (st.origin && !ORIG().some(o => o.id === st.origin)) st.origin = '';
-    const c = R.CLASSES[st.cls], h = preview(), D = h ? R.derive(h) : null;
+    if (!canFaith()) st.faith = '';
+    const c = R.CLASSES[st.cls], h = preview(), D = h ? R.derive(h) : null, hl = hlOf(), ppl = R.PEOPLES[st.people] || {};
     /* лица по возрасту (faces_years.js): сколько герою лет — такие лица и даём; в первой саге герой юн */
     const AG = (() => { try { if (!h) return 25; if (G0 && C.SAGA && C.SAGA.includes(G0.camp) && C.ageSagaStart) h.age = C.ageSagaStart(h); return C.ageOf ? C.ageOf(h) : 25; } catch (e) { return 25; } })();
     const FACES = C.facesFor ? C.facesFor(st.sex, AG) : (st.sex === 'f' ? C.PORTRAITS_F : C.PORTRAITS_M);
     if (!FACES.includes(st.portrait)) { st.portrait = FACES[0]; if (h) h.portrait = st.portrait; }
     const pool = (c.power && c.power.from <= LV && st.cls !== 'vedmak') ? DATA.spells.filter(s => !s.retired && (c.pickSchool ? [st.school] : c.schools).includes(s.school) && s.circle === 1 && R.Spells.battleUsable(s)) : [];
-    const want = c.power && c.power.per >= 2 ? 2 : 1;
+    const want = c.power && c.power.per >= 2 ? 2 : 1, need = Math.min(want, pool.length);
+    const ORl = ORIG(), dndOn = !!C.dndbCreateHTML, magicOn = pool.length > 0 || !!(c.pickSchool && !c.pickGod);
+    const spellsOk = !pool.length || st.picks.length === need;
+    const why = !reqOk() ? 'не хватает характеристик для ремесла — «Расставить под класс» или «Бросить заново» на шаге «Характеристики»' : !st.name.trim() ? 'нужно имя' : !spellsOk ? `выбери заклинания 1-го круга: ${need} (шаг «Чары»)` : '';
+    const STEPS = [
+      {id: 'cls', n: 'Ремесло', hint: 'Ремесло решает, как герой бьётся и чем живёт вне боя. Фигура слева сразу берёт снаряжение ремесла.'},
+      {id: 'ppl', n: 'Народ', hint: 'Откуда герой родом: народ даёт прибавку к одной характеристике и навык с рождения, а воинам — свою лестницу званий.'},
+      {id: 'faith', n: 'Вера', on: !!C.FAITH || !!c.pickGod, hint: c.pickGod ? 'Жрец служит одному богу — от него и молитвы. Выбор делается раз и навсегда.' : fixedFaith() ? 'Вера дана ремеслом.' : 'Веру можно принять сейчас или позже, у святыни, — или прожить без неё.'},
+      {id: 'stats', n: 'Характеристики', bad: !reqOk(), hint: 'Шесть бросков: из четырёх костей берутся три лучшие. Значения можно менять местами в списке под каждой характеристикой.'},
+      {id: 'roots', n: ORl.length ? 'Корни' : 'Нрав', on: ORl.length > 0 || dndOn, hint: ORl.length ? 'Корни — связь с миром: свой человек, долг или враг и личные сказания. Ниже — правда, привязанность и слабость: поступки по ним дают удаль.' : 'Правда, привязанность и слабость: поступки по ним дают удаль.'},
+      {id: 'magic', n: 'Чары', on: magicOn, bad: !spellsOk, hint: c.pickSchool && !c.pickGod ? 'Школа — на всю жизнь; первые заклинания — из неё.' : 'Первые заклинания героя.'},
+      {id: 'face', n: 'Облик', hint: 'Лица подобраны по годам героя.'},
+      {id: 'sheet', n: 'Лист', sheet: 1, hint: 'Всё, что получилось, — одним листом.'}].filter(s => s.on !== false);
+    if (!STEPS.some(s => s.id === st.step)) st.step = 'cls';
+    const SI = STEPS.findIndex(s => s.id === st.step), CUR = STEPS[SI], NEXT = STEPS[SI + 1] && !STEPS[SI + 1].sheet ? STEPS[SI + 1] : null;
+    st.seen[st.step] = 1;
+    // любой шаг открыт: пройденные отмечены, непройденные бледнее; где не хватает — красная метка
+    const stepBtn = s => `<button type="button" data-step="${s.id}" class="${[s.id === st.step ? 'on' : '', s.sheet ? 'sheet' : st.seen[s.id] ? (s.bad ? 'bad' : 'done') : s.bad ? 'bad new' : 'new'].filter(Boolean).join(' ')}">${esc(s.n)}</button>`;
+    const clsLabel = (st.sex === 'f' && C.CR_F_NAME && C.CR_F_NAME[st.cls]) || (C.clsName ? C.clsName({cls: st.cls, school: st.school, sex: st.sex}) : c.name);
+    const fixF = fixedFaith(), faithNow = fixF || st.faith, FA = C.FAITH || {};
+    const invText = h ? (() => { const n = {}; h.inv.forEach(id => { const nm = (R.item(id) || {name: id}).name.replace(/\s*\(.*\)/, ''); n[nm] = (n[nm] || 0) + 1; }); return Object.entries(n).map(([k, v]) => v > 1 ? `${k} ×${v}` : k).join(', '); })() : '';
+    /* ---- панели шагов ---- */
+    const P = {};
+    P.cls = `<div class="crsplit"><div class="cls crlist">${Object.entries(R.CLASSES).map(([k, x]) => `<button type="button" data-cls="${k}" class="${st.cls === k ? 'on' : ''}"><b>${esc(st.sex === 'f' && C.CR_F_NAME && C.CR_F_NAME[k] ? C.CR_F_NAME[k] : x.name)}</b>${esc(x.was)}${x.power ? ' · <i class="clsp">чары</i>' : ''}</button>`).join('')}</div>
+      <div class="crdesc">${card(C.crClassCard ? C.crClassCard(st.cls, hl) : {title: c.name, sub: c.was, parts: [{h: 'Из правил', t: c.note}]})}</div></div>`;
+    P.ppl = `<div class="crsplit"><div class="cls crlist">${Object.entries(R.PEOPLES).map(([k, p]) => `<button type="button" data-ppl="${k}" class="${st.people === k ? 'on' : ''}"><b>${esc(st.sex === 'f' ? p.f : p.name)}</b>${esc(R.STAT_NAME[p.stat])}, ${esc(p.skill)}</button>`).join('')}</div>
+      <div class="crdesc">${card(C.crPeopleCard ? C.crPeopleCard(st.people, st.sex) : {title: ppl.name, parts: [{h: 'Даёт', t: `+1 ${R.STAT_NAME[ppl.stat]}, ${ppl.skill}`}]})}</div></div>`;
+    if (c.pickGod) P.faith = `<div class="crsplit"><div class="cls crlist">${c.schools.map(s => `<button type="button" data-school="${s}" class="${st.school === s ? 'on' : ''}"><b>${esc(C.GOD_NAME ? C.GOD_NAME[s] : R.SCHOOL[s])}</b>${esc(FA[s] ? 'знак — ' + FA[s].sign : R.SCHOOL[s] || '')}</button>`).join('')}</div>
+      <div class="crdesc">${card(C.crFaithCard && C.crFaithCard(st.school, hl)) || `<p>${esc(C.GOD_NOTE ? C.GOD_NOTE[st.school] : '')}</p>`}</div></div>`;
+    else if (fixF) P.faith = `<div class="crsplit"><div class="cls crlist"><button type="button" class="on" data-faith="${fixF}"><b>${esc((FA[fixF] || {}).n || fixF)}</b>дана ремеслом</button></div>
+      <div class="crdesc">${card(C.crFaithCard && C.crFaithCard(fixF, hl))}</div></div>`;
+    else if (C.FAITH) P.faith = `<div class="crsplit"><div class="cls crlist"><button type="button" data-faith="" class="${!st.faith ? 'on' : ''}"><b>Без веры</b>решу в дороге</button>${(C.FAITH_LIST || Object.keys(FA)).map(f => `<button type="button" data-faith="${f}" class="${st.faith === f ? 'on' : ''}"><b>${esc(FA[f].n)}</b>знак — ${esc(FA[f].sign)}</button>`).join('')}</div>
+      <div class="crdesc">${st.faith ? card(C.crFaithCard && C.crFaithCard(st.faith, hl)) : card({title: 'Без веры', sub: 'Не каждый, кто берёт меч, молится.', parts: [{h: 'Как принять веру потом', t: 'У святыни своей веры: храм Ока в городе, капище бога, Каменная баба в степи, Круг Созвездий в Пар-Нассе. Там же веру можно и сменить.'}, {h: 'Сейчас', t: 'Принятая сейчас вера — как принятая у святыни: герой начинает несведущим и растёт молитвой, книгами и делами.' + (['lovchiy', 'yaryi'].includes(st.cls) ? ' Вера у этого ремесла свободная: её никто не осудит.' : '')}]})}</div></div>`;
+    P.stats = `<div class="crsplit"><div>
+        <div class="stats">${R.STATS.map(([k, n]) => `<div class="${c.key === k ? 'crkey' : ''}">${esc(n)}<b>${st.assign[k] + pBon(k)}${pBon(k) ? '<small class="pbon">+1 народ</small>' : ''}</b><select data-st="${k}" style="font:13px var(--t-text);padding:2px">${st.rolls.map((v, i) => `<option value="${i}" ${st.assign[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
+        <div class="crrow" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="c-roll" type="button">Бросить заново</button><button class="btn small" id="c-auto" type="button">Расставить под класс</button></div>
+        ${reqOk() ? '' : `<p class="note" style="color:var(--blood)">Не хватает для ремесла: ${esc(Object.entries(c.req).map(([k, v]) => R.STAT_NAME[k] + ' ' + v).join(', '))}.</p>`}</div>
+      <div class="crdesc"><div class="crcard"><h4 class="crct">Что за что отвечает</h4><p class="crsub">${esc(clsLabel)}: главное — ${esc(R.STAT_NAME[c.key])}. ${esc((st.sex === 'f' ? ppl.f : ppl.name) || '')} — ${esc(R.STAT_NAME[ppl.stat] || '')} на единицу выше.</p>${R.STATS.map(([k, n]) => `<div class="crpart${c.key === k ? ' key' : ''}"><b>${esc(n)}</b><p>${esc(C.crStatNote ? C.crStatNote(k, st.cls).replace(/^[^:]*:\s*/, '') : '')}</p></div>`).join('')}</div></div></div>`;
+    P.roots = `${ORl.length ? `<div class="crsplit"><div class="cls crlist one"><button type="button" data-origin="" class="${!st.origin ? 'on' : ''}"><b>Решу в дороге</b>корни выберутся в первом месте</button>${ORl.map(o => `<button type="button" data-origin="${o.id}" class="${st.origin === o.id ? 'on' : ''}"><b>${esc(sxT(o.t))}</b></button>`).join('')}</div>
+      <div class="crdesc">${st.origin && C.crOriginCard ? card(C.crOriginCard(st.origin, st.sex)) : st.origin && C.ORIGINS[st.origin] ? `<p>${esc(sxT(C.ORIGINS[st.origin].d))}</p>` : card({title: 'Решу в дороге', sub: '', parts: [{h: 'Что будет', t: 'В первом же месте Вечного мира герой вспомнит, кто он родом: три подходящих корня на выбор или любой подходящий.'}]})}</div></div>` : ''}
+      ${dndOn ? `<div class="crdnd"><h4 class="jh">Правда, привязанность, слабость</h4>${(() => { st.dnd = C.dndbFix(hl, st.dnd); return C.dndbCreateHTML(hl, st.dnd); })()}</div>` : ''}`;
+    P.magic = `${c.pickSchool && !c.pickGod ? `<div class="crsplit"><div class="cls crlist">${c.schools.map(s => `<button type="button" data-school="${s}" class="${st.school === s ? 'on' : ''}"><b>${esc(R.SCHOOL[s])}</b></button>`).join('')}</div>
+      <div class="crdesc">${card(C.crSchoolCard && C.crSchoolCard(st.school)) || esc(R.SCHOOL[st.school])}</div></div>` : ''}
+      ${pool.length ? `<h4 class="jh">Заклинания 1-го круга — выбери ${esc(WANT_W[need] || need)}</h4><div class="list crspells">${pool.map(s => `<label class="it${st.picks.includes(s.id) ? ' on' : ''}" style="text-transform:none;letter-spacing:0;font:14px var(--t-text);color:var(--ink);margin:0"><input type="checkbox" data-pick="${s.id}" ${st.picks.includes(s.id) ? 'checked' : ''} style="width:auto"> <span><b>${esc(s.name)}</b> <span class="note">${esc(s.effect)}</span></span></label>`).join('')}</div>` : (c.power ? `<p class="note">Чары придут с годами: ${esc(c.note)}</p>` : '')}`;
+    P.face = `<div class="faces crfaces">${FACES.map(p => `<canvas data-face="${p}" data-pf="${p}" class="${st.portrait === p ? 'on' : ''}" width="64" height="64"></canvas>`).join('')}</div>${C.ageLine && h ? `<p class="note">${esc(C.ageLine(h))}</p>` : ''}`;
+    P.sheet = h && D ? (() => { const sv = D.saves || {}, sk = Object.entries(h.skills || {}), sp = (h.spells || []).map(id => DATA.spellById[id]).filter(Boolean);
+      const dn = (() => { try { if (!dndOn || !st.dnd) return []; const O = C.dndbOpts(hl), nm = {ideal: 'Правда', bond: 'Привязанность', flaw: 'Слабость'}; return ['ideal', 'bond', 'flaw'].map(k => { const o = (O[k] || []).find(x => x.id === st.dnd[k]); return o ? [nm[k], sxT(o.t)] : null; }).filter(Boolean); } catch (e) { return []; } })();
+      return `<div class="crsheet"><div>
+        <h4 class="crct">${esc(st.name || 'Безымянный')}</h4><p class="crsub">${esc(clsLabel)} (${esc(c.was)}), ${LV}-й уровень · ${esc((st.sex === 'f' ? ppl.f : ppl.name) || '')}</p>
+        <table class="crtab"><tbody>${R.STATS.map(([k, n]) => { const v = st.assign[k] + pBon(k), m = R.mod(v); return `<tr class="${c.key === k ? 'key' : ''}"><th>${esc(n)}</th><td class="n">${v}</td><td class="m">${m > 0 ? '+' + m : m}</td></tr>`; }).join('')}</tbody></table>
+        <div class="kv" style="margin-top:10px"><div><span>Хиты</span><b>${h.hpMax}</b></div><div><span>Атака</span><b>+${D.atk}</b></div><div><span>Защита</span><b>${D.def}</b></div><div><span>Шаги</span><b>${D.steps}</b></div>${h.power ? `<div><span>Сила чар</span><b>${h.power}</b></div>` : ''}</div>
+        <div class="crpart"><b>Спасброски</b></div><div class="kv">${['fort', 'refl', 'will'].map(k => `<div><span>${esc((R.SAVE_RU || {})[k] || k)}</span><b>${sv[k] >= 0 ? '+' : ''}${sv[k] || 0}</b></div>`).join('')}</div>
+      </div><div>
+        <div class="crpart"><b>Вера</b><p>${esc(faithNow && FA[faithNow] ? FA[faithNow].n + (fixF ? ' — дана ремеслом' : '') : c.pickGod && C.GOD_NAME ? C.GOD_NAME[st.school] : 'без веры, решу в дороге')}</p></div>
+        ${c.pickSchool && !c.pickGod ? `<div class="crpart"><b>Школа</b><p>${esc(R.SCHOOL[st.school])}</p></div>` : ''}
+        ${ORl.length ? `<div class="crpart"><b>Корни</b><p>${esc(st.origin && C.ORIGINS[st.origin] ? sxT(C.ORIGINS[st.origin].t) : 'решу в дороге')}</p></div>` : ''}
+        ${dn.length ? `<div class="crpart"><b>Нрав</b><p>${dn.map(([a, b]) => `${esc(a)}: «${esc(b)}»`).join('. ')}.</p></div>` : ''}
+        ${sk.length ? `<div class="crpart"><b>Навыки</b><p>${esc(sk.map(([k, v]) => `${k} (${v})`).join(', '))}</p></div>` : ''}
+        ${sp.length ? `<div class="crpart"><b>Чары</b><p>${esc(sp.map(s => s.name).join(', '))}</p></div>` : ''}
+        <div class="crpart"><b>Снаряжение</b><p>${esc(invText)}. В кошеле: ${esc(R.priceText(h.gold))}.</p></div>
+        ${C.ageLine ? `<div class="crpart"><b>Годы</b><p>${esc(C.ageLine(h).replace(/^Возраст:\s*/, ''))}</p></div>` : ''}
+      </div></div>`; })() : '<p class="note">Лист не собрался — проверь характеристики.</p>';
     const fallenNote = NO ? `<p class="note">Герой ${LV}-го уровня, со снаряжением по уровню и своим кошелём. Он останется в вашем списке героев и после этого стола.</p>` : G0.fallen.length ? `<p class="note">На смену павшему: ${esc(C.lastFallen(g).name)}. Новый герой входит в кампанию на её стартовом уровне — ${LV}-м, со снаряжением по уровню и небольшим запасом денег. Дело, вещи отряда и память павших остаются.</p>` : `<p class="note">«${esc(CAMP_OF().name)}» начинается с ${LV}-го уровня. У огня каждому — свой герой: спутников нанимают в корчмах за серебро, живых товарищей зовут к столу.</p>`;
-    openModal(`<h3>${first ? 'Новый герой' : 'Герой за стол'}</h3>${fallenNote}
-    <div class="cr"><div>
-      <label for="c-name">Имя</label><div style="display:flex;gap:6px"><input id="c-name" value="${esc(st.name)}" maxlength="24"><button class="btn small" id="c-rname">Другое</button></div>
-      <label>Пол</label><div style="display:flex;gap:6px"><button class="btn small ${st.sex === 'm' ? 'on' : ''}" data-sex="m">Мужчина</button><button class="btn small ${st.sex === 'f' ? 'on' : ''}" data-sex="f">Женщина</button></div>
-      <label for="c-people">Народ</label><select id="c-people">${Object.entries(R.PEOPLES).map(([k, p]) => `<option value="${k}" ${st.people === k ? 'selected' : ''}>${esc(st.sex === 'f' ? p.f : p.name)} · +1 ${esc(R.STAT_NAME[p.stat])}, ${esc(p.skill)}</option>`).join('')}</select>
-      <label>Класс</label><div class="cls">${Object.entries(R.CLASSES).map(([k, x]) => `<button data-cls="${k}" class="${st.cls === k ? 'on' : ''}" title="${esc(x.was)}: кость хитов к${x.hd}${x.power ? ', владеет Силой — творит чары' : ''}"><b>${esc(x.name)}</b>${esc(x.was)} · к${x.hd}${x.power ? ' · <i class="clsp">чары</i>' : ''}</button>`).join('')}</div>
-      <p class="note" style="margin:6px 0 0">${esc(c.note)}</p>
-      ${ORIG().length ? `<label for="c-origin">Корни</label><select id="c-origin"><option value="">Решу в дороге</option>${ORIG().map(o => `<option value="${o.id}" ${st.origin === o.id ? 'selected' : ''}>${esc(String(o.t).replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (x, a, b) => st.sex === 'f' ? b : a))}</option>`).join('')}</select>${st.origin && C.ORIGINS[st.origin] ? `<p class="note" style="margin:4px 0 0">${esc(String(C.ORIGINS[st.origin].d || '').replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (x, a, b) => st.sex === 'f' ? b : a))}</p>` : ''}` : ''}
-      ${C.dndbCreateHTML ? (() => { const hl = {id: 'new', people: st.people, cls: st.cls, sex: st.sex, origin: st.origin || null}; st.dnd = C.dndbFix(hl, st.dnd); return C.dndbCreateHTML(hl, st.dnd); })() : ''}
-      ${c.pickSchool ? `<label for="c-school">${c.pickGod ? 'Бог' : 'Школа'}</label><select id="c-school">${c.schools.map(s => `<option value="${s}" ${st.school === s ? 'selected' : ''}>${esc(c.pickGod && C.GOD_NAME ? C.GOD_NAME[s] + ' — ' + C.GOD_NOTE[s] : R.SCHOOL[s])}</option>`).join('')}</select>` : ''}
-      ${pool.length ? `<label>Заклинания 1-го круга (${want})</label><div class="list">${pool.map(s => `<label class="it" style="text-transform:none;letter-spacing:0;font:14px var(--t-text);color:var(--ink);margin:0"><input type="checkbox" data-pick="${s.id}" ${st.picks.includes(s.id) ? 'checked' : ''} style="width:auto"> <b>${esc(s.name)}</b><span class="note">${esc(s.effect.slice(0, 90))}…</span></label>`).join('')}</div>` : ''}
-    </div><div>
-      <label title="4d6, худший кубик отброшен; значения можно поменять местами">Характеристики</label>
-      <div class="stats">${R.STATS.map(([k, n]) => `<div>${esc(n)}<b>${st.assign[k] + ((R.PEOPLES[st.people] || {}).stat === k ? 1 : 0)}${(R.PEOPLES[st.people] || {}).stat === k ? '<small class="pbon">+1 народ</small>' : ''}</b><select data-st="${k}" style="font:13px var(--t-text);padding:2px">${st.rolls.map((v, i) => `<option value="${i}" ${st.assign[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
-      <div style="display:flex;gap:6px;margin-top:6px"><button class="btn small" id="c-roll">Бросить заново</button><button class="btn small" id="c-auto">Расставить под класс</button></div>
-      ${reqOk() ? '' : `<p class="note" style="color:var(--blood)">Не хватает для класса: ${esc(Object.entries(c.req).map(([k, v]) => R.STAT_NAME[k] + ' ' + v).join(', '))}.</p>`}
-      <label>Лицо</label><div class="faces">${FACES.map(p => `<canvas data-face="${p}" data-pf="${p}" class="${st.portrait === p ? 'on' : ''}" width="64" height="64"></canvas>`).join('')}</div>
-      ${D ? `<div class="kv" style="margin-top:10px"><div><span>Хиты</span><b>${h.hpMax}</b></div><div><span>Атака</span><b>+${D.atk}</b></div><div><span>Защита</span><b>${D.def}</b></div><div><span>Шаги</span><b>${D.steps}</b></div>${h.power ? `<div title="Сила — запас для чар"><span>Сила чар</span><b>${h.power}</b></div>` : ''}</div>
-      ${C.ageLine ? `<p class="note">${esc(C.ageLine(h))}</p>` : ''}<p class="note">Снаряжение: ${esc((() => { const n = {}; h.inv.forEach(id => { const nm = (R.item(id) || {name: id}).name.replace(/\s*\(.*\)/, ''); n[nm] = (n[nm] || 0) + 1; }); return Object.entries(n).map(([k, v]) => v > 1 ? `${k} ×${v}` : k).join(', '); })())}. В кошеле: ${esc(R.priceText(h.gold))}.</p>` : ''}
-    </div></div>
-      <div class="mfoot">${(() => { const why = !reqOk() ? 'не хватает характеристик для класса — «Расставить под класс» или «Бросить заново»' : !st.name.trim() ? 'нужно имя' : pool.length && st.picks.length !== Math.min(want, pool.length) ? `выбери заклинания 1-го круга: ${Math.min(want, pool.length)}` : ''; return why ? `<p class="note mwhy">Чтобы вступить: ${esc(why)}.</p>` : ''; })()}
-      <button class="btn primary" id="c-go" ${reqOk() && st.name.trim() && (!pool.length || st.picks.length === Math.min(want, pool.length)) ? '' : 'disabled'}>Вступить в отряд</button>
-      <button class="btn" id="c-cancel">${(C.alive(G0).length && !first) || NO ? 'Не сейчас' : 'Назад'}</button>
-    </div>`);
-    const m = $('#modal');
+    const m0 = $('#modal'), keepSc = !m0.hidden && m0.querySelector('.crw') && m0.dataset.crstep === st.step ? (m0.querySelector('.paper') || {}).scrollTop || 0 : 0;
+    openModal(`<h3 class="ttl">${first ? 'Новый герой' : 'Герой за стол'}</h3>${fallenNote}
+    <div class="cr crw">
+      <nav class="crsteps" aria-label="Шаги">${STEPS.map(stepBtn).join('')}</nav>
+      <aside class="crlook ${st.lookOpen ? 'open' : ''}">
+        <div class="crfig">${h ? `<canvas class="dfig" data-doll="new" width="400" height="520"></canvas>` : ''}<canvas class="crface" data-face="${esc(st.portrait || '')}" width="96" height="96"></canvas></div>
+        <div class="crid">
+          <label for="c-name">Имя</label><div class="crrow"><input id="c-name" value="${esc(st.name)}" maxlength="24"><button class="btn small" id="c-rname" type="button">Другое</button></div>
+          <div class="crrow crsex"><button class="btn small ${st.sex === 'm' ? 'on' : ''}" data-sex="m" type="button">Мужчина</button><button class="btn small ${st.sex === 'f' ? 'on' : ''}" data-sex="f" type="button">Женщина</button></div>
+          <p class="crwho"><b id="c-who">${esc(st.name || 'Безымянный')}</b><span>${esc(clsLabel)} · ${esc((st.sex === 'f' ? ppl.f : ppl.name) || '')} · ${LV}-й уровень</span>${faithNow && FA[faithNow] ? `<span>${esc(FA[faithNow].n)}</span>` : c.pickGod && C.GOD_NAME ? `<span>${esc(C.GOD_NAME[st.school])}</span>` : ''}</p>
+          ${D ? `<div class="kv"><div><span>Хиты</span><b>${h.hpMax}</b></div><div><span>Атака</span><b>+${D.atk}</b></div><div><span>Защита</span><b>${D.def}</b></div>${h.power ? `<div title="Сила — запас для чар"><span>Сила чар</span><b>${h.power}</b></div>` : `<div><span>Шаги</span><b>${D.steps}</b></div>`}</div>` : ''}
+          <button class="btn small crlt" id="c-look" type="button">${st.lookOpen ? 'Свернуть облик' : 'Показать облик'}</button>
+        </div>
+      </aside>
+      <div class="crmain">
+        <h4 class="jh crhead">${CUR.sheet ? 'Лист героя' : `Шаг ${SI + 1} из ${STEPS.length - 1} · ${esc(CUR.n)}`}</h4><p class="note crhint">${esc(CUR.hint)}</p>
+        ${STEPS.map(s => `<section class="crpane${s.id === st.step ? ' on' : ''}" data-pane="${s.id}">${P[s.id] || ''}</section>`).join('')}
+      </div>
+    </div>
+      <div class="mfoot">${why ? `<p class="note mwhy">Чтобы вступить: ${esc(why)}.</p>` : ''}
+      <button class="btn" id="c-cancel" type="button">${(C.alive(G0).length && !first) || NO ? 'Не сейчас' : 'Назад'}</button>
+      <button class="btn" id="c-prev" type="button" ${SI > 0 ? '' : 'disabled'}>Шаг назад</button>
+      ${NEXT ? `<button class="btn" id="c-next" type="button">Далее<span class="crnx">: ${esc(NEXT.n)}</span></button>` : ''}
+      <button class="btn primary" id="c-go" type="button" ${why ? 'disabled' : ''}>Вступить в отряд</button>
+    </div>`, 'lg');
+    const m = $('#modal'); m.dataset.crstep = st.step;
+    const pp = m.querySelector('.paper'); if (pp) { pp.classList.add('crx'); pp.scrollTop = keepSc; pp.classList.toggle('scrolls', pp.scrollHeight > pp.clientHeight + 2); }
     m.querySelector('.x').hidden = true;
-    m.querySelector('#c-name').oninput = e => { st.name = e.target.value; st.ownName = true; m.querySelector('#c-go').disabled = !(reqOk() && st.name.trim()); };
+    if (h) try { paintDoll(h); } catch (e) {}
+    const valid = () => reqOk() && st.name.trim() && spellsOk;
+    const go = id => { st.step = id; st.seen[id] = 1; draw(); const p2 = $('#modal .paper'); if (p2) p2.scrollTop = 0; };
+    m.querySelector('#c-name').oninput = e => { st.name = e.target.value; st.ownName = true; m.querySelector('#c-go').disabled = !valid(); const w = m.querySelector('#c-who'); if (w) w.textContent = st.name || 'Безымянный'; };
     m.querySelector('#c-rname').onclick = () => { st.ownName = false; st.name = R.pick(st.sex === 'f' ? NAMES_F : NAMES_M); draw(); };
     m.querySelectorAll('[data-sex]').forEach(b => b.onclick = () => { st.sex = b.dataset.sex; if (!st.ownName) st.name = R.pick(st.sex === 'f' ? NAMES_F : NAMES_M); st.portrait = R.pick(st.sex === 'f' ? C.PORTRAITS_F : C.PORTRAITS_M); draw(); });
-    m.querySelector('#c-people').onchange = e => { st.people = e.target.value; draw(); };
+    m.querySelectorAll('[data-step]').forEach(b => b.onclick = () => go(b.dataset.step));
+    const pv = m.querySelector('#c-prev'); if (pv) pv.onclick = () => { if (SI > 0) go(STEPS[SI - 1].id); };
+    const nx = m.querySelector('#c-next'); if (nx) nx.onclick = () => { if (NEXT) go(NEXT.id); };
+    const lk = m.querySelector('#c-look'); if (lk) lk.onclick = () => { st.lookOpen = !st.lookOpen; draw(); };
+    m.querySelectorAll('[data-ppl]').forEach(b => b.onclick = () => { st.people = b.dataset.ppl; draw(); });
     m.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { st.cls = b.dataset.cls; st.picks = []; { const cc = R.CLASSES[st.cls]; if (cc && cc.pickSchool && !cc.schools.includes(st.school)) st.school = cc.schools[0]; } autoAssign(); draw(); });
-    const co = m.querySelector('#c-origin'); if (co) co.onchange = e => { st.origin = e.target.value; draw(); };
+    m.querySelectorAll('[data-faith]').forEach(b => b.onclick = () => { if (!canFaith()) return; st.faith = b.dataset.faith; draw(); });
+    m.querySelectorAll('[data-origin]').forEach(b => b.onclick = () => { st.origin = b.dataset.origin; draw(); });
     m.querySelectorAll('[data-dnd]').forEach(s => s.onchange = () => { st.dnd = Object.assign({}, st.dnd, {[s.dataset.dnd]: s.value}); draw(); });
-    { const b1 = m.querySelector('#c-dndroll'), b2 = m.querySelector('#c-dndtrk'), hl = () => ({id: 'new', people: st.people, cls: st.cls, sex: st.sex, origin: st.origin || null});
-      if (b1) b1.onclick = () => { st.dnd = C.dndbRoll(hl(), st.dnd); draw(); }; if (b2) b2.onclick = () => { st.dnd = Object.assign({}, st.dnd, {trk: C.dndbTrinketRoll(st.dnd && st.dnd.trk)}); draw(); }; }
-    const sc = m.querySelector('#c-school'); if (sc) sc.onchange = e => { st.school = e.target.value; st.picks = []; draw(); };
+    { const b1 = m.querySelector('#c-dndroll'), b2 = m.querySelector('#c-dndtrk');
+      if (b1) b1.onclick = () => { st.dnd = C.dndbRoll(hlOf(), st.dnd); draw(); }; if (b2) b2.onclick = () => { st.dnd = Object.assign({}, st.dnd, {trk: C.dndbTrinketRoll(st.dnd && st.dnd.trk)}); draw(); }; }
+    m.querySelectorAll('[data-school]').forEach(b => b.onclick = () => { st.school = b.dataset.school; st.picks = []; draw(); });
     m.querySelectorAll('[data-pick]').forEach(b => b.onchange = () => { const id = b.dataset.pick; if (b.checked) { st.picks.push(id); if (st.picks.length > want) st.picks.shift(); } else st.picks = st.picks.filter(x => x !== id); draw(); });
     m.querySelectorAll('[data-st]').forEach(s => s.onchange = () => { const k = s.dataset.st, v = st.rolls[+s.value]; const other = Object.keys(st.assign).find(x => x !== k && st.assign[x] === v); if (other) st.assign[other] = st.assign[k]; st.assign[k] = v; draw(); });
     m.querySelector('#c-roll').onclick = () => { reroll(); draw(); };
@@ -52237,8 +52384,11 @@ function showCreate(first, opts) {
     const cc = m.querySelector('#c-cancel'); if (cc) cc.onclick = back;
     const xx = m.querySelector('.x'); if (xx) { xx.removeAttribute('data-act'); xx.title = 'Назад (Esc)'; xx.onclick = back; }
     m.querySelector('#c-go').onclick = () => {
+      if (!valid()) return;
       const hh = preview(); if (!hh) return;
       if (C.dndbApply) { const o0 = hh.origin; try { hh.origin = st.origin || o0; C.dndbApply(hh, st.dnd); } catch (e) {} if (o0) hh.origin = o0; else delete hh.origin; }
+      // вера по выбору — как принятая у святыни (faith_path.js): несведущий, растёт молитвой и делами
+      if (st.faith && canFaith() && C.FAITH && C.FAITH[st.faith]) hh.fp = {f: st.faith, pts: 0, read: {}, seen: {}};
       if (NO) { closeModal(); return NO.done(hh); }
       if (!NET() && trialLevel()) g.trial = 1;
       C.addHero(g, hh); if (st.origin && C.originSet) try { C.originSet(g, hh, st.origin); } catch (e) {} save(); closeModal(); renderTop();
