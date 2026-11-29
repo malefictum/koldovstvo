@@ -27370,7 +27370,7 @@ W.world = function (g) { try { if (g && g.shV !== 1 && C.CAMPS[g.camp] && spread
 'use strict';
 const C = G.C, W = G.W;
 if (!C || !W || !C.closeCampaign || !C.newGame) return;
-const KEYS = ['kvLoc', 'kvSeq', 'kvReg', 'kvGrudge', 'folkRel', 'folkFace', 'tf', 'tfPpl', 'tn', 'rep', 'svat', 'w2ppl', 'w2fac', 'w2fame', 'mail', 'kvGossip'];
+const KEYS = ['kvLoc', 'ringOrd', 'kvSeq', 'kvReg', 'kvGrudge', 'folkRel', 'folkFace', 'tf', 'tfPpl', 'tn', 'rep', 'svat', 'w2ppl', 'w2fac', 'w2fame', 'mail', 'kvGossip'];
 const CAMP_TOK = '§camp';
 const onMap = g => { try { return !!(W.isHex(g) && (C.campShared && C.campShared(g) || g.camp === 'free')); } catch (e) { return false; } };
 /* имена мест главы ↔ клетки */

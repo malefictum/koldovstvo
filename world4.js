@@ -10698,6 +10698,287 @@ if (C.warPlan) { const wp0 = C.warPlan; C.warPlan = function (g) { const plan = 
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* kv_ring.js */
+/* Колдовство — kv_ring: обручальное кольцо для сватовства к местной знакомой (Ник 29.11). Без DOM.
+   Поверх vesely.js (kv_local, C.kvLocalWhy/C.kvLocalWed), svatba.js (сваты: sv_send, C.svDay), kv_chat.js («Поговорить»),
+   folk.js (мастер «jewel» — ювелир), master_trade.js (камни в лавке ювелира уже продаются по цене из DATA.items).
+   1. Любимый камень: у каждой знакомой (знакомого) — тайный, по хешу, из пула по её сословию: чем проще — тем дешевле.
+      Мужичка/девица — агат, бирюза, лунный камень, гранат, речной жемчуг; мастерица — аметист, речной жемчуг, гранат;
+      купчиха — яхонты; жена старосты, тиуна — яхонты, алмаз; боярыня — яхонты, алмаз, Алатырь-камень (C.RING_POOL, C.ringRank).
+   2. Узнать — только в разговоре («Поговорить»): на высоком отношении (C.RING.STONE_REL) и не с первого раза
+      (несколько разговоров, число — по хешу) она сама скажет. r.stoneKnown = id камня; «Мои люди» и «Био» — «любит …».
+   3. Намёк на сватов (r.svatHint) — в другом разговоре, когда прежние условия сватовства (C.KV.SVAT_REL, SVAT_MEETS, дни)
+      уже выполнены. Без намёка кнопки сватовства нет. Её прямое требование (kv_heart: demand/promise/wedPush) — тоже намёк;
+      ждущая ребёнка, бросившая ремесло (r.st 'freed') — намёк не нужен, кольцо нужно.
+   4. Ювелир: «Заказать обручальное кольцо» — камень из сумы и плата за работу; через несколько дней — забрать у него же.
+      Предмет: 'obr:<камень>' (кольцо, заказывал герой) или 'obrp:<камень>' (перстень для жениха, заказывала героиня).
+   5. «Посвататься»/«Заслать сватов»/«Взять в жёны» видны, только если есть намёк и кольцо с ЕЁ камнем в суме отряда.
+      Кольцо отдаётся при сватовстве (сваты ушли или сразу свадьба). Родня отказала или свадьбу пропустили — кольцо вернут.
+      «Показать кольцо» с чужим камнем — обида (отношение вниз).
+   Не трогает: лесных жён (r.forest), спасённых (r.fromBansh), младших жён, сваху по сословию (warrior_rank: r.noble),
+   сваху к ярому (yaryi_life: r.rich). Числа — C.RING. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf || !C.kvLocalWhy || !C.kvLocOf || !C.CAMPS) return;
+C.RING = Object.assign({STONE_REL: 65, STONE_TALKS: [2, 4], HINT_TALKS: [1, 2], WORK: 1000, WORK_K: 0.3, DAYS: [3, 5], WRONG: [6, 10]}, C.RING || {});
+const K = () => C.RING;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const span = (a, key) => a[0] + (hsh(key) % (a[1] - a[0] + 1));
+const first = n => String(n || '').split(' ')[0];
+const alive = g => (g && g.heroes && C.alive ? C.alive(g) : []).filter(h => h && h.kind !== 'merc');
+const heroById = (g, id) => alive(g).find(h => h.id === id) || null;
+const pickI = (a, key) => a[hsh(key) % a.length];
+
+/* ---------- камни ---------- */
+const ST = {
+  agat: {a: 'агат', i: 'агатом'}, biryuza: {a: 'бирюзу', i: 'бирюзой'}, lunnyy_kamen: {a: 'лунный камень', i: 'лунным камнем'},
+  granat: {a: 'гранат', i: 'гранатом'}, zhemchug_rechnoy: {a: 'речной жемчуг', i: 'речным жемчугом'}, ametist: {a: 'аметист', i: 'аметистом'},
+  rubin_yahont_chervlenyy: {a: 'червлёный яхонт', i: 'червлёным яхонтом'}, sapfir_yahont_lazorevyy: {a: 'лазоревый яхонт', i: 'лазоревым яхонтом'},
+  almaz: {a: 'алмазы', i: 'алмазом'}, alatyr: {a: 'Алатырь-камень', i: 'Алатырь-камнем'}};
+C.RING_STONES = ST;
+C.RING_POOL = Object.assign({
+  muzhik: ['agat', 'biryuza', 'lunnyy_kamen', 'granat', 'zhemchug_rechnoy'],
+  master: ['ametist', 'zhemchug_rechnoy', 'granat'],
+  kupec: ['rubin_yahont_chervlenyy', 'sapfir_yahont_lazorevyy'],
+  power: ['rubin_yahont_chervlenyy', 'sapfir_yahont_lazorevyy', 'almaz'],
+  boyar: ['rubin_yahont_chervlenyy', 'sapfir_yahont_lazorevyy', 'almaz', 'alatyr']}, C.RING_POOL || {});
+/* сословие: r.rank (C.KV_RANK), иначе — по тому, кто она (r.t: «дочь кузнеца», «вдова сотника», «жена купца») */
+const RX_T = [[/бояр|княж|воевод/i, 'boyar'], [/тиун/i, 'tiun'], [/старост/i, 'starosta'], [/купе?ц|купч|торгов|приказч|лавочн/i, 'kupec'],
+  [/мастер|кузне|мельни|гончар|ткач|бондар|плотни|сапож|шорни|ювелир|пекар|кожевн|красил|столяр|медни|корчмар|сотни/i, 'master']];
+C.ringRank = function (r) {
+  if (!r) return 'muzhik'; if (r.noble != null) return 'boyar'; if (r.rich) return 'kupec';
+  if (r.rank && r.rank !== 'muzhik' && C.KV_RANK && C.KV_RANK[r.rank]) return r.rank;
+  const t = String(r.t || ''); for (const [rx, k] of RX_T) if (rx.test(t)) return k; return 'muzhik'; }; // «мужицкий» дом, а она — дочь кузнеца: по слову
+const poolOf = rank => C.RING_POOL[rank] || (['starosta', 'tiun'].includes(rank) ? C.RING_POOL.power : C.RING_POOL.muzhik);
+/* любимый камень (тайна): по хешу, не хранится до тех пор, пока она его не назовёт */
+C.ringStone = function (r) {
+  if (!r) return null; if (r.stoneKnown && ST[r.stoneKnown]) return r.stoneKnown;
+  const P = poolOf(C.ringRank(r)); return P[hsh('stone|' + r.id + '|' + first(r.n) + '|' + (r.camp || '')) % P.length]; };
+C.ringStoneWord = (id, cs) => ((ST[id] || {})[cs || 'a']) || '';
+
+/* ---------- предмет: обручальное кольцо (перстень) ---------- */
+C.ringId = (stone, groom) => (groom ? 'obrp:' : 'obr:') + stone;
+C.ringStoneOf = id => { const m = /^obrp?:([a-z_]+)$/.exec(String(id || '')); return m && ST[m[1]] ? m[1] : null; };
+const workOf = stone => { const it = R.item(stone); return Math.round((K().WORK + K().WORK_K * ((it && it.price) || 2000)) / 100) * 100; };
+C.ringWork = workOf;
+{ const it0 = R.item; R.item = function (id) { const x = it0.apply(this, arguments); if (x || typeof id !== 'string' || !/^obrp?:/.test(id)) return x;
+  const s = C.ringStoneOf(id); if (!s) return null; const st = R.item(s), groom = /^obrp:/.test(id);
+  return {_t: 'g', id, category: 'украшения', name: `${groom ? 'Обручальный перстень' : 'Обручальное кольцо'} с ${ST[s].i}`, ring: s, price: ((st && st.price) || 2000) + workOf(s), weight_kg: 0.01, noSell: 1,
+    notes: groom ? 'Перстень для жениха. Отдают, когда засылают сватов.' : 'Отдают невесте, когда засылают сватов. Камень — тот, что ей по сердцу, или никакой.', _writ: 1}; }; }
+/* кольца в суме отряда: сперва у самого героя */
+const ringsOf = (g, hid) => { const out = []; const hs = alive(g).slice().sort((a, b) => (a.id === hid ? -1 : 0) - (b.id === hid ? -1 : 0));
+  hs.forEach(h => (h.inv || []).forEach(id => { const s = C.ringStoneOf(id); if (s) out.push({h, id, stone: s}); })); return out; };
+C.ringFind = (g, r) => { const s = C.ringStone(r); return ringsOf(g, r && r.hid).find(x => x.stone === s) || null; };
+const take = (x) => { const i = x.h.inv.indexOf(x.id); if (i >= 0) x.h.inv.splice(i, 1); };
+
+/* ---------- кто под это правило ---------- */
+const SVAT_ST = ['widow', 'maid', 'left', 'freed'];
+const exempt = r => !r || !!(r.forest || r.fromBansh || r.junior || r.noble != null || r.rich);
+const svOf = (g, r) => ((g && g.svat) || {})['kv:' + (r && r.id)] || null;
+C.ringNeeded = (g, r) => !!(r && SVAT_ST.includes(r.st) && !exempt(r) && !r.ringGiven && !svOf(g, r));
+const hinted = r => !!(r && (r.svatHint || r.st === 'freed' || r.demand || r.promise || r.wedPush));
+C.ringHinted = hinted;
+const she = r => (r && r.sex === 'f' ? 'она' : 'он');
+C.ringWhy = function (g, r) {
+  if (!C.ringNeeded(g, r)) return '';
+  if (!hinted(r)) return `${she(r)} ещё не заговаривал${r.sex === 'f' ? 'а' : ''} о сватах`;
+  if (!C.ringFind(g, r)) return 'нет обручального кольца с тем камнем, что ' + (r.sex === 'f' ? 'ей' : 'ему') + ' по сердцу';
+  return ''; };
+const lw0 = C.kvLocalWhy;
+C.kvLocalWhyBase = function () { return lw0.apply(this, arguments); };
+C.kvLocalWhy = function (g, r, what) { const w = lw0.apply(this, arguments); if (w || what !== 'svat' || !r || (g && g._ringOff)) return w;
+  try { return C.ringWhy(g, r); } catch (e) { return w; } };
+
+/* ---------- слова ---------- */
+const SAY = {
+  f: {
+    agat: [n => `${n} перебирает бусы на шее — простые, чёрные с белыми прожилками: «Агат. Мамкины. Говорят, от дурного глаза бережёт. Мне бы такой камушек — да чтоб свой, не с чужой шеи». И смеётся, будто сболтнула лишнее.`,
+      n => `«Видал на торгу агаты? Полосатые, как вода в омуте, — ${n} мечтательно щурится. — Глядишь в него — и будто в реку смотришь. Вот что мне по сердцу, а не ваши блестяшки».`],
+    biryuza: [n => `«Бабка носила бирюзовые серьги — с тех пор глаз от бирюзы не оторвать, — ${n} улыбается куда-то мимо. — Небо в камушке. Как увижу у кого — так и стою столбом».`,
+      n => `${n} вдруг говорит, глядя в окно: «Знаешь, какого цвета небо после грозы? Как бирюза. Я малой думала, что бирюзу из неба и выковыривают».`],
+    lunnyy_kamen: [n => `«Лунный камень видал? — ${n} понижает голос, будто о тайном. — Светится изнутри, как вода под месяцем. Девки говорят: кто его носит, того суженый во сне видит».`,
+      n => `${n} смотрит на месяц над крышами: «Был у меня когда-то лунный камушек, с ноготок. Обронила в колодец. До сих пор жалею — будто кусочек ночи потеряла».`],
+    granat: [n => `${n} разглаживает на коленях передник: «Гранат люблю. Тёмный, как вишнёвый сок, а на свету — будто уголёк в печи. Тёплый камень, живой».`,
+      n => `«Матушка говорила: гранат — камень верных, — ${n} улыбается краешком губ. — Кто его подарит, тот не уйдёт. Сказки, конечно. А всё равно гляжу на него — и сердце ёкает».`],
+    zhemchug_rechnoy: [n => `«Отец как-то принёс с реки ракушку, а в ней — жемчужинка, с горошину, — ${n} показывает пальцами, какая крохотная. — Потеряла её потом. Речной жемчуг — он как слеза, только счастливая».`,
+      n => `${n} задумчиво: «У нас на перекатах жемчуг ловят. Мелкий, неровный — а мне милее заморского. Свой, речной».`],
+    ametist: [n => `«У матушки был перстенёк с аметистом, лиловый, как сирень по весне, — ${n} вздыхает. — Говорила, от хмеля бережёт и от худых мыслей. Я с тех пор лиловое ни на что не променяю».`,
+      n => `${n} щурится на свет сквозь бусину: «Аметист. В мастерской у отца лежал такой — для заказа. Я девчонкой его тайком в руках грела. Так и не забыла».`],
+    rubin_yahont_chervlenyy: [n => `${n} крутит на пальце тонкое колечко: «Червлёный яхонт — вот камень. Как капля крови на снегу. Купчихи в городе носят — гляжу и думаю: и мне бы такой, не хуже».`,
+      n => `«Червлёный яхонт, — ${n} произносит, будто пробует на вкус. — Отец мой по нему цену знал лучше всех на торгу. А я — знаю, как он горит».`],
+    sapfir_yahont_lazorevyy: [n => `«Лазоревый яхонт, — ${n} говорит медленно. — Синий, как глубокая вода. Мне однажды показал заезжий ювелир — я ночь не спала».`,
+      n => `${n} кивает на синий платок: «Лазоревое мне к лицу, все говорят. А из камней — лазоревый яхонт. Холодный на вид, а на руке тёплый».`],
+    almaz: [n => `${n} говорит спокойно, как о деле: «Алмаз. Чистый, как слеза, и твёрже всего на свете. Камень для тех, кто слово держит. Меньшего мне не надобно — уж не обессудь».`,
+      n => `«У княгини на свадьбе был алмаз в венце, — ${n} смотрит куда-то далеко. — Я девчонкой видела. Свет от него по стенам бегал, как живой».`],
+    alatyr: [n => `«Слыхал про Алатырь-камень? — ${n} говорит тихо, без улыбки. — Бабки сказывают, от него все камни пошли. Кусочек его на руке — и никакая беда не пристанет. Вот о чём я мечтаю, а не о яхонтах».`]},
+  m: {
+    agat: [n => `${n} крутит в пальцах пуговицу: «Дед носил перстень с агатом — простой, полосатый. Говорил, рука с ним не дрогнет. Мне бы такой — да где взять».`],
+    biryuza: [n => `«Бирюзу люблю, — неожиданно признаётся ${n}. — У отца на рукояти ножа был камушек бирюзовый, небесный. Я мальцом всё трогал его — на удачу».`],
+    lunnyy_kamen: [n => `«Лунный камень — для ночных дорог, так ловчие говорят, — ${n} усмехается. — Кто носит, тот в лесу не заплутает. Я бы носил».`],
+    granat: [n => `${n} глядит на огонь в печи: «Гранат — вот камень для мужика. Тёмный, а внутри жар. Я бы перстень с гранатом не снимал».`],
+    zhemchug_rechnoy: [n => `«Речной жемчуг ловить — уметь надо, — ${n} оживляется. — Я мальцом нырял за ракушками. Одну жемчужину нашёл — отдал матери. До сих пор помню, как блестела».`],
+    ametist: [n => `«Аметист, говорят, голову ясной держит, — ${n} улыбается в усы. — У мастеров так заведено: лиловый камень на руке, чтоб с хмелю дело не испортить».`],
+    rubin_yahont_chervlenyy: [n => `${n} говорит, как о товаре: «Червлёный яхонт. В перстне — сразу видно, что человек не с пустым кошелём. Я на такой давно гляжу».`],
+    sapfir_yahont_lazorevyy: [n => `«Лазоревый яхонт — камень спокойный, — ${n} кивает. — Дед мой при боярском дворе служил, такой носил. Говорил: синий камень гнев остужает».`],
+    almaz: [n => `${n} не таясь: «Алмаз. Твёрже его ничего нет. Перстень с алмазом — это слово, которое не ломается».`],
+    alatyr: [n => `«Алатырь-камень, — ${n} понижает голос. — Старики говорят, на нём земля держится. Кусок такого на руке — и сам будто крепче стоишь».`]}};
+const HINT = {
+  f: {maid: [n => `${n} теребит косу и не смотрит в глаза: «Батюшка вчера спрашивал, чего это ты к нам зачастил. Я сказала — так, по делу… А он хмыкнул: по делу, мол, сватов засылают». И краснеет до ушей.`,
+      n => `«У подружки на Дожинки свадьба, — будто невзначай роняет ${n}. — Сваты приходили с караваем, с рушником… Красиво. И мне бы так». И быстро отворачивается к печи.`],
+    widow: [n => `«Я вдова, мне в девичьи игры играть поздно, — ${n} говорит прямо. — Если сердце есть — засылай сватов. А нет — так и скажи, я пойму».`,
+      n => `${n} долго молчит, потом: «Соседки уже шепчутся, что ты ко мне ходишь. Мне шёпота не надо. Мне надо, чтоб сваты в ворота постучали».`],
+    left: [n => `${n} тихо: «Я из-за тебя от мужа ушла. Люди языками треплют. Закрой им рты — пришли сватов, как положено».`],
+    any: [n => `«Сколько ж можно огородами ходить, — смеётся ${n}, но глаза серьёзные. — Пора бы уж и в ворота. Со сватами».`]},
+  m: {maid: [n => `«Мать всё спрашивает, кто это ко мне ходит, — ${n} усмехается. — Я говорю: та, за кем я бы хоть завтра… Ну, ты поняла. Решайся — засылай сватов, раз у вас так. Или скажи, чтоб я своих слал».`],
+    widow: [n => `«Я вдовец, хозяйство без хозяйки сохнет, — ${n} говорит тихо. — Сватов ждать — так от кого, от тебя? Пришли — не тяни только».`],
+    any: [n => `${n} мнётся у порога: «Я бы сам с караваем пришёл, да у вас, видно, не так. Скажи только — ждать мне сватов или нет?»`]}};
+const RING_TAIL = {f: ' И глядит со значением: «А колечко… сам знаешь, с каким камнем».', m: ' И добавляет, пряча улыбку: «А перстень — сама знаешь, с каким камнем».'};
+
+/* ---------- разговор: камень и намёк ---------- */
+C.ringTalk = function (g, r) {
+  if (!r || exempt(r) || !['widow', 'maid', 'left', 'freed', 'wife'].includes(r.st)) return null;
+  const d = day(g), f = r.sex === 'f' ? 'f' : 'm', n = first(r.n);
+  const ready = SVAT_ST.includes(r.st) && !C.kvLocalWhyBase(g, r, 'svat');
+  if (!r.stoneKnown) {
+    if ((r.rel || 0) < K().STONE_REL && !r.demand && !r.promise) return null;
+    r.stoneTalk = (r.stoneTalk || 0) + 1;
+    if (!ready && !r.demand && !r.promise && r.stoneTalk < span(K().STONE_TALKS, 'st|' + r.id)) return null;
+    const s = C.ringStone(r); r.stoneKnown = s; r.stoneDay = d;
+    const L = (SAY[f][s] || SAY[f].agat); return L[hsh(r.id + '|say') % L.length](n); }
+  if (!SVAT_ST.includes(r.st) || hinted(r) || !ready || r.stoneDay === d || r.ringGiven) return null;
+  r.hintTalk = (r.hintTalk || 0) + 1; if (r.hintTalk < span(K().HINT_TALKS, 'ht|' + r.id)) return null;
+  r.svatHint = d; const H = HINT[f], L = H[r.st] || H.any, L2 = L.concat(H.any);
+  return L2[hsh(r.id + '|hint') % L2.length](n) + RING_TAIL[f]; };
+
+/* ---------- сцена знакомой: кнопка сватовства — только с кольцом; «Показать кольцо»; разговор ---------- */
+const WRX = /^(Посвататься|Взять в жёны|Заслать сватов)/;
+const labOf = c => String((c && (c.label || (typeof c.t === 'string' ? c.t : ''))) || '');
+const nextI = chs => (chs.length ? Math.max(...chs.map(c => (c && typeof c.i === 'number' ? c.i : 0))) + 1 : 0);
+const showRing = (g, r) => {
+  const all = ringsOf(g, r.hid); if (!all.length) return null; const s = C.ringStone(r);
+  const good = all.find(x => x.stone === s); if (good && hinted(r)) return null; // тогда видна кнопка сватовства
+  return good || all[0]; };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so0.apply(this, arguments);
+  if (!sc || !g || g._svRaw || !Array.isArray(sc.choices)) return sc;
+  try {
+    if (id === 'kv_local') {
+      const r = C.kvLocOf(g, g.kvCur); if (!r || !heroById(g, r.hid)) return sc;
+      if (C.ringNeeded(g, r) && C.ringWhy(g, r)) sc.choices = sc.choices.filter(c => !WRX.test(labOf(c)));
+      sc.choices = sc.choices.map(c => (!c || c._ring || c.dis || typeof c.do !== 'function' || !/^Поговорить$/.test(labOf(c))) ? c : Object.assign({}, c, {_ring: 1, do: function (g2) {
+        const x0 = C.kvLocOf(g2, r.id), was = x0 && x0.talkDay; const res = c.do.apply(this, arguments);
+        try { const x = C.kvLocOf(g2, r.id); if (x && x.talkDay === day(g2) && was !== day(g2)) { const t = C.ringTalk(g2, x); if (t) { delete g2.kvTopic; g2.kvLast = t; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        return res; }}));
+      const topic = g.kvTopic && g.kvTopic.r === r.id;
+      if (!topic && SVAT_ST.includes(r.st) && !exempt(r) && !svOf(g, r) && !r.ringGiven && showRing(g, r)) {
+        const h = heroById(g, r.hid), used = r.ringShow === day(g), at = Math.max(0, sc.choices.findIndex(c => /^Уйти$/.test(labOf(c))));
+        const c = {i: nextI(sc.choices), own: h.id, label: 'Показать кольцо', t: 'Показать кольцо', dis: used ? 'сегодня уже показывали' : null, do: g2 => {
+          const x = C.kvLocOf(g2, r.id); if (!x || x.ringShow === day(g2)) return 'kv_local'; const it = showRing(g2, x); if (!it) return 'kv_local';
+          x.ringShow = day(g2); const f = x.sex === 'f', n = first(x.n), w = ST[it.stone].i, mine = it.stone === C.ringStone(x);
+          if (mine) { g2.kvLast = f ? `${n} ахает и прикрывает рот ладонью — с ${w}! Но кольцо обратно в руку вкладывает: «Убери. Рано… Не время ещё такое показывать». А глаза блестят.`
+              : `${n} смотрит на перстень, потом на тебя — с ${w}… «Погоди. Не так это делается. Не время ещё». Но улыбается.`; return 'kv_local'; }
+          const drop = span(K().WRONG, 'wr|' + x.id + '|' + day(g2)); x.rel = Math.max(0, (x.rel || 0) - drop); x.ringWrong = (x.ringWrong || 0) + 1;
+          g2.kvLast = x.stoneKnown
+            ? (f ? `${n} берёт кольцо, вертит на свету — и улыбка гаснет. «С ${w}… — Возвращает. — Я ведь тебе говорила, какой камень мне по сердцу. Не тот камень… Значит, не слушал». Обиделась.`
+                 : `${n} хмурится, вертит перстень: «С ${w}? Я же говорил тебе, какой камень люблю. Не тот… Значит, мимо ушей пропустила». Обиделся.`)
+            : (f ? `${n} долго смотрит на кольцо с ${w}. «Красивое. Только не моё. Ты бы хоть спросил сперва, что мне любо, а потом к ювелиру бежал». Обиделась.`
+                 : `«Добрый перстень, — ${n} отдаёт его обратно. — Только не мой. Спросила бы сперва, что мне по сердцу». Обиделся.`);
+          return 'kv_local'; }};
+        sc.choices.splice(at, 0, c); }
+    }
+    if (id === 'sv_send') {
+      sc.choices = sc.choices.map(c => (!c || c._ring || typeof c.do !== 'function' || /^Не сейчас/.test(labOf(c))) ? c : Object.assign({}, c, {_ring: 1, do: function (g2) {
+        const E = g2.svCur, r = E && E.kind === 'kv' ? C.kvLocOf(g2, E.id) : null, ring = r && C.ringNeeded(g2, r) ? C.ringFind(g2, r) : null;
+        const res = c.do.apply(this, arguments);
+        try { const S = r && svOf(g2, r); if (ring && S && S.stage === 'sent') { take(ring); r.ringGiven = day(g2); r.ringId = ring.id;
+          const t = `Сваты понесли и обручальное ${/^obrp:/.test(ring.id) ? 'перстень' : 'кольцо'} с ${ST[ring.stone].i} — тот самый камень, о котором ${first(r.n)} говорил${r.sex === 'f' ? 'а' : ''}.`;
+          g2.kvLast = t; if (C.note) C.note(g2, t); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        return res; }}));
+    }
+    if (id === 'folk' && g.folkRole === 'jewel') jewelCh(g, sc);
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* ---------- свадьба без сватов: кольцо отдаётся на самой свадьбе ---------- */
+if (C.kvLocalWed) { const wd0 = C.kvLocalWed; C.kvLocalWed = function (g, r) {
+  const ring = r && C.ringNeeded(g, r) ? C.ringFind(g, r) : null; const res = wd0.apply(this, arguments);
+  try { if (res && ring) { take(ring); r.ringGiven = day(g); r.ringId = ring.id;
+    return res + ` ${first(ring.h.name)} надевает ${r.sex === 'f' ? 'невесте кольцо' : 'жениху перстень'} с ${ST[ring.stone].i} — ${r.sex === 'f' ? 'она узнаёт свой камень' : 'он узнаёт свой камень'} и не может сдержать улыбки.`; } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return res; }; }
+
+/* ---------- отказ родни, пропущенная свадьба — кольцо возвращают ---------- */
+if (C.svDay) { const sd0 = C.svDay; C.svDay = function (g) {
+  const before = Object.values((g && g.svat) || {}).filter(E => E && E.kind === 'kv').map(E => ({key: E.key, id: E.id, stage: E.stage}));
+  const res = sd0.apply(this, arguments);
+  try { before.forEach(b => { const r = C.kvLocOf(g, b.id), E = (g.svat || {})[b.key]; if (!r || !r.ringGiven || r.st === 'wed') return;
+    const refused = E && E.stage === 'refused' && b.stage !== 'refused', missed = !E && b.stage === 'set'; if (!refused && !missed) return;
+    const h = heroById(g, r.hid) || alive(g)[0], id = r.ringId || C.ringId(C.ringStone(r), h && h.sex === 'f');
+    if (h && Array.isArray(h.inv)) h.inv.push(id); delete r.ringGiven; delete r.ringId; if (missed) delete r.svatHint;
+    if (C.note) C.note(g, refused ? `Родня ${first(r.n)} вместе с отказом вернула и обручальное ${/^obrp:/.test(id) ? 'перстень' : 'кольцо'}.`
+      : `Обручальное ${/^obrp:/.test(id) ? 'перстень' : 'кольцо'} ${first(r.n)} передал${r.sex === 'f' ? 'а' : ''} назад через соседей — без единого слова.`); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return res; }; }
+
+/* ---------- ювелир: заказ и выдача ---------- */
+const atKey = g => g.folkAt || g.loc;
+const ords = g => (g.ringOrd = g.ringOrd || []);
+const jPer = (g, at) => { try { const p = C.folkPerson(g, 'jewel', at); return {n: (p && p.n) || 'Ювелир', sex: (p && p.sex) || 'm'}; } catch (e) { return {n: 'Ювелир', sex: 'm'}; } };
+const stonesInBag = g => { const out = []; alive(g).forEach(h => (h.inv || []).forEach(id => { if (ST[id] && !out.some(x => x.stone === id)) out.push({h, stone: id}); })); return out; };
+const whenW = (n, sx) => `обещал${sx === 'f' ? 'а' : ''} ` + (n <= 1 ? 'к завтрему' : n === 2 ? 'к послезавтра' : 'через несколько дней');
+const whenGo = n => (n <= 1 ? 'завтра' : n === 2 ? 'послезавтра' : 'через несколько дней');
+function jewelCh(g, sc) {
+  const at = atKey(g), d = day(g), here = ords(g).filter(o => o.camp === g.camp && o.at === at), jp = jPer(g, at), jn = first(jp.n);
+  const lines = Array.isArray(sc.lines) ? sc.lines : (sc.lines = []);
+  const add = [];
+  here.forEach(o => { const w = (o.groom ? 'перстень' : 'кольцо') + ' с ' + ST[o.stone].i;
+    if (d >= o.ready) add.push({label: `Забрать обручальное ${w}`, do: g2 => { const L = ords(g2), k = L.findIndex(x => x.oid === o.oid); if (k < 0) return 'folk';
+      const h = heroById(g2, o.hid) || alive(g2)[0]; if (!h) return 'folk'; L.splice(k, 1); h.inv.push(C.ringId(o.stone, o.groom));
+      g2.folkLast = `${jn} выносит ${o.groom ? 'перстень' : 'кольцо'} на бархатке: камень сидит в оправе как влитой. «Носи — не теряй. Такое один раз дарят». ${h.name} прячет его за пазуху.`;
+      if (C.note) C.note(g2, `${h.name}: обручальное ${w} готово.`); return 'folk'; }});
+    else if (!g.folkLast || g.folkLast.indexOf(w) < 0) lines.push(['n', `Обручальное ${w} ещё в работе: ${jn} ${whenW(o.ready - d, jp.sex)}.`]); });
+  const has = stonesInBag(g).length > 0;
+  add.push({label: 'Заказать обручальное кольцо', dis: has ? null : 'нужен камень: купите у ювелира или принесите свой', do: g2 => { g2.ringPick = null; return 'ring_order'; }});
+  let i = nextI(sc.choices); const at2 = Math.max(0, sc.choices.findIndex(c => /^(Назад|Уйти)/.test(labOf(c))));
+  sc.choices.splice(at2 < 0 ? sc.choices.length : at2, 0, ...add.map(c => Object.assign({i: i++, t: c.label}, c)));
+}
+const SC = {};
+SC.ring_order = g => {
+  const at = atKey(g), jn = first(jPer(g, at).n), L = stonesInBag(g);
+  const lines = [['n', `${jn} раскладывает на сукне золотые и серебряные ободки: «Обручальное — дело не спешное. Давай камень — оправлю как следует. За работу — по камню: простой оправлять проще, дорогой — тоньше». `]];
+  if (g.ringLast) lines.push(['n', g.ringLast]);
+  const ch = L.map(({h, stone}) => { const w = workOf(stone), many = alive(g).length > 1, groom = h.sex === 'f';
+    return {t: `${many ? h.name + ': ' : ''}${groom ? 'перстень' : 'кольцо'} с ${ST[stone].i} — работа ${R.priceText(w)}`, own: h.id,
+      if: g2 => (g2.purse || 0) >= w, off: 'не хватает денег', do: g2 => {
+        const hh = heroById(g2, h.id), k = hh ? hh.inv.indexOf(stone) : -1; if (k < 0 || (g2.purse || 0) < w) return 'ring_order';
+        hh.inv.splice(k, 1); g2.purse -= w; const oid = 'ro' + ((g2.ringSeq = (g2.ringSeq || 0) + 1));
+        const n = span(K().DAYS, oid + '|' + day(g2) + '|' + stone);
+        ords(g2).push({oid, camp: g2.camp, at: atKey(g2), hid: hh.id, stone, groom: hh.sex === 'f', ready: day(g2) + n, day: day(g2)});
+        g2.ringLast = null; g2.folkLast = `${jn} берёт ${C.ringStoneWord(stone, 'a') === 'алмазы' ? 'алмаз' : C.ringStoneWord(stone, 'a')}, щурится на свет: «Добрый камень. ${hh.sex === 'f' ? 'Перстень для жениха' : 'Кольцо для невесты'} будет готов${hh.sex === 'f' ? '' : 'о'} — заходи ${whenGo(n)}».`;
+        if (C.note) C.note(g2, `${hh.name} заказал${hh.sex === 'f' ? 'а' : ''} у ювелира обручальное ${hh.sex === 'f' ? 'перстень' : 'кольцо'} с ${ST[stone].i}.`); return 'folk'; }}; });
+  ch.push({t: 'Назад', do: g2 => { g2.ringLast = null; return 'folk'; }});
+  return {title: 'Обручальное кольцо', bg: 'town', art: 'town', lines, choices: ch}; };
+Object.values(C.CAMPS).forEach(camp => { camp.scenes = camp.scenes || {}; Object.entries(SC).forEach(([k, s]) => { camp.scenes[k] = s; }); });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { camp.scenes = camp.scenes || {}; Object.entries(SC).forEach(([k, s]) => { camp.scenes[k] = s; }); } catch (e) {} return r; }; }
+
+/* ---------- «Мои люди» и «Био»: «любит …» ---------- */
+const loves = r => (r && r.stoneKnown && ST[r.stoneKnown] ? `любит ${ST[r.stoneKnown].a}` : '');
+if (C.myPeople) { const mp0 = C.myPeople; C.myPeople = function (g) { const out = mp0.apply(this, arguments);
+  try { const K0 = Object.values((g && g.kvLoc) || {}).filter(r => r && r.stoneKnown && r.st !== 'wed' && r.st !== 'gone');
+    if (K0.length) (out.places || []).forEach(P => (P.rows || []).forEach(row => { if (row.k !== 'heart') return; const r = K0.find(x => x.n === row.n && (x.at === P.at)); if (r && row.w.indexOf('любит ') < 0) row.w += ', ' + loves(r); })); } catch (e) {}
+  return out; }; }
+if (C.heroBio) { const hb0 = C.heroBio; C.heroBio = function (g, h) { const S = hb0.apply(this, arguments);
+  try { const K0 = Object.values((g && g.kvLoc) || {}).filter(r => r && h && r.hid === h.id && r.stoneKnown && r.st !== 'wed' && r.st !== 'gone');
+    (S || []).forEach(sec => { if (!sec || !Array.isArray(sec.L) || !/Сердечные/.test(sec.t || '')) return; sec.L = sec.L.map(s => { const r = K0.find(x => typeof s === 'string' && s.indexOf(x.n) === 0); return r && s.indexOf('любит ') < 0 ? s + '; ' + loves(r) : s; }); }); } catch (e) {}
+  return S; }; }
+
+/* ---------- для тестов и старых сохранений: приготовить намёк и кольцо ---------- */
+C.ringPrep = function (g, r, h) { if (!g || !r) return null; const hh = h || heroById(g, r.hid) || alive(g)[0]; if (!hh) return null;
+  const s = C.ringStone(r); r.stoneKnown = s; r.svatHint = r.svatHint || day(g); const id = C.ringId(s, hh.sex === 'f'); hh.inv.push(id); return id; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под
