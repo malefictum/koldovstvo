@@ -89856,7 +89856,7 @@ G.C = C;
 const R = G.R, C = G.C, Q = C && C.Q;
 if (!R || !C || !C.CAMPS || !C.tfPeople || !Q) return;
 C.GENS = Object.assign({YEAR: 360, KID: 18, YOUNG: 25, OLD: 52, LIFE: [54, 78], BORN: {kid: [3, 13], young: [18, 24], adult: [26, 48], old: [53, 66]},
-  MOR: {old: 0.12, kid: 0.05, other: 0.015}, SICK: {kid: 0.0006, other: 0.0002}, CROWD: 1.4, BIRTH_HI: 1.5, BIRTH_MID: 1.15, KEEP_DEAD: 90, PRUNE_REC: 360, STEP: 7}, C.GENS || {});
+  MOR: {old: 0.25, kid: 0.12, other: 0.04}, SICK: {kid: 0.0006, other: 0.0002}, CROWD: 1.4, BIRTH_HI: 1.3, BIRTH_MID: 1.0, KEEP_DEAD: 90, PRUNE_REC: 360, STEP: 7}, C.GENS || {});
 const K = () => C.GENS;
 const hsh = s => { let h = 2166136261 >>> 0; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
 const span = (k, [a, b]) => a + hsh(k) % (b - a + 1);
@@ -89930,12 +89930,15 @@ C.GENS_FATES = [
   {k: 'zamuzh', w: 4, f: 1, maid: 1, t: to => `вышла замуж в чужое село${to ? ' — ' + to : ''}. Проводили с песнями.`},
   {k: 'rodnya', w: 2, f: 1, t: to => `перебралась к родне${to ? ' — ' + to : ''}.`},
   {k: 'druzhina', w: 2, m: 1, t: () => 'подался в дружину к князю: меч, конь, жалование. Мать плачет, отец молчит.'},
+  {k: 'voysko', w: 0, m: 1, t: () => 'ушёл в солдаты: лишний рот в доме, а в войске кормят. Провожали всем селом.'},
   {k: 'put', w: 2, t: () => 'ушёл искать счастья по дорогам — в путники. Может, ещё встретите где-нибудь в корчме.'},
   {k: 'razboy', w: 1, m: 1, t: () => 'ушёл в лес и, говорят, пристал к лихим людям. Родня об этом не говорит.'},
   {k: 'torg', w: 1, t: () => 'пристал к купеческому обозу — торговать, мир смотреть.'},
+  {k: 'dal', w: 3, t: () => 'подался в дальние края, за реку, — счастья искать. Обещал весточку прислать.'},
   {k: 'uchen', w: 1, t: to => `ушёл в ученье к мастеру${to ? ' — ' + to : ''}.`}];
-const fateOf = (p, h) => { const f = p.sex === 'f', L = C.GENS_FATES.filter(x => (f ? !x.m : !x.f) && (!x.maid || p.st === 'maid'));
-  const tot = L.reduce((a, x) => a + x.w, 0); let r = h % tot; for (const x of L) { r -= x.w; if (r < 0) return f ? Object.assign({}, x, {t: to => x.t(to).replace(/ушёл/g, 'ушла').replace(/подался/g, 'подалась').replace(/пристал/g, 'пристала')}) : x; } return L[0]; };
+const fateF = x => Object.assign({}, x, {t: to => x.t(to).replace(/ушёл/g, 'ушла').replace(/подался/g, 'подалась').replace(/пристал/g, 'пристала')});
+const fateOf = (p, h) => { const f = p.sex === 'f', L = C.GENS_FATES.filter(x => x.w > 0 && (f ? !x.m : !x.f) && (!x.maid || p.st === 'maid'));
+  const tot = L.reduce((a, x) => a + x.w, 0); let r = h % tot; for (const x of L) { r -= x.w; if (r < 0) return x; } return L[0]; };
 
 /* ---------- ход лет: раз в несколько дней по каждому месту ---------- */
 const grow = (g, at, p, s1) => { const s0 = p.age; p.age = s1; const y = years(g, p);
@@ -89959,13 +89962,17 @@ C.gensTick = function (g, force) {
       if ((hsh('s|' + p.id + '|' + day(g)) % 100000) / 100000 < P * K().STEP && C.pplDie(g, at, p, p.age === 'kid' ? 'от горячки' : 'от хвори'))
         news(g, at, `${placeName(g, at)}: ${p.age === 'kid' ? 'горячка унесла' : 'хворь свела в могилу'} ${decl(p.n, p.sex).a}.`, 'funeral'); });
     /* тесно — молодые уходят: на заработки, замуж в чужое село */
-    { const A = aliveAt(g, at), b = baseOf(g, at); if (working(A).length > b * K().CROWD) { const kvTied = p => Object.values(g.kvLoc || {}).some(k => k && k.st !== 'gone' && (k.tf === at + '|' + p.id || k.pid === pid(g, at, p)));
+    { const A = aliveAt(g, at), b = baseOf(g, at); if (working(A).length > b * K().CROWD && hsh('x|' + at + '|' + day(g)) % 2 === 0) { const kvTied = p => Object.values(g.kvLoc || {}).some(k => k && k.st !== 'gone' && (k.tf === at + '|' + p.id || k.pid === pid(g, at, p)));
       const C2 = A.filter(p => (p.age === 'young' || p.age === 'adult') && plain(p) && !kvTied(p) && !A.some(x => x.mom === p.id && x.age === 'kid'));
-      const p = C2.length ? C2[hsh('e|' + at + '|' + day(g)) % C2.length] : null;
-      if (p) { p.gone = day(g); p.left = 1; const f = p.sex === 'f', to = (() => { const ks = Object.keys(N).filter(k => k !== at && ['город', 'село'].includes(N[k].kind)); return ks.length ? N[ks[hsh(p.id) % ks.length]].name : ''; })();
-        try { const pb = PB(); if (pb) { const r = pb.recOf(g, at, p); if (r) { r.is = 'gone'; r.left = day(g); r.to = to; pb.hist(g, pid(g, at, p), `уш${f ? 'ла' : 'ёл'} из родных мест${to ? ' — ' + to : ''}`); } } } catch (e) {}
-        const fate = fateOf(p, hsh('fa|' + p.id)); p.fate = fate.k; try { const r = PB() && PB().recOf(g, at, p); if (r) r.fate = fate.k; } catch (e) {}
-        news(g, at, `${placeName(g, at)}: ${p.n} ${fate.t(to)}`, 'away'); } } }
+      /* лишние дети (выросли здесь) — первыми: в солдаты, на заработки (Ник 29.11) */
+      const own = C2.filter(p => p.mom && p.age === 'young'), pool = own.length ? own : C2;
+      const p = pool.length ? pool[hsh('e|' + at + '|' + day(g)) % pool.length] : null;
+      if (p) { p.gone = day(g); p.left = 1; const f = p.sex === 'f', ks = Object.keys(N).filter(k => k !== at && ['город', 'село'].includes(N[k].kind)), toAt = ks.length ? ks[hsh(p.id) % ks.length] : null, to = toAt ? N[toAt].name : '';
+        const fate = (own.includes(p) && !f && hsh('v|' + p.id) % 2 === 0) ? C.GENS_FATES.find(x => x.k === 'voysko') : fateOf(p, hsh('fa|' + p.id));
+        p.fate = fate.k; const id = pid(g, at, p);
+        try { const pb = PB(); if (pb) { const r = pb.recOf(g, at, p); if (r) { r.is = 'gone'; r.left = day(g); r.to = to; r.fate = fate.k; pb.hist(g, id, `уш${f ? 'ла' : 'ёл'} из родных мест${to ? ' — ' + to : ''}`); } } } catch (e) {}
+        news(g, at, `${placeName(g, at)}: ${p.n} ${(f ? fateF(fate) : fate).t(to)}`, 'away');
+        try { if (C.gensLeave) C.gensLeave(g, at, p, fate.k, toAt, id); } catch (e) {} } } }
     /* ушедших — через сезон из списка (кроме тех, на кого ссылаются нити и знакомства) */
     const keep = p => { if (!p.gone || day(g) - p.gone < K().KEEP_DEAD || p.qt) return true;
       return Object.values(g.kvLoc || {}).some(k => k && k.st !== 'gone' && (k.tf === at + '|' + p.id)); };
@@ -89981,6 +89988,125 @@ if (C.PB && C.PB.sync) { const ps0 = C.PB.sync; C.PB.sync = function (g) { const
 { const pass0 = C.pass; if (pass0) C.pass = function (g) { const d0 = g && g.day; const r = pass0.apply(this, arguments); try { if (g && g.day !== d0) C.gensTick(g); } catch (e) {} return r; }; }
 /* «где он» в реестре */
 if (C.PB && C.PB.where) { const w0 = C.PB.where; C.PB.where = function (g, id) { const r = C.PB.get(g, id); if (r && r.is === 'dead') return `умер${fx(r.sex, '', 'ла')} ${r.cause || ''}`.trim(); return w0.apply(this, arguments); }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* fates_live.js */
+/* Колдовство — судьбы ушедших (Ник 29.11: «Живой мир нам и надо»; «лишние дети могут уходить в солдаты, остальные заменять
+   своих родителей на местах»). Продолжение folk_gens.js. Без DOM.
+   • Ушла замуж, к родне — сразу живёт в другом селе (тот же человек, та же запись реестра).
+   • На заработки, с обозом, в ученье — через полгода-полтора возвращается домой (если дома тесно — оседает там, куда ходил).
+   • В солдаты, в дружину — через год-два: чаще возвращается «отставным», иногда — весть, что сложил голову в походе.
+     Если родное село — ваше (своё село воина) и у вас дружина — молодой просится к вам, даром, пока есть место в дружине.
+   • В путники — через несколько седмиц сидит в корчме ближнего города среди ищущих найма: «я из такого-то места».
+     Наняли — это тот же человек: распрощаетесь — пойдёт домой (people_base.js).
+   • К лихим людям — встретится на дороге среди разбойников: по имени, «из такого-то места». Убьют в бою — весть домой.
+     Не встретили за год — вернётся домой тише воды, или весть, что сгинул на большой дороге.
+   • Наследники: умер взрослый — его дело и дом держит старший выросший ребёнок (мать — по реестру): «кузнец … после отца».
+   Числа — C.FATES (тайна мастера). Состояние — g.pb.road. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, Q = C && C.Q;
+if (!R || !C || !C.CAMPS || !C.pplDie || !C.PB) return;
+C.FATES = Object.assign({WORK: [180, 540], WAR: [360, 900], WAR_DIE: 30, PUT: [15, 60], PUT_WAIT: 120, BAND: [10, 40], BAND_WAIT: 360, BAND_DIE: 40}, C.FATES || {});
+const K = () => C.FATES, PB = C.PB;
+const hsh = s => { let h = 2166136261 >>> 0; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
+const span = (k, [a, b]) => a + hsh(k) % (b - a + 1);
+const day = g => (g && g.day) || 1;
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const nm = (g, at) => (nodes(g)[at] || {}).name || '';
+const fx = (sex, m, f) => (sex === 'f' ? f : m);
+const decl = (n, sex) => (Q && Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const from = (g, at) => { const n = nm(g, at); if (!n) return 'из дальних мест'; if (/\s/.test(n)) return `из места «${n}»`; const d = C.placeDecl ? C.placeDecl(n) : null; return 'из ' + ((d && d.g) || n); };
+const road = g => { g.pb = g.pb || {v: 1, P: {}, seq: 0}; return (g.pb.road = g.pb.road || []); };
+const news = (g, at, text) => { try { g.tn = g.tn || {}; const S = g.tn[g.camp + '|' + at]; const keep = (C.TN || {}).KEEP || 12;
+  if (S) { S.ev = (S.ev || []).concat({kind: 'fate', text, day: day(g), at}).slice(-keep); S.log = (S.log || []).concat({day: day(g), text}).slice(-keep); }
+  if (g.loc === at && C.note) { C.note(g, text); if (S) S.seen = day(g); } } catch (e) {} };
+const TOWNS = g => Object.keys(nodes(g)).filter(k => nodes(g)[k].kind === 'город');
+const crowded = (g, at) => { const L = ((g.tfPpl || {})[g.camp + '|' + at] || []).filter(p => p && !p.gone && p.age !== 'old'), k = (nodes(g)[at] || {}).kind, TF = C.TF || {};
+  const b = k === 'город' ? TF.TOWN || 12 : k === 'село' ? TF.VILLAGE || 7 : 5; return L.length > b * ((C.GENS || {}).CROWD || 1.4); };
+/* поселить того же человека (та же запись) в месте */
+const place = (g, at, p, o, why) => { if (!at || !nodes(g)[at] || !PB.addResident) return null;
+  const np = PB.addResident(g, at, Object.assign({n: p.n, sex: p.sex, age: p.age, st: p.st, t: p.t, talk: p.talk, face: p.face, ppl: p.ppl, nrav: p.nrav, pid: p.pid}, o || {}), why);
+  if (np) { ['born', 'life', 'mom'].forEach(k => { if (p[k] != null) np[k] = p[k]; }); const r = PB.get(g, np.pid); if (r) { r.is = 'tf'; delete r.fate; } } return np; };
+const recDead = (g, pid, cause) => { const r = PB.get(g, pid); if (r) { r.is = 'dead'; r.died = day(g); r.cause = cause; PB.hist(g, pid, `умер${fx(r.sex, '', 'ла')} ${cause}`); } };
+
+/* в дальние края — из мира насовсем (тесно везде) */
+const farAway = (g, E, why) => { const r = PB.get(g, E.pid); if (r) { r.is = 'gone'; r.left = day(g); r.far = 1; PB.hist(g, E.pid, why || 'ушёл в дальние края'); } };
+C.FATES.ROAD_MAX = C.FATES.ROAD_MAX || 60;
+/* ---------- уход: что дальше ---------- */
+C.gensLeave = function (g, at, p, fate, toAt, pid) {
+  const E = {pid: pid || p.pid, p: JSON.parse(JSON.stringify(p)), fate, home: at, to: toAt, camp: g.camp, d: day(g), st: 'away'}; ['gone', 'left', 'fate', 'died', 'kids', 'heirOf', 'id'].forEach(k => delete E.p[k]); E.p.pid = E.pid;
+  if (road(g).length >= K().ROAD_MAX || fate === 'dal') { farAway(g, {pid: pid || p.pid}, fx(p.sex, 'ушёл', 'ушла') + ' в дальние края'); return; }
+  if ((fate === 'zamuzh' || fate === 'rodnya') && toAt && crowded(g, toAt)) { farAway(g, {pid: pid || p.pid}, fate === 'zamuzh' ? 'вышла замуж в дальние края' : 'уехала к дальней родне'); return; }
+  if (fate === 'zamuzh' || fate === 'rodnya') { const t = fate === 'zamuzh' ? `молодая жена, родом ${from(g, at)}` : `${p.t}, родом ${from(g, at)}`;
+    place(g, toAt, E.p, {st: fate === 'zamuzh' ? 'wife' : p.st, t, talk: fate === 'zamuzh' ? 'wife' : p.talk}, fate === 'zamuzh' ? 'вышла замуж' : 'к родне'); return; }
+  if (fate === 'druzhina' || fate === 'voysko') { const W = g.ws, cap = W && C.WS && C.WS.CAP ? (() => { try { const h = (g.heroes || []).find(x => x.id === W.hid); return C.WS.CAP[C.wrTier ? C.wrTier(h) : 0] || 0; } catch (e) { return 0; } })() : 0;
+    if (W && W.fief === at && (W.n || 0) < cap) { W.n = (W.n || 0) + 1; const r = PB.get(g, E.pid); if (r) { r.is = 'ws'; PB.hist(g, E.pid, 'ушёл в дружину своего господина'); }
+      if (C.note) C.note(g, `Из вашего села пришёл ${p.n}: «Возьми в дружину, господин. Дома лишний рот, а я с копьём управлюсь». В дружине прибавилось.`); return; }
+    E.due = day(g) + span('w|' + E.pid, K().WAR); }
+  else if (fate === 'put') { E.due = day(g) + span('p|' + E.pid, K().PUT); const T = TOWNS(g); E.tav = nodes(g)[toAt] && nodes(g)[toAt].kind === 'город' ? toAt : T.length ? T[hsh(E.pid) % T.length] : toAt; }
+  else if (fate === 'razboy') E.due = day(g) + span('b|' + E.pid, K().BAND);
+  else E.due = day(g) + span('z|' + E.pid, K().WORK);
+  road(g).push(E); };
+
+/* ---------- ход дней ---------- */
+C.fatesTick = function (g) { if (!g || !g.pb || !g.pb.road) return; const L = g.pb.road, out = [];
+  L.forEach(E => { if (E.camp !== g.camp) { out.push(E); return; } const p = E.p, f = p.sex === 'f', home = nodes(g)[E.home] ? E.home : null;
+    if (E.st === 'away' && day(g) >= E.due) {
+      if (E.fate === 'druzhina' || E.fate === 'voysko') {
+        if (hsh('wd|' + E.pid) % 100 < K().WAR_DIE) { recDead(g, E.pid, 'в походе'); if (home) news(g, home, `${nm(g, home)}: пришла весть — ${p.n} сложил${fx(p.sex, '', 'а')} голову в походе. Мать голосит на всё село.`); return; }
+        const tgt = home && !crowded(g, home) ? home : E.to && !crowded(g, E.to) ? E.to : null; if (!tgt) { farAway(g, E, 'после войска осел в дальних краях'); return; }
+        const np = place(g, tgt, p, {t: fx(p.sex, 'отставной солдат', 'отставная дружинница'), st: f ? 'maid' : 'single', talk: 'old_war'}, 'вернулся из войска');
+        if (np && home) news(g, home, `${nm(g, home)}: ${p.n} вернул${fx(p.sex, 'ся', 'ась')} из войска — со шрамом через бровь и с рассказами на всю зиму.`); return; }
+      if (E.fate === 'put') { E.st = 'tav'; E.wait = day(g) + K().PUT_WAIT; out.push(E); return; }
+      if (E.fate === 'razboy') { E.st = 'bandit'; E.wait = day(g) + K().BAND_WAIT; out.push(E); return; }
+      const back = home && !crowded(g, home); if (!back && (!E.to || crowded(g, E.to))) { farAway(g, E, 'осел в дальних краях'); return; } const np = place(g, back ? home : E.to, p, {}, back ? 'вернулся домой' : 'осел');
+      if (np && back) news(g, home, `${nm(g, home)}: ${p.n} вернул${fx(p.sex, 'ся', 'ась')} ${E.fate === 'uchen' ? 'из ученья — мастером' : E.fate === 'torg' ? 'с обозом — с гостинцами на всю родню' : 'с заработков — с деньгой'}.`); return; }
+    if (E.st === 'tav' && day(g) >= E.wait) { if (crowded(g, E.tav)) { farAway(g, E, 'ушёл дальше по дорогам'); return; } place(g, E.tav, p, {t: `${p.t}, родом ${from(g, E.home)}`}, 'осел'); return; }
+    if (E.st === 'bandit' && day(g) >= E.wait) { if (hsh('bd|' + E.pid) % 100 < K().BAND_DIE) { recDead(g, E.pid, 'на большой дороге'); if (home) news(g, home, `${nm(g, home)}: сказывают, ${p.n} сгинул${fx(p.sex, '', 'а')} на большой дороге. Родня молчит.`); return; }
+      if (home && !crowded(g, home)) { place(g, home, p, {}, 'вернулся из лесу'); news(g, home, `${nm(g, home)}: ${p.n} вернул${fx(p.sex, 'ся', 'ась')} из лесу — тише воды. О том, где ${fx(p.sex, 'был', 'была')}, не говорят.`); } return; }
+    out.push(E); });
+  g.pb.road = out; };
+{ const pass0 = C.pass; if (pass0) C.pass = function (g) { const d0 = g && g.day; const r = pass0.apply(this, arguments); try { if (g && g.day !== d0) C.fatesTick(g); } catch (e) {} return r; }; }
+
+/* ---------- путник в корчме ---------- */
+if (C.roadBoard && C.makeRoadMerc) { const rb0 = C.roadBoard; C.roadBoard = function (g) { const offs = rb0.apply(this, arguments);
+  try { (((g.pb || {}).road) || []).filter(E => E.st === 'tav' && E.camp === g.camp && E.tav === g.loc && !offs.some(m => m.pbPid === E.pid)).slice(0, 1).forEach(E => { const p = E.p, m = C.makeRoadMerc(g);
+    Object.assign(m, {name: p.n, sex: p.sex, portrait: p.face || m.portrait, pbPid: E.pid, say: `Я ${from(g, E.home)} — может, слыхали? Подал${fx(p.sex, 'ся', 'ась')} в путники: дороги хочу, мир посмотреть. Возьмёте?`});
+    m.hero = Object.assign({}, m.hero, {sex: p.sex, people: p.ppl || (m.hero || {}).people}); offs.push(m); }); } catch (e) {}
+  return offs; }; }
+if (C.hireRoad) { const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const ok = hr0.apply(this, arguments);
+  try { if (ok && m && m.pbPid) { const h = (g.mercs || []).find(x => x.mercId === m.id), E = (g.pb.road || []).find(x => x.pid === m.pbPid);
+    if (h) { h.pid = m.pbPid; const r = PB.get(g, m.pbPid); if (r) Object.assign(r, {is: 'merc', hid: h.id, at: null, home: E ? {camp: E.camp, at: E.home} : r.home, joined: day(g)}); }
+    g.pb.road = (g.pb.road || []).filter(x => x.pid !== m.pbPid); } } catch (e) {}
+  return ok; }; }
+
+/* ---------- земляк среди лихих ---------- */
+const BAND_RX = /разбойн|лиход|грабит|бандит|душегуб|лесн(ой|ые|ых) (брат|люд)|лихой|лихие/i;
+if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g) { const S = bs0.apply(this, arguments);
+  try { const E = g && g.pb && (g.pb.road || []).find(x => x.st === 'bandit' && x.camp === g.camp); if (E && S && S.units) {
+    const u = S.units.find(x => x.side === 'foe' && !x.pbPid && BAND_RX.test(String(x.name || '') + ' ' + String((x.ref && x.ref.name) || '')));
+    if (u) { const p = E.p; u.pbPid = E.pid; u.name = `${p.n}, ${fx(p.sex, 'разбойник', 'разбойница')}`; E.met = day(g);
+      const t = `Среди лихих — ${p.n}, ${from(g, E.home)}. ${fx(p.sex, 'Он', 'Она')} узнаёт ваших и отводит глаза.`; if (B && B.log) B.log(S, t, 'say'); else if (C.note) C.note(g, t); } } } catch (e) {}
+  return S; }; }
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S) { const u = S && S.units ? S.units.find(x => x.pbPid) : null; const res = be0.apply(this, arguments);
+  try { if (u) { const E = (g.pb.road || []).find(x => x.pid === u.pbPid); if (E && u.dead) { recDead(g, E.pid, 'на большой дороге');
+    if (nodes(g)[E.home]) news(g, E.home, `${nm(g, E.home)}: пришла весть — ${E.p.n} убит${fx(E.p.sex, '', 'а')} на большой дороге, среди лихих людей. Мать не верит.`); g.pb.road = g.pb.road.filter(x => x !== E); } } } catch (e) {}
+  return res; }; }
+
+/* ---------- наследники: дом и дело держит выросший ребёнок ---------- */
+const CRAFT = [[/гончар/, 'гончар', 'хозяйка гончарни'], [/бондар/, 'бондарь', 'хозяйка бондарни'], [/плотник/, 'плотник', 'хозяйка в доме плотника'], [/прях|ткач/, 'ткач', 'пряха'],
+  [/рыбак/, 'рыбак', 'рыбачка'], [/пастух|пастушк/, 'пастух', 'пастушка'], [/повитух/, 'знахарь', 'повитуха'], [/писар/, 'писарь', 'грамотейка'], [/приказчик|купч/, 'приказчик', 'хозяйка лавки'],
+  [/дружинн|солдат/, 'дружинник', 'хозяйка в доме'], [/кузнец/, 'кузнец', 'хозяйка кузни'], [/мельник/, 'мельник', 'мельничиха']];
+C.heirTitle = (t, sex) => { for (const [rx, m, f] of CRAFT) if (rx.test(String(t || ''))) return sex === 'f' ? f : m; return sex === 'f' ? 'хозяйка дома' : 'хозяин дома'; };
+{ const pd0 = C.pplDie; C.pplDie = function (g, at, p) { const ok = pd0.apply(this, arguments);
+  try { if (ok && p && p.age !== 'kid' && at) { const L = (g.tfPpl || {})[g.camp + '|' + at] || [];
+    const kids = L.filter(x => x && !x.gone && x.mom === p.id && x.age !== 'kid').sort((a, b) => (a.born || 0) - (b.born || 0)); const h = kids[0];
+    if (h && !h.heirOf) { h.heirOf = p.n; h.t = C.heirTitle(p.t, h.sex); h.rank = p.rank || h.rank;
+      try { const r = PB.recOf(g, at, h); if (r) { r.t = h.t; PB.hist(g, r.pid, `держит дом и дело после ${p.sex === 'f' ? 'матери' : 'отца'}`); } } catch (e) {}
+      news(g, at, `${nm(g, at)}: дом и дело ${decl(p.n.split(' ')[0], p.sex).g} теперь держит ${h.n} — ${h.t}.`); } } } catch (e) {}
+  return ok; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
