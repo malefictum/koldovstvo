@@ -992,6 +992,55 @@ C.sceneOf = function (g, id) {
   return sc;
 };
 
+/* ---------- Лунный хоровод (Ник 30.11) ----------
+   Когда в одном селе живут несколько лесных жён героя (C.WIVES.KRUG_N и больше), и ни одна из них ещё не носит, — в их лунную ночь
+   (полнолуние, раз в пору года) они зовут его в лес на хоровод. Это не жаркая ночь, а дикий обряд рода: в лесу так делал шаман
+   со своими; там жёны — лишь самки рода, и лес забирает многих. Погода им не помеха. Каждая, что в кругу, понесёт с высоким шансом
+   (C.WIVES.KRUG_P). Утром герой выжат досуха: сна нет, снова нужно спать. Без подробностей — только обряд. */
+C.WIVES.KRUG_N = C.WIVES.KRUG_N || 3; C.WIVES.KRUG_P = C.WIVES.KRUG_P == null ? 0.75 : C.WIVES.KRUG_P;
+const krugKey = g => `${Math.floor(day(g) / 360)}|${C.seasonOf ? C.seasonOf(g) : 'summer'}`;
+const moonNow = g => (C.wbFullMoon ? C.wbFullMoon(g) : (day(g) % 28) === 14);
+const kidsOfLoc = (g, r) => (C.kidsFams ? C.kidsFams(g) : []).filter(f => f && f.kv && f.kv.pid === 'loc:' + r.id).reduce((a, f) => a.concat(f.kids || []), []);
+C.krugWives = function (g, h) {
+  if (!g || !h || !g.kvLoc) return []; const d = day(g), SP = (C.KIDS || {}).SPACE || 720;
+  return Object.values(g.kvLoc).filter(r => r && isForestLoc(r) && r.sex === 'f' && r.hid === h.id && r.at === g.loc && (!r.camp || r.camp === g.camp)
+    && !(C.kvPregOf && C.kvPregOf(g, 'loc:' + r.id)) && !kidsOfLoc(g, r).some(k => d - (k.born || 0) < SP));
+};
+C.krugReady = (g, h) => !!(h && moonNow(g) && h.krugKey !== krugKey(g) && C.krugWives(g, h).length >= K().KRUG_N);
+const KRUG_CALL = ['К вечеру у вашего порога стоят они все — в чистых рубахах, босые, с распущенными волосами. Старшая из них говорит за всех: «Луна полная. Наша ночь. Пойдём в лес». Остальные молчат и смотрят так, что отказа они не ждут.',
+  'Вечером {n} приходит не одна: за ней — остальные, молча, с венками из сухой травы. «Сегодня — наша луна, — говорит она. — У нас в эту ночь водят круг. Ты — в середине. Пойдёшь?»'];
+const KRUG_T = ['Они ведут вас в лес — далеко, туда, где деревья старше села, — и ставят в середину поляны. Встают кругом, берутся за руки и начинают петь на своём: низко, в один голос, не останавливаясь. Круг идёт посолонь, потом против, потом снова. Луна стоит прямо над вами. Вы не помните, когда перестали понимать, где кончается песня и начинается ваше дыхание. К рассвету круг размыкается — и вы падаете в мокрую траву без сил, будто из вас вынули всё, что держало на ногах.',
+  'Дождь им не помеха, снег — тоже. На поляне они раскладывают костёр из можжевельника, мажут вам лоб золой и встают кругом. Песня без слов, топот босых ног, круг, круг, круг. Каждая по очереди выходит в середину, кладёт ладонь вам на грудь и что-то шепчет — и возвращается в круг. Под утро вас ведут домой под руки: сами вы бы не дошли.'];
+const KRUG_LORE = ['Уже в избе {n} говорит тихо, поправляя на вас одеяло: «У нас в лесу так шаман водил своих. Мы ему были — как самки в роду: родила, не родила — лес решит. Лес забирал многих. А ты нас кормишь. У нас крыша. Наши дети не умрут в первую зиму»',
+  '{n} садится у вашего изголовья: «Там, в лесу, это делал старый. Ему было всё равно, кто из нас доживёт до весны. Тебе — не всё равно. Потому мы и пошли с тобой, а не он с нами»'];
+const soK = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = soK.apply(this, arguments);
+  try {
+    if (!sc || !g || !g.kvLoc || g.battle || !placeIds(g).includes(id)) return sc;
+    C.alive(g).forEach(h => { if (!C.krugReady(g, h)) return; const L = C.krugWives(g, h), first = String(L[0].n || '').split(' ')[0];
+      sc.lines = (sc.lines || []).concat([['n', fillAll(pk(KRUG_CALL, h.id + day(g)), {n: first, sex: 'f'}, h)]]);
+      const b = sc.choices.length && /^(Назад|Уйти|В путь|На карту)/.test(sc.choices[sc.choices.length - 1].label || '') ? 1 : 0, i = Math.max(0, ...sc.choices.map(c => c.i || 0)) + 1;
+      sc.choices.splice(sc.choices.length - b, 0, {i, own: h.id, label: 'Уйти с жёнами в лес на лунный хоровод', do: g2 => C.krugDo(g2, h.id) || id}); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc;
+};
+C.krugDo = function (g, hid) {
+  const h = heroById(g, hid); if (!h || !C.krugReady(g, h)) return null; const L = C.krugWives(g, h); h.krugKey = krugKey(g);
+  let t = pk(KRUG_T, h.id + day(g)); const got = [];
+  L.forEach(r => { r.krugN = (r.krugN || 0) + 1; r.nightDay = day(g); r.rel = Math.min(C.kvRelMax(r), (r.rel || 0) + 3);
+    if (R.rand() < K().KRUG_P) { try { const F = C.kvMaybeKid(g, h, {kind: 'local', p: {n: r.n, sex: 'f'}, loc: r.id}, true); if (F && F.kvPreg) got.push(r); } catch (e) {} } });
+  const lore = fillAll(pk(KRUG_LORE, h.id + day(g) + 'l'), {n: String(L[0].n || '').split(' ')[0], sex: 'f'}, h);
+  if (C.pass) C.pass(g, 2); // вся ночь в лесу
+  g.awake = Math.max(g.awake || 0, 6); // выжат досуха — сна не было, снова спать
+  if (C.spiritAdd) try { C.spiritAdd(g, 1, 'Лунный хоровод.', h); } catch (e) {}
+  const msg = `${t} ${lore} ${h.name} едва держится на ногах: нужен сон — просто сон.`;
+  C.note(g, `Лунный хоровод: ${L.length} ${L.length < 5 ? 'жены' : 'жён'} в кругу.`);
+  g.krugLast = msg; g.krugGot = got.map(r => r.id); return 'krug_morning';
+};
+{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { if (id !== 'krug_morning') return so0.apply(this, arguments);
+  return {title: 'Лунный хоровод', bg: 'forest', lines: [['n', g.krugLast || 'Ночь в лесу.']], choices: [{i: 1, label: 'Домой — спать', t: '', go: g2 => { const n = (C.CAMPS[g2.camp] && C.CAMPS[g2.camp].map.nodes || {})[g2.loc]; return n && n.scene ? n.scene : 'map'; }}]}; }; }
+
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
