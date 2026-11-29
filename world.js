@@ -87127,18 +87127,39 @@ const giftMail = (g, h, ids, why) => { const W = g.ws || {}, who = (W.liege && W
   const txt = `${who.replace(/^./, c => c.toUpperCase())} шлёт ${Q.decl(h.name, h.sex).d} ${why}: ${what}.`;
   g.mail = (g.mail || []).concat({from: who, t: 'господин', kind: 'gift', head: 'Жалованная грамота', to: h.name, text: txt, day: day(g)}).slice(-6);
   C.note(g, txt); if (C.wrBook) C.wrBook(g, h, `${fx(h, 'пожалован', 'пожалована')}: ${what}`); g._mwSay = {t: txt}; return txt; };
+/* без присяги — попроще (Ник 29.11: «Да. Но попроще. Получше за службу»): тот, кто жалует чины, шлёт одну вещь доброй работы */
+const BY_TIER_FREE = {4: [['weapon', 1]], 5: [['persten', 2]], 6: [['gerbR', 1]], 7: [['weapon', 2]]};
+C.mwRankGiftFree = function (g, h) { if (!g || !h || !C.wrTier || (g.ws && g.ws.liege)) return []; const T = C.wrTier(h), L = BY_TIER_FREE[T] || [], ids = [];
+  L.forEach(([k, q]) => { if (got(h)['free' + T]) return; const id = C.mwGift(g, h, k, q); if (id) { ids.push(id); got(h)['free' + T] = day(g); } });
+  if (ids.length) giftMail(g, h, ids, 'за новое звание'); return ids; };
 C.mwRankGift = function (g, h) { if (!g || !h || !(g.ws && g.ws.liege) || !C.wrTier) return []; const T = C.wrTier(h), L = BY_TIER[T] || [], ids = [];
   L.forEach(([k, q]) => { if (got(h)[k] && !['weapon', 'grivna'].includes(k)) return; if (k === 'grivna' && got(h).grivna && T < 7) return; const id = C.mwGift(g, h, k, q); if (id) ids.push(id); });
   if (ids.length) giftMail(g, h, ids, 'за службу и новое звание'); return ids; };
-if (C.wrKey) { const wk0 = C.wrKey; C.wrKey = function (g, h) { const r = wk0.apply(this, arguments); try { if (r === true) C.mwRankGift(g, h); } catch (e) {} return r; }; }
+if (C.wrKey) { const wk0 = C.wrKey; C.wrKey = function (g, h) { const r = wk0.apply(this, arguments); try { if (r === true) { if (g.ws && g.ws.liege) C.mwRankGift(g, h); else C.mwRankGiftFree(g, h); } } catch (e) {} return r; }; }
 /* за исполненный приказ — изредка вещь, не чаще раза в месяц */
 C.mwOrderGift = function (g, h) { if (!g || !h || !(g.ws && g.ws.liege) || !C.wrTier || C.wrTier(h) < 3) return null; const last = g.mwGiftDay || -999; if (day(g) - last < K().GIFT_GAP) return null;
   if (R.rand() >= K().ORDER_GIFT) return null; g.mwGiftDay = day(g);
   const k = !got(h).persten ? 'persten' : R.rand() < 0.5 ? 'weapon' : 'armor', id = C.mwGift(g, h, k, C.wrTier(h) >= 6 ? 2 : 1); if (id) giftMail(g, h, [id], 'за исполненный приказ'); return id; };
 if (C.wrGlory) { const wg0 = C.wrGlory; C.wrGlory = function (g, h, n, why, key) { const r = wg0.apply(this, arguments); try { if (key === 'prikaz' && n > 0 && chief(g) === h) C.mwOrderGift(g, h); } catch (e) {} return r; }; }
 /* весть о даре — внизу сцены, где она пришла (рубеж, приказ) */
+/* свой кузнец (Ник 29.11): герой с «Кузнечным делом» куёт мастерскую работу сам — в кузне мастера, своим железом.
+   Ступень ремесла — рука: вторая — добрая работа, третья — мастерская, четвёртая — славная. Материал — четверть цены мастера; дни работы; тайный бросок. */
+const PT = (h, id) => (C.profTier ? C.profTier(h, id) || 0 : 0);
+C.mwSelfQ = h => Math.min(3, Math.max(0, PT(h, 'kuzn') - 1));
+C.mwSelfForge = function (g, h, itemId) { const q = C.mwSelfQ(h); if (!q) return {err: 'нужно Кузнечное дело получше'}; if (!itemId || !C.mwPlain(itemId)) return {err: 'нужна простая вещь'};
+  const o = C.mwRoll(R.baseId ? R.baseId(itemId) : itemId, q); if (!o) return {err: 'такое не куют'}; const id = C.mwMake(o), cost = r10(((R.item(id) || {}).price || 0) / 4);
+  if ((g.purse || 0) < cost) return {err: 'не хватает денег на железо'}; g.purse -= cost; if (C.pass) for (let i = 0; i < C.mwDays(q, true); i++) C.pass(g, 6);
+  const c = R.check(h, 'str', null, 10 + 3 * q); const nm0 = (R.item(itemId) || {}).name || 'вещь';
+  if (!c || !c.ok) { const t = `${h.name} ${fx(h, 'бился', 'билась')} над вещью несколько дней — металл не дался. Железо сгорело, ${nm0.toLowerCase()} осталась прежней.`; C.note(g, t); return {ok: false, text: t}; }
+  const i = h.inv.indexOf(itemId); if (i >= 0) h.inv[i] = id; else { const k = Object.keys(h.eq || {}).find(x => h.eq[x] === itemId); if (k) h.eq[k] = id; else h.inv.push(id); }
+  if (h.eq) Object.keys(h.eq).forEach(k => { if (h.eq[k] === itemId) h.eq[k] = id; });
+  const t = `${h.name} ${fx(h, 'выковал', 'выковала')} сам${fx(h, '', 'а')}: ${R.item(id).name}. ${C.mwFeatWords ? '' : ''}`.trim(); C.note(g, t); return {ok: true, text: t, id}; };
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && Array.isArray(sc.choices) && g && g.heroes && id === 'folk' && /forge/.test(String(g.folkRole || ''))) { alive(g).filter(h => h.kind !== 'merc' && C.mwSelfQ(h)).forEach(h => { ['weapon', 'body', 'shield'].forEach(sl => { const it = h.eq && h.eq[sl]; if (!it || !C.mwPlain(it)) return;
+      const o = C.mwRoll(R.baseId ? R.baseId(it) : it, C.mwSelfQ(h)); if (!o) return; const cost = r10(((R.item(C.mwMake(o)) || {}).price || 0) / 4); const L = sc.choices[sc.choices.length - 1], b = L && /^(Назад|Уйти)/.test(L.label || L.t || '') ? 1 : 0;
+      sc.choices.splice(sc.choices.length - b, 0, {i: Math.max(0, ...sc.choices.map(x => x.i || 0)) + 1, own: h.id, label: `${h.name}: сковать самому — ${(R.item(it) || {}).name.toLowerCase()}, железо ${R.priceText(cost)}`, if: g2 => (g2.purse || 0) >= cost, off: 'не хватает денег на железо',
+        do: g2 => { const hh = alive(g2).find(x => x.id === h.id); const r = hh ? C.mwSelfForge(g2, hh, it) : {err: 'нет'}; g2.folkLast = r.err || r.text; return 'folk'; }}); }); }); } } catch (e) {}
   try { if (id === 'folk_craft' && sc && Array.isArray(sc.choices) && g.craft && g.craft.item && C.isMasterwork(g.craft.item)) { // в мастерской: добрую ковку не перековывают
       sc.choices = sc.choices.filter(c => !/^(Сделать|Наложить)/.test(c.label || c.t || '')); if (Array.isArray(sc.lines)) sc.lines.push(['n', NO_FORGE.charAt(0).toUpperCase() + NO_FORGE.slice(1) + '.']); } } catch (e) {}
   try { if (g && g._mwSay && sc && Array.isArray(sc.lines)) { if (!g._mwSay.at) g._mwSay.at = id; if (g._mwSay.at === id) sc.lines.push(['n', g._mwSay.t]); else delete g._mwSay; } } catch (e) {}
@@ -88620,6 +88641,779 @@ if (C.wbHonorGive) { const hg0 = C.wbHonorGive; C.wbHonorGive = function (g, fac
 
 /* описание класса — словами */
 if (R.CLASSES && R.CLASSES.vedmak) R.CLASSES.vedmak.note = 'Губитель нежити и живых чудищ: бьёт их метко и глубоко, растёт с уровнем; нечисть ранит сильнее. Ведьмачье масло на клинок. Опознаёт находки, варит зелья от природы. Заклинания — только озарением за дело.';
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* rogue_guild.js */
+/* Колдовство — ремесло татя и душегуба (Ник 29.11: «воровство сделать более ценным; награды за взломы тяжёлых сложных сундуков выше;
+   предметы волшебные — до +2 в сундуках; уровни сложности сундуков; кошели у богачей; квесты, которые просят что-то украсть;
+   у душегубов — награды на убийства; задания дают особые персонажи; уровни чести воров и убийц среди своих —
+   выше честь, сложнее задания и выше награды». Боевую силу и соцсистемы не трогаем: только ценность ремесла и заказы).
+   • Сундуки по замку: простой, крепкий, хитрый, мастерский, заговорённый. Чем хитрее замок — тем труднее вскрыть, тем злее ловушка
+     и тем богаче нутро; волшебная вещь — не выше +2 (C.RG.CAP), тать находит её чаще. Где: после боя (rogue.js зовёт C.rgChestBattle;
+     у вожаков, в местах и курганах — замки хитрее), в домах при ночной краже и в боярском тереме, хозяйский ларец в сокровищнице подземелья.
+   • Кошели у богачей: купец, тиун, боярин, староста, знатные гости, купеческий пир — толще, но и попасться страшнее.
+   • Честь среди своих: тихие люди (тать) и «ночные» (душегуб). Ступени словами; растут за исполненные заказы, падают за провал,
+     брошенное дело, обман своих и донос. С меченым не говорят, пока не заплатит виру.
+   • Заказы — нити QT: у тихих (скупщик, хозяйка корчмы, тихий человек) — украсть; у ночных (человек без лица) — голова
+     работорговца, насильника, предателя, дознавателя. Ни детей, ни мирных: заказ только на того, за кем кровь.
+   • Простые люди иногда просят что-нибудь вернуть «тихо» — на доске работы; с татем в отряде чаще.
+   • Био: «Среди своих». Числа — C.RG (тайна мастера). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q, QT = C && C.QT;
+if (!R || !C || !Q || !QT || !C.CAMPS) return;
+C.RG = Object.assign({
+  CAP: 2,                                   // волшебное в сундуках — не выше +2
+  LOCK_DC: 10, LOCK_STEP: 2,                // сложность замка: 10 + 2·ступень + пол-уровня
+  MUL: [1, 1.7, 2.6, 3.8, 5.2],             // серебро в сундуке по ступени замка
+  MAGIC: [0.03, 0.08, 0.16, 0.27, 0.5],     // волшебная вещь в сундуке (если вскрыли чисто)
+  TAT_MAGIC: 1.5,                           // тать находит волшебное чаще
+  TRAP: [0.15, 0.3, 0.45, 0.6, 0.8],        // ловушка на сундуке
+  HON: [3, 7, 13, 20],                      // пороги чести: на примете, свой, вхож в круг, старший круга
+  HON_MIN: -6, HON_MAX: 30,
+  PAY: [1, 1.2, 1.45, 1.75, 2.1],           // плата за заказ по ступени чести
+  GAP: 3,                                   // дней между заказами одного круга
+  FOLK: 0.12, FOLK_TAT: 0.35,               // простые люди просят украсть: без татя / с татем
+}, C.RG || {});
+const K = () => C.RG;
+const T = (h, id) => (C.profTier ? C.profTier(h, id) : 0);
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const sx = (p, m, f) => p && p.sex === 'f' ? f : m;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const nodeOf = g => nodes(g)[g.loc] || {};
+const nodeScene = g => nodeOf(g).scene || 'map';
+const PL = g => Math.max(1, C.partyLevel ? C.partyLevel(g) : 1);
+const md = (h, k) => R.mod(((h && h.stats) || {})[k] || 10);
+const dcl = (h, k) => { try { const d = Q.decl(h.name, h.sex); return (d && d[k]) || h.name; } catch (e) { return h.name; } };
+const isTat = h => !!h && h.cls === 'tat', isDush = h => !!h && h.cls === 'dushegub';
+const chk = (h, stat, skill, dc, bonus) => { const r = R.check(h, stat, skill, dc - (bonus || 0)); return r.ok; };
+const st = g => { const s = g.rg = g.rg || {}; s.hon = s.hon || {tat: 0, dush: 0}; s.last = s.last || {}; s.off = s.off || {}; s.giv = s.giv || {}; s.n = s.n || {tat: 0, dush: 0}; return s; };
+const tidOf = t => String((t && t.tid) || '').split('#')[0];
+
+/* ================= вещи: потолок +2 ================= */
+C.rgCap = function (id) {
+  if (!id || !C.isMagic || !C.isMagic(id)) return id; const o = C.magicParse(id); if (!o) return id; const cp = K().CAP;
+  o.bonus = Math.min(o.bonus || 0, cp); o.props = (o.props || []).map(p => ({id: p.id, lvl: Math.min(p.lvl, cp)})); return C.magicId(o);
+};
+const trinket = L => { const pool = Object.values(DATA.items).filter(x => x && x.id && !(C.isMagic && C.isMagic(x.id)) && !/^m\??:/.test(x.id) && (x.category === 'самоцветы' || /^tr_(serebr|kurgan|visoch|obereg)/.test(x.id)) && x.price && x.price <= 800 * L); return pool.length ? pick(pool).id : null; };
+const magicFor = (L, tier) => { if (!C.rollMagic) return null; const o = C.magicParse(C.rollMagic(L + tier, {unknown: true})); if (!o) return null;
+  if (tier >= 3 && o.bonus && o.bonus < K().CAP && R.rand() < 0.5) o.bonus = K().CAP; return C.rgCap(C.magicId(o)); };
+
+/* ================= сундуки по замку ================= */
+C.RG_LOCK = ['простой', 'крепкий', 'хитрый', 'мастерский', 'заговорённый'];
+const LOCKT = ['Замок простой, висячий.', 'Замок крепкий, в два оборота.', 'Замок хитрый, с секретом: ключ входит, а не поворачивается.',
+  'Замок мастерский, такие делают на заказ и за большие деньги.', 'Замок заговорённый: по железу бегут знаки, и пальцы от них стынут.'];
+const BOX = {
+  battle: ['Сундучок под рогожей', 'Окованный сундук у костра', 'Ларец, прибитый к полу телеги', 'Сундук вожака, окованный в три полосы', 'Тяжёлый сундук с резной крышкой'],
+  house: ['Укладка под лавкой', 'Сундук в горнице, под вышитым покрывалом', 'Ларец в изголовье хозяйской постели', 'Кованый ларь в чулане, за кадками', 'Ларец в стене, за печным камнем'],
+  dungeon: ['Ларец в нише', 'Окованный ларец под плитой', 'Ларец за ложной кладкой', 'Хозяйский ларец за кладкой, обёрнутый в истлевшую кожу', 'Чёрный ларец в нише, обвитый медной проволокой']};
+const lockBonus = h => 2 * T(h, 'zamki') + (isTat(h) ? 4 : 0);
+const seeBonus = h => 2 * T(h, 'lovushki_poisk') + (isTat(h) ? 5 : 0);
+const disBonus = h => 2 * T(h, 'vzlom') + (isTat(h) ? 4 : 0);
+/* ловушка: чем хитрее замок, тем злее */
+const spring = (g, tier, h, L, hs) => {
+  if (tier >= 4) { hs.forEach(x => { x.hp = Math.max(1, x.hp - (R.d(6) + R.d(6) + L + (x === h ? R.d(6) : 0))); }); return 'Знаки на замке вспыхивают белым — холод бьёт по рукам и лицам всех, кто стоял рядом.'; }
+  if (tier === 3) { h.hp = Math.max(1, h.hp - (R.d(6) + R.d(6) + L)); return `Щёлк — из-под крышки бьёт самострельный болт. ${h.name} падает на колено, зажимая бок.`; }
+  if (tier === 2) { h.hp = Math.max(1, h.hp - (R.d(6) + L)); let t = `Из щели у замка выскакивает игла, тёмная от смазки, и входит в ладонь. ${h.name} шипит сквозь зубы.`;
+    if (C.venomOut && R.rand() < 0.5) { try { const v = C.venomOut(g, h, L); if (v && v.text) t += ' ' + v.text; } catch (e) {} } return t; }
+  h.hp = Math.max(1, h.hp - (R.d(4) + Math.ceil(L / 2))); return `Щёлк — игла колет в палец. ${h.name} морщится: пустяк, но обидно.`;
+};
+/* o: {tier, L, where: 'battle'|'house'|'dungeon', foes, barrow, noNote} → {lines, m, items, tier, clean} */
+C.rgChest = function (g, o) {
+  o = o || {}; const hs = C.alive(g); if (!hs.length) return null;
+  const tier = clamp(o.tier | 0, 0, 4), L = o.L || PL(g), where = BOX[o.where] ? o.where : 'battle', lines = [];
+  const tat = hs.filter(isTat).sort((a, b) => b.level - a.level)[0];
+  const lockH = hs.slice().sort((a, b) => (md(b, 'dex') + R.skill(b, 'Ловкость рук') + lockBonus(b)) - (md(a, 'dex') + R.skill(a, 'Ловкость рук') + lockBonus(a)))[0];
+  lines.push(`${BOX[where][tier]}. ${LOCKT[tier]}`);
+  /* ловушка */
+  if (R.rand() < K().TRAP[tier]) {
+    const tdc = 12 + 2 * tier + Math.floor(L / 3);
+    const seer = hs.slice().sort((a, b) => (md(b, 'wis') + seeBonus(b)) - (md(a, 'wis') + seeBonus(a)))[0];
+    if (chk(seer, 'wis', 'Поиск', tdc, seeBonus(seer)) || (C.partyToolHas && C.partyToolHas(g, 'zmeyka') && tier < 4)) {
+      const dz = hs.filter(h => isTat(h) || T(h, 'vzlom') >= 1).sort((a, b) => (md(b, 'dex') + disBonus(b)) - (md(a, 'dex') + disBonus(a)))[0];
+      if (!dz) lines.push(tier >= 3 ? `${seer.name} замечает у замка ловушку. Снять некому — крышку поддевают издали, копьём, и ловушка бьёт в пустоту.` : `${seer.name} замечает тонкую жилу у замка. Сундук открывают издали, древком: игла уходит в стену.`);
+      else if (chk(dz, 'dex', 'Ловкость рук', tdc + 1, disBonus(dz)) || (C.toolHas && C.toolHas(dz, 'zmeyka') && tier < 4)) lines.push(`${seer.name} замечает ловушку, ${dz === seer ? 'и сам' + sx(dz, '', 'а') : dz.name} снимает её — ${tier >= 4 ? 'стирает знаки по одному, не дыша' : tier >= 2 ? 'вынимает иглу, не касаясь острия' : 'режет жилу'}.`);
+      else lines.push(`${seer.name} замечает ловушку, но ${dz === seer ? 'рука дрогнула' : 'у ' + dcl(dz, 'g') + ' дрогнула рука'}. ${spring(g, tier, dz, L, hs)}`);
+    } else lines.push(spring(g, tier, lockH, L, hs));
+  }
+  /* замок */
+  const dc = K().LOCK_DC + K().LOCK_STEP * tier + Math.floor(L / 2);
+  const zag = !!(C.toolHas && C.toolHas(lockH, 'zagovor'));
+  const clean = (tier < 4 || tat || zag) && (chk(lockH, 'dex', 'Ловкость рук', dc, lockBonus(lockH)) || (zag && tier < 4));
+  let m = (R.d(4) + 1) * (50 + 40 * L) * K().MUL[tier]; const items = [];
+  if (clean) {
+    lines.push(pick(tier >= 3 ? [`${lockH.name} долго слушает замок, как сердце, — и тот сдаётся без звука.`, `${lockH.name} работает двумя отмычками сразу. Щелчок — тихий, как выдох.`]
+      : [`${lockH.name} поддевает замок — крышка открывается без звука.`, `${lockH.name} поворачивает отмычку, и замок щёлкает.`]));
+    if (o.foes && o.foes.length && C.dropOf && R.rand() < 0.5 + 0.1 * tier) { const u = pick(o.foes); const it = (C.dropOf(Object.assign({}, u, {ref: u.ref, group: o.barrow ? 'нежить' : u.group, level: L + 1 + tier}), g) || []).filter(Boolean)[0]; if (it) items.push(it); }
+    else if (R.rand() < 0.25 + 0.12 * tier) { const it = trinket(L + tier); if (it) items.push(it); }
+    if (R.rand() < K().MAGIC[tier] * (tat ? K().TAT_MAGIC : 1)) { const it = magicFor(L, tier); if (it) items.push(it); }
+  } else if (tier <= 1) { lines.push('Замок не поддаётся — крышку сбивают обухом. Что-то внутри бьётся и рассыпается.'); m *= 0.5; }
+  else if (tier >= 4 && !tat && !zag) { lines.push('Заговорённый замок не берёт ни отмычка, ни обух: знаки держат крышку, как печать. Отряд отдирает доску сбоку и выгребает, что пролезло в щель.'); m *= 0.25; }
+  else { lines.push('Замок не дался. Крышку взламывают силой — секрет внутри успевает сработать, и половина добра остаётся в зажимах.'); m *= 0.35; }
+  if (tat && R.rand() < 0.45 + 0.1 * T(tat, 'zamki') + 0.05 * tier) { m += 30 * L * R.d(4) * Math.sqrt(K().MUL[tier]);
+    if (clean && tier >= 2 && R.rand() < 0.35) { const it = trinket(L + tier); if (it) items.push(it); }
+    lines.push(`${tat.name} простукивает дно — двойное. Там ещё.`); }
+  m = Math.round(m / 10) * 10; g.purse += m;
+  const got = new Map(hs.map(h => [h, 0])); const its = items.filter(Boolean).map(C.rgCap);
+  its.forEach(id => { const h = C.lootTo ? C.lootTo(hs, id, got) : hs[0]; got.set(h, (got.get(h) || 0) + 1); h.inv.push(id); });
+  lines.push(`Внутри: ${R.priceText(m)}${its.length ? ', ' + its.map(id => ((R.item(id) || {}).name || id).toLowerCase()).join(', ') : ''}.`);
+  if (!o.noNote) C.note(g, lines.join(' '));
+  return {lines, m, items: its, tier, clean};
+};
+/* ступень замка после боя: у вожаков, в местах и курганах — хитрее */
+C.rgChestTier = function (g, o) {
+  o = o || {}; const L = o.L || PL(g); let t = Math.floor(L / 5);
+  if (o.leader) t++; if (o.poi || o.job) t++; if (o.barrow) t++;
+  const r = R.rand(); if (r < 0.3) t--; else if (r > 0.8) t++;
+  if (L <= 2) t = Math.min(t, 2);
+  return clamp(t, 0, 4);
+};
+C.rgChestBattle = function (g, S, spec, foes, barrow) {
+  const tier = C.rgChestTier(g, {leader: (foes || []).some(u => u.leader), poi: spec && spec.poi, job: spec && spec.job, barrow});
+  return C.rgChest(g, {tier, where: 'battle', foes, barrow});
+};
+
+/* ================= честь среди своих ================= */
+const HK = {
+  tat: {who: 'тихих', name: 'тихие люди', title: 'У тихих людей', neg: 'меченый', steps: ['чужак', 'на примете', 'свой человек', 'вхож в круг', 'старший круга']},
+  dush: {who: 'ночных', name: 'ночные', title: 'Человек без лица', neg: 'меченый', steps: ['чужак', 'на примете', 'свой нож', 'ночной брат', 'старший круга']},
+};
+const FEM = {'чужак': 'чужачка', 'свой человек': 'своя', 'вхож в круг': 'вхожа в круг', 'старший круга': 'старшая круга', 'ночной брат': 'ночная сестра', 'свой нож': 'свой нож', 'на примете': 'на примете'};
+const stepWord = (k, rk, h) => { if (rk < 0) return h && h.sex === 'f' ? 'меченая' : 'меченый'; const w = HK[k].steps[rk]; return h && h.sex === 'f' ? (FEM[w] || w) : w; };
+C.rgHon = (g, k) => (st(g).hon[k] || 0);
+C.rgRank = (g, k) => { const v = C.rgHon(g, k); if (v < 0) return -1; let r = 0; K().HON.forEach((th, i) => { if (v >= th) r = i + 1; }); return r; };
+C.rgWord = (g, k, h) => stepWord(k, C.rgRank(g, k), h);
+C.rgHonAdd = function (g, k, d, why) {
+  if (!d || !HK[k]) return; const s = st(g), r0 = C.rgRank(g, k);
+  s.hon[k] = clamp((s.hon[k] || 0) + d, K().HON_MIN, K().HON_MAX); const r1 = C.rgRank(g, k);
+  if (C.sideAdd) C.sideAdd(g, 'nav', d > 0 ? 0.25 : -0.25);
+  if (g.camp === 'free' && C.facAdd && k === 'tat') try { C.facAdd(g, 'tikhie', d > 0 ? 0.5 : -1, {noChain: 1}); } catch (e) {}
+  if (r1 !== r0) { const h = (C.alive(g) || []).find(x => k === 'tat' ? isTat(x) : isDush(x));
+    C.note(g, r1 < 0 ? `Среди ${HK[k].who} о вас больше не говорят — вас помнят: ${C.rgWord(g, k, h)}.${why ? ' За ' + why + '.' : ''}`
+      : r1 > r0 ? `Среди ${HK[k].who} о вас говорят иначе: теперь вы — ${C.rgWord(g, k, h)}.` : `Среди ${HK[k].who} к вам охладели: теперь вы — ${C.rgWord(g, k, h)}.`); }
+};
+const circleOf = T => T && T.rg;
+const heroesOf = (g, k) => C.alive(g).filter(k === 'tat' ? isTat : isDush).sort((a, b) => b.level - a.level);
+
+/* ================= особые люди: кто даёт заказы ================= */
+const NICK = ['Сыч', 'Молчан', 'Филин', 'Ворон', 'Полоз', 'Кривец'];
+const giverAt = (g, k) => { const s = st(g), key = k + '|' + g.camp + '|' + g.loc; if (s.giv[key]) return s.giv[key];
+  const n = nodeOf(g), town = n.kind === 'город', x = hsh(key + ':' + (g.seed || ''));
+  let p;
+  if (k === 'dush') p = Object.assign(Q.decl(NICK[x % NICK.length], 'm'), {sex: 'm', role: 'человек без лица', face: ''});
+  else if (town) p = Object.assign(Q.person(g, 'm', 'nolgrim'), {role: x % 3 ? 'скупщик краденого' : 'тихий человек'});
+  else p = Object.assign(Q.person(g, 'f', 'nolgrim'), {role: 'хозяйка корчмы'});
+  s.giv[key] = p; return p; };
+const GREET = {
+  tat: [['Кто стучит не так — тому не открывают. Ты стучишь так. Садись, коли пришёл, только руки держи на столе.', 'Стук знаешь. Слово знаешь? Ну, скажешь потом. Работа есть — маленькая, для чужих.'],
+    ['А, это ты. Помню, помню. Садись ближе к печи, там не слышно.', 'Слыхали про тебя. Не много, но и не худо.'],
+    ['Свой пришёл. Налей ему, — кивает за спину. — Есть дело.', 'Для своих у нас и место есть, и кружка.'],
+    ['Тебя ждали. Старшие говорят: дело тонкое, а тонкое мы даём не всякому.', 'Садись. Дверь за тобой я сам закрою.'],
+    ['Тебе — первым. Про такие дела и в своём кругу молчат.', 'Старшему не стучат — старшему открывают сами.']],
+  dush: [['Нож кладут рукоятью к себе, если пришли за работой. Вот так. Значит, понимаешь.', 'Ночь долгая. Ты кто такой, чтобы в ней работать?'],
+    ['Видели твою работу. Чисто. Посмотрим, как дальше.', 'Ночь долгая.'],
+    ['Свой нож. Садись. Слушай и не перебивай.', 'Ночь долгая — до света доживём.'],
+    ['Ночные тебя знают. Есть голова, за которую дают много. Не всякому её доверят.', 'Слушай. Говорю один раз.'],
+    ['Старшему круга не предлагают — старшему рассказывают. Решай сам.', 'Ночь долгая, а у тебя её больше, чем у других.']]};
+const INTRO = {
+  tat: (g, p) => p.role === 'хозяйка корчмы' ? `Задняя дверь корчмы, три удара и один. Открывает ${p.n}, хозяйка: в одной руке лучина, другая под фартуком.` :
+    p.role === 'скупщик краденого' ? `Лавка за торгом, где днём торгуют старым железом. Три удара и один. ${p.n}, скупщик, отодвигает засов не сразу.` :
+    `Дом с закрытыми ставнями. Три удара и один — и из-за двери тихо: «Кто?» — «Я из тихих». ${p.n} открывает.`,
+  dush: (g, p) => `В дальнем углу корчмы, где свеча не достаёт, сидит человек в низко надвинутом куколе. Лица не видно, видно только руки — чистые, с коротко стриженными ногтями. Зовут его ${p.n}, и вряд ли это имя.`};
+
+/* ================= заказы: нити ================= */
+if (Q.THREAT && Q.THREAT.bandits && !Q.THREAT.rg_storozh) {
+  Q.THREAT.rg_storozh = Object.assign({}, Q.THREAT.bandits, {n: 'сторожа', i: 'сторожами', gen: 'pl', a: 'сторожей', g: 'сторожей', pool: ['strazhnik', 'strazhnik', 'naemnik', 'opolchenets', 'strazhnik'], human: 1});
+  Q.THREAT.rg_nozhi = Object.assign({}, Q.THREAT.bandits, {n: 'ночные ножи', i: 'ночными ножами', gen: 'pl', a: 'ночных ножей', g: 'ночных ножей', pool: ['naemnyy_ubiytsa', 'naemnyy_ubiytsa', 'tat', 'naemnik'], human: 1});
+  if (Q.THREAT_W) Q.THREAT_W.rg_storozh = Q.THREAT_W.rg_nozhi = 0;
+}
+const PLACE = (n, at, to) => ({n, a: n, at, to});
+/* честь за исход + награда сверх платы на высоких ступенях */
+const hon = (k, okD, badD, more) => (g, t, j, c, ok) => {
+  C.rgHonAdd(g, k, ok ? okD : badD, ok ? null : 'шум');
+  st(g).n[k] = (st(g).n[k] || 0) + (ok ? 1 : 0);
+  const rk = (t.f && t.f.rk) || 0, hs = heroesOf(g, k), h = hs[0] || C.alive(g)[0];
+  if (ok && okD > 0 && rk >= 2 && h) {
+    if (k === 'tat' && R.rand() < 0.2 + 0.1 * rk) { const it = magicFor(PL(g), rk); if (it) { h.inv.push(it); C.note(g, `Сверх платы ${c.zak ? c.zak.n : 'заказчик'} кладёт на стол свёрток: «Из запасов круга. Своим — по чести». Внутри — ${((R.item(it) || {}).name || 'вещь').toLowerCase()}.`); } }
+    if (k === 'dush' && R.rand() < 0.5) { h.inv.push(rk >= 3 ? 'zelye_yad' : 'yad_prostoy'); C.note(g, `${c.zak ? c.zak.n : 'Заказчик'} молча ставит рядом с серебром склянку тёмного стекла. Ночные платят и тем, что пригодится в работе.`); } }
+  if (more) more(g, t, j, c, ok);
+};
+const donos = k => (g, t, j, c) => { const v = C.rgHon(g, k); C.rgHonAdd(g, k, Math.min(-12, -3 - v), 'донос'); }; // донос — всегда меченый
+const shame = (k, d) => (g, t, j, c) => { C.rgHonAdd(g, k, d, 'обман своих'); };
+/* хвост доноса: свои приходят сами */
+const MEST = {
+  tat: {title: 'Тихие не прощают доноса', giver: 'zak', vic: 'zak', wit: 'wit', kind: 'bandits', thr: 'bandits', stages: ['guard'], pay: 0.6, noPayLine: 1,
+    obsBy: {guard: c => `На выходе из переулка — двое у стены, будто ждут кого-то. Ждут вас. Третий сидит на крыше сарая и свистит три раза и один.`},
+    hook: c => [['n', `Утром на вашем пороге — дохлая крыса, перевязанная красной ниткой. Так тихие метят тех, кто донёс.`],
+      ['zak', `«У тихих за донос не вешают. У тихих — забывают. А чтобы забыли покрепче, тебя проводят. Вечером, за торгом. Приходи сам — или за тобой придут»`]],
+    ask: c => `Можно и серебром. Серебро тоже помогает забыть.`, call: c => `Тихие ждут вас вечером за торгом.`,
+    clues: [c => `За торгом пахнет дёгтем и мокрой соломой. ${c.zak.n} стоит посреди двора и не прячется: за ним — пятеро.`],
+    twist: c => `«Я тебя за стол ${sx(c.zak, 'сажал', 'сажала')}, — говорит ${c.zak.n}. — Хлеб с тобой ${sx(c.zak, 'ломал', 'ломала')}. А ты меня — страже. Не за серебро даже. Так, по глупости».`,
+    fork: c => `Драться — значит воевать с тихими всего края. Платить — значит признать долг.`, ask2: 'Чем кончится?',
+    ends: [
+      {t: 'Драться', fight: 1.1, thr: 'bandits', mul: 0.3, end: true,
+        ok: c => `Двор за торгом пустеет. ${c.zak.n} уходит, держась за руку, и больше на торгу не показывается. Тихие о вас не забудут — но и подходить без нужды не станут.`,
+        log: c => `«Тихие не прощают доноса»: люди тихих побиты за торгом.`},
+      {t: 'Заплатить виру', cost: 1.5, mul: 0, ex: {noPay: 1}, end: true, act: (g) => { const s = st(g); s.hon.tat = Math.max(s.hon.tat || 0, 0); C.note(g, 'Тихие взяли виру. Для них вы теперь — чужак, будто и не было вас.'); },
+        ok: c => `${c.zak.n} пересчитывает серебро, не глядя на вас. «Всё. Забыли». И уходит, а за ним — пятеро.`,
+        log: c => `«Тихие не прощают доноса»: вира заплачена.`}]},
+  dush: {title: 'Ночные помнят', giver: 'zak', vic: 'zak', wit: 'wit', kind: 'bandits', thr: 'rg_nozhi', stages: ['night'], pay: 0.6, noPayLine: 1,
+    obsBy: {night: c => `Ночь без луны. На постоялом дворе кто-то гасит фонарь у конюшни, потом второй. Шаги по крыше — лёгкие, как у кота.`},
+    hook: c => [['n', `На столе, где вы ужинали, кто-то вырезал ножом короткую черту. Одну. Ночные так отмечают тех, кто продал своих.`],
+      ['zak', `«Ты продал заказ. Нож, который продаёт своих, ночные ломают. Это не злоба. Так заведено»`]],
+    ask: c => `Можно откупиться. Ночные берут серебром — но дорого.`, call: c => `Ночные пришли за вами.`,
+    clues: [c => `На лестнице — тень, и ещё одна у окна. Ножи без блеска: вычернены сажей.`],
+    twist: c => `«Не держи зла, — говорит из темноты ${c.zak.n}. — Ты сам выбрал. Мы только пришли».`,
+    fork: c => `Драться с ночными — значит до конца жизни спать вполглаза. Откупиться — значит заплатить дважды.`, ask2: 'Чем кончится?',
+    ends: [
+      {t: 'Встретить ножи ножами', fight: 1.2, thr: 'rg_nozhi', mul: 0.3, end: true,
+        ok: c => `К рассвету на постоялом дворе тихо. Ночные, кто ушёл, унесли своих. ${c.zak.n} больше не садится в тёмный угол корчмы — по крайней мере, когда там вы.`,
+        log: c => `«Ночные помнят»: ножи ночных отбиты.`},
+      {t: 'Откупиться', cost: 1.6, mul: 0, ex: {noPay: 1}, end: true, act: (g) => { const s = st(g); s.hon.dush = Math.max(s.hon.dush || 0, 0); C.note(g, 'Ночные взяли серебро. Для них вы теперь — чужак, и только.'); },
+        ok: c => `Кошель уходит в темноту, и темнота отвечает: «Ночь долгая. Живи».`,
+        log: c => `«Ночные помнят»: откупились от ночных.`}]},
+};
+const GUILD = {tat: [], dush: []};
+const mkT = o => { const T = QT.T[o.id] = {id: o.id, title: o.title, manual: 1, multi: 1, start: 's1', rg: o.rg || null, folk: o.folk ? 1 : 0, min: o.min || 0, cast: o.cast,
+  steps: Object.assign({s1: o.s1}, o.rg ? {mest: MEST[o.rg]} : {})};
+  if (o.folk) { T.manual = 0; T.ok = () => false; } // простые люди: предложение на доске (rogue_guild), но сам движок такие нити не начинает
+  if (o.rg) GUILD[o.rg].push(T); return T; };
+
+/* ---------- тать: украсть ---------- */
+mkT({id: 'rg_lavka', title: 'Ларец из лавки', rg: 'tat', min: 0,
+  cast: {zak: {sex: 'm', role: 'тихий человек'}, vic: {sex: 'm', role: 'лавочник'}, wit: {sex: 'f', role: 'работница лавки'}},
+  s1: {title: c => `Ларец из лавки ${c.vic.g}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'rg_storozh', pay: 0.8,
+    stagesBy: [['night', 'locked'], ['night', 'locked'], ['guard', 'night', 'locked']],
+    place: c => PLACE(`лавка ${c.vic.g}`, `у лавки ${c.vic.g}`, `к лавке ${c.vic.g}`),
+    obsBy: {night: c => `Лавка ${c.vic.g} за торгом: ставни на болтах, во дворе цепной пёс. Ночью по улице ходит сторож с колотушкой — раз в четверть часа, туда и обратно.`,
+      guard: c => `У ворот лавки дремлет нанятый на ночь детина с дубиной. ${c.vic.n} нынче осторожен: видно, совесть не спит.`,
+      locked: c => `Подпол под лавкой заперт на крепкий замок. Ключ ${c.vic.n} носит на шее — но ведь у всякого, кто боится потерять ключ, есть второй.`},
+    hook: c => [['zak', `«${c.vic.n} держит лавку ${QT.inAt(c)}. В подполе у него ларец — не его. Вдова сапожника отдала туда мужнины деньги на сохранение, а теперь ${c.vic.n} говорит: не было никакого ларца»`],
+      ['zak', `«Вдова пришла к нам. Мы берём своё — десятую часть. Остальное — ей. Работа для чужих: посмотрим, какие у тебя руки»`]],
+    ask: c => `Без крови. Лавочник нам ещё пригодится — живой и напуганный.`, call: c => `Есть работа. Маленькая.`,
+    clues: [c => `${c.wit.n}, работница, шепчет у колодца: «Хозяин подпол на ночь запирает, а второй ключ прячет под порогом — сама видела».`,
+      c => `Ключ под порогом и правда есть: завёрнут в тряпицу, пахнет дёгтем. ${c.vic.n} боится не воров — боится себя забыть.`,
+      c => `В подполе пахнет мышами и воском. Ларец — под мешками с крупой, на крышке вырезан сапожный нож: вдовья метка.`],
+    twist: c => `Под вдовьим ларцом — второй, поменьше. В нём долговые бирки и чужие заклады: ${c.vic.n} «не помнит» уже не первый.`,
+    fork: c => `Можно взять один вдовий ларец, как велено. Можно выгрести весь подпол — тогда ${c.vic.n} поднимет крик на весь торг. А можно отнести бирки страже, но придётся сказать, кто вас послал.`, ask2: 'Что брать?',
+    ends: [
+      {t: 'Взять вдовий ларец и уйти тихо', check: ['dex', 'Скрытность', 0], failFight: 0.8, thr: 'rg_storozh', mul: 1, act: hon('tat', 3, 1),
+        ok: c => `Ключ на место, ларец под плащ, пёс так и не проснулся. Утром ${c.vic.n} открывает лавку как ни в чём не бывало — и только к обеду лезет в подпол. Крика не слышно: кричать ему не о чем.`,
+        bad: c => `Ларец тяжелее, чем думалось: мешок с крупой съезжает, гремит на весь подпол. Наверху топот — сторожа.`,
+        won: c => `Сторожа лежат во дворе, ларец у вас. Тихо не вышло: к утру о том, что лавку обнесли, знает весь торг.`,
+        log: c => `«Ларец из лавки»: вдовий ларец вернулся к тихим.`},
+      {t: 'Выгрести подпол дочиста', mul: 1.35, act: hon('tat', 1, 1, g => { C.repAdd && C.repAdd(g, g.loc, -1, 'лавку обнесли'); }),
+        ok: c => `Мешок за мешком, заклад за закладом. Наутро ${c.vic.n} воет на весь торг, а ${c.zak.n} пересчитывает добычу и качает головой: «Жадные руки долго не живут. Но серебро — серебро».`,
+        log: c => `«Ларец из лавки»: подпол ${c.vic.g} выметен дочиста.`},
+      {t: 'Отнести бирки страже и назвать заказчика', side: ['oko', 1], mul: 0.5, act: donos('tat'),
+        ok: c => `Стража выслушивает вас и забирает бирки. ${c.vic.n} платит выкуп за молчание. А тихий дом за торгом в ту же ночь пустеет — до времени.`,
+        log: c => `«Ларец из лавки»: заказ тихих сдан страже.`, next: {s: 'mest', d: 3, via: 'rumor'}},
+    ]}});
+mkT({id: 'rg_persten', title: 'Перстень купца', rg: 'tat', min: 1,
+  cast: {zak: {sex: 'm', role: 'тихий человек'}, vic: {sex: 'm', role: 'купец'}, wit: {sex: 'f', role: 'ключница'}},
+  s1: {title: c => `Перстень купца ${c.vic.g}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'rg_storozh', pay: 1,
+    stagesBy: [['guard', 'locked'], ['guard', 'locked'], ['guard', 'night', 'locked'], ['witness', 'guard', 'night', 'locked']],
+    place: c => PLACE(`двор купца ${c.vic.g}`, `у двора ${c.vic.g}`, `ко двору ${c.vic.g}`),
+    obsBy: {guard: c => `У ворот купеческого двора двое с топорами — ${c.vic.n} не скупится на сторожей. Псы спущены с цепи.`,
+      night: c => `В доме ${c.vic.g} не спят до полуночи: считают выручку. Свет гаснет в последнюю очередь в горнице, где стоит ларец.`,
+      locked: c => `Ларец в горнице — на хитром замке, и ключ ${c.vic.n} носит на поясе даже в бане.`,
+      witness: c => `${c.wit.n}, ключница, знает дом как свои пять пальцев. Знает и то, что хозяин делает с чужими печатями. Но пока она только мнёт фартук.`},
+    hook: c => [['zak', `«У ${c.vic.g} на пальце печатка. Не его — товарища покойного. ${c.vic.n} снял её с мёртвой руки и теперь ставит чужой печатью долги вдове этого товарища»`],
+      ['zak', `«Вдова должна нам не была. А теперь — по грамоткам — должна всем. Нам нужен перстень. Без перстня грамотки — береста»`]],
+    ask: c => `Перстень принести. Купца не трогать: мёртвый купец — это дознание, а дознание нам ни к чему.`, call: c => `Нужна печатка с пальца купца.`,
+    clues: [c => `Сторож у ворот, пьяный к ночи, хвастает: «Хозяин перстень снимает только в бане. И то — в ларец, а ларец — под себя»`,
+      c => `${c.wit.n} шепчет в сенях: «Он и мне грамотку показывал. Печать — не его. Я видела, как он её с руки снимал, когда гроб закрывали»`,
+      c => `В горнице на столе — грамотки, ещё не запечатанные. Почерк хозяина, имена вдовы и её детей.`, c => `Ларец под лавкой — с двойным дном. На дне — ещё две печатки, чужие.`],
+    twist: c => `Перстень — не на пальце и не в ларце: ${c.vic.n} держит его на шнурке под рубахой, на груди. Снять можно только с живого — или со спящего.`,
+    fork: c => `Снять перстень на пиру, в толкотне? Вынуть ночью со спящего? Или подменить на медный, а настоящий продать на сторону — дороже, чем заплатят тихие?`, ask2: 'Как брать?',
+    ends: [
+      {t: 'Снять со шнурка на пиру, в толкотне', check: ['dex', 'Ловкость рук', 2], failFight: 1, thr: 'rg_storozh', mul: 1.1, act: hon('tat', 4, 1),
+        ok: c => `${c.vic.n} поднимает чашу за здравие гостей — и не замечает, как шнурок на шее стал короче. До утра никто ничего не хватился.`,
+        bad: c => `Пальцы цепляются за шнурок, ${c.vic.n} хватается за грудь: «Держи!» Сторожа уже бегут от ворот.`,
+        won: c => `Перстень у вас, сторожа побиты, пир разбежался. Тихо не вышло — но дело сделано.`,
+        log: c => `«Перстень купца»: печатка снята с ${c.vic.g}.`},
+      {t: 'Вынуть ночью со спящего', check: ['dex', 'Скрытность', 1], failFight: 1, thr: 'rg_storozh', mul: 1, act: hon('tat', 3, 1),
+        ok: c => `${c.vic.n} храпит на всю горницу. Нож по шнурку — и перстень в ладони. Утром купец ищет печатку по всему дому и винит ключницу. ${c.wit.n} только пожимает плечами.`,
+        bad: c => `Половица скрипит, ${c.vic.n} открывает глаза. Крик. Псы.`,
+        won: c => `Перстень в руке, псы и сторожа позади. Купец жив — но спит теперь с топором под подушкой.`,
+        log: c => `«Перстень купца»: печатка вынута ночью.`},
+      {t: 'Подменить медным, а настоящий продать на сторону', check: ['cha', 'Обман', 2], mul: 1.8, badMul: 0.3, act: shame('tat', -4),
+        ok: c => `Медная печатка уходит к тихим, настоящая — к меняле из чужого края, за хорошее серебро. Через седмицу ${c.zak.n} смотрит на вас долго и ничего не говорит. Тихие умеют считать.`,
+        bad: c => `Меняла узнаёт печатку и смеётся вам в лицо: «Это же печатка ${c.vic.g}! Да я с ним сам торгую». Пришлось уходить налегке. А ${c.zak.n} уже знает.`,
+        log: c => `«Перстень купца»: тихие получили медную подделку.`},
+    ]}});
+mkT({id: 'rg_gramota', title: 'Грамота из терема', rg: 'tat', min: 2,
+  cast: {zak: {sex: 'm', role: 'тихий человек'}, vic: {sex: 'm', role: 'боярин'}, wit: {sex: 'f', role: 'челядинка'}},
+  s1: {title: c => `Грамота из терема ${c.vic.g}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'rg_storozh', pay: 1.3,
+    stagesBy: [['guard', 'climb', 'locked'], ['guard', 'climb', 'locked'], ['guard', 'climb', 'locked'], ['guard', 'climb', 'night', 'locked']],
+    place: c => PLACE(`терем ${c.vic.g}`, `у терема ${c.vic.g}`, `к терему ${c.vic.g}`),
+    obsBy: {guard: c => `Терем ${c.vic.g} за высоким тыном. Во дворе — гридни, у крыльца — двое с копьями. Пускают только по слову.`,
+      climb: c => `Подклеть заперта, двери охраняют. Остаётся крыша: от конюшни до гульбища — локтей десять по мокрому тёсу.`,
+      night: c => `В тереме не спит старая нянька: ходит со свечой по переходам и бормочет. На каждый шорох поднимает голову.`,
+      locked: c => `Грамота в окованной укладке в боярской повалуше. Замок мастерский — такие делают на заказ, по одному.`},
+    hook: c => [['zak', `«${c.vic.n}, боярин, собрал список. Кто в городе ходит к тихим, кто у нас должен, кто прячет наших. Хочет продать его тем, кто платит за имена»`],
+      ['zak', `«В списке — сорок имён. Половина из них — люди, которые просто хлеб у нас в долг брали. Список нам нужен раньше, чем его купят»`]],
+    ask: c => `Дело тонкое. Если боярин хватится раньше времени — список перепишут. Если узнает, кто взял, — нас всех перепишут.`, call: c => `Нужна грамота из боярского терема.`,
+    clues: [c => `Гридень у тына жалуется соседу: «Боярин третий день не спит, всё пишет. Велел никого в повалушу не пускать — даже ключника»`,
+      c => `${c.wit.n}, челядинка, говорит тихо, не поднимая глаз: «Брат мой в том списке. За то, что мешок муки у тихих взял, когда дети болели. Берите, что надо, — я окно в переходе не закрою»`,
+      c => `На гульбище мокрые следы — кто-то уже ходил здесь ночью. Не вы первые хотите эту грамоту.`, c => `Нянька со свечой проходит в шаге от вас и шепчет: «Чур, чур». Видела — или нет?`],
+    twist: c => `В укладке — не одна грамота, а две. Вторая — ответ покупателя, с печатью без герба: «Возьмём. Цена — как условились. Имена — к Купале».`,
+    fork: c => `Взять грамоту и не оставить следа — как велено. Сжечь её прямо в повалуше, чтоб уж наверняка. Или вернуться к боярину утром и продать ему то, что вы знаете о тихих.`, ask2: 'Что сделать с грамотой?',
+    ends: [
+      {t: 'Взять грамоту и не оставить следа', check: ['dex', 'Скрытность', 2], failFight: 1.1, thr: 'rg_storozh', mul: 1.1, act: hon('tat', 5, 1),
+        ok: c => `Укладка закрыта, замок защёлкнут, на месте грамоты — чистый лист. ${c.vic.n} хватится не раньше, чем станет писать покупателю. А к тому времени сорок человек успеют уехать.`,
+        bad: c => `Мокрый тёс уходит из-под ноги, черепица гремит по гульбищу. Внизу — крики гридней.`,
+        won: c => `Грамота у вас, но терем на ногах. ${c.vic.n} знает, что список ушёл, — и знает, к кому.`,
+        log: c => `«Грамота из терема»: список ${c.vic.g} у тихих.`},
+      {t: 'Сжечь грамоту прямо в повалуше', mul: 0.8, act: hon('tat', 2, 1),
+        ok: c => `Береста горит быстро. Пепел в печь, укладку на место. Тихим не досталось ни листа — зато и покупателю не достанется. ${c.zak.n} кривится: «Мне бы её в руки. Ну да ладно, огонь тоже не болтает»`,
+        log: c => `«Грамота из терема»: список ${c.vic.g} сгорел.`},
+      {t: 'Продать боярину то, что знаете о тихих', side: ['oko', 1], mul: 1.2, act: donos('tat'),
+        ok: c => `${c.vic.n} слушает вас, кивает и отсчитывает серебро. В списке прибавляется имён — и ваших тоже, если подумать. Тихие узнают об этом раньше, чем вы выйдете за ворота.`,
+        log: c => `«Грамота из терема»: тихие проданы боярину.`, next: {s: 'mest', d: 3, via: 'rumor'}},
+    ]}});
+mkT({id: 'rg_zvezda', title: 'Серебряная звезда', rg: 'tat', min: 3,
+  cast: {zak: {sex: 'm', role: 'тихий человек'}, vic: {sex: 'm', role: 'ключарь храма Ока'}, wit: {sex: 'm', role: 'служка при храме'}, bo: {sex: 'm', role: 'боярин'}},
+  s1: {title: c => `Серебряная звезда`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'oko_guard', pay: 1.6,
+    stagesBy: [['guard', 'night', 'locked'], ['guard', 'night', 'locked'], ['guard', 'night', 'locked'], ['guard', 'night', 'locked'], ['witness', 'guard', 'night', 'locked']],
+    place: c => PLACE(`храм Ока`, `у храма Ока`, `к храму Ока`),
+    obsBy: {guard: c => `У дверей храма Ока всю ночь стоят двое в белом, со звёздами на груди. Сменяются в полночь — у колодца, на виду.`,
+      night: c => `Внутри горят лампады у звёздного камня. ${c.wit.n}, служка, спит на лавке у входа, но спит чутко — на каждый шорох поднимает голову.`,
+      locked: c => `Звезда — в ковчежце у звёздного камня. Ковчежец заперт ключарём, и замок на нём заговорённый: братья Ока не верят в простое железо.`,
+      witness: c => `${c.wit.n} видит вас у ограды. Мог бы кликнуть стражу. Не кликнул. Смотрит, ждёт, что скажете.`},
+    hook: c => [['zak', `«${c.bo.n}, боярин, поставил храму Ока звезду о восьми лучах — серебряную, в локоть. Добрый дар. Только серебро на неё он взял с села за недоимки. Последнее, с ложек и с девичьих колтов»`],
+      ['zak', `«Село собрало нам на дело то, что у него осталось. Хотят назад своё. Не звезду — серебро. Мы звезду переплавим, село получит долю»`]],
+    ask: c => `Храм — не лавка. Если схватят, вас не выкупит никто. Даже мы.`, call: c => `Есть дело для старших. В храме Ока.`,
+    clues: [c => `Стражи у дверей меняются в полночь у колодца и стоят там, пока не допьют. Двери в это время глядят в пустую улицу.`,
+      c => `${c.wit.n}, служка, бормочет во сне: «Не трогал… не я… ключарь сам…». Видно, есть ему что бояться.`,
+      c => `У звёздного камня — следы воска и пустой гвоздь в стене. Что-то здесь уже снимали.`, c => `В ковчежце звезда завёрнута в бархат. Под бархатом — грамотка ключаря: «Половину — на храм. Половину — себе, за труды».`],
+    twist: c => `${c.vic.n}, ключарь, и сам приглядывается к звезде: в ковчежце уже лежит оловянная — его. Настоящую он собирался подменить сам, на Коляду.`,
+    fork: c => `Взять звезду тихо и уйти. Подменить её своей оловянной — пусть ключарь думает, что его опередили его же руками. Или пойти к ключарю и сказать, кто и за чем придёт.`, ask2: 'Как быть со звездой?',
+    ends: [
+      {t: 'Взять звезду тихо, пока стража у колодца', check: ['dex', 'Скрытность', 3], failFight: 1.2, thr: 'oko_guard', side: ['oko', -1], mul: 1, act: hon('tat', 6, 1),
+        ok: c => `Звезда под плащом тяжелее, чем кажется. Стражи у колодца смеются чему-то своему. Утром в храме шум — но ключарь шумит тише всех: ему есть что прятать.`,
+        bad: c => `Ковчежец звякает о камень. ${c.wit.n} вскакивает с лавки и кричит — не со зла, со страху. От колодца бегут.`,
+        won: c => `Звезда у вас, стража побита у самых дверей храма. Свет видит, говорят братья. Теперь он видит и вас.`,
+        log: c => `«Серебряная звезда»: дар ${c.bo.g} ушёл из храма Ока.`},
+      {t: 'Подменить оловянной звездой ключаря', check: ['dex', 'Ловкость рук', 3], failFight: 1.2, thr: 'oko_guard', mul: 1.2, act: hon('tat', 7, 1),
+        ok: c => `Оловянная звезда ложится в бархат, серебряная — в мешок. Ключарь ещё год будет гадать, кто его опередил, — и никому не сможет пожаловаться.`,
+        bad: c => `Олово звякает о серебро. ${c.wit.n} открывает глаза.`,
+        won: c => `Подмена не удалась, но звезда у вас. Ключарь утром кричит громче всех — теперь ему нечем прикрыть свою.`,
+        log: c => `«Серебряная звезда»: ключарь остался с оловом.`},
+      {t: 'Сказать ключарю, кто придёт за звездой', side: ['oko', 2], mul: 0.8, act: donos('tat'),
+        ok: c => `Ключарь слушает, теребя звёздочку на шнурке, и платит — щедро, чтобы молчали. В ту же ночь у храма ставят вдвое больше стражи. Тихие считают.`,
+        log: c => `«Серебряная звезда»: тихие выданы храму Ока.`, next: {s: 'mest', d: 3, via: 'rumor'}},
+    ]}});
+
+/* ---------- душегуб: голова ---------- */
+mkT({id: 'rg_rab', title: 'Голова работорговца', rg: 'dush', min: 0,
+  cast: {zak: {sex: 'm', role: 'человек без лица'}, vic: {sex: 'm', role: 'работорговец'}, wit: {sex: 'f', role: 'беглая полонянка'}},
+  s1: {title: c => `Голова работорговца: ${c.vic.n}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'bandits', thr: 'bandits', pay: 0.9,
+    stagesBy: [['tracks', 'guard'], ['tracks', 'guard'], ['tracks', 'guard', 'night']],
+    place: c => PLACE(`стан работорговца`, `в стане у оврага`, `к стану у оврага`),
+    obsBy: {tracks: c => `${c.vic.n} не стоит на месте: два дня здесь, три там. Следы телег с решётчатыми бортами уходят в лес и петляют.`,
+      guard: c => `Стан у оврага: телеги в круг, костёр, при нём четверо с кистенями. В телегах кто-то тихо плачет.`,
+      night: c => `${c.vic.n} спит не у костра, а в отдельном шатре, и у входа всю ночь сидит его старший — не пьёт и не дремлет.`},
+    hook: c => [['n', 'Человек без лица кладёт на стол кошель и не убирает руки.'], ['zak', `«${c.vic.n}. Скупает людей за долги, берёт с дорог, кого никто не хватится, и гонит в Степь. За ним — кровь, и не одна. Те, кто платит, — родня тех, кого он продал»`]],
+    ask: c => `Голову. Полон — как сумеешь. За полон не платят, но и не мешают.`, call: c => `Есть голова. Дорогая.`,
+    clues: [c => `${c.wit.n}, беглая полонянка, ждёт вас у брода: «Я от них ночью ушла. Он сам в шатре спит, отдельно. Боится своих же»`,
+      c => `На телеге — колодки, свежие. В колодках — женщины и парни с ближних хуторов. Один смотрит на вас и не просит ничего.`,
+      c => `У шатра старший ${c.vic.g} точит нож и поёт вполголоса степную песню. Сменится он перед рассветом — ненадолго.`],
+    twist: c => `${c.vic.n} не спит: сидит у входа в шатёр и считает серебро. Увидел тень — и, кажется, понял, зачем она пришла.`,
+    fork: c => `Сделать дело тихо и уйти. Выйти открыто и освободить полон. Или взять его серебро и отпустить — он предлагает вдвое против заказа.`, ask2: 'Как кончить?',
+    ends: [
+      {t: 'Исполнить тихо', check: ['dex', 'Скрытность', 1], failFight: 1.1, thr: 'bandits', mul: 1, act: hon('dush', 3, 1),
+        ok: c => `${c.vic.n} так и не успевает крикнуть. Вы уходите тем же оврагом, а к рассвету полон сам сбивает колодки: сторожа проснулись без хозяина и разбежались.`,
+        bad: c => `Серебро звякает о камень, ${c.vic.n} вскакивает с криком. Кистени уже свистят.`,
+        won: c => `Стан у оврага затих. ${c.vic.n} лежит у своего шатра. Полон свободен — шумно, но свободен.`,
+        log: c => `«Голова работорговца»: ${c.vic.n} больше никого не продаст.`},
+      {t: 'Выйти открыто и освободить полон', fight: 1.2, thr: 'bandits', mul: 1, ex: {fame: 1}, act: hon('dush', 1, 1),
+        ok: c => `Бой короткий и злой. Колодки летят в костёр, полон расходится по своим хуторам, и кто-то из парней остаётся с вами до опушки — просто идти рядом. Ночные кивают: работа сделана. Только шума много.`,
+        log: c => `«Голова работорговца»: ${c.vic.n} убит в открытом бою, полон отпущен.`},
+      {t: 'Взять его серебро и отпустить', mul: 0, ex: {noPay: 1}, act: (g, t, j, c) => { const m = Math.round((j.pay || 0) * 1.6 / 10) * 10; g.purse += m; C.note(g, `${c.vic.n} отсчитывает вам ${R.priceText(m)} и уходит в ночь вместе с телегами.`); C.rgHonAdd(g, 'dush', -5, 'проданный заказ'); },
+        ok: c => `${c.vic.n} уходит, кланяясь. Телеги с решётками уходят с ним. Человек без лица ничего не говорит, когда вы возвращаетесь. Он уже знает.`,
+        log: c => `«Голова работорговца»: заказ продан самому работорговцу.`, next: {s: 'mest', d: 4, via: 'rumor'}},
+    ]}});
+mkT({id: 'rg_nasil', title: 'Голова насильника', rg: 'dush', min: 1,
+  cast: {zak: {sex: 'm', role: 'человек без лица'}, vic: {sex: 'm', role: 'сын мытника'}, wit: {sex: 'm', role: 'брат вдовы'}},
+  s1: {title: c => `Голова насильника: ${c.vic.n}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'bandits', thr: 'deserters', pay: 1,
+    stagesBy: [['tracks', 'guard'], ['tracks', 'guard'], ['witness', 'tracks', 'guard'], ['witness', 'tracks', 'guard', 'night']],
+    place: c => PLACE(`охотничий двор мытника`, `на охотничьем дворе за выгоном`, `к охотничьему двору за выгоном`),
+    obsBy: {tracks: c => `${c.vic.n} пьёт в трёх корчмах и ночует то тут, то там. Отец оплачивает ему и брагу, и тех, кто ходит за ним с дубинами.`,
+      guard: c => `На охотничьем дворе мытника — трое ратников, из беглых. Им платят не за то, чтобы охранять, а за то, чтобы не видеть.`,
+      witness: c => `${c.wit.n}, брат вдовы, ходит за вами по пятам и молчит. Он мог бы рассказать, где искать, — если поверит, что вы не от мытника.`,
+      night: c => `${c.vic.n} спит при свече: боится темноты. Над ним смеются за спиной — но свеча горит до утра.`},
+    hook: c => [['n', 'Человек без лица говорит негромко и ровно, как читает по бересте.'], ['zak', `«${c.vic.n}, сын мытника. Взял силой вдову гончара, а когда она пошла к судье, отец откупился. Вдова через седмицу ушла в реку. Её брат продал кузню, чтобы заплатить нам»`]],
+    ask: c => `Голову. Чтобы знали — за что. Но без шума: мытник поднимет всех, если догадается.`, call: c => `Есть голова. За ней — правда, которую купили.`,
+    clues: [c => `В корчме смеются: «Мытников сынок опять хвастал. Говорит — судья ему теперь кум»`,
+      c => `${c.wit.n} показывает вам вдовью ленту, чёрную от речной воды: «Вот всё, что от неё осталось. Её у реки закопали, без проводов»`,
+      c => `На охотничьем дворе у ворот — новые сапоги на колу: ратники мытника пропивают даже то, что им дают за молчание.`, c => `У свечи над постелью — грамотка от судьи: «Дело закрыто. Кланяйся отцу».`],
+    twist: c => `${c.vic.n} просыпается и не кричит. «Я знал, что придут, — говорит он и улыбается. — Отец заплатит вам втрое. Он всегда платит»`,
+    fork: c => `Исполнить, как заплачено. Или вытащить его к людям, на торг, и рассказать всем, за что, — пусть мир решает. Или взять мытниково серебро.`, ask2: 'Как кончить?',
+    ends: [
+      {t: 'Исполнить тихо', check: ['dex', 'Скрытность', 2], failFight: 1.1, thr: 'deserters', mul: 1, act: hon('dush', 4, 1),
+        ok: c => `Свеча гаснет. Утром на подушке находят чёрную вдовью ленту. Мытник ищет убийц по всем корчмам, а люди на торгу шепчутся: «За дело».`,
+        bad: c => `${c.vic.n} хватает свечу и швыряет вам в лицо. Крик, топот — ратники на ногах.`,
+        won: c => `Ратники мытника разбежались. ${c.vic.n} больше не встанет. Тихо не вышло — мытник знает, что это было за дело.`,
+        log: c => `«Голова насильника»: ${c.vic.n} заплатил за вдову гончара.`},
+      {t: 'Вытащить его к людям и рассказать, за что', check: ['str', 'Запугивание', 2], mul: 0.6, badMul: 0.3, ex: {fame: 1}, act: hon('dush', 1, -1),
+        ok: c => `${c.vic.n} стоит на торгу, а ${c.wit.n} рассказывает всё, при всех. Судья прячется, мытник платит вдовьему брату виру при свидетелях, сынка увозят из края в закрытой телеге. Ночные недовольны: заказ был на голову. Но брат вдовы плачет — впервые за месяц.`,
+        bad: c => `Толпа не верит: мытниковы люди кричат громче. ${c.vic.n} уходит, отряхиваясь, и смеётся.`,
+        log: c => `«Голова насильника»: правда о сыне мытника сказана на торгу.`},
+      {t: 'Взять мытниково серебро', mul: 0, ex: {noPay: 1}, act: (g, t, j, c) => { const m = Math.round((j.pay || 0) * 1.8 / 10) * 10; g.purse += m; C.note(g, `Мытник платит ${R.priceText(m)} за жизнь сына.`); C.rgHonAdd(g, 'dush', -6, 'проданный заказ'); },
+        ok: c => `Мытник платит щедро и смотрит на вас так, как смотрят на купленную вещь. ${c.wit.n} узнаёт обо всём на следующий день. Ночные — в тот же вечер.`,
+        log: c => `«Голова насильника»: заказ продан мытнику.`, next: {s: 'mest', d: 4, via: 'rumor'}},
+    ]}});
+mkT({id: 'rg_pred', title: 'Голова предателя', rg: 'dush', min: 2,
+  cast: {zak: {sex: 'm', role: 'человек без лица'}, vic: {sex: 'm', role: 'обозный старшина'}, wit: {sex: 'f', role: 'вдова возчика'}},
+  s1: {title: c => `Голова предателя: ${c.vic.n}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'bandits', thr: 'bandits', pay: 1.3,
+    stagesBy: [['tracks', 'witness', 'guard'], ['tracks', 'witness', 'guard'], ['tracks', 'witness', 'guard'], ['tracks', 'witness', 'guard', 'night']],
+    place: c => PLACE(`хутор старшины`, `на хуторе старшины`, `к хутору старшины`),
+    obsBy: {tracks: c => `${c.vic.n} сменил имя и бороду, но коня оставил прежнего — серого, с белой ноздрёй. Конь его и выдаёт: по следам подков, по конюхам на постоялых дворах.`,
+      witness: c => `${c.wit.n}, вдова возчика из того обоза, знает ${c.vic.a} в лицо. Знает — и боится: у неё дети, а у него люди.`,
+      guard: c => `Хутор за болотцем: частокол, собаки, и при старшине — те самые лихие, что резали обоз. Теперь они у него в работниках.`,
+      night: c => `${c.vic.n} спит в подклети, под полом, и вход заваливает на ночь бочкой. Предатели спят плохо.`},
+    hook: c => [['n', 'Человек без лица на этот раз не один: у стены стоит женщина в чёрном и смотрит на вас, не мигая.'], ['zak', `«${c.vic.n} вёл обоз. Сам свернул с тракта к оврагу, где ждали лихие. Двенадцать возчиков, и ни один не вернулся. Добычу он взял себе половину»`]],
+    ask: c => `Голову. Но сперва — пусть назовёт, кто с ним был. Платят и за имена.`, call: c => `Есть голова. Старая кровь.`,
+    clues: [c => `Конюх на постоялом дворе вспоминает: «Серый с белой ноздрёй? Был. Хозяин платил серебром, а сам без шапки — будто в шапке его кто признает»`,
+      c => `${c.wit.n} решается: «Он мужу моему чарку наливал в ту ночь. Сам. Я из-за телеги видела. А утром мужа не стало»`,
+      c => `На хуторе у частокола — телега с обозным клеймом, перекрашенная наспех. Под краской клеймо видно.`, c => `Бочка у входа в подклеть сдвинута: ${c.vic.n} не спит, ждёт.`],
+    twist: c => `«Не я один, — говорит ${c.vic.n}, когда понимает, что бежать некуда. — Я только вёл. А сговаривался другой. Хочешь — назову. Только жизнь мне оставь»`,
+    fork: c => `Исполнить сразу и тихо. Сначала вытрясти имена, а потом исполнить — так заплатят больше. Или поверить ему и отпустить за откуп.`, ask2: 'Как кончить?',
+    ends: [
+      {t: 'Исполнить сразу и тихо', check: ['dex', 'Скрытность', 3], failFight: 1.2, thr: 'bandits', mul: 1, act: hon('dush', 5, 1),
+        ok: c => `Подклеть затихает. Утром ${c.wit.n} получает из рук человека без лица мешочек серебра — «за мужа». Хутор пустеет к полудню: работники разбегаются, не дожидаясь, пока придут и за ними.`,
+        bad: c => `${c.vic.n} оказывается быстрее, чем думалось: кричит в отдушину, и хутор поднимается на ноги.`,
+        won: c => `Хутор взят с боем. ${c.vic.n} лежит в своей подклети. Тихо не вышло, но старая кровь отдана.`,
+        log: c => `«Голова предателя»: ${c.vic.n} ответил за обоз.`},
+      {t: 'Вытрясти имена, а потом исполнить', check: ['str', 'Запугивание', 2], failFight: 1.2, thr: 'bandits', mul: 1.3, ex: {xp: 1.3}, act: hon('dush', 6, 2),
+        ok: c => `${c.vic.n} называет троих — и все трое ещё живы и при деньгах. Человек без лица записывает имена на бересте и кивает: «Это — следующая работа. Твоя, если захочешь»`,
+        bad: c => `${c.vic.n} не ломается, а кричит. Его люди уже у подклети.`,
+        won: c => `Имена он так и не назвал, но и сам больше не скажет ничего. Хутор затих.`,
+        log: c => `«Голова предателя»: ${c.vic.n} назвал сообщников.`},
+      {t: 'Поверить и отпустить за откуп', mul: 0, ex: {noPay: 1}, act: (g, t, j, c) => { const m = Math.round((j.pay || 0) * 1.5 / 10) * 10; g.purse += m; C.note(g, `${c.vic.n} отдаёт вам ${R.priceText(m)} из обозной доли.`); C.rgHonAdd(g, 'dush', -6, 'проданный заказ'); },
+        ok: c => `${c.vic.n} уходит в ночь на сером коне с белой ноздрёй. ${c.wit.n} смотрит ему вслед и больше никогда с вами не заговорит.`,
+        log: c => `«Голова предателя»: предатель отпущен за откуп.`, next: {s: 'mest', d: 4, via: 'rumor'}},
+    ]}});
+mkT({id: 'rg_dozn', title: 'Голова дознавателя', rg: 'dush', min: 3,
+  cast: {zak: {sex: 'm', role: 'человек без лица'}, vic: {sex: 'm', role: 'дознаватель'}, wit: {sex: 'f', role: 'мать узника'}},
+  s1: {title: c => `Голова дознавателя: ${c.vic.n}`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'bandits', thr: 'oko_guard', pay: 1.7,
+    stagesBy: [['tracks', 'guard', 'locked'], ['tracks', 'guard', 'locked'], ['tracks', 'guard', 'locked'], ['tracks', 'guard', 'locked'], ['witness', 'tracks', 'guard', 'locked']],
+    place: c => PLACE(`подвал дознавателя`, `у дома дознавателя`, `к дому дознавателя`),
+    obsBy: {tracks: c => `${c.vic.n} ходит только днём и только со стражей. Ночует каждый раз в другом доме. Но к подвалу ходит всегда один — и всегда в одно время.`,
+      guard: c => `У дверей подвала — стражи с медными звёздами. Внутри кто-то стонет, глухо, сквозь тряпку.`,
+      locked: c => `Дверь подвала окована, замок мастерский. Ключ — только у ${c.vic.g}, на поясе, рядом с плетью.`,
+      witness: c => `${c.wit.n}, мать узника, третий день сидит у ограды. Её гонят, она возвращается. Она знает, когда он приходит.`},
+    hook: c => [['n', 'Человек без лица кладёт на стол не кошель, а медную звезду с обломанным лучом.'], ['zak', `«${c.vic.n}, дознаватель. Берёт людей по доносу и держит в подвале, пока не скажут то, что ему нужно. Кто сказал — того судят. Кто не сказал — того не находят»`]],
+    ask: c => `Голову. Это дело для старших: за дознавателем стоят те, кто не прощает. Если сорвётся — тебя будут искать всем краем.`, call: c => `Есть голова. Самая дорогая.`,
+    clues: [c => `${c.wit.n} шепчет у ограды: «Он приходит к сыну моему, когда на заставе бьют в било к смене стражи. Один. Стража остаётся наверху»`,
+      c => `В подвале, за решёткой, — трое. Один из них ещё может стоять. Он смотрит на вас и показывает на дверь в глубине: там ключи от цепей.`,
+      c => `На столе дознавателя — список имён. Половина вычеркнута. Против каждой вычеркнутой — одно слово: «упорствовал».`, c => `${c.vic.n} идёт по ступеням вниз и насвистывает. Плеть на поясе, ключ рядом.`],
+    twist: c => `${c.vic.n} узнаёт в вас чужих не сразу. А узнав, не зовёт стражу — улыбается: «Вы знаете, что за мной придут? За каждого дознавателя Палата берёт десять голов. Подумайте, чьих»`,
+    fork: c => `Исполнить тихо — и вывести узников, если успеете. Ударить открыто, когда он выйдет наверх. Или пойти к нему заранее и продать того, кто вас нанял.`, ask2: 'Как кончить?',
+    ends: [
+      {t: 'Исполнить тихо и вывести узников', check: ['dex', 'Скрытность', 3], failFight: 1.3, thr: 'oko_guard', side: ['oko', -1], mul: 1, act: hon('dush', 7, 2),
+        ok: c => `${c.vic.n} так и остаётся внизу, у своего стола. Узники уходят задним двором, ${c.wit.n} уводит сына на телеге под сеном. Наверху стража до утра не знает, что охраняет пустой подвал.`,
+        bad: c => `Плеть свистит, ${c.vic.n} кричит наверх. Стражи бегут по ступеням.`,
+        won: c => `Стража лежит на ступенях, ${c.vic.n} — у своего стола. Узников выводят под шум — и шум этот услышат далеко.`,
+        log: c => `«Голова дознавателя»: ${c.vic.n} больше никого не спросит.`},
+      {t: 'Ударить открыто, когда выйдет наверх', fight: 1.3, thr: 'oko_guard', side: ['oko', -2], mul: 1.1, act: hon('dush', 3, 1),
+        ok: c => `Бой у дверей подвала — на виду у всей улицы. ${c.vic.n} падает на крыльце. Ночные получили свою голову, а Око — повод искать вас всем краем.`,
+        log: c => `«Голова дознавателя»: ${c.vic.n} убит открыто, на крыльце.`},
+      {t: 'Продать ему того, кто вас нанял', side: ['oko', 2], mul: 1, act: donos('dush'),
+        ok: c => `${c.vic.n} слушает внимательно и щедро платит. Человека без лица в корчме больше нет. Зато есть короткая черта, вырезанная ножом на вашем столе.`,
+        log: c => `«Голова дознавателя»: ночные выданы дознавателю.`, next: {s: 'mest', d: 3, via: 'rumor'}},
+    ]}});
+
+/* ---------- простые люди просят украсть (доска работы) ---------- */
+const FOLK = [];
+const folkHon = (g, ok) => { if (ok && C.alive(g).some(isTat)) C.rgHonAdd(g, 'tat', 1, null); };
+FOLK.push(mkT({id: 'rg_f_zalog', title: 'Вдовий заклад', folk: 1,
+  cast: {zak: {sex: 'f', role: 'вдова'}, vic: {sex: 'm', role: 'ростовщик'}, wit: {sex: 'm', role: 'приказчик ростовщика'}},
+  s1: {title: c => `Вдовий заклад`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'rg_storozh', stages: ['night', 'locked'], pay: 0.7,
+    place: c => PLACE(`двор ростовщика`, `у двора ростовщика`, `ко двору ростовщика`),
+    obsBy: {night: c => `Двор ${c.vic.g} — у самой площади. Ночью у ворот горит фонарь, а приказчик спит в сенях, на сундуке.`,
+      locked: c => `Заклады ${c.vic.n} держит в кованом ларе. Замок крепкий, но старый: таких отмычка не боится.`},
+    hook: c => [['zak', `«Мужнино обручье я ${c.vic.d} заложила, когда зимой есть было нечего. Долг отдала до медяка. А он говорит: срок вышел, обручье моё»`],
+      ['zak', `«Мне бы его только вернуть. Тихонько. Я заплачу, сколько смогу. Не судом же — суд у нас ${c.vic.g} кум»`]],
+    ask: c => `Только чтоб никого не убили. Я не за кровью пришла.`, call: c => `Вернуть вдовий заклад.`,
+    clues: [c => `${c.wit.n}, приказчик, зевает у ворот: «Хозяин заклады не продаёт сразу — ждёт, пока подорожают. Всё в ларе лежит»`,
+      c => `В ларе — обручье с вдовьей меткой и ещё полсотни чужих закладов. У каждого — бирка: «срок вышел».`],
+    twist: c => `Под обручьем — грамотка: долг вдовы и правда уплачен. Рукой самого ${c.vic.g}. Он просто не вычеркнул.`,
+    fork: c => `Взять обручье тихо. Выкупить его — по-честному, хоть и дорого. Или пристыдить ${c.vic.a} при людях, с его же грамоткой в руке.`, ask2: 'Как вернуть заклад?',
+    ends: [
+      {t: 'Забрать обручье тихо', check: ['dex', 'Скрытность', 1], failFight: 0.8, thr: 'rg_storozh', mul: 1, act: (g, t, j, c, ok) => folkHon(g, ok),
+        ok: c => `Обручье под рубахой, ларь закрыт, приказчик храпит. Утром ${c.zak.n} плачет, держа обручье двумя руками, и ничего не может сказать.`,
+        bad: c => `Ларь скрипит на весь двор. Приказчик вскакивает и бьёт в ведро.`,
+        won: c => `Обручье у вас, сторожа побиты. ${c.vic.n} теперь знает, что за вдову кто-то вступился.`,
+        log: c => `«Вдовий заклад»: обручье вернулось к вдове.`},
+      {t: 'Выкупить заклад', cost: 0.8, mul: 0.5, ex: {fame: 1},
+        ok: c => `${c.vic.n} пересчитывает серебро, морщится, но отдаёт. ${c.zak.n} платит вам, сколько может, — меньше, чем вы потратили. Зато в селе об этом говорят добром.`,
+        log: c => `«Вдовий заклад»: заклад выкуплен.`},
+      {t: 'Пристыдить ростовщика при людях', check: ['cha', 'Запугивание', 2], mul: 0.8, badMul: 0.3,
+        ok: c => `Грамотка в вашей руке, народ вокруг. ${c.vic.n} краснеет, бледнеет и отдаёт обручье при всех — да ещё два заклада сверху, чьи долги тоже «забыл» вычеркнуть.`,
+        bad: c => `${c.vic.n} вырывает грамотку и кричит про воров. Народ расходится, не желая связываться. Обручье осталось в ларе.`,
+        log: c => `«Вдовий заклад»: ростовщик пристыжен при людях.`},
+    ]}}));
+FOLK.push(mkT({id: 'rg_f_glaz', title: 'Секрет глазури', folk: 1,
+  cast: {zak: {sex: 'm', role: 'гончар'}, vic: {sex: 'm', role: 'гончар с той стороны торга'}, wit: {sex: 'f', role: 'жена соперника'}},
+  s1: {title: c => `Секрет глазури`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'rg_storozh', stages: ['guard', 'locked'], pay: 0.7,
+    place: c => PLACE(`мастерская ${c.vic.g}`, `у мастерской ${c.vic.g}`, `к мастерской ${c.vic.g}`),
+    obsBy: {guard: c => `У мастерской ${c.vic.g} теперь сидит сторож: с тех пор как его горшки стали синими, он боится, что украдут у него.`,
+      locked: c => `Записи ${c.vic.n} держит в сундучке под гончарным кругом. Сундучок на крепком замке.`},
+    hook: c => [['zak', `«Мой дед синюю глазурь варил, отец варил, я варю. Записи — дедовы, на бересте. А нынче ${c.vic.n} с той стороны торга продаёт синие горшки, а мои береста пропала после того, как он у меня в гостях сидел»`]],
+    ask: c => `Верните мне бересту. Мне его горшки не мешают, мне дедова рука нужна.`, call: c => `Вернуть дедовы записи гончара.`,
+    clues: [c => `${c.wit.n}, жена соперника, вздыхает у колодца: «Муж мой ночами над какими-то берестяными листами сидит. Не его рука, я его руку знаю»`,
+      c => `В сундучке — дедовы береста, перевязанные лыком. И рядом — свои записи ${c.vic.g}: он годами пытался сварить синюю сам и не мог.`],
+    twist: c => `На последнем листе ${c.vic.n} приписал своей рукой: «Отдам, как научусь. Стыдно». И не отдал.`,
+    fork: c => `Взять дедовы береста — и только. Взять и его записи тоже, чтоб неповадно. Или свести гончаров на торгу при старосте.`, ask2: 'Как быть?',
+    ends: [
+      {t: 'Взять дедовы береста тихо', check: ['dex', 'Скрытность', 0], failFight: 0.7, thr: 'rg_storozh', mul: 1, act: (g, t, j, c, ok) => folkHon(g, ok),
+        ok: c => `Береста возвращается к ${c.zak.d}. Он долго гладит лыко, как живое, и молчит. Синие горшки с той стороны торга через месяц становятся серыми.`,
+        bad: c => `Сторож просыпается, хватает дубину и кричит «воры!».`,
+        won: c => `Береста у вас, сторож — в канаве. Тихо не вышло, но дедова рука вернулась к внуку.`,
+        log: c => `«Секрет глазури»: береста вернулись к гончару.`},
+      {t: 'Взять и его записи тоже', mul: 1.3, ex: {fame: -1},
+        ok: c => `${c.zak.n} берёт обе связки и прячет свою, а чужую — бросает в печь. «Пусть с начала начнёт, как я начинал». Вам платят щедро. Вам не очень весело.`,
+        log: c => `«Секрет глазури»: соперник остался без своих записей.`},
+      {t: 'Свести гончаров на торгу при старосте', check: ['cha', 'Дипломатия', 2], mul: 0.9, badMul: 0.3, ex: {fame: 1},
+        ok: c => `${c.vic.n} при старосте отдаёт бересту и просит прощения. ${c.zak.n} думает — и показывает ему, как варить синюю правильно. Теперь синие горшки на торгу с обеих сторон, а цены одинаковые.`,
+        bad: c => `${c.vic.n} клянётся, что ничего не брал. Староста машет рукой: «Сами разбирайтесь». Береста так и лежат в сундучке.`,
+        log: c => `«Секрет глазури»: гончары помирились при старосте.`},
+    ]}}));
+FOLK.push(mkT({id: 'rg_f_kon', title: 'Отнятый конь', folk: 1,
+  cast: {zak: {sex: 'm', role: 'пахарь'}, vic: {sex: 'm', role: 'мытник'}, wit: {sex: 'm', role: 'конюх мытника'}},
+  s1: {title: c => `Отнятый конь`, giver: 'zak', vic: 'vic', wit: 'wit', kind: 'retrieve', thr: 'rg_storozh', stages: ['night', 'guard'], pay: 0.6,
+    place: c => PLACE(`конюшня мытника`, `у конюшни мытника`, `к конюшне мытника`),
+    obsBy: {night: c => `Конюшня ${c.vic.g} за заставой. Ночью у ворот жгут костёр, и к нему каждые полчаса выходят погреться.`,
+      guard: c => `У конюшни дремлет ратник мытника. Конь — гнедой, со звёздочкой на лбу — стоит в дальнем стойле и тихо ржёт, будто узнал.`},
+    hook: c => [['zak', `«${c.vic.n} взял у меня коня за мыт. Говорит — недоимка. А я платил, у меня бирка есть. Без коня мне весной не вспахать, а не вспахать — значит, зимой детям есть нечего»`]],
+    ask: c => `Конь мой — гнедой, звёздочка на лбу. Он сам к вам пойдёт, только позовите: Буланко его кличут, хоть и гнедой.`, call: c => `Вернуть пахарю коня.`,
+    clues: [c => `${c.wit.n}, конюх мытника, качает головой: «Тут половина коней — за "недоимки". Хозяин их потом на ярмарке продаёт. Я молчу — мне платят»`,
+      c => `Ратник у конюшни уходит к костру погреться и возвращается не сразу: у костра брага. Ворота конюшни в это время стоят без глаза.`],
+    twist: c => `В стойле рядом с Буланко — ещё три коня с той же «недоимкой». У одного на шее — детская лента.`,
+    fork: c => `Увести одного Буланко ночью. Выкупить его по-честному. Или пригрозить мытнику — пусть отдаст сам, при людях.`, ask2: 'Как вернуть коня?',
+    ends: [
+      {t: 'Увести коня ночью', check: ['dex', 'Скрытность', 1], failFight: 0.7, thr: 'rg_storozh', mul: 1, act: (g, t, j, c, ok) => folkHon(g, ok),
+        ok: c => `«Буланко», — шепчете вы, и гнедой сам идёт к воротам, не звякнув удилами. Утром ${c.zak.n} обнимает его за шею и не стыдится слёз.`,
+        bad: c => `Конь узнал своих и заржал — радостно, на всю заставу. Ратники выбегают от костра.`,
+        won: c => `Конь у пахаря, ратники мытника побиты. Мытник теперь будет брать «недоимки» осторожнее.`,
+        log: c => `«Отнятый конь»: Буланко вернулся к пахарю.`},
+      {t: 'Выкупить коня', cost: 0.7, mul: 0.4, ex: {fame: 1},
+        ok: c => `Мытник берёт серебро и ухмыляется. ${c.zak.n} отдаёт вам всё, что у него есть, — горсть медяков и ещё каравай. Конь дома.`,
+        log: c => `«Отнятый конь»: конь выкуплен у мытника.`},
+      {t: 'Пригрозить мытнику при людях', check: ['str', 'Запугивание', 2], failFight: 0.9, thr: 'rg_storozh', mul: 0.8,
+        ok: c => `${c.vic.n} смотрит на ваше оружие, на людей вокруг — и велит конюху вывести гнедого. И ещё трёх — с теми же «недоимками».`,
+        bad: c => `Мытник кричит ратникам. Те уже бегут.`,
+        won: c => `Ратники разбежались, мытник заперся в избе. Конюх сам выводит всех «недоимочных» коней — от греха подальше.`,
+        log: c => `«Отнятый конь»: мытник отдал отнятых коней.`},
+    ]}}));
+
+/* хвост доноса: за него не платят — строку о плате не говорят (плата звена нужна только для виры) */
+const ol0 = Q.offerLines;
+Q.offerLines = function (g, j) { const L = ol0.apply(this, arguments);
+  try { const x = QT.stepOf(j); if (x && x.S.noPayLine) { const p1 = R.priceText(j.payBase || j.pay), p2 = R.priceText(j.pay); return L.filter(l => !(l[0] !== 'n' && (l[1].includes(p1) || l[1].includes(p2)))); } } catch (e) {}
+  return L; };
+/* ступень чести → трудность, плата и препятствия звена */
+const qm0 = QT.make;
+QT.make = function (g, t, sid) {
+  const T0 = QT.def(t), S = T0 && T0.steps && T0.steps[sid];
+  if (!T0 || !(T0.rg || T0.folk) || !S) return qm0.apply(this, arguments);
+  const rk = clamp((t.f && t.f.rk) || 0, 0, 4), d0 = S.diff, s0 = S.stages;
+  if (T0.rg && sid === 's1') { S.diff = rk >= 3 ? 'hard' : rk >= 1 ? 'mid' : 'easy'; if (S.stagesBy) S.stages = S.stagesBy[Math.min(rk, S.stagesBy.length - 1)]; }
+  let j; try { j = qm0.apply(this, arguments); } finally { S.diff = d0; S.stages = s0; }
+  if (T0.rg && sid === 's1') j.pay = Math.max(100, Math.round(j.pay * K().PAY[rk] / 10) * 10);
+  j.rgK = T0.rg || 'folk';
+  return j;
+};
+/* взялись — отсчёт до следующего заказа круга */
+const ac0 = Q.accept;
+Q.accept = function (g, j) {
+  const r = ac0.apply(this, arguments);
+  try { if (j && j.thread) { const t = QT.of(g, j), T0 = t && QT.def(t); if (T0 && T0.rg && j.thread.sid === 's1') { const s = st(g); s.last[T0.rg] = g.day || 1; s.off[T0.rg] = null; } } } catch (e) {}
+  return r;
+};
+/* бросили заказ своих — честь падает */
+const ab0 = Q.abandon;
+if (ab0) Q.abandon = function (g, j) {
+  const was = j && j.status === 'open'; const r = ab0.apply(this, arguments);
+  try { if (was && j.thread) { const t = QT.of(g, j), T0 = t && QT.def(t); if (T0 && T0.rg) C.rgHonAdd(g, T0.rg, -2, 'брошенный заказ'); } } catch (e) {}
+  return r;
+};
+/* открытый заказ круга */
+const activeOf = (g, k) => (g.jobs || []).find(j => j.status === 'open' && j.thread && (() => { const t = QT.of(g, j); const T0 = t && QT.def(t); return T0 && T0.rg === k; })());
+/* какой заказ предложить: по ступени чести, не тот же, что в прошлый раз */
+const offerFor = function (g, k) {
+  const s = st(g), o = s.off[k];
+  if (o && o.at === g.loc && o.camp === g.camp) { const t = QT.st(g)[o.tid]; const j = t && t.offer; if (j && j.status === 'offer') return j; }
+  if ((g.day || 1) - (s.last[k] || -99) < K().GAP) return null;
+  const rk = Math.max(0, C.rgRank(g, k)), list = GUILD[k].filter(T0 => T0.min <= rk);
+  if (!list.length) return null;
+  const pool = list.filter(T0 => T0.id !== s.lastT && T0.min >= rk - 1); const T0 = pick(pool.length ? pool : list);
+  const zak = giverAt(g, k);
+  const t = QT.start(g, T0, g.loc, {zak: Object.assign({}, zak)}); t.f.rk = rk; t.f.rg = k;
+  const j = QT.make(g, t, 's1'); t.offer = j; s.off[k] = {tid: t.tid, at: g.loc, camp: g.camp, day: g.day}; s.lastT = T0.id;
+  return j;
+};
+C.rgOffer = offerFor;
+const vira = g => Math.round((300 + 200 * PL(g)) / 10) * 10;
+
+/* ================= сцены ================= */
+const SC = {};
+const circle = k => g => {
+  const H = HK[k], hs = heroesOf(g, k);
+  if (!hs.length) return {title: H.title, bg: 'tavern', art: 'tavern', lines: [['n', 'Здесь говорят только со своими.']], choices: [{t: 'Уйти', do: g2 => nodeScene(g2)}]};
+  const h = hs[0], gv = giverAt(g, k), rk = C.rgRank(g, k), lines = [['n', INTRO[k](g, gv)]];
+  const gr = GREET[k][Math.max(0, rk)];
+  if (rk < 0) lines.push([gv.n, k === 'tat' ? '«С доносчиком здесь не говорят. Хочешь, чтобы забыли, — плати виру. Тогда будешь чужаком, а не меченым»' : '«Ночные проданных не берут. Хочешь жить спокойно — откупись. Тогда станешь чужим, только и всего»']);
+  else lines.push([gv.n, '«' + gr[(g.day || 0) % gr.length] + '»']);
+  lines.push(['n', `Среди ${H.who} вы — ${C.rgWord(g, k, h)}.`]);
+  const ch = [];
+  if (rk < 0) { const fee = vira(g); ch.push({t: `Заплатить виру — ${R.priceText(fee)}`, dis: g.purse < fee, do: g2 => { if (g2.purse < fee) return 'rg_' + k; g2.purse -= fee; st(g2).hon[k] = 0; C.note(g2, `Вира заплачена. Среди ${H.who} вы снова — чужак.`); return 'rg_' + k; }}); }
+  else {
+    const act = activeOf(g, k);
+    if (act) lines.push([gv.n, `«Сперва доведи начатое — ${Q.title(act)}. Потом поговорим»`]);
+    else { const o = offerFor(g, k);
+      if (!o) lines.push([gv.n, k === 'tat' ? '«Работы пока нет. Загляни через день-другой — тихие не спешат»' : '«Голов на сегодня нет. Ночь долгая — приходи потом»']);
+      else ch.push({t: `Выслушать заказ — ${Q.title(o)}: ${R.priceText(o.pay)}`, do: g2 => { const oo = offerFor(g2, k); if (!oo) return 'rg_' + k; g2.jobPending = oo; g2.jobOffer = oo.id; g2.jobFrom = 'town'; return 'q_offer'; }}); }
+  }
+  ch.push({t: 'Уйти', do: g2 => nodeScene(g2)});
+  return {title: H.title, bg: 'tavern', art: 'tavern', lines, choices: ch};
+};
+SC.rg_tat = circle('tat'); SC.rg_dush = circle('dush');
+
+/* ---------- кошели богачей ---------- */
+const WEALTH = {'город': 1.6, 'подворье': 1.1, 'стан': 0.9, 'село': 0.7};
+const CROWD = [0.5, 1.2, 1.0, 0.3];
+const skP = h => md(h, 'dex') + R.skill(h, 'Ловкость рук') + 2 * T(h, 'obokrast') + (isTat(h) ? 3 : 0);
+const thief = g => C.alive(g).filter(h => isTat(h) || T(h, 'obokrast')).sort((a, b) => skP(b) - skP(a))[0];
+C.RG_RICH = {
+  kupec: {t: 'Купец у меняльной лавки', town: 1, vil: 1, mul: 3, dc: 2, sev: 2, it: 0.15, who: 'купец'},
+  starosta: {t: 'Староста у колодца', vil: 1, mul: 2, dc: 1, sev: 2, it: 0.05, who: 'староста'},
+  tiun: {t: 'Тиун с мытной сумой', town: 1, vil: 1, mul: 3.5, dc: 3, sev: 2, it: 0.2, who: 'тиун'},
+  boyar: {t: 'Боярин со свитой', town: 1, mul: 5, dc: 5, sev: 3, it: 0.35, who: 'боярин'},
+  gost: {t: 'Знатные гости на постоялом дворе', town: 1, mul: 4, dc: 4, sev: 3, it: 0.3, who: 'знатный гость'},
+  pir: {t: 'Купеческий пир в корчме', town: 1, eve: 1, mul: 3.5, dc: 1, sev: 2, it: 0.25, who: 'купец на пиру'},
+};
+const richHere = g => { const n = nodeOf(g), town = n.kind === 'город', x = hsh(g.camp + g.loc + ':' + g.day);
+  const all = Object.keys(C.RG_RICH).filter(k => { const r = C.RG_RICH[k]; return (town ? r.town : r.vil) && (!r.eve || (g.time || 0) === 2); });
+  const out = []; all.forEach((k, i) => { if (((x >> i) & 3) !== 0 || C.RG_RICH[k].eve) out.push(k); });
+  return (out.length ? out : all.slice(0, 1)).slice(0, 3); };
+const heat = g => ((st(g).heat || {})[g.camp + '|' + g.loc] || 0) > (g.day || 0);
+/* откуп — по положению, не весь кошель */
+const caughtRich = (g, h, sev, txt) => { const fine = Math.max(150 * sev, Math.round(Math.min(g.purse * 0.06 * sev, (300 + 150 * PL(g)) * sev) / 10) * 10); g.purse = Math.max(0, g.purse - fine); g.fame = (g.fame || 0) - 1;
+  C.repAdd && C.repAdd(g, g.loc, -sev, 'вора поймали у богатых'); C.sideAdd && C.sideAdd(g, 'oko', -0.5 * sev);
+  const s = st(g); s.heat = s.heat || {}; s.heat[g.camp + '|' + g.loc] = (g.day || 0) + 2 * sev;
+  if (sev >= 3) h.hp = Math.max(1, h.hp - (R.d(6) + R.d(6)));
+  return `${txt} Откупились: ${R.priceText(fine)}.${sev >= 3 ? ' Свита на прощание прошлась по рёбрам палками.' : ''}`; };
+SC.rg_rich = g => {
+  const h = thief(g), lines = [['n', 'Где кошели толще — там и глаз больше. У богатых свои люди за спиной, и свои люди у стражи.']]; if (g.rogueLast) lines.push(['n', g.rogueLast]);
+  const ch = [];
+  if (!h) lines.push(['n', 'Ловких рук в отряде нет.']);
+  else if (heat(g)) lines.push(['n', 'После прошлого раза у богатых за спиной ходят по двое — и смотрят на руки.']);
+  else if (g.pickDay === g.day + ':' + g.loc) lines.push(['n', 'Здесь сегодня уже шарили — люди держатся за кошели.']);
+  else richHere(g).forEach(k => { const RR = C.RG_RICH[k]; ch.push({t: `${h.name}: ${RR.t.toLowerCase()} (Ловкость рук)`, do: g2 => {
+    const hh = C.alive(g2).find(x => x.id === h.id) || thief(g2); if (!hh) return 'rg_rich'; g2.pickDay = g2.day + ':' + g2.loc;
+    const n = nodeOf(g2), w = WEALTH[n.kind] || 1, cr = CROWD[g2.time || 0] || 1, L = hh.level || 1;
+    const dc = 12 + (n.kind === 'город' ? 2 : 0) + Math.floor(L / 3) + RR.dc, r = R.check(hh, 'dex', 'Ловкость рук', dc - (skP(hh) - md(hh, 'dex') - R.skill(hh, 'Ловкость рук')) - (cr >= 1 ? 1 : -2));
+    if (r.ok) { let dd = 0; for (let i = 0; i < L; i++) dd += R.d(12); const m = Math.max(1, Math.round((dd + skP(hh)) * w * cr * RR.mul)) * 10; g2.purse += m; let it = null;
+      if (R.rand() < RR.it) { it = trinket(L + 2); if (it) hh.inv.push(it); }
+      g2.rogueLast = `${hh.name} возвращается без спешки: ${RR.who} так и не заметил пропажи. ${R.priceText(m)}${it ? ' и ' + ((R.item(it) || {}).name || '').toLowerCase() : ''}.`; }
+    else if (r.total >= r.dc - 4) g2.rogueLast = `${hh.name} тянется к кошелю — ${RR.who} оборачивается, а за ним и его люди. Обошлось, но пусто.`;
+    else g2.rogueLast = caughtRich(g2, hh, RR.sev, `«Держи вора!» — ${RR.who} хватает ${dcl(hh, 'a')} за руку, свои люди уже рядом.`);
+    C.pass(g2, 1); C.note(g2, g2.rogueLast); return 'rg_rich'; }}); });
+  ch.push({t: 'Назад', do: g2 => { g2.rogueLast = null; return 'rogue_pick'; }});
+  return {title: 'Кошели потолще', bg: 'tavern', art: 'tavern', lines, choices: ch};
+};
+/* ---------- ночью: боярский терем и сундук в доме ---------- */
+const bk = h => md(h, 'dex') + R.skill(h, 'Ловкость рук') + 2 * T(h, 'zamki') + (isTat(h) ? 4 : 0);
+const burgler = g => C.alive(g).filter(h => isTat(h) || T(h, 'zamki') >= 2).sort((a, b) => bk(b) - bk(a))[0];
+const houseChest = (g, terem) => { const n = nodeOf(g); let t = terem ? 3 : n.kind === 'город' ? 2 : 1; if (R.rand() < (terem ? 0.35 : 0.3)) t++; return C.rgChest(g, {tier: t, where: 'house', noNote: 1}); };
+SC.rg_terem = g => {
+  const h = burgler(g), lines = [['n', 'Боярский терем за тыном: гульбище, резные причелины, в подклети — псы. Окна повалуши тёмные, а над крыльцом всю ночь горит фонарь.']]; if (g.rogueLast) lines.push(['n', g.rogueLast]);
+  const ch = [];
+  if (h && (g.burgDay || -9) + 3 <= g.day) ch.push({t: `${h.name}: забраться в терем (Ловкость рук, Скрытность)`, do: g2 => {
+    const hh = C.alive(g2).find(x => x.id === h.id) || burgler(g2); g2.burgDay = g2.day; const L = hh.level || 1;
+    const r1 = R.check(hh, 'dex', 'Ловкость рук', 16 + Math.floor(L / 2) - (bk(hh) - md(hh, 'dex') - R.skill(hh, 'Ловкость рук'))), r2 = R.check(hh, 'dex', 'Скрытность', 15 + Math.floor(L / 2) - 2 * T(hh, 'ten'));
+    if (!r1.ok && !(C.toolHas && C.toolHas(hh, 'zagovor'))) g2.rogueLast = `Ставни в тереме на железных болтах, и замок у двери в подклеть — мастерский. ${hh.name} уходит ни с чем, пока не рассвело.`;
+    else if (!r2.ok) g2.rogueLast = caughtRich(g2, hh, 3, `Пёс в подклети поднимает лай, гридни выбегают с огнём. ${hh.name} уходит через тын, но ${sx(hh, 'его', 'её')} видели.`);
+    else { const m = Math.round((600 + 400 * L) * (0.7 + R.rand() * 0.8) / 10) * 10; g2.purse += m; const ch2 = houseChest(g2, true);
+      g2.rogueLast = `${hh.name} проходит терем от подклети до повалуши, как тень: ${R.priceText(m)} из хозяйского кошеля на поставце. ${ch2 ? ch2.lines.join(' ') : ''}`.trim(); }
+    C.pass(g2, 1); C.note(g2, g2.rogueLast); return 'rg_terem'; }});
+  else if (h) lines.push(['n', 'Слишком рано: после прошлой кражи стража ходит по дворам.']);
+  ch.push({t: 'Уйти', do: g2 => { g2.rogueLast = null; return nodeScene(g2); }});
+  return {title: 'Боярский терем', bg: 'tavern', art: 'tavern', lines, choices: ch};
+};
+Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.entries(SC).forEach(([id, sc]) => { camp.scenes[id] = sc; }); });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { Object.entries(SC).forEach(([id, sc]) => { (C.CAMPS[camp.id] || camp).scenes[id] = sc; }); } catch (e) {} return r; }; }
+
+/* сцены rogue.js: богатые кошели, терем, сундук в доме; подземелье: хозяйский ларец */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so0.apply(this, arguments);
+  try {
+    if (sc && id === 'rogue_pick' && thief(g) && g.pickDay !== g.day + ':' + g.loc) { const i = sc.choices.length - 1; sc.choices.splice(Math.max(0, i), 0, {t: `${thief(g).name}: присмотреть кошель потолще`, do: g2 => { g2.rogueLast = null; return 'rg_rich'; }}); }
+    if (sc && id === 'rogue_night') {
+      sc.choices = sc.choices.map(c => (c && typeof c.do === 'function' && /залезть в дом/.test(c.t || '')) ? Object.assign({}, c, {do: function (g2) { const p0 = g2.purse; const r = c.do.apply(this, arguments);
+        try { if (g2.purse > p0 && !/Откупились/.test(g2.rogueLast || '')) { const ch2 = houseChest(g2, false); if (ch2) { g2.rogueLast = (g2.rogueLast || '') + ' ' + ch2.lines.join(' '); C.note(g2, ch2.lines.join(' ')); } } } catch (e) {}
+        return r; }}) : c);
+      if (nodeOf(g).kind === 'город' && burgler(g)) { const i = sc.choices.length - 1; sc.choices.splice(Math.max(0, i), 0, {t: 'Присмотреть боярский терем', do: g2 => { g2.rogueLast = null; return 'rg_terem'; }}); }
+    }
+    if (sc && id === 'dungeon' && g.dungeon && g.dungeon.rooms) { const d = g.dungeon, r = d.rooms[d.at], tat = C.alive(g).filter(isTat).sort((a, b) => b.level - a.level)[0];
+      if (r && r.type === 'sokr' && r.opened && !r.rgLar && tat) sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: `${tat.name}: поискать хозяйский тайник (Мудрость, Поиск)`, do: g2 => {
+        const dd = g2.dungeon; if (!dd) return 'dungeon'; const rr = dd.rooms[dd.at]; rr.rgLar = 1; dd.msg = [];
+        const hh = C.alive(g2).find(x => x.id === tat.id) || tat;
+        if (!R.check(hh, 'wis', 'Поиск', 12 + Math.floor(dd.lvl / 3) - 5 - 2 * T(hh, 'zamki')).ok) { dd.msg.push(`${hh.name} простукивает стены и пол сокровищницы — глухо. Хозяин, видно, был не дурак, а может, и не прятал ничего, кроме того, что уже нашли.`); return 'dungeon'; }
+        dd.msg.push(`${hh.name} замечает, что одна плита в стене чище других — её трогали. За плитой — ниша.`);
+        const o = C.rgChest(g2, {tier: (dd.bossDown || dd.lvl >= 8) ? 4 : 3, L: dd.lvl, where: 'dungeon'});
+        if (o) { o.lines.forEach(t => dd.msg.push(t)); if (dd.loot) { dd.loot.m = (dd.loot.m || 0) + o.m; o.items.forEach(x => dd.loot.items.push(x)); } }
+        return 'dungeon'; }}); }
+  } catch (e) {}
+  return sc;
+};
+/* вход в круг — в селе и городе */
+const inj0 = Q.inject;
+Q.inject = function (g, sceneId, choices) {
+  let out = inj0.apply(this, arguments);
+  try { const n = nodeOf(g); if (!n || n.scene !== sceneId || !['село', 'город', 'подворье', 'стан'].includes(n.kind)) return out;
+    out = out.slice(); let i = out.length ? Math.max(...out.map(c => c.i || 0)) + 1 : 0;
+    if (heroesOf(g, 'tat').length) out.push({i: i++, label: 'Постучать к тихим: три удара и один', go: 'rg_tat'});
+    if (heroesOf(g, 'dush').length) out.push({i: i++, label: 'Подсесть к человеку без лица в углу корчмы', go: 'rg_dush'});
+  } catch (e) {}
+  return out;
+};
+/* доска работы: простые люди просят вернуть своё — тихо */
+const bd0 = Q.board;
+Q.board = function (g) {
+  const offers = bd0.apply(this, arguments);
+  try { const b = g.jobBoard && g.jobBoard[g.loc]; if (!b || b.rgF || !Array.isArray(offers)) return offers; b.rgF = 1;
+    if (C.CAMPS[g.camp] && C.CAMPS[g.camp].noJobs) return offers;
+    const busy = Object.values(QT.st(g)).some(t => t && t.camp === g.camp && t.status !== 'done' && FOLK.some(T0 => T0.id === tidOf(t)));
+    if (busy || R.rand() >= (C.alive(g).some(isTat) ? K().FOLK_TAT : K().FOLK)) return offers;
+    const T0 = pick(FOLK), t = QT.start(g, T0, g.loc); t.offer = QT.make(g, t, 's1');
+    b.offers = [t.offer].concat(b.offers.filter(o => o !== t.offer)); return b.offers;
+  } catch (e) {}
+  return offers;
+};
+
+/* ================= био и описание классов ================= */
+if (C.heroBio) { const hb0 = C.heroBio; C.heroBio = function (g, h) { const out = hb0.apply(this, arguments) || [];
+  try { const k = isTat(h) ? 'tat' : isDush(h) ? 'dush' : null; if (k) { const rk = C.rgRank(g, k), L = [];
+      L.push(`Среди своих: ${C.rgWord(g, k, h)} — у ${k === 'tat' ? 'тихих людей' : 'ночных'}.`);
+      L.push(rk < 0 ? (k === 'tat' ? 'Тихие помнят донос: с меченым не говорят, пока не заплачена вира.' : 'Ночные помнят проданный заказ: с таким не садятся за один стол.')
+        : rk === 0 ? (k === 'tat' ? 'Свой стук знает — «три и один», своё слово — «я из тихих». Больше пока ничего.' : 'Знает, как класть нож на стол, когда пришёл за работой. Больше пока ничего.')
+        : rk >= 3 ? (k === 'tat' ? 'Ему доверяют тонкие дела: терема, печати, грамоты.' : 'Ему доверяют головы, за которые другие не берутся.') : (k === 'tat' ? `Свои дают работу и не пересчитывают за ${sx(h, 'ним', 'ней')} добычу.` : 'Ночные дают работу и не спрашивают, как сделано.'));
+      if (rk >= 3 && h.sex === 'f') L[1] = L[1].replace('Ему', 'Ей');
+      out.push({t: 'Среди своих', L}); } } catch (e) {}
+  return out; }; }
+if (C.ABIL_TEXT) {
+  if (C.ABIL_TEXT.tat && !/тихих/.test(C.ABIL_TEXT.tat)) C.ABIL_TEXT.tat += ' Замки бывают простые, крепкие, хитрые, мастерские и заговорённые: чем хитрее, тем богаче нутро. У богачей кошели толще. Тихие люди дают заказы на кражу: выше честь среди своих — труднее заказ и щедрее плата.';
+  if (C.ABIL_TEXT.dushegub && !/ночных/.test(C.ABIL_TEXT.dushegub)) C.ABIL_TEXT.dushegub += ' Человек без лица в корчме даёт головы — работорговцев, насильников, предателей, дознавателей; детей и мирных ночные не заказывают. Выше честь среди ночных — дороже голова.';
+}
+G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* scene_tidy.js */

@@ -32096,6 +32096,8 @@ C.battleEnd = function (g, S, spec) {
   const people = foes.filter(u => ARMED(u) && LIVING(u)).length, barrow = foes.some(u => u.undead);
   if (!(people >= 2 || barrow) || R.rand() > (spec && (spec.poi || spec.job) ? 0.6 : 0.3)) return res;
   const hs = C.alive(g); if (!hs.length) return res;
+  /* сундук по ступени замка (rogue_guild.js): простой … заговорённый */
+  if (C.rgChestBattle) { const o = C.rgChestBattle(g, S, spec, foes, barrow); if (o) { res.chest = o.lines; res.loot = (res.loot || 0) + o.m; return res; } }
   const L = C.partyLevel ? C.partyLevel(g) : 1, tat = hs.filter(h => h.cls === 'tat').sort((a, b) => b.level - a.level)[0];
   const lockH = hs.slice().sort((a, b) => (R.mod(b.stats.dex) + 2 * T(b, 'zamki') + (b.cls === 'tat' ? 4 : 0)) - (R.mod(a.stats.dex) + 2 * T(a, 'zamki') + (a.cls === 'tat' ? 4 : 0)))[0];
   const lines = [pick(CHEST) + '.'];
@@ -50392,7 +50394,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611290937"></script><script>
+</script><script src="world.js?v=202611290951"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
