@@ -89669,6 +89669,69 @@ C.crStatNote = (k, cls) => { const c = R.CLASSES[cls] || {}; return `${STATW[k]}
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* start_gifts.js */
+/* Колдовство — приданое судьбы (Ник 29.11: «пускай перебрасывает как хочет, но если характеристики завышенные — герой получает меньше
+   буста на старте, если нормальные — больше, если сильно занижены — серьёзный буст на старте. Хочет играть за бедного, сильного,
+   за богатого, но слабого — пускай выбирает»). Это не черты: это то, с чем герой выходит в мир.
+   • Ступень по сумме бросков (C.sgTier): сильный — без даров; обычный — один; обделённый — два; непутёвый — три.
+     Ни одной характеристики выше двенадцати — не меньше двух даров.
+   • Дары (C.SG_GIFTS): дедовская вещь (оружие или доспех доброй работы), мешок серебра, родовое имение (надел с избой),
+     дядька-оруженосец (верный спутник без платы), верный пёс, знатная родня (воину — ступень чина, иным — молва и покровитель),
+     учится на ошибках (больше опыта до пятого уровня).
+   • Выбор — в окне создания (шаг «Характеристики»), применяется при вступлении в отряд (C.addHero). Лимитов на броски пока нет. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C) return;
+C.SG = Object.assign({TH: [78, 68, 60], MAXLOW: 12, SILVER: 3, XP: 0.25, XP_TO: 5}, C.SG || {});
+const K = () => C.SG;
+const day = g => (g && g.day) || 1;
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+/* ступень: 0 — сильный, 1 — обычный, 2 — обделённый, 3 — непутёвый */
+C.sgTier = function (assign) { const v = Object.values(assign || {}).map(x => +x || 0); if (!v.length) return 1; const s = v.reduce((a, b) => a + b, 0), mx = Math.max(...v);
+  let t = s >= K().TH[0] ? 0 : s >= K().TH[1] ? 1 : s >= K().TH[2] ? 2 : 3; if (mx <= K().MAXLOW) t = Math.max(t, 2); return t; };
+C.SG_TIER_W = [{n: 'Силён от роду', t: 'Кому много дано природой, тому родня ничего не добавила: иди и бери сам.'},
+  {n: 'Как все', t: 'Обычный человек — и родня собрала в дорогу, что смогла.'},
+  {n: 'Обделён силами', t: 'Природа поскупилась, а род — нет: в дорогу дали больше, чем другим.'},
+  {n: 'Непутёвый', t: 'Хил, неловок, неуклюж — и потому собран в дорогу, как княжич: род не отпустит своего на пропадение.'}];
+const LADDER = h => C.wrHasLadder && C.wrHasLadder(h);
+C.SG_GIFTS = {
+  vesch: {n: 'Дедовская вещь', t: 'Оружие или доспех доброй работы — отцовский меч, дедова кольчуга. Не волшебство, но мастер ковал на совесть.',
+    pre: null, post: (g, h) => { if (!C.mwGift) return ''; const arm = ['knizhnik', 'charovnik', 'volhv'].includes(h.cls) ? 'weapon' : (h.cls === 'druzhinnik' || h.cls === 'obetnik') ? 'armor' : 'weapon'; const id = C.mwGift(g, h, arm, 1); return id ? `${R.item(id).name} — от деда` : ''; }},
+  serebro: {n: 'Мешок серебра', t: 'В дорогу дали втрое больше обычного: продали корову, заняли у кума, достали из-под половицы.',
+    pre: h => { h.gold = Math.round((h.gold || 0) * K().SILVER); }, post: () => 'кошель втрое толще'},
+  imenie: {n: 'Родовое имение', t: 'Надел с избой в родном краю — свой угол и доход, пока ходишь по дорогам.',
+    post: (g, h) => { if (!C.estates || !C.ESTATE || !C.ESTATE.izba) return ''; const N = nodes(g); const ok = k => N[k] && C.ESTATE.izba.where.includes(N[k].kind);
+      let at = ok(g.loc) ? g.loc : (C.nearVisible ? C.nearVisible(g, g.loc, []) : null); if (!ok(at)) at = Object.keys(N).find(ok); if (!at) return '';
+      g.estSeq = (g.estSeq || 0) + 1; C.estates(g).push({id: 'est' + g.estSeq, kind: 'izba', node: at, level: 1, day: day(g), acc: 0, store: {}, steward: true, payDay: day(g), trouble: null, blight: 0, invested: 0, bought: N[at].name, gift: 1});
+      return `надел с избой — ${N[at].name}`; }},
+  dyadka: {n: 'Дядька-оруженосец', t: 'Старый воин из родовой челяди: приставлен смотреть за непутёвым. Платы не просит, ходит до конца.',
+    post: (g, h) => { if (!R.newHero || !g.mercs) return ''; const p = Q && Q.person ? Q.person(g, 'm', h.people || 'nolgrim') : {n: 'Дядька Будимир'}; const nm = 'Дядька ' + String(p.n).split(' ')[0];
+      const m = R.newHero({id: 'merc_sg_' + h.id, name: nm, cls: 'druzhinnik', sex: 'm', people: h.people || 'nolgrim', stats: {str: 14, dex: 11, con: 14, wis: 11, int: 9, cha: 9}, level: 1, portrait: p.face || R.pick(C.PORTRAITS_M)});
+      Object.assign(m, {kind: 'merc', mercId: 'sg_' + h.id, loyal: true, askDone: true, wageDay: day(g), sgSquire: h.id}); g.mercs.push(m); return `${nm} — при ${fx(h, 'нём', 'ней')}`; }},
+  pes: {n: 'Верный пёс', t: 'Сторожевой пёс со двора: стережёт стоянку и кидается на того, кто тронет хозяина.',
+    pre: h => { (h.inv = h.inv || []).push('pes_storozhevoy'); }, post: () => 'сторожевой пёс'},
+  rodnya: {n: 'Знатная родня', t: 'Дядя при дворе, тётка за тиуном: воину — чин на ступень выше, иным — добрая молва в родном краю и покровитель.',
+    post: (g, h) => { if (LADDER(h)) { h.wr = h.wr || {r: 0, gl: 0, book: []}; h.wr.r = Math.max(h.wr.r || 0, 1); h.wr.gl = Math.max(h.wr.gl || 0, (C.WR && C.WR.GL ? C.WR.GL[1] : 3)); return `с первого дня — ${C.wrRank ? C.wrRank(h) : 'в чине'}`; }
+      try { if (C.repAdd) C.repAdd(g, g.loc, 2, 'знатная родня'); } catch (e) {} h.sgKin = 1; return 'добрая молва и покровитель в родном краю'; }},
+  opyt: {n: 'Учится на ошибках', t: 'Кому всё даётся трудно, тот запоминает крепче: до пятого уровня опыт идёт быстрее.',
+    pre: h => { h.sgXp = 1; }, post: () => 'учится быстрее других'}};
+C.SG_ORDER = ['vesch', 'serebro', 'imenie', 'dyadka', 'pes', 'rodnya', 'opyt'];
+/* применить при вступлении в отряд */
+if (C.addHero) { const ah0 = C.addHero; C.addHero = function (g, h) {
+  const L = h && Array.isArray(h.startGifts) && !h.sgDone ? h.startGifts.filter(k => C.SG_GIFTS[k]) : [];
+  L.forEach(k => { try { const f = C.SG_GIFTS[k].pre; if (f) f(h); } catch (e) {} });
+  const r = ah0.apply(this, arguments);
+  if (L.length) { h.sgDone = 1; const out = []; L.forEach(k => { try { const f = C.SG_GIFTS[k].post; const t = f ? f(g, h) : ''; if (t) out.push(t); } catch (e) {} });
+    if (out.length && C.note) C.note(g, `${h.name} уходит из дома не с пустыми руками: ${out.join('; ')}.`); }
+  return r; }; }
+/* учится на ошибках */
+if (C.giveXP) { const gx0 = C.giveXP; C.giveXP = function (g) { const hs = (g && g.heroes ? C.alive(g) : []).filter(h => h.sgXp && (h.level || 1) < K().XP_TO), was = hs.map(h => h.xp || 0);
+  const r = gx0.apply(this, arguments); try { hs.forEach((h, i) => { const d = (h.xp || 0) - was[i]; if (d > 0) h.xp += Math.round(d * K().XP); }); } catch (e) {} return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scene_tidy.js */
 /* Колдовство — порядок строк в сцене (Ник 29.11: «текст в диалогах часто вписывается в середину текста, а не идёт строками ниже»).
    Последний ответ на твоё действие (kvLast, folkLast и прочие *Last) всегда идёт в самом низу — под описанием места и под

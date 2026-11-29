@@ -50455,7 +50455,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291041"></script><script>
+</script><script src="world.js?v=202611291054"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -52235,7 +52235,9 @@ function showCreate(first, opts) {
   const st = {cls: 'druzhinnik', sex: 'm', people: 'nolgrim', name: '', rolls: null, assign: null, portrait: null, school: 'white', picks: [], step: 'ppl', seen: {ppl: 1}, faith: '', lookOpen: false};
   const NAMES_M = ['Ратибор', 'Всеслав', 'Милонег', 'Добрян', 'Гостомысл', 'Будимир', 'Ждан', 'Твердислав', 'Остромир', 'Вышеслав', 'Радим', 'Борислав'];
   const NAMES_F = ['Милава', 'Забава', 'Любава', 'Веселина', 'Ярослава', 'Злата', 'Велимира', 'Негода', 'Голуба', 'Росава'];
-  const reroll = () => { st.rolls = Array.from({length: 6}, () => R.roll4d6()).sort((a, b) => b - a); autoAssign(); };
+  /* броски (Ник 29.11): каждый бросок — свой набор и свои дары судьбы, случайно; все прежние броски сохраняются — можно вернуться к любому */
+  const rollGifts = rolls => { if (!C.sgTier || !C.SG_ORDER) return []; const N = C.sgTier(rolls.reduce((o, v, i) => (o['s' + i] = v, o), {})); const pool = C.SG_ORDER.slice(), out = []; for (let i = 0; i < N && pool.length; i++) out.push(pool.splice(Math.floor(R.rand() * pool.length), 1)[0]); return out; };
+  const reroll = () => { st.rolls = Array.from({length: 6}, () => R.roll4d6()).sort((a, b) => b - a); st.gifts = rollGifts(st.rolls); st.hist = (st.hist || []).concat({rolls: st.rolls.slice(), gifts: st.gifts.slice()}); st.histI = st.hist.length - 1; autoAssign(); };
   const autoAssign = () => {
     // под класс: главная характеристика, затем те, что ремесло требует (большие требования — раньше), затем прочие
     const c = R.CLASSES[st.cls], rq = Object.entries(c.req || {}).sort((x, y) => y[1] - x[1]).map(x => x[0]);
@@ -52302,7 +52304,10 @@ function showCreate(first, opts) {
     P.stats = `<div class="crsplit"><div>
         <div class="stats">${R.STATS.map(([k, n]) => `<div class="${c.key === k ? 'crkey' : ''}">${esc(n)}<b>${st.assign[k] + pBon(k)}${pBon(k) ? '<small class="pbon">+1 народ</small>' : ''}</b><select data-st="${k}" style="font:13px var(--t-text);padding:2px">${st.rolls.map((v, i) => `<option value="${i}" ${st.assign[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('')}</div>
         <div class="crrow" style="margin-top:8px;flex-wrap:wrap"><button class="btn small" id="c-roll" type="button">Бросить заново</button><button class="btn small" id="c-auto" type="button">Расставить под класс</button></div>
-        ${reqOk() ? '' : `<p class="note" style="color:var(--blood)">Не хватает для ремесла: ${esc(Object.entries(c.req).map(([k, v]) => R.STAT_NAME[k] + ' ' + v).join(', '))}.</p>`}</div>
+        ${reqOk() ? '' : `<p class="note" style="color:var(--blood)">Не хватает для ремесла: ${esc(Object.entries(c.req).map(([k, v]) => R.STAT_NAME[k] + ' ' + v).join(', '))}.</p>`}
+        ${C.sgTier ? (() => { const T = C.sgTier(st.assign), TW = C.SG_TIER_W[T], L = (st.gifts || []).filter(k => C.SG_GIFTS[k]);
+          const H = st.hist || [], hist = H.length > 1 ? `<h4 class="jh">Прежние броски — можно вернуться</h4><div class="cls crlist one">${H.map((x, i) => `<button type="button" data-hist="${i}" class="${i === st.histI ? 'on' : ''}"><b>${esc(x.rolls.join(' · '))}</b>${esc(x.gifts.length ? x.gifts.map(k => C.SG_GIFTS[k].n).join(', ') : 'без даров')}</button>`).join('')}</div>` : '';
+          return `<div class="crgifts"><h4 class="jh">Приданое судьбы: ${esc(TW.n)}</h4><p class="note">${esc(TW.t)}</p>${L.length ? `<div class="crlist one">${L.map(k => `<div class="crcard"><b>${esc(C.SG_GIFTS[k].n)}</b><p class="note">${esc(C.SG_GIFTS[k].t)}</p></div>`).join('')}</div>` : ''}${hist}</div>`; })() : ''}</div>
       <div class="crdesc"><div class="crcard"><h4 class="crct">Что за что отвечает</h4><p class="crsub">${esc(clsLabel)}: главное — ${esc(R.STAT_NAME[c.key])}. ${esc((st.sex === 'f' ? ppl.f : ppl.name) || '')} — ${esc(R.STAT_NAME[ppl.stat] || '')} на единицу выше.</p>${R.STATS.map(([k, n]) => `<div class="crpart${c.key === k ? ' key' : ''}"><b>${esc(n)}</b><p>${esc(C.crStatNote ? C.crStatNote(k, st.cls).replace(/^[^:]*:\s*/, '') : '')}</p></div>`).join('')}</div></div></div>`;
     P.roots = `${ORl.length ? `<div class="crsplit"><div class="cls crlist one"><button type="button" data-origin="" class="${!st.origin ? 'on' : ''}"><b>Решу в дороге</b>корни выберутся в первом месте</button>${ORl.map(o => `<button type="button" data-origin="${o.id}" class="${st.origin === o.id ? 'on' : ''}"><b>${esc(sxT(o.t))}</b></button>`).join('')}</div>
       <div class="crdesc">${st.origin && C.crOriginCard ? card(C.crOriginCard(st.origin, st.sex)) : st.origin && C.ORIGINS[st.origin] ? `<p>${esc(sxT(C.ORIGINS[st.origin].d))}</p>` : card({title: 'Решу в дороге', sub: '', parts: [{h: 'Что будет', t: 'В первом же месте Вечного мира герой вспомнит, кто он родом: три подходящих корня на выбор или любой подходящий.'}]})}</div></div>` : ''}
@@ -52380,12 +52385,14 @@ function showCreate(first, opts) {
     m.querySelector('#c-roll').onclick = () => { reroll(); draw(); };
     m.querySelector('#c-auto').onclick = () => { autoAssign(); draw(); };
     m.querySelectorAll('[data-pf]').forEach(cv => cv.onclick = () => { st.portrait = cv.dataset.pf; draw(); });
+    m.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => { const x = (st.hist || [])[+b.dataset.hist]; if (!x) return; st.histI = +b.dataset.hist; st.rolls = x.rolls.slice(); st.gifts = x.gifts.slice(); autoAssign(); draw(); });
     const back = () => { closeModal(); if (NO) { if (NO.cancel) NO.cancel(); return; } if (NET()) return; if (!C.alive(G0).length || first) { showMenu(); return; } showScene(g.scene || startScene()); };
     const cc = m.querySelector('#c-cancel'); if (cc) cc.onclick = back;
     const xx = m.querySelector('.x'); if (xx) { xx.removeAttribute('data-act'); xx.title = 'Назад (Esc)'; xx.onclick = back; }
     m.querySelector('#c-go').onclick = () => {
       if (!valid()) return;
       const hh = preview(); if (!hh) return;
+      if ((st.gifts || []).length) hh.startGifts = st.gifts.slice(); // приданое судьбы — выпало вместе с броском (start_gifts.js)
       if (C.dndbApply) { const o0 = hh.origin; try { hh.origin = st.origin || o0; C.dndbApply(hh, st.dnd); } catch (e) {} if (o0) hh.origin = o0; else delete hh.origin; }
       // вера по выбору — как принятая у святыни (faith_path.js): несведущий, растёт молитвой и делами
       if (st.faith && canFaith() && C.FAITH && C.FAITH[st.faith]) hh.fp = {f: st.faith, pts: 0, read: {}, seen: {}};
