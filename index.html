@@ -7705,7 +7705,7 @@ S.seryi_truth = {
   title: 'Двойная плата', bg: 'town',
   lines: [L('n', 'У острога серый передаёт кошель сотнику Бьярни — для наместника. Через час — другой кошель холопу в боярской шапке, у терема Путяты, дядьки княжича.'),
     L('seryi', 'Пусть грызутся. Чем больше крови с обеих сторон, тем охотнее потом примут порядок.'),
-    L('n', 'Холоп кланяется: «Как прикажете, господин Ансельм». Теперь у тени есть имя.')],
+    L('n', 'Холоп кланяется: «Как прикажете, хозяин Ансельм». Теперь у тени есть имя.')],
   onEnter(g) { g.chron.secret = Math.max(g.chron.secret, 2); g.flags.seryi = 'known'; g.flags.clue_seryi = 1; C.note(g, 'Человек в сером — Ансельм. Он платит и Хродгару, и заговорщикам: кровь ради будущего «порядка».'); },
   choices: [
     {t: 'Взять его сейчас', do: g => ({battle: {title: 'Человек в сером', foes: ['seryi_boec'].concat(C.fit(g, ['terak_strazh', 'terak_strazh'], 0.5, 1)), field: C.fieldFor('village'), xpBonus: 300, win: 'seryi_dead', lose: 'korovino'}})},
@@ -30669,6 +30669,8 @@ C.pass = function (g, steps) { const d = g && g.day; const r = pass0.apply(this,
 'use strict';
 const R = G.R, C = G.C, B = G.B, W = G.W;
 C.SPIRIT_RU = {'-3': 'сломлен', '-2': 'пал духом', '-1': 'хмур', 0: 'ровен', 1: 'в духе', 2: 'бодр', 3: 'воодушевлён'};
+C.SPIRIT_RU_F = {'-3': 'сломлена', '-2': 'пала духом', '-1': 'хмура', 0: 'ровна', 1: 'в духе', 2: 'бодра', 3: 'воодушевлена'};
+C.spiritWord = (h, s) => ((h && h.sex === 'f' ? C.SPIRIT_RU_F : C.SPIRIT_RU)[s]);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const team = g => C.alive(g).concat(g.mercs || []);
 /* потолок от сытости: голод −1 (с 3-го дня −2); последняя еда: харч, засолы, копчёное и скудное +1, обычное +2, сытное и стряпня +3 */
@@ -30686,7 +30688,7 @@ C.spiritText = function (h) {
   const s = C.spiritOf(h), c = C.spiritChk(h), a = C.spiritAtk(h), cap = C.spiritCap(h);
   const fx = [c ? `${c > 0 ? '+' : '−'}${Math.abs(c)} к проверкам и Воле` : '', a ? `${a > 0 ? '+' : '−'}1 к попаданию` : ''].filter(Boolean).join(', ');
   const why = h.hunger > 0 ? 'голод не даёт воспрянуть' : cap === 3 ? 'сыт — может воспрянуть до конца' : cap === 2 ? 'сыт, но для полного воодушевления нужен сытный ужин' : 'на харче и солонине выше «в духе» не подняться';
-  return `${C.SPIRIT_RU[s]}${fx ? ' — ' + fx : ''}. ${why[0].toUpperCase() + why.slice(1)}.`;
+  return `${C.spiritWord(h, s)}${fx ? ' — ' + fx : ''}. ${why[0].toUpperCase() + why.slice(1)}.`;
 };
 /* сдвинуть дух у всех (или у одного), с записью в журнал */
 C.spiritAdd = function (g, d, why, who) {
@@ -30694,7 +30696,7 @@ C.spiritAdd = function (g, d, why, who) {
   hs.forEach(h => { const was = C.spiritOf(h); h.spirit = clamp(was + d, -3, 3); const now = C.spiritOf(h); h.spirit = now; if (now !== was) moved.push(h); });
   if (moved.length && why && g.heroes) {
     const one = moved.length === 1 ? moved[0] : null, s = one ? C.spiritOf(one) : null;
-    C.note(g, `${why} ${one ? `${one.name} — ${C.SPIRIT_RU[s]}.` : d > 0 ? 'Отряд приободрился.' : 'Отряд приуныл.'}`);
+    C.note(g, `${why} ${one ? `${one.name} — ${C.spiritWord(one, s)}.` : d > 0 ? 'Отряд приободрился.' : 'Отряд приуныл.'}`);
   }
   return moved;
 };
@@ -34697,7 +34699,7 @@ T.PLANS = {
     {id: 'bashnya', n: 'подвалы сторожевой башни', slots: ['karaul', 'kazarma', 'sklad', 'kukhnya', 'voda', 'zhiloe', 'stok', 'hod', 'produh'],
       vhod: 'Над провалом торчит обломок башни: тут стояла застава. Под заставами всё просто — стража у самого спуска, припасы и вода посередине, чтобы пересидеть осаду, а воеводская казна внизу, где её не достать.'},
     {id: 'usadba', n: 'подвалы боярского двора', slots: ['karaul', 'zhiloe', 'kukhnya', 'sklad', 'voda', 'zhiloe', 'svyat', 'usyp', 'stok', 'produh', 'kazarma'],
-      vhod: 'Вокруг провала — остатки резных столбов и печные изразцы: здесь стоял богатый двор. Под такими дворами челядь живёт у лестницы, поварня с кладовой рядом, а под господскими покоями прячут родовую усыпальницу и казну.'}],
+      vhod: 'Вокруг провала — остатки резных столбов и печные изразцы: здесь стоял богатый двор. Под такими дворами челядь живёт у лестницы, поварня с кладовой рядом, а под хозяйскими покоями прячут родовую усыпальницу и казну.'}],
   podval: [
     {id: 'izba', n: 'подклет большого дома', slots: ['kukhnya', 'sklad', 'sklad', 'kazarma', 'voda', 'stok', 'zhiloe', 'produh', 'hod'],
       vhod: 'Дом над подполом был большой, на две печи. В таких подклетах подпечье и кладовые у самой лестницы, людская рядом, а хозяйские сундуки — в дальней кладовой, за железной дверью.'},
@@ -34738,7 +34740,7 @@ T.ROOM = {
     voda: ['Сквозь кладку сочится вода и собирается в долблёную колоду. Вода студёная, чистая и ничем не пахнет, что под землёй редкость.', 'Сквозь кровлю сюда пробилась вода и стоит в каменной чаше, поставленной нарочно: строители знали, что вода придёт, и дали ей место.'],
     stok: ['Низкий ход, по дну которого бежит ручеёк талой воды и уходит в щель меж камней. Курганы строят так, чтобы вода уходила, а не гноила мёртвых.', 'Водоотводная канава под плитами: вода с кровли кургана собирается сюда и уходит вниз, в землю. Пахнет сыростью и прелым деревом.'],
     produh: ['Узкий ход, где сквозь щель в кровле сочится серый свет. Воздух здесь живой и свежий: продух выведен наружу.', 'Камора, где под самым сводом чернеет круглая дыра. Её оставили нарочно, чтобы мёртвым было чем дышать, — так говорят старики.'],
-    zhiloe: ['Камора, где положили женщин князя: бусы, пряслица, медные зеркальца. Ткани истлели, а бронза позеленела.', 'Камора слуг: простые колоды-гробы, глиняные миски, ножи без рукоятей. Слуги ушли за господином и легли поближе к нему.'],
+    zhiloe: ['Камора, где положили женщин князя: бусы, пряслица, медные зеркальца. Ткани истлели, а бронза позеленела.', 'Камора слуг: простые колоды-гробы, глиняные миски, ножи без рукоятей. Слуги ушли за хозяином и легли поближе к нему.'],
     svyat: ['Посреди каморы лежит плоский камень-жертвенник. На нём чаша, полная праха, а по краю вырезаны резы.', 'В стене выбит лик с пустыми глазницами, а под ним черты и резы, старше любой летописи.', 'На плоском камне стоят деревянные идолы, почерневшие от времени, а перед ними — чаши для крови.'],
     usyp: ['Усыпальница рода: в нишах по стенам — кости, прибранные в берестяные короба, на каждом свой знак.', 'Камора, где в ряд стоят колоды-гробы, выдолбленные из дуба. Крышки сдвинуты не везде.', 'Длинная камора с погребальными ложами. На ложах — кости в истлевших плащах, у изголовья — горшки для огня.'],
     hod: ['Тесная камора, где всё истлело: короба, черепки, конская сбруя без коня. Сюда давно никто не заходил, ни живой, ни мёртвый.', 'Пустой проход, в стенных нишах стоят горшки с прахом. Все запечатаны воском, и печати целы.', 'Под низким сводом сквозь кровлю проросли корни и свисают до самых плеч. Идти приходится, раздвигая их руками.', 'Камора с осевшей кровлей. На полу позеленевший бронзовый браслет, и больше ничего — ни костей, ни хозяина.'],
@@ -39736,7 +39738,7 @@ C.outCast = function (g, h, id, arg) {
   h.power -= R.spellCost(h, s);
   const he = h.sex === 'f';
   switch (k) {
-    case 'creed': { const t = team(g).find(x => x.id === arg); t.creedDay = g.day; C.spiritAdd(g, 1, '', t); return say(g, `${h.name} читает над ${t === h ? 'собой' : D(t, 'i')} слова веры: на душе твёрже — ${C.SPIRIT_RU[C.spiritOf(t)]}.`); }
+    case 'creed': { const t = team(g).find(x => x.id === arg); t.creedDay = g.day; C.spiritAdd(g, 1, '', t); return say(g, `${h.name} читает над ${t === h ? 'собой' : D(t, 'i')} слова веры: на душе твёрже — ${C.spiritWord(t, C.spiritOf(t))}.`); }
     case 'water': h.waterDay = g.day; h.inv.push('svyataya_voda_flyaga'); return say(g, `${h.name} молится над флягой с водой. Вода светлеет — святая вода в суме.`);
     case 'dirge': { const [t, x] = [arg.slice(0, 1), arg.slice(2)];
       if (t === 'b') { const b = (g.bodies || []).find(y => y.id === x); b.sung = 1; b.day += 7; }
@@ -50455,7 +50457,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611291328"></script><script>
+</script><script src="world.js?v=202611291349"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51153,7 +51155,7 @@ let g = null, battle = null, bspec = null, mode = null, sel = null, busy = false
 function save() {
   if (NETG()) return;
   if (g && g.bodies && g.bodies.length) C.buryOld(g).forEach(b => { if (NETH()) Net.sysChat(`${b.name} предан${b.hero.sex === 'f' ? 'а' : ''} земле: срок вышел. Надетое ушло с ${b.hero.sex === 'f' ? 'ней' : 'ним'}, остальное добро и серебро отряд разделил поровну.`); });
-  try { if (g && g.net && NETH()) g.net.table = Net.tableInfo(); if (g) localStorage.setItem(SAVE_KEY, C.save(g)); } catch (e) {}
+  try { if (g && g.net && NETH()) g.net.table = Net.tableInfo(); if (g) localStorage.setItem(SAVE_KEY, C.save(g)); window.__kldvSaveWarn = 0; } catch (e) { if (!window.__kldvSaveWarn) { window.__kldvSaveWarn = 1; try { toast('Сохранить не удалось: память браузера переполнена. Удалите старые саги в меню — иначе ход игры не запишется.'); } catch (e2) {} } }
   if (g && !NETG()) try { sagaNote(); } catch (e) {}
   if (g && !g.net && window.Net && !NET() && KR.role.indexOf('"role":"game"') < 0) setTimeout(() => korchmaEnsure('game'), 200);
   if (g && !g.net && !g.trial) try { soloPool(); } catch (e) {}
@@ -51201,7 +51203,7 @@ function renderTop() {
   const foodMin = foodH.length ? Math.min(...foodH.map(h => C.foodDays(h))) : null, hungry = foodH.some(h => h.hunger > 0);
   const foodSpan = foodMin == null ? '' : `<span class="food ${hungry || foodMin < 1 ? 'bad' : foodMin < 3 ? 'warn' : ''}" title="${esc(foodH.map(h => `${h.name}: еды на ${C.foodDays(h)} дн.${h.hunger ? `, голодает ${h.hunger}-й день` : ''}`).join('; '))}">Еда <b>${hungry ? 'голод' : String(foodMin).replace('.', ',') + ' дн.'}</b><i class="fbar"><i style="width:${Math.min(100, Math.round(foodMin / 7 * 100))}%"></i></i></span>`;
   meta.innerHTML = `<span>${FREE_SEASON() ? `<b>${FREE_SEASON()[0].toUpperCase() + FREE_SEASON().slice(1)}</b>, ` : ''}День <b>${g.day}</b>, ${C.timeName(g)}${C.weatherText ? ', ' + esc(C.weatherText(g)) : ''}${FREE_SEASON() && C.holidayStatus && C.holidayStatus(g) ? ' · ' + esc(C.holidayStatus(g)) : ''}</span>${foodSpan}${C.fatigue && C.fatigue(g) ? `<span class="food ${C.fatigue(g) >= 2 ? 'bad' : 'warn'}" title="Без сна: проверки и удары с помехой${C.fatigue(g) >= 2 ? ', на шаг медленнее' : ''}. Снимается ночлегом.">Отряд <b>${esc(C.FATIGUE_RU[C.fatigue(g)])}</b></span>` : ''}${C.partyLoad && C.alive(g).length ? (() => { const L = C.partyLoad(g); return `<span class="food ${L.tier >= 3 ? 'bad' : L.tier >= 1 ? 'warn' : ''}" title="${esc(C.loadText(g) + (L.why ? '. ' + L.why : ''))}">Ноша <b>${esc(C.weightWord(L.load))}</b> из ${esc(C.weightWord(L.cap))}<i class="fbar"><i style="width:${Math.min(100, Math.round(L.ratio * 100))}%"></i></i></span>`; })() : ''}<span>${g.net ? 'Мой кошель' : 'Кошель'} <b>${esc(R.priceText(g.purse))}</b></span>${g.fallen.length ? `<button type="button" class="mlink" data-act="fallen" title="Летопись павших">Павших <b>${g.fallen.length}</b></button>` : ''}${C.escorts && C.escorts(g).length ? `${C.escorts(g).map(e => `<span>${C.escortVerb(C.ESCORT[e.id])} <b>${esc(C.ESCORT[e.id].acc || C.ESCORT[e.id].name)}</b></span>`).join('')}` : ''}${NET() ? `<span>Ведёт <b style="color:${pcol(leader())}">${esc(pname(leader()))}</b></span>` : ''}`;
-  party.innerHTML = C.alive(g).concat(g.mercs).map(h => `<div class="chip${g.net && ownerOf(h.id) ? ' own' : ''}" data-hero="${h.id}" title="${esc(h.name)}${g.net && ownerOf(h.id) ? ' — ' + esc(pname(ownerOf(h.id))) : ''}"${g.net && ownerOf(h.id) ? ` style="--pc:${pcol(ownerOf(h.id))}"` : ''}>${heroFace(h, '')}${C.dndbHas && C.dndbHas(h) ? '<i class="udal" title="Удаль: призвать её можно перед любой попыткой — пойдёт с преимуществом"></i>' : ''}<div><div>${esc(h.name)}${h.kind === 'merc' ? ' · наём' : ''}</div><div class="bar"><i style="width:${Math.max(0, 100 * h.hp / h.hpMax)}%"></i></div>${R.powerMax(h) ? `<div class="bar pw"><i style="width:${100 * h.power / Math.max(1, R.powerMax(h))}%"></i></div>` : ''}${C.spiritOf && C.spiritOf(h) ? `<div class="chfood sp${C.spiritOf(h) > 0 ? ' up' : ' bad'}" title="${esc(C.spiritText(h))}">дух: ${C.SPIRIT_RU[C.spiritOf(h)]}</div>` : ''}${C.foodDays && !C.FOOD_OFF && h.kind !== 'merc' ? (fd => `<div class="chfood food ${h.hunger || fd < 1 ? 'bad' : fd < 3 ? 'warn' : ''}" title="Еды на ${String(fd).replace('.', ',')} дн.">${h.hunger ? 'голод' : 'еда ' + String(fd).replace('.', ',') + ' дн.'}</div>`)(C.foodDays(h)) : ''}${C.heroStatus ? C.heroStatus(g, h).filter(x => !/голод/.test(x.t) && !(/устал|измотан|валится/.test(x.t))).map(x => `<div class="chfood ${x.cls}" title="${esc(x.why)}">${esc(x.t)}</div>`).join('') : ''}</div></div>`).join('');
+  party.innerHTML = C.alive(g).concat(g.mercs).map(h => `<div class="chip${g.net && ownerOf(h.id) ? ' own' : ''}" data-hero="${h.id}" title="${esc(h.name)}${g.net && ownerOf(h.id) ? ' — ' + esc(pname(ownerOf(h.id))) : ''}"${g.net && ownerOf(h.id) ? ` style="--pc:${pcol(ownerOf(h.id))}"` : ''}>${heroFace(h, '')}${C.dndbHas && C.dndbHas(h) ? '<i class="udal" title="Удаль: призвать её можно перед любой попыткой — пойдёт с преимуществом"></i>' : ''}<div><div>${esc(h.name)}${h.kind === 'merc' ? ' · наём' : ''}</div><div class="bar"><i style="width:${Math.max(0, 100 * h.hp / h.hpMax)}%"></i></div>${R.powerMax(h) ? `<div class="bar pw"><i style="width:${100 * h.power / Math.max(1, R.powerMax(h))}%"></i></div>` : ''}${C.spiritOf && C.spiritOf(h) ? `<div class="chfood sp${C.spiritOf(h) > 0 ? ' up' : ' bad'}" title="${esc(C.spiritText(h))}">дух: ${C.spiritWord(h, C.spiritOf(h))}</div>` : ''}${C.foodDays && !C.FOOD_OFF && h.kind !== 'merc' ? (fd => `<div class="chfood food ${h.hunger || fd < 1 ? 'bad' : fd < 3 ? 'warn' : ''}" title="Еды на ${String(fd).replace('.', ',')} дн.">${h.hunger ? 'голод' : 'еда ' + String(fd).replace('.', ',') + ' дн.'}</div>`)(C.foodDays(h)) : ''}${C.heroStatus ? C.heroStatus(g, h).filter(x => !/голод/.test(x.t) && !(/устал|измотан|валится/.test(x.t))).map(x => `<div class="chfood ${x.cls}" title="${esc(x.why)}">${esc(x.t)}</div>`).join('') : ''}</div></div>`).join('');
   if (g && !NETG()) { if (foodMin != null && foodMin < 2) tip1('food'); if (C.partyLoad && C.partyLoad(g).tier >= 1) tip1('load'); if (C.fatigue && C.fatigue(g) >= 1) tip1('tired'); }
   if (g.seasonNews && SEASON_SEEN !== g.day + g.seasonNews) { SEASON_SEEN = g.day + g.seasonNews; const sn = C.SEASON_NAME[g.seasonNews] || ''; toast(`Пришла ${sn}`.replace('Пришла лето', 'Пришло лето')); if (!NETG()) delete g.seasonNews; if (WM && WM.refit && WM.seasonK && WM.seasonK !== SEASON()) try { WM.refit(); } catch (e) {} }
   renderTopBtns();
@@ -51288,7 +51290,7 @@ function renderSide() {
   const camp = CAMP_OF(), hs = C.alive(g), ms = g.mercs || [];
   let MATES = null; const mateOf = id => { if (NETG() || (NET() && !amLeader()) || !C.campMates) return null; if (!MATES) { try { MATES = C.campMates(g); } catch (e) { MATES = []; } } return MATES.find(x => x.id === id && (x.talk || x.want)) || null; };
   const bar = (v, m, cl) => `<div class="sbar ${cl || ''}"><i style="width:${m ? Math.max(0, Math.min(100, Math.round(100 * v / m))) : 0}%"></i><span>${v}/${m}</span></div>`;
-  const card = h0 => { const u = battle && battle.units ? battle.units.find(x => x.ref === h0 || (x.ref && x.ref.id === h0.id && x.side === 'party')) : null; const h = u ? Object.assign({}, h0, {hp: u.dead ? 0 : u.hp, hpMax: u.hpMax, power: u.power != null ? u.power : h0.power}) : h0; return `<div class="scard${g.net && ownerOf(h.id) === myPid() ? ' mine' : ''}" data-hero="${h.id}"${g.net && ownerOf(h.id) ? ` style="--pc:${pcol(ownerOf(h.id))}"` : ''}>${heroFace(h, 'face')}<div class="sc-b"><div class="sc-n"><b>${esc(h.name)}</b><span>${h.kind === 'merc' ? 'наёмник' : esc((R.CLASSES[h.cls] || {name: ''}).name.toLowerCase() + ', ' + h.level + '-й ур.')}</span></div>${h.kind === 'merc' && !battle && mateOf(h.id) ? (() => { const x = mateOf(h.id); return `<div class="sc-talk">${x.want ? `<span class="sc-want">${esc(x.want)}</span>` : ''}<button class="btn small" data-mtalk="${h.id}" ${!x.want && x.why ? `disabled title="${esc(x.why)}"` : ''}>${x.want ? 'Выслушать' : 'Поговорить'}</button></div>`; })() : ''}${h.lessons > 0 && C.teacherWhere ? `<div class="sc-o" title="Новое заклинание можно выучить у наставника">Урок: учат ${esc(C.teacherWhere(h.cls))}</div>` : ''}${h.profPts > 0 && h.kind !== 'merc' ? `<div class="sc-o" title="Тратятся у наставников">Очков профессий: ${h.profPts}</div>` : ''}${C.spiritOf && C.spiritOf(h) ? `<div class="sc-o sp${C.spiritOf(h) > 0 ? ' up' : ' bad'}" title="${esc(C.spiritText(h))}">Дух: ${C.SPIRIT_RU[C.spiritOf(h)]}</div>` : ''}${C.foodDays && !C.FOOD_OFF && h.kind !== 'merc' ? `<div class="sc-o food ${h.hunger ? 'bad' : C.foodDays(h) < 1 ? 'bad' : C.foodDays(h) < 3 ? 'warn' : ''}">Еда: ${h.hunger ? `голод, ${h.hunger}-й день` : String(C.foodDays(h)).replace('.', ',') + ' дн.'}<i class="fbar"><i style="width:${Math.min(100, Math.round(C.foodDays(h) / 7 * 100))}%"></i></i></div>` : ''}
+  const card = h0 => { const u = battle && battle.units ? battle.units.find(x => x.ref === h0 || (x.ref && x.ref.id === h0.id && x.side === 'party')) : null; const h = u ? Object.assign({}, h0, {hp: u.dead ? 0 : u.hp, hpMax: u.hpMax, power: u.power != null ? u.power : h0.power}) : h0; return `<div class="scard${g.net && ownerOf(h.id) === myPid() ? ' mine' : ''}" data-hero="${h.id}"${g.net && ownerOf(h.id) ? ` style="--pc:${pcol(ownerOf(h.id))}"` : ''}>${heroFace(h, 'face')}<div class="sc-b"><div class="sc-n"><b>${esc(h.name)}</b><span>${h.kind === 'merc' ? 'наёмник' : esc((R.CLASSES[h.cls] || {name: ''}).name.toLowerCase() + ', ' + h.level + '-й ур.')}</span></div>${h.kind === 'merc' && !battle && mateOf(h.id) ? (() => { const x = mateOf(h.id); return `<div class="sc-talk">${x.want ? `<span class="sc-want">${esc(x.want)}</span>` : ''}<button class="btn small" data-mtalk="${h.id}" ${!x.want && x.why ? `disabled title="${esc(x.why)}"` : ''}>${x.want ? 'Выслушать' : 'Поговорить'}</button></div>`; })() : ''}${h.lessons > 0 && C.teacherWhere ? `<div class="sc-o" title="Новое заклинание можно выучить у наставника">Урок: учат ${esc(C.teacherWhere(h.cls))}</div>` : ''}${h.profPts > 0 && h.kind !== 'merc' ? `<div class="sc-o" title="Тратятся у наставников">Очков профессий: ${h.profPts}</div>` : ''}${C.spiritOf && C.spiritOf(h) ? `<div class="sc-o sp${C.spiritOf(h) > 0 ? ' up' : ' bad'}" title="${esc(C.spiritText(h))}">Дух: ${C.spiritWord(h, C.spiritOf(h))}</div>` : ''}${C.foodDays && !C.FOOD_OFF && h.kind !== 'merc' ? `<div class="sc-o food ${h.hunger ? 'bad' : C.foodDays(h) < 1 ? 'bad' : C.foodDays(h) < 3 ? 'warn' : ''}">Еда: ${h.hunger ? `голод, ${h.hunger}-й день` : String(C.foodDays(h)).replace('.', ',') + ' дн.'}<i class="fbar"><i style="width:${Math.min(100, Math.round(C.foodDays(h) / 7 * 100))}%"></i></i></div>` : ''}
     ${bar(Math.max(0, h.hp), h.hpMax)}${h.power != null && R.powerMax && R.powerMax(h) ? bar(h.power, R.powerMax(h), 'pw') : ''}${g.net && ownerOf(h.id) ? `<div class="sc-o">${esc(pname(ownerOf(h.id)))}${h.gold != null ? ' · ' + esc(R.priceText(h.gold || 0)) : ''}</div>` : ''}</div></div>`; };
   SIDE_CARDS = () => hs.concat(ms).map(card).join('');
   let goals = '';
