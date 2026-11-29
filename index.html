@@ -3909,7 +3909,7 @@ const NAMES = {
   loss: {m: ['Кейстут', 'Альгис', 'Вилкас', 'Даумант', 'Тракай', 'Скирмант'], f: ['Рута', 'Ласма', 'Айста', 'Гедре', 'Милда']},
   gorets: {m: ['Бранд', 'Горм', 'Дарг', 'Хаггар', 'Брок', 'Трайн'], f: ['Хельма', 'Брина', 'Гуда', 'Ярна']},
   stepnyak: {m: ['Тугай', 'Кутлуг', 'Арслан', 'Кончак', 'Боняк', 'Итларь'], f: ['Айгуль', 'Сарыка', 'Алтана', 'Кюнча']},
-  yuzhnober: {m: ['Ставр', 'Леонт', 'Никон', 'Феодор', 'Мирон', 'Агафон'], f: ['Зоя', 'Ирина', 'Феона', 'Агния', 'Ксения']},
+  yuzhnober: {m: ['Ставр', 'Леонт', 'Никанор', 'Феодор', 'Мирон', 'Агафон'], f: ['Зоя', 'Ирина', 'Феона', 'Агния', 'Ксения']},
   parnass: {m: ['Арифон', 'Пелагон', 'Клеон', 'Демид'], f: ['Мирра', 'Таиса', 'Елена']},
 };
 const NAME_MIX = {terak: {terak: 6, nolgrim: 2, gorets: 1}, edvin: {imperets: 4, nolgrim: 3, parnass: 1, yuzhnober: 1}, ashes: {nolgrim: 6, loss: 1, stepnyak: 1, imperets: 1}};
@@ -50392,7 +50392,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script src="world.js?v=202611290655"></script><script>
+</script><script src="world.js?v=202611290742"></script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53797,7 +53797,7 @@ function camFollow(u, force) {
   const px = geo.ox + tx * s, py = geo.oy + ty * s, mx = geo.W * 0.22, my = geo.H * 0.25;
   if (!force && px > mx && px < geo.W - mx && py > my && py < geo.H - my) return;
   const fx = CAM.cx, fy = CAM.cy, t0 = performance.now(), dur = 380; cancelAnimationFrame(CAM.anim);
-  const step = now => { const k = Math.min(1, (now - t0) / dur), e = k * (2 - k); CAM.cx = fx + (tx - fx) * e; CAM.cy = fy + (ty - fy) * e; drawField(true); if (k < 1) CAM.anim = requestAnimationFrame(step); };
+  const step = now => { const k = Math.min(1, (now - t0) / dur), e = k * (2 - k); CAM.cx = fx + (tx - fx) * e; CAM.cy = fy + (ty - fy) * e; frameDraw(true, now); if (k < 1) CAM.anim = requestAnimationFrame(step); };
   CAM.anim = requestAnimationFrame(step);
 }
 function camZoom(dir, px, py) {
@@ -53952,7 +53952,7 @@ async function playRun() {
       PLAY.lastN = Math.max(PLAY.lastN, S.fxn || 0); PLAY.prepN = Math.max(PLAY.prepN, PLAY.lastN); playSnap(S);
     }
     PLAY.busy = false;
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (battle && cv && cv.isConnected) drawField(); });
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(now => { if (battle && cv && cv.isConnected) frameDraw(false, now); });
     const f = PLAY.pend; PLAY.pend = null; if (f) setTimeout(f, 0);
   }
 }
@@ -54063,7 +54063,7 @@ function playActive() { const now = performance.now(); return PLAY.busy || Objec
 /* ход и удары: поле перерисовываем не чаще ~30 раз в секунду — глазу хватает, процессору вдвое легче (Ник 26.11: «в боях подлагивает») */
 let PLAY_LAST = 0;
 function playKick() { if (PLAY.raf || !playActive() || typeof requestAnimationFrame !== 'function') return;
-  const tick = now => { if (now - PLAY_LAST < 31) { PLAY.raf = requestAnimationFrame(tick); return; } PLAY.raf = 0; PLAY_LAST = now; if (battle && cv && cv.isConnected) drawField(true); };
+  const tick = now => { if (now - PLAY_LAST < 31) { PLAY.raf = requestAnimationFrame(tick); return; } PLAY.raf = 0; PLAY_LAST = now; if (battle && cv && cv.isConnected) frameDraw(true, now); };
   PLAY.raf = requestAnimationFrame(tick); }
 /* стрелка от бьющего к цели и цифры — поверх фигур */
 function drawPlayTop() {
@@ -54147,12 +54147,15 @@ function drawFx() {
   });
   ctx.restore();
   S.fxq.forEach(f => { if (f.kind === 'shout' && !held(f)) drawShout(f, (now - f.t0) / fxDur(f), s); });
-  if (S.fxq.some(f => !held(f)) && !fxRaf) fxRaf = requestAnimationFrame(() => { fxRaf = 0; drawField(); });
+  if (S.fxq.some(f => !held(f)) && !fxRaf) fxRaf = requestAnimationFrame(now => { fxRaf = 0; frameDraw(false, now); });
 }
 /* большое поле (город — тысячи клеток): земля рисуется кусками в свои холсты и дальше кладётся готовой;
    кусок перерисовывается, только если поменялся масштаб, ночь или что-то на его клетках. Дома, туман, подсветка — поверх, каждый раз. */
 const gtWarmLater = () => { if (GT.wt || typeof window === 'undefined') return; const ric = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 8}), 120));
   GT.wt = ric(function go(d) { GT.wt = 0; if (!battle || !cv || !cv.isConnected || playActive()) { if (battle && cv && cv.isConnected) GT.wt = ric(go, {timeout: 1500}); return; } let more = false; try { more = GT.warm && GT.warm(); } catch (e) { more = false; } if (more) GT.wt = ric(go, {timeout: 1500}); }, {timeout: 1500}); };
+/* холст, нарисованный впрок, браузер растрирует не сразу, а при первом drawImage — то есть в тот самый кадр, когда камера до него доехала.
+   Кладём его в холстик 1×1: растр случается здесь, в простое, а не в первом кадре поездки (замер 29.11: первые 3–5 кадров хода по 100–800 мс) */
+const gtRaster = t => { try { if (t && t.cv && typeof document !== 'undefined') { const R = GT.r1 || (GT.r1 = document.createElement('canvas').getContext('2d')); R.drawImage(t.cv, 0, 0, 1, 1); } } catch (e) {} return t; };
 const GT = {key: '', m: new Map()}, GT_PX = 512, GL = {key: '', cv: null}, SCN = {key: '', cv: null};
 function sortedCells(F) { const n = Object.keys(F.cells).length; let sc = F._sortC; if (!sc || sc.n !== n || sc.cells !== F.cells) { sc = {n, cells: F.cells, a: Object.values(F.cells).sort((a, b) => a.r - b.r || a.c - b.c)}; try { Object.defineProperty(F, '_sortC', {value: sc, writable: true, configurable: true, enumerable: false}); } catch (e) {} } return sc.a; }
 const cellSig = c => (c.t || '') + '.' + (c.vy || '') + '.' + (c.hb != null ? c.hb : '') + '.' + (c.hyard != null ? c.hyard : '') + (c.hd != null ? 'd' + c.hd : '') + ';';
@@ -54175,10 +54178,14 @@ function groundTiles(S, F, s, cells, off, cellBase, cellOver, UNK) {
       X.setTransform(dpr, 0, 0, dpr, -(ox0 + i * T) * dpr, -(oy0 + j * T) * dpr);
       ctx = X; try { list.forEach(c => cellBase(c, {x: ox0 + fx(c), y: oy0 + fy(c)})); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; list.forEach(c => { if (isDynCell(c)) return; const p = {x: ox0 + fx(c), y: oy0 + fy(c)}; hexPath(p.x, p.y, s * 0.98); ctx.stroke(); }); } finally { ctx = keep; } return t; };
   /* куски, что ещё не видны, — заранее, в свободное время: камера поедет за героем без рывков (Ник 28.11: лаги при перемещении) */
-  GT.warm = () => { if (GT.key !== key) return false; let all = GT.all; if (!all || all.key !== key || all.n !== cells.length) { const m = new Map(); cells.forEach(c => { if (isDynCell(c)) return; const x = fx(c), y = fy(c), i0 = Math.floor((x - s) / T), i1 = Math.floor((x + s) / T), j0 = Math.floor((y - s) / T), j1 = Math.floor((y + s) / T); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; let a = m.get(k); if (!a) m.set(k, a = []); a.push(c); } }); all = GT.all = {key, n: cells.length, m}; }
+  /* все клетки каждого куска — по всему полю, а не только видимые: раньше кусок у края экрана собирался из того, что сейчас видно,
+     и при поездке камеры его подпись менялась каждый кадр — куски пересобирались по 2–8 штук за кадр (замер 29.11), а прогретые впрок сразу выбрасывались */
+  const allT = () => { let all = GT.all; if (!all || all.key !== key || all.n !== cells.length || all.cells !== cells) { const m = new Map(); cells.forEach(c => { if (isDynCell(c)) return; const x = fx(c), y = fy(c), i0 = Math.floor((x - s) / T), i1 = Math.floor((x + s) / T), j0 = Math.floor((y - s) / T), j1 = Math.floor((y + s) / T); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; let a = m.get(k); if (!a) m.set(k, a = []); a.push(c); } }); all = GT.all = {key, n: cells.length, cells, m}; } return all; };
+  GT.warm = () => { if (GT.key !== key) return false; const all = allT();
     const near = k => { const [i, j] = k.split(',').map(Number); return [...(GT.vis || [])].some(v => { const [a, b] = v.split(',').map(Number); return Math.abs(a - i) <= 1 && Math.abs(b - j) <= 1; }); }; // только соседние с видимыми: память не раздуваем
-    for (const [k, list] of all.m) { if (GT.m.has(k) || !near(k)) continue; build(k, list, list.map(cellSig).join('')); return true; } return false; };
-  byT.forEach((list, k) => { const [i, j] = k.split(',').map(Number); const sig = list.map(cellSig).join('');
+    for (const [k, list] of all.m) { if (GT.m.has(k) || !near(k)) continue; gtRaster(build(k, list, list.map(cellSig).join(''))); return true; } return false; };
+  const ALL = allT().m;
+  byT.forEach((list0, k) => { const [i, j] = k.split(',').map(Number), list = ALL.get(k) || list0; const sig = list.map(cellSig).join('');
     let t = GT.m.get(k);
     if (!t || t.sig !== sig) t = build(k, list, sig);
     // в ровный пиксель экрана: без размытия и без швов между кусками
@@ -54193,6 +54200,15 @@ function groundTiles(S, F, s, cells, off, cellBase, cellOver, UNK) {
     vis.forEach(([c, p]) => { const fv = bfFogOf(S, c); if (fv === 0) hp(dark, p.x, p.y, s * 1.03); else { if (fv === 1) hp(dim, p.x, p.y, s * 0.98); } });
     ctx.fillStyle = F.bf && F.bf.kind === 'dungeon' ? 'rgba(10,8,5,.58)' : 'rgba(10,8,5,.8)'; ctx.fill(dim); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.stroke(grid); ctx.fillStyle = UNK; ctx.fill(dark); }
   vis.forEach(([c, p]) => { if (F.fog && bfFogOf(S, c) === 0) return; cellOver(c, p); });
+}
+/* один кадр — одна отрисовка: камера, показ хода, выстрел и падение раньше рисовали поле каждый своим requestAnimationFrame,
+   и в одном кадре поле рисовалось 2–3 раза (замер 29.11: в ходе врагов 45 кадров из 344, ~700 мс впустую). Показывается только последняя,
+   поэтому вторая просьба в том же кадре уходит в следующий кадр — одной отрисовкой на всех.
+   Просьба «с камерой за бойцом» (noFollow = false) рисует всегда сразу, как раньше: её не переносим, чтобы не перезапускать поездку камеры. */
+let FD_T = -1, FD_PEND = 0;
+function frameDraw(noFollow, now) {
+  if (noFollow && now != null && now === FD_T) { if (!FD_PEND) FD_PEND = requestAnimationFrame(t => { FD_PEND = 0; if (t === FD_T) return; if (battle && cv && cv.isConnected) frameDraw(true, t); }); return; }
+  FD_T = now == null ? -1 : now; drawField(noFollow);
 }
 let DRAW_MS = 0; // сколько заняла последняя отрисовка поля — по ней редкие «живые» перерисовки сбавляют ход
 let DRAWN = 0, INDRAW = false;
@@ -54326,7 +54342,7 @@ function drawField0(noFollow) {
     if (hid0 && kn) { ctx.save(); ctx.fillStyle = 'rgba(70,52,34,.55)'; B.BF.houseCells(h).forEach(q => { const pq = hexXY(q.c, q.r); hexPath(pq.x, pq.y, geo.s * 0.98); ctx.fill(); }); ctx.restore(); } /* тёмный силуэт дома знакомого под туманом */
     const t = hid0 && kn ? kn : B.BF.houseSign(S, h); if (!t) return;
     const p = hexXY(d.c, d.r); B.BF.signAt(ctx, t, p.x - geo.s * 1.55, p.y - geo.s * 1.05, geo.s * 2.2, geo.s); }); } catch (e) {} }
-  if (anyDying() && !fxRaf) fxRaf = requestAnimationFrame(() => { fxRaf = 0; drawField(); });
+  if (anyDying() && !fxRaf) fxRaf = requestAnimationFrame(now => { fxRaf = 0; frameDraw(false, now); });
   // шанс попасть: над врагом под курсором
   if (hover && cur && cur.side === 'party' && !cur.ai && !S.over && !(mode && mode.spell)) { let t = B.unitAt(S, hover.c, hover.r); if (t && !seenByParty(S, t)) t = null; if (t && t.side === 'civ' && S.walk && !S.walk.fight && !S.walk.armed) t = null; /* мирные на прогулке — без «удар верный» над головой (Ник 25.11) */
     if (t && t.side !== cur.side && B.active(t) && B.los && !B.los(S, cur, t)) { const p = hexXY(t.c, t.r), s2 = geo.s; ctx.save(); ctx.font = `700 ${Math.max(12, Math.round(s2 * 0.42))}px "Alegreya SC", serif`; const txt = 'не видно', tw = ctx.measureText(txt).width + 14;
@@ -55390,6 +55406,7 @@ function drawPanel() {
       <div class="grp">Малое действие</div>
       ${u.cls === 'dushegub' && B.markWhy ? btn('b-mark', 'Метка', !!B.markWhy(S, u), tip(B.markWhy(S, u), 'Малое действие: по выбранному врагу +2 к попаданию и крит с 19. Пала цель — перенести даром'), mode === 'mark' ? 'on' : '')  : ''}
       ${B.hasPotion(u) && !pots.length ? btn('b-pot', 'Выпить зелье' + bl('zele_lecheniya'), !!bw('zele_lecheniya', true) || u.hp >= u.hpMax, tip(u.hp >= u.hpMax ? 'Ты не ранен.' : bw('zele_lecheniya', true), B.onBelt && !B.onBelt(u, 'zele_lecheniya') ? '2d4+2 хитов; не на поясе — из сумы уйдёт целое действие' : '2d4+2 хитов, малое действие')) : ''}
+      ${B.duelWhy && B.duelWhy(S, u) !== null ? (B.duelWhy(S, u) ? btn('b-duel', 'Вызвать на поединок', true, tip(B.duelWhy(S, u), '')) : B.duelTargets(S, u).map(x => `<button class="btn small" data-duel="${x.id}" title="Один на один: никто не встревает">Вызвать на поединок: ${esc(x.name)}</button>`).join('')) : ''}
       ${windWhy !== null ? btn('b-wind', 'Второе дыхание', !!windWhy, tip(windWhy, `Раз за бой: вернуть 1d10 + ${u.level} (уровень) хитов`)) : ''}
       ${B.callWhy && B.callWhy(S, u) != null ? (() => { const cw = B.callWhy(S, u), ms = B.orderMercs(S), row = (who, n, cur) => `<div class="ordrow"><b>${esc(n)}</b>${B.ORDERS.map(([v, t]) => `<button class="btn small ${cur === v ? 'on' : ''}" data-ord="${v}" data-who="${who}" ${cw ? 'disabled' : ''} title="${esc(cw || 'Малое действие: приказ словами. Окрик слышат и враги')}">${t}</button>`).join('')}</div>`;
         return `<details class="bmore" id="b-ord"><summary>Приказ своим</summary><div class="bmore-g">${ms.length > 1 ? row('all', 'Все', null) : ''}${ms.map(m => row(m.id, m.n, m.ord)).join('')}</div></details>`; })() : ''}
@@ -55439,6 +55456,7 @@ function drawPanel() {
     on('#b-flee', () => go('flee'));
     on('#b-help', () => { mode = mode === 'help' ? null : 'help'; redraw(); });
     on('#b-wind', () => go('wind', {}, true));
+    document.querySelectorAll('[data-duel]').forEach(el => { el.onclick = () => go('duel', {t: el.dataset.duel}, true); });
     on('#b-tdash', () => go('dash', {cun: 1}, true));
     on('#b-tdis', () => go('dis', {cun: 1}, true));
     on('#b-thide', () => go('hide', {cun: 1}, true));
@@ -55502,8 +55520,16 @@ const BSNAP = () => SAVE_KEY + '-battle';
 let bsnapT = 0;
 function battleSnapSave(force) {
   if (!battle || !g || NETG() || battle.over) return;
-  const now = Date.now(); if (!force && now - bsnapT < 800) { clearTimeout(battleSnapSave.tm); battleSnapSave.tm = setTimeout(() => battleSnapSave(true), 900); return; }
+  const now = Date.now(); if (!force && now - bsnapT < 800) { clearTimeout(battleSnapSave.tm); battleSnapSave.tm = setTimeout(() => battleSnapSave('idle'), 900); return; }
   bsnapT = now;
+  /* упаковка боя и запись сохранения — 15–40 мс; в ходе врагов это шло в той же задаче, что и ход и отрисовка (замер 29.11).
+     Пишем в простое (не позже чем через секунду); при уходе со страницы (force === true) — сразу, как было */
+  if (force !== true && typeof requestIdleCallback === 'function') { if (!battleSnapSave.ic) battleSnapSave.ic = requestIdleCallback(() => { battleSnapSave.ic = 0; battleSnapWrite(); }, {timeout: 1000}); return; }
+  if (battleSnapSave.ic) { try { cancelIdleCallback(battleSnapSave.ic); } catch (e) {} battleSnapSave.ic = 0; }
+  battleSnapWrite();
+}
+function battleSnapWrite() {
+  if (!battle || !g || NETG() || battle.over) return;
   try { localStorage.setItem(BSNAP(), JSON.stringify({t: (g.pendingBattle || {}).title || '', day: g.day, time: g.time, s: packBattle(battle)})); localStorage.setItem(SAVE_KEY, C.save(g)); } catch (e) {}
 }
 function battleSnapClear() { try { localStorage.removeItem(BSNAP()); } catch (e) {} }
@@ -55632,6 +55658,7 @@ function bop(op, a) {
     case 'dis': B.disengage(S, u, !!a.cun); break;
     case 'hide': B.hide(S, u, !!a.cun); break;
     case 'flee': { const w = B.fleeWhy(S, u); if (w) return w; B.flee(S, u); end = true; break; }
+    case 'duel': { const w = B.duelStart ? B.duelStart(S, u, T(a.t)) : 'нельзя'; if (w) return w; break; }
     case 'wind': if (u.cls !== 'druzhinnik' || u.windUsed || S.bonus) return 'второе дыхание сейчас недоступно'; B.secondWind(S, u); break;
     case 'song': case 'perform': { if (!R.CLASSES[u.cls] || !R.CLASSES[u.cls].song) return 'не гусляр'; const w = B.perform(S, u, a.id || 'ballada'); if (w) return w; break; }
     case 'keep': { const w = B.keep(S, u); if (w) return w; break; }
@@ -55701,8 +55728,9 @@ function bop(op, a) {
       if (!busy) end = true; } catch (e) {} }
   if (end) { B.endTurn(S); redraw(); runAI(); } else redraw();
 }
+let RD_SKIP = false;
 async function runAI() {
-  if (NETG()) return;
+  if (NETG()) return; RD_SKIP = false;
   const S = battle; if (!S) return;
   busy = true;
   await playWait(); if (battle !== S) return; // сначала досмотреть последнее действие игрока
@@ -55710,7 +55738,7 @@ async function runAI() {
     const u = B.current(S);
     if (!u) break;
     if (u.side === 'party' && !u.ai && !netAI(u)) break;
-    redraw();
+    if (!RD_SKIP) redraw(); RD_SKIP = false;
     await new Promise(r => setTimeout(r, BSPEED === 'off' ? 260 : 240 * pk())); // кольцо на том, кто сейчас пойдёт
     if (battle !== S) return;
     /* не виснуть (Ник 27.11: «игра крашнулась» на ходу наёмника): сбой в ходе ИИ или в показе — ход кончается, бой идёт дальше,
@@ -55718,9 +55746,13 @@ async function runAI() {
     const cur0 = S.cur, rd0 = S.round;
     try { B.aiTurn(S); } catch (e) { console.error('aiTurn', u && u.name, e); try { B.log(S, 'Сбой хода: ' + String(u && u.name) + ' — ' + String(e && e.message || e).slice(0, 140) + '. Пришлите снимок Нику-мастеру.', 'bad'); } catch (e2) {} }
     try { if (!S.over && B.current(S) === u && S.cur === cur0 && S.round === rd0) B.endTurn(S); } catch (e) { console.error('endTurn', e); }
+    /* ход ИИ и отрисовка — разными задачами: вместе они давали задачи по 90–260 мс, браузер не успевал ни кадр, ни щелчок (замер 29.11) */
+    await new Promise(r => setTimeout(r, 0)); if (battle !== S) return;
     try { redraw(); } catch (e) { console.error('redraw', e); }
+    let fresh = true; setTimeout(() => { fresh = false; }, 0);
     await Promise.race([playWait(), new Promise(r => setTimeout(r, 12000))]); // показ хода: подход, удары, отклик — и только потом следующий (не дольше 12 с)
     if (battle !== S) return;
+    RD_SKIP = fresh; // показывать было нечего — поле только что нарисовано, второй раз в той же задаче не рисуем
   }
   busy = false;
   if (battle === S) redraw();
