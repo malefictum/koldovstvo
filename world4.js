@@ -1048,7 +1048,7 @@ C.navtOk = g => !C.navtActive(g) && (g.navLast == null || day(g) - g.navLast >= 
 C.navtStart = function (g, id, at, pre) {
   const T = QT.T[id]; if (!T || !C.navtOk(g)) return null; g.navLast = day(g);
   const st0 = QT.settle; QT.settle = () => {}; let t; try { t = QT.start(g, T, at, pre); } finally { QT.settle = st0; }
-  t.status = 'on'; t.offer = null; let j = null; try { j = QT.make(g, t, T.start); Q.accept(g, j); t.fresh = j.id; } catch (e) {}
+  t.status = 'on'; t.offer = null; let j = null; try { j = QT.make(g, t, T.start); j.noHaggle = 1; j.own = 1; Q.accept(g, j); t.fresh = j.id; } catch (e) {}
   return j;
 };
 const P = (n, sex, role) => Object.assign(Q.decl(n, sex), {sex, role: role || ''});
@@ -3164,7 +3164,7 @@ PB.tick = function (g) {
   PB.sync(g);
 };
 if (C.KV_TICK) C.KV_TICK.push(g => PB.tick(g));
-if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { if (g && g.heroes) PB.sync(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return g; }; }
+if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { if (g && g.heroes) { (g.heroes || []).forEach(h => { const sp = h && h.spouse, hs = sp && sp.role && (g.homeSp || {})[sp.role]; if (hs && hs.face && hs.n === sp.n && sp.face !== hs.face) sp.face = hs.face; }); /* одно лицо у жены везде */ PB.sync(g); } } catch (e) { if (C.BF_DEBUG) console.error(e); } return g; }; }
 
 /* ---------- в разговоре: позвать с собой; бывший спутник; обиженный ---------- */
 const SAY = {

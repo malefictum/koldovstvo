@@ -4688,7 +4688,11 @@ Q.report = function (g, j, mode) {
 Q.tick = function (g) {
   (g.jobs || []).forEach(j => { if (j.status === 'open' && g.day > j.dl) { j.status = 'late'; g.fame = (g.fame || 0) - 1; C.note(g, Q.say(g, 'late', Q.TXT.LATE, j)); } });
 };
-Q.active = g => (g.jobs || []).filter(j => j.status === 'open');
+Q.active = g => { if (g.jobs && g.jobs.length > 1) { const seen = new Set(); g.jobs = g.jobs.filter(j => { if (!j || j.id == null || j.status !== 'open') return true; if (seen.has(j.id)) return false; seen.add(j.id); return true; }); } // одно дело дважды не держим
+  return (g.jobs || []).filter(j => j.status === 'open'); };
+/* дело от своего человека — жены или зазнобы: с ней не торгуются */
+Q.ownGiver = (g, j) => { if (!j) return false; if (j.own) return true; const gv = j.v && j.v.giver; if (!gv || !gv.n) return false; const f = String(gv.n).split(' ')[0];
+  return Object.values(g.homeSp || {}).some(x => x && !x.gone && x.hero && String(x.n || '').split(' ')[0] === f && x.sex === gv.sex); };
 /* сколько рук занято: нити заданий идут своими слотами и в счёт четырёх дел не входят (Ник 27.11) */
 Q.busyN = g => Q.active(g).filter(j => !j.thread).length;
 /* дела из старых сохранений: дописать то, чего в них не было */
@@ -4696,6 +4700,7 @@ Q.fix = function (g, j) { if (!j || j.v.kind) return j; const T = Q.THREAT[j.thr
 Q.byId = (g, id) => Q.fix(g, (g.jobs || []).find(j => j.id === id));
 Q.siteAt = (g, cell) => Q.active(g).find(j => j.site && j.site.c === cell.c && j.site.r === cell.r);
 Q.accept = function (g, j) {
+  if ((g.jobs || []).some(x => x === j || (x.id === j.id && x.status === 'open'))) { j.status = 'open'; return; } // уже взято — второй раз не берём
   if (j.dl != null && j.day != null && g.day > j.day) { j.dl += g.day - j.day; j.day = g.day; } // срок — от дня, когда взялись
   j.status = 'open'; g.jobs = g.jobs || []; g.jobs.push(j);
   g.qObSeen = (g.qObSeen || []).concat(j.stages || []).slice(-10); // недавние препятствия — по взятым делам, не по всем предложенным (Ник 26.11: «повторяются»)
@@ -4736,9 +4741,9 @@ Q.SCENES = {
     if (Q.busyN(g) >= 4) lines.push(L('n', 'У отряда и так на руках четыре чужие беды. Пятую уже не потянуть — сперва бы с этими разделаться.'));
     const ch = [];
     if (Q.busyN(g) < 4) ch.push({t: Q.GIVER[j.giverId].omen ? 'Пойти туда' : 'Взяться', do: g2 => { const jj = Q.offerJob(g2); Q.accept(g2, jj); g2.jobOffer = null; return W() && W().isHex(g2) ? backTo(g2) : 'q_site_go'; }});
-    if (!Q.GIVER[j.giverId].omen && !j.haggled && !j.noHaggle) ch.push({t: 'Поторговаться (Очарование, Торговля)', do: g2 => { const jj = Q.offerJob(g2); jj.haggled = 1; const r = C.bestCheck(g2, 'cha', 'Торговля', Q.dc(g2, jj, 0)); g2.lastCheck = r;
+    if (!Q.GIVER[j.giverId].omen && !j.haggled && !j.noHaggle && !Q.ownGiver(g, j)) ch.push({t: 'Поторговаться (Очарование, Торговля)', do: g2 => { const jj = Q.offerJob(g2); jj.haggled = 1; const r = C.bestCheck(g2, 'cha', 'Торговля', Q.dc(g2, jj, 0)); g2.lastCheck = r;
       const V = Q.voice(jj); const was = jj.pay; jj.payBase = was; if (r.ok) { jj.pay = Math.round(jj.pay * 1.3 / 10) * 10; jj.note = '«' + R.pick(V.haggleOk) + '» Сошлись на ' + R.priceText(jj.pay) + ' вместо ' + R.priceText(was) + '.'; } else if (r.total - r.dc <= -5) { jj.pay = Math.round(jj.pay * 0.9 / 10) * 10; jj.note = '«' + R.pick(V.haggleNo) + '» Заказчик обиделся и сбавил цену: теперь только ' + R.priceText(jj.pay) + ' вместо ' + R.priceText(was) + '.'; } else jj.note = '«' + R.pick(V.haggleNo) + '»'; return 'q_offer'; }});
-    ch.push({t: 'Отказаться', do: g2 => { const jj = Q.offerJob(g2); if (jj && jj.src !== 'town') jj.status = 'gone'; g2.jobOffer = null; return backTo(g2); }});
+    ch.push({t: 'Отказаться', do: g2 => { const jj = Q.offerJob(g2); if (jj && jj.src !== 'town') jj.status = 'gone'; if (jj && Q.ownGiver(g2, jj) && jj.thread && C.QT) { try { const t = C.QT.of(g2, jj); if (t) t.status = 'done'; } catch (e) {} } g2.jobOffer = null; return backTo(g2); }});
     if (j.note) lines.push(L('n', j.note));
     return {title: Q.title(j), bg: Q.GIVER[j.giverId].omen ? 'shrine' : g.jobFrom === 'town' ? 'tavern' : 'road', lines, choices: ch};
   },
@@ -50510,7 +50515,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611291953"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611291953"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611291953"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611291953"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611292000"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611292000"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611292000"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611292000"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
