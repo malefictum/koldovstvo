@@ -49183,9 +49183,9 @@ const insKey = (S, h, cell, st) => { const k = wallKey(S, h, cell.t === 'hwin' ?
 /* косая вставка рисуется один раз в свой холст и дальше кладётся ровно — косой drawImage под срезом ряда дорог (город тормозил) */
 /* кэши холстов — по объёму (Ник 27.11: «Out of Memory»): крыша большого дома на крупном зуме — мегабайты, а ступеней зума много */
 const CBY = new Map();
-const cby = v => (v && v.cv && v.cv.width ? v.cv.width * v.cv.height * 4 : 0);
+const cby = v => (v && v.cv && v.cv.width ? v.cv.width * v.cv.height * 4 : 0) + (v && v.sl ? Object.values(v.sl).reduce((a, q) => a + (q && q.cv ? q.cv.width * q.cv.height * 4 : 0), 0) : 0); // и запечённые срезы ряда
 function cput(map, key, val, max) { let tot = (CBY.get(map) || 0) + cby(val); map.set(key, val);
-  while (tot > max && map.size > 1) { const k = map.keys().next().value; if (k === key) break; const v = map.get(k); tot -= cby(v); try { if (v && v.cv) { v.cv.width = 0; v.cv.height = 0; } } catch (e) {} map.delete(k); }
+  while (tot > max && map.size > 1) { const k = map.keys().next().value; if (k === key) break; const v = map.get(k); tot -= cby(v); try { if (v && v.cv) { v.cv.width = 0; v.cv.height = 0; } if (v && v.sl) Object.values(v.sl).forEach(q => { if (q && q.cv) { q.cv.width = 0; q.cv.height = 0; } }); } catch (e) {} map.delete(k); }
   CBY.set(map, Math.max(0, tot)); }
 const INSC = new Map();
 const skewDraw = (X, img, a, g, ux, uy, dx, dy, dw, dh) => {
@@ -49338,6 +49338,14 @@ const sliceClip = (X, h, base, s, k) => {
   if (k < K) { const T1 = P(-0.5 - mx, k + 0.5), B1 = P(-0.5 - mx, K + 4), B2 = P(h.W - 0.5 + mr, K + 4);
     const cw = (X.canvas && X.canvas.width) || 4000, ch = (X.canvas && X.canvas.height) || 4000; X.beginPath(); X.rect(-50, -50, cw + 100, ch + 100); X.moveTo(T1.x, T1.y); X.lineTo(B1.x, B1.y); X.lineTo(B2.x, B2.y); X.lineTo(B2.x, TOP); X.lineTo(T1.x, TOP); X.closePath(); X.clip('evenodd'); }
 };
+/* то же, что sliceClip, но для готового куска в своём холсте: верх и «всё поле» — без привязки к экрану */
+const sliceClipL = (X, h, base, s, k, TOP) => {
+  const K = h.H - 1, mx = 0.22, mr = 1.4, P = (u, v) => PT(h, base, s, u, v);
+  const TL = P(-0.5 - mx, k === 0 ? -4 : k - 0.5), BL = P(-0.5 - mx, k === K ? K + 4 : k + 0.5), BR = P(h.W - 0.5 + mr, k === K ? K + 4 : k + 0.5);
+  X.beginPath(); X.moveTo(TL.x, TL.y); X.lineTo(BL.x, BL.y); X.lineTo(BR.x, BR.y); X.lineTo(BR.x, TOP); X.lineTo(TL.x, TOP); X.closePath(); X.clip();
+  if (k < K) { const T1 = P(-0.5 - mx, k + 0.5), B1 = P(-0.5 - mx, K + 4), B2 = P(h.W - 0.5 + mr, K + 4);
+    X.beginPath(); X.rect(-1e5, -1e5, 2e5, 2e5); X.moveTo(T1.x, T1.y); X.lineTo(B1.x, B1.y); X.lineTo(B2.x, B2.y); X.lineTo(B2.x, TOP); X.lineTo(T1.x, TOP); X.closePath(); X.clip('evenodd'); }
+};
 const hbRoof2 = BF.hbRoof;
 BF.hbRoof = function (X, hr, s, hexXY, S, img) {
   if (!hr || !hr.sk3 || !img || !AT()) return hbRoof2.apply(this, arguments);
@@ -49409,10 +49417,18 @@ BF.hbRoof = function (X, hr, s, hexXY, S, img) {
     e = {cv, dx: x0 - base.x, dy: y0 - base.y, w: W / sc, h: Hh / sc}; cput(HRC, key, e, 200 * 1048576); }
   X.save(); const ix = base.x + e.dx, iy = base.y + e.dy;
   if (hr.slice != null && BF._sliceFull) { sliceClip(X, h, base, s, hr.slice); X.drawImage(e.cv, ix, iy, e.w, e.h); }
-  else if (hr.slice != null) { sliceClip(X, h, base, s, hr.slice); // срез — узкий столб: кладём только его полосу холста, не весь дом под маской
+  else if (hr.slice != null && typeof window !== 'undefined' && window.__kldvNoBake) { sliceClip(X, h, base, s, hr.slice);
     const k = hr.slice, K = h.H - 1, P = (u, v) => PT(h, base, s, u, v), TL = P(-0.72, k === 0 ? -4 : k - 0.5), BL = P(-0.72, k === K ? K + 4 : k + 0.5), BR = P(h.W - 0.5 + 1.4, K + 4);
     let xa = Math.max(ix, Math.min(TL.x, BL.x) - 2), xb = Math.min(ix + e.w, (k < K ? BL.x : BR.x) + 2);
     if (xb > xa) { const sx = (xa - ix) / e.w * e.cv.width, sw = (xb - xa) / e.w * e.cv.width; X.drawImage(e.cv, sx, 0, sw, e.cv.height, xa, iy, xb - xa, e.h); } }
+  else if (hr.slice != null) { /* срез ряда — готовым куском: маска запечена в свой холст один раз (Ник 30.11: лаги при шаге в селе — маски и restore каждого среза каждый кадр) */
+    const k = hr.slice, K = h.H - 1, P0 = {x: 0, y: 0}, P = (u, v) => PT(h, P0, s, u, v), TL = P(-0.72, k === 0 ? -4 : k - 0.5), BL = P(-0.72, k === K ? K + 4 : k + 0.5), BR = P(h.W - 0.5 + 1.4, K + 4);
+    e.sl = e.sl || {}; let q = e.sl[k];
+    if (q === undefined) { const xa = Math.max(e.dx, Math.min(TL.x, BL.x) - 2), xb = Math.min(e.dx + e.w, (k < K ? BL.x : BR.x) + 2);
+      if (xb > xa) { const W = Math.max(1, Math.ceil((xb - xa) * sc)), Hh = e.cv.height, c3 = document.createElement('canvas'); c3.width = W; c3.height = Hh; const x3 = c3.getContext('2d');
+        x3.setTransform(sc, 0, 0, sc, -xa * sc, -e.dy * sc); sliceClipL(x3, h, P0, s, k, e.dy - 10); x3.drawImage(e.cv, e.dx, e.dy, e.w, e.h); q = {cv: c3, dx: xa, w: xb - xa}; CBY.set(HRC, (CBY.get(HRC) || 0) + W * Hh * 4); } else q = null;
+      e.sl[k] = q; }
+    if (q) X.drawImage(q.cv, base.x + q.dx, iy, q.w, e.h); }
   else X.drawImage(e.cv, ix, iy, e.w, e.h);
   X.restore();
 };
@@ -50555,7 +50571,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301424"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301424"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301424"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301424"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301444"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301444"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301444"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301444"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53432,6 +53448,15 @@ const NODE_PROP = {'подземелье': ['pg_stone', 0.9], 'ворота': ['
 const POI_PROP = {ruins: ['pg_stone', 0.8], camp: ['pg_open', 0.6], shrine: ['pg_idol_small', 0.95], barrow: ['pg_mound', 0.6], trail: ['pg_stump', 0.8], spring: ['pg_spring', 0.6], hermit: ['pg_urn', 0.6]};
 let WM = null; // состояние экрана карты: {cv, ctx, s, ox, oy, hover, path, walking}
 function wspr(x2, name, x, y, h) { name = seasonal(name); const a = ATLAS.world && ATLAS.world[name]; if (!a || !IMG.world) return; const w = h * a[2] / a[3]; x2.drawImage(IMG.world, a[0], a[1], a[2], a[3], x - w / 2, y - h, w, h); }
+/* приглушённый спрайт (дома городских кварталов): фильтр — один раз на спрайт в свой холст, а не на каждый кадр (Ник 30.11: «лагает карта мира» — x2.filter у каждой клетки города) */
+const WDIM = new Map();
+function wsprDim(x2, name, x, y, h) { name = seasonal(name); const a = ATLAS.world && ATLAS.world[name]; if (!a || !IMG.world) return; let c = WDIM.get(name);
+  if (!c) { c = document.createElement('canvas'); c.width = a[2]; c.height = a[3]; const q = c.getContext('2d'); try { q.filter = 'brightness(.72) saturate(.55)'; } catch (e) {} q.drawImage(IMG.world, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]); WDIM.set(name, c); }
+  const w = h * a[2] / a[3]; x2.drawImage(c, x - w / 2, y - h, w, h); }
+/* путь под курсором — один раз на клетку, пока отряд стоит (Ник 30.11: «лагает карта мира» — поиск пути на каждое движение мыши) */
+let HPC = {k: '', m: new Map()};
+function hoverPath(c) { const k = [g.camp, g.pos.c, g.pos.r, g.day, g.time, (g.heroes || []).map(h => (h.inv || []).length).join(','), g.march || '', Object.keys(g.flags || {}).length].join('|');
+  if (HPC.k !== k) HPC = {k, m: new Map()}; const ck = c.c + ',' + c.r; if (!HPC.m.has(ck)) HPC.m.set(ck, W.pathCost(g, c)); return HPC.m.get(ck); }
 function wspr2(x2, name, x, y, h) { const a = ATLAS.world2 && ATLAS.world2['w2_' + name]; if (!a || !IMG.world2) return false; const w = h * a[2] / a[3]; x2.drawImage(IMG.world2, a[0], a[1], a[2], a[3], x - w / 2, y - h, w, h); return true; }
 function wprop(x2, name, x, y, h) { const a = ATLAS.props && ATLAS.props[name]; if (!a || !IMG.props) return; const w = h * a[2] / a[3]; x2.drawImage(IMG.props, a[0], a[1], a[2], a[3], x - w / 2, y - h, w, h); }
 function wxy(c, r) { const s = WM.s, k = Math.sqrt(3) * s; return {x: WM.ox + k * (c + 0.5 * (r & 1)) + k / 2, y: WM.oy + 1.5 * s * r + s}; }
@@ -53577,7 +53602,7 @@ function showHexMap() {
   $('#main').querySelectorAll('[data-goto]').forEach(b => b.onclick = () => NET() ? act({a: 'goto', node: b.dataset.goto}) : walkTo(W.world(g).nodeAt[b.dataset.goto]));
   $('#main').querySelectorAll('[data-jgo]').forEach(b => b.onclick = () => { if (NET()) return act({a: 'jgo', job: b.dataset.jgo}); const j = Q.byId(g, b.dataset.jgo); if (!j || !j.site) return; const here = W.pos(g); if (here.c === j.site.c && here.r === j.site.r) { g.curJob = j.id; return showScene('q_site'); } walkTo(W.world(g).cells[W.key(j.site.c, j.site.r)]); });
   const xy = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.onmousemove = e => { if (WM.walking) return; const c = wpick(...xy(e)); if (c !== WM.hover) { WM.hover = c; const pc = c && g.seen[W.key(c.c, c.r)] ? W.pathCost(g, c) : null; WM.path = pc ? pc.path : null;
+  cv.onmousemove = e => { if (WM.walking) return; const c = wpick(...xy(e)); if (c !== WM.hover) { WM.hover = c; const pc = c && g.seen[W.key(c.c, c.r)] ? hoverPath(c) : null; WM.path = pc ? pc.path : null;
     $('#m-hint').textContent = c ? (g.seen[W.key(c.c, c.r)] ? `${(W.T[c.t] || W.T.meadow).name}${c.road ? ', дорога' : ''}${c.ford ? ', брод' : ''}${W.visibleNode(g, c) ? ' — ' + camp.map.nodes[c.node].name : ''}${c.poi && !g.flags['poi_' + c.poiId] ? ' — ' + W.POI_NAMES[c.poi] : ''}${W.markAt && W.markAt(g, c) ? ' — вдали виднелось: ' + W.markAt(g, c).see : ''}${(c.folk || (C.shrineOn && C.shrineOn(g, c))) && W.folkName ? ' — ' + W.folkName(c) : ''}${(() => { const jb = Q.siteAt(g, c); return jb ? ' — дело: ' + Q.title(jb) : ''; })()}. ${pc ? 'Путь: ' + W.costText(pc.cost) + '.' : c.t === 'water' ? 'Здесь не перейти.' : ''}` : 'Неразведанные земли. Подойди ближе.') : ''; drawWorld(); } };
   cv.onclick = e => { if (WM.walking && !WM.dragged) { WM.skip = true; return; } if (WM.walking || WM.dragged) { WM.dragged = false; return; } const c = wpick(...xy(e)); if (!c) return;
     if (NET()) { if (!lead || !g.seen[W.key(c.c, c.r)]) return act({a: 'mark', c: c.c, r: c.r}); if (c.c === here.c && c.r === here.r && node) return act({a: 'enter'}); return act({a: 'walk', c: c.c, r: c.r}); }
@@ -53967,7 +53992,7 @@ function presentWorld() {
 function drawWorld() {
   if (!WM.bctx) return;
   if (WM.view && WM.refit && !wnear()) { const f = WM.refit; WM.refit = null; f(); WM.refit = f; return; }
-  const x2 = WM.bctx, w = W.world(g), s = WM.s, camp = CAMP_OF(), snow = SEASON() === 'winter';
+  let x2 = WM.bctx; const w = W.world(g), s = WM.s, camp = CAMP_OF(), snow = SEASON() === 'winter';
   x2.clearRect(0, 0, WM.cv.width, WM.cv.height);
   // фишка: шаг на соседнюю клетку — плавно, прыжок сюжетом — сразу
   const at = g.pos, prev = WM.tokAt;
@@ -53975,10 +54000,21 @@ function drawWorld() {
   WM.tokAt = {c: at.c, r: at.r};
   if (WM.walking && WM.path) { const k = WM.path.findIndex(c => c.c === at.c && c.r === at.r); if (k >= 0) WM.path = WM.path.slice(k + 1); }
   drawRoad();
+  /* неподвижное (земля, спрайты, метки, туман, ночь) — в свой холст, пока не сдвинули вид и не сменилось состояние; наведение и путь — поверх (Ник 30.11: «лагает карта мира») */
+  const SK = (() => { try { const hs = (g.heroes || []).map(h => h.spouse ? h.spouse.at : '').join(','), mk = W.marks ? W.marks(g) : [], fh = finalHint();
+    return [WM.ox.toFixed(1), WM.oy.toFixed(1), s.toFixed(3), WM.bcv.width, WM.bcv.height, SEASON(), C.isNight(g) ? 1 : 0, g.day, g.time, g.camp, Object.keys(g.seen || {}).length, Object.keys(g.flags || {}).length,
+      (g.jobs || []).filter(j => j.status === 'open' && j.site).map(j => j.id).join(','), mk.length + (mk[0] ? mk[0].c + ':' + mk[0].r : ''), g.hunt ? g.hunt.c + ':' + g.hunt.r : '', C.huntSeen && C.huntSeen(g) ? 1 : 0,
+      (C.escorts ? C.escorts(g).length : 0), g.necro ? g.necro.c + ':' + g.necro.r : '', (g.estate || []).length, hs, fh ? fh.id : '', Object.keys(C.savedHomes ? C.savedHomes(g) : {}).join(','),
+      (C.heErrands ? C.heErrands(g).length : 0) + (C.homeCalls ? C.homeCalls(g).length : 0), C.homeNodes ? C.homeNodes(g).join(',') : '', IMG.world ? 1 : 0, IMG.world2 ? 1 : 0, IMG.props ? 1 : 0].join('|'); } catch (e) { return Math.random(); } })();
+  if (!WM.scv || WM.scv.width !== WM.bcv.width || WM.scv.height !== WM.bcv.height) { WM.scv = WM.scv || document.createElement('canvas'); WM.scv.width = WM.bcv.width; WM.scv.height = WM.bcv.height; WM.sKey = null; }
+  const statHit = WM.sKey === SK;
+  if (statHit) { x2.save(); x2.setTransform(1, 0, 0, 1, 0, 0); x2.drawImage(WM.scv, 0, 0); x2.restore(); }
+  const xMain = x2; if (!statHit) { const sc = WM.scv.getContext('2d'); sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, WM.scv.width, WM.scv.height); sc.setTransform(xMain.getTransform()); x2 = sc; }
   const pats = {}; const pat = k => pats[k] || (pats[k] = gImg(k) ? x2.createPattern(gImg(k), 'repeat') : '#5a6b3e');
   const hex = (p, rr) => { x2.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); x2.lineTo(p.x + rr * Math.cos(a), p.y + rr * Math.sin(a)); } x2.closePath(); };
   const cells = wcells(w).slice().sort((a, b) => a.r - b.r || a.c - b.c);
   const seen = c => g.seen && g.seen[W.key(c.c, c.r)];
+  if (!statHit) {
   cells.forEach(c => { const p = wxy(c.c, c.r); hex(p, s * 1.01); x2.fillStyle = pat(c.ford ? 'shallow' : WG[c.t] || 'meadow'); x2.fill();
     if (c.t === 'mountains' && snow) { x2.fillStyle = 'rgba(235,240,245,.18)'; x2.fill(); }
     if (c.t === 'cavewall') { x2.fillStyle = 'rgba(12,10,14,.72)'; x2.fill(); } else if (c.t === 'cave') { x2.fillStyle = 'rgba(10,12,22,.22)'; x2.fill(); } else if (c.t === 'water' && c.reg === 'pod') { x2.fillStyle = 'rgba(5,8,12,.6)'; x2.fill(); } });
@@ -53993,7 +54029,7 @@ function drawWorld() {
     pts.forEach(p => { x2.beginPath(); x2.arc(p.x, p.y, s * 0.42, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); }); }
   // спрайты по глубине
   cells.forEach(c => { const p = wxy(c.c, c.r), k = c.h, node = W.visibleNode(g, c);
-    if (c.t === 'town' && !node && !c.road) { const hs = ['house1', 'house2', 'house3', 'house5', 'house6', 'granary', 'smithy', 'house4']; if (k % 9 < 7) { x2.save(); x2.filter = 'brightness(.72) saturate(.55)'; wspr(x2, hs[k % hs.length] + '_summer', p.x + ((k >> 3) % 3 - 1) * s * 0.15, p.y + s * 0.55, s * 1.25); x2.restore(); } else wspr(x2, ['stones', 'log', 'snag'][k % 3] + '_summer', p.x, p.y + s * 0.45, s * 0.7); return; }
+    if (c.t === 'town' && !node && !c.road) { const hs = ['house1', 'house2', 'house3', 'house5', 'house6', 'granary', 'smithy', 'house4']; if (k % 9 < 7) { wsprDim(x2, hs[k % hs.length] + '_summer', p.x + ((k >> 3) % 3 - 1) * s * 0.15, p.y + s * 0.55, s * 1.25); } else wspr(x2, ['stones', 'log', 'snag'][k % 3] + '_summer', p.x, p.y + s * 0.45, s * 0.7); return; }
     if (node && camp.map.nodes[node].spr && wspr2(x2, camp.map.nodes[node].spr, p.x, p.y + s * 0.62, s * 2.0)) return;
     if (node) { const n = camp.map.nodes[node], sp = NODE_SPR[n.kind] || [], pr = NODE_PROP[n.kind];
       if (sp.length) wspr(x2, sp[k % sp.length] + (sp[0].startsWith('set') || sp[0].startsWith('house') ? '_summer' : '_summer'), p.x, p.y + s * 0.6, s * 1.9);
@@ -54059,6 +54095,7 @@ function drawWorld() {
   // туман
   cells.forEach(c => { if (!seen(c)) { const p = wxy(c.c, c.r); hex(p, s * 1.03); x2.fillStyle = 'rgba(30,24,17,.8)'; x2.fill(); } });
   if (C.isNight(g)) { x2.fillStyle = 'rgba(10,14,40,.28)'; x2.fillRect(0, 0, WM.cv.width, WM.cv.height); }
+  x2 = xMain; WM.sKey = SK; x2.save(); x2.setTransform(1, 0, 0, 1, 0, 0); x2.drawImage(WM.scv, 0, 0); x2.restore(); }
   // путь
   if (WM.path && WM.path.length) { x2.strokeStyle = '#e7c983'; x2.setLineDash([s * 0.3, s * 0.25]); x2.lineWidth = Math.max(1.5, s * 0.15); x2.beginPath(); const p0 = wxy(g.pos.c, g.pos.r); x2.moveTo(p0.x, p0.y); WM.path.forEach(c => { const p = wxy(c.c, c.r); x2.lineTo(p.x, p.y); }); x2.stroke(); x2.setLineDash([]); }
   if (WM.hover && !WM.walking) { hex(wxy(WM.hover.c, WM.hover.r), s * 0.95); x2.strokeStyle = '#e7c983'; x2.lineWidth = 2; x2.stroke(); }
