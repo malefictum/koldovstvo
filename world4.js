@@ -832,6 +832,11 @@ const FTALK = ['«Здесь [horosho:хорошо]. Крыша есть. Хле
   '{n} показывает вам пучок трав над дверью: «Это от лихорадки. Это — от серых. Это — чтобы ты [eshche:ещё] пришёл». Последний пучок — самый большой.'];
 const tokFill = (t, p, h, salt) => { const ppl = p.ppl, known = knownOf(h, ppl), L = LEX[ppl] || LEX.loss; let i = 0;
   return t.replace(/\{n\}/g, p.n).replace(/\[(\w+):([^\]]+)\]/g, (m, k, ru) => { i++; const own = known < 1 && (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; }); };
+/* гостинец лесной жене (Ник 30.11): ей не стыдно и не страшно — она и так твоя; мало — не обида, много — «отнеси нашим» */
+const GIFT_F = {low: ['{n} вертит в пальцах простую ленточку и улыбается: «От тебя и нитка — подарок». Вплетает в косу тут же.', '{n} прячет гостинец за пазуху: «Маленькое — это хорошо. Маленькое не отнимут»'],
+  cold: ['{n} благодарит кивком и убирает гостинец в сундук. «Спасибо. А посидишь со мной — будет ещё лучше».', '{n} гладит подарок ладонью: «Хорошо. Но тебя бы — подольше»'],
+  ok: ['Платок с вышитыми птицами, медовый пряник, бусы из речного жемчуга. {n} смеётся и надевает всё сразу: «Пусть соседки видят — у меня муж не жадный»', '{n} разглядывает гостинец долго, по-детски, а потом целует вас в лоб: «В лесу так дарили только старшим. Ты меня балуешь»'],
+  much: ['{n} ахает — и тут же хмурится: «Это много. Зачем мне столько? Отнеси лучше нашим — тем, кто ещё в бане». Но одну бусину всё же оставляет себе.', '{n} качает головой над богатым гостинцем: «Мне хватит и половины. Другую — на выкуп. Ты знаешь, кому»']};
 const isForestLoc = r => !!(r && (r.forest || r.fromBansh) && r.st !== 'gone' && r.st !== 'wed');
 if (C.kvLocalWhy) { const lw2 = C.kvLocalWhy; C.kvLocalWhy = function (g, r, what) { if (what === 'night' && isForestLoc(r)) return r.nightDay === day(g) ? 'сегодня уже' : ''; return lw2.apply(this, arguments); }; }
 { const so11 = C.sceneOf; C.sceneOf = function (g, id) {
@@ -844,6 +849,7 @@ if (C.kvLocalWhy) { const lw2 = C.kvLocalWhy; C.kvLocalWhy = function (g, r, wha
         .map(c => (c.label === 'Поговорить' && !c._ft) ? Object.assign({}, c, {_ft: 1, dis: r.talkDay === day(g) ? 'сегодня уже говорили' : undefined, do: g2 => { const x = C.kvLocOf(g2, r.id), hh = heroById(g2, x.hid); x.talkDay = day(g2); x.ftN = (x.ftN || 0) + 1; g2.kvTopic = null;
           if (C.wifeNightLang) { const L0 = C.wifeNightLang(g2, hh, p.ppl, p.n); if (L0) C.note(g2, L0); }
           g2.kvLast = tokFill(FTALK[(x.ftN + hsh(x.id)) % FTALK.length], p, hh, x.id + x.ftN); return 'kv_local'; }}) : c)
+        .map(c => (c.label === 'Принести гостинец' && !c._fg) ? Object.assign({}, c, {_fg: 1, do: function (g2) { const res = c.do.apply(this, arguments); try { const t0 = String(g2.kvLast || ''), md = g2.kvGiftMood || (/поджимает губы|хмыкает|Обиделс/.test(t0) ? 'low' : /без огонька|И только/.test(t0) ? 'cold' : /с ума сошёл|Это слишком/.test(t0) ? 'much' : /в сундук|Угадала|подарок/.test(t0) ? 'ok' : ''); if (md && GIFT_F[md]) g2.kvLast = fillAll(pk(GIFT_F[md], r.id + day(g2)), p, heroById(g2, r.hid)); } catch (e) {} return res; }}) : c)
         .map(c => (c.label === 'Остаться на ночь' && !c._fn) ? Object.assign({}, c, {_fn: 1, dis: r.nightDay === day(g) ? 'сегодня уже' : undefined, do: function (g2) {
           const T = C.KVT || {}, ns = T.nightSay, gm = T.guestMorning; T.nightSay = null; T.guestMorning = Object.assign({}, gm, {local: ['']}); // сельские «отец узнает» — не про неё
           try { return c.do.apply(this, arguments); } finally { T.nightSay = ns; T.guestMorning = gm; if (typeof g2.kvLast === 'string') g2.kvLast = g2.kvLast.replace(/\s{2,}/g, ' '); } }}) : c); } } } catch (e) {}
@@ -928,7 +934,11 @@ const NEWS_F = ['Птица принесла бересту от {Jg} {P}: «О�
   'На подоконнике — перо и узелок с травой. «От {Jg}, — объясняет {n}. — {Pc}. Значит, у неё всё ладно. Если б плохо — прислала бы золу».'];
 /* сколько спасено — новый род (Ник 28.11: «ваша цель — спасти как можно больше женщин; ты для неё — символ возрождения нового рода») */
 /* падежи места: «Липки» → «из Липок», «в Липках» */
-const placeCase = nm => { const w = String(nm); if (/\s/.test(w)) return {g: w, p: w}; const d = C.placeDecl ? C.placeDecl(w) : null; return d || Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm'); };
+const ADJ = w => { const m = /^(.*)(ая|яя|ый|ий|ой|ое|ее)$/.exec(w); if (!m) return null; const b = m[1], e = m[2];
+  return ['ая', 'яя'].includes(e) ? {g: b + (e === 'ая' ? 'ой' : 'ей'), p: b + (e === 'ая' ? 'ой' : 'ей')} : {g: b + (e === 'ий' && /[кгхжшчщ]$/.test(b) ? 'ого' : e === 'ий' || e === 'ее' ? 'его' : 'ого'), p: b + (e === 'ий' && !/[кгх]$/.test(b) || e === 'ее' ? 'ем' : 'ом')}; };
+const placeCase = nm => { const w = String(nm); if (/\s/.test(w)) { const ws = w.split(' '), a0 = ADJ(ws[0]);
+    if (a0 && ws[1]) { const n1 = Q.decl(ws[1], /[ая]$/.test(ws[1]) ? 'f' : 'm') || {g: ws[1], p: ws[1]}; return {g: [a0.g, n1.g].concat(ws.slice(2)).join(' '), p: [a0.p, n1.p].concat(ws.slice(2)).join(' ')}; }
+    const n0 = Q.decl(ws[0], /[ая]$/.test(ws[0]) ? 'f' : 'm') || {g: ws[0], p: ws[0]}; return {g: [n0.g].concat(ws.slice(1)).join(' '), p: [n0.p].concat(ws.slice(1)).join(' ')}; } const d = C.placeDecl ? C.placeDecl(w) : null; return d || Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm'); };
 const NUMW = ['ни одной', 'одну', 'двоих', 'троих', 'четверых', 'пятерых', 'шестерых', 'семерых', 'восьмерых', 'девятерых', 'десятерых'];
 C.savedOf = (g, h) => { if (!h) return 0; const run = Object.values(g.banshRun || {}).filter(x => x && x.hero === h.id).length; return run + (h.spouse && h.spouse.forest && h.spouse.bansh ? 0 : 0); };
 const savedWord = n => n < NUMW.length ? NUMW[n] : 'многих';

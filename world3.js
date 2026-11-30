@@ -18841,6 +18841,7 @@ const greetOf = r => { if (r.st === 'wife' && C.KV_RANK && C.KV_RANK[r.rank] && 
   const P = T.greet[r.st] || T.greet.widow, L = P[r.sex === 'f' ? 'f' : 'm']; return L[tierOf(r)] || L[0]; };
 const stWord = r => {
   const f = r.sex === 'f';
+  if (C.kvForestW && C.kvForestW(r) && f) { const v = r.rel || 0; return v < 60 ? 'ждёт вас' : v < 120 ? 'любит' : v < 170 ? 'души в вас не чает' : 'жизни без вас не мыслит'; } // лесная жена — слова до 200 (Ник 30.11)
   if (r.st === 'wife') { const rk = rankOf(r).t[0]; return (f ? 'замужем' : 'женат') + (rk && f ? ` (муж — ${rk})` : rk ? ` (сам — ${rk})` : ''); }
   if (r.st === 'left') return f ? 'ушла от мужа' : 'ушёл от жены';
   if (r.st === 'freed') return f ? 'ждёт ребёнка, бросила ремесло' : 'бросил ремесло';
@@ -29699,6 +29700,12 @@ const REACT = {
   comfortOk: {demand: '{n} всё же позволяет взять себя за руку: «Сладко говоришь. Но срок я назвала»', fight: '{n} фыркает, но остывает: «Ладно. Но гляди мне»', sad: '{n} прижимается щекой: «Говори, говори ещё»', cry: '{n} затихает у тебя на груди: «Ладно… ладно»', resign: '«Умеешь ты, — {n} качает головой. — За то и терплю»'},
   comfortNo: {demand: '«Слова, — холодно отвечает {n}. — Мне дела нужны»', fight: '«Не заговаривай мне зубы!» — {n} отталкивает', sad: '{n} отворачивается: «Не надо. Только хуже»', cry: '{n} плачет ещё горше', resign: '«Пустое», — {n} отмахивается'},
   truth: {demand: '{n} бледнеет: «Вот как. Тогда уходи — и не возвращайся». К вечеру о вас судачит всё село', fight: '«Так, значит», — {n} хлопает дверью у тебя перед носом', sad: '«Знаю, — шепчет {n}. — Всё равно люблю. Дура»', cry: '{n} рыдает в голос, а ты стоишь, как оплёванный', resign: '«Вот и я говорю — такой ты», — {n} смеётся'}};
+/* лесные жёны не ревнуют (Ник 30.11): «радуется, что их больше, и просит, чтобы и ей внимания» */
+const forestW = x => !!(x && (x.junior || (x.forest && (x.fromBansh || x.st === 'wed'))));
+C.kvForestW = forestW;
+const JOY = ['{n} узнаёт про новую — и смеётся: «Ещё одна наша? Хорошо. Круг крепче». Потом берёт вас за пояс и не отпускает: «Только про меня не забудь. Приходи чаще — я тоже жду».',
+  '«Слышала, слышала, — {n} довольна, будто это её заслуга. — Род растёт». И тут же тише, щекой к плечу: «А ко мне — когда? Не всё им».',
+  '{n} встречает вас вопросом: «Как она там, новенькая? Не обижают её?» Выслушивает, кивает — и вдруг тянет вас за рукав: «А теперь — про меня. Я по тебе соскучилась».'];
 const mood = (g, r, h) => { const n = loversOf(g, r.hid).length; if (n >= K.MANY) return 'resign'; if (hasKid(g, r) || waits(g, r)) return 'cry'; if (high(r)) return r.fightOk ? 'fight' : 'demand'; return 'sad'; };
 const decl = (n, sex) => (C.Q && C.Q.decl ? C.Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n};
 const fillR = (t, g, r, h, o) => { const od = decl(String(o ? o.n : '').split(' ')[0], 'f');
@@ -29708,6 +29715,7 @@ const fillR = (t, g, r, h, o) => { const od = decl(String(o ? o.n : '').split(' 
 const rumor = (g, r, h) => { const os = othersAt(g, r); if (!os.length) return;
   const p = Math.max(0.03, K.RUMOR + K.RUMOR_N * os.length - 0.02 * mod(h, 'cha')); if (R.rand() >= p) return;
   const o = pick(os.filter(x => !(x.knows || []).includes(r.id)).concat([]) || os) || os[0]; if (!o) return;
+  if (forestW(o)) { o.knows = (o.knows || []).concat(r.id); o.joyNew = r.id; return; } // лесная — не ревнует, радуется
   o.knows = (o.knows || []).concat(r.id); o.knowsNew = r.id; if (high(o) && R.rand() < 0.4) { o.fightOk = 1; r.rel = Math.max(0, (r.rel || 0) - 10); r.scared = o.id; } };
 /* сердцеед */
 C.kvHeartbreaker = (g, h) => !!(h && mod(h, 'cha') >= R.mod(K.HEART_CHA) && Object.values(g.kvLoc || {}).filter(x => x.hid === h.id).length >= K.HEART_N);
@@ -29847,13 +29855,15 @@ const sc = function (g) {
         {own: h.id, t: 'Промолчать — судьба', do: g2 => { const x = C.kvLocOf(g2, r.id); x.rel = Math.min(C.kvRelMax(x), x.rel + (bad ? 6 : 2)); g2.kvLast = bad ? `«Видно, есть правда на свете», — шепчет ${x.n.split(' ')[0]} и прижимается к тебе.` : `Ты обнимаешь её и молчишь. ${x.n.split(' ')[0]} плачет у тебя на плече.`; return 'kv_local'; }}];
       return Object.assign({}, out, {lines, choices: ch}); }
     // сговор: две-три не простые из одного села — «выбирай одну» (раз в два месяца на село)
-    if (stat(r) && !(g.kvUlt && g.kvUlt[r.at] && d - g.kvUlt[r.at] < 60)) { const band = [r].concat(othersAt(g, r)).filter(x => stat(x) && !x.cold && (x.knows || []).length);
+    if (stat(r) && !(g.kvUlt && g.kvUlt[r.at] && d - g.kvUlt[r.at] < 60)) { const band = [r].concat(othersAt(g, r)).filter(x => stat(x) && !x.cold && !forestW(x) && (x.knows || []).length);
       if (band.length >= 2 && band.includes(r)) { g.kvUlt = g.kvUlt || {}; g.kvUlt[r.at] = d; const nm = band.map(x => x.n.split(' ')[0]);
         const lines = out.lines.concat([['n', `В горнице у ${decl(nm[0], 'f').g} — ${nm.slice(1).join(' и ')}. Сидят рядком, руки сложили. ${nm[0]}: «Мы тут поговорили. Выбирай одну. А не выберешь — ни одной не будет. И всё село узнает, каков ты»`]]);
         const ch = band.map(x => ({own: h.id, t: `Выбрать ${decl(x.n.split(' ')[0], 'f').a}`, do: g2 => { band.forEach(y => { const yy = C.kvLocOf(g2, y.id); if (!yy) return; if (yy.id === x.id) { yy.rel = Math.min(C.kvRelMax(yy), yy.rel + 10); yy.promise = day(g2) + K.PROMISE; delete yy.knowsNew; } else { yy.st = 'gone'; yy.goneDay = day(g2); yy.rel = 0; } });
           g2.kvLast = `Остальные молча встают и уходят. ${x.n.split(' ')[0]} смотрит строго: «Теперь — сватов. Месяц»`; C.note(g2, `${h.name} выбрал ${x.n}; прочие ушли.`); return 'kv_local'; }}));
         ch.push({own: h.id, t: 'Не выбирать', do: g2 => { band.forEach(y => { const yy = C.kvLocOf(g2, y.id); if (yy) { yy.st = 'gone'; yy.goneDay = day(g2); yy.rel = 0; } }); if (C.repAdd) C.repAdd(g2, r.at, -3, 'скандал: ходок'); C.note(g2, `${h.name} не выбрал — и потерял всех разом. Село гудит.`); g2.kvLast = null; return nodeScene(g2); }});
         return Object.assign({}, out, {lines, choices: ch}); } }
+    if (forestW(r)) { if (r.knowsNew) { r.joyNew = r.knowsNew; delete r.knowsNew; } delete r.scared; delete r.wedPush; delete r.demand; delete r.fightOk;
+      if (r.joyNew) { delete r.joyNew; out.lines.push(['n', fill(pick(JOY), {h, p: {n: String(r.n).split(' ')[0], sex: r.sex}})]); r.rel = Math.min(C.kvRelMax(r), (r.rel || 0) + 2); } }
     if (r.knowsNew) { const o = C.kvLocOf(g, r.knowsNew), md = mood(g, r, h), opener = fillR(pick(W[md]), g, r, h, o);
       if (md === 'demand' && !r.demand) r.demand = d + K.DEMAND; if (md === 'resign') r.wedPush = 1;
       const done = (txt, eff, extra) => g2 => { const x = C.kvLocOf(g2, r.id); delete x.knowsNew; x.rel = Math.max(0, Math.min(C.kvRelMax(x), x.rel + eff)); if (extra) extra(g2, x); g2.kvLast = fillR(txt, g2, x, h, o); return 'kv_local'; };
@@ -29918,6 +29928,12 @@ if (C.register) { const reg0 = C.register; C.register = function (camp) { const 
 /* ночь: вкус — ловкие в любви чаще радуют */
 /* шестнадцать лет: давал на дитя — отчество; ни разу — своё прозвище и «отца не знает» */
 if (C.nickKids) { const nk0 = C.nickKids; C.nickKids = function (g) { try { Object.values((g.w2kids || {}).fam || {}).forEach(F => { if (!F.kv) return; (F.kids || []).forEach(k => { if (k.nk || k.dead) return; if (!k.fatherGave) k.noFather = 1; }); }); } catch (e) {} return nk0.apply(this, arguments); }; }
+/* починка сохранений: лесных жён «выдало замуж» старое правило «забыл — вышла за другого» (Ник 30.11) — вернуть */
+const unForget = g => { Object.values((g && g.kvLoc) || {}).forEach(r => { if (!r || !forestW(r) || !r.wedOther || r.st !== 'wife') return;
+  r.st = 'maid'; r.t = r.sex === 'f' ? 'считает вас своим мужем' : 'считает вас своей женой'; delete r.hb; delete r.wedOther; delete r.newHome; delete r.husbHint; r.rel = Math.max(r.rel || 0, 80);
+  kidW(g, r).forEach(F => { (F.kids || []).forEach(k => { if (k.step && k.went) { delete k.went; delete k.step; } }); if (F.kvPreg) delete F.kvPreg.stepFather; }); }); };
+if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { unForget(g); } catch (e) {} return g; }; }
+
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* kv_auto.js */
