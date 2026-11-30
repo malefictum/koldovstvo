@@ -35504,7 +35504,7 @@ C.askCond = function (ask) {
     haunt: 'упокоить человека, что погиб из-за меня', clear: 'очистить капище моего рода от погани'}[ask.kind] || 'с одним моим делом';
 };
 /* класс словом — по полу: гуслярка, ярая, чаровница */
-const CLS_F = {druzhinnik: 'поляница', yaryi: 'ярая', obetnik: 'обетница', vedmak: 'ведьмачка', lovchiy: 'ловчая', tat: 'тать', dushegub: 'душегубка', guslyar: 'гуслярка', chernets: 'сестра Ока', volhv: 'волхва', zhrets: 'жрица иной веры', knizhnik: 'книжница', charovnik: 'чаровница'};
+const CLS_F = {druzhinnik: 'поляница', yaryi: 'ярая', obetnik: 'обетница', vedmak: 'ведьмачка', lovchiy: 'ловчая', tat: 'тать', dushegub: 'душегубка', guslyar: 'гуслярка', chernets: 'сестра Ока', volhv: 'знахарка', zhrets: 'жрица иной веры', knizhnik: 'книжница', charovnik: 'ведьма'};
 C.clsWord = (cls, sex) => { const c = G.R && G.R.CLASSES[cls]; if (!c) return ''; return sex === 'f' && CLS_F[cls] ? CLS_F[cls] : (cls === 'chernets' ? c.name : c.name.toLowerCase()); };
 /* просьба наёмника — на разные лады (Ник 25.11: оценить диалоги); без повтора «пойду с вами», если человек уже это сказал */
 const ASK_SAY = [
@@ -44715,7 +44715,7 @@ C.DIVINE = ['holy', 'druid'].concat(GODS);
 C.isDivine = sc => C.DIVINE.includes(sc);
 Object.assign(R.SCHOOL, {holy: 'Святая магия', druid: 'Магия Волхвов', veles: 'Магия Велеса', mokosh: 'Магия Мокоши', svarog: 'Магия Сварога', stribog: 'Магия Стрибога', chernobog: 'Магия Чернобога'});
 C.GOD_GEN = {veles: 'Велеса', mokosh: 'Мокоши', svarog: 'Сварога', stribog: 'Стрибога', chernobog: 'Чернобога'};
-C.clsName = h => h && h.cls === 'zhrets' && C.GOD_GEN[h.school] ? (h.sex === 'f' ? 'Жрица ' : 'Жрец ') + C.GOD_GEN[h.school] : (R.CLASSES[h.cls] || {}).name;
+C.clsName = h => h && h.cls === 'zhrets' && C.GOD_GEN[h.school] ? (h.sex === 'f' ? 'Жрица ' : 'Жрец ') + C.GOD_GEN[h.school] : (h && h.sex === 'f' && C.CR_F_NAME && C.CR_F_NAME[h.cls]) || (R.CLASSES[h && h.cls] || {}).name;
 C.GOD_NAME = {veles: 'Велес', mokosh: 'Мокошь', svarog: 'Сварог', stribog: 'Стрибог', chernobog: 'Чернобог'};
 C.GOD_NOTE = {veles: 'скот, богатство, путь в Навь: лечит не спеша, бережёт от нежити, морочит', mokosh: 'судьба и пряжа: сразу сшивает раны, переигрывает неудачу, вяжет узлом',
   svarog: 'небесный огонь и горн: закаляет временными хитами, жжёт огнём, кует защиту', stribog: 'ветры и дорога: лечит понемногу всех, гонит стрелы мимо, валит вихрем',
@@ -52035,7 +52035,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301826"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301826"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301826"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301826"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301841"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301841"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301841"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301841"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

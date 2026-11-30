@@ -2682,10 +2682,19 @@ C.fcWhy = function (g, h, w) {
   return '';
 };
 const PEOPLE_OK = p => R.PEOPLES && R.PEOPLES[p] ? p : 'nolgrim';
+/* кто она по ремеслу (Ник 30.11: «они все ловчие, а должны быть знахарки, ведьмачки и ведьмы»): по её ключу, раз и навсегда */
+const FW_CLS = [
+  {cls: 'volhv', school: 'druid', stats: {str: 9, dex: 12, con: 12, wis: 15, int: 11, cha: 13}},
+  {cls: 'vedmak', schools: ['alchem', 'black', 'necro'], stats: {str: 12, dex: 14, con: 12, wis: 15, int: 10, cha: 9}},
+  {cls: 'charovnik', schools: ['black', 'alchem', 'astro'], stats: {str: 8, dex: 12, con: 11, wis: 11, int: 12, cha: 16}}];
+const fwHash = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+const fwPick = key => { const h = fwHash(key), c = FW_CLS[h % FW_CLS.length]; return {cls: c.cls, school: c.school || c.schools[(h >>> 4) % c.schools.length], stats: c.stats}; };
+C.fwPick = fwPick;
 const makeHer = (g, h, w) => {
   const L = Math.max(1, Math.min(K().MAX_LV, Math.floor((C.partyLevel ? C.partyLevel(g) : 1) / 2)));
-  const m = R.newHero({id: 'merc_fw_' + String(w.key).replace(/[^A-Za-z0-9_]/g, '_'), name: w.n, portrait: w.face, level: L, cls: 'lovchiy', people: PEOPLE_OK(w.ppl), sex: 'f',
-    stats: {str: 9, dex: 15, con: 11, wis: 14, int: 10, cha: 12}});
+  const P = fwPick(w.key);
+  const m = R.newHero({id: 'merc_fw_' + String(w.key).replace(/[^A-Za-z0-9_]/g, '_'), name: w.n, portrait: w.face, level: L, cls: P.cls, school: P.school, people: PEOPLE_OK(w.ppl), sex: 'f',
+    stats: Object.assign({}, P.stats)});
   m.skills = m.skills || {}; m.skills['Знахарство'] = Math.max(m.skills['Знахарство'] || 0, 2); m.skills['Медицина'] = Math.max(m.skills['Медицина'] || 0, 2); m.skills['Скрытность'] = Math.max(m.skills['Скрытность'] || 0, 2);
   m.gold = 0; return m;
 };
@@ -2693,6 +2702,16 @@ const GO = ['{n} снимает с гвоздя котомку — она, ок�
   '{n} молча завязывает волосы ремешком и берёт лук. На пороге оборачивается к печи и что-то говорит ей на своём — прощается с домом. Потом — к вам: «Веди».',
   '«В поход? С тобой?» {n} смеётся и уже натягивает сапоги. «Наши женщины ходили с мужчинами, пока [krug:Круг] был большой. Теперь и я пойду»'];
 const STAY = ['{s} провожает её до плетня: «Иди. Дом я удержу. Береги его — он у нас один на двоих».', '{s} суёт ей в котомку хлеба и пучок полыни и говорит тихо, на своём, — напутствие. Вам — только кивает.'];
+/* старые сохранения: все лесные жёны были ловчими — пересобираем по ремеслу, уровень, опыт, вещи и деньги при ней */
+const remake = (g, m, key) => { if (!m || m.cls !== 'lovchiy' || !key) return m; const P = fwPick(key);
+  const n = R.newHero({id: m.id, name: m.name, portrait: m.portrait, level: m.level || 1, cls: P.cls, school: P.school, people: PEOPLE_OK(m.people), sex: 'f', stats: Object.assign({}, P.stats)});
+  ['xp', 'inv', 'eq', 'gold', 'kind', 'loyal', 'askDone', 'bond', 'bondAcc', 'nrav', 'wageDay', 'mercId', 'fwComp', 'age', 'born', 'look', 'doll'].forEach(k => { if (m[k] !== undefined) n[k] = m[k]; });
+  n.skills = n.skills || {}; ['Знахарство', 'Медицина'].forEach(k => { n.skills[k] = Math.max(n.skills[k] || 0, 2); });
+  n.hp = Math.max(1, Math.round((n.hpMax || n.hp || 1) * ((m.hp || 1) / Math.max(1, m.hpMax || m.hp || 1)))); if (R.powerMax) n.power = R.powerMax(n); return n; };
+C.fcRemake = function (g) { if (!g || g.fwClsV >= 1) return; g.fwClsV = 1;
+  try { (g.mercs || []).forEach((m, i) => { if (m && m.fwComp) g.mercs[i] = remake(g, m, m.fwComp.key); });
+    const H = g.fcHome || {}; for (const k in H) H[k] = remake(g, H[k], k); } catch (e) {} };
+if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { C.fcRemake(g); } catch (e) {} return g; }; }
 C.fcTake = function (g, hid, key) {
   const h = heroById(g, hid), W = C.fcWives(g, h), w = W.find(x => x.key === key); if (!w || C.fcWhy(g, h, w)) return null;
   g.fcHome = g.fcHome || {}; let m = g.fcHome[key] ? JSON.parse(JSON.stringify(g.fcHome[key])) : null; delete g.fcHome[key];
@@ -7976,7 +7995,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 
 /* ---------- ремёсла ---------- */
 C.CR_F_NAME = {druzhinnik: 'Дружинница', yaryi: 'Ярая', obetnik: 'Обетница', vedmak: 'Ведьмачка', lovchiy: 'Ловчая', tat: 'Тать',
-  dushegub: 'Душегубица', guslyar: 'Гуслярка', chernets: 'Сестра Ока', volhv: 'Волхва', zhrets: 'Жрица иной веры', knizhnik: 'Книжница', charovnik: 'Чаровница'};
+  dushegub: 'Душегубица', guslyar: 'Гуслярка', chernets: 'Сестра Ока', volhv: 'Знахарка', zhrets: 'Жрица иной веры', knizhnik: 'Книжница', charovnik: 'Ведьма'};
 C.CR_CLS = {
   druzhinnik: {
     tag: 'Служилый воин: меч, щит и присяга.',
