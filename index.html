@@ -4534,8 +4534,8 @@ Q.finChoices = function (g, j) {
   const win = (text, mul, extra) => g2 => { Q.finish(g2, j, text, mul, extra); return 'q_done'; };
   const fight = (t, mul) => ({t, do: g2 => { j.fightFor = 'final'; return Q.battle(g2, j, mul || 1); }});
   if (tw === 'victims') {
-    out.push({t: 'Отпустить их и рассказать заказчику, что разбойники ушли', do: win(['Погорельцы уходят на север, кланяясь до земли. А заказчику вы расскажете только половину правды.', 'Вы показываете им дорогу на пустоши за рекой. Заказчику говорите: ушли, и больше не вернутся. Это правда.'], 0.5, {fame: 1, xp: 1.2})});
-    out.push({t: 'Привести их к заказчику и договориться о земле (Очарование, Дипломатия)', do: g2 => { const r = C.bestCheck(g2, 'cha', 'Дипломатия', Q.dc(g2, j, 3)); g2.lastCheck = r; return r.ok ? win(['Чудо: им дают пустошь под пашню, а вам — полную плату и доброе слово.', 'Староста чешет затылок, но рук в деревне не хватает. Беглецов берут в батраки, а вам платят сполна.'], 1.2, {fame: 2})(g2) : win(['Не договорились. Их прогоняют, вам платят с кислой миной.', 'Слушать не стали. Беглецов гонят палками, а с вами расплачиваются, отводя глаза.'], 0.6)(g2); }});
+    out.push({t: 'Отпустить их и рассказать заказчику, что разбойники ушли', do: win(['Погорельцы уходят на север, кланяясь до земли. А заказчику вы расскажете только половину правды.', 'Вы показываете им дорогу на пустоши за рекой. Заказчику говорите: ушли, и больше не вернутся. Это правда.'], 0.5, {how: 'let_go', fame: 1, xp: 1.2})});
+    out.push({t: 'Привести их к заказчику и договориться о земле (Очарование, Дипломатия)', do: g2 => { const r = C.bestCheck(g2, 'cha', 'Дипломатия', Q.dc(g2, j, 3)); g2.lastCheck = r; return r.ok ? win(['Чудо: им дают пустошь под пашню, а вам — полную плату и доброе слово.', 'Староста чешет затылок, но рук в деревне не хватает. Беглецов берут в батраки, а вам платят сполна.'], 1.2, {fame: 2})(g2) : win(['Не договорились. Их прогоняют, вам платят с кислой миной.', 'Слушать не стали. Беглецов гонят палками, а с вами расплачиваются, отводя глаза.'], 0.6, {how: 'sour'})(g2); }});
     out.push(fight('Делать, за что заплачено', 1));
     return out;
   }
@@ -4547,14 +4547,14 @@ Q.finChoices = function (g, j) {
     return out;
   }
   if (tw === 'rival') {
-    out.push({t: 'Поделиться наградой', do: win(['Добычу делите пополам, и наёмники уходят довольные.', 'Пополам — так пополам. Их старший жмёт вам руку: «Ещё увидимся».'], 0.5, {xp: 0.8})});
+    out.push({t: 'Поделиться наградой', do: win(['Добычу делите пополам, и наёмники уходят довольные.', 'Пополам — так пополам. Их старший жмёт вам руку: «Ещё увидимся».'], 0.5, {how: 'shared', xp: 0.8})});
     out.push({t: 'Отговорить их (Очарование, Обман)', do: g2 => { const r = C.bestCheck(g2, 'cha', 'Обман', Q.dc(g2, j, 2)); g2.lastCheck = r; if (r.ok) { j.notes.push('«Там ещё трое таких, и все злее этих», — говорите вы. Наёмники переглядываются, пожимают плечами и уходят: шкуру дырявить за чужую награду им не с руки.'); j.twist = null; return 'q_site'; } j.rivals = 1; j.fightFor = 'final'; return Q.battle(g2, j, 1.2); }});
     out.push({t: 'Прогнать их силой', do: g2 => { j.rivals = 1; j.fightFor = 'final'; return Q.battle(g2, j, 1.25); }});
     return out;
   }
   if (tw === 'liar') {
     out.push({t: 'Отдать заказчику, как договаривались', do: win(['Слово есть слово — отдаёте заказчику. Настоящий хозяин молча смотрит вам вслед.', 'Уговор есть уговор. Только спать в ту ночь отчего-то плохо.'], 1, {fame: -1})});
-    out.push({t: 'Отдать настоящему хозяину', do: win(['Хозяин благодарит со слезами; плата меньше, но слава о вас — добрая.', 'Старуха прижимает находку к груди и не может говорить. Заказчику вы скажете правду — пусть злится.'], 0.6, {fame: 2, xp: 1.2, noPay: 1})});
+    out.push({t: 'Отдать настоящему хозяину', do: win(['Хозяин благодарит со слезами; плата меньше, но слава о вас — добрая.', 'Старуха прижимает находку к груди и не может говорить. Заказчику вы скажете правду — пусть злится.'], 0.6, {how: 'other', fame: 2, xp: 1.2, noPay: 1})});
     return out;
   }
   if (tw === 'oko' && j.kind === 'haunt') {
@@ -4578,7 +4578,7 @@ Q.finChoices = function (g, j) {
       out.push({t: 'Повалить идола и бить тварей', do: g2 => { j.twist = null; C.trust && C.trust(g2, 'kap', -1); C.trust && C.trust(g2, 'oko', 1); j.notes.push('Идол рухнул лицом в мох, и твари вокруг взвыли, будто ударили их самих.'); j.fightFor = 'final'; return Q.battle(g2, j, 1.1); }});
       return out;
     }
-    out.push({t: 'Задобрить старых богов (мёд и хлеб, −доля платы)', do: win(['Мёд впитывается в землю, ветер стихает. Над местом снова стоит тишина — добрая, не мёртвая.', 'Хлеб, мёд и капля крови на камень. Идол будто вздыхает. Беда уходит.'], 0.8, {side: ['kap', 1], xp: 1.2})});
+    out.push({t: 'Задобрить старых богов (мёд и хлеб, −доля платы)', do: win(['Мёд впитывается в землю, ветер стихает. Над местом снова стоит тишина — добрая, не мёртвая.', 'Хлеб, мёд и капля крови на камень. Идол будто вздыхает. Беда уходит.'], 0.8, {how: 'kap_gift', side: ['kap', 1], xp: 1.2})});
     out.push({t: 'Разорить капище', do: g2 => { j.twist = null; C.trust && C.trust(g2, 'kap', -1); C.trust && C.trust(g2, 'oko', 1); j.notes.push('Идол повален и лежит в грязи. Земля под ногами вздрагивает, а из-за деревьев уже кто-то лезет.'); j.fightFor = 'final'; return Q.battle(g2, j, 1.1); }});
     return out;
   }
@@ -4662,7 +4662,7 @@ Q.finish = function (g, j, text, mul, ex) {
     if (GV.omen && pay) j.outcome += ' ' + Q.say(g, 'omen_pay', Q.TXT.OMEN_PAY, j);
     Q.gift(g, j, GV, ex);
     C.note(g, `${Q.title(j)}: ${GV.omen ? 'найден клад' : 'дело сделано'}${pay ? ', получено ' + R.priceText(pay) : ''}.`);
-  } else C.note(g, `${Q.title(j)}: сделано. Вернуться за платой — ${Q.giverName(j)}, ${C.CAMPS[g.camp].map.nodes[j.node] ? C.CAMPS[g.camp].map.nodes[j.node].name : 'в село'}.`);
+  } else if (ex.how !== 'other') C.note(g, `${Q.title(j)}: сделано. Вернуться за платой — ${Q.giverName(j)}, ${C.CAMPS[g.camp].map.nodes[j.node] ? C.CAMPS[g.camp].map.nodes[j.node].name : 'в село'}.`);
 };
 Q.gift = function (g, j, GV, ex) {
   const h = C.recipient(g); if (!h) return;
@@ -4691,6 +4691,28 @@ Q.report = function (g, j, mode) {
   Q.gift(g, j, Q.GIVER[j.giverId], j.ex);
   C.note(g, `${Q.title(j)}: ${Q.giverName(j)} платит ${R.priceText(pay)}${j.giftItem ? ' и дарит ' + ((R.item(j.giftItem) || {}).name || '').toLowerCase() : ''}.`);
 };
+/* исход дела — заказчику (Ник 30.11: «отдал другому — что скажет тот, кто дал; и надо ли к нему идти»).
+   j.ex.how: other — отдали вещь настоящему хозяину: к заказчику идти незачем, платы нет, доверие его и молва в селе падают, весть доходит сама;
+   let_go — отпустили, а не перебили; sour — не договорились; shared — делились с чужими; kap_gift — задобрили старых богов. */
+Q.HOW = {
+  let_go: {f: ['«Ушли, говорите?» — {g} долго молчит. — «Ну, ушли — и ладно. Только половину, не взыщите: не за то уговаривались»'], m: ['«Ушли, значит?» — {g} хмурится. — «Добро бы ушли. Половину дам — не за то я платил»']},
+  sour: {f: ['{g} считает монеты, не глядя на вас: «Погорельцев своих ко мне больше не водите».'], m: ['{g} расплачивается, отводя глаза: «Чужих голодных мне в селе не надо. Держите и ступайте».']},
+  shared: {f: ['«Делились, значит, с чужими? Дело ваше», — {g} отсчитывает плату. — «Мне лишь бы сделано»'], m: ['«С чужими наёмниками делились? Ваше дело», — {g} пожимает плечами. — «А мне всё одно — лишь бы сделано»']},
+  kap_gift: {f: ['«Старым богам, значит, кланялись?» — {g} косится, но платит: дело сделано.'], m: ['«Мёд на камень носили?» — {g} крякает. — «Ну, раз помогло…» И платит, чуть меньше уговора.']},
+};
+Q.OTHER_NEWS = ['{g} узнаёт, что {item} вернулась к настоящему хозяину, и велит передать вам: «Чтоб ноги вашей у меня больше не было». А в {place} над {g_i} посмеиваются: все знают, чья была вещь.',
+  'Весть бежит быстрее вас: {g} уже знает, у кого теперь {item}. Платы не будет — да вы за ней и не пойдёте. {Who} теперь при встрече отворачивается.']
+{ const fh0 = Q.finish; Q.finish = function (g, j, text, mul, ex) {
+  const r = fh0.apply(this, arguments);
+  try { if (j && ex && ex.how === 'other') { j.how = 'other';
+      if (j.src === 'town') { j.status = 'paid'; j.paid = 0; } // к заказчику идти незачем — он и так узнает
+      if (j.folk && j.folkAt && C.relAdd) { try { C.relAdd(g, j.folk, j.folkAt, -10); } catch (e) {} }
+      const gv = j.v.giver || {}, f = gv.sex === 'f', d = Q.decl ? Q.decl(String(gv.n || ''), gv.sex || 'm') : {n: gv.n, a: gv.n};
+      const pl = (((C.CAMPS[g.camp] || {}).map || {}).nodes || {})[j.node], plp = pl ? (C.placeDecl && C.placeDecl(pl.name) || Q.decl(pl.name, 'm') || {p: pl.name}).p : 'селе';
+      const it = (j.v.item && j.v.item.n) || 'вещь';
+      C.note(g, R.pick(Q.OTHER_NEWS).replace(/\{g\}/g, gv.n || 'Заказчик').replace('{g_i}', (d && d.i) || gv.n).replace('{Who}', f ? 'Она' : 'Он').replace('{item}', it).replace('{place}', plp)); }
+    else if (j && ex && ex.how) j.how = ex.how; } catch (e) {}
+  return r; }; }
 /* сроки */
 Q.tick = function (g) {
   (g.jobs || []).forEach(j => { if (j.status === 'open' && g.day > j.dl) { j.status = 'late'; g.fame = (g.fame || 0) - 1; C.note(g, Q.say(g, 'late', Q.TXT.LATE, j)); } });
@@ -4787,7 +4809,7 @@ Q.SCENES = {
       }
     }
     return {title: j ? Q.title(j) : 'Победа', bg: 'road', lines: [L('n', j && j.status !== 'open' ? j.outcome : 'Поле боя осталось за вами.')].concat(j && j.notes.length && j.status === 'open' ? [L('n', j.notes[j.notes.length - 1])] : []),
-      choices: [j && j.status === 'open' ? {t: 'Дальше', go: 'q_site'} : {t: 'Дальше', go: g2 => (j && j.src === 'town' && !(W() && W().isHex(g2))) ? nodeScene(g2) : 'map'}]};
+      choices: [j && j.status === 'open' ? {t: 'Дальше', go: 'q_site'} : {t: 'Дальше', go: g2 => (j && j.src === 'town' && j.how !== 'other' && !(W() && W().isHex(g2))) ? nodeScene(g2) : 'map'}]};
   },
   q_lose: g => {
     const j = Q.byId(g, g.curJob);
@@ -4797,7 +4819,8 @@ Q.SCENES = {
   q_done: g => {
     const j = Q.byId(g, g.curJob);
     const lines = [L('n', j ? j.outcome : 'Дело сделано.')];
-    if (j && j.src === 'town') lines.push(L('n', `Остаётся вернуться за платой. Заказчик — ${Q.giverName(j)} — ждёт вестей.`));
+    if (j && j.how === 'other') lines.push(L('n', `К заказчику — ${Q.giverName(j)} — идти незачем: платы не будет, а весть дойдёт до него и без вас.`));
+    else if (j && j.src === 'town') lines.push(L('n', `Остаётся вернуться за платой. Заказчик — ${Q.giverName(j)} — ждёт вестей.`));
     else if (j && j.paid) lines.push(L('n', `В кошеле прибавилось: ${R.priceText(j.paid)}.`));
     return {title: j ? Q.title(j) : 'Дело сделано', bg: 'road', lines, choices: [{t: 'Дальше', go: g2 => (j && j.src === 'town' && !(W() && W().isHex(g2))) ? nodeScene(g2) : 'map'}]};
   },
@@ -4805,7 +4828,8 @@ Q.SCENES = {
     const j = Q.byId(g, g.curJob); if (!j) return {title: 'Отчёт', lines: [], choices: [{t: 'Дальше', go: g2 => nodeScene(g2)}]};
     const tw = j.twist && Q.TWIST[j.twist].report ? j.twist : null;
     if (!j.repText) { const rk = Q.TXT.REPORT_KIND[j.kind]; j.repText = [Q.say(g, 'rep_open', Q.TXT.REPORT_OPEN, j), (rk ? Q.say(g, 'repk_' + j.kind, rk, j) + ' ' : '') + Q.say(g, 'thanks_' + (Q.GIVER[j.giverId].voice || j.v.giver.ppl), Q.voice(j).thanks)]; }
-    const lines = [L('n', j.repText[0]), L(j.v.giver.n, '«' + j.repText[1] + '»')];
+    const hw = j.how && Q.HOW[j.how], gsx = j.v.giver.sex === 'f' ? 'f' : 'm';
+    const lines = hw ? [L('n', j.repText[0]), L('n', R.pick(hw[gsx] || hw.m).replace(/\{g\}/g, j.v.giver.n))] : [L('n', j.repText[0]), L(j.v.giver.n, '«' + j.repText[1] + '»')];
     if (j.status === 'paid') return {title: 'Расчёт', bg: 'tavern', lines: [L('n', `Плата получена: ${R.priceText(j.paid)}${j.giftItem ? ', а сверх того — подарок' : ''}.`)], choices: [{t: 'Дальше', go: g2 => nodeScene(g2)}]};
     const ch = [];
     if (tw === 'short') { lines.push(L('n', Q.say(g, 'tw_short', Q.TWIST.short.t, j.v)));
@@ -50521,7 +50545,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301249"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301249"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301249"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301249"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301337"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301337"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301337"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301337"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
