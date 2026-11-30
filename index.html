@@ -52037,7 +52037,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301905"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301905"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301905"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301905"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301957"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301957"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301957"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301957"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55523,12 +55523,7 @@ function drawWorld() {
   // дороги
   x2.strokeStyle = 'rgba(122,92,52,.85)'; x2.lineWidth = Math.max(1.5, s * 0.22); x2.lineCap = 'round';
   cells.filter(c => c.road).forEach(c => { const a = wxy(c.c, c.r); W.neigh(c.c, c.r).forEach(n => { const d = w.cells[W.key(n.c, n.r)]; if (d && d.road && (d.r > c.r || (d.r === c.r && d.c > c.c))) { const b = wxy(d.c, d.r); x2.beginPath(); x2.moveTo(a.x, a.y); x2.lineTo(b.x, b.y); x2.stroke(); } }); });
-  // стена города
   const Hx = camp.map.hex;
-  if (Hx.walls) { const k0 = Math.sqrt(3) * s, P = ([x, y]) => ({x: WM.ox + k0 * (x / 100 * (w.cols - 1) + 0.25) + k0 / 2, y: WM.oy + 1.5 * s * (y / 80 * (w.rows - 1)) + s});
-    const pts = Hx.walls.map(P); x2.lineJoin = 'round';
-    [[Math.max(4, s * 0.55), 'rgba(28,22,16,.9)'], [Math.max(2.5, s * 0.36), '#8c8172'], [Math.max(1, s * 0.1), '#b3a894']].forEach(([lw, col]) => { x2.strokeStyle = col; x2.lineWidth = lw; x2.beginPath(); pts.forEach((p, i) => i ? x2.lineTo(p.x, p.y) : x2.moveTo(p.x, p.y)); x2.closePath(); x2.stroke(); });
-    pts.forEach(p => { x2.beginPath(); x2.arc(p.x, p.y, s * 0.42, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); }); }
   // спрайты по глубине
   cells.forEach(c => { const p = wxy(c.c, c.r), k = c.h, node = W.visibleNode(g, c);
     if (c.t === 'town' && !node && !c.road) { const hs = ['house1', 'house2', 'house3', 'house5', 'house6', 'granary', 'smithy', 'house4']; if (k % 9 < 7) { wsprDim(x2, hs[k % hs.length] + '_summer', p.x + ((k >> 3) % 3 - 1) * s * 0.15, p.y + s * 0.55, s * 1.25); } else wspr(x2, ['stones', 'log', 'snag'][k % 3] + '_summer', p.x, p.y + s * 0.45, s * 0.7); return; }
@@ -55594,6 +55589,14 @@ function drawWorld() {
   // погоня
   if (C.huntSeen && C.huntSeen(g)) { const hp = wxy(g.hunt.c, g.hunt.r); x2.beginPath(); x2.arc(hp.x, hp.y - s * 0.2, s * 0.46, 0, Math.PI * 2); x2.fillStyle = '#5a1410'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#e8a08a'; x2.stroke();
     x2.fillStyle = '#f3d0c0'; x2.font = `700 ${Math.round(s * 0.62)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('⚔', hp.x, hp.y - s * 0.2 + s * 0.22); }
+  // стена города — по клеткам-стенам мира (край городских клеток), поверх домов, под туманом; в воротах — проём с башнями
+  // (Ник 30.11: «раньше тут была стена с воротами»: ломаная из настроек кампании легла не туда, когда край вписали в большой мир)
+  try { const wallC = cells.filter(c => c.wall || c.gate); if (wallC.length) { const segs = [], towers = [];
+      wallC.forEach(c => { const a = wxy(c.c, c.r); const cor = []; for (let i = 0; i < 6; i++) { const an = Math.PI / 180 * (60 * i - 30); cor.push({x: a.x + s * Math.cos(an), y: a.y + s * Math.sin(an)}); }
+        W.neigh(c.c, c.r).forEach(nb => { const d = w.cells[W.key(nb.c, nb.r)]; if (!d || d.town || d.wall || d.t === 'water' || (d.node && camp.map.nodes[d.node] && camp.map.nodes[d.node].kind === 'ворота')) return; const b = wxy(nb.c, nb.r), vx = b.x - a.x, vy = b.y - a.y;
+          const two = cor.map((p, k) => ({p, k, d: (p.x - a.x) * vx + (p.y - a.y) * vy})).sort((u, v) => v.d - u.d).slice(0, 2); if (c.gate) { towers.push(two[0].p, two[1].p); return; } segs.push([two[0].p, two[1].p]); }); });
+      x2.lineCap = 'round'; [[Math.max(4, s * 0.42), 'rgba(28,22,16,.9)'], [Math.max(2.5, s * 0.28), '#8c8172'], [Math.max(1, s * 0.08), '#b3a894']].forEach(([lw, col]) => { x2.strokeStyle = col; x2.lineWidth = lw; x2.beginPath(); segs.forEach(([u, v]) => { x2.moveTo(u.x, u.y); x2.lineTo(v.x, v.y); }); x2.stroke(); });
+      towers.forEach(p => { x2.beginPath(); x2.arc(p.x, p.y, s * 0.3, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); }); } } catch (e) {}
   // туман
   cells.forEach(c => { if (!seen(c)) { const p = wxy(c.c, c.r); hex(p, s * 1.03); x2.fillStyle = 'rgba(30,24,17,.8)'; x2.fill(); } });
   if (C.isNight(g)) { x2.fillStyle = 'rgba(10,14,40,.28)'; x2.fillRect(0, 0, WM.cv.width, WM.cv.height); }

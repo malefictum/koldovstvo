@@ -11428,6 +11428,1817 @@ C.qPhr = {outcomeLine, hookLine, retryLine, ctxLine, leadFor, MID, TOD, WX};
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* town_chains.js */
+/* Колдовство — поручения горожан (Ник 30.11: «сделай задания, которые новичок будет получать от НПС… цепочки для основных
+   НПС города, связанные между собой и с другими НПС… без привязки ко времени… отписанный текст и чёткие фиксированные награды…
+   подсказки куда сходить и где что купить… пометить таких НПС знаком ! в городе»). Без DOM.
+   • Цепочка — авторская, на роль (корчмарь, кузнец, знахарка, тихие, банщица, хозяйка дома приятных бесед…): шаги с текстом,
+     целью, подсказкой и наградой. Тексты — в файлах tc_*.js через C.tcAdd(цепочка). Каждая цепочка проходится раз за игру,
+     берётся в первом месте, где есть нужные люди; сдаётся там же. Сроков нет.
+   • В сцене места: «! Имя, кто — …» — у кого есть для вас поручение или кому пора отчитаться; места, куда ведёт поручение,
+     тоже с «!». «Поручения горожан» — что делать, где это и кнопка «Пойти туда».
+   • Цели: talk (передать слово другому), buy/bring (вещь в суме: купить у такого-то или добыть), pay (заплатить), night
+     (переночевать: в корчме, у костра, где угодно), job (сделать любое дело с доски/от людей), win (выиграть бой), visit
+     (зайти: баня, дом приятных бесед, корчма, конюшня, дела, улица…), travel (дойти до другого места), haggle (сторговаться),
+     check (сделать при нём: проверка — вышло или нет, награда своя).
+   • Награды фиксированные: деньги (мм), вещи, опыт, доброе слово мастера (скидка у торговца), слава.
+   Числа — C.TC. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !C.CAMPS || !Q) return;
+C.TC = Object.assign({DC: 11}, C.TC || {});
+C.TC_CHAINS = C.TC_CHAINS || [];
+C.tcAdd = ch => { if (ch && ch.id && !C.TC_CHAINS.some(x => x.id === ch.id)) C.TC_CHAINS.push(ch); };
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+const day = g => (g && g.day) || 1;
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const nodeOf = g => nodes(g)[g.loc] || null;
+const first = n => String(n || '').split(/[ ,]/)[0];
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const decl = (n, sex) => (Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const ST = g => { g.tc = g.tc || {}; const s = g.tc; s.act = s.act || {}; s.done = s.done || {}; s.cnt = s.cnt || {}; s.p = s.p || {}; s.here = s.here || {}; return s; };
+const TOWNISH = ['город', 'село', 'подворье', 'стан', 'лагерь', 'застава', 'мельница'];
+
+/* ---------- кто есть кто ---------- */
+const FOLK_ROLES = ['war', 'hunt', 'herb', 'book', 'temple', 'song', 'trade', 'thief', 'forge', 'weave', 'charm', 'jewel'];
+const TRD_ROLES = ['snedi', 'kozhevnik', 'gonchar', 'konyuh', 'plotnik', 'bronnik', 'korobeinik', 'ohotnik', 'yuvelir', 'kupec', 'kuzn', 'shvea', 'znahar', 'knizhnik'];
+const OWN = {
+  korchmar: {t: ['корчмарь', 'корчмарка'], place: 'Корчма', scene: 'folk_tavern', fem: 0.3, faces: {m: ['p32', 'p41', 'p27', 'p33'], f: ['p36', 'p44', 'pb12']}},
+  banya: {t: ['банщик', 'банщица'], place: 'Мыльня', scene: 'kv_banya', fem: 0.7, faces: {m: ['p33', 'p39'], f: ['p38', 'p45', 'p18']}},
+  vesely: {t: ['хозяин дома приятных бесед', 'хозяйка дома приятных бесед'], place: 'Дом приятных бесед', scene: 'kv_vesely', fem: 1, faces: {f: ['pb12', 'p37', 'p45']}},
+  golova: {t: ['староста', 'старостиха'], tTown: ['тиун', 'тиун'], place: 'Съезжая изба', fem: 0, faces: {m: ['p25', 'p30', 'p14', 'p26']}}};
+const isTown = g => { const n = nodeOf(g); return n && n.kind === 'город'; };
+C.tcPerson = function (g, role, at) {
+  at = at || g.loc;
+  if (FOLK_ROLES.includes(role) && C.folkPerson) { const p = C.folkPerson(g, role, at); return p ? Object.assign({role}, p) : null; }
+  if (TRD_ROLES.includes(role) && C.trdPerson) { const p = C.trdPerson(g, C.trdKey(role, at)); if (p) return Object.assign({}, p, {role}); }
+  const O = OWN[role]; if (!O) return null;
+  const s = ST(g), k = g.camp + '|' + at + '|' + role; if (s.p[k]) return s.p[k];
+  const h = hsh(k), sex = O.fem >= 1 ? 'f' : O.fem <= 0 ? 'm' : (h % 100) < O.fem * 100 ? 'f' : 'm';
+  let p = null; try { const r0 = R.rand; let x = h; R.rand = () => { x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0; x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+    try { p = Q.person(g, sex); } finally { R.rand = r0; } } catch (e) { p = {n: sex === 'f' ? 'Милава' : 'Ждан', sex}; }
+  const tt = role === 'golova' && isTown(g) ? O.tTown : O.t, F = (O.faces[sex] || O.faces.m || O.faces.f);
+  const out = {n: p.n, sex, t: tt[sex === 'f' ? 1 : 0], face: F[(h >>> 7) % F.length], ppl: p.ppl || 'nolgrim', role};
+  s.p[k] = out; return out;
+};
+/* есть ли такой человек здесь: по самой сцене места (что в ней есть) */
+const rolesHere = (g, sc) => {
+  const out = new Set(['golova']); const L = (sc && sc.choices) || [];
+  const goes = L.map(c => c.go || c._tcGo || '').concat(L.map(c => c.label || c.t || ''));
+  if (L.some(c => c.go === 'folk_tavern' || /^Корчма/.test(c.label || ''))) out.add('korchmar');
+  if (L.some(c => /^(Мыльня|Баня)/.test(c.label || '') || c.go === 'kv_banya')) out.add('banya');
+  if (L.some(c => /^(Дом приятных бесед|Весёлый дом)/.test(c.label || '') || c.go === 'kv_vesely')) out.add('vesely');
+  try { (C.folkHere ? C.folkHere(g) : []).forEach(r => out.add(r)); } catch (e) {}
+  try { (C.trdRoster ? C.trdRoster(g, g.loc) : []).forEach(r => out.add(r)); } catch (e) {}
+  return [...out].filter(Boolean);
+};
+const hereOf = g => ST(g).here[g.camp + '|' + g.loc] || [];
+
+/* ---------- текст ---------- */
+const lead = g => (C.alive(g) || []).filter(h => h.kind !== 'merc')[0] || (C.alive(g) || [])[0];
+C.tcFill = function (g, s, giver, at) {
+  if (typeof s === 'function') s = s(g); s = String(s == null ? '' : s);
+  const h = lead(g), town = (nodes(g)[at || g.loc] || {}).name || '';
+  return s.replace(/\{(\w+)~([^{}|]*)\|([^{}]*)\}/g, (m, k, a, b) => { const p = k === 'h' ? h : k === 'n' ? giver : C.tcPerson(g, k, at); return p && p.sex === 'f' ? b : a; })
+    .replace(/\{(\w+)(?:\.(\w+))?\}/g, (m, k, f) => {
+      if (k === 'town') return town; if (k === 'h') return h ? (f ? decl(first(h.name), h.sex)[f] || first(h.name) : first(h.name)) : 'вы';
+      const p = k === 'n' ? giver : (OWN[k] || FOLK_ROLES.includes(k) || TRD_ROLES.includes(k)) ? C.tcPerson(g, k, at) : null; if (!p) return m;
+      if (f === 't') return p.t; if (f === 'place') return placeOf(g, k);
+      if (f === 'full') return p.n; const d = decl(first(p.n), p.sex); return f && d[f] ? d[f] : first(p.n); });
+};
+const placeOf = (g, role) => { if (OWN[role]) return OWN[role].place; if (FOLK_ROLES.includes(role) && C.FOLK && C.FOLK[role]) return C.FOLK[role].place; if (C.TRD && C.TRD[role]) return C.TRD[role].place; return ''; };
+
+/* ---------- счётчики ---------- */
+const bump = (g, k, n) => { const s = ST(g); s.cnt[k] = (s.cnt[k] || 0) + (n || 1); };
+const snap = g => JSON.parse(JSON.stringify(ST(g).cnt));
+const goalKey = gl => gl.k === 'night' ? 'night_' + (gl.where || 'any') : gl.k === 'visit' ? 'scene:' + gl.scene : gl.k === 'travel' ? 'travel' : gl.k;
+const invAll = g => (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead)).reduce((a, h) => a.concat((h.inv || []).map(id => ({h, id}))), []);
+const itemOk = (gl, id) => { const ids = [].concat(gl.item || []); if (ids.length && ids.includes(id)) return true; if (gl.re && new RegExp(gl.re).test(id)) return true;
+  if (gl.cat) { const x = R.item(id); if (x && x.category === gl.cat) return true; } return false; };
+const haveN = (g, gl) => invAll(g).filter(x => itemOk(gl, x.id)).length;
+C.tcGoalMet = function (g, A, step) {
+  const gl = step.goal || {}; if (!gl.k) return true;
+  if (gl.k === 'talk') return !!A.talked; if (gl.k === 'pay' || gl.k === 'check') return true;
+  if (gl.k === 'buy' || gl.k === 'bring') return haveN(g, gl) >= (gl.n || 1);
+  const k = goalKey(gl), now = ST(g).cnt[k] || 0, was = (A.snap || {})[k] || 0;
+  if (gl.k === 'night' && gl.where === 'any') { const s = ST(g).cnt, w = A.snap || {}; return ((s.night_inn || 0) - (w.night_inn || 0)) + ((s.night_camp || 0) - (w.night_camp || 0)) >= (gl.n || 1); }
+  return now - was >= (gl.n || 1);
+};
+
+/* ---------- состояние цепочек ---------- */
+const chain = id => C.TC_CHAINS.find(c => c.id === id);
+const kindOk = (g, ch) => { const n = nodeOf(g); return n && (ch.kinds || ['город', 'село']).includes(n.kind); };
+C.tcOffers = function (g, role) { const s = ST(g), here = hereOf(g), at = g.loc;
+  if (!here.includes(role)) return [];
+  return C.TC_CHAINS.filter(ch => ch.role === role && !s.done[ch.id] && !s.act[ch.id] && kindOk(g, ch) && (ch.after || []).every(id => s.done[id]) && !(ch.excl || []).some(id => s.done[id] || s.act[id]) && (ch.needs || []).every(r => here.includes(r)))
+    .sort((a, b) => (a.order || 50) - (b.order || 50)).slice(0, 1).filter(() => !Object.keys(s.act).some(id => { const c = chain(id); return c && c.role === role && s.act[id].at === at; })); };
+const stepOf = (A, ch) => ch && ch.steps[A.step];
+const reportTo = (ch, st) => (st && st.to) || ch.role;
+/* что у этого человека для вас: offer | ready | talk | wait */
+C.tcStateFor = function (g, role) { const s = ST(g), out = [];
+  for (const id in s.act) { const A = s.act[id], ch = chain(id), st = stepOf(A, ch); if (!ch || !st || A.at !== g.loc) continue;
+    const gl = st.goal || {};
+    if (gl.k === 'talk' && gl.to === role && !A.talked) out.push({k: 'talk', ch, A, st});
+    else if (reportTo(ch, st) === role) out.push({k: C.tcGoalMet(g, A, st) ? 'ready' : 'wait', ch, A, st}); }
+  C.tcOffers(g, role).forEach(ch => out.push({k: 'offer', ch}));
+  return out; };
+const bang = (g, role) => C.tcStateFor(g, role).some(x => x.k !== 'wait');
+
+/* ---------- награда ---------- */
+const giveItem = (g, id) => { const h = lead(g); if (!h || !R.item(id)) return null; h.inv = h.inv || []; h.inv.push(id); return R.item(id).name; };
+const relAdd = (g, role, n) => { try { if (TRD_ROLES.includes(role) && C.trdRelAdd) C.trdRelAdd(g, C.trdKey(role, g.loc), n, 'поручение'); } catch (e) {}
+  try { if (FOLK_ROLES.includes(role)) { g.folkRel = g.folkRel || {}; const k = role + '@' + g.loc; g.folkRel[k] = g.folkRel[k] || {}; g.folkRel[k].rep = (g.folkRel[k].rep || 0) + n; } } catch (e) {} };
+const payOut = (g, rw, role) => { const got = []; if (!rw) return got;
+  if (rw.gold) { g.purse = (g.purse || 0) + rw.gold; got.push(R.priceText(rw.gold)); }
+  (rw.items || []).forEach(id => { const n = giveItem(g, id); if (n) got.push(n); });
+  if (rw.xp) { try { C.giveXP(g, rw.xp, 'поручение'); } catch (e) {} got.push('опыт'); }
+  if (rw.fame) { g.fame = (g.fame || 0) + rw.fame; got.push(rw.fame > 0 ? 'добрая слава' : 'дурная слава'); }
+  Object.entries(rw.rep || {}).forEach(([r, n]) => { relAdd(g, r === 'giver' ? role : r, n); });
+  if (rw.rep && Object.keys(rw.rep).length) got.push('доброе слово');
+  return got; };
+
+/* ---------- сцены ---------- */
+const SC = {};
+const log = g => (g.tcLog = g.tcLog || []);
+const say = (g, p, t) => log(g).push({who: 'o', text: t});
+const nar = (g, t) => log(g).push({who: 'n', text: t});
+const heroSay = (g, t) => { const h = lead(g); log(g).push({who: 'h', text: t, name: h ? h.name : '', face: h ? h.portrait || '' : ''}); };
+const nodeScene = g => (nodeOf(g) || {}).scene || 'map';
+const startStep = (g, A) => { A.snap = snap(g); A.talked = false; A.t0 = day(g); };
+/* строка с «* » в начале — слова рассказчика, а не собеседника */
+const sayAll = (g, p, L) => (L || []).forEach(t => { const x = C.tcFill(g, t, p); if (/^\*\s*/.test(x)) nar(g, x.replace(/^\*\s*/, '')); else say(g, p, x); });
+SC.tc_talk = g => {
+  const role = g.tcWho, p = role ? C.tcPerson(g, role) : null; if (!p) return {title: 'Никого', bg: 'town', lines: [['n', 'Здесь никого.']], choices: [{t: 'Назад', do: g2 => nodeScene(g2)}]};
+  const S = C.tcStateFor(g, role), ch = [];
+  if (!log(g).length) { const st0 = S.find(x => x.k !== 'wait') || S[0];
+    if (!st0) nar(g, C.tcFill(g, `${p.n} кивает вам, но дел к вам у {n~него|неё} сейчас нет.`, p));
+    else if (st0.k === 'offer') sayAll(g, p, st0.ch.steps[0].offer || st0.ch.steps[0].say);
+    else if (st0.k === 'wait') say(g, p, C.tcFill(g, st0.st.wait || 'Ну как, сделано? Не торопитесь, я подожду.', p)); }
+  S.forEach(x => {
+    if (x.k === 'offer') { ch.push({t: `Взяться: «${x.ch.title}»`, do: g2 => { const s = ST(g2); const A = s.act[x.ch.id] = {step: 0, at: g2.loc, day: day(g2)}; startStep(g2, A);
+        heroSay(g2, 'Возьмусь.'); const st = x.ch.steps[0]; if (st.accept) sayAll(g2, p, st.accept); nar(g2, 'Поручение: ' + C.tcFill(g2, st.hint || '', p));
+        C.note(g2, `Поручение «${x.ch.title}» (${p.n}, ${p.t}): ${C.tcFill(g2, st.hint || '', p)}`); return 'tc_talk'; }}); }
+    if (x.k === 'talk') ch.push({t: C.tcFill(g, x.st.goal.label || `Передать слово от {${x.ch.role}.g}`, p), do: g2 => { x.A.talked = true; sayAll(g2, p, x.st.goal.say);
+        const back = reportTo(x.ch, x.st); if (back === role) return finishStep(g2, x, p); nar(g2, C.tcFill(g2, `Теперь — назад к {${back}.d}.`, p)); return 'tc_talk'; }});
+    if (x.k === 'ready') { const gl = x.st.goal || {};
+      if (gl.k === 'pay') ch.push({t: `Отдать ${R.priceText(gl.sum)}`, off: (g.purse || 0) < gl.sum ? 'не хватает денег' : '', do: g2 => { if ((g2.purse || 0) < gl.sum) return 'tc_talk'; g2.purse -= gl.sum; return finishStep(g2, x, p); }});
+      else if (gl.k === 'check') ch.push({t: C.tcFill(g, gl.label || 'Попробовать', p) + (gl.stat ? ` (${C.STAT_NAME[gl.stat]}${gl.skill ? ', ' + gl.skill : ''})` : ''), do: g2 => {
+          const r = C.bestCheck(g2, gl.stat, gl.skill, (C.TC.DC + Math.floor((C.partyLevel(g2) || 1) * 0.5) + (gl.add || 0))); g2.lastCheck = r;
+          sayAll(g2, p, r.ok ? gl.ok : gl.bad); return finishStep(g2, x, p, !r.ok); }});
+      else ch.push({t: `Рассказать: «${x.ch.title}»`, do: g2 => finishStep(g2, x, p)}); }
+  });
+  if (S.some(x => x.k === 'wait' || x.k === 'ready' || x.k === 'talk')) ch.push({t: 'Где это найти?', free: 1, do: g2 => { g2.tcHintFrom = 'tc_talk'; return 'tc_hints'; }});
+  ch.push({t: 'Уйти', end: 1, do: g2 => { g2.tcLog = null; return nodeScene(g2); }});
+  const h = lead(g);
+  return {title: `${p.n}, ${p.t}`, bg: 'town', lines: log(g).map(x => ['n', (x.who === 'o' ? p.n + ': ' : '') + x.text]), choices: ch,
+    talk: {who: {name: p.n, face: p.face || '', sub: p.t, head: 'Поручение'}, hero: h ? {name: h.name, face: h.portrait || ''} : {}, log: log(g).slice()}};
+};
+const finishStep = (g, x, p, failed) => {
+  const s = ST(g), st = x.st, gl = st.goal || {};
+  if ((gl.k === 'buy' || gl.k === 'bring') && gl.take) { let n = gl.n || 1; for (const it of invAll(g)) { if (!n) break; if (itemOk(gl, it.id)) { const i = it.h.inv.indexOf(it.id); if (i >= 0) { it.h.inv.splice(i, 1); n--; } } } }
+  if (!failed || !st.doneBad) sayAll(g, p, st.done); else sayAll(g, p, st.doneBad);
+  const got = payOut(g, failed && st.rewardBad ? st.rewardBad : st.reward, x.ch.role);
+  if (got.length) nar(g, 'Получено: ' + got.join(', ') + '.');
+  C.note(g, `${p.n}: поручение «${x.ch.title}» — ${x.A.step + 1 < x.ch.steps.length ? 'шаг сделан' : 'исполнено'}${got.length ? '. Награда: ' + got.join(', ') : ''}.`);
+  x.A.step++;
+  const nx = x.ch.steps[x.A.step];
+  if (!nx) { delete s.act[x.ch.id]; s.done[x.ch.id] = day(g); if (x.ch.end) sayAll(g, p, x.ch.end); return 'tc_talk'; }
+  startStep(g, x.A); sayAll(g, p, nx.say || nx.offer); nar(g, 'Дальше: ' + C.tcFill(g, nx.hint || '', p)); return 'tc_talk';
+};
+/* куда идти: подсказки и «Пойти туда» */
+const navTo = (g, role) => {
+  if (OWN[role] && OWN[role].scene) return OWN[role].scene;
+  if (FOLK_ROLES.includes(role)) { g.folkRole = role; g.folkAt = null; return 'folk'; }
+  if (TRD_ROLES.includes(role) && C.trdRoster && C.trdRoster(g, g.loc).includes(role)) { g.trdBack = nodeScene(g); g.trdAt = g.loc; g.trdKey = C.trdKey(role, g.loc); g.trdSolo = 0; g.trdLast = null; return 'trd'; }
+  return null; };
+const goalRole = st => { const gl = st.goal || {}; return gl.k === 'talk' ? gl.to : gl.from || gl.role || null; };
+const SCN = {kv_banya: 'баня', kv_vesely: 'весёлый дом', folk_tavern: 'корчма', folk_hub: 'мастера и люди', trd_hub: 'торг', tf_hub: 'улица', dt_hub: 'дела: подождать, зелья, учёба, ремесло', dt_train: 'учёба', tw_go: 'пройтись по городу', kn_scribe: 'книжник: переводы', place_inn: 'ночлег', stable: 'конюшня', cvg_list: 'караваны', fp_holy: 'святыня Ока', w2_more: 'люди и вести'};
+const goalScene = st => { const gl = st.goal || {}; return gl.k === 'visit' ? gl.scene : null; };
+SC.tc_hints = g => { const s = ST(g), lines = [], ch = [];
+  const act = Object.keys(s.act).map(id => ({A: s.act[id], ch: chain(id)})).filter(x => x.ch);
+  if (!act.length) lines.push(['n', 'Поручений нет. Те, у кого есть для вас дело, отмечены в городе знаком «!».']);
+  act.forEach(x => { const st = stepOf(x.A, x.ch), giver = C.tcPerson(g, x.ch.role, x.A.at), town = (nodes(g)[x.A.at] || {}).name || '';
+    const met = C.tcGoalMet(g, x.A, st), back = reportTo(x.ch, st), bp = C.tcPerson(g, back, x.A.at);
+    lines.push(['n', `«${x.ch.title}» — ${giver ? giver.n + ', ' + giver.t : ''}${x.A.at !== g.loc ? ' (' + town + ')' : ''}. ${met && (st.goal || {}).k !== 'talk' ? `Готово — идите к ${bp ? decl(first(bp.n), bp.sex).d : 'заказчику'} за наградой.` : C.tcFill(g, st.hint || '', giver, x.A.at)}`]);
+    if (x.A.at !== g.loc) return;
+    const r = met ? back : goalRole(st), sc = met ? null : goalScene(st);
+    if (r) { const p = C.tcPerson(g, r); if (p) ch.push({t: `Пойти: ${p.n}, ${p.t}${placeOf(g, r) ? ' — ' + placeOf(g, r) : ''}`, do: g2 => { if (bang(g2, r) || (met && r === back)) { g2.tcWho = r; g2.tcLog = []; return 'tc_talk'; } const nv = navTo(g2, r); if (nv) return nv; g2.tcWho = r; g2.tcLog = []; return 'tc_talk'; }}); }
+    if (sc) ch.push({t: `Пойти: ${SCN[sc] || (Object.values(OWN).find(o => o.scene === sc) || {}).place || 'туда'}`, do: () => sc}); });
+  ch.push({t: 'Назад', end: 1, do: g2 => { const b = g2.tcHintFrom || nodeScene(g2); g2.tcHintFrom = null; return b; }});
+  return {title: 'Поручения горожан', bg: 'town', lines, choices: ch}; };
+
+/* ---------- в сцене места: «!» ---------- */
+const sc0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = sc0.apply(this, arguments);
+  try { if (!sc || !g || !g.heroes) return sc;
+    if (typeof id === 'string') { bump(g, 'scene:' + id, 0); if (!g._tcSeen || g._tcSeen !== id + '|' + day(g) + '|' + (g.time || 0)) { g._tcSeen = id + '|' + day(g) + '|' + (g.time || 0); bump(g, 'scene:' + id); } }
+    const n = nodeOf(g); if (!n || id !== n.scene || !TOWNISH.includes(n.kind)) return sc;
+    const s = ST(g), k = g.camp + '|' + g.loc; s.here[k] = rolesHere(g, sc);
+    if (s.lastLoc !== k) { if (s.lastLoc) bump(g, 'travel'); s.lastLoc = k; }
+    const here = s.here[k], add = [], marks = new Set();
+    /* не больше четырёх новых предложений разом — самые ранние по обучению; отчёты и «передать слово» — всегда */
+    const offs = here.map(role => ({role, o: C.tcStateFor(g, role).find(x => x.k === 'offer')})).filter(x => x.o).sort((a, b) => (a.o.ch.order || 50) - (b.o.ch.order || 50)).slice(0, C.TC.MAX_OFFERS || 4).map(x => x.role);
+    here.forEach(role => { const S = C.tcStateFor(g, role).filter(x => x.k !== 'wait' && (x.k !== 'offer' || offs.includes(role))); if (!S.length) return; const p = C.tcPerson(g, role); if (!p) return;
+      const what = S.some(x => x.k === 'ready') ? 'отчитаться' : S.some(x => x.k === 'talk') ? 'передать слово' : 'есть поручение';
+      add.push({t: `! ${p.n}, ${p.t} — ${what}`, tc: 1, do: g2 => { g2.tcWho = role; g2.tcLog = []; return 'tc_talk'; }}); });
+    for (const aid in s.act) { const A = s.act[aid], c = chain(aid), st = stepOf(A, c); if (!c || !st || A.at !== g.loc || C.tcGoalMet(g, A, st)) continue; const gs = goalScene(st); if (gs) marks.add(gs); const gr = goalRole(st); if (gr) marks.add(gr); }
+    if (Object.keys(s.act).length) add.push({t: 'Поручения горожан: что, где, куда', tc: 1, do: () => 'tc_hints'});
+    [...marks].forEach(m => { if (/^dt_/.test(m)) marks.add('dt_hub'); });
+    if (marks.size) sc.choices.forEach(c => { const lab = c.label || c.t || ''; const hit = (c.go && marks.has(c.go)) || (c.folkHub && [...marks].some(r => FOLK_ROLES.includes(r) || TRD_ROLES.includes(r))) || (/^Корчма/.test(lab) && marks.has('folk_tavern')) || (/^(Мыльня|Баня)/.test(lab) && marks.has('kv_banya')) || (/^Дом приятных бесед/.test(lab) && marks.has('kv_vesely'));
+      if (hit && !/^! /.test(lab)) c.label = '! ' + lab; });
+    if (add.length) { let i = Math.max(-1, ...sc.choices.map(c => typeof c.i === 'number' ? c.i : -1)) + 1; const at = Math.max(0, sc.choices.findIndex(c => c.folkHub || /^По городу/.test(c.label || '')));
+      sc.choices.splice(at, 0, ...add.map(c => Object.assign({i: i++, label: c.t}, c))); }
+  } catch (e) {}
+  return sc; };
+/* выбор наших кнопок в сцене места: сцена сама их не знает — ловим по номеру */
+const ch0 = C.choose;
+C.choose = function (g, sceneId, idx) {
+  try { const n = nodeOf(g); if (n && sceneId === n.scene) { const sc = C.sceneOf(g, sceneId), c = sc.choices.find(x => x.i === idx && x.tc); if (c) { const r = c.do(g); return typeof r === 'string' ? {scene: r} : r; } } } catch (e) {}
+  return ch0.apply(this, arguments); };
+
+/* ---------- счётчики событий ---------- */
+if (C.lodge) { const lo0 = C.lodge; C.lodge = function (g) { const r = lo0.apply(this, arguments); try { if (g && g.heroes) bump(g, 'night_inn'); } catch (e) {} return r; }; }
+if (C.restRun) { const rr0 = C.restRun; C.restRun = function (g) { const P = g && g.restPlan, night = P && P.kind === 'night'; const r = rr0.apply(this, arguments); try { if (night) bump(g, 'night_camp'); } catch (e) {} return r; }; }
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S) { const r = be0.apply(this, arguments); try { if (S && S.over === 'win') bump(g, 'win'); } catch (e) {} return r; }; }
+if (Q.finish) { const fi0 = Q.finish; Q.finish = function (g) { const r = fi0.apply(this, arguments); try { bump(g, 'job'); } catch (e) {} return r; }; }
+if (C.trdHaggle) { const hg0 = C.trdHaggle; C.trdHaggle = function (g) { const r = hg0.apply(this, arguments); try { if (r && r.ok) bump(g, 'haggle'); } catch (e) {} return r; }; }
+
+Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
+C.TC_SC = SC;
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tc_korchma.js */
+/* Колдовство — поручения горожан: корчмарь (образец). Формат — в town_chains.js. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.tcAdd) return;
+C.tcAdd({id: 'korch_1', role: 'korchmar', title: 'Хлеб да угол', order: 1, needs: ['snedi'],
+  steps: [
+    {offer: ['Новенькие? По сапогам вижу — издалека. Садитесь, только сперва послушайте {n~старого корчмаря|старую корчмарку}: в дороге первым кончается не сила, а хлеб.',
+      'У меня на кухне печь не топлена — мука вышла. Сходите-ка к {snedi.d} в ряд со снедью, возьмите каравай. Себе возьмёте — и мне один. Вернётесь — накормлю да расскажу, как тут живут.'],
+     goal: {k: 'buy', item: ['hleb_karavay'], re: '^hleb', n: 1, from: 'snedi', take: true},
+     hint: 'Купить каравай у {snedi.g} — ряд со снедью. Его можно найти через «Поручения горожан» → «Пойти». Отдать каравай {korchmar.d} в корчме.',
+     done: ['* {n} разламывает каравай, нюхает корку и довольно щурится: «Свежий. {snedi} по утрам печёт, а к вечеру уже чёрствым торгует — запомните».',
+       '«Еда в суме — это ваша жизнь в пути. Не забывайте: голодный и в бою слабее, и на ногах не стоит. Всегда держите в суме хоть сухарей на пару дней».'],
+     reward: {gold: 120, rep: {snedi: 3}}},
+    {say: ['Теперь второе. Вы, вижу, на ногах еле стоите. Спать надо — и не под кустом. Переночуйте у меня: горницу выбирайте по кошельку, от угла до палат.'],
+     goal: {k: 'night', where: 'inn', n: 1},
+     hint: 'Переночевать в корчме: в сцене места — «Заночевать», любую горницу.',
+     done: ['«Вот, другое дело — глаза ясные. Запомните: кто долго без сна, тот слабеет и в бою, и в деле. У костра можно, но под крышей — лучше и быстрее встаёте на ноги».'],
+     reward: {gold: 60, xp: 40}},
+    {say: ['И третье — для тех, кому серебро нужно. На стене у меня объявления: кому волков извести, кому обоз проводить. Возьмите любое дело и сделайте. Плату вам даст заказчик, а от меня — сверху.'],
+     goal: {k: 'job', n: 1},
+     hint: 'Взять любое дело — у людей в корчме или на улице — и довести до конца. Потом вернуться к {korchmar.d}.',
+     done: ['* {n} ставит перед вами кружку: «Слыхал, слыхал. Народ у нас болтливый — к утру весь город знает, кто чего сделал. Теперь вам и дела давать будут охотнее».'],
+     reward: {gold: 200, xp: 80, fame: 1}}]});
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tc_remeslo.js */
+/* Колдовство — поручения горожан: снаряжение и ремёсла (кузнец, бронник, кожевник, швея, плотник, ювелир, зачарователь).
+   Формат — в town_chains.js. Обучение: купить оружие и доспех, сторговаться, одеться по погоде, сума и обувь, шатёр и ночь
+   у костра, учёба у мастеров («Дела: подождать, зелья, учёба, ремесло» → «К мастерам: ремесло и науки»). */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.tcAdd) return;
+
+/* оружие, какого у новичка в суме обычно нет */
+const WPN = '^(molot|chekan|kolun|tsep|ostroga|klevets|kisten|sekira|palitsa|sablya|rogatina|sovnya|vily|bulava|mech|skramasaks)$';
+/* тёплое: в снег и метель студит меньше (weather.js) */
+const WARM = '^(svita_sherstyanaya|plashch_pohodnyy_korzno_prostoe|odeyalo_zimnee_ovchina|rukavitsy)$';
+
+/* ===================== КУЗНЕЦ ===================== */
+/* город: оружие по руке — сторговаться, купить, показать сотнику */
+C.tcAdd({id: 'rm_forge_1', role: 'forge', title: 'Железо по руке', order: 2, needs: ['kuzn', 'war'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} откладывает клещи и, не спрашивая, берёт ваше оружие с пояса. Взвешивает на ладони, щёлкает ногтем по лезвию.',
+      'С этим вы до первой драки. Ножом хлеб режут, а в бою нужно железо, что держит удар. Только не хватайте у меня первое, что блестит: сперва научитесь со мной спорить о цене.',
+      'Подойдите к моей лавке и сторгуйтесь. Я уступлю, коли язык у вас подвешен. А не выйдет у меня — пытайте счастья у {snedi.g} или у {shvea.g}: торговаться учатся только на деле.'],
+     accept: ['Вот и ладно. Кто не торгуется, тот платит вдвое, а в дороге серебро дороже крови.'],
+     goal: {k: 'haggle', n: 1},
+     hint: 'У лавки {kuzn.g} (Кузня) или у любого другого торговца нажать «Сторговаться» и добиться уступки. Не вышло — сторговаться у другого. Потом вернуться к {forge.d}.',
+     wait: 'Не уступили? Значит, не так просили. Торговец любит, когда с ним говорят, а не когда на него смотрят.',
+     done: ['* {n} хмыкает: «Уступили, значит. Видали, сколько сберегли? Вот так и впредь — у кого доброе слово, у того и цена ниже».'],
+     reward: {gold: 80, xp: 40}},
+    {say: ['Теперь берите оружие. Молот, чекан, колун, секира — что по руке. Меч, если серебра хватит, да только серебра у вас, вижу, не густо.',
+      'Не гонитесь за дорогим. Топор в умелой руке страшнее меча в неумелой.'],
+     goal: {k: 'buy', re: WPN, item: ['molot'], n: 1, from: 'kuzn'},
+     hint: 'Купить у {kuzn.g} оружие посерьёзнее ножа: молот, чекан, колун, кистень, секиру. Надеть его — в снаряжении героя. Показать {forge.d}.',
+     wait: 'Ну что, выбрали? У меня всё на стене висит, руками трогать можно.',
+     done: ['* {n} проводит пальцем по кромке и кивает: «Моё железо, помню его. Точите после каждого боя — тупое бьёт, а не рубит».'],
+     reward: {gold: 60, xp: 40, items: ['tochilnyy_kamen']}},
+    {say: ['А теперь ступайте к {war.d} на дружинный двор. Пусть {war~он|она} поглядит, как вы его держите. Я железо кую, а держать его учит {war~он|она}.',
+      'Скажите, что от меня. {war~Он|Она} мне за прошлые наконечники ещё {war~должен|должна} остался — пусть хоть так расплатится.'],
+     goal: {k: 'talk', to: 'war', label: 'Показать оружие: «Я от {forge.g}»',
+       say: ['* {war} берёт ваше оружие, делает пару взмахов и возвращает рукоятью вперёд.',
+         'Хват верный, а ноги — как у пьяного на льду. Ничего, это дело наживное: захотите — приходите на двор, научу держать строй. За плату, понятно.',
+         'А {forge.d} передайте: долг помню. Пусть не шлёт ко мне каждого, у кого руки из плеч растут.']},
+     hint: 'Сходить к {war.d} — «По городу: мастера и люди» → дружинный двор, показать оружие. Потом вернуться к {forge.d}.',
+     done: ['* {n} смеётся, когда слышит про долг: «Помнит, значит. Ну, коли {war~он вас хвалил|она вас хвалила}, — значит, есть за что».',
+       'Ступайте. Будет нужда перековать клинок или заговорить его — приходите: «Перековать, заговорить металл». Своих, кто у меня покупал, я не обдираю.'],
+     reward: {gold: 250, xp: 100, rep: {giver: 2, kuzn: 3, war: 1}}}],
+  end: ['И ещё. Кто железо носит, тот его и чинит: в суме держите точило, а в бою — голову на плечах.']});
+
+/* село: Сварогов огонь — горн погас, огонь берут у знахарки */
+C.tcAdd({id: 'rm_forge_ogon', role: 'forge', title: 'Сварогов огонь', order: 3, needs: ['herb'], kinds: ['село'],
+  steps: [
+    {offer: ['* В кузне холодно. {n} сидит на пороге, сгорбившись, и вертит в руках погасший уголёк.',
+      'Горн погас. Не сам погас — залили. Кто — не скажу, не {n~видал|видала}, а думать дурное не хочу. Только огонь в горне у нас не простой: от отца к сыну, от Сварогова огня, что с молнии взят.',
+      'Новый от лучины не разведёшь — железо не станет слушаться. Остался у {herb.g} горшок с жаром, она его для таких бед хранит. Сходите к ней. Мне — нельзя: на меня сейчас вся улица смотрит, кто кланяется, а кто доносит.'],
+     accept: ['Спасибо. Скажите {herb~ему|ей} — для меня. {herb~Он|Она} поймёт.'],
+     goal: {k: 'talk', to: 'herb', label: 'Попросить жар для горна {forge.g}',
+       say: ['* {herb} долго смотрит на вас, потом достаёт из-за печи глиняный горшок, обмотанный мокрой тряпкой. От него тянет теплом.',
+         'Залили, значит. Я знаю, чьи это руки, да пусть их совесть грызёт, а не я. Несите бережно, не роняйте, под дождь не суйте.',
+         'И передайте {forge.d}: огонь разжигать на рассвете, а не в ночь. Ночью пусть посидит у остывшего горна да подумает, кому кланяться, а кому нет.']},
+     hint: 'Сходить к знахарке {herb.d} — «По селу: мастера и люди» → изба знахарки. Взять жар и вернуться к {forge.d}.',
+     done: ['* {n} принимает горшок обеими руками, как ребёнка: «Тёплый… Живой ещё. Значит, не всё у нас отняли».'],
+     reward: {gold: 50, xp: 30, rep: {herb: 2}}},
+    {say: ['На рассвете, говорит? Её правда. Переночуйте где-нибудь — в корчме ли, у костра ли, — а с утра приходите: одному мне мехи не раздуть.'],
+     goal: {k: 'night', where: 'any', n: 1},
+     hint: 'Переночевать где угодно: в корчме — «Заночевать…», или у костра в поле. Потом вернуться к {forge.d} в кузню.',
+     wait: 'Рано. Огонь Сварога зажигают, когда солнце встаёт, а не когда руки чешутся.',
+     done: ['* Рассвело. {n} уже ждёт у горна, раскладывает щепу и сухой мох.'],
+     reward: {xp: 20}},
+    {say: ['Я сыплю жар, а вы качайте мехи. Ровно качайте, не рвите: огонь как конь — дёрнешь, он и встанет.'],
+     goal: {k: 'check', stat: 'str', skill: 'Атлетика', label: 'Качать мехи, пока огонь не возьмётся',
+       ok: ['* Мехи вздыхают, уголь краснеет, потом белеет. Огонь берётся сразу, с гулом, будто и не гас.',
+         'Вот он, родной. Слышите, как поёт? Это он вас запомнил.'],
+       bad: ['* Огонь вспыхивает и чуть не гаснет — рука сорвалась. {n} перехватывает мехи и дотягивает сам.',
+         'Ничего, взялся. Только запомнил он меня, а не вас. Ну да не беда.']},
+     hint: 'Помочь {forge.d} раздуть горн — кнопка у {forge.g} (Сила, Атлетика).',
+     done: ['Теперь пусть заливают. Огонь в горне — это не угли, это память. А память водой не зальёшь.',
+       '* {n} суёт вам в руку маленький кованый гвоздь, ещё тёплый: «Первая вещь с нового огня. Носите — от дурного глаза, говорят старые. А Око пусть говорит своё».'],
+     reward: {gold: 250, xp: 120, rep: {giver: 3, herb: 1}},
+     doneBad: ['Спасибо и на том. Без вас я бы до полудня один мучился.'],
+     rewardBad: {gold: 150, xp: 70, rep: {giver: 2}}}],
+  end: ['Будет нужда — заходите. Подкову коню, гвоздь в сапог, клинок перековать — для вас всегда огонь найдётся.']});
+
+/* город: руда за долг — купец, тихие, расписка */
+C.tcAdd({id: 'rm_forge_ruda', role: 'forge', title: 'Руда за долг', order: 12, after: ['rm_forge_1'], needs: ['trade', 'thief'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} бросает молот на наковальню так, что звенит в ушах.',
+      'Железа нет. Обоз с крицами пришёл, стоит на гостином дворе у {trade.g}, а {trade~он|она} не отдаёт. Говорит, я {trade.d} за уголь {n~должен|должна}. А я {n~заплатил|заплатила}! Расписку только не {n~взял — дурак|взяла — дура}.',
+      'Сходите к {trade.d}. Меня {trade~он|она} слушать не станет: мы с {trade.i} ругались так, что пол-улицы сбежалось.'],
+     goal: {k: 'talk', to: 'trade', label: 'Спросить про крицы {forge.g}',
+       say: ['* {trade} щёлкает костяшками счётов и вздыхает.',
+         'Ах, {forge}… {forge~Заплатил он, заплатил|Заплатила она, заплатила}, не спорю. Да только расписку на этот долг я ещё до того продал{trade~|а} — перед мором, когда серебро нужно было. Продал{trade~|а} тихим людям. Теперь долг не мой, а их.',
+         'Обоз я бы отдал{trade~|а}, да тихие пригрозили: отдашь — сам{trade~|а} будешь должен. Ищите в корчме, в дальнем углу, {thief.a}. С {thief.i} и говорите.']},
+     hint: 'Сходить к купцу {trade.d} — «По городу: мастера и люди» → гостиный двор. Потом — к {thief.d} (дальний угол корчмы).',
+     to: 'thief',
+     done: ['* {thief} выслушивает вас, не поднимая глаз от кружки.',
+       'Есть такая расписка. Долг — три золотых. {forge} {forge~заплатил|заплатила} купцу, а не мне, так что по правде {forge~он мне должен|она мне должна}. Но я не {thief~жадный|жадная}.',
+       'Отдадите полтора — расписка ваша. А не отдадите — продам её дознавателю. Кузнец ваш, говорят, Сварогу кланяется. Дознаватель за такую бумажку спасибо скажет, а кузнецу — нет.'],
+     reward: {xp: 40}},
+    {say: ['Ну так что? Полтора золотых — и я про вашего кузнеца забуду. Мне его горн не мешает, мне серебро нужно.'],
+     goal: {k: 'pay', sum: 150},
+     hint: 'Отдать {thief.d} полтора золотых за расписку. Не хватает — сделать какое-нибудь дело в корчме.',
+     to: 'thief',
+     done: ['* {thief} пересчитывает монеты, сдвигает к вам по столу клочок бересты с нацарапанными знаками.',
+       'Вот. И передайте кузнецу: в другой раз пусть расписку берёт. Долги у нас ходят по рукам, как монеты, — и не всегда в добрые руки.'],
+     reward: {rep: {thief: 1}}},
+    {say: ['* Береста лежит в суме. Теперь — к {forge.d}.'],
+     hint: 'Вернуться к {forge.d} в кузню с распиской.',
+     done: ['* {n} читает бересту, медленно, шевеля губами, и вдруг бросает её в горн.',
+       'Вот и нет долга. А {trade.d} я скажу, чтоб обоз вёз. Полтора золотых я вам верну, и сверху — за то, что меня от дознавателя уберегли. {n~Сам|Сама} я про это и не {n~подумал|подумала}.'],
+     reward: {gold: 450, xp: 150, rep: {giver: 3, kuzn: 2, trade: 1}}}],
+  end: ['Тихие — люди как люди, пока ты им не должен. А должен — так тебя уже и нет, есть только расписка.']});
+
+/* село, после горна: починка банного котла */
+C.tcAdd({id: 'rm_forge_kotel', role: 'forge', title: 'Котёл в мыльне', order: 14, after: ['rm_forge_ogon'], needs: ['banya', 'herb'], kinds: ['село'],
+  steps: [
+    {offer: ['Вот что. Котёл в мыльне течёт, {banya} уже третий раз мальчишку {banya~присылал|присылала}. А мне от горна не отойти.',
+      'Сходите к {banya.d}, поглядите, где течёт: по шву или по дну. По шву — заклепаю, по дну — новый лить надо, а это другие деньги.'],
+     goal: {k: 'talk', to: 'banya', label: 'Посмотреть котёл от {forge.g}',
+       say: ['* {banya} ведёт вас в парную. Котёл старый, медный, позеленевший. Под ним на камнях — лужица.',
+         'По шву течёт, вот тут, видите? Ещё мать моя в нём воду грела. Новый мне не по карману, так что пусть {forge} не пугает. {herb} мне травы для пара носит — и та говорит: старый котёл пар держит лучше нового, лишь бы не тёк.',
+         'И передайте: заклёпывать надо, пока котёл горячий, — остынет, шов не возьмётся. А горячий котёл — это парная. Кто полезет — тот и сварится.']},
+     hint: 'Сходить к {banya.d} в баню (в сцене места — «Баня»), посмотреть котёл. Потом вернуться к {forge.d}.',
+     done: ['По шву, говорите? Слава богам. Заклёпки я дам, а лезть в жар придётся вам: у меня спина не та.'],
+     reward: {gold: 40, xp: 30}},
+    {say: ['Держите заклёпки и молоток. Идите в мыльню, когда топят. Котёл горячий — держите руку, бейте ровно. Сварится не котёл, так вы.'],
+     goal: {k: 'check', stat: 'con', skill: 'Атлетика', add: 0, label: 'Заклепать горячий шов в парной',
+       ok: ['* Пар забивает горло, по спине течёт. Пять ударов, шестой — и шов замолкает. Лужица под котлом больше не растёт.'],
+       bad: ['* Жар бьёт в лицо, заклёпка уходит вкось. Шов держит — но слёзно, по капле. Придётся {forge.d} доделывать.']},
+     to: 'banya',
+     hint: 'Сделать при {banya.p}: в бане заклепать котёл (Телосложение). Кнопка — у {banya.g}.',
+     done: ['* {banya} подаёт ковш холодного квасу.',
+       'Ну вот. Теперь париться можно не по колено в воде. Заходите — для вас веник всегда найдётся. Баня с дороги — первое дело: и хворь отпустит, и вошь не заведётся.'],
+     reward: {gold: 150, xp: 80, rep: {banya: 3, forge: 2}},
+     doneBad: ['Капает, да меньше. И то хлеб. Скажите кузнецу, пусть сам потом глянет.'],
+     rewardBad: {gold: 80, xp: 40, rep: {banya: 1}}}],
+  end: ['Заклёпка — не меч, песен про неё не поют. А без неё и бани нет.']});
+
+/* ===================== БРОННИК ===================== */
+C.tcAdd({id: 'rm_bron_1', role: 'bronnik', title: 'Голова дороже', order: 3, needs: ['weave'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} стучит костяшкой по вашему темени, как по горшку на торгу.',
+      'Пусто. В смысле — железа нет. А голова одна. Стрела в плечо — жить будешь, камень в висок — не будешь. Так что первое, что берут у меня, — шелом.',
+      'Кольчугу вам рано, она стоит, как три коня. А шелом — по карману. Купите у меня. Торгуйтесь, коли умеете, я не обижусь.'],
+     goal: {k: 'buy', re: '^(shelom|shlem_barmitsa|shlem_lichina)$', item: ['shelom'], n: 1, from: 'bronnik'},
+     hint: 'Купить шелом у {bronnik.g} — «Торг» → бронная лавка. Надеть — в снаряжении героя, на голову. Показать {bronnik.d}.',
+     wait: 'Без шелома не приходите. Мне ваша голова не нужна, мне нужно, чтобы она у вас была.',
+     done: ['* {n} нахлобучивает шелом вам на голову, дёргает за край. Шелом съезжает на брови.',
+       'Велик. Все велики — я их на дружинников кую, а не на новичков. Нужен подшлемник, стёганый. Без него первый удар — и звон в ушах до вечера.'],
+     reward: {gold: 100, xp: 40}},
+    {say: ['Подшлемники шьёт {weave}. Отнесите {weave.d} мерку — вот, я на ремешке узлами {n~отметил|отметила}. И скажите, что от меня.'],
+     accept: ['Только, это… если про долг спросит — скажите, я помню.'],
+     goal: {k: 'talk', to: 'weave', label: 'Отдать мерку от {bronnik.g}',
+       say: ['* {weave} разглядывает ремешок с узлами и качает головой.',
+         'Опять мерку вместо денег шлёт. За три подшлемника не {bronnik~заплатил|заплатила}, а уже четвёртый просит! {bronnik~Помнит он|Помнит она}…',
+         '* {weave} всё же снимает с полки войлочную шапку, мнёт в руках, примеряет к ремешку. «Ладно уж. Для вас — не для него. Носите. А {bronnik.d} передайте: шапку я вам {weave~подарил|подарила}, а {bronnik~он мне по-прежнему должен|она мне по-прежнему должна}».']},
+     hint: 'Отнести мерку швее {weave.d} — «По городу: мастера и люди» → швейная. Потом вернуться к {bronnik.d}.',
+     done: ['* {n} краснеет до ушей. «{weave~Подарил|Подарила}, значит. Ну… отдам я {weave~ему|ей}. Вот завтра же и отдам».',
+       '* Шапка под шеломом сидит как влитая.'],
+     reward: {items: ['shapka'], xp: 30, rep: {weave: 1}}},
+    {say: ['Теперь проверьте. Шелом в лавке — красота, шелом в бою — работа. Выиграйте хоть одну драку, а потом расскажете, где жало.'],
+     goal: {k: 'win', n: 1},
+     hint: 'Выиграть любой бой — на дороге, по делу из корчмы, на охоте. Потом вернуться к {bronnik.d}.',
+     wait: 'Не дрались ещё? Шелом на гвозде не проверишь.',
+     done: ['* {n} осматривает шелом, находит свежую вмятину и довольно хмыкает.',
+       'Вот. Это вас бы убило. А так — вмятина. Мне её выправить — пустяк. Приходите ещё: подкопите серебра — будет вам и кольчуга. Своим я уступаю.'],
+     reward: {gold: 300, xp: 120, rep: {giver: 3}}}],
+  end: ['И держите щит повыше. Ноги заживут, а голову не перекуешь.']});
+
+/* мёртвая кольчуга: с погоста, через тихих — к служителю */
+C.tcAdd({id: 'rm_bron_2', role: 'bronnik', title: 'Кольчуга с погоста', order: 13, after: ['rm_bron_1'], needs: ['thief', 'temple'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} говорит тихо, хотя в лавке никого нет. На прилавке лежит кольчуга — добрая, долгая, только кольца у ворота почернели.',
+      '{n~Купил|Купила} по дешёвке. Дешевле, чем железо стоит. Я, {n~дурак, и обрадовался|дура, и обрадовалась}. А ночью она звенела. Сама. Висит на гвозде — и звенит, будто кто в ней ходит.',
+      '{thief~Продал|Продала} мне её {thief} из тихих людей. Сходите, спросите, откуда. Меня {thief~он|она} пошлёт, а вас, может, и не пошлёт.'],
+     goal: {k: 'talk', to: 'thief', label: 'Спросить про кольчугу {bronnik.g}',
+       say: ['* {thief} не сразу понимает, о чём речь, потом кривится.',
+         'А, эта. С погоста за рекой. После мора там хоронили без соли, наспех, всех в чём были. Ребята мои копали — мертвецу, мол, железо ни к чему.',
+         'Звенит, говоришь? Ну, это уже не моя забота. Мы краденое сбываем, а не проклятое отмаливаем. Пусть к святыне несёт.']},
+     hint: 'Найти {thief.a} — «По городу: мастера и люди» → дальний угол корчмы. Потом — к {temple.d}.',
+     to: 'temple',
+     done: ['* {temple} слушает, не перебивая, и долго молчит.',
+       'Вещь мёртвого, взятая без соли и слова, тянет его за собой. Он не злой — он своё ищет. Бронник тут ни при чём, но ему её не носить и не продавать.',
+       'Сделаем так. Вы при мне обсыплете её солью и скажете слово, что я скажу. Не бойтесь, это не колдовство — это проводы.'],
+     reward: {xp: 40}},
+    {say: ['* {temple} подаёт горсть соли и негромко повторяет вам слова — по одному, чтобы запомнили.'],
+     goal: {k: 'check', stat: 'wis', skill: 'Вера', label: 'Обсыпать кольчугу солью и сказать слово',
+       ok: ['* Соль ложится на кольца, и почерневший ворот светлеет на глазах. Где-то далеко, за рекой, будто вздыхает ветер. Кольчуга молчит.'],
+       bad: ['* Голос сбивается на середине. {temple} договаривает за вас, твёрдо и спокойно. Кольчуга затихает — не сразу, но затихает.']},
+     to: 'temple',
+     hint: 'Сделать при {temple.p}: проводить мёртвого — кнопка у {temple.g} (Мудрость, Вера). Потом вернуться к {bronnik.d}.',
+     done: ['Всё. Теперь это просто железо. Скажите {bronnik.d}: пусть перекуёт ворот, а деньги за неё отнесёт на тот погост — сторожу на соль.'],
+     reward: {xp: 60, rep: {temple: 2}},
+     doneBad: ['Ушёл. Не сразу, но ушёл. Скажите {bronnik.d}: пусть перекуёт ворот, а деньги за неё отнесёт сторожу того погоста — на соль.'],
+     rewardBad: {xp: 30, rep: {temple: 1}}},
+    {say: ['* Кольчуга теперь молчит. Пора к {bronnik.d}.'],
+     hint: 'Вернуться к {bronnik.d} в бронную лавку.',
+     done: ['* {n} слушает, бледнеет, а потом молча снимает со стены пару кольчужных рукавиц.',
+       'На соль отнесу. Всё до медяка. А это — вам. Новые, не с погоста, {n~сам ковал|сама ковала}. Берите, не спорьте. Я теперь у тихих ничего не беру — пусть хоть даром несут.'],
+     reward: {gold: 200, xp: 150, items: ['rukavitsy_kolch'], rep: {giver: 3}}}],
+  end: ['Железо всё помнит — и руку кузнеца, и того, кто в нём умер. Хорошо, что вы не испугались.']});
+
+/* ===================== КОЖЕВНИК ===================== */
+C.tcAdd({id: 'rm_kozh_1', role: 'kozhevnik', title: 'Сума да сапоги', order: 4,
+  steps: [
+    {offer: ['* {n} морщит нос — в кожевне и так не розами пахнет, но от ваших сапог несёт пуще.',
+      'Это что на вас? Сапоги? Это кожа, которая прощается с жизнью. Дорога начинается с ног: сотрёте ноги — и ни меч, ни конь не помогут.',
+      'Купите у меня сапоги походные, крепкие. Или лапти с онучами, коли серебра нет, — тоже не стыдно, полкрая в лаптях ходит.'],
+     goal: {k: 'buy', re: '^(sapogi_tyazh|lapti)$', item: ['sapogi_tyazh'], n: 1, from: 'kozhevnik'},
+     hint: 'Купить у {kozhevnik.g} сапоги походные или лапти с онучами — «Торг» → кожевня. Надеть в снаряжении героя.',
+     wait: 'Босыми ногами по кожевне? Не пущу, тут дубильные ямы.',
+     done: ['* {n} мнёт голенище, щёлкает по подошве: «Вот. В таких до моря дойдёте. Смазывайте салом, когда промокнут, — иначе к утру встанут колом».'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['Теперь — сума. Вы всё в руках носите, что ли? Хлеб, огниво, зелья — всё в суму. Возьмите котомку, мешок или бурдюк для воды. Без бурдюка в степи — смерть, без мешка в лесу — смех.'],
+     goal: {k: 'buy', re: '^(veshchmeshok_kotomka|meshok_bolshoy|meshok_malyy|burdyuk|koshel_poyasnoy_malyy|koshel_poyasnoy_bolshoy)$', item: ['veshchmeshok_kotomka'], n: 1, from: 'kozhevnik'},
+     hint: 'Купить у {kozhevnik.g} котомку, мешок, бурдюк или кошель. Показать {kozhevnik.d}.',
+     done: ['Вот теперь вы на путника похожи, а не на погорельца. Сухарей у {snedi.g} подкупите — в суму их, на чёрный день.'],
+     reward: {gold: 50, xp: 30, rep: {snedi: 1}}},
+    {say: ['Новые сапоги — как новый конь: их объездить надо. Сходите куда-нибудь — до соседнего села, до брода, хоть до кургана, — и назад. Расскажете, где жмёт.'],
+     goal: {k: 'travel', n: 1},
+     hint: 'Выйти на карту, дойти до любого другого места и вернуться в {town}. Потом — к {kozhevnik.d}.',
+     wait: 'Ещё не ходили? Сапоги на лавке не разнашиваются.',
+     done: ['* {n} заставляет вас разуться и ощупывает подошву, как лекарь рану.',
+       'Держат. Шов не пошёл, пятка не стёрта. Значит, руки у меня ещё не отсохли.',
+       '* {n} снимает с крюка простой кожаный пояс: «А это — к сапогам в пару. Ножны повесить, кошель. Без пояса что за путник».'],
+     reward: {gold: 250, xp: 100, items: ['poyas'], rep: {giver: 3}}}],
+  end: ['Сума полная — ноги лёгкие. Сума пустая — ноги тяжёлые. Запомните, это не я придумал, это дорога.']});
+
+/* ===================== ШВЕЯ ===================== */
+C.tcAdd({id: 'rm_weave_1', role: 'weave', title: 'По погоде', order: 3, needs: ['shvea', 'banya'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} откусывает нитку и смотрит на вас поверх шитья.',
+      'Вы так и пойдёте? Нынче тепло, а за перевалом снег уже лёг. В метель без тёплого в суме вы и меч не удержите: пальцы скрючит, ноги в сугробе завязнут.',
+      'Возьмите у меня свиту шерстяную, плащ походный или рукавицы. Одеяло из овчины — тоже доброе дело, коли под небом спать. Пусть лежит в суме, есть не просит.'],
+     goal: {k: 'buy', re: WARM, item: ['svita_sherstyanaya'], n: 1, from: 'shvea'},
+     hint: 'Купить у {shvea.g} что-то тёплое: свиту, плащ походный, рукавицы или овчинное одеяло — «Торг» → швейная. Держать в суме: в снег и метель в бою студит меньше.',
+     wait: 'Ну что вы мнётесь? Тёплое в суме лёгкое, а без него — тяжко.',
+     done: ['* {n} встряхивает вещь, проверяет швы на свет.',
+       'Носите. А в непогоду в поле без шатра не ночуйте: сна не будет, одна дрожь. Шатёр — это к плотнику.'],
+     reward: {gold: 60, xp: 30}},
+    {say: ['А теперь просьба. Вот узел — полотенца да простыни для мыльни, я их {banya.d} {n~подшивал|подшивала}. Отнесите, а? Мне через весь город с узлом — а у меня тут заказ горит.'],
+     goal: {k: 'talk', to: 'banya', label: 'Отдать узел от {weave.g}',
+       say: ['* {banya} разворачивает узел, пересчитывает простыни.',
+         'Всё по счёту. Золотые у {weave~него|неё} руки, а язык — как ножницы. Передайте спасибо.',
+         'А вы-то сами чего? С дороги, грязные, как будто из болота вылезли. Заходите в баню. С дороги баня — первое дело: и хворь из костей выгонит, и вошь не даст завестись. Да и люди с вами говорить охотней станут, когда от вас не несёт.']},
+     hint: 'Отнести узел {banya.d} — в сцене места «Баня». Потом вернуться к {weave.d}.',
+     done: ['Отдали? Ну и славно. А что {banya} вас в баню звала — так это {banya~он|она} дело говорит. Сходите, не пожалеете.'],
+     reward: {gold: 40, xp: 20, rep: {banya: 1}}},
+    {say: ['Ступайте в мыльню. После бани и рубаху на вас примерить не стыдно будет.'],
+     goal: {k: 'visit', scene: 'kv_banya'},
+     hint: 'Зайти в баню (в сцене места — «Баня») и помыться. Потом вернуться к {weave.d}.',
+     done: ['* {n} оглядывает вас и всплёскивает руками.',
+       'Ну вот! Совсем другой человек. Теперь хоть рубаху на вас примерить не стыдно. Слушайте: захотите стёганку прострочить или шапку утеплить — несите ко мне, «Улучшить стёганку, кожу, шапку, обувь». А захотите сами иглу в руках держать — и научу. Ткацкое дело дорогу кормит.'],
+     reward: {gold: 200, xp: 90, rep: {giver: 3, shvea: 2}}}],
+  end: ['Одежда в дороге — что крыша дома. Порвётся — латайте сразу, пока дыра с кулак, а не с голову.']});
+
+/* долг сестры — через хозяйку дома приятных бесед к тихим */
+C.tcAdd({id: 'rm_weave_dolg', role: 'weave', title: 'Чужой долг', order: 12, after: ['rm_weave_1'], needs: ['thief', 'vesely'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} шьёт, не поднимая головы, но игла ходит неровно.',
+      'Сестра у меня. Взрослая, своим умом живёт — да только ум этот на кости проиграла. Долг её продали. А я не знаю — кому. Знаю, что сидел он у {vesely.g}, в доме приятных бесед, за столом с костями.',
+      'Сходите к {vesely.d}. {vesely~Он|Она} знает всё, что в {vesely~его|её} доме говорится. Меня {vesely~он|она} и на порог не пустит — я там {n~шил|шила}, да поругались.'],
+     goal: {k: 'talk', to: 'vesely', label: 'Спросить про долг сестры {weave.g}',
+       say: ['* {vesely} принимает вас в маленькой горнице, где пахнет мятой и воском.',
+         'Сестра швеи? Помню. Играла до утра, а платить было нечем. Я в свои комнаты игру не пускаю, а за общим столом — что ж, люди взрослые.',
+         'Долг её купил {thief} из тихих. Скажите, что я вас {vesely~прислал|прислала}. Мне от тихих ссоры не нужно, а от швеи — шитьё. Пусть приходит, помиримся.']},
+     hint: 'Сходить в дом приятных бесед (в сцене места — «Весёлый дом»), к {vesely.d}. Потом — к {thief.d}.',
+     to: 'thief',
+     done: ['* {thief} выслушивает вас, вертит в пальцах игральную кость.',
+       'Есть долг. Два золотых. Я его не на стену вешать {thief~покупал|покупала}, а продавать. Дознаватели берут любые долги — им что воровской, что игорный, лишь бы человек был на крючке.',
+       'Но коли {vesely} за вас просит — уступлю. Полтора, и забудем.'],
+     reward: {xp: 40, rep: {vesely: 1}}},
+    {say: ['Полтора золотых. Не торгуйтесь — я и так {thief~уступил|уступила}.'],
+     goal: {k: 'pay', sum: 150},
+     to: 'thief',
+     hint: 'Отдать {thief.d} полтора золотых за долг сестры швеи.',
+     done: ['* {thief} рвёт расписку надвое и бросает на стол.',
+       'Передайте швее: пусть сестра за кости больше не садится. В другой раз я её долг не вам продам.'],
+     reward: {rep: {thief: 1}}},
+    {say: ['* Две половинки бересты — в суме. Теперь — к {weave.d}.'],
+     hint: 'Вернуться к {weave.d} в швейную.',
+     done: ['* {n} долго держит в руках две половинки бересты, потом прячет их в шкатулку с иглами.',
+       'Деньги отдам. Не всё сразу — но отдам. А пока вот, возьмите: плащ походный, {n~сам шил|сама шила}. И к {vesely.d} схожу. Помиримся, раз {vesely~он|она} по-людски.'],
+     reward: {gold: 250, xp: 140, items: ['plashch_pohodnyy_korzno_prostoe'], rep: {giver: 3, vesely: 1}}}],
+  end: ['Тихие долги не прощают, а продают. Кто это понял, тот в кости не играет.']});
+
+/* ===================== ПЛОТНИК ===================== */
+C.tcAdd({id: 'rm_plot_1', role: 'plotnik', title: 'Крыша в суме', order: 5, needs: ['korchmar'],
+  steps: [
+    {offer: ['* {n} стряхивает стружку с рукава и тычет рубанком в небо.',
+      'Видите тучи? К ночи польёт. А вы, небось, в поле ночевать собрались, под кустом? Под кустом в дождь не спят — под кустом в дождь мокнут до утра, а потом весь день носом шмыгают.',
+      'Шатёр вам нужен. Малый, на двоих-троих. У меня есть — {n~сам кроил, сам колья тесал|сама кроила, сама колья тесала}. Берите.'],
+     goal: {k: 'buy', item: ['shater_malyy'], re: '^shater_', n: 1, from: 'plotnik'},
+     hint: 'Купить у {plotnik.g} шатёр малый — «Торг» → плотницкий двор. Он нужен в суме для ночлега в поле.',
+     wait: 'Без шатра? Ну-ну. Приходите, как вымокнете.',
+     done: ['Вот. Колья берёзовые, полог промасленный. Ставится быстрее, чем каша варится.'],
+     reward: {gold: 80, xp: 30}},
+    {say: ['А теперь опробуйте. Переночуйте в поле, у костра, в шатре. Узнаете, каково это — и, может, в корчму на ночь меньше серебра носить будете.'],
+     goal: {k: 'night', where: 'camp', n: 1},
+     hint: 'Выйти на карту и встать на ночь у костра (стоянка: отдых до утра). Потом вернуться к {plotnik.d}.',
+     wait: 'В шатре ночевали? Нет? Ну так и не рассказывайте мне, что он хорош.',
+     done: ['* {n} слушает, кивает: «Не протёк, значит. И то ладно. В непогоду без шатра в поле сна нет — запомните. А в шатре и в метель выспитесь».'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['И ещё, раз уж вы туда-сюда ходите. Скажите {korchmar.d}: лавки {korchmar~ему|ей} починю, как {n~обещал|обещала}. Пусть не шлёт ко мне каждое утро, будто я забыл.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Передать слово от {plotnik.g}',
+       say: ['* {korchmar} фыркает и вытирает руки о передник.',
+         '{plotnik~Обещал он|Обещала она}! С весны обещает. Ладно. Передайте: лавки — с {plotnik~него|неё}, а пиво — с меня, как сделает. А вам вот — за ноги.']},
+     hint: 'Сходить в корчму к {korchmar.d}, передать слово. Потом вернуться к {plotnik.d}.',
+     done: ['* {n} хохочет: «Пиво — с {korchmar~него|неё}! Ради такого и починю. Спасибо, что сходили».'],
+     reward: {gold: 200, xp: 80, rep: {giver: 3, korchmar: 1}}}],
+  end: ['Дерево — оно доброе. Из него и шатёр, и лодка, и гроб. Лишь бы не слишком рано.']});
+
+/* тын у погоста — староста, сила, ночная стража */
+C.tcAdd({id: 'rm_plot_tyn', role: 'plotnik', title: 'Тын у погоста', order: 13, after: ['rm_plot_1'],
+  steps: [
+    {offer: ['* {n} не шутит в этот раз. Топор лежит рядом, а сам {n~он|она} сидит на бревне и смотрит в сторону погоста.',
+      'Тын у погоста повалился. Старый был, гнилой. А после мора там… неспокойно. Соль сыплем, а ночами всё одно кто-то ходит. Новый тын я срублю — да кто заплатит?',
+      'Сходите к {golova.d}. Пусть даст на лес. Мне {golova~он|она} откажет, я у {golova.g} в прошлый раз {n~пьяным на сходе спорил|пьяной на сходе спорила}.'],
+     goal: {k: 'talk', to: 'golova', label: 'Просить на тын у погоста от {plotnik.g}',
+       say: ['* {golova} морщится, но не отказывает.',
+         'Тын… Знаю. Народ на меня давит, а казна пустая: всё на войну да на дозоры. Ладно. На лес дам. А вот рук не дам — некого. Пусть {plotnik} сам ставит, а вы помогите, раз уж взялись.']},
+     hint: 'Сходить к {golova.d} в съезжую избу (в городе — «Приём у тиуна»; в селе — через «Поручения горожан» → «Пойти»). Потом вернуться к {plotnik.d}.',
+     done: ['Даёт? Ну, чудеса. Значит, пойдём ставить. Брёвна тяжёлые — вы покрепче, я половчее.'],
+     reward: {gold: 50, xp: 30, rep: {golova: 1}}},
+    {say: ['Столб держите, а я вкапываю. Да ровно держите, не валите на меня.'],
+     goal: {k: 'check', stat: 'str', skill: 'Атлетика', label: 'Держать столб, пока вкапывают',
+       ok: ['* Столб тяжёлый, сырой, но вы его держите. К закату тын стоит — ровный, частый, с острыми верхушками.'],
+       bad: ['* Столб ведёт в сторону, и {n} едва успевает отскочить. К закату тын стоит — кривовато, но стоит.']},
+     hint: 'Помочь {plotnik.d} поставить тын — кнопка у {plotnik.g} (Сила, Атлетика).',
+     done: ['Ну вот. Теперь — последнее. Переночевать надо рядом, поглядеть, не полезет ли кто. Тын-то стоит, а соль — сыпать надо. Я с вами.'],
+     reward: {xp: 50},
+     doneBad: ['Кривой, да свой. Теперь переночевать бы рядом — поглядеть, не полезет ли кто через него.'],
+     rewardBad: {xp: 30}},
+    {say: ['* {n} подаёт мешочек с солью: «Сыпьте вдоль тына. А потом — спать, да вполглаза».'],
+     goal: {k: 'night', where: 'any', n: 1},
+     hint: 'Переночевать где угодно — в корчме или у костра. Потом вернуться к {plotnik.d}.',
+     done: ['* Утром {n} обходит тын, трогает каждый столб. Следов за тыном нет — только соль, белая и нетронутая.',
+       'Не прошёл никто. Значит, стоит, как надо. Вот ваша доля от {golova.g} — я своё взял, вам по чести.'],
+     reward: {gold: 350, xp: 150, rep: {giver: 3, golova: 2}, fame: 1}}],
+  end: ['Мёртвым — свой дом, живым — свой. Тын между ними — дело плотницкое.']});
+
+/* ===================== ЮВЕЛИР ===================== */
+C.tcAdd({id: 'rm_jew_1', role: 'jewel', title: 'Цена камня', order: 6, needs: ['yuvelir', 'trade'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} держит у окна жёлтый камешек и смотрит сквозь него на свет.',
+      'Янтарь. Так мне сказали. А вы посмотрите — пузырёк внутри круглый, как в варёном стекле. Это не янтарь, это смола с печи. Мне его продали за настоящий.',
+      'Но прежде чем я вас пошлю разбираться — научитесь сами. Кто не умеет сбить цену, того и обманут. Сторгуйтесь у меня или у любого торговца. Уступит — приходите.'],
+     goal: {k: 'haggle', n: 1},
+     hint: 'У любой лавки нажать «Сторговаться» и добиться уступки — хоть у {yuvelir.g} (Ювелирная лавка), хоть на «Торгу». Потом вернуться к {jewel.d}.',
+     wait: 'Не уступили? Значит, говорили не с тем лицом. Торговец смотрит на руки, а не на кошель.',
+     done: ['Вот. Теперь вы знаете: цену называют не для того, чтобы её платить, а для того, чтобы с неё начать.'],
+     reward: {gold: 60, xp: 40}},
+    {say: ['Камень мне продал{trade~|а} {trade}. Не думаю, что со зла, — {trade~его самого|её саму} обманули на каком-нибудь торгу за морем. Отнесите камень, покажите пузырёк. Скажите, что {jewel.t} {jewel} просит вернуть разницу.'],
+     goal: {k: 'talk', to: 'trade', label: 'Показать камень от {jewel.g}',
+       say: ['* {trade} подносит камешек к свече, щурится — и бледнеет.',
+         'Пузырёк… круглый. Ох, глаз у {jewel.g} — что у сокола. А я ведь тот янтарь целым мешком брал{trade~|а}…',
+         '* {trade} отсчитывает монеты. «Верните {jewel.d} разницу. А мне теперь — мешок разбирать. Спасибо, что сказали, а не на весь торг раскричали».']},
+     hint: 'Сходить к {trade.d} — «По городу: мастера и люди» → гостиный двор. Потом вернуться к {jewel.d}.',
+     done: ['* {n} пересчитывает деньги и откладывает часть вам.',
+       'Видите? Можно без крика. Вот ваша доля. А нужно будет узнать, что за вещь у вас в суме — колечко с кургана или стекляшка, — приходите: «Распознать вещь». Я не обману. Мне это не нужно, у меня глаз и так хлеб даёт.'],
+     reward: {gold: 300, xp: 100, rep: {giver: 2, yuvelir: 3, trade: 1}}}],
+  end: ['Камень врать не умеет. Врут люди, которые им торгуют.']});
+
+/* два знака — звезда Ока и громовые знаки; тиун и списки */
+C.tcAdd({id: 'rm_jew_znaki', role: 'jewel', title: 'Два знака', order: 16, after: ['rm_jew_1'], kinds: ['город'],
+  steps: [
+    {offer: ['* На столе у {n~него|неё} две кучки: золотые звёзды о восьми лучах и медные громовые знаки Перуна. {n} смотрит на них, как на две гадюки.',
+      'Я лью и то и другое. Звёзды — для тех, кто к Оку ходит, знаки — для тех, кто к дубу. Металлу всё равно, и мне было всё равно. А теперь {golova.t} велел составить список: кто брал старые знаки.',
+      'Сходите к {golova.d}. Узнайте, зачем. Если для дознавателя — я не дам. Не потому, что храбр{n~ый|ая}. Потому что в этом списке полгорода.'],
+     goal: {k: 'talk', to: 'golova', label: 'Спросить про список от {jewel.g}',
+       say: ['* {golova} отводит глаза.',
+         'Не я придумал. Дознаватель был, со списками, — велел. Мне что? Я человек подневольный. Не дам список — сам в список угожу.',
+         'Скажите {jewel.d}: пусть даст хоть какой. Хоть пустой. Хоть с мёртвыми. Мне бы только бумагу показать.']},
+     hint: 'Сходить к {golova.d} («Приём у тиуна» или через «Поручения горожан» → «Пойти»). Потом вернуться к {jewel.d}.',
+     done: ['Хоть с мёртвыми, говорит… Ну, мёртвых у нас после мора — на три списка хватит.',
+       '* {n} долго смотрит на вас. «Отнесите ему сами. Только не бумагу — слово. Убедите, что знаки брали те, кого уже нет. Я напишу имена с погоста. Мёртвым Око не страшно».'],
+     reward: {xp: 40}},
+    {say: ['* {n} пишет на бересте имена — медленно, вспоминая. Потом отдаёт вам.'],
+     goal: {k: 'check', stat: 'cha', skill: 'Обман', label: 'Убедить тиуна, что в списке только мёртвые',
+       ok: ['* {golova} читает список, кивает и прячет бересту за пазуху. «Мёртвые. Все мёртвые. Вот и ладно. Дознаватель доволен будет, а живые — целы».'],
+       bad: ['* {golova} хмурится над берестой. «Мёртвые, говорите? А вот этот на торгу вчера пиво пил…» Он вычёркивает одно имя, и рука у него дрожит. Но список берёт.']},
+     to: 'golova',
+     hint: 'Отнести {golova.d} список и убедить (Очарование, Обман) — кнопка у {golova.g}. Потом вернуться к {jewel.d}.',
+     done: ['Ступайте. И передайте {jewel.d}: я этого списка не читал. Мне так спокойнее.'],
+     reward: {xp: 60, rep: {golova: 1}},
+     doneBad: ['Ступайте. А тот, кого я вычеркнул, пусть уходит из {town}, пока не поздно. Это я вам не говорил.'],
+     rewardBad: {xp: 40}},
+    {say: ['* Береста осталась у {golova.g}. Теперь — к {jewel.d}.'],
+     hint: 'Вернуться к {jewel.d} в ювелирную лавку и рассказать, как было.',
+     done: ['* {n} слушает и закрывает глаза.',
+       'Если {golova} кого и вычеркнул — того я {n~сам предупрежу|сама предупрежу}. Остальные целы. Вы сделали больше, чем я {n~мог|могла}.',
+       'Вот, возьмите. Перо Стрибога — от ветра в спину, на дорогу. Звезду я вам не дам: её и так у каждого второго на шее видно.'],
+     reward: {gold: 300, xp: 140, items: ['pero_striboga'], rep: {giver: 4}}}],
+  end: ['Металлу всё равно, кому служить. Мне — уже нет.']});
+
+/* ===================== ЗАЧАРОВАТЕЛЬ ===================== */
+C.tcAdd({id: 'rm_charm_1', role: 'charm', title: 'Спящее дерево', order: 7, needs: ['book'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} гладит ладонью тисовую заготовку для посоха, будто кошку.',
+      'Спит. Дерево с капища — с того самого, что срубили по приказу Ока. Мне его принесли тайком. Хорошее дерево, старое, но спит, и пока не проснётся — ни посоха, ни лука из него не выйдет.',
+      'Будить его нужно словом. Слово это записано у {book.g} в старом свитке, на резах. Я {book~ему|ей} не по нраву — {book~он|она} говорит, я книги порчу, когда на дереве их режу. Сходите вы.'],
+     goal: {k: 'talk', to: 'book', label: 'Спросить слово для {charm.g}',
+       say: ['* {book} снимает с полки свёрток, бережно разворачивает. На бересте — ряды коротких черт и кружков.',
+         'Резы. Старое письмо, до Ока. Сейчас их и читать-то мало кто умеет, а у кого найдут такой свиток — тому дознаватель спасибо не скажет.',
+         'Перепишу вам. Но передайте {charm.d}: пусть хоть раз вернёт, что берёт. Мне свиток не дерево — сам не вырастет.']},
+     hint: 'Сходить к {book.d} — «По городу: мастера и люди» → книжня. Потом вернуться к {charm.d}.',
+     done: ['* {n} берёт бересту двумя пальцами, читает, шевеля губами. «Верну. В этот раз — верну, честное слово».'],
+     reward: {gold: 50, xp: 40, rep: {book: 1}}},
+    {say: ['Слово есть. Теперь — ночь. Дерево надо положить под голову и переночевать с ним. Оно должно услышать, как вы дышите. Где — неважно: в корчме, у костра. Главное — не на голом камне.'],
+     goal: {k: 'night', where: 'any', n: 1},
+     hint: 'Переночевать с заготовкой — в корчме («Заночевать…») или у костра. Потом вернуться к {charm.d}.',
+     wait: 'Не спали ещё? Дерево ждать умеет. А вот я — не очень.',
+     done: ['* {n} подносит заготовку к уху и прислушивается. «Тёплое. Это хорошо. Снилось что-нибудь? Не говорите — по лицу вижу, что снилось».'],
+     reward: {xp: 30}},
+    {say: ['Последнее. Скажите слово. Не громко — дерево не глухое. Скажите и слушайте, что ответит.'],
+     goal: {k: 'check', stat: 'wis', skill: 'Вера', label: 'Сказать слово над деревом',
+       ok: ['* Вы говорите слово — и в пальцах словно дрогнула жила. Заготовка нагревается, по волокнам пробегает тень. Дерево проснулось.'],
+       bad: ['* Слово ложится криво. Дерево молчит. {n} вздыхает, отбирает заготовку и повторяет за вами. Со второго раза — дрожит.']},
+     hint: 'Сказать слово при {charm.p} — кнопка у {charm.g} (Мудрость, Вера).',
+     done: ['Слышали? Проснулось. Теперь из него выйдет посох — такой, что сам будет помнить заговор.',
+       'Вы вот что. Если захотите — приходите учиться. Чары и распознание — это не только для книжников. «Дела: подождать, зелья, учёба, ремесло» → «К мастерам». Найдёте.'],
+     reward: {gold: 250, xp: 150, rep: {giver: 3}},
+     doneBad: ['Ничего, со второго раза оно и меня не сразу слушало. Приходите, научу — тогда и с первого получится.'],
+     rewardBad: {gold: 150, xp: 90, rep: {giver: 2}}}],
+  end: ['Магия уходит из мира. А дерево её помнит. Вот я и спрашиваю у дерева, пока оно отвечает.']});
+
+/* резы на притолоках: баня и дом приятных бесед, а потом — учёба */
+C.tcAdd({id: 'rm_charm_rezy', role: 'charm', title: 'Резы на притолоке', order: 15, after: ['rm_charm_1'], needs: ['banya', 'vesely'], kinds: ['город'],
+  steps: [
+    {offer: ['Я режу знаки на притолоках — от пожара, от мора, от дурного глаза. Над мыльней у {banya.g} мой знак, над домом у {vesely.g} — тоже.',
+      'Говорят, дознаватели ходят и сдирают знаки ножом. Сходите, поглядите, целы ли. Мне {n~самому|самой} туда сейчас — как в петлю: меня там каждый знает.'],
+     goal: {k: 'talk', to: 'banya', label: 'Спросить про знак над дверью от {charm.g}',
+       say: ['* {banya} показывает на притолоку. Знак на месте — только залеплен глиной.',
+         'Я {banya~сам замазал|сама замазала}. Пришёл тут один, в сером, со звездой на шее, — я ему: какой знак? Глина там, от сырости. Ушёл.',
+         'Передайте {charm.d}: знак цел, а глину я смою, как уйдут. А у {vesely.g} — не знаю, сходите.']},
+     hint: 'Сходить к {banya.d} («Баня»), посмотреть знак. Потом вернуться к {charm.d}.',
+     done: ['* {n} облегчённо смеётся: «Глиной, значит. Ну, {banya} — голова. Знак под глиной цел, и дознаватель доволен».'],
+     reward: {xp: 30, rep: {banya: 1}}},
+    {say: ['Теперь — к {vesely.d}. Там знак снаружи, на виду. Его глиной не замажешь.'],
+     goal: {k: 'talk', to: 'vesely', label: 'Спросить про срезанный знак',
+       say: ['* Над дверью дома приятных бесед — свежая щепа. Знак кто-то срезал. {vesely} встречает вас на пороге и кивает на притолоку.',
+         'Видели? Срезали. Не дознаватель — свои. Гость мой, из тех, кто днём в святыню ходит, а вечером ко мне. Боится, что спросят, почему над моей дверью старый знак.',
+         'Пусть {charm} режет новый. Внутри, над очагом, где не видно. А снаружи пусть звезду вешает — мне что, мне лишь бы гостей не распугали.']},
+     hint: 'Сходить к {vesely.d} в дом приятных бесед («Весёлый дом»). Потом вернуться к {charm.d}.',
+     done: ['* {n} слушает молча, потом смеётся — невесело.',
+       'Внутри, над очагом. Ну что ж. Значит, знаки уходят в дома. Как и всё остальное.'],
+     reward: {gold: 100, xp: 50, rep: {vesely: 1}}},
+    {say: ['Слушайте. Знаки резать — дело нехитрое, а прятать их — ещё проще. Научиться хотите? Хоть послушайте, чему учу. Не понравится — уйдёте.'],
+     goal: {k: 'visit', scene: 'dt_hub'},
+     hint: 'Открыть «Дела: подождать, зелья, учёба, ремесло» и заглянуть «К мастерам: ремесло и науки» → к {charm.d} («Учиться: чары и распознание»). Потом вернуться к {charm.d}.',
+     done: ['Видели? Учёба идёт днями, и серебра стоит. Но кто знает знаки — тот и чужую порчу на вещи разглядит, и свою вещь заговорит. Будет время — приходите.',
+       '* {n} отдаёт вам маленький резной оберег — медвежью лапу на шнурке. «Велесов. Под рубахой носите».'],
+     reward: {gold: 250, xp: 130, items: ['znak_velesa'], rep: {giver: 3}}}],
+  end: ['Пока над очагом есть знак, дом помнит, чей он.']});
+
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tc_torg.js */
+/* Колдовство — поручения горожан: торг, кони, лес, ратное дело (купец, конюх, охотник, коробейник, сотник). Формат — в town_chains.js. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.tcAdd) return;
+
+/* ===================== КУПЕЦ (Гостиный двор) ===================== */
+C.tcAdd({id: 'tg_trade_1', role: 'trade', title: 'Цена слову', order: 4, needs: ['kupec', 'snedi'], kinds: ['город'],
+  steps: [
+    {offer: ['Гость в городе — что карась в щучьем пруду: всяк норовит обвесить. А мне с того убыток: обвешенный покупатель второй раз в торг не придёт.',
+      'Научу вас не платить лишнего. Ступайте в «Торг», к любой лавке, и там — «Сторговаться». Лавочник торгуется раз на дню: не вышло — приходите на другой день, не беда.'],
+     accept: ['И не стыдитесь. Торговаться — не милостыню просить. Кто не торгуется, того за дурака держат, а дураку и гвоздь втридорога.'],
+     goal: {k: 'haggle', n: 1},
+     hint: 'В «Торг» → любая лавка → «Сторговаться». Удачно сторговаться хоть раз — и назад к {n.d} на Гостиный двор.',
+     wait: 'Не уступили? Бывает. Завтра тот же лавочник уже по-другому глянет. Или к другому ступайте — лавок в торгу много.',
+     done: ['* {n} хлопает ладонью по прилавку: «Вот! Поклонились — скинули».',
+       'Запомните: с кем раз сторговались, тот и потом мягче. А кому вы по душе — тот и без торга уступит. Доброе слово дороже скидки, его не пропьёшь.'],
+     reward: {gold: 80, xp: 40}},
+    {say: ['Теперь проверим глаз. У меня в лавке, в «Торге», — соль морская, крупная, привозная. Купите фунт. Цену не спрашивайте у меня — гляньте на прилавке сами, а потом сравните с тем, что я вам после скажу.'],
+     goal: {k: 'buy', item: ['sol_1_funt'], n: 1, from: 'kupec', take: true},
+     hint: 'Купить фунт соли в лавке {n.g} — «Торг» → лавка с привозным. Отдать {n.d}.',
+     done: ['* {n} растирает крупинку между пальцев и пробует на язык.',
+       'Моя. Узнаю. А теперь слушайте: для вас она отныне дешевле. Кто мне помог — тому у меня в лавке скидка. Так у всех торговцев: доброе слово — это цена.',
+       'Соль, мил человек, в дороге — первое дело: мясо посолить, рану промыть. А после мора её и на погостах сыплют, кругом, чтоб мёртвые за ограду не шли. Оттого и цена выросла.'],
+     reward: {gold: 120, xp: 50, rep: {kupec: 2}}},
+    {say: ['И последнее. {snedi} у меня мукой брал{snedi~|а} — три мешка, а платить не спешит. Сходите, скажите от меня: пусть рассчитается не деньгами, а харчем вам в дорогу. Мне так даже лучше — вы ноги мои, а ноги кормить надо.'],
+     goal: {k: 'talk', to: 'snedi', label: 'Передать слово от {trade.g}',
+       say: ['Долг? Помню я, помню… Мука-то была с жучком, да ладно, не буду спорить.',
+         '* {snedi} заворачивает в тряпицу сухари и полоску вяленого мяса.',
+         'Отнесите {trade.d}, пусть {trade~сам|сама} вам и вручит — чтоб видел{trade~|а}: долг закрыт. А то {trade~он|она} у нас памятлив{trade~ый|ая}, до седьмого колена.']},
+     hint: 'Сходить к {snedi.d} в ряд со снедью («Торг»), передать слово о долге, а потом вернуться к {n.d}.',
+     done: ['* {n} разворачивает тряпицу, хмыкает и пододвигает узелок к вам.',
+       'Харч в дорогу. Ешьте, это ваше — вы его выходили. Долг закрыт, а {snedi} теперь вам приветливее будет: кто долг отдал при свидетеле, тот этого свидетеля уважает.'],
+     reward: {gold: 150, xp: 60, items: ['harch_v_dorogu_na_den_suhari_vyalenoe_myaso'], rep: {snedi: 1, giver: 2}}}],
+  end: ['Захотите большего, чем торг на углу, — заходите. У меня обозы ходят, а людей с головой всегда мало.']});
+
+C.tcAdd({id: 'tg_trade_2', role: 'trade', title: 'Развоз', order: 12, needs: ['korchmar', 'forge'], after: ['tg_trade_1'], kinds: ['город'],
+  steps: [
+    {offer: ['Обоз мой пришёл, а разносить некому: приказчик слёг, в мыльне отпаривается. Поможете? Ничего тяжёлого — слова носить.',
+      'Первое — к {korchmar.d}. Скажите: заморское вино будет, корчага, но цена нынче иная. Дороги неспокойные, на заставах Ока всё перетряхивают — ищут травы да мёртвую воду, а пока ищут, вино киснет.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Передать слово о вине от {trade.g}',
+       say: ['Иная цена? Да у {trade.g} цена всякий раз иная — и всякий раз вверх.',
+         '* {korchmar} вздыхает и вытирает руки о передник.',
+         'Скажите: беру. Без заморского у меня одни ратники пить станут, а с ратников какой прибыток — в долг да в драку.']},
+     hint: 'Пойти в корчму к {korchmar.d}, передать слово о вине. Потом вернуться к {n.d}.',
+     done: ['Берёт? Так и знал{n~|а}. Ворчит — а берёт. Корчма без заморского, что свадьба без гусляра.'],
+     reward: {gold: 80, xp: 40, rep: {korchmar: 1}}},
+    {say: ['Второе — к {forge.d}. С обозом пришло железо, крица. {forge} давно ждёт. Скажите: пусть пришлёт подмастерьев с тачкой, а платит, как условились, — половину сейчас, половину работой.'],
+     goal: {k: 'talk', to: 'forge', label: 'Передать слово о железе от {trade.g}',
+       say: ['* {forge} откладывает молот и утирает лоб.',
+         'Наконец-то! Третью седмицу на старых обрезках сижу. Без доброго железа и гвоздя путного не скуёшь, а у меня заказ от дружинного двора.',
+         'Передайте: подмастерья будут. А про половину работой — пусть не забывает, что {trade~он|она} мне за прошлые подковы ещё долж{trade~ен|на}.']},
+     hint: 'Пойти к {forge.d} («По городу: мастера и люди» → Кузня), передать слово о железе. Потом вернуться к {n.d}.',
+     done: ['* {n} смеётся: «За подковы? Это мы ещё поглядим, кто кому должен. Ладно, сочтёмся».',
+       'Видите, как оно: весь город друг другу должен. Тем и стоит. Кто в долгах у всех понемногу — того все и берегут.'],
+     reward: {gold: 80, xp: 40, rep: {forge: 1}}},
+    {say: ['А теперь — дело настоящее. Купцу ноги — что гусляру голос. Сходите в любое соседнее место на карте — село, город, подворье, — поглядите, что там в торгу и почём, и возвращайтесь. Мне не цифры нужны: мне нужно, чтоб вы дорогу знали.'],
+     goal: {k: 'travel', n: 1},
+     hint: '«Уйти на карту», дойти до любого другого места (села, города, подворья) и вернуться сюда к {n.d}.',
+     wait: 'Ещё не ходили? Дорога сама не пройдётся. Хлеба возьмите, огниво — и в путь.',
+     done: ['Вернулись — и ноги целы. Ну, рассказывайте: на дорогах дозоры? Беженцы? Где соль дешевле?',
+       '* {n} слушает, кивает и что-то царапает на бересте.',
+       'Вот и весь купеческий секрет: где дёшево — купи, где дорого — продай, а между ними — не угоди ни разбойнику, ни дознавателю в руки. Держите весы — свои, меняльные. Чужим весам не верьте.'],
+     reward: {gold: 300, xp: 120, items: ['vesy_menyalnye'], rep: {giver: 2}}}]});
+
+C.tcAdd({id: 'tg_trade_3', role: 'trade', title: 'Уехать с караваном', order: 20, after: ['tg_trade_1', 'tg_trade_2'], kinds: ['город'],
+  steps: [
+    {offer: ['Своими ногами далеко не уйдёшь — разве что до соседнего села. А по большой дороге ходят караваны. С ними и быстрее, и спокойнее: у караванщика своя охрана, и на заставе он знает, кому что сунуть.',
+      'Сходите к воротам, гляньте, какие обозы куда идут и почём берут. Ехать сейчас не обязательно — посмотрите только.'],
+     goal: {k: 'visit', scene: 'cvg_list'},
+     hint: 'В сцене города — «Уехать с караваном в другой город»: посмотреть, куда и почём идут обозы. Потом вернуться к {n.d}.',
+     done: ['Видели? Дорого — а дешевле, чем неделю по лесу брести да на привалах от волков отбиваться. Кто время считает, тот караваном ездит.'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['Теперь съездите. С караваном или пешком — как кошель позволит, — а побывайте в другом городе и возвращайтесь ко мне. Что там почём, кто там в силе — запоминайте. Слово с дороги — тот же товар.'],
+     goal: {k: 'travel', n: 1},
+     hint: 'Уехать в другое место — с караваном («Уехать с караваном в другой город») или по карте — и вернуться к {n.d}.',
+     wait: 'Не ездили ещё? Караванщики ждать не любят, а я — могу.',
+     done: ['* {n} разливает по кружкам сбитень и слушает про дорогу.',
+       'Значит, и там Око списки пишет? Худо. Где списки, там и торг пугливый: народ травы прячет, а мне знахаркины мази возить не на что менять.'],
+     reward: {gold: 150, xp: 80}},
+    {say: ['А теперь главный урок. В дороге берут не только товар — берут добычу. Шкуры, клыки — всё это у меня в цене. Принесите, что взяли на охоте или в бою: шкуру зверя, волчью шкуру, кабаньи клыки. Куплю без торга, за честную цену.'],
+     goal: {k: 'bring', item: ['tr_shkura_zverya', 'tr_volchya_shkura', 'tr_kabanyi_klyki'], n: 1, take: true},
+     hint: 'Добыть шкуру зверя, волчью шкуру или кабаньи клыки — на охоте («Охота и припасы» на карте) или в бою со зверем — и принести {n.d}.',
+     wait: 'Пусто в суме? Зверь сам в торг не придёт. Охотника спросите, где он ходит, — охотники это любят рассказывать.',
+     done: ['* {n} встряхивает добычу, проводит ладонью против шерсти, проверяет, не порчена ли.',
+       'Годится. Мало кто знает: добычу в лавке продавать — себе в убыток, там за неё полцены дадут. Несите тому, кому она нужна: шкуры — швее и кожевнику, клыки — мне. Я и сам так живу.'],
+     reward: {gold: 400, xp: 150, fame: 1, rep: {giver: 2}}}],
+  end: ['Теперь вы и дорогу знаете, и цену. Возвращайтесь — у меня всегда найдётся, что отвезти.']});
+
+/* ===================== КОНЮХ (Конный двор) ===================== */
+C.tcAdd({id: 'tg_kon_1', role: 'konyuh', title: 'Конь и корм', order: 4, needs: ['forge'],
+  steps: [
+    {offer: ['Кони у вас есть? Нету — так будут. Только вот что: кто коня берёт, а про овёс не думает, тот через три дня пешком идёт, а конь его — под чужим седлом.',
+      'Купите у меня меру овса. Одна мера — одной голове на день. Есть овёс в сумах — конь ест на ходу; нет — пасётся, и вы с ним стоите. А зимой и пасти негде.'],
+     goal: {k: 'buy', item: ['oves_mera'], n: 1, from: 'konyuh'},
+     hint: 'Купить меру овса у {n.g} — «Торг» → конный двор. Показать {n.d}: овёс останется у вас.',
+     done: ['* {n} запускает руку в мешок, пересыпает зерно с ладони на ладонь.',
+       'Добрый. Не лежалый. Держите при себе — коню пригодится. А на коня не скупитесь: под седлом у каждого — отряд идёт быстрее. Да только без верхового седла выгоды вполовину, а без узды в лесу да в горах конь не слушается вовсе.'],
+     reward: {gold: 30, xp: 30}},
+    {say: ['Теперь к {forge.d}. Подковы — {forge~его|её} забота. Скажите, что я прислал{n~|а}: пусть растолкует, когда коня перековывать. И про должок напомните — за гвозди.'],
+     goal: {k: 'talk', to: 'forge', label: 'Спросить про подковы от {konyuh.g}',
+       say: ['Перековывать? Как подкова стёрлась до гвоздя — так и ведите. А в горы, на камень — с подковкой, с шипом. Без подков по камню конь за два дня копыто разобьёт, и всё — пешком.',
+         '* {forge} хмурится на слове «должок».',
+         'За гвозди? Передайте {konyuh.d}: гвозди были кривые, и я их перековал{forge~|а}. Так что это ещё кто кому. Сварог свидетель.']},
+     hint: 'Пойти к {forge.d} («По городу: мастера и люди» → Кузня), спросить про подковы. Потом вернуться к {n.d}.',
+     done: ['Кривые? Ох и язык у {forge.g}… Ну, будь по-{forge~его|её}. Зато про подковы — чистая правда: на камень без подковки не ходите.'],
+     reward: {gold: 60, xp: 40, rep: {forge: 1}}},
+    {say: ['И последнее. Видите гнедого в углу? Норовистый, копыто чистить не даёт. Подержите-ка его за узду, пока я работаю. Если удержите — значит, и своего удержите.'],
+     goal: {k: 'check', stat: 'str', skill: 'Атлетика', label: 'Удержать гнедого за узду',
+       ok: ['* Гнедой рвётся, бьёт задом, но узда не выскальзывает. Скоро он стоит смирно, только косит глазом.', 'Вот! Конь силу чует. Теперь он вас запомнит.'],
+       bad: ['* Гнедой мотает головой, узда вырывается, и вы оказываетесь в сене. {n} ловит коня сам{n~|а}.', 'Ничего. Меня он тоже по первости в сено кидал. Силой его не взять — привычкой.']},
+     hint: 'Удержать гнедого у {n.g}: проверка силы (атлетика).',
+     done: ['Держите повод — от меня. Вести коня в поводу через брод да через узкое место — первое дело. А как своего купите — приводите, на постой поставлю, недорого.'],
+     reward: {gold: 150, xp: 60, items: ['povod'], rep: {giver: 2}},
+     doneBad: ['Повод всё равно возьмите — пригодится. А с конём научитесь: без коня на порубежье далеко не уедешь.'],
+     rewardBad: {gold: 50, xp: 30, items: ['povod']}}],
+  end: ['Седло, узда, сумы — всё у меня. Приходите, как скопите.']});
+
+C.tcAdd({id: 'tg_kon_2', role: 'konyuh', title: 'Гнедая со двора', order: 14, needs: ['thief', 'korchmar'], after: ['tg_kon_1'], kinds: ['город'],
+  steps: [
+    {offer: ['Беда у меня. Ночью со двора увели гнедую кобылу — лучшую, под заказ готовил{n~|а}. А на воротах — три черты углём.',
+      'Сами знаете, чей это знак. Тихие люди. Я с ними не вожусь, а вы — люди новые, вам и спросить не зазорно. Найдите, кто у них старший, и спросите: за что?'],
+     goal: {k: 'talk', to: 'thief', label: 'Спросить про гнедую от {konyuh.g}',
+       say: ['* {thief} долго молчит, разглядывая вас.',
+         'Три черты? На конном дворе? Не наши. Нам с конюхом ссориться — себе дороже: кто нам потом коня в ночь даст?',
+         'Это кто-то нашим знаком прикрылся. Спросите в корчме: вчера двое приезжих там гнедую задёшево продавали. Пьяные, хвастливые. Не здешние.']},
+     hint: 'Найти {thief.a} из тихих людей («По городу: мастера и люди»), спросить про кобылу. Потом вернуться к {n.d}.',
+     done: ['Не они? Ну… тихим я не верю, но и врать им сейчас не с руки. Значит, корчма.'],
+     reward: {gold: 60, xp: 40}},
+    {say: ['Сходите к {korchmar.d}. {korchmar~Он|Она} всех приезжих в лицо помнит — да не всем рассказывает. Скажите, что от меня.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Спросить про приезжих от {konyuh.g}',
+       say: ['Были такие. Пили, хвалились, расплачивались медью, а медь — порубленная, краденая. Я их выставил{korchmar~|а}.',
+         'Кобылу на опушке держали, за городом. Туда и ушли. Только без железа к ним не ходите: у одного под полой тесак.']},
+     hint: 'Пойти в корчму к {korchmar.d}, спросить про приезжих. Потом вернуться к {n.d}.',
+     done: ['На опушке? Ах, черти полосатые. Ну, ступайте. Я бы и сам{n~|а}, да мне двор не на кого оставить.'],
+     reward: {gold: 60, xp: 40, rep: {korchmar: 1}}},
+    {say: ['Догоните их. Полезут в драку — бейтесь, не жалейте: кто конокрадом стал, тот и людей не пожалеет. Кобылу приведёте — не обижу.'],
+     goal: {k: 'win', n: 1},
+     hint: 'Выйти на карту и победить в бою — с конокрадами или с кем встретите. Потом вернуться к {n.d}.',
+     wait: 'Не нашли ещё? Они далеко не уйдут — с краденой кобылой по дороге не поскачешь, по лесу петляют.',
+     done: ['* {n} гладит кобылу по шее, проверяет ноги, заглядывает в зубы.',
+       'Цела. Цела, родимая. Вот вам узда — добрая, с удилами, под своего коня. А тихим я теперь, так и быть, ворота мазать не стану: они ведь правду сказали.'],
+     reward: {gold: 400, xp: 150, items: ['uzda_s_udilami'], fame: 1, rep: {giver: 3, thief: 1}}}]});
+
+/* ===================== ОХОТНИК (Охотничья сторожка, село) ===================== */
+C.tcAdd({id: 'tg_hunt_1', role: 'hunt', title: 'Ночь у костра', order: 5, needs: ['snedi'], kinds: ['село'],
+  steps: [
+    {offer: ['В лес, говорите, собрались? В сапогах-то городских? Лес слышит, мил человек. Шаг ваш он за версту слышит.',
+      'Ладно. Не учи щуку плавать, а горожанина — учи. Первое: в лес без харча не ходят. Возьмите у {snedi.g} харч в дорогу — сухари да вяленое мясо. Свежее за день протухнет, а вяленое — хоть до снега.'],
+     goal: {k: 'buy', item: ['harch_v_dorogu_na_den_suhari_vyalenoe_myaso'], re: '^harch_v_dorogu', n: 1, from: 'snedi'},
+     hint: 'Купить харч в дорогу у {snedi.g} («Торг» → ряд со снедью). Показать {n.d}: харч останется у вас.',
+     done: ['* {n} нюхает вяленое мясо и одобрительно кивает.',
+       'Годится. Держите в суме — в дороге первым кончается не сила, а еда. Голодный и в бою слабее, и в лесу глупее.'],
+     reward: {gold: 60, xp: 40, rep: {snedi: 1}}},
+    {say: ['Теперь — ночь. Не в корчме, а в лесу. Выйдите из села на карту, встаньте на привал и переночуйте у костра. Дозор выставьте — кто первым спит, кто вторым. И огонь прикрывайте: ночью костёр видно далеко, и не одному зверю.'],
+     goal: {k: 'night', where: 'camp', n: 1},
+     hint: 'Выйти на карту, «Встать на привал» и переночевать у костра. Потом вернуться к {n.d}.',
+     wait: 'Ещё не ночевали? Ночь в лесу — не страшная, если с огнём и с дозором.',
+     done: ['Живы? И глаза ясные. Ну то-то. Под крышей отдыхается лучше, да не всякий день крыша найдётся.',
+       'Запомните: у костра без дозора не спят. Мёртвые после мора бродят, и волку всё равно, кто вы.'],
+     reward: {gold: 120, xp: 60}},
+    {say: ['А теперь гляньте сюда. Вот след у ручья. Скажите мне, кто прошёл и давно ли. Не угадаете — не беда, я научу.'],
+     goal: {k: 'check', stat: 'wis', skill: 'Выживание', label: 'Прочитать след у ручья',
+       ok: ['* Вы присаживаетесь у следа: края ещё не оплыли, вода в ямке мутная. Кабан, и прошёл недавно.', 'Верно! Кабан, и рядом где-то лежит. Глаз у вас есть.'],
+       bad: ['* Вы долго смотрите на ямки в глине, но кто это — волк, собака, кабан — не понять.', 'Кабан это. Края не оплыли, вода не отстоялась — значит, недавно. Ничего, научитесь.']},
+     hint: 'Прочитать след у {n.g}: проверка мудрости (выживание).',
+     done: ['Держите одеяло — овчина, от меня. В лесу ночью и летом знобко, а зимой без него — пропадёте.',
+       'Если в лес на охоту пойдёте — на карте «Охота и припасы». Там и дичь, и грибы, и хворост.'],
+     reward: {gold: 200, xp: 80, items: ['odeyalo_zimnee_ovchina'], rep: {giver: 2}},
+     doneBad: ['Одеяло всё равно возьмите. Глаз приходит с годами, а холод — каждую ночь.'],
+     rewardBad: {gold: 100, xp: 50, items: ['odeyalo_zimnee_ovchina']}}],
+  end: ['Будете в лесу — Велесу поклонитесь, хоть про себя. Мне всё равно, во что вы верите, а лесу — нет.']});
+
+C.tcAdd({id: 'tg_hunt_2', role: 'hunt', title: 'Первый зверь', order: 15, needs: ['herb'], after: ['tg_hunt_1'], kinds: ['село'],
+  steps: [
+    {offer: ['Пора вам на настоящего зверя. Только сперва — к {herb.d}. Зверь кусает, а укус гниёт быстрее раны от железа.',
+      'Скажите {herb~ему|ей}, что от меня, пусть даст совет, чем рваное промывать. {herb~Он|Она} нынче чужим не очень верит — дознаватели по сёлам ходили, списки писали. Так что говорите тихо.'],
+     goal: {k: 'talk', to: 'herb', label: 'Спросить совета от {hunt.g}',
+       say: ['* {herb} выглядывает из-за двери, оглядывает улицу и только потом впускает.',
+         'От {hunt.g}? Ну, заходите. Только у порога не стойте — люди видят.',
+         'Рваное — промыть кипячёной водой с солью, потом присыпать золой и завязать чистым. А как опухнет и покраснеет — ко мне, не к брату Ока: тот помолится, а нога отгниёт.',
+         'Набор лекаря возьмите у коробейника, если встретится. А лечебный настой — у меня или в лавке знахарки, кто в городе.']},
+     hint: 'Сходить к {herb.d} («По селу: мастера и люди» → {herb.place}), спросить совета. Потом вернуться к {n.d}.',
+     done: ['Пустил{herb~|а}? Значит, верит мне ещё. Хорошо.'],
+     reward: {gold: 50, xp: 40, rep: {herb: 1}}},
+    {say: ['Теперь — зверь. Волк, кабан, медведь — кто встретится. Выйдите на карту, «Охота и припасы», или в лес — зверь сам вас найдёт. Бейте в бок, не в лоб: у кабана лоб, что щит.'],
+     goal: {k: 'win', n: 1},
+     hint: 'Выиграть бой — лучше со зверем: в лесу на карте или через «Охота и припасы». Потом вернуться к {n.d}.',
+     wait: 'Не встретили зверя? В лесу его больше, чем на дороге. И ночью он смелее.',
+     done: ['Живы — значит, победили. С почином! Первый зверь — он как первая песня: страшно, а потом не вспомнишь, чего боялся.'],
+     reward: {gold: 120, xp: 80}},
+    {say: ['А теперь главное, о чём горожане забывают. Зверя убить — полдела. Шкуру снять да донести — вот что кормит. Принесите мне шкуру — зверя или волчью. Покажу, как её хранить, чтоб не сопрела.'],
+     goal: {k: 'bring', item: ['tr_shkura_zverya', 'tr_volchya_shkura'], n: 1},
+     hint: 'Добыть шкуру зверя или волчью шкуру (охота, бой с волком) и показать {n.d}. Шкура останется у вас.',
+     wait: 'Не сняли шкуру? Ну, бывает — то зверь худой, то нож тупой. Ещё сходите.',
+     done: ['* {n} разворачивает шкуру мездрой вверх, сыплет соли, сворачивает плотно.',
+       'Вот так. Солью — и в холод. Неделю пролежит. А продавать — не в лавку несите: швея да купец за неё больше дадут. Держите стрелы — тяжёлые, на крупного.'],
+     reward: {gold: 300, xp: 150, items: ['strely_tyazhelye_6'], rep: {giver: 2}}}],
+  end: ['Теперь вы не горожане — вы охотники. Почти.']});
+
+/* ===================== ОХОТНИЧЬЯ ЛАВКА ===================== */
+C.tcAdd({id: 'tg_ohot_1', role: 'ohotnik', title: 'Стрела да шкура', order: 6, needs: ['korchmar'],
+  steps: [
+    {offer: ['Лук есть? Нет? А стрелы? Тоже нет? Как же вы в лес-то собрались, родимые — с голыми руками?',
+      'Для начала возьмите у меня связку стрел. Лёгкие — на птицу и на зайца, тяжёлые — на крупного. Лука нет — так стрелы и с чужим луком сгодятся, а дюжина в колчане ещё никому не мешала.'],
+     goal: {k: 'buy', item: ['strely_legkie_12'], re: '^strely_', n: 1, from: 'ohotnik'},
+     hint: 'Купить стрелы у {n.g} («Торг» → охотничья лавка). Показать {n.d}: стрелы останутся у вас.',
+     done: ['Ну вот, хоть на человека похожи. Стрелы считайте: собрал после боя — твоя, не собрал — пропала.'],
+     reward: {gold: 40, xp: 30}},
+    {say: ['Теперь — в лес. Шкура мне нужна: зверя, волчья — любая. Корчма заказала дичь, а я ногу подвернул{n~|а}, хожу через раз. Шкуру — мне, а мясо, что добудете, — себе.'],
+     goal: {k: 'bring', item: ['tr_shkura_zverya', 'tr_volchya_shkura'], n: 1, take: true},
+     hint: 'Добыть шкуру зверя или волчью — на карте «Охота и припасы» или в бою с волком — и отдать {n.d}.',
+     wait: 'Пусто? Олень шкуру даёт, волк — тоже. Заяц — нет: с зайца только суп.',
+     done: ['* {n} встряхивает шкуру и прикидывает на руке.',
+       'Хорошая. Не порчена. Вот вам за неё — честно, без торга.'],
+     reward: {gold: 250, xp: 80}},
+    {say: ['И последнее. Сходите к {korchmar.d}: скажите, дичь будет. Пусть не берёт у приезжих — у них мясо с душком, кто его знает, где тот зверь подох.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Передать слово о дичи от {ohotnik.g}',
+       say: ['Будет дичь? Вот и славно. А то приезжие и правда — привезли кабанятину, а она синяя.',
+         'Скажите {ohotnik.d}, что жду. И вы заходите: кто дичь носит, того у меня кормят без очереди.']},
+     hint: 'Пойти в корчму к {korchmar.d}, передать слово о дичи. Потом вернуться к {n.d}.',
+     done: ['Ждёт? Ну, значит, и мне хромать в лес. Держите колчан — без колчана стрелы в суме ломаются.'],
+     reward: {gold: 100, xp: 60, items: ['kolchan'], rep: {korchmar: 1, giver: 2}}}]});
+
+/* ===================== КОРОБЕЙНИК ===================== */
+C.tcAdd({id: 'tg_korob_1', role: 'korobeinik', title: 'Мелочи в дорогу', order: 3, needs: ['banya'],
+  steps: [
+    {offer: ['Ой, гости! Подходите, подходите — что ни спросите, всё есть, а чего нет — завтра будет!',
+      'Да вижу я, вижу — в кошеле пусто. Так я не продавать, я научить. Что в дороге первым вспоминают? Огниво! Когда уже темно, мокро и костёр не разжечь. Купите огниво с кремнём — и больше никогда не будете сидеть впотьмах.'],
+     goal: {k: 'buy', item: ['ognivo_s_kremnem'], n: 1, from: 'korobeinik'},
+     hint: 'Купить огниво с кремнём у {n.g} («Торг» → короб коробейника). Показать {n.d}: огниво останется у вас.',
+     done: ['Вот! Огниво — это костёр, костёр — это горячее, а горячее — это жизнь. Ещё факел да верёвку — и хоть в подземелье. Но это потом, как разбогатеете.'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['А теперь окажите милость. {banya} мыло у меня заказывал{banya~|а} — отнесите, а? Скажите, что от меня, и что деньги потом, при случае. Мне в мыльню ходить некогда — короб на кого оставишь?'],
+     goal: {k: 'talk', to: 'banya', label: 'Передать мыло от {korobeinik.g}',
+       say: ['* {banya} принимает свёрток, нюхает и морщится.',
+         'Опять обмылки с ярмарки… Ладно, на простой люд сгодится. Скажите {korobeinik.d}: деньги при случае — значит, при случае и отдам.',
+         'А вы сами-то заходите. Пар хворь выгоняет, а усталость — тем паче. И разговоры у меня в предбаннике такие, что в корчме не услышишь.']},
+     hint: 'Сходить в баню к {banya.d}, передать мыло. Потом вернуться к {n.d}.',
+     done: ['При случае? Ох, {banya}… Ну да ладно, мы с {banya~ним|ней} давно так — то я долж{n~ен|на}, то {banya~он|она}.'],
+     reward: {gold: 60, xp: 30, rep: {banya: 1}}},
+    {say: ['Так вы в бане-то были? Нет? Сходите! С дороги — первое дело. Грязный путник и в лавке дороже платит: всяк думает, что вы с перепугу заплатите.'],
+     goal: {k: 'visit', scene: 'kv_banya'},
+     hint: 'Зайти в баню — кнопка «Баня» в сцене места. Потом вернуться к {n.d}.',
+     done: ['Ну вот — и лицом посвежели. Держите факел — в подарок. Огниво есть, факел есть — тьма вам больше не страшна. Почти.'],
+     reward: {gold: 120, xp: 50, items: ['fakel'], rep: {giver: 2}}}],
+  end: ['Будет нужда — приходите. У коробейника всё есть, кроме денег.']});
+
+C.tcAdd({id: 'tg_korob_2', role: 'korobeinik', title: 'Слухи — тоже товар', order: 13, needs: ['thief', 'korchmar'], after: ['tg_korob_1'], kinds: ['город'],
+  steps: [
+    {offer: ['Скажу вам по секрету — только между нами. У меня в коробе, под иголками, лежат знахаркины мази. От лихорадки, от нарывов. Доброе дело, а по нынешним временам — опасное: кто травы возит, тот в списке у Ока.',
+      'Мне надо знать, куда сегодня не соваться. Походите по улице, послушайте, что люди болтают. У колодца кумушки всё знают раньше дознавателей.'],
+     goal: {k: 'visit', scene: 'tf_hub'},
+     hint: 'Пойти на улицу — «Улица: поболтать с людьми» в сцене города. Потом вернуться к {n.d}.',
+     done: ['Говорят, серые плащи ходят? Ох… Ну, кумушки — они и наврут, и правду скажут, через раз. Надо проверить.'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['Проверить можно у тихих людей. Они про дознавателей знают лучше, чем сами дознаватели. Найдите кого из них и спросите — от меня. Я им иглы дёшево отдаю, не откажут.'],
+     goal: {k: 'talk', to: 'thief', label: 'Спросить про серые плащи от {korobeinik.g}',
+       say: ['* {thief} усмехается краем рта.',
+         'От {korobeinik.g}? Ну, ради иголок скажу. Есть списки, есть. И кто в них — за деньги скажу, а {korobeinik.d} — даром: у колодца на нижней улице серые плащи стоят второй день. Пусть туда не ходит.',
+         'И ещё: долги тех, кто в списках, у нас покупают. Не мы — те, кто потом продаёт их дальше. Пусть {korobeinik} ни у кого в долг не берёт.']},
+     hint: 'Найти {thief.a} из тихих людей («По городу: мастера и люди»), спросить про дознавателей. Потом вернуться к {n.d}.',
+     done: ['Нижняя улица… Значит, верно кумушки болтали. Ох, спасибо. А про долги — это они правду. Я и так ни у кого не беру, кроме {banya.g}.'],
+     reward: {gold: 80, xp: 50, rep: {thief: 1}}},
+    {say: ['Последнее. В корчме дознаватели едят — где ж им ещё? Спросите {korchmar.a}, не спрашивали ли про коробейников. {korchmar~Он|Она} не выдаст, если с умом спросить.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Спросить про дознавателей от {korobeinik.g}',
+       say: ['* {korchmar} косится на дверь и понижает голос.',
+         'Спрашивали. Вчера сидел один, в сером, ел щи и между ложками — кто, мол, по дворам ходит с коробом. Я сказал{korchmar~|а}: ко мне никто не ходит, у меня свой погреб.',
+         'Передайте {korobeinik.d}: пусть в нижний конец города не ходит, пока тот в сером не уедет. А как уедет — я дам знать.']},
+     hint: 'Пойти в корчму к {korchmar.d}, спросить про дознавателей. Потом вернуться к {n.d}.',
+     done: ['* {n} долго молчит, перебирая ленты в коробе.',
+       'Значит, так. Нижний конец — нет. Колодец — нет. Ну и ладно: город большой, а мазь всем нужна.',
+       'Вот вам свисток — в подарок. В толпе свистнешь — свои обернутся. А слухи — они тоже товар: кто первым узнал, тот и цел остался.'],
+     reward: {gold: 300, xp: 120, items: ['svistok'], rep: {korchmar: 1, giver: 3}}}]});
+
+/* ===================== СОТНИК (Дружинный двор) ===================== */
+C.tcAdd({id: 'tg_war_1', role: 'war', title: 'Ратная учёба', order: 5, needs: ['kuzn'], kinds: ['город'],
+  steps: [
+    {offer: ['Мечом махать умеете? Махать все умеют. А вот чтоб меч в бою держать — учиться надо. На дворе у меня отроки учатся, а вы что — хуже?',
+      'Первое: учёба идёт не одним днём. Загляните в «Дела: подождать, зелья, учёба, ремесло» — там, у наставников, и время на учёбу, и на ремесло. Посмотрите, что там к чему.'],
+     goal: {k: 'visit', scene: 'dt_hub'},
+     hint: 'Зайти в «Дела: подождать, зелья, учёба, ремесло» в сцене города. Потом вернуться к {n.d} на дружинный двор.',
+     done: ['Видели? Учёба — за плату и за время, а время в дороге дороже серебра. Кто учится в мирный день — тот живёт в ратный.'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['Второе. Тупой клинок — что палка, только тяжелей. Купите у {kuzn.g} точильный камень. Копеечный, а без него никуда.'],
+     goal: {k: 'buy', item: ['tochilnyy_kamen'], n: 1, from: 'kuzn'},
+     hint: 'Купить точильный камень у {kuzn.g} («Торг» → кузня). Показать {n.d}: камень останется у вас.',
+     done: ['* {n} проводит ногтем по камню.',
+       'Добрый, мелкий. Точите после каждого боя — по зарубкам. Зазубренный клинок в кости застревает, а застрял — считай, без оружия.'],
+     reward: {gold: 60, xp: 30}},
+    {say: ['Третье. Посмотрим, что вы стоите без железа. Побороться со мной на кулачках — по-честному, до трёх падений.'],
+     goal: {k: 'check', stat: 'str', skill: 'Атлетика', label: 'Побороться с сотником на кулачках',
+       ok: ['* Вы цепляетесь за пояс сотника, подсекаете — и {n} грохается в пыль под свист отроков.', 'Ха! Ну, на это я и смотрел{n~|а}. Сила есть — и голова, видать, тоже.'],
+       bad: ['* {n} легко уходит от захвата, разворачивает вас — и вы лежите носом в пыли под смешки отроков.', 'Ничего. Сила придёт. А вот что встал{h~|а} сразу — это хорошо. Кто сразу встаёт, тот в бою живёт.']},
+     hint: 'Побороться с {n.i}: проверка силы (атлетика).',
+     done: ['Хорошо. Значит, первый настоящий бой выдержите.'],
+     reward: {gold: 100, xp: 60, rep: {giver: 1}},
+     doneBad: ['Ладно. В бою никто до трёх падений не считает — там до первого. Так что учитесь.'],
+     rewardBad: {gold: 40, xp: 40}},
+    {say: ['А теперь — бой. Настоящий. Разбойники на дорогах, волки, мёртвые после мора — врагов на порубежье хватает. Выиграйте бой и вернитесь ко мне живыми. Раненых в бою перевязывайте — кто истекает кровью, того свои тащат, а не бросают.'],
+     goal: {k: 'win', n: 1},
+     hint: 'Выиграть любой бой — на карте, в деле с доски, с кем встретите. Потом вернуться к {n.d}.',
+     wait: 'Боя не было ещё? Не торопитесь — бой сам вас найдёт. А найдёт — не бегите.',
+     done: ['* {n} оглядывает вас: синяки, порезы, глаза живые.',
+       'Вернулись. Значит, бой был ваш. Держите — от дружинного двора. И помните: Око ли, старые боги ли — в бою за спиной у вас только свои.'],
+     reward: {gold: 300, xp: 120, fame: 1, rep: {giver: 2}}}],
+  end: ['Будет нужда в учёбе — приходите на двор. Наставник у нас есть, и не один.']});
+
+C.tcAdd({id: 'tg_war_2', role: 'war', title: 'Наёмный меч', order: 15, needs: ['korchmar', 'banya'], after: ['tg_war_1'], kinds: ['город'],
+  steps: [
+    {offer: ['Вчетвером дорогу не удержишь, а вдвоём — тем паче. Отряд нужен. Наёмники в корчме сидят — от беглых ратников до честных копейщиков. Нанять — дело нехитрое, а вот выбрать…',
+      'Сходите в корчму, «Корчма: наёмники, объявления, песни» — гляньте, кто там сидит и почём. Нанимать — не обязательно, но присмотритесь.'],
+     goal: {k: 'visit', scene: 'folk_tavern'},
+     hint: 'Зайти в корчму — «Корчма: наёмники, объявления, песни». Посмотреть наёмников. Потом вернуться к {n.d}.',
+     done: ['Ну, видели? Кто с хорошим доспехом — тот дороже, но и живёт дольше. А дешёвый наёмник — он два раза платный: первый раз, когда нанял, второй — когда хоронишь.'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['Теперь спросите {korchmar.a}, кто из наёмников надёжен. {korchmar~Он|Она} видит, кто в долг пьёт, кто дерётся, а кто платит сразу.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Спросить про наёмников от {war.g}',
+       say: ['Кто надёжен? Тот, кто трезвый к вечеру. Таких у меня — раз-два и обчёлся.',
+         'А ещё вот что: в мыльню сходите, к {banya.d}. Там беглые ратники отмываются — от кровей да от вшей. Кто моется, тот себя уважает; кто себя уважает — того и нанять не страшно.']},
+     hint: 'Пойти в корчму к {korchmar.d}, спросить про наёмников. Потом вернуться к {n.d}.',
+     done: ['В мыльню? Ах, хитр{korchmar~ый|ая}… А ведь правда. Мой лучший десятник ко мне прямо из бани пришёл.'],
+     reward: {gold: 60, xp: 40, rep: {korchmar: 1}}},
+    {say: ['Тогда так. Сходите к {banya.d} и спросите про ратников, что у {banya~него|неё} моются. Беглых я ловить не стану — кто от Ока ушёл, тот, может, и правду ушёл. Мне нужны те, кто ещё держит меч.'],
+     goal: {k: 'talk', to: 'banya', label: 'Спросить про ратников от {war.g}',
+       say: ['* {banya} отжимает полотенце и смеряет вас взглядом.',
+         'Ратники? Ходят. В бане все голые — что ратник, что тиун. Только по шрамам и видно.',
+         'Есть один — спина в рубцах, а руки целые. Значит, бежал не от врага, а от своих. Такие не предают. Скажите {war.d}, что в корчме, в углу, без шапки.']},
+     hint: 'Зайти в баню к {banya.d}, спросить про ратников. Потом вернуться к {n.d}.',
+     done: ['Спина в рубцах? Знаю, о ком {banya~он|она}… Добрый был копейщик. Я его сам{n~|а} учил{n~|а} копьё держать.'],
+     reward: {gold: 60, xp: 40, rep: {banya: 1}}},
+    {say: ['А теперь последнее. С наёмником или без — выиграйте бой. Наёмник в бою — такой же, как вы: перевязывайте его, кормите, платите вовремя. Не заплатите — уйдёт в самый худой день.'],
+     goal: {k: 'win', n: 1},
+     hint: 'Выиграть бой — с наёмниками или без. Нанять можно в корчме. Потом вернуться к {n.d}.',
+     wait: 'Боя ещё не было? Отряд собрали? Вот и ступайте.',
+     done: ['Видите — отрядом и бить легче, и умирать реже. Держите — на жалованье наёмнику. И помните: наёмный меч — это не друг. Друга надо заслужить.'],
+     reward: {gold: 400, xp: 180, fame: 1, rep: {giver: 2}}}]});
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tc_vera.js */
+/* Колдовство — поручения горожан: травы, вера, грамота (знахарка в селе и в городе, служитель при святыне Ока, книжник).
+   Формат — в town_chains.js. Сквозное: Око ищет знахарок и травники, старые обычаи живут у кузнецов и банщиц. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.tcAdd) return;
+
+/* ---------- знахарка в селе ---------- */
+C.tcAdd({id: 'vr_herb_1', role: 'herb', title: 'Пар да подорожник', order: 4, kinds: ['село'], needs: ['banya'],
+  steps: [
+    {offer: ['* {n} перетягивает бечёвкой пучок сушёного зверобоя и оглядывает вас от сапог до макушки.',
+      'Ить, родимые, вас будто волоком тащили. Ну да ладно, хворь лечат не жалостью. Окажите-ка {n~старику|старухе} услугу: снесите эти травы {banya.d} в мыльню. Пар с полынью да зверобоем — первое дело от ломоты, а у {banya~него|неё} запас вышел.',
+      'Отнесёте — заодно и поглядите, как там. Мне ходить далеко, ноги не те.'],
+     accept: ['Вот и ладно. Только не мните, пучки ломкие.'],
+     goal: {k: 'talk', to: 'banya', label: 'Передать травы для пара', say: ['* {n} принимает пучки бережно, как хлеб, и подносит к лицу.',
+       'От {herb.g}? Вот спасибо. С этой травой пар совсем другой: хворь из костей гонит, а не только грязь с плеч. Передайте {herb~ему|ей}: за мной не пропадёт, лучший веник отложу.',
+       '* {n} оглядывает вас и морщит нос: «А вы бы и сами попарились. С дороги-то»']},
+     hint: 'Отнести травы {banya.d} — «Баня» в сцене села. Потом вернуться к {herb.d}.',
+     done: ['Отнесли? Вот и ладно. А {banya~он|она} вам, небось, и про пар сказал{banya~|а}? Нос морщил{banya~|а}? То-то.'],
+     reward: {gold: 50, xp: 30, rep: {banya: 2}}},
+    {say: ['А вы-то сами на себя гляньте. С дороги, в пыли по уши. Грязный человек и в разговоре проигрывает: смотрят на него косо, торгуются с ним жёстче.',
+      'Ступайте в мыльню. Помыться — дёшево, а попариться с веником — подороже, зато и усталость как рукой снимает. Потом ко мне загляните.'],
+     goal: {k: 'visit', scene: 'kv_banya'},
+     hint: 'В сцене села — «Баня»: помыться или попариться с веником. Потом вернуться к {herb.d}.',
+     wait: 'Не дошли ещё до мыльни? Ступайте, ступайте, я подожду.',
+     done: ['* {n} нюхает воздух у вашего плеча и одобрительно кивает.',
+       'Ну вот, совсем другое дело. Чистое тело и рану легче принимает, и хворь к нему меньше липнет. Это вам не сказки, это я сорок зим вижу.'],
+     reward: {gold: 60, xp: 40}},
+    {say: ['А теперь главное, и запомните его крепче всякого зелья. Самое сильное снадобье — сон. Ни настой, ни заговор того не сделают, что ночь под крышей.',
+      'Переночуйте. Хоть в корчме, хоть у костра на стоянке — только выспитесь. А как проснётесь — приходите, дам кое-что в дорогу.'],
+     goal: {k: 'night', where: 'any', n: 1},
+     hint: 'Переночевать: «Заночевать…» в корчме или стоянка у костра в пути. Потом вернуться к {herb.d}.',
+     wait: 'Глаза-то красные. Спать, мил человек, спать. Потом поговорим.',
+     done: ['* {n} достаёт с полки глиняную корчажку, заткнутую тряпицей, и вкладывает вам в руки.',
+       'Лечебный настой. Пейте, когда рана откроется, а не когда царапина. Не зелье лечит, а покой. Зелье — чтобы до покоя дожить.',
+       'И вот ещё: варить такое можно и самим, под крышей, если травы знаете. В «Делах» у любого очага найдёте, как.'],
+     reward: {gold: 150, xp: 80, items: ['zele_lecheniya'], rep: {giver: 2}}}],
+  end: ['Ступайте с миром. А захворает кто — ко мне, не к звёздам о восьми лучах. Там помолятся, а я вылечу.']});
+
+C.tcAdd({id: 'vr_herb_2', role: 'herb', title: 'Чёрная вода у ручья', order: 12, kinds: ['село'], after: ['vr_herb_1'], needs: ['hunt', 'korchmar', 'forge'],
+  steps: [
+    {offer: ['* {n} толчёт в ступке что-то горькое и не поднимает глаз.',
+      'Беда у нас, родимые. За околицей, у ручья, люди стали — пришлые, с волдырями на руках. После мора бегут, а куда — сами не знают. Я им настой ношу, а им всё хуже.',
+      'И трава вокруг ручья чернеет. Не к добру это. {hunt} в лесу каждую кочку знает — спросите {hunt~его|её}, что там по ночам ходит.'],
+     goal: {k: 'talk', to: 'hunt', label: 'Спросить про ручей и чёрную траву', say: ['* {n} долго молчит, потом сплёвывает в сторону.',
+       'Возы там ходят. Ночью, лесом, без огней. Бочки смолёные, тяжёлые — от них и каплет. Где капнет, там трава чернеет и зверь не пьёт.',
+       'Мёртвая вода это. Кто её возит и кому — не моё дело, и не ваше, коли жить охота. А людям у ручья скажите: пусть пьют из колодца, а не оттуда.']},
+     hint: 'Расспросить {hunt.a} — охотника села («По селу: мастера и люди»). Вернуться к {herb.d}.',
+     done: ['* {n} бледнеет и откладывает пестик.',
+       'Вон оно что. Тогда настой мой им — как мёртвому припарка. Надо уводить их от ручья, а самим — пить чистое.'],
+     reward: {gold: 80, xp: 50, rep: {hunt: 1}}},
+    {say: ['Вот вам корчажка с отваром. Отнесите людям, что дальше по дороге стали, — там их больше, чем у нас. Скажите, чтоб от ручьёв держались.',
+      'Идти недалеко: до соседнего места на карте и обратно. Заодно и дорогу поглядите — вам по ней ещё ходить.'],
+     goal: {k: 'travel', n: 1},
+     hint: 'Выйти на карту, дойти до любого соседнего места и вернуться в село к {herb.d}.',
+     wait: 'Не ходили ещё? Отвар не испортится, а люди ждут.',
+     done: ['Дошли, отдали? Ну, хоть что-то. Дорога — она учит лучше меня: теперь знаете, сколько до соседей идти и что по пути попадается.'],
+     reward: {gold: 120, xp: 60}},
+    {say: ['* У избы {herb.g} натоптано: следы сапог, кованых, не здешних.',
+      'Был тут, пока вы ходили, человек со звездой о восьми лучах на шапке. Не брат, а писарь при них. Сидел у {korchmar.g} в корчме, спрашивал, кто в селе травы варит.',
+      'Сходите к {korchmar.d}, узнайте, что писарь там в свои листы вписал. Мне {n~самому|самой} туда нельзя — глаза у людей длинные.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Спросить, кого вписал приезжий писарь', say: ['* {n} оглядывается на дверь и понижает голос.',
+       'Вписал. {herb} — первой строкой. Потом {forge.a}: у {forge~него|неё} над горном Сварожий знак висит. И ещё полсела, кто на Купалу через огонь прыгал.',
+       'Сказал — вернётся с братьями. Пусть {herb} у {forge.g} в кузне пересидит, когда они придут: в кузню с дознанием не лезут, там жарко и железо. Сходите к {forge.d}, попросите.']},
+     to: 'forge',
+     hint: 'Узнать у {korchmar.g} в корчме, что писал приезжий, потом пойти к {forge.d} в кузню.',
+     done: ['* {n} откладывает молот и слушает вас, не перебивая.'],
+     reward: {xp: 40}},
+    {say: ['Пусть приходит. Сварог огнём хранит тех, кто огня не боится. Ступку {herb~его|её} да пучки под наковальню спрячем — там никто не сыщет.',
+      'Только передайте {herb~ему|ей}: пусть не геройствует. Списки — они ведь не на один год пишутся. Скажите, что я соглас{forge~ен|на}, — {herb~он|она} поймёт.'],
+     goal: {k: 'talk', to: 'herb', label: 'Передать слово от кузни', say: ['* {n} слушает, и плечи у {n~него|неё} опускаются, будто сняли коромысло.',
+       'Спасибо. И {forge.d} спасибо, и {korchmar.d}. Видите, как оно: Око пишет, а люди прячут. Так и живём.']},
+     hint: 'Вернуться к {herb.d} с ответом {forge.g}.',
+     done: ['* {n} сует вам в руки склянку и кошель, туго завязанный.',
+       'Противоядие — от чужой отравы, она нынче на дорогах всякая. И деньги — не спорьте, не от меня, от тех, кого вы от ручья увели.',
+       'А про списки — молчок. Вас не спрашивали — вы не знаете. Так и вам спокойнее, и мне.'],
+     reward: {gold: 400, xp: 150, items: ['protivoyadie'], rep: {giver: 3, forge: 2, korchmar: 1}}}],
+  end: ['Ступайте. Будете в другом селе — поклонитесь тамошней знахарке от меня. Нас нынче мало, и мы друг про друга помним.']});
+
+/* ---------- знахарка с лавкой в городе ---------- */
+C.tcAdd({id: 'vr_zn_1', role: 'znahar', title: 'Лечебный настой', order: 5, kinds: ['город'], needs: ['banya'],
+  steps: [
+    {offer: ['* {n} отрывается от весов, на которых отмеряет сушёную мяту, и щурится на ваши руки.',
+      'Ссадины, и не одна. Перевязать перевязали, а травы не приложили. Так и гниют раны у тех, кто в дорогу без ума собирается.',
+      'Купите у меня подорожника, хоть горсть. Дёшево — медь. В суме носите, к ране прикладывайте. А потом приходите, расскажу дальше.'],
+     goal: {k: 'buy', item: ['podorozhnik'], n: 1, from: 'znahar'},
+     hint: 'Купить подорожник у {znahar.g} — «Торг» → Изба знахарки (или «Поручения горожан» → «Пойти»). Вернуться к {znahar.d}.',
+     wait: 'Подорожник — вон, в корзине у двери. Купите — тогда и поговорим.',
+     done: ['Вот. Подорожник — от царапин и мелких ран: кровь унимает, грязь вытягивает. Не выбрасывайте, пока не понадобится.',
+       'Травы у меня берут и на продажу: если в дороге соберёте что путное — несите, куплю.'],
+     reward: {gold: 50, xp: 30, rep: {giver: 2}}},
+    {say: ['Подорожник — для царапин. А для настоящей раны нужен лечебный настой. Покупать его дорого, а сварить можно и самим — под крышей, у очага, если травы есть и руки знают.',
+      'Загляните в «Дела» — там и отдохнуть можно, и зелье сварить, и поучиться у мастера. Посмотрите, что там к чему, — и назад ко мне.'],
+     goal: {k: 'visit', scene: 'dt_hub'},
+     hint: 'В сцене места — «Дела: подождать, зелья, учёба, ремесло»: посмотреть, где отдыхают и варят зелья. Вернуться к {znahar.d}.',
+     done: ['Видели? Вот и ладно. Отдых под крышей раны затягивает лучше, чем сто молитв. А зелья варить — этому учатся у знахарей, я и {n~сам|сама} могу показать, когда поднаберётесь.'],
+     reward: {gold: 60, xp: 40}},
+    {say: ['И последнее, по-соседски. {banya} в мыльне берёт у меня мяту и полынь для пара. Снесите {banya~ему|ей} вот этот узелок — {banya~он|она} знает, от кого.'],
+     goal: {k: 'talk', to: 'banya', label: 'Передать узелок с мятой и полынью', say: ['* {n} развязывает узелок, нюхает и тут же завязывает обратно.',
+       'От {znahar.g}, вижу. Спасибо.',
+       '* {n} понижает голос: «А {znahar~ему|ей} передайте: опять приходил человек в сером, с перстнем без герба. Спрашивал, кто к {znahar~нему|ней} ходит за травами. Я сказал{banya~|а} — никто, только я за мятой. Пусть знает».']},
+     hint: 'Отнести узелок {banya.d} — «Баня» в сцене места. Вернуться к {znahar.d}.',
+     done: ['* {n} на миг замирает с горстью мяты в руке. Потом ссыпает её обратно в мешок, ровно, без суеты.',
+       'Спасибо, что сказали. Нет-нет, не тревожьтесь — меня тут каждая собака знает, и каждый второй у меня лечился. Писари приходят и уходят.',
+       '* {n} снимает с полки корчажку и ставит перед вами: «Лечебный настой. За узелок и за то, что не стали расспрашивать».'],
+     reward: {gold: 150, xp: 60, items: ['zele_lecheniya'], rep: {giver: 2, banya: 1}}}],
+  end: ['Будет нужда в травах — приходите. Для своих у меня всегда дешевле.']});
+
+/* ---------- служитель при святыне Ока ---------- */
+C.tcAdd({id: 'vr_tm_1', role: 'temple', title: 'Соль для погоста', order: 6, kinds: ['город'], needs: ['kupec'],
+  steps: [
+    {offer: ['* {n} складывает руки на груди и смотрит на вас дольше, чем принято.',
+      'Вы с дороги, а дорога нынче недобрая. После мора мёртвые лежат неспокойно — и провожать их кому-то надо. Я как раз ищу помощника.',
+      'Но сперва зайдите к святыне. Поглядите на звезду о восьми лучах, послушайте тишину. Веру принимать вас никто не неволит — Свет видит и тех, кто только смотрит.'],
+     goal: {k: 'visit', scene: 'fp_holy'},
+     hint: 'В сцене города — «Святыня: Око»: зайти и посмотреть. Принимать веру не обязательно. Вернуться к {temple.d}.',
+     done: ['Видели? Там можно помолиться, оставить дар, а кто решится — и веру принять. Многие ходят просто посидеть. Это тоже хорошо.',
+       'Кто молится, тому и в беде легче: душа крепче держится, когда есть за что держаться. А чему молиться — каждый решает сам.'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['Теперь — к делу. На погосте сыплют соль: мёртвое её не любит и через неё не переступает. Мой запас вышел.',
+      'Сходите к {kupec.d} на гостиный двор, возьмите фунт соли. Деньги я верну, и сверх того.'],
+     goal: {k: 'buy', item: ['sol_1_funt'], n: 1, from: 'kupec', take: true},
+     hint: 'Купить фунт соли у {kupec.g} — Гостиный двор («Торг»). Отдать {temple.d}.',
+     wait: 'Соль у {kupec.g}, на гостином дворе. Без неё на погост не пойдём.',
+     done: ['* {n} пересыпает соль в холщовый мешочек и завязывает тройным узлом.',
+       'Хорошая, крупная. {kupec} не обманул{kupec~|а} — запомните, у кого покупаете: на торгу хватает и таких, кто в соль песок мешает.'],
+     reward: {gold: 100, xp: 30, rep: {kupec: 1}}},
+    {say: ['А теперь пойдёмте со мной. Обойдём погост с солью, пока свеча не догорит. Говорить ничего не надо — надо стоять и не бежать, что бы ни шевельнулось.'],
+     goal: {k: 'check', stat: 'wis', skill: 'Вера', label: 'Обойти погост с солью вместе с {temple.i}',
+       ok: ['* Вы идёте вдоль свежих холмиков, и соль ложится ровной полосой. У дальней ограды что-то шуршит в траве, но вы не оглядываетесь.',
+         'Вот так. Вы и не побежали, и не крикнули. Это и есть благословение — не моё, а ваше собственное: кто устоял раз, устоит и другой.'],
+       bad: ['* У дальней ограды что-то шевелится в темноте. Вы оборачиваетесь, мешочек дёргается в руке, соль сыплется комом.',
+         'Ничего, ничего. Страх — не грех. Я досыплю сам{n~|а}. Но запомните: на погосте не оборачиваются. Мёртвое чует, когда на него смотрят.']},
+     hint: 'Пройти проверку при {temple.p}: обойти погост с солью.',
+     done: ['* {n} гасит свечу пальцами и кладёт вам на лоб тёплую ладонь.',
+       'Да хранит вас Свет. Берите — заработали честно.'],
+     reward: {gold: 200, xp: 80, rep: {giver: 2}},
+     doneBad: ['* {n} гасит свечу и вздыхает.', 'Возьмите, сколько есть. За страх не наказывают — за бегство разве что. А вы не убежали.'],
+     rewardBad: {gold: 100, xp: 40, rep: {giver: 1}}}],
+  end: ['Если будут ещё дела у мёртвых — я найду вас. Или вы меня: двери святыни не запираются.']});
+
+C.tcAdd({id: 'vr_tm_2', role: 'temple', title: 'Железо в руку', order: 15, kinds: ['город'], after: ['vr_tm_1'], needs: ['forge', 'banya'],
+  steps: [
+    {offer: ['* {n} выходит к вам навстречу, и рукав у {n~него|неё} в земле.',
+      'Соль не удержала. На погосте разрыта могила — не грабителями, изнутри. Тот, кто лёг, ушёл. Куда — не знаю.',
+      'Сходите к {forge.d}. Люди говорят, {forge~он|она} кует гвозди для гробов — особые. Мне {n~самому|самой} просить… неловко. Вы поймёте почему.'],
+     goal: {k: 'talk', to: 'forge', label: 'Попросить железа для могил', say: ['* {n} хмыкает и достаёт из ящика горсть кованых гвоздей, чёрных от окалины.',
+       'Соль в рот, железо в руку — так деды хоронили, задолго до всяких звёзд. {temple} это знает. Но при святыне такое вслух не скажешь: старые обычаи там не жалуют.',
+       'Берите. Денег не надо — мёртвых провожать за плату не годится. Только скажите там, у святыни, что железо — от кузни. Пусть помнят, кто им помогает.']},
+     hint: 'Сходить к {forge.d} в кузню («По городу: мастера и люди»). Вернуться к {temple.d}.',
+     done: ['* {n} берёт гвозди осторожно, как раскалённые, и прячет в рукав.',
+       'Передали, что от кузни? Хорошо. Пусть помнят. Я помню.'],
+     reward: {gold: 80, xp: 50, rep: {forge: 2}}},
+    {say: ['Ушедший из могилы далеко не уйдёт — такие бродят там, где жили. А мёртвое нынче ходит не только по погостам: и на дорогах, и в оврагах, и у брошенных дворов.',
+      'Где встретите нечисть или лихих людей — бейтесь. Упокоить ушедшего — тоже дело Света, а не только молитва.'],
+     goal: {k: 'win', n: 1},
+     hint: 'Выиграть любой бой — по делу из корчмы, от людей на улице или в дороге. Вернуться к {temple.d}.',
+     wait: 'Ещё не встречали? Не ищите нарочно — оно само найдёт. Только будьте готовы.',
+     done: ['Вернулись. И, вижу, не с пустыми руками — с синяками. Это хорошо: значит, живы.',
+       'Раны покажите знахарям, а не мне. Я молюсь, они лечат. Так было всегда, что бы там ни писали в списках.'],
+     reward: {gold: 150, xp: 80}},
+    {say: ['Остался последний долг. Покойных у нас обмывает {banya}, из мыльни. {banya~Он|Она} знает, кто как лёг, кто в чём. Спросите {banya~его|её}, не было ли на ушедшем чего странного.'],
+     goal: {k: 'talk', to: 'banya', label: 'Спросить про омовение покойного', say: ['* {n} вытирает руки о передник и отвечает не сразу.',
+       'Было. Его омывали не я — до меня. Водой из бочки, тёмной. Мёртвой водой. Братья Ока её скупают для мощей, а остатки, видать, кто-то продаёт на сторону.',
+       'И ещё скажите {temple.d}: брат-дознаватель приходил ко мне, выспрашивал, у кого я травы для пара беру. Я не ответил{banya~|а}. Пусть и {temple~он|она} не отвечает, если спросят.']},
+     hint: 'Расспросить {banya.a} — «Баня» в сцене места. Вернуться к {temple.d}.',
+     done: ['* {n} долго молчит, глядя на огонёк лампады.',
+       'Мёртвая вода. Вот почему соль не держала.',
+       'А про дознавателя… Он спрашивал и меня. Я сказал{n~|а}: Свет видит всех, а записывать — не моё служение. Это правда. Я не хочу знать то, о чём он спрашивает.',
+       '* {n} вкладывает вам в ладонь кошель: «За погост, за железо и за то, что принесли и правду, и тишину вместе с ней».'],
+     reward: {gold: 450, xp: 160, fame: 1, rep: {giver: 3, banya: 2}}}],
+  end: ['Ступайте со Светом. Или с кем там вы ходите — лишь бы не одни.']});
+
+/* ---------- книжник ---------- */
+C.tcAdd({id: 'vr_bk_1', role: 'book', title: 'Аз да буки', order: 7, kinds: ['город'], needs: ['korchmar'],
+  steps: [
+    {offer: ['* {n} поднимает глаза от свитка и, кажется, впервые за день видит живых людей.',
+      'Ах, гости. Простите. Вы, вижу, грамоту знаете — по глазам видно, читаете вывески. Это у нас редкость.',
+      'Хотите совет даром? В дороге вам попадутся свитки, грамоты, письма на чужих языках. Не продавайте их за медь первому встречному — несите книжнику. Посмотрите, как у меня это устроено.'],
+     goal: {k: 'visit', scene: 'kn_scribe'},
+     hint: 'В сцене города — «Книжник: книги и переводы»: посмотреть книги и переводы. Вернуться к {book.d}.',
+     done: ['Видели? Книги можно купить и прочесть, а чужое письмо — отдать перевести. Иной свиток с кургана стоит больше, чем меч, а иной — меньше пергамента, на котором написан. Разница — в грамоте.'],
+     reward: {gold: 60, xp: 40}},
+    {say: ['Теперь второе. Языки и науки учат не за день. В «Делах» есть учёба: язык — у книжников и толмачей, снасть — у мастеров. Седмица-другая — и вы говорите с имперцем на его наречии.',
+      'Загляните туда, посмотрите, чему здесь можно выучиться. Учиться не обязательно сейчас — но знать надо.'],
+     goal: {k: 'visit', scene: 'dt_train'},
+     hint: '«Дела: подождать, зелья, учёба, ремесло» → «Учёба: язык или снасть у мастера». Посмотреть и вернуться к {book.d}.',
+     done: ['Ну, видели? Учёба идёт днями, и платить за неё — за каждый день. Зато выученное не украдут и не отнимут на заставе.'],
+     reward: {gold: 80, xp: 50}},
+    {say: ['И напоследок — дело. {korchmar} у себя в корчме вешает объявления на стену, а прочесть их половина посетителей не может. Сходите к {korchmar~нему|ней}, прочтите людям вслух, что там написано.',
+      'Да заодно сами узнаете, кому что нужно. Грамотный в корчме — как зрячий среди слепых: работа сама его находит.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Прочесть людям объявления со стены', say: ['* Вы читаете вслух: кому волков извести, кому обоз проводить, кто пропал на дороге. Мужики у стойки слушают, разинув рты.',
+       'Вот спасибо! Висят и висят, а прочесть некому, — {n} разводит руками. — Передайте {book.d}: пусть хоть мальчишку ко мне пришлёт, буквам учить.']},
+     hint: 'Пойти к {korchmar.d} — «Корчма: наёмники, объявления, песни». Вернуться к {book.d}.',
+     done: ['* {n} смеётся — тихо, будто отвык.',
+       'Мальчишку пришлю, пусть учится. Чем больше в городе грамотных, тем меньше в нём верят всему, что пишут на воротах.',
+       '* {n} протягивает вам связку бересты и писало: «Записывайте всё, что видите. Память подводит, береста — нет».'],
+     reward: {gold: 150, xp: 60, items: ['pisalo_i_beresta_10_listov'], rep: {giver: 2, korchmar: 1}}}],
+  end: ['Принесёте свиток с чужими письменами — приходите первым делом ко мне. Не обижу.']});
+
+C.tcAdd({id: 'vr_bk_2', role: 'book', title: 'Травник из подвала', order: 16, kinds: ['город'], after: ['vr_bk_1'], needs: ['temple', 'thief'],
+  steps: [
+    {offer: ['* {n} закрывает дверь горницы на засов, прежде чем заговорить.',
+      'Есть дело, и тонкое. В подвале сгоревшего дома нашли травник — старый, писанный на чужом языке, с рисунками кореньев. Такой книге цены нет. Знахари бы за неё в ноги поклонились.',
+      'Но Палата Дознания пишет списки не только на людей — и на книги тоже. Прежде чем браться, узнайте у {temple.g} при святыне: травники нынче в списке или нет?'],
+     goal: {k: 'talk', to: 'temple', label: 'Спросить, ищет ли Палата травники', say: ['* {n} долго смотрит на вас, перебирая чётки о восьми бусинах.',
+       'В списке. Травники, заговорники, всё, где рядом с травой стоит имя старого бога. Я не стану спрашивать, зачем вам это знать.',
+       'Но если такая книга попадёт ко мне в руки — я обязан буду её отдать. Так что лучше бы не попала. Вы понимаете, о чём я?']},
+     hint: 'Расспросить {temple.a} у святыни («По городу: мастера и люди»). Вернуться к {book.d}.',
+     done: ['Понимаю. И {temple} понимает. Хороший человек — из тех, кто не хочет знать лишнего.',
+       'Значит, надо успеть раньше дознавателей. Травник перехватили тихие люди — у них нюх на то, что можно продать дважды.'],
+     reward: {gold: 60, xp: 40, rep: {temple: 1}}},
+    {say: ['Отнесите {thief.d} выкуп. Три черты углём на двери — знаете? Нет? Неважно, {thief~он|она} сам{thief~|а} вас найдёт, только спросите в корчме. Денег у меня сейчас нет — выложите свои, а я верну с лихвой, как только травник будет здесь.'],
+     goal: {k: 'pay', sum: 250},
+     to: 'thief',
+     hint: 'Отдать {thief.d} 2 зм 5 см выкупа за травник — {thief~он|она} сидит в дальнем углу корчмы.',
+     done: ['* {n} пересчитывает монеты, не глядя на них, на ощупь.',
+       'Ровно. Книжник у вас честный — редкость. Вот ваш свёрток. Мы его не видели, вы нас не видели. И ещё: дознавателям мы продаём не книги, а людей, что их ищут. Так что поторопитесь.'],
+     reward: {xp: 40}},
+    {say: ['Несите своему книжнику. Только не через площадь — там нынче стоят с перстнями.'],
+     goal: {k: 'check', stat: 'int', skill: 'Грамота', label: 'Разобрать чужие письмена вместе с {book.i}'},
+     to: 'book',
+     hint: 'Вернуться к {book.d} со свёртком и помочь {book~ему|ей} разобрать письмена.',
+     done: ['* Вы сидите над травником при свече, пока буквы не начинают плыть. Но строки складываются: «корень плакун-травы… от огневицы… давать натощак…»',
+       'Есть! Вы прочли! Это не колдовство — это лечебник. Сорок трав, и про каждую — от чего. За такое людей в списки пишут, а надо бы — в летописи.',
+       'Я перепишу его на бересту, обычными буквами, без имён богов. Пусть знахари пользуются, а дознаватель пусть ищет то, чего уже нет.'],
+     reward: {gold: 400, xp: 150, items: ['pergament_list'], rep: {giver: 3, thief: 1}},
+     doneBad: ['* Буквы пляшут перед глазами и не складываются в слова. {n} забирает у вас свёрток, бережно, как больного.',
+       'Ничего. Чужая грамота — не родная, её годами учат. Я разберу сам{n~|а}, не впервой. Главное — книга у нас, а не на костре.'],
+     rewardBad: {gold: 250, xp: 80, rep: {giver: 2, thief: 1}}}],
+  end: ['Если где по курганам да подвалам найдёте ещё такое — несите. Переводы — моя работа, а молчать — моя привычка.']});
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tc_tihie.js */
+/* Колдовство — поручения горожан: баня, весёлый дом (дом приятных бесед), тихие люди. Формат — в town_chains.js.
+   Баня: «С лёгким паром» (везде), «Банник балует» (город — th_banya_2, село — th_banya_2s: та же беда, свои люди).
+   Весёлый дом (город): «Буян в горнице», «Чужой долг». Тихие (город): «Три черты», «Меченый перстень», «Проданный долг». */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.tcAdd) return;
+
+/* ---------- баня ---------- */
+C.tcAdd({id: 'th_banya_1', role: 'banya', title: 'С лёгким паром', order: 3, needs: ['snedi', 'korchmar'],
+  steps: [
+    {offer: ['* {n} стоит у двери бани с охапкой дров и морщит нос, едва вы подходите.',
+      'Ох, родимые, да от вас дорогой несёт за три двора! Не обижайтесь, я не со зла. Только с таким духом и торговаться худо, и с людьми говорить: нос воротят, цену ломят.',
+      'Заходите ко мне. Пар грязь смоет, усталость из костей выгонит, а голова после него ясная, как родник. Плата — медь, а польза — на седмицу.'],
+     accept: ['Вот и ладно. Веник я уж запарила.'],
+     goal: {k: 'visit', scene: 'kv_banya'},
+     hint: 'В сцене места — «Баня» (в имперских землях — «Мыльня»), там «Попариться с веником»: смывает грязь и снимает усталость. Потом — к {banya.d}.',
+     done: ['* {n} оглядывает вас и довольно кивает: «Совсем другие люди. Румяные!»',
+       'Запомните: пар хворь выгоняет и силы прибавляет, а рану не зашьёт. С раной — к знахарке или к лекарю, а ко мне — когда с дороги. Грязь копится сама: день пути, драка, болото — и вы снова пахнете не розой.'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['После пара пьют взвар, а не брагу — брага сердце гонит, а взвар успокаивает. У меня свой кончился.',
+      'Сходите к {snedi.d} в ряд со снедью, возьмите взвар травяной. {snedi~Он|Она} знает, какой мне: с липой да мятой.'],
+     goal: {k: 'buy', item: ['vzvar_travyanoy'], n: 1, from: 'snedi', take: true},
+     hint: 'Купить «Взвар травяной» у {snedi.g} — ряд со снедью («Торг» или «Поручения горожан» → «Пойти»). Отдать {banya.d}.',
+     done: ['* {n} отпивает прямо из кувшина и жмурится: «С липой. {snedi} не забыл{snedi~|а}, значит, ещё помнит, кто {snedi~его|её} в прошлую зиму от простуды выпарил».',
+       'В пути то же самое: после тяжёлого дня — горячее питьё и сон. Кто об этом забывает, тот потом в бою мажет.'],
+     reward: {gold: 80, xp: 30, rep: {snedi: 2}}},
+    {say: ['* {n} понижает голос и косится на дверь.',
+      'В бане люди голые, а голый человек болтлив. Мне за день столько расскажут, сколько гусляр за год не споёт. Слушайте: давеча тут парился один в сером плаще — всё выспрашивал, кто из горожан травами парится да кто за каменку хлеб кладёт.',
+      'Отнесите это {korchmar.d}. Я {korchmar~ему|ей} за дрова должна, а {korchmar~он|она} слух ценит дороже меди. Так и расплачусь.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Передать слух от банщицы', say: ['* {korchmar} наклоняется ближе и слушает, не перебивая.',
+       'Серый плащ, говорите? Так. Значит, дознаватели Ока снова списки пишут. Кто травами парится — у того, выходит, и знахарка знакомая.',
+       'Передайте {banya.d}: за дрова мы в расчёте. И пусть хлеб баннику кладёт потише, а не при гостях.']},
+     hint: 'Сходить в корчму к {korchmar.d} и передать слух. Потом вернуться к {banya.d}.',
+     done: ['В расчёте? Вот и славно. Видите, как у нас: медь — она звенит, а слово — тише, да ходит дальше.',
+       'Будут нужны вести — приходите париться. Где пар, там и разговор.'],
+     reward: {gold: 150, xp: 60, rep: {korchmar: 2}}}]});
+
+const banyaOffer = ['* {n} сидит на пороге бани с мокрым веником в руках, и вид у {n~него|неё} невесёлый.',
+  'Банник у меня балует. Ночью шайки гремят, каменка шипит без огня, а давешний парильщик выскочил с ошпаренной спиной и клянётся, что его кто-то за пятку дёрнул.',
+  'Банник — он за каменкой живёт, дух бани. Не злой, если его уважить: первый пар ему, краюху с солью за печь. Да только нынче люди боятся ему оставлять — Око за такое в списки пишет. Вот он и обиделся.'];
+const banyaForge = {say: ['Теперь железо. Нечисть железа не любит — над порогом гвоздь кованый, и она в узде.',
+    'Сходите к {forge.d} в кузню. Скажите — для меня. {forge~Он|Она} поймёт.'],
+  goal: {k: 'talk', to: 'forge', label: 'Взять гвоздь для бани', say: ['* {forge} выслушивает, хмыкает и выбирает из ящика длинный гвоздь с широкой шляпкой.',
+    'Для бани? Держите. Денег не возьму: {banya} меня когда-то от ломоты в спине выпарил{banya~|а}, век помнить буду.',
+    'Огонь горна — Сварогов огонь, железо из него нечисть чует. Вбейте над дверью шляпкой наружу.']},
+  hint: 'Сходить в кузню к {forge.d} за гвоздём — «Поручения горожан» → «Пойти» (или через «…мастера и люди» в сцене места). Вернуться к {banya.d}.',
+  done: ['* {n} вбивает гвоздь над дверью тремя точными ударами: «Вот. Теперь пусть знает, что хозяйка в бане есть».'],
+  reward: {gold: 60, xp: 40, rep: {forge: 1}}};
+const banyaCheck = {say: ['Последнее. Оставлю за каменкой краюху с солью и полынный веник, а вы посидите в предбаннике тихо, в темноте. Посмотрите, кто гремит. Если банник — он угощение примет и уймётся. А если не банник…'],
+  goal: {k: 'check', stat: 'wis', skill: 'Внимательность', label: 'Посидеть в темноте и посмотреть',
+    ok: ['* Ближе к полуночи за каменкой шуршит, и на свет лучины выползает не банник, а худой, заросший человек в рваном ратном стёганце.',
+      '* Беглый ратник. Ночует в тёплой бане, ест, что люди оставят, и гремит шайками, когда во сне его догоняет война.'],
+    bad: ['* Вы сидите до темноты в глазах. Шорох, капли, скрип половицы — и ничего. Только наутро краюхи за каменкой нет, а соль рассыпана ровным кругом.']},
+  hint: 'Сделать при {banya.p}: проверка Мудрости (Внимательность).',
+  done: ['Ратник? Ох ты ж… А я его — банником. Ладно. Пусть ночует, только шайки не роняет: накормлю, а там видно будет. Старшим про него ни слова — его за побег повесят, а он и так своё отвоевал.',
+    'Спасибо вам. Вы не только баню мне вернули — человека не сдали. Держите, это от души.'],
+  reward: {gold: 400, xp: 150, items: ['bodryashchiy_sbor_20_zavarok'], rep: {giver: 3}},
+  doneBad: ['Краюха пропала, а соль кругом? Значит, принял. Значит, мир у нас с ним.',
+    '* {n} кланяется в тёмный угол бани и только потом поворачивается к вам: «Не видели — и не надо. Его и не положено видеть».'],
+  rewardBad: {gold: 300, xp: 100, rep: {giver: 2}}};
+
+C.tcAdd({id: 'th_banya_2', role: 'banya', title: 'Банник балует', order: 11, after: ['th_banya_1'], excl: ['th_banya_2s'], kinds: ['город'], needs: ['znahar', 'forge', 'temple'],
+  steps: [
+    {offer: banyaOffer.concat(['Начнём с веников. Мне нужна полынь — нечисть её горечь не терпит. У нас полынь продаёт {znahar}, в избе знахарки. Купите пучок.']),
+     goal: {k: 'buy', item: ['polyn'], n: 1, from: 'znahar', take: true},
+     hint: 'Купить «Полынь» у {znahar.g} — «Изба знахарки» («Торг» или «Поручения горожан» → «Пойти»). Отдать {banya.d}.',
+     done: ['* {n} вплетает полынь в берёзовый веник и нюхает: «Горько. То что надо».',
+       'У {znahar.g} и для вас кое-что есть, кстати: сборы, настои, от ран и от яда. В дорогу без настоя не ходите.'],
+     reward: {gold: 60, xp: 30, rep: {znahar: 1}}},
+    banyaForge,
+    {say: ['* {n} мнётся.',
+      'Есть ещё одно. {temple} из храма Ока на днях проходил мимо, смотрел на мою трубу. Боюсь, решит, что я тут ведовством занимаюсь. Сходите к {temple~нему|ней}, скажите, что баня — это баня. Пар, вода да веник. Вас, чужих, {temple~он|она} скорее выслушает.'],
+     goal: {k: 'talk', to: 'temple', label: 'Замолвить слово за баню', say: ['* {temple} слушает молча, сложив руки.',
+       'Чистота тела — не грех, Око и чистоту видит. Пусть парятся люди на здоровье.',
+       'А хлеб за каменку класть — суеверие. Глупость, а не ведовство. В списки за глупость я не пишу, так и передайте. Пока по ночам из её трубы не идёт дым без огня.']},
+     hint: 'Сходить в храм к {temple.d} и замолвить слово за баню. Вернуться к {banya.d}.',
+     done: ['Глупость, говорит? Ну и пусть глупость. Лишь бы не в списки.',
+       '* {n} выдыхает, как после жаркого пара.'],
+     reward: {gold: 80, xp: 40, rep: {temple: 1}}},
+    banyaCheck]});
+
+C.tcAdd({id: 'th_banya_2s', role: 'banya', title: 'Банник балует', order: 11, after: ['th_banya_1'], excl: ['th_banya_2'], kinds: ['село'], needs: ['herb', 'forge'],
+  steps: [
+    {offer: banyaOffer.concat(['Начнём с веников. Сходите к {herb.d}, знахарке, — у неё полынь, крапива, можжевельник. Скажите, для бани. Она знает, какой веник от нечисти.']),
+     goal: {k: 'talk', to: 'herb', label: 'Взять веники для бани', say: ['* {herb} снимает с жерди под потолком связку веников и вяжет их бечёвкой.',
+       'Полынь — от нечисти, крапива — от ломоты, можжевельник — для духа. Передайте: первый пар пусть баннику оставляет, как бабки оставляли. Он не Оку служит, он бане служит.',
+       'И вы, как будут раны, ко мне заходите. За «спасибо» не лечу, но и втридорога не беру.']},
+     hint: 'Сходить к знахарке {herb.d} за вениками — «По селу: мастера и люди» или «Поручения горожан» → «Пойти». Вернуться к {banya.d}.',
+     done: ['* {n} развязывает веники и нюхает полынь: «Горько. То что надо».'],
+     reward: {gold: 60, xp: 30, rep: {herb: 1}}},
+    banyaForge,
+    {say: ['* {n} мнётся.',
+      'Есть ещё одно. {golova}, староста, по селу ходит и ворчит: «Дознаватели Ока мимо проезжали, спрашивали, кто у нас в бане колдует». Сходите к {golova~нему|ней}, скажите, что баня — это баня. Пар, вода да веник.'],
+     goal: {k: 'talk', to: 'golova', label: 'Замолвить слово за баню', say: ['* {golova} чешет затылок.',
+       'Баня — это баня, это я и сам{golova~|а} знаю. Я ж в неё хожу. Дознавателям только дай повод — полсела в списки запишут.',
+       'Ладно. Если спросят — скажу, что у нас и банника-то никакого нет. Только пусть хлеб за каменку кладёт, когда чужих нет.']},
+     hint: 'Сходить в съезжую избу к {golova.d} и замолвить слово за баню. Вернуться к {banya.d}.',
+     done: ['Банника нет, говорит? Ох, не слышал бы он этого…',
+       '* {n} опасливо косится на каменку.'],
+     reward: {gold: 80, xp: 40}},
+    banyaCheck]});
+
+/* ---------- весёлый дом (дом приятных бесед) ---------- */
+C.tcAdd({id: 'th_ves_1', role: 'vesely', title: 'Буян в горнице', order: 5, kinds: ['город'], needs: ['war'],
+  steps: [
+    {offer: ['* {n} встречает вас у порога сама. Платье тёмное, на поясе ключи, глаза быстрые — всё замечают, ничего не выдают.',
+      'Нет-нет, я не за тем вас окликнула, о чём вы подумали. У меня дом бесед: вино, музыка, разговор. И порядок. Кто девушку тронет без спросу — тот за порог.',
+      'А сегодня у меня в горнице сидит один из дружинного двора — пьяный, как бочка, и уже дважды замахивался. Вышибала мой хворает. Выставьте его. Я заплачу.'],
+     goal: {k: 'check', stat: 'str', skill: 'Запугивание', label: 'Выставить буяна за порог',
+       ok: ['* Вы встаёте над ним, и буян вдруг трезвеет. Бормочет что-то про сотника, про честь дружины — и уходит, держась за стену.'],
+       bad: ['* Буян толкает вас так, что вы садитесь на лавку. Но девушки уже кликнули конюха, и вдвоём вы выносите буяна за дверь, как мешок с репой.']},
+     hint: 'Сделать при {vesely.p}: проверка Силы (Запугивание).',
+     done: ['Вот так. Спокойно, без крови. Люблю, когда без крови.'],
+     reward: {gold: 120, xp: 50},
+     doneBad: ['Ну, не богатырь вы, зато не трус. И то хорошо. Буян за дверью — а это главное.'],
+     rewardBad: {gold: 70, xp: 30}},
+    {say: ['Буян — из дружинного двора. Если сотник про это не узнает, через седмицу он вернётся с друзьями.',
+      'Сходите к {war.d}. Мне туда ходить негоже: начнут говорить, что у хозяйки весёлого дома дружина в кармане. А вам — можно.'],
+     goal: {k: 'talk', to: 'war', label: 'Рассказать о буяне из весёлого дома', say: ['* {war} выслушивает, и по лицу видно, что ему стыдно.',
+       'Опять он? Третий раз. Ладно, за пьянство — на конюшню, навоз возить, пока не протрезвеет на всю голову.',
+       'Хозяйке передайте: дружина ей не враг. Но и не сторож. Пусть вышибалу найдёт покрепче — или вас наймёт.']},
+     hint: 'Сходить на дружинный двор к {war.d} — «По городу: мастера и люди». Вернуться к {vesely.d}.',
+     done: ['На конюшню? Хорошо. Конюшня — честная кара, после неё не буянят.'],
+     reward: {gold: 80, xp: 40, rep: {war: 2}}},
+    {say: ['Последнее. Сходите на улицу, поболтайте с людьми. Мне важно знать, что болтают. Если говорят «у хозяйки буяна выкинули» — хорошо. Если говорят «у хозяйки драка» — хуже: тиун придёт за данью.',
+      'Слухи — это мой хлеб, запомните. Кто знает, о чём город шепчется, тот знает, куда идти и кого обходить.'],
+     goal: {k: 'visit', scene: 'tf_hub'},
+     hint: '«По городу: мастера и люди» → «Улица: поболтать с людьми». Потом — к {vesely.d}.',
+     done: ['Говорят, «чужаки буяна выкинули»? Это хорошо. Значит, обо мне не говорят — говорят о вас.',
+       'Видите, как это работает? На улице вам расскажут, где дело, кто кого боится и кто кому должен. Ходите туда почаще.'],
+     reward: {gold: 300, xp: 100, rep: {giver: 2}}}],
+  end: ['Если вам что-то надо узнать в городе, приходите ко мне. Я не скажу, откуда я знаю. Но знаю я многое.']});
+
+C.tcAdd({id: 'th_ves_2', role: 'vesely', title: 'Чужой долг', order: 12, after: ['th_ves_1'], kinds: ['город'], needs: ['trade', 'golova', 'thief'],
+  steps: [
+    {offer: ['* {n} раскрывает толстую книгу с ремешком и проводит пальцем по строке.',
+      'Вот. {trade}, купец с гостиного двора. {trade~Сидел|Сидела} у меня целую зиму: вино, музыка, разговоры до рассвета. А платить — потом, потом. Набежало прилично.',
+      'Я не злая. Но если я одному прощу, мне не заплатит никто. Сходите к {trade~нему|ней}, напомните. Вежливо.'],
+     goal: {k: 'talk', to: 'trade', label: 'Напомнить о долге хозяйке весёлого дома', say: ['* {trade} бледнеет и закрывает счёты.',
+       'Помню я, помню. Отдам, всё отдам — после ярмарки. Обоз у меня на заставе держат, дознаватели Ока проверяют каждый тюк.',
+       'Только скажите ей… Пусть не продаёт мой долг тихим людям. Тогда мне хоть из города беги.']},
+     hint: 'Сходить к купцу {trade.d} на гостиный двор — «По городу: мастера и люди». Вернуться к {vesely.d}.',
+     wait: 'Ну что, был{h~|а} у купца?',
+     done: ['После ярмарки? Это {trade~он|она} всегда говорит.'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['* {n} постукивает пальцем по книге.',
+      'Знаете, как у нас делают? Долг, который нельзя взять, продают. Тихие люди покупают его за полцены, а потом приходят к должнику ночью. Мне — деньги сразу, им — своё. {thief} в дальнем углу корчмы уже спрашивал.',
+      'Или… уговорите меня подождать. Сумеете?'],
+     goal: {k: 'check', stat: 'cha', skill: 'Убеждение', label: 'Уговорить хозяйку подождать',
+       ok: ['* Вы говорите о заставе, об Оке, о том, что разорённый купец не платит никому. {n} долго молчит.',
+         'Ладно. Подожду до ярмарки. Но если {trade~он|она} не заплатит, {trade~его|её} долг будет у тихих, а вы будете у меня в долгу.'],
+       bad: ['* {n} слушает вежливо, а потом кивает кому-то в дверях. Человек в сером уходит, не сказав ни слова.',
+         'Простите. Дело есть дело. Долг продан {thief.d}. Дальше — не моя забота.']},
+     hint: 'Сделать при {vesely.p}: проверка Обаяния (Убеждение).',
+     done: ['Видите, я тоже умею ждать.'],
+     reward: {gold: 100, xp: 60, rep: {trade: 2}},
+     doneBad: ['Не смотрите так. Вы бы на моём месте сделали так же.'],
+     rewardBad: {gold: 150, xp: 40}},
+    {say: ['Теперь отнесите запись тиуну. Всякий долг в городе записывают в съезжей избе — так спокойнее и мне, и должнику. Вот, держите грамотку.'],
+     goal: {k: 'talk', to: 'golova', label: 'Отдать тиуну долговую запись', say: ['* {golova} пробегает глазами грамотку и записывает в свою книгу.',
+       'Записал. Хозяйка у нас аккуратная: каждый долг через меня, и пошлину платит исправно.',
+       'Только знайте: долги нынче покупают не только тихие люди. Дознаватели Ока тоже. Должник — человек сговорчивый: что спросят, то и расскажет.']},
+     hint: 'Сходить к тиуну {golova.d} в съезжую избу. Вернуться к {vesely.d}.',
+     done: ['Записал? Хорошо. Теперь, если что, у меня есть бумага, а не одно слово.'],
+     reward: {gold: 300, xp: 120, rep: {giver: 2}}}],
+  end: ['* {n} закрывает книгу и на мгновение выглядит очень усталой.',
+    'Думаете, мне это нравится? У меня тоже долги: тиуну — за тишину, Оку — за то, что глаза закрывает. Весёлый дом, говорите… Весело тут только гостям.']});
+
+/* ---------- тихие люди ---------- */
+C.tcAdd({id: 'th_thief_1', role: 'thief', title: 'Три черты', order: 6, kinds: ['город'], needs: ['korchmar', 'znahar'],
+  steps: [
+    {offer: ['* {n} не поднимает головы от кружки, только двигает ногой табурет напротив.',
+      'Садись. Не туда — спиной к стене. Вот так. Учиться приш{h~ёл|ла}? Тихим наукам за серебро учат, но сначала мне надо видеть руки.',
+      'Пройдись по городу. Найди прохожего побогаче, подойди вплотную — и срежь кошель. Поймают — «Держи вора!», стража, розыск. Не поймают — значит, есть о чём говорить.'],
+     accept: ['Только не у нищих. Нищих не трогаем — это не по-нашему.'],
+     goal: {k: 'visit', scene: 'tw_go'},
+     hint: 'В сцене места — «Пройтись по городу» (ночью — «Осмотреться»): подойти к прохожему вплотную и «Срезать кошель». Потом — к {thief.d} в дальний угол корчмы.',
+     done: ['* {n} не спрашивает, вышло или нет. Смотрит на ваши руки, потом — в глаза.',
+       'Жив{h~ой|ая}, не в колодках — уже неплохо. Запомни: ночью стража ходит с факелами, псы чуют за три шага. На свету тебя запомнят, в темноте — только «кто-то был».'],
+     reward: {gold: 50, xp: 50}},
+    {say: ['Теперь знак. Наш знак — три черты углём на двери. Где три черты — там свои, там не тронут и спрячут. Где черта перечёркнута — туда не ходи.',
+      'Уголь возьми у {znahar.g}. Не удивляйся: у знахарки уголь берёзовый, чистый, его от хвори пьют. Вопросов {znahar~он|она} не задаёт.'],
+     goal: {k: 'buy', item: ['ugolek'], n: 1, from: 'znahar', take: true},
+     hint: 'Купить «Уголёк» у {znahar.g} — «Изба знахарки» («Торг» или «Поручения горожан» → «Пойти»). Отдать {thief.d}.',
+     done: ['* {n} ломает уголёк и не глядя чертит на столе три косые черты. Потом стирает их рукавом.',
+       'Вот так. Быстро и криво. Ровные черты рисуют дознаватели, когда хотят нас выманить.'],
+     reward: {gold: 60, xp: 30}},
+    {say: ['Последнее. Корчмарь должен знать, что ты теперь здесь сидишь не просто так. Подойди к {korchmar.d} и скажи: «три черты». Только это.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Сказать: «три черты»', say: ['* {korchmar} перестаёт вытирать кружку и смотрит на вас так, будто видит впервые.',
+       'Три черты… Так. Значит, и вы туда же. Ладно. В дальний угол садитесь, никто не тронет.',
+       'Но в моей корчме — ни один кошель не пропадёт. Ни один. Поняли? Я с ними ряд держу, чтобы у меня тихо было.']},
+     hint: 'Сказать {korchmar.d} в корчме: «три черты». Вернуться к {thief.d}.',
+     done: ['Сказал{h~|а}? Хорошо. Теперь ты — наш{h~|а}, хоть и с краю.',
+       'Слух о тебе пойдёт дурной — привыкай. Честные люди будут смотреть косо, зато в «Тёмный угол» корчмы тебя пустят: там скупщик краденого и заказы. А тихим наукам — скрытности, ловким рукам — учу я. «По городу: мастера и люди», найдёшь меня.'],
+     reward: {gold: 200, xp: 80, fame: -1, rep: {giver: 2}}}]});
+
+C.tcAdd({id: 'th_thief_2', role: 'thief', title: 'Меченый перстень', order: 13, after: ['th_thief_1'], kinds: ['город'], needs: ['korobeinik', 'jewel', 'trade'],
+  steps: [
+    {offer: ['* {n} выкладывает на стол перстень с печаткой и тут же накрывает его ладонью.',
+      'Скупка краденого — тоже наука. Мелочь — ложки, пояса, ножи — берёт {korobeinik}, у короба. Сходи к {korobeinik~нему|ней}, скажи: «от тихих». Спроси, возьмёт ли перстень.'],
+     goal: {k: 'talk', to: 'korobeinik', label: 'Сказать: «от тихих людей»', say: ['* {korobeinik} не перестаёт раскладывать ленты, только чуть наклоняет голову.',
+       'Перстень с печаткой? Нет уж. Печатку знают. Меченое я не беру — меня за него на торгу и повесят.',
+       'Пусть несёт к ювелиру. Ювелир печать спилит — и перстень станет просто перстнем. Только ювелир тот ещё скряга.']},
+     hint: 'Сходить к коробейнику {korobeinik.d} — «Торг» или «Поручения горожан» → «Пойти». Вернуться к {thief.d}.',
+     done: ['* {n} хмыкает: «Я так и думал. Проверял, дойдёшь ли».',
+       '* {n} кладёт перстень вам в ладонь.',
+       'Неси к ювелиру. Не торгуйся, просто отдай. {jewel~Он|Она} знает, кому передать деньги.'],
+     reward: {xp: 30, items: ['persten_pechatka']}},
+    {say: ['Ювелир — {jewel}. Лавка у {jewel~него|неё} на виду, а задняя дверь — для своих.'],
+     goal: {k: 'bring', item: ['persten_pechatka'], n: 1, from: 'jewel', take: true},
+     to: 'jewel',
+     hint: 'Отнести перстень-печатку ювелиру {jewel.d} — «По городу: мастера и люди» → ювелир.',
+     done: ['* {jewel} подносит перстень к окну, смотрит печать и меняется в лице.',
+       'Это печать гостиного двора. Это {trade.full}. У {trade~него|неё} обоз ограбили на заставе, а он{trade~|а} думает, что это Око.',
+       'Спилю. Деньги передам тихим. А вам совет: выходите отсюда так, чтобы вас никто не видел. Купцы своих воров ищут лучше, чем стража.'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['* {thief} ждёт вас в переулке за ювелирной лавкой.',
+      'Ну? А теперь — главное. Уйти тихо. Покажи, как ты ходишь, когда на тебя смотрят.'],
+     goal: {k: 'check', stat: 'dex', skill: 'Скрытность', label: 'Уйти от ювелира незамеченным',
+       ok: ['* Вы выходите задней дверью, ныряете за телегу и растворяетесь в толпе. Даже {n} не сразу вас находит.'],
+       bad: ['* За вами увязывается купеческий приказчик. Вы петляете по переулкам, пока {n} не сбивает его с ног «случайно» опрокинутой корзиной.']},
+     hint: 'Сделать при {thief.p}: проверка Ловкости (Скрытность). Тихим наукам учит {thief} — «По городу: мастера и люди».',
+     done: ['Неплохо. Железо снимай, когда идёшь на дело — оно гремит. Темнота — твой друг, факел — враг.',
+       'Держи кошку на верёвку — через забор лазить. И свою долю.'],
+     reward: {gold: 400, xp: 150, items: ['koshka_kryuk'], rep: {giver: 2}},
+     doneBad: ['Шумно. Очень шумно. Учиться тебе ещё и учиться — приходи, научу. За серебро, разумеется.',
+       'Доля твоя — меньше. Я за тебя корзину опрокидывал.'],
+     rewardBad: {gold: 250, xp: 100}}]});
+
+C.tcAdd({id: 'th_thief_3', role: 'thief', title: 'Проданный долг', order: 14, after: ['th_thief_1', 'th_thief_2'], kinds: ['город'], needs: ['temple', 'vesely', 'golova'],
+  steps: [
+    {offer: ['* {n} сегодня не крутит монету. Сидит, сцепив пальцы.',
+      'Есть у нас один старик, щипач. Руки уже не те, а долги остались — у хозяйки весёлого дома. Мы думали, она продаст его долг нам: мы своих не бросаем. А его кто-то перекупил.',
+      'Узнай у {vesely.g}, кому она продала. Тебе она скажет — ты ей, говорят, помогал.'],
+     goal: {k: 'talk', to: 'vesely', label: 'Спросить, кому продан долг старика', say: ['* {vesely} отводит глаза — впервые на вашей памяти.',
+       'Я не знала, кто он. Пришёл человек в сером, без герба, только перстень на пальце. Заплатил вдвое. Кто вдвое платит — тот не для денег покупает.',
+       'Это дознаватель Ока. Простите. Мне свою шею тоже жаль.']},
+     hint: 'Сходить к {vesely.d} в «Весёлый дом» и спросить, кому продан долг. Вернуться к {thief.d}.',
+     done: ['Дознаватель… Так я и думал. Старик ему не нужен. Ему нужно, что старик знает: где наши двери с тремя чертами.'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['Расписку держат в храме Ока, пока дознаватель не придёт за должником. Сходи к {temple.d}. Говорят, Око милостиво — к тем, кто жертвует. Отдай три золотых на храм и спроси расписку.',
+      'Деньги — твои. Я верну. Тихие долги отдают.'],
+     goal: {k: 'pay', sum: 300}, to: 'temple',
+     hint: 'Сходить в храм к {temple.d} и отдать 3 зм «на храм» за расписку старика.',
+     done: ['* {temple} долго смотрит на монеты, потом на вас.',
+       'Око милостиво. Должник раскаялся, долг уплачен — дело закрыто. Вот расписка.',
+       'Но запомните: кто платит за других, о том тоже пишут. Не в списки — пока. В памяти.'],
+     reward: {xp: 60, rep: {temple: 1}}},
+    {say: ['Теперь — последнее. Отнеси расписку тиуну, пусть вычеркнет долг из книги. Чтобы ни Око, ни кто другой его больше не купил.'],
+     goal: {k: 'talk', to: 'golova', label: 'Отдать тиуну расписку', say: ['* {golova} смотрит на расписку с печатью Ока, кряхтит и вычёркивает строку.',
+       'Уплачено — значит уплачено. Я в чужие дела не лезу.',
+       'Только скажу вам по-доброму: дознаватели нынче долги скупают по всему городу. Кто должен — тот теперь не хозяин, а их человек.']},
+     hint: 'Сходить к тиуну {golova.d} в съезжую избу. Вернуться к {thief.d}.',
+     done: ['* {n} молча придвигает к вам кошель, а потом ещё один, поменьше.',
+       'Три золотых — твои. Остальное — за то, что старик спит дома, а не у дознавателя.',
+       'Запомни, что сегодня узнал{h~|а}: долги не продают. Их покупают. И тот, кто купил, — тот и хозяин.'],
+     reward: {gold: 800, xp: 180, rep: {giver: 3}}}],
+  end: ['Будет нужда в тихом деле — приходи. Для своих у нас всегда есть место за столом.']});
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tc_osnovy.js */
+/* Колдовство — поручения горожан: «основы жизни» — корчмарь (продолжение korch_1), староста/тиун, торговка снедью, гончар,
+   гусляр. Формат — в town_chains.js. Цепочки связаны друг с другом и с людьми других групп: банщица, кузнец, тихие,
+   служитель Ока, книжник. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.tcAdd) return;
+
+/* ===================== КОРЧМАРЬ ===================== */
+C.tcAdd({id: 'os_korch_2', role: 'korchmar', title: 'Пар да пиво', order: 12, after: ['korch_1'], needs: ['banya'],
+  steps: [
+    {offer: ['Ну что, обжились? Теперь и вы мне свои люди, а своих я и гоняю. Дело простое: у {banya.g} в мыльне я беру пар для постояльцев, а {banya~он|она} у меня — пиво для своих парильщиков. Счёт у нас давний, и кто кому должен — уж и не упомнить.',
+      'Сходите к {banya.d}, скажите: бочонок за мной, пусть не серчает. И сами там попарьтесь — дорожную грязь с себя смойте, а то от вас конём пахнет на всю корчму.'],
+     goal: {k: 'talk', to: 'banya', label: 'Передать слово от корчмы', say: ['* {banya} вытирает красные руки о передник и смеётся.',
+       '«Бочонок за {korchmar~ним|ней}? Скажите {korchmar~ему|ей}: два бочонка, а не один, и веники берёзовые {korchmar~он|она} мне ещё с прошлого раза {korchmar~обещал|обещала}. Ну да ладно, своим и в долг можно».',
+       '«А вы раздевайтесь, коли пришли. Пар не терпит, когда о нём говорят, а не парятся».']},
+     hint: 'Сходить к {banya.d} в мыльню и передать слово от {korchmar.g}. Мыльня — кнопка «Мыльня» или «Баня» в сцене места.',
+     done: ['«Два бочонка?! Ох и {banya~жаден|жадна}, ох и… а впрочем, {banya~прав|права}. Веники я и правда {n~забыл|забыла}».'],
+     reward: {gold: 60, xp: 30, rep: {banya: 2}}},
+    {say: ['А теперь — вправду попарьтесь. Не смейтесь: кто с дороги в мыльню не ходит, у того и сон худой, и хворь липнет. В мыльне не только моются: там и лечат, и новости узнают, и о деле договариваются.'],
+     goal: {k: 'visit', scene: 'kv_banya'},
+     hint: 'Зайти в мыльню (кнопка «Мыльня» или «Баня» в сцене места) и вернуться к {korchmar.d}.',
+     done: ['* {n} оглядывает вас и одобрительно кивает: «Другой человек. Вот теперь и за стол можно».',
+       '«Запомните: мыльня после дальней дороги — первое дело, а после боя — второе, после знахарки. {banya} кого хочешь на ноги поставит, а чего не может — скажет, к кому идти».'],
+     reward: {gold: 100, xp: 50, rep: {giver: 2}}}],
+  end: ['И ещё: {banya} всё про всех знает. Языком не треплет, но если спросить по-доброму — подскажет. Дружите с {banya~ним|ней}.']});
+
+C.tcAdd({id: 'os_korch_3', role: 'korchmar', title: 'Три черты углём', order: 14, after: ['korch_1', 'os_korch_2'], needs: ['banya', 'thief'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} понижает голос и косится на дверь.',
+      'Гляньте на заднюю дверь, ту, что к колодцу. Видите? Три черты углём. Я их стираю — а наутро они опять. Это знак тихих людей: тут, мол, есть должник, и долг его уже продан.',
+      'Я никому не {n~должен|должна}, слышите? Значит, кто-то из моих постояльцев. Мне в корчме такого не надо: сегодня черты, а завтра красного петуха под стреху пустят. Помогите разобраться — только тихо.'],
+     accept: ['Сперва к {banya.d}. В мыльне люди языки распускают, а {banya~он|она} слушает. Если кто из моих задолжал — {banya~он|она} знает.'],
+     goal: {k: 'talk', to: 'banya', label: 'Спросить про три черты на двери корчмы', say: ['* {banya} долго молчит, плещет водой на камни.',
+       '«Три черты… Ох. Ходит к вам в корчму возчик один, с обозов. Проигрался в кости в тёмном углу, а долг его тихие перекупили. Он у меня третий день отпаривается, домой идти боится».',
+       '«Только вы на него не наседайте. Он не вор — дурак. Идите к {thief.d}, {thief~он|она} знает, у кого этот долг. Скажете, что от меня, — разговаривать будут».']},
+     hint: 'Расспросить {banya.a} в мыльне про знак на двери корчмы.',
+     done: ['«Возчик, значит. Я так и {n~думал|думала}. А долг у тихих… плохо. Тихие долги, бывает, и дознавателям Ока продают — им всякий должник годен в списки».'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['Сходите к {thief.d}. Где {thief~его|её} искать — сами знаете: «По городу: мастера и люди». Скажите, что корчма за возчика ручается, и спросите, сколько.'],
+     goal: {k: 'talk', to: 'thief', label: 'Спросить о долге возчика', say: ['* {thief} не отрывается от своего дела и говорит будто не вам.',
+       '«За корчму, значит, хлопочете. Похвально. Долг — сорок медяков да проценты, итого сто двадцать. Принесёте сами — черты сотрём. Не принесёте — будет четвёртая черта, а четвёртую мы не углём рисуем».',
+       '«И передайте {korchmar.d}: мы корчмы не трогаем. Нам корчма — что колодец: из неё все пьют».']},
+     hint: 'Найти {thief.a} через «По городу: мастера и люди» и узнать сумму долга.',
+     done: ['«Сто двадцать… За дурака-возчика. Ладно. У меня в кассе сейчас только на муку. Отнесите им свои — я верну, слово {n~корчмаря|корчмарки}».'],
+     reward: {xp: 30}},
+    {say: ['Отдайте {thief.d} сто двадцать медяков. Свои, да. Не бойтесь, я не обману: в корчме слово держат крепче, чем в съезжей избе.'],
+     goal: {k: 'pay', sum: 120}, to: 'thief',
+     hint: 'Отдать {thief.d} 120 мм за долг возчика. Потом вернуться к {korchmar.d}.',
+     done: ['* {thief} пересчитывает медь, не глядя, и кивает. «Черты к утру не будет. А вы — запомним вас. Тихие люди добро помнят не хуже, чем худо».'],
+     reward: {xp: 40, rep: {thief: 2}}},
+    {say: ['* Вы возвращаетесь к {korchmar.d}.'],
+     hint: 'Вернуться к {korchmar.d} в корчму и рассказать, что долг отдан.',
+     done: ['* {n} высыпает перед вами медь — больше, чем вы отдали. «Сто двадцать — ваши, а сверху — за то, что тихо. Возчик мне отработает: будет у меня дрова колоть до самой весны».',
+       '«И вот что ещё. Если вам когда понадобится что-то… не на торгу — вы теперь знаете, к кому. Только меня не поминайте. Мне корчму держать».'],
+     reward: {gold: 360, xp: 100, rep: {giver: 3}}}]});
+
+/* ===================== СТАРОСТА / ТИУН ===================== */
+C.tcAdd({id: 'os_golova_1', role: 'golova', title: 'Пришлых записать', order: 2, needs: ['korchmar'],
+  steps: [
+    {offer: ['Стой-ка. Чьих будете, откуда? Я тут {n.t}, мне за здешних людей перед князем отвечать. Пришлых у нас пишут — кто пришёл, зачем, надолго ли. Время такое: беглые ратники по дорогам, беженцы после мора, а у ворот, глядишь, и братья Ока со своими списками.',
+      'Записать вас запишу. Но мне надо знать, что вы не лихие люди. Человека видно по делу. У {korchmar.g} в корчме на стене объявления — возьмите любое и доведите до конца. Тогда и поговорим.'],
+     goal: {k: 'job', n: 1},
+     hint: 'Взять любое дело — в корчме («Корчма: наёмники, объявления, песни») или у людей на улице — и довести до конца. Потом к {golova.d} в съезжую избу.',
+     wait: 'Дела не вижу. Доска в корчме, у {korchmar.g}. Не тяните — пустых ртов здесь и без вас хватает.',
+     done: ['* {n} обмакивает перо и долго выводит ваше имя.',
+       '«Вот. Теперь вы здесь не бродяги, а люди при деле. Будут спрашивать — скажете, {n.t} вписал».'],
+     reward: {gold: 100, xp: 50}},
+    {say: ['И раз уж вы ходячие — грамоту мне отнесите. Гонца нет: один захворал, другого в ополчение забрали. Ничего тайного — подать посчитана, пусть соседи знают, что мы своё отдали, и с нас второй раз не тянули.',
+      'Выйдите на карту — там видно, какие места рядом. Дойдите до ближнего села или города, отдайте грамоту тамошнему старшему и возвращайтесь. По дороге смотрите в оба: кто ночью идёт, тот волков дразнит.'],
+     goal: {k: 'travel', n: 1},
+     hint: 'Выйти на карту, дойти до любого соседнего села или города и вернуться назад. Потом — к {golova.d}.',
+     wait: 'Грамота всё ещё при вас? Карта — за воротами, ноги — при вас.',
+     done: ['«Дошли, значит. И назад вернулись, что ещё ценнее. Не всякий возвращается: кто в пути пропал, того мы потом в другой список пишем».',
+       '* {n} отсчитывает медь и добавляет к ней свёрнутую бересту. «А это вам. Пишите, куда ходили и что видели. Кто дорогу записывает, тот её второй раз не теряет».'],
+     reward: {gold: 150, xp: 60, items: ['pisalo_i_beresta_10_listov']}}],
+  end: ['Будет нужда — заходите. У меня дел всегда больше, чем рук. Спорщиков одних — на седмицу вперёд.']});
+
+C.tcAdd({id: 'os_golova_2', role: 'golova', title: 'Коза и капуста', order: 14, after: ['os_golova_1'], needs: ['snedi', 'forge'],
+  steps: [
+    {offer: ['* {n} трёт виски, будто у {n~него|неё} болит голова.',
+      'Вы мне сейчас как родные. Спорят у меня двое — третий день, с утра до ночи, под самыми окнами. {forge} — у {forge~него|неё} коза. И {snedi} — у {snedi~него|неё} капуста. Ну, была капуста. Теперь коза сытая, а капусты нет.',
+      'Мне их рассудить — себе врага нажить, а то и двух: без кузни город не стоит, а без снеди — и подавно. Сходите к обоим, выслушайте. Свежий человек, может, правду и увидит.'],
+     goal: {k: 'talk', to: 'snedi', label: 'Выслушать про капусту', say: ['«Ах, вас {golova} {golova~прислал|прислала}! Ну слушайте. Капусту я {snedi~растил|растила} за огородом, под самым тыном. Три кочана на засолку, на всю зиму. {snedi~Пришёл|Пришла} — один кочан, и тот обглодан. А коза {forge.g} стоит, жуёт и на меня глядит!»',
+       '«Пусть {forge} платит. Три кочана — это три кочана. И тын пусть починит, {forge~он|она} же {forge.t}, а не я».']},
+     hint: 'Выслушать {snedi.a} — ряд со снедью.',
+     done: ['«Ну, одну сторону вы слышали. Теперь — вторую. Без второй суд — это не суд, а сплетня».'],
+     reward: {gold: 30, xp: 20}},
+    {say: ['Теперь к {forge.d}. Кузню найдёте через «По городу: мастера и люди» — по стуку, если что.'],
+     goal: {k: 'talk', to: 'forge', label: 'Выслушать про козу', say: ['* {forge} опускает молот и утирает лоб.',
+       '«Коза моя, не спорю. Только тын у {snedi.g} гнилой, его ветер валит, не то что коза. Я {snedi~ему|ей} предлагал{forge~|а} новые петли сковать да колья поставить — {snedi~он|она} нос воротит, мол, денег жалко».',
+       '«Три кочана заплачу, не обеднею. А вот тын пусть сам{snedi~|а} чинит. Не то моя коза завтра опять там пастись будет, и не по моей вине».']},
+     hint: 'Выслушать {forge.a} в кузне — «По городу: мастера и люди».',
+     done: ['«Обоих выслушали? Ну, рассудите. Я рядом постою, а вы скажите — так, чтоб оба ушли не обиженные. Это трудней, чем волка убить».'],
+     reward: {gold: 30, xp: 20}},
+    {say: ['Говорите. Как по-вашему — кто прав? В старину рядили у дуба, по Перуновой правде: кто не прав — тот платит, а кто обижен — тот прощает. Нынче рядим в съезжей избе. Но правда-то одна.'],
+     goal: {k: 'check', stat: 'wis', skill: 'Дипломатия', label: 'Рассудить спор', ok: ['* Вы говорите, что за капусту платит хозяин козы, а тын чинят вместе: {forge} куёт петли, {snedi} даёт колья. {snedi} фыркает, {forge} хмыкает — и оба кивают.',
+       '«Вот так, — говорит {n}. — Оба недовольны, значит — справедливо»'],
+       bad: ['* Вы говорите — а {snedi} уже кричит, что вы за кузнеца, и {forge} уходит, хлопнув дверью. Коза победила.',
+         '«Ну что ж, — вздыхает {n}. — Не всякий спор с первого раза рассудишь. Я сам{n~|а} годами учусь. Ничего, остынут — помирю»']},
+     hint: 'Рассудить спор при {golova.p}: «Рассудить спор» (Мудрость, Дипломатия).',
+     done: ['«Ловко. Хотите, я скажу везде, что вы рассудили? Люди любят, когда спор кончается, а не тянется. Это вам слава, а слава — хлеб для пришлого».'],
+     reward: {gold: 200, xp: 90, fame: 1, rep: {snedi: 2, forge: 2}},
+     doneBad: ['«Вот вам за труды. Не за суд — за то, что пошли и выслушали. Это тоже немало»'],
+     rewardBad: {gold: 80, xp: 50}}]});
+
+C.tcAdd({id: 'os_golova_3', role: 'golova', title: 'Грамота с печатью', order: 16, after: ['os_golova_1', 'os_golova_2'], needs: ['temple', 'book'], kinds: ['город'],
+  steps: [
+    {offer: ['* {n} держит в руках пергамент так, будто это змея.',
+      'Пришло от дознавателей Ока. Списки. «Кто травы варит, кто старым богам мёд носит, кто у капища был». Я должен приложить печать — мол, здешний тиун знает этих людей, люди такие есть, имена верны.',
+      'Я печать приложу. Мне голова дороже. Но половину имён тут я в глаза не видел, а одного — хоронили по зиме. Кто-то эти списки писал не из святости, а по злобе или за долги. Помогите мне понять — кто.'],
+     accept: ['Сперва к служителю Ока. Спросите, откуда списки. Вежливо — с ними иначе нельзя.'],
+     goal: {k: 'talk', to: 'temple', label: 'Спросить, откуда списки', say: ['* {temple} отвечает книжно и негромко, глядя мимо вас — туда, где над дверью звезда о восьми лучах.',
+       '«Списки составлены по слову свидетелей, да хранит их Свет. Свидетели приходили сами. Иные — с долговыми записями: они желали очистить совесть… и кошелёк».',
+       '«Переписывал их {book}, книжник. Если в именах ошибка — то ошибка писца, а не Ока. Око не ошибается».']},
+     hint: 'Расспросить {temple.a} о списках — «По городу: мастера и люди» или святыня Ока.',
+     done: ['«С долговыми записями… Так и думал. Долги тихих людей продают дознавателям. Должник в списке — должник без долга, верно? Мёртвому платить не надо»'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['К {book.d}. Если {book~он|она} переписывал{book~|а} — {book~он|она} помнит, что было в черновиках. Писцы всё помнят, это их проклятье.'],
+     goal: {k: 'talk', to: 'book', label: 'Спросить о черновиках списков', say: ['* {book} закрывает дверь лавки и лишь тогда говорит.',
+       '«Да, переписывал{book~|а}. Мне платят — я пишу. Но черновик я сохранил{book~|а}. Вот он. Видите, у шести имён на полях пометка — три черты углём. Знак тихих. Эти имена им проданы».',
+       '«Только черновик вам не дам. Сверьте сами, при мне, и уходите. Я не хочу, чтоб и моё имя кто-то вписал».']},
+     hint: 'Найти {book.a} — «По городу: мастера и люди» — и узнать про черновик списков.',
+     done: ['«Три черты на полях… Ну что ж. Сверим. Сядьте рядом, вы глазами моложе»'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['* {n} раскладывает на столе оба листа — чистовик с печатью дознавателей и черновик книжника.', 'Сверяйте. Мне нужны имена, что вписаны по долгу, а не по делу. Их я вычеркну до печати — пусть Око спросит, отвечу: ошибка писца.'],
+     goal: {k: 'check', stat: 'int', skill: 'Грамота', label: 'Сверить списки', ok: ['* Вы находите все шесть имён, и ещё одно — того, кого хоронили по зиме. {n} молча вычёркивает их, ставит печать и откладывает перо.'],
+       bad: ['* Буквы пляшут, чернила расплылись. Вы находите только два имени. {n} вычёркивает их, долго смотрит на остальные — и ставит печать.']},
+     hint: 'Сверить списки при {golova.p}: «Сверить списки» (Разум, Грамота).',
+     done: ['«Семь человек спят сегодня спокойно и не знают, кому этим обязаны. Пусть так и будет. А вам — вот: тул для грамот, кожаный, сам{n~|а} с ним ходил{n~|а}. И печать моя на вашей подорожной — где тиуна знают, там вас пропустят».'],
+     reward: {gold: 400, xp: 160, items: ['tul_dlya_gramot'], fame: 1, rep: {book: 2}},
+     doneBad: ['«Двое — тоже люди. Не корите себя: эти списки не нами начаты и не нами кончатся. Вот вам за труды»'],
+     rewardBad: {gold: 200, xp: 100, items: ['tul_dlya_gramot']}}],
+  end: ['И никому ни слова. Ни в корчме, ни в мыльне. Особенно в мыльне.']});
+
+/* ===================== ТОРГОВКА СНЕДЬЮ ===================== */
+C.tcAdd({id: 'os_snedi_1', role: 'snedi', title: 'Сума не пустая', order: 3,
+  steps: [
+    {offer: ['Эй, пришлые! Да-да, вы. Вижу, сума у вас тощая, как постная седмица. В дорогу собираетесь — а что жевать будете? Корчмы в лесу нету, а грибы, мил человек, не всякие едят.',
+      'Возьмите у меня харч в дорогу: сухари да вяленое мясо. Лёгкое, не портится, на день сытости. Возьмёте — расскажу, как в пути не оголодать.'],
+     goal: {k: 'buy', item: ['harch_v_dorogu_na_den_suhari_vyalenoe_myaso'], n: 1, from: 'snedi'},
+     hint: 'Купить «Харч в дорогу на день» у {snedi.g} — ряд со снедью («Торг»). Харч оставить себе.',
+     done: ['«Вот. Харч держите в суме, а не в телеге: телегу и отнять могут. Сытый в бою крепче, голодный — слабее, это всякий ратник скажет. А когда кончится — купите ещё, у меня или у коробейника».'],
+     reward: {gold: 40, xp: 30}},
+    {say: ['А теперь — поторгуйтесь со мной. Да не стесняйтесь! Кто у нас без торга покупает, того дурнем считают и цену вдвое ломят. Торг — это не жадность, это разговор.'],
+     goal: {k: 'haggle', n: 1, from: 'snedi'},
+     hint: 'У лавки {snedi.g} нажать «Поторговаться» и сторговаться. Не вышло — попробуйте ещё или у другого торговца.',
+     wait: 'Не сторговались ещё? Ну так попробуйте. Я не кусаюсь. Почти.',
+     done: ['«Ишь! Сбили-таки. Ладно, ладно, своим — уступлю. Запомните: кто с торговцем по-доброму, тому и цена добрее. А кто за кого слово замолвит, тому и вовсе скидка».'],
+     reward: {gold: 60, xp: 40, rep: {giver: 2}}},
+    {say: ['Последнее. Переночуйте разок под небом, у костра. Сварите на огне, что купили, поглядите, сколько сил оно даёт. Кто в пути ночевал — тот знает цену хлебу. А кто только в корчме — тот и в лесу дорогу спрашивает у белок.'],
+     goal: {k: 'night', where: 'camp', n: 1},
+     hint: 'Выйти на карту и встать лагерем: «Встать на привал» → «Спать до утра». Потом вернуться к {snedi.d}.',
+     done: ['«Ну? Живы? Не замёрзли? Вот теперь вы путники, а не гости. В пути первым делом кончается хлеб, потом — терпение, потом — сила. Хлеб у меня есть, остальное — ваше дело»',
+       '* {n} суёт вам в руки тёплый пирог, завёрнутый в тряпицу. «На дорогу. Не за деньги — за то, что слушали».'],
+     reward: {gold: 100, xp: 60, items: ['dish_pirog']}}]});
+
+C.tcAdd({id: 'os_snedi_2', role: 'snedi', title: 'Каша для пришлых', order: 13, after: ['os_snedi_1'], needs: ['banya'],
+  steps: [
+    {offer: ['* {n} мешает в большом котле кашу, хотя торг уже кончился.',
+      'Видели у ворот беженцев? С дальних сёл, после мора. У стариков на руках волдыри, у баб — глаза пустые. Их в город не пускают: {golova} боится, что мор занесут. Я им кашу ношу. Из своих запасов, в долг, у которого должника нет.',
+      'Только запасы не бездонные, а {golova} на меня косится. Сходите к {golova.d}, спросите — можно ли кормить. Вам {golova~он|она} скажет то, чего мне не скажет.'],
+     goal: {k: 'talk', to: 'golova', label: 'Спросить о беженцах у ворот', say: ['* {golova} долго молчит, глядя в окно на ворота.',
+       '«Кормить — пусть кормит. Я не зверь. Но за воротами. И пусть сперва {banya} их отмоет, с полынью, с щёлоком — мор водой гонят, это ещё бабки знали. Отмоются — пущу в сарай у тына».',
+       '«А что из своего кормит — передайте: снедь я в подать посчитаю. Не всю, но посчитаю»']},
+     hint: 'Спросить {golova.a} о беженцах — съезжая изба, через «!» в сцене места.',
+     done: ['«В подать посчитает? Ишь ты. Ну, значит, есть ещё в {golova.p} сердце. Теперь — к {banya.d}»'],
+     reward: {gold: 40, xp: 30}},
+    {say: ['Попросите {banya.a} истопить мыльню для них. Задаром {banya~он|она} не станет, дрова денег стоят, но для беженцев, может, и уступит.'],
+     goal: {k: 'talk', to: 'banya', label: 'Попросить истопить мыльню для беженцев', say: ['«Для пришлых с волдырями? — {banya} ставит ушат на пол. — Истоплю. Полыни у знахарки возьму, щёлок у меня свой. Только дрова — с вас. Ну, с {snedi.g}. Пусть даст на дрова, хоть медяками».',
+       '«И скажите {snedi.d}: стариков вперёд пусть ведёт. Старые мор первыми ловят, первыми и отмываются»']},
+     hint: 'Сходить к {banya.d} в мыльню и попросить истопить для беженцев.',
+     done: ['«На дрова, значит. У меня сейчас в кошеле — ветер. Всё в котёл ушло»'],
+     reward: {xp: 30}},
+    {say: ['Дайте {banya.d} на дрова. Шестьдесят медяков. Знаю, это немного — но и у вас кошель не бездонный. А я верну. Не деньгами — едой, она у меня дороже денег.'],
+     goal: {k: 'pay', sum: 60}, to: 'banya',
+     hint: 'Отдать {banya.d} 60 мм на дрова для мыльни. Потом вернуться к {snedi.d}.',
+     done: ['* {banya} кивает и уходит топить. Вечером над мыльней валит дым, а у ворот впервые за много дней кто-то смеётся.'],
+     reward: {xp: 40, rep: {banya: 2}}},
+    {say: ['* Вы возвращаетесь в ряд со снедью.'],
+     hint: 'Вернуться к {snedi.d} в ряд со снедью.',
+     done: ['«Отмылись. {n~Слышал|Слышала}. Вот вам за дрова, а вот — сверху: вяленая рыба да солонина, в дорогу. И знайте: пока я торгую, вы у меня голодными не уйдёте»',
+       '«А беженцы… Иные останутся. Руки рабочие, головы светлые. Город от них не обеднеет»'],
+     reward: {gold: 260, xp: 90, items: ['ryba_solenaya_funt', 'solonina_funt'], rep: {giver: 3, golova: 1}}}]});
+
+/* ===================== ГОНЧАР ===================== */
+C.tcAdd({id: 'os_gonchar_1', role: 'gonchar', title: 'Битые кружки', order: 5, needs: ['korchmar'],
+  steps: [
+    {offer: ['* {n} сидит у круга, руки по локоть в глине.',
+      'Вы из корчмы идёте? Тогда передайте {korchmar.d}: за сорок кружек, что у {korchmar~него|неё} в драке побили, я жду денег с прошлой ярмарки. Глина — она дешёвая, а печь — нет. Дрова, мил человек, сами в печь не прыгают.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Напомнить о кружках от гончара', say: ['* {korchmar} морщится, как от кислого.',
+       '«Сорок кружек… Тридцать! Десять {gonchar~он|она} сам{gonchar~|а} кривыми {gonchar~слепил|слепила}, их и бить не надо было».',
+       '«Передайте: заплачу. Пусть только новых сделает — и покрепче, на драку. А лучше — пусть сам{gonchar~|а} приходит, пиво за мой счёт, там и сочтёмся»']},
+     hint: 'Сходить в корчму к {korchmar.d} и напомнить о долге за кружки.',
+     done: ['«Тридцать, значит? Ну, тридцать так тридцать. И пиво — за {korchmar~его|её} счёт. Это по-соседски»'],
+     reward: {gold: 50, xp: 30, rep: {korchmar: 1}}},
+    {say: ['Раз уж вы такие ходкие — поглядите, чем у нас в «Делах» заняться можно. Там и ремеслу учатся, и зелья варят, и просто ждут. А кто сам зелья варит — тому мои корчажки нужны: без корчажки отвар в суме не унесёшь.'],
+     goal: {k: 'visit', scene: 'dt_hub'},
+     hint: 'Открыть «Дела: подождать, зелья, учёба, ремесло» в сцене места и посмотреть, что там есть. Потом — к {gonchar.d}.',
+     done: ['«Видели? Вот. Кто руками умеет — тот без хлеба не останется. А если отвар какой сварите или у знахарки купите — во что нальёте? То-то же».',
+       '* {n} ставит перед вами две глиняные корчажки, ещё тёплые от печи, и ведро. «Не продаю — дарю. За то, что с корчмой меня помирили»'],
+     reward: {gold: 80, xp: 50, items: ['korchazhka_glinyanaya_pod_zele', 'korchazhka_glinyanaya_pod_zele', 'vedro']}}],
+  end: ['Корчажки берегите. Битая корчажка — это пустой отвар, а пустой отвар в бою — это… ну, вы поняли.']});
+
+/* ===================== ГУСЛЯР ===================== */
+C.tcAdd({id: 'os_song_1', role: 'song', title: 'Люди и вести', order: 4, kinds: ['город'], needs: ['korchmar'],
+  steps: [
+    {offer: ['* {n} перебирает струны и, не поднимая глаз, говорит будто сам{n~|а} с собой.',
+      'Песня — она как река: начало где-то в горах, а кто его видел? Я песни из слухов делаю. Кто что сказал, кто кого побил, где мёртвые встали, где обоз пропал. А вы, вижу, слушать не умеете. Хотите — научу?',
+      'Первое: загляните в «Люди и вести». Там всё, что в городе говорят: кто приехал, кто уехал, кто чего ищет. Вести — это деньги, если их вовремя услышать.'],
+     goal: {k: 'visit', scene: 'w2_more'},
+     hint: 'Открыть «Люди и вести» в сцене места. Потом — к {song.d}.',
+     done: ['«Ну? Хоть одно слово запомнили? Вот. Кто вести знает, тот на дело приходит первым, а не к пустой доске»'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['Второе: выйдите на улицу. У колодца кумушки, на лавке старики, у ворот — стража. «Улица: поболтать с людьми». Половина — враки, но в каждой враке есть зерно.'],
+     goal: {k: 'visit', scene: 'tf_hub'},
+     hint: 'Открыть «Улица: поболтать с людьми» в сцене места. Потом — к {song.d}.',
+     done: ['«Враки, говорите? Конечно, враки. А теперь подумайте: зачем человеку врать именно это? Вот где песня начинается»'],
+     reward: {gold: 50, xp: 30}},
+    {say: ['И третье — работа. Скажите {korchmar.d}, что вечером я пою у {korchmar~него|неё}. Пусть место у печи освободит и пива не жалеет: песня всухую не идёт.'],
+     goal: {k: 'talk', to: 'korchmar', label: 'Передать, что вечером поёт гусляр', say: ['«{song} поёт? — {korchmar} расцветает. — Ох, вот это хорошо. Когда {song~он|она} поёт, народ пьёт вдвое, а дерётся вдвое меньше».',
+       '«Скажите: место у печи — {song~его|её}. И пусть ту, про Купалу, не поёт — не при братьях Ока. Пусть поёт про обоз, ту, где все плачут»']},
+     hint: 'Сходить в корчму и передать {korchmar.d} слово от {song.g}. Потом вернуться к {song.d}.',
+     done: ['«Про Купалу не петь… Не петь. А как петь про лето, не поминая Купалы? Ладно. Спою про обоз. Про обоз они плачут, им нравится»',
+       '«Приходите вечером. Сядете у печи — услышите, как из слухов песня делается. А вот вам за ноги — и слушайте, слушайте всегда»'],
+     reward: {gold: 150, xp: 70, rep: {korchmar: 1}}}]});
+
+C.tcAdd({id: 'os_song_2', role: 'song', title: 'Песня, которой нет', order: 15, after: ['os_song_1'], kinds: ['город'], needs: ['temple', 'book', 'korchmar'],
+  steps: [
+    {offer: ['* {n} откладывает гусли — и это так непохоже на {n~него|неё}, что вы настораживаетесь.',
+      'Есть одна песня. Старая, про Велеса и медведя, про то, как он души через реку переводит. Её моя бабка пела, а ей — её бабка. Я её пою… пел{n~|а}. На торгу нельзя: братья Ока слушают. В корчме — с оглядкой.',
+      'Я старею. Помру — и песня со мной. Хочу её записать. Но сперва — узнайте у служителя Ока, можно ли. Если запишу без спроса и найдут — меня в списки. А если спрошу сам{n~|а} — меня в списки тем более.'],
+     goal: {k: 'talk', to: 'temple', label: 'Спросить, можно ли записать старую песню', say: ['«Песню? — {temple} поднимает бровь. — Песни о ложных богах надлежит забыть. Но…»',
+       '* {temple} оглядывается, хотя в святыне никого нет.',
+       '«…но записанное — не петое. Запись — это память, а не служба. Если она будет лежать в лавке книжника, а не звучать на торгу, — Око её не видит. Я вам этого не говорил{temple~|а}»']},
+     hint: 'Расспросить {temple.a} — «По городу: мастера и люди» или святыня Ока.',
+     done: ['«Не видит, значит… Око не видит. Ха! Впервые слышу, чтоб Око чего-то не видело. Ну что ж. Значит — к книжнику»'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['Сходите к {book.d}. Попросите записать. Я сам{n~|а} не пойду — меня в лавке все знают, а вас — никто.'],
+     goal: {k: 'talk', to: 'book', label: 'Попросить записать старую песню', say: ['«Записать? — {book} вздыхает. — Запишу. Я много чего записал{book~|а}, что лучше не держать на виду. Но писать — со слов {song.g}. Пусть приходит ночью, с чёрного хода».',
+       '«И пусть знает: держать буду в сундуке, не в лавке. Если придут с обыском — сундук не мой»']},
+     hint: 'Найти {book.a} — «По городу: мастера и люди» — и попросить записать песню.',
+     done: ['«Ночью. С чёрного хода. Как вор. Ну что ж — песня того стоит. А теперь — последнее. Самое страшное»'],
+     reward: {gold: 50, xp: 40}},
+    {say: ['Спойте её со мной. Один раз — в корчме, при всех. Пока она ещё живая, а не на бересте. Я начну, вы подхватите. Не бойтесь — {korchmar} дверь прикроет, а народ у печи свой.'],
+     goal: {k: 'check', stat: 'cha', label: 'Спеть старую песню в корчме', ok: ['* Вы поёте — сперва тихо, потом громче. Корчма замолкает. На последнем куплете подпевают даже те, кто не знал слов. {korchmar} утирает глаза краем передника.'],
+       bad: ['* Голос срывается на втором куплете. {n} поёт дальше {n~один|одна}, вы только отбиваете ритм ладонью. Корчма слушает — но слушает {n.a}, а не вас.']},
+     hint: 'Спеть с {song.i}: «Спеть старую песню в корчме» (Обаяние).',
+     done: ['«Вот. Теперь её помню не {n~я один|я одна} и не одна береста. Теперь её помнит корчма. А корчма — это город»',
+       '* {n} протягивает вам потёртый мешочек. «Здесь всё, что за эту песню мне кидали за двадцать лет. Немного. Но это — ваше»'],
+     reward: {gold: 450, xp: 150, fame: 1, rep: {book: 1, korchmar: 2}},
+     doneBad: ['«Ничего. Песня не пропала — я спел{n~|а}, корчма слышала. А голос — дело наживное. Вот вам за смелость: петь при всех то, что запрещено, — это смелость»'],
+     rewardBad: {gold: 250, xp: 100}}],
+  end: ['Если когда-нибудь услышите эту песню в другом городе — знайте, это вы её туда принесли.']});
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* stat_jabs.js */
 /* Колдовство — подначки по слабым местам героя (Ник 30.11). Без DOM.
    Люди судят по тому, в чём сами сильны: книжник и писарь — по уму, жрец, волхв, знахарь и старики — по мудрости,
