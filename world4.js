@@ -11105,6 +11105,82 @@ C.ringPrep = function (g, r, h) { if (!g || !r) return null; const hh = h || her
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* quest_voices.js */
+/* Колдовство — живые голоса в делах (Ник 30.11: «реплики внутри квестов иногда очень унылы»). Без DOM.
+   • Ранили — по имени: кого зацепило и как, а не «кого-то из ваших».
+   • После каждого препятствия спутник может сказать слово (≈ в половине случаев): удалось — похвалит или съязвит,
+     не вышло — поворчит, подбодрит или посмеётся; ранили — пожалеет или прибавит перца. Говорит другой герой отряда или наёмник,
+     не тот, кто делал. Говорят по нраву: весёлый, ворчун, тихий, суровый — каждый по-своему; одно и то же в одном деле не повторяется.
+   C.qVoice(g, j, kind) → строка или null; kind: ok | close | bad | hurt. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !Q.resolve) return;
+C.QVOICE = Object.assign({P: 0.5}, C.QVOICE || {});
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+const first = n => String(n || '').split(/[ ,]/)[0];
+const sx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const fillS = (t, sp, h) => t.replace(/\{~([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => sx(sp, a, b)).replace(/\{([^{}|~]*)\|([^{}|]*)\}/g, (m, a, b) => sx(h, a, b))
+  .replace(/\{s\}/g, first(sp.name)).replace(/\{h\}/g, first(h ? h.name : ''));
+
+/* ---------- раны по имени ---------- */
+const HURT1 = ['{h} оступается и рассекает колено о камень — кровь в сапоге.', '{h} получает по рёбрам так, что дух вон; дышит теперь осторожно.', '{h} раздирает ладонь до мяса — перевязывать придётся на ходу.',
+  'Ветка хлещет {h:a} по лицу — бровь рассечена, глаз заплывает.', '{h} неудачно падает на плечо: рука висит, пальцы еле слушаются.', '{h} подворачивает ногу и шипит сквозь зубы — идти можно, бежать нельзя.',
+  'У {h:g} на боку расползается тёмное пятно: задело, и неслабо.', '{h} ударяется головой — в ушах звон, перед глазами круги.'];
+const HURTN = ['Досталось всем: {list} — кто в ссадинах, кто в синяках, у кого кровь сквозь рубаху.', 'Всех помяло: {list}. Перевязывать будете долго.', '{list} — ни одного целого. Отряд хромает дальше, ругаясь вполголоса.',
+  'Вышли все, но какие: {list} — в грязи, в крови и злые, как осы.'];
+const decl = (n, sex) => (Q.decl ? Q.decl(n, sex) : null) || {n, g: n, a: n, d: n, i: n};
+const hurtLine = (g, hs, salt) => { if (!hs || !hs.length) return null;
+  if (hs.length === 1) { const h = hs[0], d = decl(first(h.name), h.sex); return HURT1[hsh(salt) % HURT1.length].replace(/\{h:a\}/g, d.a).replace(/\{h:g\}/g, d.g).replace(/\{h\}/g, first(h.name)); }
+  const ns = hs.map(h => first(h.name)), list = ns.length > 1 ? ns.slice(0, -1).join(', ') + ' и ' + ns[ns.length - 1] : ns[0];
+  return HURTN[hsh(salt) % HURTN.length].replace('{list}', list.charAt(0).toUpperCase() + list.slice(1)); };
+const cost0 = Q.cost;
+Q.cost = function (g, j, kind, mild, hard) {
+  const n0 = j && j.notes ? j.notes.length : 0; Q._hurt = null; const r = cost0.apply(this, arguments);
+  try { if (kind === 'hurt' && j && j.notes.length > n0 && Q._hurt && Q._hurt.length) { const t = hurtLine(g, Q._hurt, j.id + '|' + j.notes.length); if (t) j.notes[j.notes.length - 1] = t; } } catch (e) {}
+  return r;
+};
+
+/* ---------- голоса спутников ---------- */
+const NRAV = {jolly: /весел|шутник|балагур|лих|задор/i, grim: /ворч|угрюм|хмур|суров|желч/i, quiet: /тих|молчал|скромн|кротк/i};
+const nravOf = h => { const n = String((h && (h.nrav || (h.mt && h.mt.nrav) || (h.soul && h.soul.nrav))) || '').toLowerCase(); for (const k in NRAV) if (NRAV[k].test(n)) return k; return ['jolly', 'grim', 'quiet', 'stern'][hsh(h && h.id) % 4]; };
+const OPEN = {jolly: ['{s} хохочет', '{s} хлопает {h:a} по спине', '{s} подмигивает', '{s} присвистывает'], grim: ['{s} сплёвывает', '{s} ворчит под нос', '{s} морщится', '{s} качает головой'],
+  quiet: ['{s} говорит тихо', '{s} чуть улыбается', '{s} кивает', '{s} негромко замечает'], stern: ['{s} коротко бросает', '{s} хмуро кивает', '{s} поправляет пояс', '{s} смотрит в сторону']};
+const SAY = {
+  ok: {jolly: ['«Вот это я понимаю! Ещё б так каждый день — и за плату стыдно брать»', '«Ловко! Аж завидно. Ну, почти»', '«Так-то! А говорили — не пройдём»', '«Дальше — так же, а? Мне понравилось»', '«Учись, {h}, пока я жив{~|а}. Хотя это не я…»'],
+    grim: ['«Повезло. В другой раз так не будет»', '«Ну, прошли. Радоваться потом будем — если будет кому»', '«Неплохо. Для начала»', '«Хоть что-то путём»', '«Не обольщайтесь. Самое гадкое впереди»'],
+    quiet: ['«Хорошо вышло»', '«Я знал{~|а}, что получится»', '«Спасибо. Я бы так не смог{~|ла}»', '«Тихо прошли. Это главное»'],
+    stern: ['«Дальше»', '«Так и надо. Не задерживаемся»', '«Годится. Вперёд»', '«Без лишнего шума — правильно»']},
+  close: {jolly: ['«Ничего, синяки — это на память!»', '«Почти чисто! Почти — не считается, но я посчитаю»', '«С приключением вышло. Люблю»'],
+    grim: ['«Еле-еле. Как всегда»', '«Дорого обошлось. Я говорил{~|а}»', '«Прошли — и ладно. Перевяжемся потом»'],
+    quiet: ['«Цел{|а}? Хорошо»', '«Чуть-чуть не хватило. Но прошли же»'], stern: ['«Сойдёт. Дальше»', '«Цену заплатили. Идём»']},
+  bad: {jolly: ['«Ну, первый блин всегда комом!»', '«Зато весело было. Мне, по крайней мере»', '«Давай ещё раз — я хочу посмотреть, как ты снова так сделаешь»', '«Ничего, {h}, это лес нас проверяет. Лес смешливый»', '«Если б за неудачи платили — мы б уже разбогатели»'],
+    grim: ['«Я так и знал{~|а}»', '«Сколько ещё будем тут топтаться?»', '«Хорошо идём. Назад»', '«Говорил{~|а} же — не туда»', '«Ещё раз так — и я пойду первым. Чтоб хоть знать, кого винить»'],
+    quiet: ['«Ничего. Попробуем иначе»', '«Не горюй. Бывает»', '«Может, переждать? Я подожду»'], stern: ['«Ещё раз. Осторожнее»', '«Не спешить. Думать»', '«Плохо. Другим путём»', '«Собрались. Заново»']},
+  hurt: {jolly: ['«Шрамы украшают! Тебя, {h}, теперь — особенно»', '«Кровь — не вода, а и вода у нас кончается. Не теряй столько»'],
+    grim: ['«Ну вот. Теперь ещё и тащить»', '«Я же говорил{~|а} — смотри под ноги»', '«Перевяжись. И не ной»'],
+    quiet: ['«Дай руку — перевяжу»', '«Держись. Сейчас пройдёт»', '«У меня есть чистая тряпица. Вот»'], stern: ['«Жив{|а}? Встать можешь? Тогда встал{|а}»', '«Перевязать — и дальше»', '«Терпи. На привале посмотрим»']}};
+const speakers = (g, actor) => C.alive(g).concat(g.mercs || []).filter(x => x && !x.dead && x !== actor && (!actor || x.id !== actor.id));
+C.qVoice = function (g, j, kind, actor) {
+  try { const S = speakers(g, actor); if (!S.length || !SAY[kind]) return null; const salt = j.id + '|' + kind + '|' + (j.notes || []).length;
+    const sp = S[hsh(salt) % S.length], nr = nravOf(sp), L = SAY[kind][nr] || SAY[kind].stern, O = OPEN[nr];
+    j.voiced = j.voiced || []; let i = hsh(salt + 'l') % L.length; for (let k = 0; k < L.length && j.voiced.includes(kind + nr + i); k++) i = (i + 1) % L.length;
+    j.voiced.push(kind + nr + i); if (j.voiced.length > 30) j.voiced.shift();
+    const h = actor || (C.alive(g) || [])[0], hd = h ? decl(first(h.name), h.sex) : {a: ''};
+    return fillS(O[hsh(salt + 'o') % O.length].replace('{h:a}', hd.a) + ': ' + L[i], sp, h); } catch (e) { return null; }
+};
+const res0 = Q.resolve;
+Q.resolve = function (g, j, o) {
+  const n0 = j && j.notes ? j.notes.length : 0, st0 = j ? j.stage : 0, r = res0.apply(this, arguments);
+  try { if (j && j.notes && j.notes.length > n0 && !(r && r.battle) && R.rand() < C.QVOICE.P) { const lc = g.lastCheck, actor = lc && lc.hero;
+      const added = j.notes.slice(n0).join(' '), hurtNow = /кров|ранен|зацепил|рассека|по рёбрам|ни одного целого|помяло|досталось|перевяз/i.test(added);
+      const kind = j.stage > st0 ? (/недёшево/.test(added) ? 'close' : 'ok') : hurtNow ? 'hurt' : 'bad';
+      const t = C.qVoice(g, j, kind, actor); if (t) j.notes.push(t); } } catch (e) {}
+  return r;
+};
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* stat_jabs.js */
 /* Колдовство — подначки по слабым местам героя (Ник 30.11). Без DOM.
    Люди судят по тому, в чём сами сильны: книжник и писарь — по уму, жрец, волхв, знахарь и старики — по мудрости,
@@ -11220,6 +11296,12 @@ C.sceneOf = function (g, id) {
       if (fr.bond) return sc; g.jabDay = g.jabDay || {}; if (g.jabDay[key] === d) return sc; g.jabDay[key] = d;
       const p0 = C.folkPerson ? C.folkPerson(g, g.folkRole, at) : null; if (!p0) return sc;
       const L = C.statJab(g, h, {n: p0.n, t: p0.t || C.FOLK[g.folkRole].t, sex: p0.sex, age: p0.age, rel: fr.rep || 0}, key + d); if (L) sc.lines = (sc.lines || []).slice(0, 1).concat(L.map(t => ['n', t]), (sc.lines || []).slice(1)); }
+    /* сюжетные сцены глав: первый, кто заговорил из именных (C.SPEAKERS), может и поддеть — раз в день (Ник 30.11: «даже сюжетным») */
+    if (C.SPEAKERS && Array.isArray(sc.lines) && !SKIP_SC.test(id)) { const i = sc.lines.findIndex(l => l && l[0] && l[0] !== 'n' && C.SPEAKERS[l[0]] && !OWN(g, l[0]));
+      if (i >= 0) { const sid = sc.lines[i][0], SP = C.SPEAKERS[sid], nm = String(SP[0] || ''), face = SP[1] || '';
+        if (once(g, 'sp|' + sid, d)) { const sexF = (C.PORTRAITS_F || []).includes(face) || /ница|ея\b|ья\b|^[А-Я][а-я]+а\b(?!,? *(волхв|жрец|кузнец|тиун|воевода))/.test(nm.split(',')[0]) && !/(Никит|Ильи|Фом|Кузьм|Сав|Лук)а\b/.test(nm);
+          const L = C.statJab(g, h, {n: nm.split(',')[0], t: nm, sex: sexF ? 'f' : 'm', age: /стар|дед|бабк/i.test(nm) ? 'old' : 'adult', rel: 0}, 'sp|' + sid + d);
+          if (L) sc.lines = sc.lines.slice(0, i + 1).concat(L.map(t => ['n', t]), sc.lines.slice(i + 1)); } } }
     /* разговор на улице и встреча на дороге: подначка — в сам разговор, один раз */
     if (id === 'tw_talk' && g.twalk && g.twalk.talk) { const T = g.twalk.talk; if (!T.jab) { T.jab = 1; const key = 'tw|' + g.loc + '|' + (T.tf || T.folk || T.id || T.name);
         if (!once(g, key, d) || T.kv) return sc; const rel = T.tf && g.tf && (g.tf[g.camp + '|' + g.loc] || {})[T.tf] ? g.tf[g.camp + '|' + g.loc][T.tf].rel || 0 : T.folk ? ((g.folkRel || {})[T.folk + '@' + g.loc] || {}).rep || 0 : 0;
@@ -11244,6 +11326,9 @@ if (C.mtView) { const mv0 = C.mtView; C.mtView = function (g, m) { const v = mv0
       const L = h && C.statJab(g, h, {n: String(m.name || '').split(',')[0], t: MERC_T[m.cls] || '', sex: m.sex, age: 'adult', rel: 0}, 'mv|' + m.id + day(g));
       if (L) v.intro = (v.intro ? v.intro + ' ' : '') + L.join(' '); } } catch (e) {}
   return v; }; }
+/* где не цепляем: бой, итоги, развязки и печальные сцены, свои и семья */
+const SKIP_SC = /^(battle|bt_|win|lose|death|dead|fallen|grave|funeral|end|ending|epilog|final|he_night|kv_|banya|vesely|hearth|home|spouse|kids|tw_talk|mt_talk|q_offer|q_report|tf_talk|folk|hire_)/;
+const OWN = (g, sid) => { try { return (g.mercs || []).some(m => m && (m.npcId === sid || m.merc === sid || m.id === sid)) || (g.heroes || []).some(x => x && x.id === sid); } catch (e) { return false; } };
 const once = (g, key, d) => { g.jabDay = g.jabDay || {}; if (g.jabDay[key] === d) return false; g.jabDay[key] = d; const ks = Object.keys(g.jabDay); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete g.jabDay[k]); return true; };
 const MERC_T = {druzhinnik: 'дружинник', yaryi: 'воин', vedmak: 'воин', tat: 'тать', dushegub: 'тать', lovchiy: 'ловчий', knizhnik: 'книжник', charovnik: 'чаровник', zhrets: 'жрец', volhv: 'волхв', guslyar: 'скоморох', oberezhnik: 'знахарь'};
 G.C = C;

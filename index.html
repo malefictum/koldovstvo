@@ -453,6 +453,7 @@ button.prow:hover{background:rgba(255,255,255,.3)}button.prow.on{box-shadow:inse
 .jtabs{margin:4px 0 10px}.jbody{display:grid;gap:10px}.jcard{border:1px solid rgba(107,85,55,.45);border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.22);display:grid;gap:5px}
 .jcard.fin{border-color:#b08a3a;background:rgba(231,201,131,.22);color:#3a2a18}.jcard .note{margin:0}.jcard .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.jh2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .jcard.job.done{box-shadow:inset 3px 0 0 #6f9a4a}.jcard.job.late{box-shadow:inset 3px 0 0 #a3341f;opacity:.85}.jgoals{list-style:none;margin:0;padding:0;display:grid;gap:2px}.jgoals li{color:var(--ink-2)}.jgoals li.ok{color:var(--ink);font-weight:600}
+.jstory{margin:4px 0 2px}.jstory>summary{cursor:pointer;font-size:13px;color:var(--ink-2);text-decoration:underline dotted}.jstory ol{margin-top:4px}
 .jlead{margin:0;font-size:15px;line-height:1.45}.jold{margin:0;padding-left:18px;color:var(--ink-2);font-size:13.5px;display:grid;gap:2px}.jold li.fail{opacity:.7}.list .it.mn{box-shadow:inset 3px 0 0 #b08a3a}
 .guide{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;width:min(340px,calc(100vw - 28px));padding:10px 12px;border:1px solid var(--brass);border-radius:8px;background:linear-gradient(rgba(36,26,15,.96),rgba(22,16,10,.97));color:#ead8b0;box-shadow:0 8px 24px rgba(0,0,0,.55);font-size:14px}
 .guide .gh{display:flex;align-items:center;gap:6px}.guide .gh b{font:700 13px var(--t-label);letter-spacing:.06em;text-transform:uppercase;color:var(--brass-2);margin-right:auto}.guide .gh span{font-size:12px;opacity:.8}
@@ -4035,7 +4036,7 @@ Q.dc = (g, job, add) => 10 + Math.floor(Q.lvl(g) * 0.6) + Q.DIFF[job.diff].dc + 
 Q.party = g => Math.max(1, ((C.alive(g) || []).length) + ((g.mercs || []).length) * 0.5);
 Q.pay = (g, diff, mul) => Math.max(100, Math.round((500 + 400 * Q.lvl(g)) * Q.DIFF[diff].pay * (mul || 1) * (1 + 0.4 * (Q.party(g) - 1)) * (1 + Math.min(0.5, (g.fame || 0) * 0.05)) / 10) * 10);
 Q.xp = (g, job) => Math.round(50 * Q.lvl(g) * Q.DIFF[job.diff].pay * (1 + job.stages.length * 0.35));
-const hurt = (g, dice, all) => { const n = R.roll(Q.tier(g), dice || 6); const hs = all ? C.alive(g).concat(g.mercs) : [R.pick(C.alive(g))]; hs.forEach(h => { if (h) h.hp = Math.max(1, h.hp - n); }); return n; };
+const hurt = (g, dice, all) => { const n = R.roll(Q.tier(g), dice || 6); const hs = all ? C.alive(g).concat(g.mercs) : [R.pick(C.alive(g).concat(g.mercs || []).filter(Boolean))]; hs.forEach(h => { if (h) h.hp = Math.max(1, h.hp - n); }); Q._hurt = hs.filter(Boolean); return n; };
 const fmt = (t, v) => Array.isArray(t) ? fmt(R.pick(t), v) : typeof t === 'function' ? t(v) : t;
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 /* глагол по роду угрозы (pl/m/f/n) и по полу человека */
@@ -4737,7 +4738,7 @@ Q.siteAt = (g, cell) => Q.active(g).find(j => j.site && j.site.c === cell.c && j
 Q.accept = function (g, j) {
   if ((g.jobs || []).some(x => x === j || (x.id === j.id && x.status === 'open'))) { j.status = 'open'; return; } // уже взято — второй раз не берём
   if (j.dl != null && j.day != null && g.day > j.day) { j.dl += g.day - j.day; j.day = g.day; } // срок — от дня, когда взялись
-  j.status = 'open'; g.jobs = g.jobs || []; g.jobs.push(j);
+  j.status = 'open'; j.tookDay = g.day; g.jobs = g.jobs || []; g.jobs.push(j);
   g.qObSeen = (g.qObSeen || []).concat(j.stages || []).slice(-10); // недавние препятствия — по взятым делам, не по всем предложенным (Ник 26.11: «повторяются»)
   if (j.site && W()) W().reveal(g, W().world(g).cells[W().key(j.site.c, j.site.r)], 1);
   C.note(g, `Взялись: «${Q.title(j)}» — ${Q.giverName(j)}.${j.noDl ? ' Срока нет.' : ` Срок — до ${j.dl}-го дня.`}`);
@@ -4786,7 +4787,8 @@ Q.SCENES = {
   q_site: g => {
     const j = Q.byId(g, g.curJob); if (!j || j.status !== 'open') return {title: 'Пусто', lines: [L('n', 'Здесь уже всё кончено, делать больше нечего.')], choices: [{t: 'Дальше', go: 'map'}]};
     const lines = [];
-    if (j.notes.length) j.notes.slice(-2).forEach(t => lines.push(L('n', t)));
+    /* только то, что случилось с прошлого раза: старые записи не повторяем (Ник 30.11: «реплики в делах унылы») */
+    if (j.notes.length) { const from = Math.min(j.nSeen == null ? Math.max(0, j.notes.length - 2) : j.nSeen, j.notes.length); j.notes.slice(Math.max(from, j.notes.length - 4)).forEach(t => lines.push(L('n', t))); j.nSeen = j.notes.length; }
     if (j.stage < j.stages.length) {
       const ob = Q.OB[j.stages[j.stage]];
       if (!j.obText || j.obText[0] !== j.stage) { const s = Q.sayIdx(g, 'ob_' + j.stages[j.stage], ob.t, j.v); j.obText = [j.stage, s.t, 0, '', s.i]; }
@@ -50581,7 +50583,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301653"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301653"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301653"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301653"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301709"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301709"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301709"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301709"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51987,7 +51989,7 @@ function showJournal(tab) {
   setTimeout(() => tip1('journal'), 300); if (tab) JTAB = tab; if (g && !g.flags._g_journal) { g.flags._g_journal = 1; save(); }
   const onMap = g.scene === 'map' && !battle && W && W.isHex && W.isHex(g), camp = CAMP_OF();
   const goBtn = (k, v) => onMap ? `<button class="btn small primary" data-jgo="${k}:${esc(v)}">Идти туда</button>` : `<span class="note">идти — с карты края</span>`;
-  const jobs = (g.jobs || []).filter(j => ['open', 'done'].includes(j.status)).slice().reverse(), old = (g.jobs || []).filter(j => ['paid', 'late', 'dropped'].includes(j.status)).slice(-8).reverse(); // просроченное — в закрытые (Ник 26.11: «висит»)
+  const jobs = (g.jobs || []).filter(j => ['open', 'done'].includes(j.status)).slice().reverse(), old = (g.jobs || []).filter(j => ['paid', 'late', 'dropped'].includes(j.status)).slice(-20).reverse(); // просроченное — в закрытые (Ник 26.11: «висит»)
   // --- главное
   let main = '';
   if (g.ended) main += `<div class="jcard fin"><b>Сага края пройдена.</b><p class="note">Можно ещё бродить: доделать дела, продать добро, поучиться. Когда будете готовы — закончите главу.</p><button class="btn small primary" id="j-end">Закончить главу</button></div>`;
@@ -52003,13 +52005,19 @@ function showJournal(tab) {
   try { const he = C.heErrandsText ? C.heErrandsText(g) : []; if (he.length) main += `<div class="jcard"><b>Домашние поручения</b>${he.map(t => `<p class="note">${esc(t)}</p>`).join('')}</div>`; } catch (e) {} // home_errands.js
   // --- дела
   const ST = {open: 'в работе', done: 'сделано — идти за платой', late: 'срок вышел'};
+  /* вся история дела (Ник 30.11: «в журнале — запись по каждому делу, не только найденное») */
+  const jobStory = j => { const L = []; const gv = j.v && j.v.giver; if (j.tookDay) L.push(`День ${j.tookDay}: взялись. Заказчик — ${Q.giverName(j)}${jobNode(j) ? ', ' + jobNode(j) : ''}.`);
+    if (j.txt && typeof j.txt === 'object' && j.txt.task) L.push(String(j.txt.task)); (j.notes || []).forEach(t => L.push(typeof t === 'string' ? t : t.t || ''));
+    if (j.outcome) L.push('Чем кончилось: ' + j.outcome); if (j.status === 'paid') L.push(j.paid ? `Плата: ${R.priceText(j.paid)}${j.giftItem ? ' и подарок' : ''}.` : j.how === 'other' ? 'Платы не было: вещь ушла настоящему хозяину.' : 'Платы не было.');
+    if (j.status === 'late') L.push(j.dropped ? 'Отказались.' : 'Срок вышел.');
+    return L.length > 1 ? `<details class="jstory"><summary>Вся история дела</summary><ol class="jold">${L.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>` : ''; };
   const jobCard = j => { const left = j.dl != null && !j.noDl ? j.dl - g.day : null, site = j.site && j.status === 'open';
     const where = j.status === 'done' ? `за платой — к ${esc(Q.giverName(j))}, ${esc(jobNode(j))}${j.node === g.loc ? ' (вы здесь)' : ''}` : site ? `место: ${esc(j.v && j.v.place ? j.v.place.n : 'на карте')}` : `выдал: ${esc(Q.giverName(j))}, ${esc(jobNode(j))}`;
     return `<div class="jcard job ${j.status}"><div class="jh2"><b>${esc(Q.title(j))}</b><span class="tag">${ST[j.status] || ''}</span></div>
       <p class="note">${where}${j.status === 'open' && j.stages ? ` · шаг ${Math.min(j.stage + 1, j.stages.length)} из ${j.stages.length}` : ''}${left != null && j.status === 'open' ? ` · ${left > 0 ? 'осталось ' + B.plural(left, 'день', 'дня', 'дней') : left === 0 ? 'срок — сегодня' : 'срок вышел'}` : ''}</p>
-      ${(j.notes || []).length ? `<ul class="jold">${j.notes.slice(-3).map(t => `<li>${esc(typeof t === 'string' ? t : t.t || '')}</li>`).join('')}</ul>` : ''}
+      ${(j.notes || []).length ? `<ul class="jold">${j.notes.slice(-3).map(t => `<li>${esc(typeof t === 'string' ? t : t.t || '')}</li>`).join('')}</ul>` : ''}${jobStory(j)}
       <div class="row">${site ? goBtn('cell', j.site.c + ',' + j.site.r) : j.status === 'done' && j.node !== g.loc ? goBtn('node', j.node) : ''}${j.status === 'open' ? `<button class="btn small" data-abandon="${j.id}">Отказаться</button>` : ''}</div></div>`; };
-  const deals = (jobs.length ? jobs.map(jobCard).join('') : '<p class="note">Дел нет. Их дают старосты, корчмари, купцы и служители — спросите в селе или в городе.</p>') + (old.length ? `<h4 class="jh">Закрытые</h4><ul class="jold">${old.map(j => `<li class="${j.status === 'paid' ? '' : 'fail'}">${esc(Q.title(j))} — ${esc(Q.giverName(j))}${j.status === 'late' ? (j.dropped ? ' · <i>отказались</i>' : ' · <i>срок вышел</i>') : ''}</li>`).join('')}</ul>` : '');
+  const deals = (jobs.length ? jobs.map(jobCard).join('') : '<p class="note">Дел нет. Их дают старосты, корчмари, купцы и служители — спросите в селе или в городе.</p>') + (old.length ? `<h4 class="jh">Закрытые</h4><ul class="jold">${old.map(j => `<li class="${j.status === 'paid' ? '' : 'fail'}">${esc(Q.title(j))} — ${esc(Q.giverName(j))}${j.status === 'late' ? (j.dropped ? ' · <i>отказались</i>' : ' · <i>срок вышел</i>') : ''}${jobStory(j)}</li>`).join('')}</ul>` : '');
   // --- записи
   const notes = `<div class="list">${g.journal.slice().reverse().map(j => `<div class="it ${j.main ? 'mn' : ''}"><span class="r" style="margin:0;min-width:56px">день ${j.day}</span><span>${esc(j.t)}</span></div>`).join('')}</div>`;
   const tabs = [['main', 'Главное'], ['jobs', 'Дела' + (jobs.length ? ' (' + jobs.length + ')' : '')], ['notes', 'Записи']];
