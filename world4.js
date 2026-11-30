@@ -11558,6 +11558,18 @@ const payOut = (g, rw, role) => { const got = []; if (!rw) return got;
   if (rw.rep && Object.keys(rw.rep).length) got.push('доброе слово');
   return got; };
 
+/* ---------- журнал: вся история каждого поручения (Ник 30.11: «журнал заданий для них без лимита») ---------- */
+const H = (g, ch, p, at) => { const s = ST(g); s.hist = s.hist || {}; const r = s.hist[ch.id] = s.hist[ch.id] || {title: ch.title, who: p ? p.n + ', ' + p.t : '', at: at || g.loc, L: []}; return r; };
+const hist = (g, ch, p, t) => { const r = H(g, ch, p); if (t) r.L.push({day: day(g), t}); };
+C.tcJournal = function (g) { const s = ST(g), hs = s.hist || {}, out = {act: [], done: []};
+  Object.keys(hs).forEach(id => { const ch = chain(id), r = hs[id], town = (nodes(g)[r.at] || {}).name || ''; if (!ch) return;
+    const A = s.act[id], st = A ? stepOf(A, ch) : null, giver = C.tcPerson(g, ch.role, r.at);
+    const e = {id, title: r.title, who: r.who, town, here: r.at === g.loc, L: r.L.slice(), at: r.at};
+    if (A && st) { const met = C.tcGoalMet(g, A, st), back = reportTo(ch, st), bp = C.tcPerson(g, back, r.at);
+      e.step = A.step + 1; e.of = ch.steps.length; e.now = met && (st.goal || {}).k !== 'talk' ? `Готово — к ${bp ? decl(first(bp.n), bp.sex).d + ', ' + bp.t : 'заказчику'}${town ? ' (' + town + ')' : ''}, за наградой.` : C.tcFill(g, st.hint || '', giver, r.at); out.act.push(e); }
+    else if (s.done[id]) { e.doneDay = s.done[id]; out.done.push(e); } });
+  out.act.reverse(); out.done.sort((a, b) => b.doneDay - a.doneDay); return out; };
+
 /* ---------- сцены ---------- */
 const SC = {};
 const log = g => (g.tcLog = g.tcLog || []);
@@ -11578,8 +11590,9 @@ SC.tc_talk = g => {
   S.forEach(x => {
     if (x.k === 'offer') { ch.push({t: `Взяться: «${x.ch.title}»`, do: g2 => { const s = ST(g2); const A = s.act[x.ch.id] = {step: 0, at: g2.loc, day: day(g2)}; startStep(g2, A);
         heroSay(g2, 'Возьмусь.'); const st = x.ch.steps[0]; if (st.accept) sayAll(g2, p, st.accept); nar(g2, 'Поручение: ' + C.tcFill(g2, st.hint || '', p));
-        C.note(g2, `Поручение «${x.ch.title}» (${p.n}, ${p.t}): ${C.tcFill(g2, st.hint || '', p)}`); return 'tc_talk'; }}); }
-    if (x.k === 'talk') ch.push({t: C.tcFill(g, x.st.goal.label || `Передать слово от {${x.ch.role}.g}`, p), do: g2 => { x.A.talked = true; sayAll(g2, p, x.st.goal.say);
+        C.note(g2, `Поручение «${x.ch.title}» (${p.n}, ${p.t}): ${C.tcFill(g2, st.hint || '', p)}`);
+        hist(g2, x.ch, p, `Взялись. ${p.n}, ${p.t}: «${(st.offer || st.say || []).map(t => C.tcFill(g2, t, p).replace(/^\*\s*/, '')).join(' ')}»`); hist(g2, x.ch, p, 'Что делать: ' + C.tcFill(g2, st.hint || '', p)); return 'tc_talk'; }}); }
+    if (x.k === 'talk') ch.push({t: C.tcFill(g, x.st.goal.label || `Передать слово от {${x.ch.role}.g}`, p), do: g2 => { x.A.talked = true; sayAll(g2, p, x.st.goal.say); hist(g2, x.ch, null, `${p.n}, ${p.t}: «${(x.st.goal.say || []).map(t => C.tcFill(g2, t, p).replace(/^\*\s*/, '')).join(' ')}»`);
         const back = reportTo(x.ch, x.st); if (back === role) return finishStep(g2, x, p); nar(g2, C.tcFill(g2, `Теперь — назад к {${back}.d}.`, p)); return 'tc_talk'; }});
     if (x.k === 'ready') { const gl = x.st.goal || {};
       if (gl.k === 'pay') ch.push({t: `Отдать ${R.priceText(gl.sum)}`, off: (g.purse || 0) < gl.sum ? 'не хватает денег' : '', do: g2 => { if ((g2.purse || 0) < gl.sum) return 'tc_talk'; g2.purse -= gl.sum; return finishStep(g2, x, p); }});
@@ -11599,12 +11612,14 @@ const finishStep = (g, x, p, failed) => {
   if ((gl.k === 'buy' || gl.k === 'bring') && gl.take) { let n = gl.n || 1; for (const it of invAll(g)) { if (!n) break; if (itemOk(gl, it.id)) { const i = it.h.inv.indexOf(it.id); if (i >= 0) { it.h.inv.splice(i, 1); n--; } } } }
   if (!failed || !st.doneBad) sayAll(g, p, st.done); else sayAll(g, p, st.doneBad);
   const got = payOut(g, failed && st.rewardBad ? st.rewardBad : st.reward, x.ch.role);
+  hist(g, x.ch, null, (failed && st.doneBad ? st.doneBad : st.done || []).map(t => C.tcFill(g, t, p).replace(/^\*\s*/, '')).join(' ') + (got.length ? ' Получено: ' + got.join(', ') + '.' : ''));
   if (got.length) nar(g, 'Получено: ' + got.join(', ') + '.');
   C.note(g, `${p.n}: поручение «${x.ch.title}» — ${x.A.step + 1 < x.ch.steps.length ? 'шаг сделан' : 'исполнено'}${got.length ? '. Награда: ' + got.join(', ') : ''}.`);
   x.A.step++;
   const nx = x.ch.steps[x.A.step];
-  if (!nx) { delete s.act[x.ch.id]; s.done[x.ch.id] = day(g); if (x.ch.end) sayAll(g, p, x.ch.end); return 'tc_talk'; }
-  startStep(g, x.A); sayAll(g, p, nx.say || nx.offer); nar(g, 'Дальше: ' + C.tcFill(g, nx.hint || '', p)); return 'tc_talk';
+  if (!nx) { delete s.act[x.ch.id]; s.done[x.ch.id] = day(g); if (x.ch.end) { sayAll(g, p, x.ch.end); hist(g, x.ch, null, x.ch.end.map(t => C.tcFill(g, t, p).replace(/^\*\s*/, '')).join(' ')); } hist(g, x.ch, null, 'Исполнено.'); return 'tc_talk'; }
+  startStep(g, x.A); sayAll(g, p, nx.say || nx.offer); nar(g, 'Дальше: ' + C.tcFill(g, nx.hint || '', p));
+  hist(g, x.ch, null, `${p.n}: «${(nx.say || nx.offer || []).map(t => C.tcFill(g, t, p).replace(/^\*\s*/, '')).join(' ')}»`); hist(g, x.ch, null, 'Дальше: ' + C.tcFill(g, nx.hint || '', p)); return 'tc_talk';
 };
 /* куда идти: подсказки и «Пойти туда» */
 const navTo = (g, role) => {
