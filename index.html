@@ -49425,7 +49425,7 @@ BF.hbRoof = function (X, hr, s, hexXY, S, img) {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c2 = cv.getContext('2d'); c2.setTransform(sc, 0, 0, sc, -x0 * sc, -y0 * sc);
     HR_IN = true; try { hbRoof3.call(this, c2, Object.assign({}, hr, {slice: null}), s, hexXY, S, img); } finally { HR_IN = false; }
     e = {cv, dx: x0 - base.x, dy: y0 - base.y, w: W / sc, h: Hh / sc}; cput(HRC, key, e, 200 * 1048576); }
-  X.save(); const ix = base.x + e.dx, iy = base.y + e.dy;
+  const clip = hr.slice != null && (BF._sliceFull || (typeof window !== 'undefined' && window.__kldvNoBake)); if (clip) X.save(); const ix = base.x + e.dx, iy = base.y + e.dy; // без маски — без save/restore (restore был дорог: сотни за кадр)
   if (hr.slice != null && BF._sliceFull) { sliceClip(X, h, base, s, hr.slice); X.drawImage(e.cv, ix, iy, e.w, e.h); }
   else if (hr.slice != null && typeof window !== 'undefined' && window.__kldvNoBake) { sliceClip(X, h, base, s, hr.slice);
     const k = hr.slice, K = h.H - 1, P = (u, v) => PT(h, base, s, u, v), TL = P(-0.72, k === 0 ? -4 : k - 0.5), BL = P(-0.72, k === K ? K + 4 : k + 0.5), BR = P(h.W - 0.5 + 1.4, K + 4);
@@ -49440,7 +49440,7 @@ BF.hbRoof = function (X, hr, s, hexXY, S, img) {
       e.sl[k] = q; }
     if (q) X.drawImage(q.cv, base.x + q.dx, iy, q.w, e.h); }
   else X.drawImage(e.cv, ix, iy, e.w, e.h);
-  X.restore();
+  if (clip) X.restore();
 };
 /* где на экране дом целиком (с крышей и трубой) — для проверки «стоит ли кто перед домом» в ui.js */
 BF.hbBox = function (h, hexXY, s) { const base = baseOf(h, hexXY), g = SKH[h.k] || SKH.izba, ps = [[-0.5, -0.5], [h.W - 0.5, -0.5], [h.W - 0.5, h.H - 0.5], [-0.5, h.H - 0.5]].map(q => PT(h, base, s, q[0], q[1]));
@@ -50581,7 +50581,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301451"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301451"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301451"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301451"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301527"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301527"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301527"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301527"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51591,6 +51591,7 @@ function showMenu() {
     <button class="btn" id="m-title"><span class="ui-i i-steps"></span>Выйти на титул</button></div>
    <div class="mset" style="margin-top:14px"><span>Речь в разговорах</span><span class="seg">${[['normal', 'печатается'], ['fast', 'быстро'], ['off', 'сразу']].map(([k, t]) => `<button class="${typeSpeed() === k ? 'on' : ''}" data-tspeed="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Путь по карте</span><span class="seg">${[['normal', 'неспешно'], ['fast', 'быстро']].map(([k, t]) => `<button class="${walkSpeed() === k ? 'on' : ''}" data-wspeed="${k}">${t}</button>`).join('')}</span></div>
+   <div class="mset"><span>Счётчик скорости</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(perfOn() ? 'on' : 'off') === k ? 'on' : ''}" data-perf="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Дождь и снег на экране</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(wfxOff() ? 'off' : 'on') === k ? 'on' : ''}" data-wfx="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span title="Новый герой сразу садится за стол на выбранном уровне — опробовать умения и заклинания">Пробный герой</span><span class="seg">${[[0, 'нет'], [5, '5'], [10, '10'], [15, '15'], [20, '20']].map(([k, t]) => `<button class="${trialLevel() === k ? 'on' : ''}" data-trial="${k}">${t}</button>`).join('')}</span></div>
@@ -51601,6 +51602,7 @@ function showMenu() {
   if ($('#m-dump')) $('#m-dump').onclick = () => { try { const txt = C.save(g), nm = `koldovstvo_save_day${g.day || 0}.json`, bl = new Blob([txt], {type: 'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast(`Сохранение выгружено: ${nm} — в папке «Загрузки»`); } catch (e) { toast('Не вышло выгрузить сохранение'); } };
   $('#modal').querySelectorAll('[data-tspeed]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-type', b.dataset.tspeed); } catch (e) {} showMenu(); });
     $('#modal').querySelectorAll('[data-wspeed]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-walk', b.dataset.wspeed); } catch (e) {} showMenu(); });
+  $('#modal').querySelectorAll('[data-perf]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-perf', b.dataset.perf); } catch (e) {} perfMeter(); showMenu(); });
   $('#modal').querySelectorAll('[data-wfx]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-wfx', b.dataset.wfx); } catch (e) {} if (b.dataset.wfx === 'off' && WFX) { cancelAnimationFrame(WFX.raf); if (WFX.cv && WFX.cv.parentNode) WFX.cv.remove(); WFX = null; } showMenu(); });
   $('#modal').querySelectorAll('[data-tips]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-tips', b.dataset.tips); if (b.dataset.tips === 'on') localStorage.removeItem('kldv-tips-seen'); } catch (e) {} showMenu(); });
   $('#modal').querySelectorAll('[data-trial]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-trial', b.dataset.trial); } catch (e) {} showMenu(); });
@@ -51641,6 +51643,15 @@ const TIPS = {
   hero: ['Герой', 'Здесь надевают вещи, смотрят раны, дух и хвори. Внизу — что герой умеет вне боя: лечить, варить, обряды, просьбы наёмников.'],
   journal: ['Журнал', 'Здесь взятые дела и их сроки. Не успеешь — молва упадёт; можно честно отказаться, это лучше, чем пропасть.'],
 };
+/* счётчик скорости (Ник 30.11: «скорость критична» — чтобы видеть, где лагает на его машине): кадры в секунду, самый долгий кадр, отрисовка поля */
+const perfOn = () => { try { return localStorage.getItem('kldv-perf') === 'on'; } catch (e) { return false; } };
+let PERF = null;
+function perfMeter() { if (!perfOn()) { if (PERF) { cancelAnimationFrame(PERF.raf); clearInterval(PERF.iv); PERF.el.remove(); PERF = null; } return; } if (PERF) return;
+  const el = document.createElement('div'); el.id = 'perfm'; el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:9999;background:rgba(20,14,8,.85);color:#f3e3bd;font:12px/1.35 monospace;padding:4px 8px;border:1px solid #6b4a24;border-radius:4px;pointer-events:none;white-space:pre';
+  document.body.appendChild(el); PERF = {el, n: 0, worst: 0, last: performance.now(), raf: 0, iv: 0, dmax: 0};
+  const tick = now => { PERF.n++; PERF.worst = Math.max(PERF.worst, now - PERF.last); PERF.last = now; PERF.dmax = Math.max(PERF.dmax, DRAW_MS || 0); PERF.raf = requestAnimationFrame(tick); }; PERF.raf = requestAnimationFrame(tick);
+  PERF.iv = setInterval(() => { const where = battle ? 'бой' : (g && g.scene === 'map' ? 'карта' : 'сцена'); el.textContent = `${where}: ${PERF.n} кадр/с · худший ${Math.round(PERF.worst)} мс${battle ? ' · поле ' + Math.round(PERF.dmax) + ' мс' : ''}`; PERF.n = 0; PERF.worst = 0; PERF.dmax = 0; }, 1000); }
+setTimeout(() => { try { perfMeter(); } catch (e) {} }, 1500);
 const wfxOff = () => { try { return localStorage.getItem('kldv-wfx') === 'off'; } catch (e) { return false; } };
 const tipsOff = () => { try { return localStorage.getItem('kldv-tips') !== 'on'; } catch (e) { return true; } }; // Ник 29.11: «Игра не должна водить человека за ручку» — советы и «первые шаги» только по желанию (Меню → Советы бывалого)
 const tipsSeen = () => { try { return JSON.parse(localStorage.getItem('kldv-tips-seen') || '{}'); } catch (e) { return {}; } };
@@ -54626,7 +54637,25 @@ function frameDraw(noFollow, now) {
 }
 let DRAW_MS = 0; // сколько заняла последняя отрисовка поля — по ней редкие «живые» перерисовки сбавляют ход
 let DRAWN = 0, INDRAW = false;
-function drawField(noFollow) { const t0df = performance.now(); DRAWN++; const in0 = INDRAW; INDRAW = true; try { return drawField0(noFollow); } finally { INDRAW = in0; DRAW_MS = performance.now() - t0df; } }
+function drawField(noFollow) { const t0df = performance.now(); DRAWN++; const in0 = INDRAW; INDRAW = true; try { return drawField0(noFollow); } finally { INDRAW = in0; if (!WARM.on) { DRAW_MS = performance.now() - t0df; warmKick(); } } }
+/* прогрев поля (Ник 30.11: «первый шаг героя дёргается», «скорость критична»): пока игрок думает, поле по кускам рисуется в запасной холст
+   при других положениях камеры — так заранее собираются куски земли, избы со срезами и сжатые спрайты. Камера потом едет по готовому. */
+const WARM = {key: '', i: 0, pts: null, on: false, t: 0, cv: null};
+function warmKick() { if (!battle || !cv || !battle.field || !battle.field.big || battle.over || window.__kldvNoWarm) return; const key = [battle.field._tileId || '', CAM.z, cv.width, cv.height, (geo && geo.s || 0).toFixed(2)].join('|');
+  if (WARM.key !== key) { WARM.key = key; WARM.i = 0; WARM.pts = null; }
+  if (WARM.t || (WARM.pts && WARM.i >= WARM.pts.length)) return;
+  WARM.t = (window.requestIdleCallback || (f => setTimeout(f, 200)))(warmStep, {timeout: 1500}) || 1; }
+function warmStep(dl) { WARM.t = 0; if (!battle || !cv || !cv.isConnected || battle.over || !geo || !geo.s) return;
+  if (PLAY.busy || playActive() || busy || (dl && dl.timeRemaining && dl.timeRemaining() < 8 && !dl.didTimeout)) { warmKick(); return; }
+  if (!WARM.pts) { const U = fieldUnits(battle.field), vw = geo.W / geo.s * 0.7, vh = geo.H / geo.s * 0.7, pts = [];
+    for (let y = U.Y0 + vh / 2; y < U.Y0 + U.Y + vh / 2; y += vh) for (let x = U.X0 + vw / 2; x < U.X0 + U.X + vw / 2; x += vw) pts.push({x, y});
+    const cx = CAM.cx || 0, cy = CAM.cy || 0; pts.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)); WARM.pts = pts.slice(0, 24); WARM.i = 0; }
+  if (WARM.i >= WARM.pts.length) return;
+  const p = WARM.pts[WARM.i++], keep = {cx: CAM.cx, cy: CAM.cy, lastCur: CAM.lastCur, lastPos: CAM.lastPos}, main = ctx, keepHover = hover;
+  if (!WARM.cv) WARM.cv = document.createElement('canvas'); if (WARM.cv.width !== cv.width || WARM.cv.height !== cv.height) { WARM.cv.width = cv.width; WARM.cv.height = cv.height; }
+  WARM.on = true; ctx = WARM.cv.getContext('2d'); hover = null;
+  try { CAM.cx = p.x; CAM.cy = p.y; drawField0(true); } catch (e) {} finally { ctx = main; hover = keepHover; Object.assign(CAM, keep); WARM.on = false; try { layout(); } catch (e) {} }
+  warmKick(); }
 function drawField0(noFollow) {
   if (!battle || !cv) return;
   layout();
@@ -55195,6 +55224,12 @@ const FP_ONE = {hay: ['fp_hay', 2.3], wood: ['fp_wood', 1.15], barrels: ['fp_bar
 /* картинка из атласа, уменьшенная до нужного размера заранее (свой холст на размер): сжимать большой лист каждый кадр — дорого */
 const SCALEC = new Map(), SRCID = new WeakMap(); let SRCN = 0;
 const srcId = im => { let v = SRCID.get(im); if (!v) { v = ++SRCN; SRCID.set(im, v); } return v; };
+const BLB = {t: 0, ms: 0, q: new Map(), run: 0};
+function blitBuild(img, a, dw, dh, flt) { const cv = document.createElement('canvas'); cv.width = dw; cv.height = dh; const c2 = cv.getContext('2d'); c2.imageSmoothingQuality = 'high'; if (flt) c2.filter = flt; c2.drawImage(img, a[0], a[1], a[2], a[3], 0, 0, dw, dh); return cv; }
+function blitLater(key, img, a, dw, dh) { if (SCALEC.has(key) || BLB.q.has(key)) return; BLB.q.set(key, [img, a, dw, dh]); if (BLB.run) return;
+  const tick = dl => { BLB.run = 0; const t0 = performance.now(); for (const [k, v] of BLB.q) { BLB.q.delete(k); if (!SCALEC.has(k)) cput(SCALEC, k, blitBuild(v[0], v[1], v[2], v[3], ''), 160 * MB); if (performance.now() - t0 > 8 || (dl && dl.timeRemaining && dl.timeRemaining() < 2)) break; }
+    if (BLB.q.size) BLB.run = (window.requestIdleCallback || (f => setTimeout(f, 30)))(tick, {timeout: 120}) || 1; };
+  BLB.run = (window.requestIdleCallback || (f => setTimeout(f, 30)))(tick, {timeout: 120}) || 1; }
 function blitAt(img, a, x, y, w, h) {
   const m = ctx.getTransform ? ctx.getTransform() : null, sx = m ? Math.abs(m.a) : 0, sy = m ? Math.abs(m.d) : 0;
   if (!m || m.b || m.c || !sx || !sy || w * sx > 900 || h * sy > 900 || w < 0 || h < 0) { ctx.drawImage(img, a[0], a[1], a[2], a[3], x, y, w, h); return; }
@@ -55202,8 +55237,12 @@ function blitAt(img, a, x, y, w, h) {
   const dw = Math.max(1, Math.round(w * sx)), dh = Math.max(1, Math.round(h * sy)), key = srcId(img) + ':' + a.join(',') + '|' + dw + 'x' + dh + flt;
   let cv = SCALEC.get(key);
   if (!cv) { if (!flt && dw * 1.25 >= a[2] && dh * 1.25 >= a[3]) { ctx.drawImage(img, a[0], a[1], a[2], a[3], x, y, w, h); return; } // почти в свой размер и без окраски — и так быстро (Ник 28.11: сжатие из большого атласа каждый кадр — главный тормоз поля; теперь кешируем уже от 1,25 раза)
-    cv = document.createElement('canvas'); cv.width = dw; cv.height = dh; const c2 = cv.getContext('2d'); c2.imageSmoothingQuality = 'high'; if (flt) c2.filter = flt; c2.drawImage(img, a[0], a[1], a[2], a[3], 0, 0, dw, dh);
-    cput(SCALEC, key, cv, 160 * MB); }
+    /* сборка сжатых спрайтов — не больше чем на ~6 мс за кадр: остальное в этот кадр рисуем прямо из атласа, а собираем в свободное время
+       (Ник 30.11: «первый шаг героя дёргается» — на новом месте и в новой позе за один кадр собиралось по сотне спрайтов) */
+    const now = performance.now(); if (now - BLB.t > 30) { BLB.t = now; BLB.ms = 0; }
+    if (BLB.ms > 6 && !flt) { ctx.drawImage(img, a[0], a[1], a[2], a[3], x, y, w, h); blitLater(key, img, a, dw, dh); return; }
+    const t0 = performance.now();
+    cv = blitBuild(img, a, dw, dh, flt); cput(SCALEC, key, cv, 160 * MB); BLB.ms += performance.now() - t0; }
   if (flt) ctx.filter = 'none';
   ctx.drawImage(cv, x, y, dw / sx, dh / sy);
   if (flt) ctx.filter = flt;
