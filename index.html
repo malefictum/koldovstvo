@@ -2922,7 +2922,13 @@ C.HOURS = {halt: 2, sleep: 6, hunt: 4, fish: 3, search: 2, scout: 2, cook: 1, co
 C.passH = function (g, h) { if (!g || !(h > 0) || g._planRun) return; g.walk = Math.round(((g.walk || 0) + h) * 2) / 2; while (g.walk >= 6) { g.walk -= 6; C.pass(g, 1); } };
 C.hourOf = g => (6 + (g.time || 0) * 6 + (g.walk || 0)) % 24;
 C.hoursText = h => { const w = Math.floor(h), half = h - w >= 0.5; if (!w) return 'полчаса'; const n = w % 10, k = w % 100, word = n === 1 && k !== 11 ? 'час' : n >= 2 && n <= 4 && (k < 10 || k >= 20) ? 'часа' : 'часов'; return w === 1 && !half ? 'час' : half ? `${w},5 часа` : `${w} ${word}`; };
-C.note = (g, t) => { g.journal.push({day: g.day, t}); if (g.journal.length > 200) g.journal.shift(); };
+/* главная нить (Ник 30.11: «тут должна быть полная история, куда идти и что делать»): запись, при которой сдвинулась сага края
+   (ступень главной нити, собранное к развязке, улики), помечается main и копится в g.mainLog — без обрезки */
+const mainSig = g => { try { const cp = C.CAMPS[g.camp], G0 = cp && cp.goals ? cp.goals(g) : null; const fl = g.flags || {};
+  return [(g.quests && g.quests.main && g.quests.main.stage) || 0, G0 ? G0.list.filter(x => x.done).length : 0, Object.keys(fl).filter(k => /^(clue_|prep_|key_|k_)/.test(k) && fl[k]).length].join('|'); } catch (e) { return ''; } };
+C.mainSig = mainSig;
+C.note = (g, t) => { const e = {day: g.day, t}; try { const sg = mainSig(g); if (g._mSig != null && sg !== g._mSig) { e.main = 1; (g.mainLog = g.mainLog || []).push({day: g.day, t}); } g._mSig = sg; } catch (x) {}
+  g.journal.push(e); if (g.journal.length > 200) g.journal.shift(); };
 C.alive = g => g.heroes.filter(h => !h.dead);
 /* кому достаётся вещь из сцены: герою того, кто сделал выбор (в сети), иначе — кому по ремеслу, иначе — у кого сума легче */
 C.recipient = function (g, id) {
@@ -7058,6 +7064,20 @@ const ripe = g => g.day >= (g.flags.pact_day || 0) + TORG;
 const canRise = g => st(g) === 3 && !g.flags.torg_won && ((prepCount(g) >= NEED && !!g.flags.putyata && ripe(g)) || lateRise(g));
 const waitDays = g => isTorg(g) && !canRise(g) ? TORG : toTorg(g);
 const canWait = g => st(g) === 3 && !g.flags.torg_won && (prepCount(g) >= NEED || lateRise(g)) && !(isTorg(g) && canRise(g));
+/* что говорит княжич: чего не хватает к восстанию и когда подниматься — и в сцене, и в журнале (Ник 30.11) */
+const ashesAdvice = g => { const F = g.flags, out = []; const n = prepCount(g);
+      if (n < NEED) {
+        out.push(('Одной злостью острог не взять. Чтобы город поднялся, нужно оружие, люди, глаза в остроге, ворота и право на отцовский стол. Всё не успеем, но без трёх из этих дел и начинать нечего.'));
+        const need = [];
+        if (!F.prep_arms) need.push(F.oboz_vezut ? 'С оружием почти сладилось: возы с тракта уже в пути. Доведите их до кузни Тихомира, тогда и будем считать, что железо у нас есть.' : F.oboz_gone ? 'С оружием худо: обоз с копьями ушёл в острог, перехватить его не успели. Теперь железо можно взять только из-под полы, у тарренских купцов, и недёшево.' : 'Людям нечем драться. Из Таррена к Хродгару идёт обоз с копьями — перехватите его на тракте за заставой, пока не дошёл. А не выйдет, тарренские купцы продадут железо из-под полы.');
+        if (!F.prep_people) need.push(F.vys_state === 'burned' ? 'Людей поднять теперь труднее: Выселки сожгли, и старосты по сёлам вдвое пугливей. Ищите тех, кто нам чем-то обязан, — такие не откажут.' : 'Мало мечей — нужны и руки. Сёла поднимутся, если поднимутся Выселки: тамошний староста Горазд — голова всей округе, как он скажет, так и будет.');
+        if (!F.prep_scout) need.push('Мы бьём вслепую. Кто-то должен вызнать, когда в остроге меняется караул: можно ночью залечь у частокола, а можно разговорить того, кто в остроге служит.');
+        if (!F.prep_inside) need.push('Ворота нам сами не откроются, нужна рука изнутри. Сотник Бьярни объезжает заставы; он теракец, но яму, бают, ненавидит. Или пленные из ямы: их можно вывести ходом под стеной, а ход знает Нед, сын лавочника.');
+        if (!F.prep_pravo) need.push('И ещё право. Люди пойдут за сыном Мстислава, только если поверят, что я и есть сын. Отцовский перстень с туром пропал вместе с телом, а тело, говорят, свезли в скудельню за ручьём, как безродного, — там и спрашивайте. Жив и старый воевода Ратибор, что стоял у отцовского стремени: сидит бирюком на хуторе за мельницей.');
+        need.forEach(t => out.push((t)));
+        out.push((`Подняться можно только в торговую ночь, а торг бывает раз в седмицу — ${isTorg(g) ? 'сегодня как раз торговый день' : 'ближний ' + DNI[toTorg(g)]}. Долго ждать я не могу: всякий торг Хродгар вешает кого-нибудь из моих людей.`));
+      } else out.push((`${n >= 5 ? 'Всё, о чём я просил, сделано — больше и просить грех.' : 'Всего не успели, но и сделанного хватит, чтобы поднять город.'} ` + (!ripe(g) ? 'Только сёла за день не поднять: гонцы должны обойти всю округу, железо — разойтись по возам. Не раньше, чем через седмицу от нашего уговора.' : !F.putyata ? 'Но пока в кругу сидит тот, кто нас продаёт, торг — ловушка: Хродгар будет ждать нас у каждого воза. Найдите мне доносчика.' : isTorg(g) ? 'Сегодня торг. Этой ночью и поднимемся, готовьтесь.' : 'Теперь ждём торга, а он ' + DNI[toTorg(g)] + '.')));
+  return out; };
 /* улики о предателе в кругу княжича */
 const CLUES = ['clue_kudim', 'clue_vedana', 'clue_seryi', 'clue_miron', 'clue_bjarni', 'clue_oko', 'clue_kuzna'];
 const clueCount = g => CLUES.filter(k => g.flags[k]).length;
@@ -7626,18 +7646,7 @@ S.yaropolk = g => ({
     }
     const F = g.flags;
     if (g.quests.main.stage === 3 && !F.torg_won) {
-      const n = prepCount(g);
-      if (n < NEED) {
-        out.push(L('yaropolk', 'Одной злостью острог не взять. Чтобы город поднялся, нужно оружие, люди, глаза в остроге, ворота и право на отцовский стол. Всё не успеем, но без трёх из этих дел и начинать нечего.'));
-        const need = [];
-        if (!F.prep_arms) need.push(F.oboz_vezut ? 'С оружием почти сладилось: возы с тракта уже в пути. Доведите их до кузни Тихомира, тогда и будем считать, что железо у нас есть.' : F.oboz_gone ? 'С оружием худо: обоз с копьями ушёл в острог, перехватить его не успели. Теперь железо можно взять только из-под полы, у тарренских купцов, и недёшево.' : 'Людям нечем драться. Из Таррена к Хродгару идёт обоз с копьями — перехватите его на тракте за заставой, пока не дошёл. А не выйдет, тарренские купцы продадут железо из-под полы.');
-        if (!F.prep_people) need.push(F.vys_state === 'burned' ? 'Людей поднять теперь труднее: Выселки сожгли, и старосты по сёлам вдвое пугливей. Ищите тех, кто нам чем-то обязан, — такие не откажут.' : 'Мало мечей — нужны и руки. Сёла поднимутся, если поднимутся Выселки: тамошний староста Горазд — голова всей округе, как он скажет, так и будет.');
-        if (!F.prep_scout) need.push('Мы бьём вслепую. Кто-то должен вызнать, когда в остроге меняется караул: можно ночью залечь у частокола, а можно разговорить того, кто в остроге служит.');
-        if (!F.prep_inside) need.push('Ворота нам сами не откроются, нужна рука изнутри. Сотник Бьярни объезжает заставы; он теракец, но яму, бают, ненавидит. Или пленные из ямы: их можно вывести ходом под стеной, а ход знает Нед, сын лавочника.');
-        if (!F.prep_pravo) need.push('И ещё право. Люди пойдут за сыном Мстислава, только если поверят, что я и есть сын. Отцовский перстень с туром пропал вместе с телом, а тело, говорят, свезли в скудельню за ручьём, как безродного, — там и спрашивайте. Жив и старый воевода Ратибор, что стоял у отцовского стремени: сидит бирюком на хуторе за мельницей.');
-        need.forEach(t => out.push(L('yaropolk', t)));
-        out.push(L('yaropolk', `Подняться можно только в торговую ночь, а торг бывает раз в седмицу — ${isTorg(g) ? 'сегодня как раз торговый день' : 'ближний ' + DNI[toTorg(g)]}. Долго ждать я не могу: всякий торг Хродгар вешает кого-нибудь из моих людей.`));
-      } else out.push(L('yaropolk', `${n >= 5 ? 'Всё, о чём я просил, сделано — больше и просить грех.' : 'Всего не успели, но и сделанного хватит, чтобы поднять город.'} ` + (!ripe(g) ? 'Только сёла за день не поднять: гонцы должны обойти всю округу, железо — разойтись по возам. Не раньше, чем через седмицу от нашего уговора.' : !F.putyata ? 'Но пока в кругу сидит тот, кто нас продаёт, торг — ловушка: Хродгар будет ждать нас у каждого воза. Найдите мне доносчика.' : isTorg(g) ? 'Сегодня торг. Этой ночью и поднимемся, готовьтесь.' : 'Теперь ждём торга, а он ' + DNI[toTorg(g)] + '.')));
+      ashesAdvice(g).forEach(t => out.push(L('yaropolk', t)));
       if (!F.putyata) {
         const c = clueCount(g);
         if (c >= 2) out.push(L('yaropolk', 'Вы что-то разузнали, я по глазам вижу. Не томите — кто нас продаёт?'));
@@ -8477,6 +8486,7 @@ Object.assign(C.ESCORT, {
 });
 
 /* для журнала: что собрано к финалу */
+camp.advice = g => (st(g) === 3 && !g.flags.torg_won) ? {who: 'Ярополк', where: 'korovino', lines: ashesAdvice(g)} : null;
 camp.goals = g => { const N = {arms: 'оружие', people: 'люди', scout: 'глаза', inside: 'ворота', pravo: 'право'}; return {title: 'К восстанию', need: 3, list: Object.keys(KEYS).map(k => ({name: N[k], done: !!g.flags[KEYS[k]]}))}; };
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -50545,7 +50555,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301340"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301340"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301340"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301340"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301349"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301349"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301349"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301349"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51925,7 +51935,9 @@ function showJournal(tab) {
   else { const f = finalHint(); if (f) main += `<div class="jcard fin"><b>★ Нужно идти к ${esc(placeDat(f.name))}.</b>${f.here ? '<p class="note">Вы уже на месте.</p>' : goBtn('node', f.id)}</div>`; }
   try { const G0 = camp.goals && camp.goals(g); if (G0) { const d = G0.list.filter(x => x.done).length;
     main += `<div class="jcard"><b>${esc(G0.title)}</b><ul class="jgoals">${G0.list.map(x => `<li class="${x.done ? 'ok' : ''}">${x.done ? '✓' : '·'} ${esc(x.name[0].toUpperCase() + x.name.slice(1))}</li>`).join('')}</ul></div>`; } } catch (e) {}
-  const lead = g.journal.filter(j => j.main).slice(-4).reverse();
+  const lead = (g.mainLog && g.mainLog.length ? g.mainLog : g.journal.filter(j => j.main)).slice().reverse();
+  try { const A = camp.advice && camp.advice(g); if (A && A.lines && A.lines.length) { const wn = A.where && camp.map.nodes[A.where] ? camp.map.nodes[A.where].name : '';
+    main += `<div class="jcard"><b>Что делать дальше</b>${A.who ? `<p class="note">Так говорит ${esc(A.who)}${wn ? ' — в ' + esc(((C.placeDecl && C.placeDecl(wn)) || {p: wn}).p) : ''}:</p>` : ''}<ul class="jold">${A.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${A.where && A.where !== g.loc ? goBtn('node', A.where) : ''}</div>`; } } catch (e) {}
   main += `<div class="jcard"><b>Что известно по главной нити</b>${lead.length ? `<p class="jlead">${esc(lead[0].t)}</p>${lead.length > 1 ? `<ul class="jold">${lead.slice(1).map(j => `<li><span class="note">день ${j.day}</span> ${esc(j.t)}</li>`).join('')}</ul>` : ''}` : `<p class="note">Пока ничего. Расспросите людей ${esc((camp.map.nodes[camp.map.start] || {}).name && C.placeAt ? C.placeAt('в', camp.map.nodes[camp.map.start].name) : 'в селе')} — с этого начинается глава.</p>`}</div>`;
   if (C.stableText && C.stableText(g)) main += `<div class="jcard"><b>Кони в стойле</b><p class="note">${esc(C.stableText(g))}. Забрать — в конюшне того же места.</p></div>`;
   if (C.estateText && g.estate && g.estate.length) main += `<div class="jcard"><b>Хозяйство</b><p class="note">${esc(C.estateText(g)).replace(/\n/g, '<br>')}</p></div>`;
