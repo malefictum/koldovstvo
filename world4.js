@@ -2708,7 +2708,8 @@ const remake = (g, m, key) => { if (!m || m.cls !== 'lovchiy' || !key) return m;
   ['xp', 'inv', 'eq', 'gold', 'kind', 'loyal', 'askDone', 'bond', 'bondAcc', 'nrav', 'wageDay', 'mercId', 'fwComp', 'age', 'born', 'look', 'doll'].forEach(k => { if (m[k] !== undefined) n[k] = m[k]; });
   n.skills = n.skills || {}; ['Знахарство', 'Медицина'].forEach(k => { n.skills[k] = Math.max(n.skills[k] || 0, 2); });
   n.hp = Math.max(1, Math.round((n.hpMax || n.hp || 1) * ((m.hp || 1) / Math.max(1, m.hpMax || m.hp || 1)))); if (R.powerMax) n.power = R.powerMax(n); return n; };
-C.fcRemake = function (g) { if (!g || g.fwClsV >= 1) return; g.fwClsV = 1;
+C.fcRemake = function (g) { if (g && !g.fcHurtV) { g.fcHurtV = 1; g.fcHurt = {}; } /* по новому правилу раненых домой не уносят — тех, кого унесли, можно звать сразу */
+  if (!g || g.fwClsV >= 1) return; g.fwClsV = 1;
   try { (g.mercs || []).forEach((m, i) => { if (m && m.fwComp) g.mercs[i] = remake(g, m, m.fwComp.key); });
     const H = g.fcHome || {}; for (const k in H) H[k] = remake(g, H[k], k); } catch (e) {} };
 if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { C.fcRemake(g); } catch (e) {} return g; }; }
@@ -2858,7 +2859,10 @@ if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) 
   const hurt = [];
   try { (S && S.units || []).forEach(u => { if (u && u.side === 'party' && u.ref && u.ref.fwComp && (u.dead || u.down)) { u.dead = false; u.down = true; u.stable = true; hurt.push(u.ref.id); } }); } catch (e) {}
   const res = be0.apply(this, arguments);
-  try { if (g && g.heroes) { hurt.forEach(id => { if (mercs(g).some(x => x.id === id)) C.fcSendHome(g, id, 'hurt'); }); herbs(g, S); } } catch (e) {}
+  /* упала в бою — остаётся с отрядом: приходит в себя на привале, а не исчезает домой (Ник 30.11: «после боя пропали жёны») */
+  try { if (g && g.heroes) herbs(g, S); } catch (e) {}
+  try { if (g && g.heroes) { hurt.forEach(id => { const m = mercs(g).find(x => x.id === id); if (!m) return; m.dead = false; m.hp = Math.max(1, m.hp || 0);
+      C.note(g, `${m.name} без памяти, но дышит. Её несут на плаще; к привалу придёт в себя — травы при ней.`); }); } } catch (e) {}
   return res; }; }
 /* в бою: держится в тени — прячется, пока враг не вплотную, и бьёт из укрытия */
 if (B && B.ai && B.hide && B.canHide) { const ai0 = B.ai; B.ai = function (S, u) {
