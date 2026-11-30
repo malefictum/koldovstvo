@@ -4095,7 +4095,9 @@ SC.fm_road = g => { const f = st(g)[g.fmRoad]; if (!f) return {title: 'Доро�
     {t: 'К оружию!', do: g2 => { const F = st(g2)[g2.fmRoad]; if (!F) return back(g2); g2.fmBattle = F.id; return {battle: spec(g2, F)}; }}];
   if (!g.fmLast && m === 'vex') ch.push({t: 'Проехать мимо', do: g2 => { const F = st(g2)[g2.fmRoad]; if (F) outcome(g2, F, 'stay'); return done(g2, F ? txt(g2, F, 'stay') : 'Вы проезжаете мимо.'); }});
   return {title: f.hire ? `Люди ${dcl(f.n, f.sex).g}` : `${first(f.n)} на дороге`, bg: 'road', lines, choices: ch,
-    talk: {who: {name: f.hire ? `Люди ${dcl(f.n, f.sex).g}` : f.n, face: f.face, sub: roleOf(f)}, hero: h ? {name: h.name, face: h.portrait || ''} : {}}}; };
+    /* лента разговора — те же строки (Ник 30.11: окно было пустым); посланные люди — не лицо хозяйки */
+    talk: {who: {name: f.hire ? `Люди ${dcl(f.n, f.sex).g}` : f.n, face: f.hire ? '' : f.face, sub: f.hire ? `посланы: ${f.n}, ${roleOf(f)}` : roleOf(f)}, hero: h ? {name: h.name, face: h.portrait || ''} : {},
+      log: lines.map(l => ({who: 'n', text: l[1]}))}}; };
 const endFight = (g, win) => { const id = g.fmBattle || g.fmRoad; const f = st(g)[id]; g.fmBattle = null; g.fmRoad = null; if (!f) return win ? 'Отбились.' : 'Вам досталось.';
   if (!f.done || f.done !== day(g)) { f.done = day(g); outcome(g, f, win ? 'won' : 'lost'); if (!win) { const loss = Math.floor((g.purse || 0) * 0.3); g.purse = (g.purse || 0) - loss; } }
   return txt(g, f, win ? 'won' : 'lost'); };

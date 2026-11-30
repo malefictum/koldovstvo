@@ -52037,7 +52037,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301858"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301858"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301858"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301858"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301900"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301900"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301900"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301900"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54512,7 +54512,7 @@ function showTalkScene(id, sc) {
   const T = sc.raw.talk; renderTop(); save();
   $('#main').innerHTML = `<div class="screen scene"><div class="bg" style="background-image:${sceneBg(sc, BG[sc.bg] || 'cover')}"><h2>${esc(sc.title)}</h2></div><div class="body"><div class="lines"></div><div class="choices"><button class="btn primary" id="tk-back">Вернуться к разговору</button></div></div></div>`;
   $('#tk-back').onclick = () => showTalkScene(id, sc); // окно закрыли крестиком — разговор не потерян
-  talkWin({who: T.who || {}, hero: T.hero || {}, lines: T.log || [], opts: sc.choices.map(c => ({t: c.label, nar: !!c.nar, end: !!c.end, dis: c.dis || '', on: () => { closeModal(); choose(id, c.i); }}))});
+  talkWin({who: T.who || {}, hero: T.hero || {}, lines: (T.log && T.log.length ? T.log : (sc.lines || []).map(l => ({who: 'n', text: Array.isArray(l) ? l[1] : (l.text || l.t || '')}))), opts: sc.choices.map(c => ({t: c.label, nar: !!c.nar, end: !!c.end, dis: c.dis || '', on: () => { closeModal(); choose(id, c.i); }}))});
 }
 /* уйти из разговора: слова по времени суток */
 const TALK_GAP_H = 3; // часов пути между окнами разговоров
