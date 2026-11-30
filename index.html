@@ -27901,8 +27901,8 @@ S_.cast = function (S, u, s, target) {
   const kind = S_.controlKind ? S_.controlKind(s) : null;
   if (u.staff === 'posoh_cheremuha' && kind === 'charm') dcb += 2; if (u.staff === 'posoh_iva' && ['sleep', 'held'].includes(kind)) dcb += 2;
   if (u.staff === 'posoh_kiparis' && el === 'holy') dcb += 1; if (u.staff === 'posoh_tis' && s.kind.includes('debuff')) dcb += 1;
-  u.dcBonus = dcb; S_._cur = s;
-  try { return cast0(S, u, s, target); } finally { u.level = keepL; u.dcBonus = keepDC; S_._cur = null; }
+  u.dcBonus = dcb; S_._cur = s; const cw0 = S_._caster; S_._caster = u;
+  try { return cast0(S, u, s, target); } finally { u.level = keepL; u.dcBonus = keepDC; S_._cur = null; S_._caster = cw0; }
 };
 const sr0 = B.saveRoll;
 B.saveRoll = function (u, kind, dc) {
@@ -29318,6 +29318,16 @@ S_.usableNow = (S, u) => { const L = un0(S, u); if (!u.ai) return L; const L2 = 
 /* после боя временное — прочь */
 const be0 = C.battleEnd;
 if (be0) C.battleEnd = function (g, S, spec) { (S.units || []).forEach(u => { if (u.fx && u.fx.aged && u.fx.aged.hm) u.hpMax = u.fx.aged.hm; u.fx = {}; u.thp = 0; }); return be0(g, S, spec); };
+/* «Отражение» — реакция (Ник 30.11): не тратит ход; когда по чаровнику летят чужие чары и ему спасаться, он сам ставит
+   отражение (+1 к спасброскам от чар, 10 ходов), если знает его, оно ещё не стоит и реакция не потрачена */
+const REFLECT = 'white_otrazhenie';
+try { const d = typeof DATA !== 'undefined' && DATA.spellById && DATA.spellById[REFLECT]; if (d && !/реакци/.test(d.effect)) d.effect = 'Реакция: когда по заклинателю летят вражьи чары, отражение встаёт само — +1 к спасброскам от чар на 10 ходов. Не тратит ход и Силу; раз за круг.'; } catch (e) {}
+{ const bu1 = S_.battleUsable; S_.battleUsable = sp => !!sp && sp.id !== REFLECT && bu1(sp); }
+{ const sr1 = B.saveRoll; B.saveRoll = function (u, kind, dc) {
+  try { const S = B._S, cs = S_._cur; if (S && cs && u && !u.reacted && !(u.fx && u.fx.reflect) && (u.spells || []).includes(REFLECT) && B.active(u) && !(S_._caster && S_._caster.side === u.side)) {
+      u.reacted = true; add(u, 'reflect', 10, {saveSp: 1, mind: 1}); say(S, `${u.name} вскидывает ладонь — чары встречают отражение.`, 'buff', 'Отражение: реакция, +1 к спасброскам от чар'); } } catch (e) {}
+  return sr1.apply(this, arguments); }; }
+
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* mats.js */
@@ -50571,7 +50581,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301448"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301448"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301448"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301448"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301451"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301451"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301451"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301451"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
