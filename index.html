@@ -80,6 +80,7 @@ button{font:inherit;cursor:pointer}
 .lines{display:grid;gap:12px;align-content:start;max-width:74ch;font-size:17px;line-height:1.5}
 .line{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start}
 .line.n{grid-template-columns:1fr;font-style:italic;color:var(--paper-2)}
+.line>div:only-child{grid-column:1/-1}
 .feed-old{display:grid;gap:12px;opacity:.55;padding-bottom:10px;border-bottom:1px dashed rgba(200,170,120,.25)}
 .line.n.pick{font-style:normal;opacity:.85;font-size:.92em}
 .line .face{width:64px;height:64px;box-shadow:0 2px 8px rgba(0,0,0,.6);border-radius:6px;border:1px solid var(--rim);display:block}
@@ -90,6 +91,9 @@ button{font:inherit;cursor:pointer}
 .btn.ch .ct{flex:1;min-width:0}
 .btn.ch::after{content:counter(ch);font:700 11px var(--t-label);color:var(--brass);opacity:.6;align-self:flex-start}
 .btn.ch:hover .ui-i{transform:scale(1.08)}
+.qm{display:inline-grid;place-items:center;width:20px;height:20px;margin:0 7px 0 0;border-radius:50%;font:800 15px/1 var(--t-text);vertical-align:-3px;border:1.5px solid currentColor;background:radial-gradient(circle at 50% 35%,rgba(40,30,20,.55),rgba(0,0,0,.75));box-shadow:0 0 6px currentColor,inset 0 0 3px rgba(0,0,0,.8);text-shadow:0 0 4px currentColor;letter-spacing:0;font-style:normal;flex:none}
+.qm.story{color:#79b8ff}.qm.chain{color:#ffa24a}.qm.job{color:#f2ead8}
+.qm.goal{border-style:dashed;font-size:17px;box-shadow:none;opacity:.9}
 .ttl{display:flex;align-items:center;gap:10px}.ttl .ui-i{width:34px;height:34px}.ttl.big .ui-i{width:52px;height:52px}
 #modal .paper::before,#modal .paper::after{content:"";position:absolute;width:46px;height:46px;background:url(img/corner.webp) center/contain no-repeat;opacity:.55;pointer-events:none}
 #modal .paper::before{left:4px;bottom:4px;transform:scaleY(-1)}#modal .paper::after{right:4px;bottom:4px;transform:scale(-1,-1)}
@@ -859,7 +863,7 @@ body.hastip #modal{padding-bottom:var(--tiph,16px)}body.hastip #modal .paper{max
 .pico.big{width:88px;height:88px}
 /* витрина учёбы */
 .scene .body.haslearn{grid-template-columns:minmax(0,1fr) minmax(300px,400px);grid-template-rows:auto minmax(0,1fr) auto;row-gap:12px}
-.scene .body.haslearn>.lines{grid-column:1/-1;max-width:none;overflow:visible}
+.scene .body.haslearn>.lines{grid-column:1/-1;max-width:none;overflow:auto;max-height:22vh}
 .learnbox{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);gap:22px;min-height:0}
 .scene .body.haslearn>.choices.lchoices{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
 .lchoices .btn.ch{flex:0 1 auto}
@@ -868,7 +872,7 @@ body.hastip #modal{padding-bottom:var(--tiph,16px)}body.hastip #modal .paper{max
 .lhero{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:8px;border:1px solid var(--rim);background:rgba(0,0,0,.25);color:var(--paper);cursor:pointer;font:inherit;text-align:left}
 .lhero.on{border-color:var(--brass-2);background:var(--oak)}.lhero .face{width:40px;height:40px;border-radius:50%}.lhero span{display:grid;line-height:1.15}.lhero b{font:600 15px var(--t-label);color:var(--brass-2)}.lhero small{font-size:12.5px;color:var(--paper-2)}
 .lgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;align-content:start;padding-right:4px;scrollbar-width:thin}
-.lcard{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:8px;border:1px solid #3a2d1b;background:#1e1711;color:var(--paper);cursor:pointer;font:inherit;text-align:left;min-height:96px}
+.lcard{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:8px;border:1px solid #3a2d1b;background:#1e1711;color:var(--paper);cursor:pointer;font:inherit;text-align:left;min-height:108px}
 .lcard:hover{border-color:var(--rim)}.lcard.on{border-color:var(--brass-2);background:var(--oak);box-shadow:0 0 0 1px rgba(231,201,131,.25)}
 .lcard.off .pico,.lcard.done .pico{opacity:.75}.lcard.no .lpr{color:#a08f73}
 .lci{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -48783,6 +48787,24 @@ B.improGrab = function (S, u, k) {
   B.log(S, line(S, 'impro', [`${nameOf(u)} хватает ${I.n} — сгодится и так.`, `${cap(nameOf(u))} ${I.verb === 'Выдернуть' ? 'выдёргивает' : I.verb === 'Выломать' ? 'выламывает' : 'подхватывает'} ${I.n}: чем не оружие.`]), 'buff', `подручное: ${I.w}, 1d4${I.fire ? ' огнём' : ''}; без выучки — к попаданию только Сила`);
   return '';
 };
+/* метнуть подручное во врага (Ник 30.11: «бросить — нельзя выбрать куда и в кого»): основное действие, потом — снова своё оружие */
+const IMPRO_RANGE = {stone: 5, brand: 4, log: 4, keg: 3, stake: 3, oar: 2, bench: 2, shaft: 2};
+B.improRange = u => (u && u.impro && IMPRO_RANGE[u.impro.k]) || 3;
+B.improThrowWhy = (S, u, t) => !u || !canAct(u) ? 'Сейчас не до того.' : !u.impro ? 'В руках ничего подручного.' : S.acted ? 'Основное действие уже потрачено.' : !t || t.side === u.side || !B.active(t) ? 'Кого: выбери врага.' : B.dist(u, t) > B.improRange(u) ? 'Не докинуть: далеко.' : B.los && !B.los(S, u, t) ? 'Туда не видно.' : '';
+B.improThrow = function (S, u, t) {
+  const w = B.improThrowWhy(S, u, t); if (w) return w;
+  const I = IMPRO[u.impro.k] || {n: u.impro.name}, fire = u.impro.fire, a = u.attacks[0];
+  const keep = {ranged: u.ranged, atkR: u.atkR, shots: u.shots, ammoKind: u.ammoKind};
+  u.ranged = {name: u.impro.name, dmg: '1d4', bonus: a ? a.bonus || 0 : 0, crit: 20};
+  u.atkR = u.atk; u.shots = 1; delete u.ammoKind;
+  B.log(S, `${cap(nameOf(u))} швыряет ${I.n} в ${nameOf(t)}.`, '');
+  const hp0 = t.hp;
+  try { B.attack(S, u, t, true); } finally { u.ranged = keep.ranged; u.atkR = keep.atkR; u.shots = keep.shots; if (keep.ammoKind) u.ammoKind = keep.ammoKind; }
+  if (fire && t.hp < hp0 && !t.dead && B.damage) { const d = R.roll(1, 4); B.log(S, `Головня рассыпает искры — ${nameOf(t)} опаляет огнём.`, 'hit', `огонь: ${d}`); B.damage(S, t, d, 'огонь', u); }
+  S.acted = true;
+  if (u._impKeep) { u.attacks = u._impKeep.attacks; u.atk = u._impKeep.atk; } delete u._impKeep; if (fire) delete u.torch; delete u.impro;
+  return '';
+};
 B.improDrop = function (S, u) { if (!u.impro) return 'В руках ничего подручного.'; const nm = u.impro.name; if (u._impKeep) { u.attacks = u._impKeep.attacks; u.atk = u._impKeep.atk; } delete u._impKeep; if (u.impro.fire) delete u.torch; delete u.impro; B.log(S, `${nameOf(u)} бросает ${nm === 'головня с огнём' ? 'головню' : IMPRO[Object.keys(IMPRO).find(k => IMPRO[k].w === nm)] ? IMPRO[Object.keys(IMPRO).find(k => IMPRO[k].w === nm)].n : nm} и берётся за своё.`, ''); return ''; };
 
 /* ================= ИИ ================= */
@@ -48874,14 +48896,16 @@ B.bfPanel = function (S, u, mode) {
     // подручное
     if (u.kind !== 'monster') {
       B.improNear(S, u).forEach(k => { const I = IMPRO[k]; if (u.impro && u.impro.k === k) return; out.push({k: 'dnd', v: 'impro', s: k, label: `${I.verb || 'Схватить'} ${I.n}`, dis: B.improWhy(S, u, k), title: `Малое действие: подручное оружие — 1d4${I.fire ? ' огнём' : ''}, без выучки (к попаданию только Сила)`, cost: 'b', grp: G0, reset: 1}); });
-      if (u.impro) out.push({k: 'dnd', v: 'drop', label: 'Бросить: ' + u.impro.name.replace(' с огнём', ''), dis: '', title: 'Свободно: бросить подручное и взяться за своё оружие', grp: G0, reset: 1});
+      if (u.impro) { const nm = u.impro.name.replace(' с огнём', '');
+        out.push({k: 'dnd', v: 'throw', mode: 'bfx_throw', label: 'Метнуть: ' + nm, dis: S.acted ? 'Основное действие уже потрачено.' : '', title: 'Основное действие: швырнуть во врага (1d4) — потом снова своё оружие. Выбери врага на поле.', grp: G0});
+        out.push({k: 'dnd', v: 'drop', label: 'Бросить под ноги: ' + nm, dis: '', title: 'Свободно: бросить подручное и взяться за своё оружие', grp: G0, reset: 1}); }
       // бить насмерть или оглушать
       if (u.ref && meleeNow(u)) out.push({k: 'dnd', v: 'ko', label: u.ref.koMode ? 'Оглушать: да' : 'Оглушать: нет', dis: '', title: u.ref.koMode ? 'Свободно. Сейчас бьёшь плашмя: кого свалишь вблизи — упадёт без чувств и пойдёт в полон. Нажми — снова бить насмерть' : 'Свободно. Сейчас бьёшь насмерть. Нажми — бить плашмя: кого свалишь вблизи, тот упадёт без чувств (людей — в полон). Нежить и бесплотных так не взять', on: !!u.ref.koMode, grp: G0, reset: 1});
     }
   } catch (e) {}
   return out;
 };
-B.bfHint = m => m === 'bfx_grab' ? 'Кого схватить: враг в соседней клетке.' : m === 'bfx_wait' ? 'Чего ждать: выбери ниже.' : '';
+B.bfHint = m => m === 'bfx_throw' ? 'Куда метнуть: выбери врага на поле.' : m === 'bfx_grab' ? 'Кого схватить: враг в соседней клетке.' : m === 'bfx_wait' ? 'Чего ждать: выбери ниже.' : '';
 const bo0 = B.bfOp;
 B.bfOp = function (S, u, a) {
   if (a && a.k === 'dnd') {
@@ -48896,6 +48920,7 @@ B.bfOp = function (S, u, a) {
       case 'release': return B.grabRelease(S, u);
       case 'impro': return B.improGrab(S, u, a.s);
       case 'drop': return B.improDrop(S, u);
+      case 'throw': { const t = a.t ? B.U(S, a.t) : null; return B.improThrow(S, u, t); }
       case 'ko': return B.koToggle(S, u);
       default: return 'Так нельзя.';
     }
@@ -52037,7 +52062,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611302004"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611302004"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611302004"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611302004"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612010052"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612010052"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612010052"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612010052"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53351,7 +53376,7 @@ let HTAB = 'gear';
 function heroJump() {
   const pp = $('#modal .paper'), mb = pp && pp.querySelector('.mbody'); if (!mb || mb.querySelector('.hjump')) return;
   const H = [...mb.querySelectorAll('h4.jh')], hd = re => H.find(e => re.test(e.textContent.trim()));
-  const MK = [[mb.querySelector('.doll'), 'gear'], [hd(/^В бою/), 'sheet'], [hd(/^Книга заклинаний/), 'magic'], [hd(/^Умения вне боя/), 'magic'], [hd(/^Сума/), 'gear'], [hd(/^Образ жизни/), 'life']].filter(x => x[0]);
+  const MK = [[mb.querySelector('.doll'), 'gear'], [hd(/^В бою/), 'sheet'], [hd(/^Книга заклинаний/), 'magic'], [hd(/^Умения вне боя/), 'magic'], [hd(/^Сума/), 'gear'], [hd(/^Знакомства и связи/), 'life'], [hd(/^Образ жизни/), 'life']].filter(x => x[0]);
   if (MK.length < 3) return;
   /* верхние элементы-разделы: маркер может лежать глубже — берём его предка, прямого ребёнка mbody */
   const top = el => { while (el && el.parentElement !== mb) el = el.parentElement; return el; };
@@ -53374,6 +53399,7 @@ function showParty(id, keep) {
   const h = all.find(x => x.id === id) || all[0];
   if (!h) { openModal('<h3>Отряд</h3><p>В отряде никого.</p>'); return; }
   openModal(`${all.length > 1 ? `<div class="htabs">${all.map(x => `<button class="btn small ${x === h ? 'on' : ''}" data-ph="${x.id}"${g.net && ownerOf(x.id) ? ` style="box-shadow:inset 0 -3px 0 ${pcol(ownerOf(x.id))}"` : ''}>${esc(x.name)}${(x.hunger || 0) > 0 ? ' <small>· голод</small>' : ''}</button>`).join('')}</div>` : ''}${g.net && ownerOf(h.id) ? `<p class="note">Герой игрока ${esc(pname(ownerOf(h.id)))} · в кошеле ${esc(R.priceText(h.gold || 0))}${mineH(h) ? ' · <button class="btn small" id="p-trade">Обмен</button>' : ''}</p>` : ''}${h.kind === 'merc' && amLeader() && (NET() ? myHeroes() : C.alive(g)).length ? `<p class="note"><button class="btn small" id="p-gift">Дать наёмнику вещь</button>${!NET() && !battle && !(C.mercKeep && C.mercKeep(g, h)) ? ` <button class="btn small" id="p-bye">${esc(C.mercByeLabel ? C.mercByeLabel(g, h) : 'Распрощаться')}</button><span id="p-bye-q" hidden> ${esc(C.mercByeText ? C.mercByeText(g, h) : `${h.name} уйдёт в корчму со всем, что при ${h.sex === 'f' ? 'ней' : 'нём'}, и будет ждать там.`)} <button class="btn small" id="p-bye-y">Да, отпустить</button> <button class="btn small" id="p-bye-n">Нет</button></span>` : ''}</p>` : ''}${heroSheet(h)}
+   ${(() => { try { const K = C.heroLifeLines ? C.heroLifeLines(g, h) : []; return K.length ? `<h4 class="jh">Знакомства и связи</h4><ul class="jold">${K.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''; } catch (e) { return ''; } })()}
    ${C.lsView ? (() => { const L = C.lsView(g); return `<h4 class="jh">Образ жизни отряда</h4><div class="row" style="gap:4px;flex-wrap:wrap">${L.tiers.map(t => `<button class="btn small ${t.on ? 'on' : ''}" data-lstyle="${t.id}" title="${esc(t.price)}">${esc(t.name)} — ${esc(t.price)}</button>`).join('')}</div><p class="note" style="margin:4px 0 0">${esc(L.text)}</p><p class="note" style="margin:2px 0 6px;opacity:.8">${esc(L.note)}</p>`; })() : ''}
    ${g.keyItems.length ? `<h4 class="jh">Вещи отряда</h4><div class="bag">${g.keyItems.map(k => `<div class="bi" title="${esc(KEYI[k] || 'вещь для дела')}"><canvas data-ico="${ATLAS.items && ATLAS.items[k] ? 'item:' + k : ''}" width="64" height="64"></canvas><span>${esc(KEYI[k] || 'вещь для дела')}</span></div>`).join('')}</div>` : ''}`, undefined, keep);
   paintDoll(h); paintIcons($('#modal')); heroJump();
@@ -54234,6 +54260,10 @@ function checkHTML(chk) { return `<div class="check ${chk.ok ? '' : 'bad'}">${es
 const dcW = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc), uiW = t => (C.uiWords ? C.uiWords(t) : t);
 function chkSmall(stat, skill, dc, who, bonus, all) { const sn = C.STAT_NAME[stat] || stat;
   return `<small class="chk">${esc(sn)}${skill ? ', ' + esc(skill) : ''} · ${esc(dcW(dc))}${all ? ' · бросают все' : who && C.alive(g).length > 1 ? ` · бросит ${esc(who)}` : ''}</small>`; }
+/* значок дела у кнопки (districts.js, town_chains.js): «!» — даёт дело, «?» — сдать; синий — сюжет, оранжевый — поручения горожан, белый — обычные дела */
+const QM_T = {story: 'сюжет главы', chain: 'поручение горожан', job: 'дело'};
+const qmHTML = c => { const m = c && c.mark; if (!m || !m.k) return ''; const cl = QM_T[m.c] ? m.c : 'job';
+  return `<span class="qm ${cl}${m.goal && m.k !== '?' ? ' goal' : ''}" title="${esc((m.k === '?' ? 'Сдать: ' : m.goal ? 'Сюда ведёт: ' : 'Даёт дело: ') + QM_T[cl])}">${m.k === '?' ? '?' : m.goal ? '›' : '!'}</span>`; };
 function choiceBtn0(id, c) {
   let label = c.label, chk = ''; const cl0 = g.claimHero; if (NET() && CLAIM && myHeroes().some(h => h.id === CLAIM)) g.claimHero = CLAIM; let pv; try { pv = C.checkPreview(g, id, c.i); } finally { g.claimHero = cl0; }
   // проверка — отдельной строкой под действием: само действие читается первым
@@ -54242,7 +54272,7 @@ function choiceBtn0(id, c) {
     // Ник 29.11: «Герой сам не знает, что будет проверяться, пока не нажмёт» — под кнопкой ничего о проверке
     chk = C.CHK_SHOW ? chkSmall(pv.stat, pv.skill, pv.dc, pv.who, pv.bonus).replace('<small class="chk">', `<small class="chk" title="Проверка: ${esc(sn)}${pv.skill ? ', ' + esc(pv.skill) : ''} — ${esc(dcW(pv.dc))}">`) : ''; }
   const tag = c.tag ? `<span class="tag">${esc(typeof c.tag === 'function' ? c.tag(g) : c.tag)}</span>` : '';
-  return `<button class="btn ch${c.tag ? ' tagged' : ''}" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ui-i i-${kindOf(c, pv)}"></span><span class="ct">${tag}${esc(label)}${chk}${c.dis ? `<small class="dis-why"> — ${esc(c.dis)}</small>` : ''}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
+  return `<button class="btn ch${c.tag ? ' tagged' : ''}" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ui-i i-${kindOf(c, pv)}"></span><span class="ct">${qmHTML(c)}${tag}${esc(label)}${chk}${c.dis ? `<small class="dis-why"> — ${esc(c.dis)}</small>` : ''}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
 }
 /* ---------- меню сцены по группам: сюжет сверху, места плитками, заказы карточками, мелочь свёрнута, «Уйти» внизу ---------- */
 const PROF_ICO = {"akrob":0,"alpinist":1,"aura":2,"ballist":3,"bog_ataka":4,"bog_spec":5,"bog_zashch":6,"bol":7,"charodeystvo":8,"diplomat":9,"ezda":10,"fanatizm":11,"feht":12,"ident":13,"iskusstvo":14,"istoriya":15,"komponenty":16,"konc":17,"kuzn":18,"kuzn_volsh":19,"lovk_voina":20,"lovushki":21,"lovushki_poisk":22,"lozh":23,"medicina":24,"meditac":25,"mestnost":26,"muzyka":27,"nastup":28,"obereg":29,"obnaruzh":30,"obokrast":31,"oborona":32,"obuchenie":33,"ohotnik":34,"pamyat":35,"pesnya_boy":36,"plavanie":37,"poisk_puti":38,"pokrov":39,"povar":40,"rech":41,"regen":42,"religiya":43,"rezba":44,"rybalka":45,"school_alchem":46,"school_astro":47,"school_black":48,"school_necro":49,"school_white":50,"slepoy":51,"soprot":52,"stoykost":53,"strelba":54,"svitki":55,"svitki_alt":56,"taktika":57,"tanec":58,"ten":59,"tkach":60,"torgovlya":61,"travy":62,"udar_szadi":63,"vera":64,"volshebstvo":65,"vyzhiv":66,"vzlom":67,"w_arb":68,"w_dva":69,"w_ekz":70,"w_kol":71,"w_luk":72,"w_met":73,"w_rez":74,"w_rub":75,"w_ruk":76,"w_tup":77,"yarost":78,"yaz_zver":79,"yazyki":80,"yuvelir":81,"zamki":82,"zapug":83,"zelya":84,"zemled":85,"zhivotn":86};
@@ -54259,6 +54289,9 @@ const M_SELL = /^(В переплавку|Продать|Сбыть)/;
 const M_TALK = /^(Поговорить|Сделать подарок|Подарить|Спросить|Расспросить)/;
 function menuGroup(c) {
   if (c.order) return 'order';
+  if (c.distNow) return 'now'; // площадь с районами: «Дальше», «Осмотреться», разговор с человеком главы — наверху, к сюжету
+  if (c.distBtn || c.distOne) return 'place'; // районы места (districts.js) — плитками
+  if (c.distGen) return 'gen'; // общее для места: дела, караван, умения героев — под районами
   if (c.sell || M_SELL.test(c.label)) return 'sell';
   if (c.job || M_JOB.test(c.label)) return 'job';
   if (M_LEAVE.test(c.label)) return 'leave';
@@ -54271,7 +54304,7 @@ function menuGroup(c) {
 const splitLabel = t => { const k = t.indexOf(':'); if (k > 0 && k < 34) return [t.slice(0, k), t.slice(k + 1).trim()]; const d = t.indexOf(' — '); return d > 0 && d < 40 ? [t.slice(0, d), t.slice(d + 3).trim()] : [t, '']; };
 function tileBtn(id, c, kind, hs) {
   const [h, s] = hs || splitLabel(c.label);
-  return `<button class="btn ch mt" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ui-i i-${kind}"></span><span class="ct"><b>${esc(h)}</b>${s ? `<small>${esc(s)}</small>` : ''}${c.dis ? `<small class="dis-why">${esc(c.dis)}</small>` : ''}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
+  return `<button class="btn ch mt" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ui-i i-${kind}"></span><span class="ct"><b>${qmHTML(c)}${esc(h)}</b>${s ? `<small>${esc(s)}</small>` : ''}${c.dis ? `<small class="dis-why">${esc(c.dis)}</small>` : ''}</span>${NET() ? `<span class="vm" data-vm="${c.i}"></span>` : ''}</button>`;
 }
 function orderCard(c) {
   const o = c.order, x = R.item(o.id) || {name: o.id}, k = Math.min(1, (o.have || 0) / (o.n || 1));
@@ -54297,7 +54330,7 @@ function menuHTML(id, list) {
   if (TILE_SCENE.test(id) && list.length >= 2) return tileMenu(id, list);
   const many = list.length >= 6 || list.some(c => c.order);
   if (!many) { const lv = list.filter(c => M_LEAVE.test(c.label)); const arr = lv.length === 1 && list.length >= 3 ? list.filter(c => c !== lv[0]).concat(lv) : list; return arr.map(c => choiceBtn(id, c)).join(''); }
-  const G0 = {now: [], place: [], master: [], job: [], order: [], craft: [], sell: [], talk: [], leave: []};
+  const G0 = {now: [], place: [], master: [], job: [], order: [], craft: [], sell: [], talk: [], leave: [], gen: []};
   list.forEach(c => { if (c.inn) { G0.now.push(c); return; } G0[menuGroup(c)].push(c); });
   // «уйти» — одна-две последние; прочие такие же кнопки посреди списка — обычные
   if (G0.leave.length > 2) G0.now.push(...G0.leave.splice(0, G0.leave.length - 1));
@@ -54309,7 +54342,7 @@ function menuHTML(id, list) {
     return `<details class="mgrp mfold" data-fold="${esc(fk)}"${open ? ' open' : ''}><summary class="mgh">${esc(t)} <span class="mcnt">${arr.length}</span></summary><div class="mfi">${arr.map(render).join('')}</div></details>`; };
   const btns = arr => arr.map(c => choiceBtn(id, c)).join('');
   const tiles = (arr, kind) => arr.length ? `<div class="mtiles">${arr.map(c => tileBtn(id, c, typeof kind === 'function' ? kind(c) : kind)).join('')}</div>` : '';
-  const placeKind = c => M_WALK.test(c.label) ? (/^Осмотреться/.test(c.label) ? 'spyglass' : /^Улица/.test(c.label) ? 'chat' : 'steps') : /Корчма|стойк/.test(c.label) ? 'food' : /мастера и люди|По городу|По селу/.test(c.label) ? 'people' : /торг|Торг|лавк/.test(c.label) ? 'market' : /Конюшн/.test(c.label) ? 'keep' : /Земл|долю/.test(c.label) ? 'seal' : /Храм|Капище/.test(c.label) ? 'pray' : 'keep';
+  const placeKind = c => c.distIco ? c.distIco : M_WALK.test(c.label) ? (/^Осмотреться/.test(c.label) ? 'spyglass' : /^Улица/.test(c.label) ? 'chat' : 'steps') : /Корчма|стойк/.test(c.label) ? 'food' : /мастера и люди|По городу|По селу/.test(c.label) ? 'people' : /торг|Торг|лавк/.test(c.label) ? 'market' : /Конюшн/.test(c.label) ? 'keep' : /Земл|долю/.test(c.label) ? 'seal' : /Храм|Капище/.test(c.label) ? 'pray' : 'keep';
   const masterKind = c => /^Учиться/.test(c.label) ? 'codex' : /диковинки|материал|^Торг/.test(c.label) ? 'market' : /слухи/.test(c.label) ? 'chat' : /Распознать/.test(c.label) ? 'spyglass' : /Сбыть/.test(c.label) ? 'sell' : 'write';
   // личные дела героев («Святогор: сваха…», «Велена: наняться на день») — своей свёрнутой группой под «Сейчас»:
   // на площади города их набиралось до десятка вперемешку с тем, что происходит здесь и сейчас (UX 29.11)
@@ -54318,13 +54351,15 @@ function menuHTML(id, list) {
   const twoNow = G0.now.length && (G0.place.length || G0.master.length);
   // площадь села и города: места (корчма, торг, по селу…) — всегда наверху и на одном месте, их ищут чаще всего;
   // что случилось сейчас и дела — под ними (UX 29.11: на ноутбуке места уезжали под обрез и находились только прокруткой)
-  const placeTop = G0.place.length >= 2, placeSec = sec(G0.now.length || G0.master.length || G0.job.length ? 'Места' : '', tiles(G0.place, placeKind));
+  // с районами (districts.js) площадь короткая: сперва то, что происходит здесь (сюжет), под ним — районы
+  const placeTop = G0.place.length >= 2 && !list.some(c => c.distBtn), placeSec = sec(G0.now.length || G0.master.length || G0.job.length ? 'Места' : '', tiles(G0.place, placeKind));
   return `<div class="mscroll">${placeTop ? placeSec : ''}${sec(twoNow ? 'Сейчас' : '', btns(G0.now))}
     ${own.length >= 2 ? fold('own', 'Свои дела героев', own, c => choiceBtn(id, c)) : ''}
     ${sec('У мастера', tiles(G0.master, masterKind))}
     ${sec(G0.job.length > 1 ? 'Дела' : '', btns(G0.job))}
     ${sec('Заказы', G0.order.map(orderCard).join(''))}
     ${placeTop ? '' : placeSec}
+    ${sec('Общее', btns(G0.gen))}
     ${fold('craft', 'Ремесло', G0.craft, c => choiceBtn(id, c))}
     ${fold('sell', 'Продать и сдать', G0.sell, c => choiceBtn(id, c))}
     ${G0.talk.length ? `<div class="mgrp"><div class="mtalk">${G0.talk.map(c => tileBtn(id, c, 'chat')).join('')}</div></div>` : ''}
@@ -54471,7 +54506,7 @@ function showMail() {
 /* наёмник говорит о поступке отряда: тем же окном, что и грамотка, — с лицом и именем */
 /* где наёмникам можно заговорить: на карте мира, в корчме и на ночлеге, после отдыха — не посреди сцены и не в бою */
 const TALK_SCENE = /^(tavern|folk_tavern|korchma|inn|vorony|lodge)/;
-const talkScene = (id, sc) => TALK_SCENE.test(id || '') || !!(sc && (sc.choices || []).some(c => c.inn || /^(Заночевать|Переночевать)/.test(c.label || '')));
+const talkScene = (id, sc) => TALK_SCENE.test(id || '') || !!(sc && ((sc.choices || []).some(c => c.inn || /^(Заночевать|Переночевать)/.test(c.label || '')) || [].concat(sc.dist || []).includes('korchma')));
 let TALK_OK = false; // текущий экран — подходящий (ставят showMap/showHexMap и showScene)
 /* ---------- окно разговора: одно на все разговоры с людьми ----------
    talkWin(o) рисует окно: слева (на телефоне — сверху) крупный портрет собеседника, имя и кто он; справа лента реплик
@@ -54676,7 +54711,7 @@ function showScene(id, talk) {
   }
   // мастера и люди: выбор человека — карточками с лицом под текстом, а не простынёй кнопок справа
   const cards = choices.filter(c => c.card);
-  if (cards.length) { people += `<div class="people">${cards.map(c => `<button class="person" data-ch="${c.i}" ${c.dis ? `disabled title="${esc(c.dis)}"` : ''}>${faceHTML(c.card.face)}<span><b>${esc(c.card.n)}</b><small>${esc(c.card.sub || '')}</small></span></button>`).join('')}</div>`; choices = choices.filter(c => !c.card); }
+  if (cards.length) { people += `<div class="people">${cards.map(c => `<button class="person" data-ch="${c.i}" ${c.dis ? `disabled title="${esc(c.dis)}"` : ''}>${faceHTML(c.card.face)}<span><b>${qmHTML(c)}${esc(c.card.n)}</b><small>${esc(c.card.sub || '')}</small></span></button>`).join('')}</div>`; choices = choices.filter(c => !c.card); }
   const dmap = id === 'dungeon' && g.dungeon && g.dungeon.rooms;
   const sface = sceneFace(sc, id, who, lines);
   const lbox = !dmap && C.LEARN_SET && C.LEARN_SET[id] ? learnBox(id, sc) : '';
@@ -54748,18 +54783,18 @@ const isShopping = c => !!(c && c.do && /shop:\s*true/.test(String(c.do)));
 function verText() { try { const sc = document.querySelector('script[src*="world.js?v="]'), v = sc ? (sc.getAttribute('src').split('v=')[1] || '') : ''; const m = v.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
   return m ? `версия ${m[3]}.${m[2]}.${m[1]} · ${m[4]}:${m[5]}` : v ? `версия ${v}` : ''; } catch (e) { return ''; } }
 let FEED = null; // лента сцены: что было до выбора — остаётся выше, новое дописывается снизу (Ник 27.11: «кусками пишется, часть пропадает»)
-function feedKeep(id, i) { try { const box = $('#main .scene .lines'); if (!box || id === 'kv_local') { FEED = null; return; } if (TYPING) TYPING.finish();
+function feedKeep(id, i) { try { const box = $('#main .scene .lines'); if (!box || id === 'kv_local' || (C.LEARN_SET && C.LEARN_SET[id])) { FEED = null; return; } // у наставника лента не копится (Ник 30.11: текст наползал) if (TYPING) TYPING.finish();
   const sc = C.sceneOf(g, id), c = sc && sc.choices.find(x => x.i === i), h2 = $('#main .scene h2');
   FEED = {id, title: h2 ? h2.textContent : '', label: c && !c._nopick ? String(c.label || c.t || '').replace(/\s+—\s+\d.*$/, '') : '', html: box.innerHTML, until: Date.now() + 180000}; } catch (e) { FEED = null; } }
 function feedShow(id, sc) { const F = FEED; FEED = null; try { const box = $('#main .scene .lines');
   if (!F || !box || F.until < Date.now() || id === 'kv_local' || !(F.id === id || (F.title && F.title === sc.title))) return;
   const d = document.createElement('div'); d.className = 'feed-old'; d.innerHTML = F.html;
-  d.querySelectorAll('button, .people, .votebar, .split-bar, .splitbar, .news, .newsbox, details, canvas').forEach(e => e.remove());
+  d.querySelectorAll('button, .people, .votebar, .split-bar, .splitbar, .news, .newsbox, details, canvas:not([data-face])').forEach(e => e.remove()); // лица оставляем и перерисовываем (Ник 30.11: без лица текст сжимался в узкий столбик)
   const now = new Set([...box.querySelectorAll('.line, .check')].map(e => e.textContent));
   d.querySelectorAll('.line, .check').forEach(e => { if (now.has(e.textContent)) e.remove(); });
   let n = d.querySelectorAll('.line, .check').length; while (n > 30 && d.firstElementChild) { d.firstElementChild.remove(); n = d.querySelectorAll('.line, .check').length; }
   if (!d.textContent.trim()) return;
-  box.prepend(d); if (F.label) { const pk = document.createElement('div'); pk.className = 'line n pick'; pk.textContent = '— ' + F.label; d.after(pk); TYPED_TXT.add(pk.textContent); }
+  box.prepend(d); try { paintFaces(d); } catch (e) {} if (F.label) { const pk = document.createElement('div'); pk.className = 'line n pick'; pk.textContent = '— ' + F.label; d.after(pk); TYPED_TXT.add(pk.textContent); }
   setTimeout(() => { try { (d.nextElementSibling || d).scrollIntoView({block: 'start', behavior: 'smooth'}); } catch (e) {} }, 30); } catch (e) {} }
 function askSum(id, i, o) {
   const max = Math.max(0, g.purse || 0), zm = Math.floor(max / 100);
@@ -55598,12 +55633,30 @@ function drawWorld() {
     x2.fillStyle = '#f3d0c0'; x2.font = `700 ${Math.round(s * 0.62)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('⚔', hp.x, hp.y - s * 0.2 + s * 0.22); }
   // стена города — по клеткам-стенам мира (край городских клеток), поверх домов, под туманом; в воротах — проём с башнями
   // (Ник 30.11: «раньше тут была стена с воротами»: ломаная из настроек кампании легла не туда, когда край вписали в большой мир)
-  try { const wallC = cells.filter(c => c.wall || c.gate); if (wallC.length) { const segs = [], towers = [];
-      wallC.forEach(c => { const a = wxy(c.c, c.r); const cor = []; for (let i = 0; i < 6; i++) { const an = Math.PI / 180 * (60 * i - 30); cor.push({x: a.x + s * Math.cos(an), y: a.y + s * Math.sin(an)}); }
-        W.neigh(c.c, c.r).forEach(nb => { const d = w.cells[W.key(nb.c, nb.r)]; if (!d || d.town || d.wall || d.t === 'water' || (d.node && camp.map.nodes[d.node] && camp.map.nodes[d.node].kind === 'ворота')) return; const b = wxy(nb.c, nb.r), vx = b.x - a.x, vy = b.y - a.y;
-          const two = cor.map((p, k) => ({p, k, d: (p.x - a.x) * vx + (p.y - a.y) * vy})).sort((u, v) => v.d - u.d).slice(0, 2); if (c.gate) { towers.push(two[0].p, two[1].p); return; } segs.push([two[0].p, two[1].p]); }); });
-      x2.lineCap = 'round'; [[Math.max(4, s * 0.42), 'rgba(28,22,16,.9)'], [Math.max(2.5, s * 0.28), '#8c8172'], [Math.max(1, s * 0.08), '#b3a894']].forEach(([lw, col]) => { x2.strokeStyle = col; x2.lineWidth = lw; x2.beginPath(); segs.forEach(([u, v]) => { x2.moveTo(u.x, u.y); x2.lineTo(v.x, v.y); }); x2.stroke(); });
-      towers.forEach(p => { x2.beginPath(); x2.arc(p.x, p.y, s * 0.3, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); }); } } catch (e) {}
+  /* ровная линия (Ник 30.11: «стена выглядит ломаной»): центры клеток-стен по кругу вокруг середины города, сглаженно; ворота — разрыв с двумя башнями */
+  /* у каждого города своё кольцо: связные куски городских клеток; одиночные клетки-стены (не город) — без стены (Ник 30.11: «кружки посреди болота») */
+  try { const TW = cells.filter(c => c.town || c.wall || c.gate), seenC = new Set(), comps = [];
+    TW.forEach(c0 => { const k0 = W.key(c0.c, c0.r); if (seenC.has(k0)) return; const comp = [], st = [c0]; seenC.add(k0);
+      while (st.length) { const c = st.pop(); comp.push(c); W.neigh(c.c, c.r).forEach(nb => { const k = W.key(nb.c, nb.r), d = w.cells[k]; if (d && (d.town || d.wall || d.gate) && !seenC.has(k)) { seenC.add(k); st.push(d); } }); }
+      comps.push(comp); });
+    comps.forEach(comp => { const wallC = comp.filter(c => c.wall || c.gate); if (wallC.length < 8 || comp.filter(c => c.town).length < 6) return;
+      const town = comp; const cx = town.reduce((a, c) => a + c.c, 0) / town.length, cy = town.reduce((a, c) => a + c.r, 0) / town.length;
+      const ring = wallC.map(c => ({c, p: wxy(c.c, c.r), an: Math.atan2((c.r - cy) * 1.5, c.c - cx)})).sort((a, b) => a.an - b.an);
+      /* разбиваем кольцо на куски по воротам и по большим разрывам (река, край) */
+      const runs = []; let cur = []; const far = (a, b) => Math.hypot(a.c.c - b.c.c, a.c.r - b.c.r) > 2.6;
+      const gi = ring.findIndex(x => x.c.gate); const start = gi >= 0 ? gi : ring.reduce((bi, x, k) => (k && far(ring[k - 1], x) ? k : bi), 0);
+      const R2 = ring.slice(start).concat(ring.slice(0, start)), towers = [];
+      R2.forEach((x, k) => { if (x.c.gate) { if (cur.length) runs.push(cur); cur = []; towers.push(x); return; } if (cur.length && far(cur[cur.length - 1], x)) { runs.push(cur); cur = []; } cur.push(x); });
+      if (cur.length) runs.push(cur);
+      if (gi < 0 && runs.length > 1 && !far(runs[runs.length - 1][runs[runs.length - 1].length - 1], runs[0][0])) { runs[0] = runs.pop().concat(runs[0]); }
+      const closed = gi < 0 && runs.length === 1 && !far(runs[0][runs[0].length - 1], runs[0][0]);
+      const path = run => { const P = run.map(x => x.p); if (closed) P.push(P[0], P[1] || P[0]); x2.moveTo(P[0].x, P[0].y); if (P.length === 2) { x2.lineTo(P[1].x, P[1].y); return; }
+        for (let k = 1; k < P.length - 1; k++) { const m = {x: (P[k].x + P[k + 1].x) / 2, y: (P[k].y + P[k + 1].y) / 2}; x2.quadraticCurveTo(P[k].x, P[k].y, m.x, m.y); } if (!closed) x2.lineTo(P[P.length - 1].x, P[P.length - 1].y); };
+      x2.lineCap = 'round'; x2.lineJoin = 'round';
+      [[Math.max(4, s * 0.5), 'rgba(28,22,16,.9)'], [Math.max(2.5, s * 0.32), '#8c8172'], [Math.max(1, s * 0.09), '#b3a894']].forEach(([lw, col]) => { x2.strokeStyle = col; x2.lineWidth = lw; x2.beginPath(); runs.forEach(r => { if (r.length > 2) path(r); }); x2.stroke(); });
+      /* башни: в воротах — по краям проёма; по стене — редкие */
+      const tw = (p, rr) => { x2.beginPath(); x2.arc(p.x, p.y, rr, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); };
+      runs.forEach(r => { if (r.length < 3) return; tw(r[0].p, s * 0.26); tw(r[r.length - 1].p, s * 0.26); for (let k = 6; k < r.length - 3; k += 7) tw(r[k].p, s * 0.2); }); }); } catch (e) {}
   // туман
   cells.forEach(c => { if (!seen(c)) { const p = wxy(c.c, c.r); hex(p, s * 1.03); x2.fillStyle = 'rgba(30,24,17,.8)'; x2.fill(); } });
   if (C.isNight(g)) { x2.fillStyle = 'rgba(10,14,40,.28)'; x2.fillRect(0, 0, WM.cv.width, WM.cv.height); }

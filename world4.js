@@ -1568,7 +1568,7 @@ const activeN = g => Object.values(QT.st(g)).filter(t => t && IDS.includes(tidOf
 /* откуда её увезли: запись бани/весёлого дома */
 const banshOf = (g, key) => { const B = g.bansh || {}; return B[key] || Object.keys(B).filter(k => k.indexOf(String(key).split('#')[0] + '#') === 0).map(k => B[k]).find(b => b && b.n) || null; };
 const fromOf = (g, r) => { if (!r || !r.fromBansh) return null; const b = banshOf(g, r.fromBansh); return b && b.at && nodes(g)[b.at] ? {at: b.at, ves: !!b.ves} : null; };
-const inCase = nm => { const w = String(nm || ''); if (!w) return 'там'; if (/\s/.test(w)) return 'у места «' + w + '»'; const d = C.placeDecl ? C.placeDecl(w) : null; return 'в ' + ((d && d.p) || w); };
+const inCase = nm => { const w = String(nm || ''); if (!w) return 'там'; const d = C.placeDecl ? C.placeDecl(w) : null; if (d && !d.fixed && d.p) return 'в ' + d.p; if (/\s/.test(w)) return 'там, где «' + w + '»'; return 'в ' + w; };
 C.stoldStart = function (g, id, at, pre, rid, hid, here) {
   const T = QT.T[id]; if (!T) return null;
   const st0 = QT.settle; QT.settle = () => {}; let t; try { t = QT.start(g, T, at, pre); } finally { QT.settle = st0; }
@@ -1731,7 +1731,7 @@ const tip = (g, h) => { try { const N = nodes(g), keys = Object.keys(N), L = [];
     keys.forEach(k => { const n = N[k]; if (!n || (n.if && !n.if(g, C.ctx ? C.ctx(g) : {}))) return; const isC = ['город', 'крепость'].includes(n.kind), sx = h.sex === 'f' ? 'm' : 'f';
       const key = g.camp + '|' + k + '|' + sx + (isC ? '|ves' : ''), b = (g.bansh || {})[key]; if (b && (b.closed || (g.banshRun || {})[key])) return; if (!isC && (n.kind !== 'село' || !(C.banshSpecial && C.banshSpecial(g, k)))) return; if (k === g.loc) return; L.push({k, isC, nm: n.name}); });
     if (!L.length) return ''; const x = L[hsh(h.id + day(g)) % L.length];
-    return x.isC ? `«${inCase(x.nm).replace(/^в /, 'В ')} в весёлом доме есть наша. Лучшая в доме — значит, ей скоро за дверь. Не опоздай»` : `«${inCase(x.nm).replace(/^в /, 'В ')}, в бане, — наша. Хозяин её держит на дровах и на полке. Узнаешь по говору»`; } catch (e) { return ''; } };
+    return x.isC ? `«${(t0 => t0[0].toUpperCase() + t0.slice(1))(inCase(x.nm))} в весёлом доме есть наша. Лучшая в доме — значит, ей скоро за дверь. Не опоздай»` : `«${(t0 => t0[0].toUpperCase() + t0.slice(1))(inCase(x.nm))}, в бане, — наша. Хозяин её держит на дровах и на полке. Узнаешь по говору»`; } catch (e) { return ''; } };
 const hotWrap = (t, g, h) => { if (!t || !h || !h.stoldHot) return t; h.stoldHot--; const L = HOT[hsh(h.id + day(g) + 'h') % HOT.length], T = tip(g, h); return t + '\n' + L + (T ? '\n' + T : ''); };
 if (C.kvBedHome) { const bh = C.kvBedHome; C.kvBedHome = function (g, role, at, h) { const t = bh.apply(this, arguments); try { if (t && C.wifeKind && C.wifeKind(g, role + '@' + at) === 'forest') return hotWrap(t, g, h); } catch (e) {} return t; }; }
 if (C.kvBedText) { const bt = C.kvBedText; C.kvBedText = function (g, r, h) { const t = bt.apply(this, arguments); try { if (r && h && (r.junior || r.fromBansh)) return hotWrap(t, g, h); } catch (e) {} return t; }; }
@@ -1812,7 +1812,7 @@ const B = g => (g.book = g.book || {mail: [], found: [], keys: {}});
 C.bookSync = function (g) {
   if (!g || !g.heroes) return; const b = B(g);
   (g.mail || []).forEach(m => { if (!m || !m.text) return; const k = 'm' + hsh((m.from || '') + '|' + (m.day || 0) + '|' + m.text); if (b.keys[k]) return; b.keys[k] = 1;
-    b.mail.push({from: m.from || '', t: m.t || '', head: m.head || '', to: m.to || '', text: m.text, day: m.day || g.day || 1}); });
+    b.mail.push({from: m.from || '', t: m.t || '', head: m.head || '', to: m.to || '', text: m.text, day: m.day || g.day || 1, camp: g.camp}); });
   if (b.mail.length > CAP.mail) b.mail = b.mail.slice(-CAP.mail);
 };
 /* найденное и прочитанное: записки, тетради, вязь. Модули могут звать C.bookFound(g, заголовок, текст) */
@@ -1827,7 +1827,9 @@ const nodeName = (g, at) => { try { return C.CAMPS[g.camp].map.nodes[at].name; }
 C.bookSections = function (g) {
   if (!g) return []; C.bookSync(g); const b = B(g), out = [];
   const dd = d => d ? 'день ' + d : '';
-  out.push({id: 'mail', t: 'Грамотки', items: b.mail.slice().reverse().map(m => ({h: (m.head ? m.head + ' — ' : '') + (m.from || 'без подписи') + (m.t ? ', ' + m.t : ''), sub: dd(m.day) + (m.to ? ' · кому: ' + m.to : ''), text: m.text}))});
+  /* письма прошлых глав — с пометкой: места в них могут быть с другой карты (Ник 30.11: «а где Медный конец?») */
+  const chOf = m => { const c = m.camp || (g.chron && (g.chron.done || []).length && (m.day || 0) > (g.day || 0) ? '?' : g.camp); return c === g.camp ? '' : c === '?' ? ' · из прошлой главы' : ' · из главы «' + ((C.CAMPS[c] || {}).name || 'прошлой') + '»'; };
+  out.push({id: 'mail', t: 'Грамотки', items: b.mail.slice().reverse().map(m => ({h: (m.head ? m.head + ' — ' : '') + (m.from || 'без подписи') + (m.t ? ', ' + m.t : ''), sub: dd(m.day) + (m.to ? ' · кому: ' + m.to : '') + chOf(m), text: m.text}))});
   const tales = (g.taleLore || []).slice().reverse().map(x => ({h: x.title || 'Сказание', sub: dd(x.day), text: x.t || ''}));
   (g.heroes || []).forEach(h => { const L = C.forestLoreOf ? C.forestLoreOf(h) : []; L.forEach((t, i) => tales.push({h: 'Сказ у огня, ' + (i + 1 === 1 ? 'первый' : i + 1 === 2 ? 'второй' : i + 1 === 3 ? 'третий' : i + 1 === 4 ? 'четвёртый' : 'ещё один'), sub: 'слышал' + (h.sex === 'f' ? 'а ' : ' ') + h.name, text: t})); });
   out.push({id: 'tales', t: 'Сказы и легенды', items: tales});
@@ -2712,10 +2714,26 @@ C.fcRemake = function (g) { if (g && !g.fcHurtV) { g.fcHurtV = 1; g.fcHurt = {};
   if (!g || g.fwClsV >= 1) return; g.fwClsV = 1;
   try { (g.mercs || []).forEach((m, i) => { if (m && m.fwComp) g.mercs[i] = remake(g, m, m.fwComp.key); });
     const H = g.fcHome || {}; for (const k in H) H[k] = remake(g, H[k], k); } catch (e) {} };
+/* лесные жёны между кампаниями (Ник 30.11: «при переходе в кампанию опыт растеряли и инвентарь»): что при ней — уровень, опыт, вещи, деньги — уходит в летопись
+   и в новой главе ждёт её дома; позовёте — придёт такой же */
+if (C.closeCampaign) { const cc0 = C.closeCampaign; C.closeCampaign = function (g) {
+  const keep = {}; try { (g.mercs || []).forEach(m => { if (m && m.fwComp && m.fwComp.key) keep[m.fwComp.key] = JSON.parse(JSON.stringify(m)); }); Object.entries(g.fcHome || {}).forEach(([k, m]) => { if (m && !keep[k]) keep[k] = JSON.parse(JSON.stringify(m)); }); } catch (e) {}
+  const ch = cc0.apply(this, arguments); try { if (ch) { ch.fcKeep = Object.assign({}, ch.fcKeep || {}, keep); } } catch (e) {} return ch; }; }
+/* уже перешли в новую главу и она «помолодела»: берём её из летописи (там лежат все спутники прошлой главы) — с опытом и вещами */
+C.fcRestoreFromChron = function (g) { try { const src = Object.assign({}, (g.chron && g.chron.mercs) || {}); Object.values((g.chron && g.chron.fcKeep) || {}).forEach(m => { src['fc:' + m.id] = m; });
+    Object.values(src).forEach(old => { if (!old || !/^merc_fw_/.test(String(old.id))) return; const xo = old.xp || 0;
+      const i = (g.mercs || []).findIndex(m => m && m.id === old.id); if (i >= 0) { const cur = g.mercs[i]; if ((cur.xp || 0) < xo) { const n = JSON.parse(JSON.stringify(old)); n.fwComp = cur.fwComp; n.dead = false; n.hp = n.hpMax || n.hp; if (R.powerMax) n.power = R.powerMax(n); g.mercs[i] = n; } return; }
+      for (const k in (g.fcHome || {})) { const cur = g.fcHome[k]; if (cur && cur.id === old.id && (cur.xp || 0) < xo) { const n = JSON.parse(JSON.stringify(old)); delete n.fwComp; n.dead = false; n.hp = n.hpMax || n.hp; g.fcHome[k] = n; } } }); } catch (e) {} };
+if (C.carryHeroes) { const cr0 = C.carryHeroes; C.carryHeroes = function (g) { const n = cr0.apply(this, arguments);
+  try { const K0 = g.chron && g.chron.fcKeep; if (K0) { g.fcHome = g.fcHome || {}; for (const k in K0) { if (g.fcHome[k] || (g.mercs || []).some(m => m.fwComp && m.fwComp.key === k)) continue; const m = JSON.parse(JSON.stringify(K0[k]));
+      m.dead = false; m.hp = m.hpMax || m.hp; if (R.powerMax) m.power = R.powerMax(m); delete m.fwComp; g.fcHome[k] = m; } } } catch (e) {} return n; }; }
+if (C.load) { const ld1 = C.load; C.load = function () { const g = ld1.apply(this, arguments); try { if (g && g.chron && !g.fcChronV) { g.fcChronV = 1; C.fcRestoreFromChron(g); } } catch (e) {} return g; }; }
 if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { C.fcRemake(g); } catch (e) {} return g; }; }
 C.fcTake = function (g, hid, key) {
   const h = heroById(g, hid), W = C.fcWives(g, h), w = W.find(x => x.key === key); if (!w || C.fcWhy(g, h, w)) return null;
   g.fcHome = g.fcHome || {}; let m = g.fcHome[key] ? JSON.parse(JSON.stringify(g.fcHome[key])) : null; delete g.fcHome[key];
+  if (!m) { try { const id = 'merc_fw_' + String(w.key).replace(/[^A-Za-z0-9_]/g, '_'), ch = g.chron || {}; const old = (ch.fcKeep || {})[w.key] || Object.values(ch.mercs || {}).find(x => x && x.id === id);
+      if (old) { m = JSON.parse(JSON.stringify(old)); delete m.fwComp; m.dead = false; m.hp = m.hpMax || m.hp; if (R.powerMax) m.power = R.powerMax(m); } } catch (e) {} }
   if (!m) m = makeHer(g, h, w);
   Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 3, bondAcc: 0, nrav: 'star', wageDay: day(g), mercId: m.mercId || 'fw_' + String(key).replace(/[^A-Za-z0-9_]/g, '_'), dead: false});
   m.name = w.n; m.portrait = w.face || m.portrait; m.hp = m.hpMax || Math.max(1, m.hp || 0); // дома отлежалась
@@ -11657,12 +11675,14 @@ C.sceneOf = function (g, id) {
     const offs = here.map(role => ({role, o: C.tcStateFor(g, role).find(x => x.k === 'offer')})).filter(x => x.o).sort((a, b) => (a.o.ch.order || 50) - (b.o.ch.order || 50)).slice(0, C.TC.MAX_OFFERS || 4).map(x => x.role);
     here.forEach(role => { const S = C.tcStateFor(g, role).filter(x => x.k !== 'wait' && (x.k !== 'offer' || offs.includes(role))); if (!S.length) return; const p = C.tcPerson(g, role); if (!p) return;
       const what = S.some(x => x.k === 'ready') ? 'отчитаться' : S.some(x => x.k === 'talk') ? 'передать слово' : 'есть поручение';
-      add.push({t: `! ${p.n}, ${p.t} — ${what}`, tc: 1, do: g2 => { g2.tcWho = role; g2.tcLog = []; return 'tc_talk'; }}); });
+      /* значок «!»/«?» — данными у кнопки (рисует ui.js, Ник 30.11), а не знаком в подписи; tcRole — по нему районы (districts.js) ставят человека к месту */
+      add.push({t: `${p.n}, ${p.t} — ${what}`, tc: 1, tcRole: role, tcName: `${p.n}, ${p.t}`, mark: {k: S.some(x => x.k === 'ready') ? '?' : '!', c: 'chain'}, do: g2 => { g2.tcWho = role; g2.tcLog = []; return 'tc_talk'; }}); });
     for (const aid in s.act) { const A = s.act[aid], c = chain(aid), st = stepOf(A, c); if (!c || !st || A.at !== g.loc || C.tcGoalMet(g, A, st)) continue; const gs = goalScene(st); if (gs) marks.add(gs); const gr = goalRole(st); if (gr) marks.add(gr); }
     if (Object.keys(s.act).length) add.push({t: 'Поручения горожан: что, где, куда', tc: 1, do: () => 'tc_hints'});
     [...marks].forEach(m => { if (/^dt_/.test(m)) marks.add('dt_hub'); });
+    sc.tcGoals = [...marks]; // куда ведут шаги поручений — районам (districts.js): человек мастеров в своём районе получает «›»
     if (marks.size) sc.choices.forEach(c => { const lab = c.label || c.t || ''; const hit = (c.go && marks.has(c.go)) || (c.folkHub && [...marks].some(r => FOLK_ROLES.includes(r) || TRD_ROLES.includes(r))) || (/^Корчма/.test(lab) && marks.has('folk_tavern')) || (/^(Мыльня|Баня)/.test(lab) && marks.has('kv_banya')) || (/^Дом приятных бесед/.test(lab) && marks.has('kv_vesely'));
-      if (hit && !/^! /.test(lab)) c.label = '! ' + lab; });
+      if (hit && !c.mark) c.mark = {k: '!', c: 'chain', goal: 1}; });
     if (add.length) { let i = Math.max(-1, ...sc.choices.map(c => typeof c.i === 'number' ? c.i : -1)) + 1; const at = Math.max(0, sc.choices.findIndex(c => c.folkHub || /^По городу/.test(c.label || '')));
       sc.choices.splice(at, 0, ...add.map(c => Object.assign({i: i++, label: c.t}, c))); }
   } catch (e) {}
@@ -13443,5 +13463,397 @@ const gate = (g, sc) => { if (!sc || !Array.isArray(sc.choices)) return; let ctx
   sc.choices = sc.choices.filter(c => { if (!c || typeof c.if !== 'function' || c.dis) return true; let ok = true; try { ok = !!c.if(g, ctx); } catch (e) { ok = true; }
     if (ok) return true; if (c.off) { try { c.dis = typeof c.off === 'function' ? c.off(g, ctx) : c.off; } catch (e) { c.dis = 'нельзя'; } return true; } return false; }); };
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments); try { gate(g, sc); } catch (e) {} try { C.sceneTidy(g, sc); } catch (e) {} return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* districts.js */
+/* Колдовство — районы места (Ник 30.11: «Лента стала огромной. Разгрузить ленту по блокам кнопками в городах: как сделаны
+   места — это районы: рыночная площадь, корчма, конюшня, кузня, храм, богатый дом, мыльня, дом книжника. Человек жмёт место —
+   а там диалоги и жители этого места. Важные квестовые — чтобы были не кашей»). Без DOM.
+   • Главный экран места (город, село, подворье, стан…) — площадь: сюжет главы, его кнопки, «Дальше», «Осмотреться», то, что
+     случилось сейчас; ниже — районы (Корчма, Торг, Кузня и мастера, Храм, Мыльня, Конюшня, Дом книжника, Богатые дворы,
+     Дом приятных бесед, Улица, Свои люди) и общее: дела, караван, уйти.
+   • Район — сцена 'dist' (g.dist = {camp, loc, k}): кнопки района — те же самые выборы сцены места, с теми же номерами;
+     выбор в районе вызывает исходный C.choose(g, сцена места, номер) — ровно то же, что на главном экране. Вернулась сцена
+     места — остаёмся в районе; ушли в корчму/лавку и вернулись оттуда — тоже снова в районе.
+   • Какая кнопка в какой район — таблица C.DIST_RULES (первое совпадение); не подошла ни к одному — остаётся на площади.
+     Район заводится, если в нём есть хоть одна кнопка или хоть один человек (задание Ника). Исключение — совсем маленькое
+     место (на площади всего C.DIST_FEW кнопок или меньше): там всё и так на виду, районы — лишнее нажатие.
+   • Мастера и люди (folk.js) — по своим районам (C.DIST_FOLK): жрица — в Храме, книжник — в Доме книжника, купец и ювелир —
+     на Торгу, гусляр и тихий — в Корчме, кузнец, швея, резчик, сотник — в Кузне и мастерах. «Все мастера и люди» — там же.
+   • Сеть, «каждый сам по себе»: g.dist — у каждого игрока свой (C.SPLIT.CTX).
+   • Значки: у кнопки — поле mark {k: '!' | '?', c: 'story' | 'chain' | 'job'} («!» — даёт дело, «?» — сдать; синий — сюжет
+     главы, оранжевый — поручения горожан и сказания, белый — обычные дела). Рисует их ui.js. Значок района — самый важный внутри.
+   • Подключается последним: видит все кнопки, что добавили другие части игры. C.DIST_OFF — выключить (проверки «до/после»).
+   Сохранения: g.dist — простой объект; старое сохранение без него открывается как раньше. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.sceneOf || !C.choose || !C.CAMPS) return;
+const TOWNISH = ['город', 'село', 'подворье', 'стан', 'лагерь', 'застава', 'мельница', 'хутор', 'торг', 'промысел', 'пастбище'];
+C.DIST_KINDS = TOWNISH;
+const BTN0 = 20000, BACK = 29999, PBASE = 28000; // номера кнопок районов на площади, «Назад» и людей в районе — вне номеров сцены места
+C.DIST_FEW = 6; // площадь из стольких видимых кнопок (и меньше) — без районов
+/* раздельный режим сети: район у каждого игрока свой, как своя сцена */
+if (C.SPLIT && Array.isArray(C.SPLIT.CTX) && !C.SPLIT.CTX.includes('dist')) C.SPLIT.CTX.push('dist');
+
+/* ---------- районы ---------- */
+const DIST = {
+  korchma: {t: 'Корчма', sub: 'ночлег, наёмники, объявления, песни', ico: 'food', bg: 'tavern', art: 'tavern',
+    line: 'Дымно и людно: у стойки хозяин, в углу наёмники с кружками, у печи — место для песни.'},
+  torg: {t: 'Торг', sub: 'торговцы, лавки, земля и доля', ico: 'market', bg: 'market',
+    line: 'Ряды и лотки, гомон и зазывалы: кто торгуется, кто божится, кто просто глазеет.'},
+  kuznya: {t: 'Кузня и мастера', sub: 'кузнец, ремесленники, знахари', ico: 'people',
+    line: 'Стук молотов, запах угля и кожи: здесь работают мастера, к ним и идут с делом.'},
+  izba: {t: 'Изба знахарки', sub: 'травы, снадобья, совет', ico: 'wreath', bg: 'hut',
+    line: 'Под потолком сохнут пучки трав, в печи томится горшок; пахнет мятой и дымом.'},
+  hram: {t: 'Храм', sub: 'святыня, служитель', ico: 'pray', bg: 'church', art: 'edvin_khram',
+    line: 'Под сводами тихо, пахнет воском. Служитель кивает вошедшим.',
+    kap: {t: 'Капище', sub: 'святыня, ведун', line: 'Резные столбы, старое кострище, ленты на ветвях. Здесь говорят негромко.'}},
+  banya: {t: 'Мыльня', sub: 'пар, банщица', ico: 'candles', bg: 'hut',
+    line: 'Пар, берёзовый дух, плеск воды за стеной.'},
+  konyushnya: {t: 'Конюшня', sub: 'кони, сбруя, постой', ico: 'keep',
+    line: 'Пахнет сеном и конским потом; конюх поглядывает, чей конь чей.'},
+  knizhnik: {t: 'Дом книжника', sub: 'книги, переводы', ico: 'codex',
+    line: 'Полки с книгами и свитками, чернильница, скрип пера.'},
+  bogatye: {t: 'Богатые дворы', sub: 'высокие заборы, крепкие ворота', ico: 'key',
+    line: 'Высокие заборы, крепкие ворота, псы на цепях — здесь живут те, кому есть что беречь.'},
+  vesely: {t: 'Дом приятных бесед', sub: 'вино, музыка, беседы', ico: 'chat',
+    line: 'Занавеси, мягкий свет, негромкий смех за дверью.'},
+  ulica: {t: 'Улица', sub: 'поболтать, знакомые', ico: 'chat',
+    line: 'У колодца судачат кумушки, на лавке — старики, мимо снуют люди по своим делам.'},
+  svoi: {t: 'Свои люди', sub: 'жёны, родня, свой дом', ico: 'people',
+    line: 'Свои — те, кто ждёт вас здесь: жёны, родня, свой дом.'},
+};
+const ORDER = ['korchma', 'torg', 'izba', 'kuznya', 'hram', 'banya', 'konyushnya', 'knizhnik', 'bogatye', 'vesely', 'ulica', 'svoi'];
+C.DIST = DIST; C.DIST_ORDER = ORDER;
+/* поручения горожан (town_chains.js): чей человек — в какой район; тиун/староста встречает на площади (null) */
+C.DIST_ROLE = {korchmar: 'korchma', song: 'korchma', thief: 'korchma',
+  trade: 'torg', kupec: 'torg', korobeinik: 'torg', snedi: 'torg', gonchar: 'torg', jewel: 'torg', yuvelir: 'torg', ohotnik: 'torg',
+  znahar: 'torg', // торговка травами — лавка на торгу (так и в подсказках: «Торг» → изба знахарки)
+  herb: 'izba', // знахарка села — своя изба
+  forge: 'kuznya', kuzn: 'kuznya', bronnik: 'kuznya', kozhevnik: 'kuznya', weave: 'kuznya', shvea: 'kuznya', plotnik: 'kuznya',
+  charm: 'kuznya', war: 'kuznya', hunt: 'kuznya',
+  temple: 'hram', book: 'knizhnik', knizhnik: 'knizhnik', konyuh: 'konyushnya', banya: 'banya', vesely: 'vesely', golova: null};
+/* мастера и люди (folk.js, сцена folk_hub) — каждый в своём районе */
+C.DIST_FOLK = {war: 'kuznya', hunt: 'kuznya', forge: 'kuznya', weave: 'kuznya', charm: 'kuznya', book: 'knizhnik', temple: 'hram',
+  song: 'korchma', thief: 'korchma', trade: 'torg', jewel: 'torg', herb: 'izba'};
+/* жёны-мастерицы (spouse.js, роль sp_<ремесло>) — там же, где их ремесло */
+const folkDist = r => C.DIST_FOLK[r] || C.DIST_FOLK[String(r).replace(/^sp_/, '')] || null;
+C.distFolkOf = folkDist;
+
+/* ---------- правила: какая кнопка куда. [район | null (площадь), признак кнопки]. Первое совпадение решает ---------- */
+const L = c => String(c.label || c.t || '');
+const go = c => (typeof c.go === 'string' ? c.go : '');
+C.DIST_RULES = [
+  // поручения горожан — к своему человеку; «Поручения горожан: что, где, куда» — на площади
+  [c => c.tc ? (c.tcRole && C.DIST_ROLE[c.tcRole] !== undefined ? C.DIST_ROLE[c.tcRole] : null) : undefined],
+  // сюжет главы — на площади; то, что явно про район, — в район (значок района тогда синий): храмовая купель — в храм,
+  // «В корчму…», «На торг», «В кузню…» кампаний — в Корчму, на Торг, в Кузню; наёмники главы — в Корчму, «Купить у …» — на Торг
+  [c => c._plot && !c.inn ? (/купел/i.test(L(c)) ? 'hram' : /^(hire_|merc_)/.test(go(c)) ? 'korchma'
+    : go(c) && /^В (корчму|кабак)/.test(L(c)) ? 'korchma' : go(c) && /^На торг($|[^а-яё])/.test(L(c)) ? 'torg' : go(c) && /^В кузню/.test(L(c)) ? 'kuznya'
+    : /^Купить у /.test(L(c)) ? 'torg' : null) : undefined],
+  // люди сюжета, к которым подходят, и разговоры с ними — на площади
+  [c => c.who ? null : undefined],
+  ['korchma', c => !!c.inn || !!c.placeInn || go(c) === 'folk_tavern' || go(c) === 'rg_dush' || !!c.card ||
+    /^(Стол: еда в дорогу|Поучиться у кухарки)/.test(L(c))],
+  // «мастера и люди»; если человек здесь один, кнопка — он сам: в его район
+  [(c, g) => c.folkHub ? (() => { let r = []; try { r = C.folkHere(g) || []; } catch (e) {} return r.length === 1 && folkDist(r[0]) ? folkDist(r[0]) : 'kuznya'; })() : undefined],
+  ['kuznya', c => !!c.placeHub],
+  ['konyushnya', c => go(c) === 'stable'],
+  ['torg', c => go(c) === 'est_buy' || /^(Торг|Лавка)$/.test(L(c))],
+  ['banya', c => go(c) === 'kv_banya' || /^(Мыльня|Баня)$/.test(L(c))],
+  ['vesely', c => go(c) === 'kv_vesely' || /^(Дом приятных бесед|Весёлый дом)$/.test(L(c))],
+  ['hram', c => !!c.fpHoly || /^Принять епитимью/.test(L(c))],
+  ['knizhnik', c => go(c) === 'kn_scribe'],
+  ['bogatye', c => !!c.rogue || /^rogue_/.test(go(c))],
+  ['ulica', c => !!c.wkWho || /^Улица: поболтать/.test(L(c))],
+  ['svoi', c => /^(Навестить: |Заночевать у своих — |Позвать своих на помощь — |Свой дом: )/.test(L(c)) || /^[^:]{1,40}: помириться с /.test(L(c))],
+];
+C.distOf = function (g, c) {
+  if (!c || c.distBtn || c.distBack) return null;
+  for (const r of C.DIST_RULES) {
+    if (typeof r[0] === 'function') { let v; try { v = r[0](c, g); } catch (e) { v = undefined; } if (v !== undefined) return v; continue; }
+    let ok = false; try { ok = !!r[1](c, g); } catch (e) {} if (ok) return r[0]; }
+  return null;
+};
+
+/* ---------- значки ---------- */
+const STORY_PLAIN = /^(Дальше|Уйти|На дорогу|На тропу|Назад|В путь|Выйти|К воротам|Позвать нового героя|Отдохнуть|Купить|Торговцы|Заночевать|Нанять|Позвать (брата|сестру)|Ждать|Переждать|Отлежаться)/;
+const STORY_BACK = /^(Показать|Отдать|Вернуть|Принести|Отчитаться|Рассказать|Доложить|Передать)/;
+C.distMarkOf = function (g, c) {
+  if (!c) return null; if (c.mark) return c.mark;
+  const t = L(c);
+  if (c.placeAsks) return {k: '!', c: 'chain'}; // Вечный мир: «Ещё просят о помощи» — люди со сказаниями
+  if (c.job) { if (/^(Отчитаться|Сдать)/.test(t)) return {k: '?', c: c.tale ? 'chain' : 'job'}; if (/^На дело/.test(t) || go(c) === 'q_board') return null; return {k: '!', c: c.tale ? 'chain' : 'job'}; }
+  if (c._plot && !c.inn && !c.who && !c._vtone) {
+    if (STORY_PLAIN.test(t) || go(c) === 'map' || /^(hire_|merc_)/.test(go(c)) || ['leave', 'rest', 'shop', 'create'].includes(c.bt)) return null;
+    if (go(c) && g && g.visited && g.visited[go(c)]) return null; // туда уже ходили — не зовёт
+    // главы с метками автопилота (Терак, поздние): сюжетное — то, что помечено 'main'; побочное и обходное — без значка
+    if (c.bot && c.bot !== 'main') return null;
+    // проверка сюжета — действие, а не дело: не «!», а синяя стрелка «сюда ведёт глава»
+    if (CHECK.test(t) || (typeof c.t === 'string' && CHECK.test(c.t))) return {k: '!', c: 'story', goal: 1}; // подпись в окне бывает без скобок — смотрим и исходную
+    if (c.bot) return {k: STORY_BACK.test(t) ? '?' : '!', c: 'story'};
+    // прочие главы: синий — только то, что двигает главу сейчас: выбор, открытый ради ещё не сделанного шага к развязке
+    // (условие ждёт улику/подготовку/ключ — clue_, prep_, key_, k_) или ровно на этой ступени главной нити
+    if (STORY_BACK.test(t)) return {k: '?', c: 'story'};
+    // «В корчму…», «На торг», «В кузню…» главы уходят в район: пока там не бывали — район зовёт синим
+    if (go(c) && PLOT_PLACE.test(t)) return {k: '!', c: 'story'};
+    return plotHot(c) ? {k: '!', c: 'story'} : null; }
+  return null;
+};
+const PLOT_PLACE = /^(В (корчму|кабак)|На торг($|[^а-яё])|В кузню)/;
+const CHECK = /\((Сила|Ловкость|Телосложение|Мудрость|Интеллект|Разум|Очарование|Обаяние)[^)]*\)\s*$/;
+const plotHot = c => { const s = typeof c.if === 'function' ? String(c.if) : '';
+  return /!\s*g2?\.flags\.(clue_|prep_|key_|k_)\w+/.test(s) || /(stage|st\(g2?\))\s*===\s*\d/.test(s); };
+C.distPlotHot = plotHot;
+const RANK = m => !m ? 99 : ({story: 0, chain: 2, job: 4}[m.c] != null ? {story: 0, chain: 2, job: 4}[m.c] : 6) + (m.k === '?' ? 0 : 1) + (m.goal ? 0.5 : 0);
+C.distBest = list => list.map(c => c && c.mark).filter(Boolean).sort((a, b) => RANK(a) - RANK(b))[0] || null;
+
+/* ---------- раскладка сцены места ---------- */
+const nodeOf = g => { const camp = g && C.CAMPS[g.camp], ns = camp && camp.map && camp.map.nodes; return (ns && ns[g.loc]) || null; };
+const placeNode = g => { const n = nodeOf(g); return n && n.scene && TOWNISH.includes(n.kind) ? n : null; };
+C.distPlace = placeNode;
+/* сколько кнопок видно: разряды ночлега рисуются одной кнопкой */
+const seen = list => list.filter(c => !c.inn).length + (list.some(c => c.inn) ? 1 : 0);
+const isKap = list => { const s = list.find(c => c.fpHoly); return !!(s && !/Око/.test(L(s))); };
+const FORGE = /^(sp_)?(forge|kuzn|bronnik)$/;
+const titleOf = (k, list, ppl) => { const D = DIST[k]; if (!D) return k;
+  // нет ни кузнеца, ни бронника — не «Кузня», а просто мастера
+  if (k === 'kuznya' && ppl && !ppl.some(r => FORGE.test(r)) && !list.some(c => FORGE.test(c.tcRole || '') || /кузн/i.test(L(c)))) return 'Мастера и люди';
+  if (k === 'banya') { const b = list.find(c => /^(Мыльня|Баня)$/.test(L(c))); if (b) return L(b); if (list.some(c => /банщик/.test(L(c)))) return 'Баня'; }
+  if (k === 'vesely') { const b = list.find(c => /^(Дом приятных бесед|Весёлый дом)$/.test(L(c))); if (b) return L(b); }
+  if (k === 'hram' && isKap(list)) return D.kap.t;
+  return D.t; };
+/* подзаголовок плитки — из того, что в районе есть (ночлега нет — «ночлег» не пишем) */
+const subOf = (k, list, ppl) => { const D = DIST[k];
+  if (k === 'korchma') { const a = [];
+    if (list.some(c => c.inn || c.placeInn || /^Заночевать/.test(L(c)))) a.push('ночлег');
+    if (list.some(c => go(c) === 'folk_tavern')) a.push('наёмники, объявления, песни'); else if (list.some(c => /^(hire_|merc_)/.test(go(c)))) a.push('наёмники');
+    if (!a.length && ppl.length) a.push('гусляр и гости');
+    return a.join(', ') || 'хозяин и гости'; }
+  if (k === 'torg') { const a = [];
+    if (ppl.length || list.some(c => c.tc || /^(Торг|Лавка|Купить у )/.test(L(c)) || /^На торг/.test(L(c)))) a.push('торговцы');
+    if (list.some(c => go(c) === 'est_buy')) a.push('земля и доля');
+    return a.join(', ') || D.sub; }
+  if (k === 'kuznya') { const f = ppl.some(r => FORGE.test(r)) || list.some(c => FORGE.test(c.tcRole || '')); return (f ? 'кузнец, ремесленники' : 'ремесленники') + (list.some(c => c.folkHub || c.placeHub) ? ', все мастера' : ''); }
+  if (k === 'hram' && isKap(list)) return D.kap.sub;
+  return D.sub; };
+/* люди мастеров (folk.js) — по районам; один человек на всё место — он и есть кнопка «мастера и люди» */
+const FOLK_KEYS = () => Object.keys(C.FOLK || {});
+const peopleOf = (g, sc) => { const ch = (sc && sc.choices) || [];
+  if (!C.FOLK || !C.folkPerson || !C.folkHere || !ch.some(c => c.folkHub || c.placeHub)) return {};
+  let roles = []; try { roles = C.folkHere(g) || []; } catch (e) { return {}; }
+  if (roles.length < 2 && !ch.some(c => c.placeHub)) return {};
+  const out = {}; roles.forEach(r => { const k = folkDist(r); if (k && DIST[k] && C.FOLK[r]) (out[k] = out[k] || []).push(r); }); return out; };
+/* показ не должен менять игру: C.folkPerson у разных частей игры попутно пишет (журнал «дело держит племянница», npcAge…).
+   Это скажется само, когда к человеку подойдут; здесь — только посмотреть: что изменилось — вернуть как было */
+const pure = (g, fn) => { const snap = {}; Object.keys(g).forEach(k => { snap[k] = JSON.stringify(g[k]); }); let r;
+  try { r = fn(); } finally { // вернуть только то, что поменялось (прочие поля — те же объекты, ссылки на них живы)
+    Object.keys(g).forEach(k => { if (!(k in snap)) delete g[k]; });
+    Object.keys(snap).forEach(k => { if (JSON.stringify(g[k]) !== snap[k]) g[k] = snap[k] === undefined ? undefined : JSON.parse(snap[k]); }); }
+  return r; };
+/* дела человека — только подсмотреть то, что он уже предложил (C.folkOffers не зовём: он заводит новые дела) */
+const roleMark = (g, role, goals) => { const b = g.folkJobs && g.folkJobs[g.loc + '#' + role], offers = b && (g.day - b.day) < 4 ? (b.offers || []).filter(j => j.status === 'offer').length : 0;
+  const done = (g.jobs || []).some(j => j.status === 'done' && j.folk === role && (j.folkAt || j.node) === g.loc);
+  // шаг поручения горожан ведёт к этому человеку (town_chains.js: sc.tcGoals) — оранжевая «›»
+  const goal = (goals || []).some(x => x === role || x === String(role).replace(/^sp_/, ''));
+  return {offers, mark: done ? {k: '?', c: 'job'} : goal ? {k: '!', c: 'chain', goal: 1} : offers ? {k: '!', c: 'job'} : undefined}; };
+/* кнопка человека в районе — то же, что выбор его в «мастерах и людях»: сцена folk; «Назад» оттуда — снова в район */
+const personBtn = (g, role, goals) => { const p = C.folkPerson(g, role, g.loc), F = C.FOLK[role] || {};
+  const {offers, mark} = roleMark(g, role, goals);
+  const tags = []; try { if (C.folkTeaches && C.folkTeaches(role).length) tags.push('учит'); } catch (e) {}
+  if (offers) tags.push('есть дело'); if (F.craft) tags.push('ремесло'); if (role === 'trade') tags.push('диковинки'); if (role === 'jewel') tags.push('украшения');
+  return {i: PBASE + FOLK_KEYS().indexOf(role), label: `${p.n}, ${p.t}`, distWho: role, free: 1,
+    card: {face: p.face, n: p.n, sub: p.t + (tags.length ? ' · ' + tags.join(' · ') : '')},
+    mark,
+    do: g2 => { g2.folkRole = role; g2.folkAt = null; if (g2.dist) g2.dist.via = 'folk'; return 'folk'; }}; };
+C.distSplit = function (g, sc) {
+  const out = {main: [], d: {}, p: {}, keys: []};
+  (sc && sc.choices || []).forEach(c => { if (!c) return; if (!c.mark) { const m = C.distMarkOf(g, c); if (m) c.mark = m; }
+    const k = C.distOf(g, c); if (k && DIST[k]) (out.d[k] = out.d[k] || []).push(c); else out.main.push(c); });
+  try { out.p = peopleOf(g, sc); } catch (e) { out.p = {}; }
+  out.goals = (sc && sc.tcGoals) || [];
+  // район — если в нём есть хоть одна кнопка или хоть один человек
+  ORDER.forEach(k => { if ((out.d[k] && out.d[k].length) || (out.p[k] && out.p[k].length)) out.keys.push(k); });
+  out.one = {}; // прежнее «район из одной кнопки не заводим» — больше нет; поле оставлено для проверок
+  return out;
+};
+const distBtn = (g, k, list, ppl, goals) => { const t = titleOf(k, list, ppl), D = DIST[k];
+  return {i: BTN0 + ORDER.indexOf(k), label: `${t}: ${subOf(k, list, ppl)}`, distBtn: k, distIco: D.ico, free: 1,
+    mark: C.distBest(list.concat(ppl.map(r => ({mark: roleMark(g, r, goals).mark})))) || undefined,
+    do: g2 => { const n = placeNode(g2); g2.dist = {camp: g2.camp, loc: g2.loc, k, scene: n ? n.scene : null}; return 'dist'; }}; };
+/* на площади наверх, к сюжету: «Дальше», «Осмотреться», разговор с человеком главы («Расспросить…») */
+const ASK_SKIP = /^(mercAsk|nameAsk|pactAsk|seatAsk)$/;
+const nowOf = c => /^(Дальше|Осмотреться)$/.test(L(c)) || !!c.who || Object.keys(c).some(x => /Ask$/.test(x) && !ASK_SKIP.test(x) && c[x]);
+
+/* ---------- обёртки ---------- */
+let RAW = 0, DEPTH = 0, BK = null;
+C.distRaw = fn => { RAW++; try { return fn(); } finally { RAW--; } };
+/* полная сцена места, как без районов: для проверок и ботов, что ищут кнопку по подписи (выбор по её номеру работает и так) */
+C.placeAll = (g, id) => C.distRaw(() => C.sceneOf(g, id));
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  if (id === 'dist') return distScene(g);
+  DEPTH++; let sc; try { sc = so0.apply(this, arguments); } finally { DEPTH--; }
+  // только внешний вызов (то, что видит игрок): изнутри других сцен и выборов — полная сцена места, как раньше
+  if (RAW || DEPTH || C.DIST_OFF || !sc || !g || !g.heroes || !Array.isArray(sc.choices)) return sc;
+  try { const n = placeNode(g); if (!n || n.scene !== id || (sc.id && sc.id !== id)) return sc;
+    const sp = C.distSplit(g, sc);
+    // общее для всего места — дела, караван, умения героев: под районами, своей группой (ui.js)
+    sp.main.forEach(c => { if (!c._plot && !c.tc && (go(c) === 'dt_hub' || go(c) === 'cvg_list' || c.roof || c.dndb)) c.distGen = 1; });
+    // маленькое место — без районов; кнопки мест — плитками, как раньше
+    if (!sp.keys.length || seen(sc.choices) <= C.DIST_FEW) {
+      sp.keys.forEach(k => (sp.d[k] || []).forEach(c => { if (!c.tc && !c._plot && !c.inn && !c.dis) { c.distOne = k; c.distIco = DIST[k].ico; } }));
+      return sc; }
+    sp.main.forEach(c => { if (nowOf(c)) c.distNow = 1; });
+    const btns = sp.keys.map(k => distBtn(g, k, sp.d[k] || [], sp.p[k] || [], sp.goals));
+    const moved = new Set(sp.keys.reduce((a, k) => a.concat(sp.d[k] || []), []));
+    // районы — сразу за тем, что на площади происходит сейчас: на месте первой унесённой кнопки (или перед общим)
+    let first = sc.choices.findIndex(c => moved.has(c)); if (first < 0) first = sc.choices.findIndex(c => c.distGen); if (first < 0) first = sc.choices.length;
+    const before = sc.choices.slice(0, first).filter(c => !moved.has(c)), after = sc.choices.slice(first).filter(c => !moved.has(c));
+    sc.choices = before.concat(btns, after); sc.dist = sp.keys.slice();
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc;
+};
+/* полная сцена места для Вечного мира (free.js: ночлег, «ещё просят», мастера и люди) — без районов */
+if (C.placeFull) { const pf0 = C.placeFull; C.placeFull = function () { const a = arguments, t = this; return C.distRaw(() => pf0.apply(t, a)); }; }
+
+/* ---------- подсказки поручений горожан (town_chains.js, tc_*.js): кнопки теперь в районах — говорить, в каком ---------- */
+const DNAME = {korchma: '«Корчма»', torg: '«Торг»', izba: '«Изба знахарки»', kuznya: '«Кузня и мастера»', hram: '«Храм»', knizhnik: '«Дом книжника»', banya: '«Мыльня»',
+  konyushnya: '«Конюшня»', vesely: '«Дом приятных бесед»', ulica: '«Улица»', bogatye: '«Богатые дворы»', svoi: '«Свои люди»'};
+const ALL_FOLK = '«Кузня и мастера» → «Все мастера и люди»';
+/* чей человек в этом предложении подсказки: последняя подстановка {роль…} перед ссылкой на «мастеров и людей» */
+const roleBefore = (s, at) => { const st = Math.max(0, s.lastIndexOf('. ', at) + 1), part = s.slice(st, at), m = [...part.matchAll(/\{(\w+)[.~}]/g)].map(x => x[1]).filter(r => r !== 'n' && r !== 'h' && r !== 'town');
+  return m.length ? m[m.length - 1] : null; };
+C.DIST_HINTS = [
+  [/«По (городу|селу): мастера и люди» → «Улица: поболтать с людьми»/g, '«Улица» → «Поболтать с людьми»'],
+  [/«Улица: поболтать с людьми»/g, '«Улица» → «Поболтать с людьми»'],
+  [/«Корчма: наёмники, объявления, песни»/g, '«Корчма» → «Стойка: наёмники, объявления, песни»'],
+  [/кнопка («(Мыльня|Баня)»)/g, '$1'],
+  [/«Святыня: Око»/g, '«Храм» → «Святыня: Око»'],
+  [/«Книжник: книги и переводы»/g, '«Дом книжника» → «Книжник: перевести писаное»'],
+  [/(^|[^>] )«Заночевать(…|\.\.\.)?»/g, (m, a, b) => `${a}«Корчма» → «Заночевать${b || ''}»`],
+  [/«(…|\.\.\.)мастера и люди»/g, ALL_FOLK],
+  [/«По (городу|селу): мастера и люди»/g, (m, x, at, s) => { const r = roleBefore(s, at);
+    const k = r && (folkDist(r) || C.DIST_ROLE[r]);
+    return k && DNAME[k] ? DNAME[k] : ALL_FOLK; }],
+  [/в сцене (места|города|села)/g, 'на площади'], [/В сцене (места|города|села)/g, 'На площади'],
+];
+C.distHint = s => { if (typeof s !== 'string' || C.DIST_OFF) return s; C.DIST_HINTS.forEach(([rx, to]) => { s = s.replace(rx, to); }); return s; };
+if (C.tcFill) { const tf0 = C.tcFill; C.tcFill = function (g, s) { const a = Array.prototype.slice.call(arguments);
+  try { if (typeof a[1] === 'function') a[1] = a[1](g); a[1] = C.distHint(a[1]); } catch (e) {} return tf0.apply(this, a); }; }
+
+/* ---------- сцена района ---------- */
+const LASTS = () => (C.SCENE_LASTS || []);
+const valid = g => { const D = g && g.dist, n = placeNode(g); return D && n && D.camp === g.camp && D.loc === g.loc && DIST[D.k] && !C.DIST_OFF ? n : null; };
+const fullPlace = (g, n) => C.distRaw(() => C.sceneOf(g, n.scene));
+C.distList = function (g) { const n = valid(g); if (!n) return []; const sc = fullPlace(g, n); if (!sc || (sc.id && sc.id !== n.scene)) return []; return C.distSplit(g, sc).d[g.dist.k] || []; };
+/* подписи внутри района: без повтора имени района («Корчма: …» в Корчме, «Мыльня» в Мыльне). Только для показа: выбор — по номеру */
+C.DIST_RELABEL = {
+  korchma: [[/^Корчма: наёмники, объявления, песни$/, 'Стойка: наёмники, объявления, песни']],
+  banya: [[/^(Мыльня|Баня)$/, 'В парную']],
+  ulica: [[/^Улица: поболтать с людьми$/, 'Поболтать с людьми']],
+  kuznya: [[/^По (городу|селу|подворью|стану|лагерю)?:? ?мастера и люди$/, 'Все мастера и люди'], [/мастера и люди$/, 'Все мастера и люди']],
+  torg: [[/^Торг$/, 'Ряды и лавки']],
+  vesely: [[/^(Дом приятных бесед|Весёлый дом)$/, 'Войти: вино, музыка, беседы']],
+};
+const relabel = (k, c, t) => { let s = L(c);
+  if (k === 'kuznya' && !(c.folkHub || c.placeHub)) return null;
+  for (const [rx, to] of (C.DIST_RELABEL[k] || [])) if (rx.test(s)) return to;
+  if (t && s.startsWith(t + ': ') && s.length > t.length + 3) { s = s.slice(t.length + 2); return s[0].toUpperCase() + s.slice(1); }
+  return null; };
+function distScene(g, full) {
+  const n = valid(g);
+  if (!n) { const p = placeNode(g) || nodeOf(g); return p && p.scene ? C.sceneOf(g, p.scene) : null; }
+  full = full || fullPlace(g, n); if (!full) return null;
+  if (full.id && full.id !== n.scene) return full;
+  const k = g.dist.k, sp = C.distSplit(g, full), list = sp.d[k] || [], D = DIST[k], t = titleOf(k, list, sp.p[k] || []), kap = k === 'hram' && isKap(list);
+  const ppl = (sp.p[k] || []).length ? pure(g, () => sp.p[k].map(r => { try { return personBtn(g, r, sp.goals); } catch (e) { return null; } }).filter(Boolean)) : [];
+  const lines = [['n', kap ? D.kap.line : D.line]];
+  // кто здесь с поручением
+  const who = list.filter(c => c.tc && c.tcName).map(c => c.tcName); if (who.length) lines.push(['n', `Ждут вас здесь: ${who.join('; ')}.`]);
+  // ответ на то, что сделали в этом районе (корчмарь, банщица, улица…) — его строки из сцены места (они там разбиты на абзацы)
+  const said = new Set(); (g.dist.say || []).map(x => g[x]).filter(v => typeof v === 'string' && v).forEach(v => String(v).split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => { said.add(x); try { said.add(C.tidyText ? C.tidyText(x) : x); } catch (e) {} }));
+  (full.lines || []).forEach(l => { if (l && said.has(l[1])) lines.push(l); });
+  const choices = list.map(c => { const o = Object.assign({}, c, {_dist: k}), nl = relabel(k, c, t); if (nl) { o.label = nl; o.label0 = L(c); } return o; }).concat(ppl);
+  choices.push({i: BACK, label: 'Назад', distBack: 1, free: 1, do: g2 => { g2.dist = null; const nn = placeNode(g2); return nn ? nn.scene : 'map'; }});
+  // картинка: храм Эдвина — своя; капище и храмы других краёв — картинка самого места
+  const art = k === 'hram' ? (!kap && /edvin/.test(g.camp) ? D.art : full.raw && full.raw.art) : (D.art || (full.raw && full.raw.art));
+  const bg = kap ? full.bg : (D.bg || full.bg);
+  return {id: 'dist', title: `${n.name}: ${t}`, bg, lines, choices, people: [], dist: k, raw: {bg, art}};
+}
+/* заглушка в сценах кампаний: что-то зовёт сцену напрямую — честно вернуть на площадь */
+const STUB = g => { const n = nodeOf(g); return {title: (n && n.name) || 'Место', bg: 'town', lines: [['n', 'Вы снова на площади.']], choices: [{t: 'Назад', do: g2 => { g2.dist = null; const nn = nodeOf(g2); return nn && nn.scene ? nn.scene : 'map'; }}]}; };
+Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes && !camp.scenes.dist) camp.scenes.dist = STUB; });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes && !camp.scenes.dist) camp.scenes.dist = STUB; } catch (e) {} return r; }; }
+
+/* вход в район. Вернулись в район из сцены места (переночевали, поболтали) — сперва то, что бывает при входе на площадь
+   (утренние вести, суд, гости): если площадь увела в другую сцену — туда */
+const en0 = C.enter;
+const hasAny = (g, full) => { const sp = C.distSplit(g, full); return !!((sp.d[g.dist.k] || []).length || (sp.p[g.dist.k] || []).length); };
+C.enter = function (g, id) {
+  // «Назад» из района — это шаг по меню площади, а не новый вход в место: без событий входа и счётчиков
+  if (BK && id !== 'dist') { const b = BK; BK = null; const n0 = b === g && placeNode(g);
+    if (n0 && n0.scene === id && !C.DIST_OFF) { g.scene = id; return C.sceneOf(g, id); } }
+  if (id !== 'dist') return en0.apply(this, arguments);
+  BK = null;
+  const n = valid(g);
+  if (!n) { if (g) g.dist = null; const p = placeNode(g) || nodeOf(g); return p && p.scene ? en0.call(this, g, p.scene) : null; }
+  // полная сцена места: при возвращении — тем самым входом на площадь (один показ, как было без районов), иначе — показом
+  let full;
+  if (g.dist.re) { g.dist.re = 0; full = C.distRaw(() => en0.call(this, g, n.scene)); if (!full || g.scene !== n.scene || (full.id && full.id !== n.scene)) return full; }
+  else full = fullPlace(g, n);
+  if (!full || !hasAny(g, full)) { g.dist = null; g.scene = n.scene; return C.sceneOf(g, n.scene); } // район опустел — на площадь
+  g.scene = 'dist'; g.visited = g.visited || {}; g.visited.dist = (g.visited.dist || 0) + 1;
+  return distScene(g, full);
+};
+
+/* выбор: кнопка района — тот же выбор сцены места по тому же номеру */
+const ch0 = C.choose;
+const lastsOf = g => LASTS().map(k => g[k]);
+C.choose = function (g, sceneId, idx) {
+  const a = arguments, t = this; BK = null;
+  if (!g || !g.heroes || C.DIST_OFF) { if (sceneId === 'dist' && g) { const p = placeNode(g) || nodeOf(g); return {scene: p && p.scene ? p.scene : 'map'}; } return ch0.apply(t, a); }
+  const n = placeNode(g);
+  if (sceneId === 'dist') {
+    const nv = valid(g); if (!nv) { g.dist = null; return n ? {scene: n.scene} : {map: true}; }
+    if (idx === BACK) { g.dist = null; BK = g; return {scene: nv.scene}; }
+    // человек мастеров — его сцена; и в сети: устаревший щелчок (кнопки с этим номером в районе нет) чужим выбором не выполнять
+    if ((typeof idx === 'number' && idx >= PBASE && idx < PBASE + 1000) || g.net) {
+      let c = null; try { const sc = distScene(g); c = sc && sc.choices.find(x => x.i === idx); } catch (e) {}
+      if (!c || c.dis) return {scene: 'dist'};
+      if (c.distWho) { const r = c.do(g); return {scene: r}; } }
+    // выбор — тем же C.choose сцены места по тому же номеру (недоступную кнопку он сам не выполнит); заранее сцену не строим:
+    // лишний показ места до выбора сдвинул бы случайность и счётчики показов
+    g.dist.say = []; g.dist.via = null; const l0 = lastsOf(g), k = g.dist.k;
+    const r = C.distRaw(() => ch0.call(t, g, nv.scene, idx));
+    return back(g, nv, r, k, l0);
+  }
+  if (n && sceneId === n.scene) {
+    if (typeof idx === 'number' && idx >= BTN0 && idx < BTN0 + ORDER.length) { const k = ORDER[idx - BTN0];
+      const sc = C.sceneOf(g, sceneId); if (!sc || !sc.choices.some(c => c.i === idx)) return {scene: sceneId};
+      g.dist = {camp: g.camp, loc: g.loc, k, scene: n.scene}; return {scene: 'dist'}; }
+    g.dist = null;
+    return C.distRaw(() => ch0.apply(t, a));
+  }
+  // из сцены, куда ушли из района (корчма, лавка, баня…): вернулись на площадь — снова в район
+  const D = g.dist && {k: g.dist.k, via: g.dist.via}, l0 = D ? lastsOf(g) : null;
+  const r = C.distRaw(() => ch0.apply(t, a));
+  // от человека мастеров, к которому подошли из района, — «Назад» в район, а не в общий список
+  if (D && D.via === 'folk' && sceneId === 'folk' && r && r.scene === 'folk_hub' && g.dist && g.dist.k === D.k && valid(g)) {
+    g.dist.via = null; g.folkRole = null; return Object.assign({}, r, {scene: 'dist'}); }
+  if (D && n && g.dist && g.dist.k === D.k && valid(g)) return back(g, n, r, D.k, l0);
+  return r;
+};
+function back(g, n, r, k, l0) {
+  if (!r || r.map || r.battle || r.end || r.create) { if (r && (r.map || r.end)) g.dist = null; return r; }
+  // лавка и обмен вещами открываются окном поверх сцены: закрыли — снова в район
+  if ((r.shop || r.swap) && r.back === n.scene && g.dist && g.dist.k === k) { g.dist.re = 1; return Object.assign({}, r, {back: 'dist'}); }
+  if (r.scene !== n.scene || !g.dist || g.dist.k !== k) return r;
+  const l1 = lastsOf(g), say = LASTS().filter((x, i) => l1[i] && l1[i] !== l0[i]);
+  g.dist.say = say; g.dist.re = 1; // опустел ли район — решит вход в него (C.enter): тогда на площадь
+  return Object.assign({}, r, {scene: 'dist'});
+}
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

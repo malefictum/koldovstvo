@@ -18716,7 +18716,11 @@ const heroes = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'me
 const heroById = (g, id) => heroes(g).find(x => x.id === id) || null;
 const nodeOf = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes[g.loc]) || null;
 const nodeScene = g => { const n = nodeOf(g); return n ? n.scene : 'map'; };
-const placeName = (g, at) => { const ns = (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {}; return (ns[at == null ? g.loc : at] || {}).name || 'село'; };
+const placeName = (g, at) => { const ns = (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {}; const k = at == null ? g.loc : at; if (ns[k]) return ns[k].name;
+  /* место на карте «xy:c,r» (так их хранит перенос мира) — имя узла на этой клетке или ближайшего */
+  try { const m = /^xy:(\d+),(\d+)$/.exec(String(k)); if (m && G.W && G.W.world) { const w = G.W.world(g), c = +m[1], r = +m[2]; let best = null, bd = 1e9;
+      Object.entries(w.nodeAt || {}).forEach(([id, x]) => { const d = Math.abs(x.c - c) + Math.abs(x.r - r); if (d < bd && ns[id]) { bd = d; best = id; } }); if (best) { const nm = ns[best].name, d = C.placeDecl && C.placeDecl(nm); return bd === 0 ? nm : 'хутор близ ' + (d && !d.fixed ? d.g : '«' + nm + '»'); } } } catch (e) {}
+  return 'село'; };
 const T_ = (h) => (C.profTier ? (id => C.profTier(h, id) || 0) : () => 0);
 const perfOf = h => { const t = T_(h); return 2 * (t('iskusstvo') + t('muzyka') + t('tanec')) + (h.cls === 'guslyar' ? 2 : 0) + (C.toolBonus ? C.toolBonus(h, 'music') || 0 : 0); };
 const nameOf = (g, sex, ppl) => { try { return Q.person(g, sex, ppl).n; } catch (e) { try { return Q.person(g, sex, 'nolgrim').n; } catch (e2) { return sex === 'f' ? 'Милава' : 'Ждан'; } } };
@@ -19016,7 +19020,8 @@ const later = g => {
 };
 C.KV_TICK.push(later);
 /* лист героя: знакомства */
-if (C.heroLoreLines) { const hl0 = C.heroLoreLines; C.heroLoreLines = function (g, h) { const out = hl0.apply(this, arguments) || [];
+/* знакомства и связи — только во вкладке «Быт» окна героя, не в шапке (Ник 30.11) */
+{ const hl0 = C.heroLifeLines; C.heroLifeLines = function (g, h) { const out = (hl0 ? hl0.apply(this, arguments) : []) || [];
   try { Object.values((g && g.kvLoc) || {}).filter(r => activeLoc(r) && r.hid === h.id && r.camp === g.camp).forEach(r => out.push(fill(r.st === 'wife' ? T.lore.knowWife : T.lore.know, {h, p: {n: r.n, sex: r.sex}, place: placeName(g, r.at)}))); } catch (e) {}
   return out; }; }
 
