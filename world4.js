@@ -9086,6 +9086,7 @@ C.pvDebate = function (g, id, cl) {
   s.cache = (Array.isArray(s.cache) ? s.cache : []).filter(x => x && x.day === (g.day || 0));
   const hit = s.cache.find(x => x.key === key); if (hit) return hit;
   const keep = o => { o.day = g.day || 0; s.cache = s.cache.concat(o).slice(-6); return o; };
+  if (mercs(g).length + heroes(g).length <= 1) return keep({key, lines: [], st: []}); /* один — сам с собой не спорит (Ник 30.11) */
   if (!cl.major) { if (s.day !== g.day) { s.day = g.day; s.n = 0; } if ((s.n || 0) >= K().MINOR_DAY || hsh(key) % 100 >= K().MINOR_P) return keep({key, lines: [], st: []}); s.n = (s.n || 0) + 1; }
   const W = [...new Set(cl.ways.values())];
   const who = mercs(g).map(m => ({h: m, merc: 1})).concat(heroes(g).map(h => ({h, merc: 0})));
@@ -11162,7 +11163,8 @@ const SAY = {
     quiet: ['«Дай руку — перевяжу»', '«Держись. Сейчас пройдёт»', '«У меня есть чистая тряпица. Вот»'], stern: ['«Жив{|а}? Встать можешь? Тогда встал{|а}»', '«Перевязать — и дальше»', '«Терпи. На привале посмотрим»']}};
 const speakers = (g, actor) => C.alive(g).concat(g.mercs || []).filter(x => x && !x.dead && x !== actor && (!actor || x.id !== actor.id));
 C.qVoice = function (g, j, kind, actor) {
-  try { const S = speakers(g, actor); if (!S.length || !SAY[kind]) return null; const salt = j.id + '|' + kind + '|' + (j.notes || []).length;
+  try { if ((C.alive(g) || []).length + (g.mercs || []).filter(m => m && !m.dead).length <= 1) return null; /* один — сам себе не говорит */
+    const S = speakers(g, actor); if (!S.length || !SAY[kind]) return null; const salt = j.id + '|' + kind + '|' + (j.notes || []).length;
     const sp = S[hsh(salt) % S.length], nr = nravOf(sp), L = SAY[kind][nr] || SAY[kind].stern, O = OPEN[nr];
     j.voiced = j.voiced || []; let i = hsh(salt + 'l') % L.length; for (let k = 0; k < L.length && j.voiced.includes(kind + nr + i); k++) i = (i + 1) % L.length;
     j.voiced.push(kind + nr + i); if (j.voiced.length > 30) j.voiced.shift();
@@ -11178,6 +11180,11 @@ Q.resolve = function (g, j, o) {
       const t = C.qVoice(g, j, kind, actor); if (t) j.notes.push(t); } } catch (e) {}
   return r;
 };
+/* какие записи показать: всё, что случилось после последнего выбора в деле, сколько бы раз сцену ни перерисовали */
+const ch0 = C.choose;
+C.choose = function (g, sid) { try { if (g && /^q_/.test(String(sid)) && g.curJob && Q.byId) { const j = Q.byId(g, g.curJob); if (j && j.notes) { j.nFrom = j.notes.length; j.nFromT = (g.day || 0) * 10 + (g.time || 0); } } } catch (e) {}
+  const r = ch0.apply(this, arguments);
+  try { if (g && g.curJob && Q.byId) { const j = Q.byId(g, g.curJob); if (j && j.nFrom != null) j.nFromT = (g.day || 0) * 10 + (g.time || 0); } } catch (e) {} return r; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -11475,7 +11482,7 @@ C.statJab = function (g, h, p, salt) {
     const cm = modOf(h, 'cha'), wantCha = p.sex === 'f' && p.age !== 'kid' && p.age !== 'old' ? 0.6 : 0.25;
     if (R.rand() < wantCha || !arch) tries.push('cha');
     for (const st of tries) { const m = st === 'str' ? Math.min(modOf(h, 'str'), modOf(h, 'con')) : modOf(h, st), lv = lvl(m);
-      if (lv && R.rand() < K().P[lv]) { const t = compose(g, st, lv, p, h, salt + st); if (t) { out.push(t); if (lv >= 3 && R.rand() < 0.6) { const BL = BACK[st] || BACK.cha; out.push(fill(BL[hsh(salt + 'b' + seen(g).length) % BL.length], h)); } break; } }
+      if (lv && R.rand() < K().P[lv]) { const t = compose(g, st, lv, p, h, salt + st); if (t) { out.push(t); if (lv >= 3 && R.rand() < 0.3) { const BL = BACK[st] || BACK.cha; out.push(fill(BL[hsh(salt + 'b' + seen(g).length) % BL.length], h)); } break; } }
       if (!lv && m >= 3 && R.rand() < K().RESPECT_P && !(st === 'cha' && p.sex === h.sex)) { const L = RESPECT[st]; out.push(fill(fillP(L[hsh(salt + 'r') % L.length], p).replace('{p}', p.n), h)); break; } }
     return out.length ? out : null; } catch (e) { return null; }
 };
@@ -11509,8 +11516,8 @@ C.sceneOf = function (g, id) {
         const L = C.statJab(g, h, {n: Ld.full || Ld.given, t: Ld.sub || M.kind || '', sex: Ld.sex, age: Ld.age, rel: 0}, 'mt|' + (Ld.full || '') + d);
         if (L) { L.forEach(t => M.log.push({who: 'n', text: t})); return so0.apply(this, arguments); } } }
     /* заказчик дела и тот, кто зовёт по нити */
-    if ((id === 'q_offer' || id === 'q_report') && C.Q) { const j = id === 'q_offer' ? C.Q.offerJob(g) : C.Q.byId(g, g.curJob); const gv = j && j.v && j.v.giver;
-      if (gv && gv.n && !(C.Q.ownGiver && C.Q.ownGiver(g, j)) && !(C.Q.GIVER[j.giverId] || {}).omen && once(g, 'q|' + gv.n, d)) { const GV = C.Q.GIVER[j.giverId] || {};
+    if (id === 'q_offer' && C.Q) { /* на расчёте не подкалывают: там благодарят (Ник 30.11) */ const j = id === 'q_offer' ? C.Q.offerJob(g) : C.Q.byId(g, g.curJob); const gv = j && j.v && j.v.giver;
+      if (gv && gv.n && !(C.Q.ownGiver && C.Q.ownGiver(g, j)) && !(C.Q.GIVER[j.giverId] || {}).omen && !((g.jabDay || {})['q|' + gv.n] > d - 5) && once(g, 'q|' + gv.n, d)) { const GV = C.Q.GIVER[j.giverId] || {};
         const L = C.statJab(g, h, {n: gv.n, t: gv.role || GV.t || '', sex: gv.sex, age: gv.age, rel: 0}, 'q|' + j.id); if (L) sc.lines = (sc.lines || []).slice(0, 1).concat(L.map(t => ['n', t]), (sc.lines || []).slice(1)); } }
     /* наёмник, что просится в отряд */
     if (/^hire_/.test(id)) { const camp = C.CAMPS[g.camp] || {}, m = (camp.mercs || {})[id.slice(5)];

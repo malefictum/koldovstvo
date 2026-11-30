@@ -8163,7 +8163,11 @@ const INTENTS = [
   ['ask', /^(Спросить|Расспросить|Переспросить|Выспросить|Выведать|Разузнать|Разговорить|Угостить|Прийти к)/, []],
   ['greet', /^(Поговорить|Говорить|Заговорить|Договорить|Выйти к костру|Окликнуть)/, []],
 ];
-const intentOf = (b, skill) => { for (const [k, re] of INTENTS) if (re.test(b)) return k; for (const [k, , sk] of INTENTS) if (skill && sk.includes(skill)) return k; return 'greet'; };
+/* навык важнее глагола: «Предложить убраться (Запугивание)» — угроза, а не уговоры (Ник 30.11) */
+const intentOf = (b, skill) => { if (/убраться|одним взглядом|рука у вас тяжёлая/.test(b)) return 'threat';
+  let r = null; for (const [k, re] of INTENTS) if (re.test(b)) { r = k; break; }
+  if (skill && (!r || r === 'persuade' || r === 'greet')) for (const [k, , sk] of INTENTS) if (sk.includes(skill)) return k;
+  return r || 'greet'; };
 const opener = t => String(t).split(/[\s,.!?…:]+/).filter(Boolean).slice(0, 2).join(' ').toLowerCase();
 /* генератор: банк по замыслу × нраву, иногда — свой говор народа; зачины не повторяются подряд */
 const gen = (g, sid, ch, h, skill, npc) => {
