@@ -41650,6 +41650,8 @@ C.restRun = function (g) {
   // ночь вдвоём с супругом (супругой) — то же, что прежняя «Ночь у костра вдвоём» (w2_mercwed: mw_fire), до сна, чтобы ужин вдвоём лёг на ночлег
   if (P.kind === 'night' && P.pair) { const m = (g.mercs || []).find(x => x.id === P.pair), ok = m && C.campPairs(g).find(x => x.m === m);
     if (ok && C.abil) { let r = null; try { r = C.abil(g, m, 'mw_fire'); } catch (e) {} if (r && r.text) lines.push(r.text); } }
+  // лесные жёны в походе: ночь всегда с ними, со всеми сразу
+  if (P.kind === 'night' && C.fcNightAll) { try { lines.push(...C.fcNightAll(g, 'camp')); } catch (e) {} }
   // отдых
   const n1 = (g.journal || []).length;
   let rr = null;
@@ -52035,7 +52037,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301841"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301841"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301841"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301841"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301858"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301858"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301858"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301858"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55295,7 +55297,7 @@ function restShow() {
   const hN = C.restHours(g, Object.assign({}, P, {kind: 'night'})), hH = C.restHours(g, Object.assign({}, P, {kind: 'halt'}));
   const wait = allReady ? '' : ` <small>— не дожидаясь: ${esc(ps.filter(p => !P.ready[p] && p !== leader()).map(pname).join(', '))}</small>`;
   const decl = (n, sx) => (C.Q && C.Q.decl ? C.Q.decl(n, sx).i : n);
-  const foot = lead ? `<div class="cw-foot">${night ? `<button class="btn primary" id="rp-go" data-kind="night">Лечь спать до утра · ${esc(C.hoursText(hN))}${wait}</button>${pairs.map(x => `<button class="btn primary" data-cwpair="${x.m.id}">Провести ночь с ${esc(decl(x.m.name, x.m.sex))}</button>`).join('')}
+  const foot = lead ? `<div class="cw-foot">${night ? `<button class="btn primary" id="rp-go" data-kind="night">${(() => { const W = C.fcNightWho ? C.fcNightWho(g) : []; const ns = W.map(n => decl(String(n).split(/[ ,]/)[0], 'f')); return W.length ? 'Лечь спать до утра с ' + esc(ns.length > 1 ? ns.slice(0, -1).join(', ') + ' и ' + ns[ns.length - 1] : ns[0]) : 'Лечь спать до утра'; })()} · ${esc(C.hoursText(hN))}${wait}</button>${pairs.map(x => `<button class="btn primary" data-cwpair="${x.m.id}">Провести ночь с ${esc(decl(x.m.name, x.m.sex))}</button>`).join('')}
       <button class="btn" id="rp-short" data-kind="halt">Отдохнуть коротко · ${esc(C.hoursText(hH))}</button>` : `<button class="btn primary" id="rp-go" data-kind="halt">Отдохнуть · ${esc(C.hoursText(hH))}${wait}</button>`}<button class="btn" id="rp-x">Сняться со стоянки</button></div>`
     : `<div class="cw-foot"><button class="btn primary" id="rp-ready">${P.ready[myPid()] ? 'Не готов' : 'Готов'}</button><span class="note">Начинает вожатый — ${esc(pname(leader()))}.</span></div>`;
   openModal(`<div id="rp" class="campw"><h3 class="ttl"><span class="ui-i i-hint"></span>Стоянка</h3>

@@ -2799,6 +2799,22 @@ const fcNight = (g, m, where) => {
   if (C.spiritAdd) try { C.spiritAdd(g, 1, 'Ночь вдвоём.', h); } catch (e) {}
   C.note(g, t); return {ok: true, text: t + (L0 ? '\n' + L0 : '')};
 };
+/* ночь со всеми, кто в походе: лесные жёны не делят мужа и спать без них нельзя (Ник 30.11) */
+const NIGHT_ALL = {camp: ['{all} стелют лапник в один широкий настил, сверху — плащи. Вас кладут посередине: «Так теплее. И так правильно». Засыпаете под их шёпот на своём, с двух сторон сразу.',
+    'Отряд отсаживается подальше. {all} садятся к вам под один плащ, и разговор у огня идёт на трёх языках сразу: ваш, их и тот, что без слов. К утру никто не помнит, кто уснул первым.',
+    '{all} уводят вас от огня, за кусты, туда, где пахнет мятой. «Там шумно. Здесь — [les:лес]». Ночь короткая и тёплая, и рук в ней больше, чем вы привыкли.'],
+  inn: ['В горнице {all} первым делом распахивают ставень и сдвигают лавки в одну. «Душно у вас», — смеются, и укладываются по обе стороны от вас, прямо в рубахах.',
+    '{all} кладут под подушку по пучку полыни — «от чужих снов» — и ещё долго шепчутся между собой через вас, пока вы не засыпаете под этот шёпот.']};
+const listN = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1] : a[0];
+C.fcNightAll = function (g, where) { const out = [];
+  try { const by = {}; mercs(g).forEach(m => { if (!m || !m.fwComp || m.dead || m.hp <= 0 || m.fwComp.night === day(g)) return; (by[m.fwComp.hero] = by[m.fwComp.hero] || []).push(m); });
+    for (const hid in by) { const L = by[hid], h = heroById(g, hid); if (!h || h.dead) continue;
+      if (L.length === 1) { const r = fcNight(g, L[0], where); if (r && r.text) out.push(r.text); continue; }
+      L.forEach(m => { m.fwComp.night = day(g); m.fwComp.nights = (m.fwComp.nights || 0) + 1; });
+      const t = fill(pk(NIGHT_ALL[where] || NIGHT_ALL.camp, hid + day(g) + where), {n: first(L[0].name)}, h, L[0].fwComp.ppl, hid + 'na' + day(g)).replace('{all}', listN(L.map(m => first(m.name))));
+      if (C.spiritAdd) try { C.spiritAdd(g, 1, 'Ночь не в одиночку.', h); } catch (e) {}
+      C.note(g, t); out.push(t); } } catch (e) {}
+  return out; };
 C.fcNight = fcNight; C.fcTalk = fcTalk;
 /* ---------- после боя: травы ---------- */
 const HERB = ['{n} обходит раненых: жуёт подорожник, прикладывает к ранам, туго вяжет полотном. «Не трогай. Завтра затянется». И правда — тянет уже меньше.',
@@ -2830,13 +2846,14 @@ if (C.abilOpts && C.abil) {
     return ab0.apply(this, arguments); };
 }
 if (C.campPairs) { const cp0 = C.campPairs; C.campPairs = function (g) { const out = (cp0.apply(this, arguments) || []).filter(x => !(x && x.m && x.m.fwComp));
-  try { mercs(g).forEach(m => { if (!m || !m.fwComp || m.dead || m.hp <= 0 || m.fwComp.night === day(g)) return; const h = heroById(g, m.fwComp.hero); if (h && !h.dead) out.push({m, hero: h, fc: 1}); }); } catch (e) {}
   return out; }; }
+/* кто ляжет с вами у костра — подпись к кнопке «Лечь спать» */
+C.fcNightWho = g => mercs(g).filter(m => m && m.fwComp && !m.dead && m.hp > 0 && m.fwComp.night !== day(g)).map(m => m.name);
 /* наёмничьи просьбы «отдай вещь из сумы» — не её */
 if (C.mercAskFind) { const af0 = C.mercAskFind; C.mercAskFind = function (g) { const L = g && g.mercs; if (!Array.isArray(L) || !L.some(m => m && m.fwComp)) return af0.apply(this, arguments);
   g.mercs = L.filter(m => !(m && m.fwComp)); try { return af0.apply(this, arguments); } finally { g.mercs = L; } }; }
 if (C.compLine) { const cl0 = C.compLine; C.compLine = function (g, h, where) { try { if (h && h.fwComp && g) return said(h, herLine(g, h)); } catch (e) {} return cl0.apply(this, arguments); }; }
-if (C.lodge) { const lo0 = C.lodge; C.lodge = function (g) { const r = lo0.apply(this, arguments); try { if (g && g.heroes) mercs(g).filter(m => m && m.fwComp && !m.dead).forEach(m => { if (m.fwComp.night !== day(g)) fcNight(g, m, 'inn'); }); } catch (e) {} return r; }; }
+if (C.lodge) { const lo0 = C.lodge; C.lodge = function (g) { const r = lo0.apply(this, arguments); try { if (g && g.heroes) C.fcNightAll(g, 'inn'); } catch (e) {} return r; }; }
 if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) {
   const hurt = [];
   try { (S && S.units || []).forEach(u => { if (u && u.side === 'party' && u.ref && u.ref.fwComp && (u.dead || u.down)) { u.dead = false; u.down = true; u.stable = true; hurt.push(u.ref.id); } }); } catch (e) {}
