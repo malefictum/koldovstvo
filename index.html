@@ -50555,7 +50555,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301349"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301349"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301349"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301349"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301424"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301424"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301424"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301424"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51565,6 +51565,7 @@ function showMenu() {
     <button class="btn" id="m-title"><span class="ui-i i-steps"></span>Выйти на титул</button></div>
    <div class="mset" style="margin-top:14px"><span>Речь в разговорах</span><span class="seg">${[['normal', 'печатается'], ['fast', 'быстро'], ['off', 'сразу']].map(([k, t]) => `<button class="${typeSpeed() === k ? 'on' : ''}" data-tspeed="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Путь по карте</span><span class="seg">${[['normal', 'неспешно'], ['fast', 'быстро']].map(([k, t]) => `<button class="${walkSpeed() === k ? 'on' : ''}" data-wspeed="${k}">${t}</button>`).join('')}</span></div>
+   <div class="mset"><span>Дождь и снег на экране</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(wfxOff() ? 'off' : 'on') === k ? 'on' : ''}" data-wfx="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span title="Новый герой сразу садится за стол на выбранном уровне — опробовать умения и заклинания">Пробный герой</span><span class="seg">${[[0, 'нет'], [5, '5'], [10, '10'], [15, '15'], [20, '20']].map(([k, t]) => `<button class="${trialLevel() === k ? 'on' : ''}" data-trial="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span class="note">Игра сохраняется сама после каждой сцены, дороги и боя.${trialLevel() ? ` Новые герои садятся за стол сразу ${trialLevel()}-го уровня.` : ''}</span></div>
@@ -51574,6 +51575,7 @@ function showMenu() {
   if ($('#m-dump')) $('#m-dump').onclick = () => { try { const txt = C.save(g), nm = `koldovstvo_save_day${g.day || 0}.json`, bl = new Blob([txt], {type: 'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast(`Сохранение выгружено: ${nm} — в папке «Загрузки»`); } catch (e) { toast('Не вышло выгрузить сохранение'); } };
   $('#modal').querySelectorAll('[data-tspeed]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-type', b.dataset.tspeed); } catch (e) {} showMenu(); });
     $('#modal').querySelectorAll('[data-wspeed]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-walk', b.dataset.wspeed); } catch (e) {} showMenu(); });
+  $('#modal').querySelectorAll('[data-wfx]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-wfx', b.dataset.wfx); } catch (e) {} if (b.dataset.wfx === 'off' && WFX) { cancelAnimationFrame(WFX.raf); if (WFX.cv && WFX.cv.parentNode) WFX.cv.remove(); WFX = null; } showMenu(); });
   $('#modal').querySelectorAll('[data-tips]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-tips', b.dataset.tips); if (b.dataset.tips === 'on') localStorage.removeItem('kldv-tips-seen'); } catch (e) {} showMenu(); });
   $('#modal').querySelectorAll('[data-trial]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-trial', b.dataset.trial); } catch (e) {} showMenu(); });
   $('#m-new').onclick = () => { if (confirmBox('m-new', 'Всё пройденное пропадёт. Нажмите ещё раз')) { try { saveDrop(SAVE_KEY); } catch (e) {} closeModal(); newGame(g ? g.camp : C.SAGA[0], loadChron()); } };
@@ -51613,6 +51615,7 @@ const TIPS = {
   hero: ['Герой', 'Здесь надевают вещи, смотрят раны, дух и хвори. Внизу — что герой умеет вне боя: лечить, варить, обряды, просьбы наёмников.'],
   journal: ['Журнал', 'Здесь взятые дела и их сроки. Не успеешь — молва упадёт; можно честно отказаться, это лучше, чем пропасть.'],
 };
+const wfxOff = () => { try { return localStorage.getItem('kldv-wfx') === 'off'; } catch (e) { return false; } };
 const tipsOff = () => { try { return localStorage.getItem('kldv-tips') !== 'on'; } catch (e) { return true; } }; // Ник 29.11: «Игра не должна водить человека за ручку» — советы и «первые шаги» только по желанию (Меню → Советы бывалого)
 const tipsSeen = () => { try { return JSON.parse(localStorage.getItem('kldv-tips-seen') || '{}'); } catch (e) { return {}; } };
 function tip1(key) {
@@ -53453,7 +53456,7 @@ function weatherFx(host, target) {
   try { if (localStorage.getItem('kldv-wfx') === 'off') return; } catch (e) {}
   const cv = document.createElement('canvas'); cv.className = 'wfx'; host.appendChild(cv);
   const x = cv.getContext('2d'), P = [], night = C.isNight && C.isNight(g);
-  const N = {rain: 140, downpour: 320, snow: 120, blizzard: 260, fog: 7, cloudy: 0, heat: 0}[kind];
+  const N = {rain: 80, downpour: 170, snow: 80, blizzard: 160, fog: 7, cloudy: 0, heat: 0}[kind]; // Ник 30.11 «из-за дождя бои лагают» — капель вдвое меньше
   const RS = 0.5; // Ник 28.11 «дождь фризит»: холст погоды — в полразмера (браузер растянет), в 4 раза меньше точек на каждый кадр
   const fit = () => { const r = target.getBoundingClientRect(), hr = host.getBoundingClientRect(); cv.width = Math.max(1, Math.round(r.width * RS)); cv.height = Math.max(1, Math.round(r.height * RS)); cv.style.left = (r.left - hr.left) + 'px'; cv.style.top = (r.top - hr.top) + 'px'; cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; };
   fit(); for (let i = 0; i < N; i++) P.push({x: Math.random() * cv.width, y: Math.random() * cv.height, v: 0.5 + Math.random(), s: Math.random()});
@@ -53467,7 +53470,7 @@ function weatherFx(host, target) {
   const puff = kind === 'fog' ? (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'), gr = q.createRadialGradient(128, 128, 5, 128, 128, 128); gr.addColorStop(0, 'rgba(225,228,230,.30)'); gr.addColorStop(1, 'rgba(225,228,230,0)'); q.fillStyle = gr; q.fillRect(0, 0, 256, 256); return c; })() : null;
   const step = now => {
     if (!cv.isConnected) { cancelAnimationFrame(WFX && WFX.raf); return; }
-    if (now - last < (typeof playActive === 'function' && battle && playActive() ? GAP * 2 : GAP)) { WFX.raf = requestAnimationFrame(step); return; } // пока бойцы ходят — дождь вдвое реже (лаги при ходе в дождь)
+    if ((typeof playActive === 'function' && battle && playActive()) || now - last < GAP) { if (now - last >= GAP) last = now; WFX.raf = requestAnimationFrame(step); return; } // пока бойцы ходят и бьют — дождь замирает: весь кадр бою // пока бойцы ходят — дождь вдвое реже (лаги при ходе в дождь)
     const dt = Math.min(120, now - last) / 16; last = now;
     if (now - lastFit > 500) { lastFit = now; const r = target.getBoundingClientRect(); if (Math.abs(r.width * RS - cv.width) > 2 || Math.abs(r.height * RS - cv.height) > 2) fit(); }
     const W0 = cv.width, H0 = cv.height; x.clearRect(0, 0, W0, H0);
