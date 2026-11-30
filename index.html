@@ -50581,7 +50581,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301527"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301527"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301527"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301527"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202611301533"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202611301533"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202611301533"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202611301533"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -51592,6 +51592,7 @@ function showMenu() {
    <div class="mset" style="margin-top:14px"><span>Речь в разговорах</span><span class="seg">${[['normal', 'печатается'], ['fast', 'быстро'], ['off', 'сразу']].map(([k, t]) => `<button class="${typeSpeed() === k ? 'on' : ''}" data-tspeed="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Путь по карте</span><span class="seg">${[['normal', 'неспешно'], ['fast', 'быстро']].map(([k, t]) => `<button class="${walkSpeed() === k ? 'on' : ''}" data-wspeed="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Счётчик скорости</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(perfOn() ? 'on' : 'off') === k ? 'on' : ''}" data-perf="${k}">${t}</button>`).join('')}</span></div>
+   ${perfOn() ? `<div class="mset"><span>Журнал медленных кадров</span><span class="seg"><button id="m-plog">выгрузить файлом</button><button id="m-plogc">скопировать</button></span></div>` : ''}
    <div class="mset"><span>Дождь и снег на экране</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(wfxOff() ? 'off' : 'on') === k ? 'on' : ''}" data-wfx="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span title="Новый герой сразу садится за стол на выбранном уровне — опробовать умения и заклинания">Пробный герой</span><span class="seg">${[[0, 'нет'], [5, '5'], [10, '10'], [15, '15'], [20, '20']].map(([k, t]) => `<button class="${trialLevel() === k ? 'on' : ''}" data-trial="${k}">${t}</button>`).join('')}</span></div>
@@ -51602,6 +51603,8 @@ function showMenu() {
   if ($('#m-dump')) $('#m-dump').onclick = () => { try { const txt = C.save(g), nm = `koldovstvo_save_day${g.day || 0}.json`, bl = new Blob([txt], {type: 'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast(`Сохранение выгружено: ${nm} — в папке «Загрузки»`); } catch (e) { toast('Не вышло выгрузить сохранение'); } };
   $('#modal').querySelectorAll('[data-tspeed]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-type', b.dataset.tspeed); } catch (e) {} showMenu(); });
     $('#modal').querySelectorAll('[data-wspeed]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-walk', b.dataset.wspeed); } catch (e) {} showMenu(); });
+  if ($('#m-plog')) $('#m-plog').onclick = () => { try { const nm = `koldovstvo_perf_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`, bl = new Blob([plogText()], {type: 'text/plain'}), a2 = document.createElement('a'); a2.href = URL.createObjectURL(bl); a2.download = nm; document.body.appendChild(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 2000); toast(`Журнал выгружен: ${nm} — в папке «Загрузки»`); } catch (e) { toast('Не вышло выгрузить: ' + e.message); } };
+  if ($('#m-plogc')) $('#m-plogc').onclick = () => { const t = plogText(); try { navigator.clipboard.writeText(t).then(() => toast('Журнал скопирован — вставьте его в письмо или чат.'), () => toast('Не вышло скопировать — выгрузите файлом.')); } catch (e) { toast('Не вышло скопировать — выгрузите файлом.'); } };
   $('#modal').querySelectorAll('[data-perf]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-perf', b.dataset.perf); } catch (e) {} perfMeter(); showMenu(); });
   $('#modal').querySelectorAll('[data-wfx]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-wfx', b.dataset.wfx); } catch (e) {} if (b.dataset.wfx === 'off' && WFX) { cancelAnimationFrame(WFX.raf); if (WFX.cv && WFX.cv.parentNode) WFX.cv.remove(); WFX = null; } showMenu(); });
   $('#modal').querySelectorAll('[data-tips]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-tips', b.dataset.tips); if (b.dataset.tips === 'on') localStorage.removeItem('kldv-tips-seen'); } catch (e) {} showMenu(); });
@@ -51649,9 +51652,25 @@ let PERF = null;
 function perfMeter() { if (!perfOn()) { if (PERF) { cancelAnimationFrame(PERF.raf); clearInterval(PERF.iv); PERF.el.remove(); PERF = null; } return; } if (PERF) return;
   const el = document.createElement('div'); el.id = 'perfm'; el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:9999;background:rgba(20,14,8,.85);color:#f3e3bd;font:12px/1.35 monospace;padding:4px 8px;border:1px solid #6b4a24;border-radius:4px;pointer-events:none;white-space:pre';
   document.body.appendChild(el); PERF = {el, n: 0, worst: 0, last: performance.now(), raf: 0, iv: 0, dmax: 0};
-  const tick = now => { PERF.n++; PERF.worst = Math.max(PERF.worst, now - PERF.last); PERF.last = now; PERF.dmax = Math.max(PERF.dmax, DRAW_MS || 0); PERF.raf = requestAnimationFrame(tick); }; PERF.raf = requestAnimationFrame(tick);
+  const tick = now => { PERF.n++; const dtf = now - PERF.last; PERF.worst = Math.max(PERF.worst, dtf); PERF.last = now; try { plogFrame(dtf); } catch (e) {} PERF.dmax = Math.max(PERF.dmax, DRAW_MS || 0); PERF.raf = requestAnimationFrame(tick); }; PERF.raf = requestAnimationFrame(tick);
   PERF.iv = setInterval(() => { const where = battle ? 'бой' : (g && g.scene === 'map' ? 'карта' : 'сцена'); el.textContent = `${where}: ${PERF.n} кадр/с · худший ${Math.round(PERF.worst)} мс${battle ? ' · поле ' + Math.round(PERF.dmax) + ' мс' : ''}`; PERF.n = 0; PERF.worst = 0; PERF.dmax = 0; }, 1000); }
 setTimeout(() => { try { perfMeter(); } catch (e) {} }, 1500);
+/* журнал медленных кадров (Ник 30.11: «пусть пишется лог, когда частота падает — выгружу тебе файликом»): пока включён счётчик,
+   каждый кадр дольше 70 мс записывается — где игрок, что делал, сколько заняли части (поле, карта, ходы врагов, сохранение, время, сцена) */
+const PLOG = {rows: [], cur: {}, op: '', opT: 0};
+const timed = (name, fn) => function () { if (!PERF) return fn.apply(this, arguments); const t0 = performance.now(); try { return fn.apply(this, arguments); } finally { PLOG.cur[name] = (PLOG.cur[name] || 0) + performance.now() - t0; PLOG.cur[name + '#'] = (PLOG.cur[name + '#'] || 0) + 1; } };
+drawField = timed('поле боя', drawField); drawWorld = timed('карта края', drawWorld); presentWorld = timed('карта: фишка', presentWorld); drawPanel = timed('панель боя', drawPanel);
+const OPRU = {move: 'шаг', hit: 'удар', shoot: 'выстрел', spell: 'чары', next: 'конец хода', def: 'уклонение', dash: 'рывок', dis: 'отход', hide: 'затаиться', pot: 'зелье', band: 'перевязка', bf: 'приём поля', look: 'оружие', offhand: 'вторая рука', guard: 'прикрыть'};
+{ const b0 = bop; bop = function (op, a) { if (op === 'look') return b0.apply(this, arguments); PLOG.op = OPRU[op] || op; PLOG.opT = performance.now(); return timed('действие', b0).apply(this, arguments); }; }
+try { C.save = timed('сохранение', C.save); C.pass = timed('ход времени', C.pass); C.sceneOf = timed('сцена', C.sceneOf); B.aiTurn = timed('ход врага', B.aiTurn); B.move = timed('шаг в бою', B.move); if (W && W.reveal) W.reveal = timed('карта: разведка', W.reveal); if (W && W.path) W.path = timed('поиск пути', W.path); } catch (e) {}
+function plogFrame(dt) { if (!PERF) return; const c = PLOG.cur; PLOG.cur = {}; if (dt < 70) return;
+  const parts = Object.keys(c).filter(k => !k.endsWith('#')).sort((x, y) => c[y] - c[x]).map(k => `${k} ${Math.round(c[k])} мс${c[k + '#'] > 1 ? ' ×' + c[k + '#'] : ''}`);
+  const S = battle, where = S ? `бой «${S.title || ''}», круг ${S.round || 0}, поле ${S.field ? S.field.w + '×' + S.field.h : '?'}, бойцов ${S.units ? S.units.filter(u => !u.dead && !u.gone).length : 0}` : g && g.scene === 'map' ? 'карта края' : 'сцена ' + ((g && g.scene) || '');
+  PLOG.rows.push(`${new Date().toLocaleTimeString()} · день ${g ? g.day : '?'} · ${where} · кадр ${Math.round(dt)} мс${PLOG.op && performance.now() - PLOG.opT < 3000 ? ' · после «' + PLOG.op + '»' : ''}${PLAY && PLAY.busy ? ' · идёт показ' : ''} · игра: ${parts.join(', ') || 'частей игры не было (браузер: перерисовка, сборка мусора)'}`);
+  if (PLOG.rows.length > 400) PLOG.rows.shift(); }
+function plogText() { const nav = navigator.userAgent, scr = `${screen.width}×${screen.height} @${window.devicePixelRatio || 1}`, mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' МБ' : '';
+  return `Колдовство — журнал медленных кадров\nВерсия: ${(((document.querySelector('script[src*="world.js?v="]') || {}).src || '').split('v=')[1] || '')}\nБраузер: ${nav}\nЭкран: ${scr}${mem ? '\nПамять игры: ' + mem : ''}\nЗаписей: ${PLOG.rows.length} (кадры дольше 70 мс)\n\n${PLOG.rows.join('\n')}\n`; }
+
 const wfxOff = () => { try { return localStorage.getItem('kldv-wfx') === 'off'; } catch (e) { return false; } };
 const tipsOff = () => { try { return localStorage.getItem('kldv-tips') !== 'on'; } catch (e) { return true; } }; // Ник 29.11: «Игра не должна водить человека за ручку» — советы и «первые шаги» только по желанию (Меню → Советы бывалого)
 const tipsSeen = () => { try { return JSON.parse(localStorage.getItem('kldv-tips-seen') || '{}'); } catch (e) { return {}; } };
