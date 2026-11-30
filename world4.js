@@ -11116,7 +11116,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C, Q = C && C.Q;
 if (!R || !C || !Q || !Q.resolve) return;
-C.QVOICE = Object.assign({P: 0.5}, C.QVOICE || {});
+C.QVOICE = Object.assign({P: 0.35}, C.QVOICE || {});
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
 const first = n => String(n || '').split(/[ ,]/)[0];
 const sx = (h, m, f) => (h && h.sex === 'f' ? f : m);
@@ -11174,7 +11174,7 @@ Q.resolve = function (g, j, o) {
   const n0 = j && j.notes ? j.notes.length : 0, st0 = j ? j.stage : 0, r = res0.apply(this, arguments);
   try { if (j && j.notes && j.notes.length > n0 && !(r && r.battle) && R.rand() < C.QVOICE.P) { const lc = g.lastCheck, actor = lc && lc.hero;
       const added = j.notes.slice(n0).join(' '), hurtNow = /кров|ранен|зацепил|рассека|по рёбрам|ни одного целого|помяло|досталось|перевяз/i.test(added);
-      const kind = j.stage > st0 ? (/недёшево/.test(added) ? 'close' : 'ok') : hurtNow ? 'hurt' : 'bad';
+      const kind = j.stage > st0 ? ((/недёшево/.test(added) || (g.lastCheck && g.lastCheck.ok === false)) ? 'close' : 'ok') : hurtNow ? 'hurt' : 'bad';
       const t = C.qVoice(g, j, kind, actor); if (t) j.notes.push(t); } } catch (e) {}
   return r;
 };
@@ -11192,7 +11192,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C, Q = C && C.Q;
 if (!R || !C || !Q || !Q.say) return;
-C.QPHR = Object.assign({shortOut: 75, shortHook: 130, shortOb: 90, ctxP: 0.7, midP: 0.85, pushP: 0.45, obCtxP: 0.4, leadP: 0.7}, C.QPHR || {});
+C.QPHR = Object.assign({shortOut: 75, shortHook: 0, shortOb: 90, ctxP: 0.7, midP: 0.85, pushP: 0.45, obCtxP: 0.4, leadP: 0.7}, C.QPHR || {});
 
 const tod = g => { const h = C.hourOf ? C.hourOf(g) : 12; return h >= 5 && h < 10 ? 'morning' : h < 17 && h >= 10 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night'; };
 const wx = g => { try { const k = C.weather(g); return k && k.kind || k; } catch (e) { return g && g.weather && g.weather.kind; } };
@@ -11222,7 +11222,9 @@ const WX = {
 const IN_TOD = {morning: ['Утро уходит впустую.', 'С утра бьётесь — и всё без толку.'], day: ['Полдень давно миновал.', 'День тянется, а дело не сдвинулось.'],
   evening: ['Скоро вечер, свет в окнах тускнеет.', 'Под вечер все уже на взводе.'], night: ['Ночь, огонь в светце еле теплится.', 'Ночь на дворе, глаза слипаются.']};
 const INDOOR = ['locked', 'lore', 'witness', 'deadwit', 'sick', 'search', 'curse', 'contact'];
-const ctxLine = (g, key) => {
+/* у текстов мастера — только заметная погода и не всегда: час они не спорят */
+const wxLine = (g, key) => { if (INDOOR.includes(key)) return null; const w = wx(g), wl = WX[w]; return wl && w !== 'clear' && w !== 'cloudy' ? pick(g, 'qp_wx_' + w, wl) : null; };
+const ctxLine = (g, key) => { if (Q.GM && Q.GM[key]) return R.rand() < 0.5 ? wxLine(g, key) : null;
   if (INDOOR.includes(key)) { const t = tod(g); return pick(g, 'qp_in_' + t, IN_TOD[t]); }
   const w = wx(g), t = tod(g), wl = WX[w];
   if (wl && (w !== 'clear' && w !== 'cloudy' ? R.rand() < 0.6 : R.rand() < 0.25)) return pick(g, 'qp_wx_' + w, wl);
@@ -11257,6 +11259,7 @@ const PUSH = ['Кто-то уже предлагает передохнуть и
 
 const retryLine = (g, key, base) => {
   const parts = []; const k = String(key).replace(/^retry_/, '');
+  if (Q.GM && Q.GM[k]) { const c = R.rand() < 0.4 ? ctxLine(g, k) : null; return (c ? c + ' ' : '') + fin(base); }
   if (R.rand() < C.QPHR.ctxP) { const c = ctxLine(g, k); if (c) parts.push(c); }
   parts.push(fin(base));
   const mid = MID[k]; if (mid && R.rand() < C.QPHR.midP) { const m = pick(g, 'qp_mid_' + k, mid); if (m) parts.push(fin(typeof m === 'function' ? m(Q._qpV || {}) : m)); }
@@ -11324,7 +11327,7 @@ const HBAD = ['{h} сплёвывает и ругается сквозь зуб�
 const first = n => String(n || '').split(/[ ,]/)[0];
 const heroLine = (g, pool, key) => { const o = Q._qpRes, h = o && (o.hero || (o.sp && o.sp.h) || (o.w && o.w.k === 'check' && g.lastCheck && g.lastCheck.hero)); if (!h || !h.name) return null;
   return fresh(g, key, pool).replace(/\{h\}/g, first(h.name)).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => h.sex === 'f' ? b : a); };
-const outcomeLine = (g, key, t) => { const m = /^w_([a-z]+)_-?\d+(ok|bad)$/.exec(key); if (!m || !t) return t; if (String(t).length >= C.QPHR.shortOut) return t;
+const outcomeLine = (g, key, t) => { const m = /^w_([a-z]+)_-?\d+(ok|bad)$/.exec(key); if (!m || !t || (Q.GM && Q.GM[m[1]])) return t; if (String(t).length >= C.QPHR.shortOut) return t;
   const ob = m[1], ok = m[2] === 'ok', parts = [fin(t)], D = (ok ? OKD : BADD)[ob];
   if (D && R.rand() < 0.85) { const d = pick(g, 'qp_o' + m[2] + '_' + ob, D); if (d) parts.push(d); }
   const close = ok && g.lastCheck && g.lastCheck.ok === false; if (!close && R.rand() < 0.4) { const hl = heroLine(g, ok ? HOK : HBAD, 'qp_h' + m[2]); if (hl) parts.push(hl); }
@@ -11365,7 +11368,7 @@ const sayIdx0 = Q.sayIdx;
 Q.sayIdx = function (g, key, list, v, ok) {
   const r = sayIdx0.apply(this, arguments);
   try { if (g && typeof key === 'string' && key.indexOf('ob_') === 0 && r && r.t) { const k = key.slice(3);
-      if (r.t.length < C.QPHR.shortOb && MID[k] && R.rand() < 0.8) { const m = pick(g, 'qp_mid_' + k, MID[k]); if (m) r.t = fin(r.t) + ' ' + fin(typeof m === 'function' ? m(v || {}) : m); }
+      if (r.t.length < C.QPHR.shortOb && !(Q.GM && Q.GM[k]) && MID[k] && R.rand() < 0.8) { const m = pick(g, 'qp_mid_' + k, MID[k]); if (m) r.t = fin(r.t) + ' ' + fin(typeof m === 'function' ? m(v || {}) : m); }
       if (R.rand() < C.QPHR.obCtxP) { const c = ctxLine(g, k); if (c) r.t = c + ' ' + r.t; } }
     if (g && typeof key === 'string' && key.indexOf('hook_') === 0 && r && r.t) r.t = hookLine(g, key, r.t); } catch (e) {}
   return r;
