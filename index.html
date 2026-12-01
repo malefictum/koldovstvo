@@ -15631,6 +15631,7 @@ function expire(g) {
 const reqOpen = (g, id) => st(g) >= 1 && st(g) < 3 && g.day < ZERO && g.day < until(g, id) && heard(g, id) && !g.flags['req_' + id] && REQ[id].cond(g);
 const reqDone = (g, id, days) => { if (!g.flags['req_' + id]) { g.flags['req_' + id] = 1; g.flags.reqs = (g.flags.reqs || 0) + 1; spend(g, days); const nx = REQ[id].next; if (!(nx && hearOne(g, nx, 'Уходя, вы слышите'))) hear(g, 1, 'Уходя, вы слышите'); } };
 const openReqs = g => Object.keys(REQ).filter(id => reqOpen(g, id));
+const after = (g, title, t) => ({title, bg: 'village', art: 'village', lines: [L('n', t)], choices: [{t: 'Уйти', go: 'map'}]}); /* Ник 1.12: село после сделанного дела не пропадает с карты */
 const late = (g, id, t) => ({title: 'Опоздали', bg: 'road', art: 'road', lines: [L('n', t || 'Здесь вас больше не ждут. Кто ждал — ушёл или его увели. Пепел ещё тёплый.')], choices: [{t: 'Уйти', go: 'map'}]});
 
 const camp = {
@@ -15688,14 +15689,14 @@ const camp = {
       roshcha: {name: 'Святая роща', x: 26, y: 6, kind: 'капище', scene: 'roshcha', if: g => g.entry === 'kap'},
       vorota: {name: 'Навьи ворота', x: 64, y: 62, kind: 'подземелье', scene: 'vorota', if: g => g.entry === 'nav'},
       brod: {name: 'Брод на Ольше', x: 8, y: 30, kind: 'брод', scene: 'brod', if: g => g.entry === 'free'},
-      olshanka: {name: 'Ольшанка', x: 16, y: 20, kind: 'село', scene: 'olshanka', if: g => reqOpen(g, 'veta') || escTo(g, 'olshanka')},
+      olshanka: {name: 'Ольшанка', x: 16, y: 20, kind: 'село', scene: 'olshanka', if: g => reqOpen(g, 'veta') || escTo(g, 'olshanka') || !!g.visited.olshanka},
       korovino: {name: 'Коровино', x: 38, y: 24, kind: 'город', scene: 'korovino', if: g => st(g) >= 1},
       ostrog: {name: 'Коровинский острог', x: 32, y: 14, kind: 'крепость', scene: 'ostrog', if: g => reqOpen(g, 'gordey')},
       sobor: {name: 'Звёздный храм', x: 46, y: 30, kind: 'крепость', scene: 'sobor', if: g => reqOpen(g, 'luka')},
       perun: {name: 'Перунов дуб', x: 48, y: 10, kind: 'капище', scene: 'perun', if: g => reqOpen(g, 'vlad') || (g.entry === 'oko' && st(g) >= 1)},
       veles: {name: 'Велесова роща', x: 18, y: 48, kind: 'лес', scene: 'veles', if: g => reqOpen(g, 'ratsha')},
       temnica: {name: 'Тарренская темница', x: 40, y: 48, kind: 'крепость', scene: 'temnica', if: g => reqOpen(g, 'mirak')},
-      lipki: {name: 'Липки', x: 14, y: 64, kind: 'село', scene: 'lipki', if: g => reqOpen(g, 'evst') || escTo(g, 'lipki')},
+      lipki: {name: 'Липки', x: 14, y: 64, kind: 'село', scene: 'lipki', if: g => reqOpen(g, 'evst') || escTo(g, 'lipki') || !!g.visited.lipki},
       kurgan: {name: 'Курганы у тракта', x: 30, y: 70, kind: 'курган', scene: 'kurgan', if: g => reqOpen(g, 'rodnya')},
       edvin: {name: 'Эдвин', x: 58, y: 44, kind: 'крепость', scene: 'edvin', if: g => reqOpen(g, 'allexa')},
       pereval: {name: 'Каменный перевал', x: 70, y: 24, kind: 'перевал', scene: 'pereval', if: g => g.entry === 'kap' && st(g) >= 1},
@@ -16331,7 +16332,7 @@ S.req_lost = g => {
 /* ======================= ПРОСЬБЫ ЖИВЫХ ======================= */
 /* Вета: Мокошин камень или костёр в Ольшанке */
 place('olshanka', g => {
-  if (!reqOpen(g, 'veta')) return late(g, 'veta', 'Ольшанка. Мокошин камень разбит, у колодца — столб со звездой. Вас никто не ждёт: кто ждал, ушёл в лес.');
+  if (!reqOpen(g, 'veta')) return g.flags.req_veta && g.flags.veta_free ? after(g, 'Ольшанка', 'Ольшанка живёт тихо. У Мокошина камня пусто: огонь унесли в лес, ученицы ушли следом за Ветой. Ратники Ока обшаривают дворы, но ведуний тут больше нет. Бабы у колодца глядят на вас — кто с благодарностью, кто с опаской, — и молчат.') : late(g, 'veta', 'Ольшанка. Мокошин камень разбит, у колодца — столб со звездой. Вас никто не ждёт: кто ждал, ушёл в лес.');
   const cap = vetaCaptive(g), gone = !shrAlive(g, 'mokosh');
   return {
     title: 'Ольшанка', bg: 'village', art: 'village',
@@ -16461,7 +16462,7 @@ S.r_gordey_after = {title: 'Тишина под острогом', bg: 'cellar',
 
 /* Евстафий (или вдова Малуша): Липки снова в списках */
 place('lipki', g => {
-  if (!reqOpen(g, 'evst')) return late(g, 'evst', 'Липки. Солнечный камень лежит в снегу, расколотый. Изба Малуши заколочена.');
+  if (!reqOpen(g, 'evst')) return g.flags.req_evst ? after(g, 'Липки', 'Липки притихли. Дело здесь сделано — что могли, вы уладили. ' + (shrAlive(g, 'dazhbog') ? 'Солнечный камень стоит, где стоял, к нему носят хлеб.' : 'На месте Солнечного камня — утоптанный снег.') + ' Дым из труб идёт ровно, и чужим тут больше ничего не надо.') : late(g, 'evst', 'Липки. Солнечный камень лежит в снегу, расколотый. Изба Малуши заколочена.');
   const ev = npc(g).evstafiy, mal = g.entry === 'oko' && !lukaJudge(g);
   return {
     title: 'Липки', bg: 'village', art: 'ashes_lipki',
@@ -52062,7 +52063,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612010052"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612010052"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612010052"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612010052"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612011324"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612011324"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612011324"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612011324"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

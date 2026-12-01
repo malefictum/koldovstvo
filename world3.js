@@ -27545,7 +27545,7 @@ C.tnEvent = function (g, at, kind) {
   for (let tries = 0; tries < 6 && !e; tries++) { let k = ks[0]; if (!kind) { const tot = ks.reduce((a, x) => a + W[x], 0); let r = R.rand() * tot; for (const x of ks) { r -= W[x]; if (r < 0) { k = x; break; } } }
     try { e = GEN[k](g, at, S); } catch (err) { e = null; } if (kind) break; }
   if (!e) return null; e.day = day(g); e.at = at; S.ev.push(e); S.ev = S.ev.slice(-K().KEEP); S.log.push({day: e.day, text: e.text}); S.log = S.log.slice(-K().KEEP);
-  if (g.loc === at) { C.note(g, e.text); S.seen = day(g); }
+  if (g.loc === at) { C.note(g, e.text); S.seen = day(g); S.log[S.log.length - 1].sn = 1; }
   return e;
 };
 /* ход времени: в каждом месте своё «следующее событие» */
@@ -27573,7 +27573,7 @@ C.tnFresh = (g, at, days) => { const S = peek(g, at || g.loc); return S ? S.log.
 const placeId = g => { const n = nodes(g)[g.loc]; return n ? n.scene : null; };
 { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (sc && id && id === placeId(g) && !g.folkAt && KINDS.includes((nodes(g)[g.loc] || {}).kind)) { const S = peek(g, g.loc);
-    if (S && S.log.some(x => x.day > S.seen)) { const L = S.log.filter(x => x.day > S.seen).slice(-3); S.seen = day(g);
+    if (S && S.log.some(x => !x.sn && x.day > (S.seen || 0) && x.day <= day(g))) { const L = S.log.filter(x => !x.sn && x.day > (S.seen || 0) && x.day <= day(g)).slice(-3); S.seen = day(g); S.log.forEach(x => { x.sn = 1; });
       const lines = [['n', S.seenOnce ? 'Пока вас не было, тут кое-что случилось:' : 'Что здесь нового:']].concat(L.map(x => ['n', x.text.replace(/^[^:]+:\s*/, '— ')]));
       S.seenOnce = 1; C.note(g, `${placeName(g, g.loc)}: ${L.map((x, i) => { const t = x.text.replace(/^[^:]+:\s*/, ''); return i ? t.charAt(0).toUpperCase() + t.slice(1) : t; }).join(' ')}`);
       sc.lines = (sc.lines || []).concat(lines); } } } catch (e) {}
@@ -27696,8 +27696,14 @@ const danceCh = (g, i0, back0) => { const hs = heroes(g), out = []; let i = i0;
   try { if (sc && (id === 'tn_wed' || id === 'w2c_fest') && Array.isArray(sc.choices) && C.tfPeople(g, g.loc).length) { const add = danceCh(g, 990, id);
     if (add.length) { if (id === 'w2c_fest' && g.tnLast) { sc.lines = (sc.lines || []).concat([['n', g.tnLast]]); g.tnLast = null; } const b = sc.choices.length - 1; sc.choices.splice(Math.max(0, b), 0, ...add); } } } catch (e) {}
   return sc; }; }
+/* Ник 1.12: «в журнале тьма повторов» — вести из прежних глав (дни больше нынешнего) показывались при каждом входе. Чиним старые сохранения */
+{ const ld0 = C.load; if (ld0) C.load = function () { const g = ld0.apply(this, arguments);
+  try { if (g && g.tn) Object.values(g.tn).forEach(S => (S.log || []).forEach(x => { if (x.day > day(g) || x.day <= (S.seen || 0)) x.sn = 1; }));
+    if (g && Array.isArray(g.journal)) { const seen = new Set(); g.journal = g.journal.filter(e => { const k = e && e.day + '|' + e.t; if (seen.has(k)) return false; seen.add(k); return true; }); } } catch (e) {}
+  return g; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
 
 /* net_world.js */
 /* Колдовство — чей это мир (Ник 25.11, сетевая игра).
