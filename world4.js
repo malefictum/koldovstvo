@@ -13557,6 +13557,66 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments); try { gate
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* home_night_all.js */
+/* Колдовство — ночь дома со всеми жёнами (Ник 1.12: «как реализован сон с жёнами в доме, если их больше одной?» — «да, всё сделай»).
+   • В доме героя (сцена 'folk', своя жена) кроме старшей живут младшие (лесные/младшие жёны kvLoc, r.at = это место)
+     и/или с отрядом идут лесные жёны (mercs с fwComp) — «Остаться дома на ночь» становится общей: старшая, младшие этого дома
+     и лесные из отряда. Старая ночь — рядом: «Остаться дома на ночь — только с ней».
+   • Каждой — ночь засчитана, любви немного прибавилось; младшим — обычный шанс понести (C.kvMaybeKid, перерыв между детьми соблюдён).
+   • Старшая не из лесных — ворчит: в доме тесно (капля в чашу обид C.heCupAdd); лесные мужа не делят.
+   • Сама ночь и утро — прежние (he_night / he_morning старшей); общий текст дописывается в сцену ночи. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf) return;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const listN = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1] : a[0] || '';
+const hsh = s => { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; };
+const pk = (L, k) => L[hsh(k) % L.length];
+const T = {
+  all: ['Печь натоплена так, что тесто бы поднялось. {all} стелют на полатях одну постель на всех, сдвигают лавки, гасят лучину. «В тесноте — да не в обиде», — смеётся кто-то в темноте, и до самого утра в доме тепло, шёпотно и людно.',
+    'В доме сегодня шумно: {all} делят, кому лечь ближе к печи, кому — к вам. Делят со смехом и без обид, а потом гасят свет, и дом затихает — только дышит в несколько голосов.',
+    'Ставни закрыты, на столе — остатки ужина на всех. {all} укладываются кто на полати, кто на лавку у вас под боком. Засыпаете не сразу: то одна, то другая шепчет вам что-то своё.'],
+  grumble: ['Утром {s} гремит ухватами громче обычного: «Дом мой — а спать в нём негде. Ты бы, муж, хоть горницу пристроил».',
+    '{s} утром молчит, долго и выразительно. Потом всё же говорит: «Я не против. Но в своём доме я хочу хоть угол свой».'],
+};
+const myHome = (g) => { const role = g.folkRole, s = role && (g.homeSp || {})[role], at = g.folkAt || g.loc; if (!s || s.gone || s.at !== at) return null; const h = (C.alive ? C.alive(g) : g.heroes || []).find(x => x.id === s.hero); return h ? {role, s, at, h, key: role + '@' + at} : null; };
+const others = (g, o) => { const inParty = new Set((g.mercs || []).filter(m => m && !m.dead && m.fwComp && m.fwComp.hero === o.h.id).map(m => String(m.name || ''))), spN = String(o.s.n || '');
+  const homeW = Object.values(g.kvLoc || {}).filter(r => r && (r.forest || r.junior) && r.hid === o.h.id && r.at === o.at && !['gone', 'wed'].includes(r.st) && String(r.n || '') !== spN && !inParty.has(String(r.n || '')) && !(r.nightDay === day(g)));
+  const party = (g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && m.fwComp && m.fwComp.hero === o.h.id && String(m.name || '') !== spN && m.fwComp.night !== day(g));
+  return {homeW, party}; };
+C.homeNightAll = function (g, pre) { const o = myHome(g); if (!o) return null; const {homeW, party} = pre || others(g, o); if (!homeW.length && !party.length) return null;
+  const full = [String(o.s.n || '')].concat(homeW.map(r => String(r.n || '')), party.map(m => String(m.name || ''))), cnt = {}; full.forEach(n => { cnt[first(n)] = (cnt[first(n)] || 0) + 1; });
+  const names = full.map(n => cnt[first(n)] > 1 ? n : first(n)), d = day(g), got = [];
+  homeW.forEach(r => { r.nightDay = d; r.nights = (r.nights || 0) + 1; r.rel = Math.min(C.kvRelMax ? C.kvRelMax(r) : 100, (r.rel || 0) + 2);
+    try { const F = C.kvMaybeKid && C.kvMaybeKid(g, o.h, {kind: 'local', p: {n: r.n, sex: 'f'}, loc: r.id}); if (F && F.kvPreg) got.push(first(r.n)); } catch (e) {} });
+  party.forEach(m => { m.fwComp.night = d; m.fwComp.nights = (m.fwComp.nights || 0) + 1;
+    const r = Object.values(g.kvLoc || {}).find(x => x && x.hid === o.h.id && String(x.n || '') === String(m.name || '') && !['gone', 'wed'].includes(x.st));
+    if (r) { r.nightDay = d; try { const F = C.kvMaybeKid && C.kvMaybeKid(g, o.h, {kind: 'local', p: {n: r.n, sex: 'f'}, loc: r.id}); if (F && F.kvPreg) got.push(first(r.n)); } catch (e) {} } });
+  let t = pk(T.all, o.h.id + d).replace('{all}', listN(names));
+  const forestSp = o.s.forest || (o.h.spouse && o.h.spouse.forest) || (C.forestFirst && C.forestFirst(o.h)) || (g.mercs || []).some(m => m && m.fwComp && String(m.name || '') === String(o.s.n || ''));
+  if (!forestSp && (homeW.length + party.length) >= 1) { t += ' ' + pk(T.grumble, o.key + d).replace('{s}', first(o.s.n)); try { if (C.heCupAdd) C.heCupAdd(g, o.key, homeW.length + party.length >= 3 ? 1 : 0.5, 'в доме тесно'); } catch (e) {} }
+  if (C.spiritAdd) try { C.spiritAdd(g, 1, 'Ночь в полном доме.', o.h); } catch (e) {}
+  C.note(g, `Ночь дома — все вместе: ${listN(names)}.`); g.hnAll = {day: d, text: t, got}; return t; };
+const so = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so.apply(this, arguments);
+  try { if (!sc || !g || !g.heroes || g.battle) return sc;
+    if (id === 'folk' && Array.isArray(sc.choices)) { const o = myHome(g); if (!o) return sc; const {homeW, party} = others(g, o); if (!homeW.length && !party.length) return sc;
+      const k = sc.choices.findIndex(c => c && c.label === 'Остаться дома на ночь' && typeof c.do === 'function'); if (k < 0) return sc; const c = sc.choices[k];
+      const n = 1 + homeW.length + party.length, i = Math.max(0, ...sc.choices.map(x => (typeof x.i === 'number' ? x.i : 0))) + 1;
+      const all = Object.assign({}, c, {i, label: 'Остаться дома на ночь — со всеми', hint: n <= 4 ? listN([first(o.s.n)].concat(homeW.map(r => first(r.n)), party.map(m => first(m.name)))) : `все ${n < 5 ? n : ''} жёны дома`.replace('  ', ' '),
+        do: function (g2) { let pre = null; try { const o2 = myHome(g2); pre = o2 && others(g2, o2); } catch (e) {} const out = c.do.apply(this, arguments); try { C.homeNightAll(g2, pre); } catch (e) {} return out; }});
+      sc.choices.splice(k, 1, all, Object.assign({}, c, {label: 'Остаться дома на ночь — только с ' + (C.Q && C.Q.decl ? C.Q.decl(first(o.s.n), o.s.sex || 'f').i : first(o.s.n))}));
+      return sc; }
+    if (id === 'he_night' && g.hnAll && g.hnAll.day === day(g) - 0 && g.hnAll.text) { sc.lines = (sc.lines || []).concat([['n', g.hnAll.text]]); }
+    if (id === 'he_morning' && g.hnAll) { if (g.hnAll.got && g.hnAll.got.length) {} delete g.hnAll; }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* districts.js */
 /* Колдовство — районы места (Ник 30.11: «Лента стала огромной. Разгрузить ленту по блокам кнопками в городах: как сделаны
    места — это районы: рыночная площадь, корчма, конюшня, кузня, храм, богатый дом, мыльня, дом книжника. Человек жмёт место —
