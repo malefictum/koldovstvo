@@ -52122,7 +52122,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612012000"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612012000"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612012000"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612012000"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612012015"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612012015"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612012015"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612012015"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57898,6 +57898,7 @@ function resultNext() {
   if (res.wipe) { if (NET()) return showScene(startScene()); const hh = C.kidsWipeHeir && C.kidsWipeHeir(g); if (hh) { save(); renderTop(); return showScene(startScene()); } return showCreate(false); }
   if (g.carryDead) return showScene('carry_dead');
   if (g.carry && C.CAMPS[g.camp].scenes.free_carry) return showScene('free_carry');
+  if (C.fnPending && C.fnPending(g)) { g.fnNext = res.won ? (R0.win || 'map') : (R0.lose || 'map'); return showScene('fn_grave'); } // похороны павших (Ник 1.12)
   if (res.won) return R0.win ? showScene(R0.win) : showMap();
   return R0.lose && R0.lose !== 'map' ? showScene(R0.lose) : showMap();
 }

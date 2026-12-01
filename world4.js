@@ -13618,6 +13618,194 @@ C.sceneOf = function (g, id) {
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* funeral.js */
+/* Колдовство — похороны товарища (Ник 1.12: «нужно обыграть смерть напарника: похороны, последние слова перед могилой —
+   других, по его поступкам; захоронение; горе в отряде, если его любили; снижение морали из-за горя. Это должно быть
+   эмоционально для играющего»). Без DOM.
+   • Пал герой или наёмник — в очередь g.fnQ (обёртки C.recordFallen и C.dropMerc со смертью).
+   • После боя (ui.js resultNext → C.fnPending) — сцена «Похороны» (fn_grave): где копают, кто копает, во что одет павший;
+     последнее слово каждого из живых (по поступкам павшего, по убитым врагам, по его ремеслу, по тому, кем он был говорящему);
+     обряд по вере павшего (звезда о восьми лучах — у верных Оку; курган и тризна — у старой веры; крада — у северян;
+     под корни старого дерева — у лесных; курган с конской сбруей — у степняков) или «засыпать наскоро».
+     Тризна (поминки на всех: снедь из сумок) — горе короче, к огню возвращаются вместе.
+   • Героя ещё можно вернуть из Нави (тело при отряде, C.RAISE_DAYS) — «Не хоронить: нести тело к храму или капищу».
+     Тогда в каждом месте — кнопка «Похоронить …», пока не вернут или пока срок не выйдет.
+   • Горе: каждый живой любит павшего по-своему (C.fnLove): муж или жена — сильнее всех, побратим по долгим дням,
+     наёмник по своей привязанности. Кто любил — теряет дух сверх общего, и пока горюет (g.fnGrief), выше «ровен» не поднимется.
+   Только слова, без чисел. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !C.recordFallen || !C.sceneOf) return;
+C.FN = Object.assign({GRIEF: [0, 3, 7, 14], SPIRIT: [0, 0, -1, -2], TRIZNA_CUT: 3, QUICK_ADD: 3, WRONG_ADD: 2, WORDS_MAX: 5}, C.FN || {});
+const K = () => C.FN;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const vx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const hsh = s => { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; };
+const pk = (L, k) => L[hsh(k) % L.length];
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+const decl = (n, sex) => (Q && Q.decl ? Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const team = g => (C.alive ? C.alive(g) : []).concat((g.mercs || []).filter(m => m && !m.dead));
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const faithOfX = h => { try { return (h.fp && h.fp.f) || (C.faithOf ? C.faithOf(h) : null) || null; } catch (e) { return null; } };
+const OLD = ['perun', 'veles', 'mokosh', 'svarog', 'stribog', 'chernobog', 'lada', 'zhiva', 'dazhbog', 'rod', 'old'];
+
+/* ---------- очередь ---------- */
+const snap = (g, h, extra) => ({id: h.id || h.mercId || ('x' + hsh(h.name + day(g))), name: h.name, sex: h.sex, cls: h.cls, people: h.people, portrait: h.portrait, level: h.level,
+  deeds: (h.deeds || []).slice(-8), kills: h.kills || 0, faith: faithOfX(h), day: day(g), merc: h.kind === 'merc' || !!h.mercId,
+  bond: h.bond == null ? null : h.bond, fwHero: h.fwComp ? h.fwComp.hero : null, joined: h.joinDay || h.hireDay || null, weapon: weaponOf(h), nrav: h.nrav || null, ...(extra || {})});
+function weaponOf(h) { try { const id = h.eq && (h.eq.weapon || h.eq.main || h.eq.hand); const it = id && R.item(String(id).replace(/^m\??:/, '').split(':')[0]); return it ? it.name : null; } catch (e) { return null; } }
+const push = (g, x) => { if (!g || g.net || !g.heroes) return; g.fnQ = (g.fnQ || []).filter(y => y.id !== x.id).concat(x); };
+{ const rf0 = C.recordFallen; C.recordFallen = function (g, h, place, cause) { const r = rf0.apply(this, arguments); try { push(g, snap(g, h, {place, cause, body: true})); } catch (e) {} return r; }; }
+if (C.dropMerc) { const dm0 = C.dropMerc; C.dropMerc = function (g, id, why) { const m = (g && g.mercs || []).find(x => x && x.mercId === id); let x = null;
+    try { if (m && /смерт|погиб|пал/.test(String(why || ''))) x = snap(g, m, {place: (nodes(g)[g.loc] || {}).name || 'в поле', cause: why, merc: true}); } catch (e) {}
+    const r = dm0.apply(this, arguments); if (x) push(g, x); return r; }; }
+/* вернули из Нави — хоронить некого */
+if (C.raise) { const ra0 = C.raise; C.raise = function (g, id) { const r = ra0.apply(this, arguments); try { if (g && g.fnQ) g.fnQ = g.fnQ.filter(x => x.id !== id); } catch (e) {} return r; }; }
+/* срок вышел, а отряд не похоронил — хоронят наскоро, сами: тогда — сцена сразу при следующем месте */
+if (C.buryOld) { const bo0 = C.buryOld; C.buryOld = function (g) { const old = bo0.apply(this, arguments); try { (old || []).forEach(b => { const x = (g.fnQ || []).find(y => y.id === b.id); if (x) { x.body = false; x.late = 1; x.shares = b.shares; x.wait = 0; } }); } catch (e) {} return old; }; }
+const raisable = (g, x) => !!(x.body && !x.merc && (C.bodies ? C.bodies(g) : []).some(b => b.id === x.id));
+C.fnPending = g => !!(g && !g.net && (g.fnQ || []).some(x => !x.wait));
+
+/* ---------- кто кого любил ---------- */
+C.fnLove = function (g, s, x) {
+  if (!s || !x) return 0; let v = 0;
+  if (x.fwHero && x.fwHero === s.id) return 3;                                // лесная жена — мужу
+  if (s.fwComp && s.fwComp.hero === x.id) return 3;                           // муж — своей жене из отряда
+  if (s.spouse && first(s.spouse.n) === first(x.name)) return 3;
+  if (!x.merc && s.kind !== 'merc') v = 2;                                    // герои — побратимы
+  else if (x.merc) v = x.bond == null ? 1 : x.bond >= 2 ? 2 : x.bond >= 0 ? 1 : 0;
+  else v = s.bond == null ? 1 : s.bond >= 2 ? 2 : s.bond >= 0 ? 1 : 0;       // наёмник о герое — по своей привязанности
+  if (x.joined && day(g) - x.joined >= 30) v = Math.min(3, v + 1);
+  return v; };
+
+/* ---------- последние слова ---------- */
+const deedText = d => { const m = /^(.*?):\s*(.+)$/.exec(String(d || '')); if (!m) return String(d || ''); const tail = m[2]; return /\s/.test(tail) && /^[А-ЯЁ]/.test(tail) ? `${m[1]} — «${tail}»` : `${m[1]} ${tail}`; };
+const KILLW = n => n >= 60 ? 'Врагов положил{a} — не счесть' : n >= 25 ? 'Врагов за {Ег} — на целое кладбище' : n >= 8 ? 'Не один враг от {его} руки лёг' : '';
+const CLSW = {
+  druzhinnik: ['В строю {он} стоял{a} так, что за {ним} было не страшно.', 'Щит {его} я узнаю из тысячи. Теперь — некому поднять.'],
+  yaryi: ['Первым в драку, последним из неё — таким {он} и был{a}.', 'Ярость {его} нас не раз вытаскивала. А {его} самого — не вытащила.'],
+  obetnik: ['{Он} держал{a} обет до последнего. Даже тут — держал{a}.', 'Светлый был человек. Строгий — но светлый.'],
+  vedmak: ['Нечисть {его} боялась. Люди — тоже, а зря.', 'Сколько {он} тварей извел{a} — столько деревень спят спокойно.'],
+  lovchiy: ['В лесу {он} знал{a} каждую тропку. Теперь сам{a} — лесу.', 'Стрела {его} не промахивалась. Жизнь — промахнулась.'],
+  tat: ['Ловок{a} был{a}, хитёр{a}. А от смерти не увернул{ся}.', 'Карманы {его} пусты. Сердце — нет, я знаю.'],
+  dushegub: ['Тёмн{ый} был{a} человек. Но за своих — стоял{a}.', 'Не нам {его} судить. Пусть Навь рассудит.'],
+  guslyar: ['Кто теперь нам споёт у огня?', 'Песни {его} переживут {его}. Я сам{a} спою, как сумею.'],
+  chernets: ['Молитвы {его} нас грели. Теперь помолимся за {него}.', 'Тихий был{a}. Верный.'],
+  volhv: ['{Он} говорил{a} с деревьями. Пусть теперь деревья говорят о {нём}.', 'Травы {его} нас лечили. Теперь трава {его} и укроет.'],
+  zhrets: ['{Он} знал{a}, что сказать над могилой. Над {его} — не знаю я.', 'Богов {он} звал{a} за нас. Пусть теперь они позовут {его}.'],
+  knizhnik: ['Сколько {он} знал{a} — и всё ушло в землю.', 'Книги {его} кому теперь читать?'],
+  charovnik: ['Свитки {его} целы. А {его} — нет.', 'Чары {его} нас берегли. От смерти — не уберегли.'],
+};
+const LOVE3 = ['Ты обещал{a} вернуться. Ты всегда возвращал{ся}.', 'Я не знаю, как теперь — без тебя. Не знаю.', 'Спи. Я тебя не забуду. Никогда не забуду.'];
+const LOW = ['Не любил{s} я {его}, врать не стану. А всё равно — жаль.', 'Мы с {ним} не ладили. Но смерти я {ему} не желал{s}.'];
+const PLAIN = ['Хорош{ий} был{a} товарищ. Мало таких.', 'Земля тебе пухом, {Имя}.', 'Сколько дорог вместе прошли — и вот последняя.', '{Он} не бросил{a} бы нас. И мы {его} не бросим — в памяти.'];
+const PPL_END = {terak: [' Пусть пирует с предками.', ' Честь {его} — с {ним}.'], loss: [' Лес примет.', ' Пусть идёт тихо, как зверь в траве.'], stepnyak: [' Ветер донесёт.', ' Пусть конь {его} найдёт дорогу.'],
+  imperets: [' Да хранит {его} Свет.', ''], yuzhnober: [' Долгов у {него} перед нами нет. У нас перед {ним} — есть.', ''], gorets: [' Камень помнит.', ''], nolgrim: [' Ить, как же так…', '']};
+function fillX(t, x, s) { const f = x.sex === 'f', fs = s && s.sex === 'f';
+  return t.replace(/\{Имя\}/g, first(x.name)).replace(/\{Он\}/g, f ? 'Она' : 'Он').replace(/\{он\}/g, f ? 'она' : 'он').replace(/\{Его\}/g, f ? 'Её' : 'Его').replace(/\{его\}/g, f ? 'её' : 'его')
+    .replace(/\{Ег\}/g, f ? 'её плечами' : 'его плечами').replace(/\{него\}/g, f ? 'неё' : 'него').replace(/\{нём\}/g, f ? 'ней' : 'нём').replace(/\{ним\}/g, f ? 'ней' : 'ним').replace(/\{ему\}/g, f ? 'ей' : 'ему')
+    .replace(/\{a\}/g, f ? 'а' : '').replace(/\{ся\}/g, f ? 'ась' : 'ся').replace(/\{ый\}/g, f ? 'ая' : 'ый').replace(/\{ий\}/g, f ? 'ая' : 'ий').replace(/\{s\}/g, fs ? 'а' : ''); }
+C.fnWords = function (g, x) {
+  const T = team(g).map(s => ({s, love: C.fnLove(g, s, x)})).sort((a, b) => b.love - a.love).slice(0, K().WORDS_MAX), out = [], used = new Set(), deeds = (x.deeds || []).slice().reverse();
+  T.forEach(({s, love}, i) => { const key = x.id + '|' + s.id + '|' + i; let t = '';
+    if (love >= 3) t = pk(LOVE3, key);
+    else if (love <= 0) t = pk(LOW, key);
+    else { const d = deeds.find(dd => !used.has(dd)); const kw = KILLW(x.kills || 0);
+      const DT = ['Помню: {d}. Не всякий бы так.', 'А помните — {d}? Вот какой человек был.', '{d} — и ни разу не похвалил{a}ся. Я хвалю — за {него}.', 'Кто ещё смог бы — {d}? Никто. Только {он}.'];
+      const opts = [d ? pk(DT, key + 'd').replace('{d}', deedText(d)).replace(/^([а-яё])/, c => c.toUpperCase()) : '', kw ? kw + '. А сам{a} — вот…' : '', CLSW[x.cls] ? pk(CLSW[x.cls], key) : '', pk(PLAIN, key)].filter(Boolean);
+      t = d && !used.has('deedSaid') ? opts[0] : opts[hsh(key) % opts.length]; if (d && t === opts[0]) used.add('deedSaid'); if (d && t.indexOf(deedText(d)) >= 0) used.add(d); }
+    let end = PPL_END[s.people] && love >= 1 && hsh(key + 'p') % 5 < 2 ? pk(PPL_END[s.people], key + 'e') : ''; if (end && used.has('end' + end)) end = ''; if (end) used.add('end' + end); t = fillX(t + end, x, s).replace(/\s+$/, '');
+    out.push({who: s.name, face: s.portrait, t}); });
+  return out; };
+
+/* ---------- обряд ---------- */
+const RITES = {
+  oko: {t: 'Поставить звезду о восьми лучах и прочесть молебен', say: 'Над холмиком ставят звезду о восьми лучах, вырезанную из свежей доски. Слова молебна звучат негромко, и ветер уносит их к Оку.'},
+  old: {t: 'Насыпать курган и оставить у него хлеб и мёд', say: 'Курган насыпают всем отрядом, по горсти земли от каждого. На вершину кладут хлеб, ставят чашу мёда — чтобы в Нави было с чем встретить предков.'},
+  terak: {t: 'Сложить краду и отдать огню по-северному', say: 'Краду складывают высокую, как положено воину. Огонь поднимается к небу, и долго никто не уходит — пока не осядет последний столб искр.'},
+  loss: {t: 'Отдать лесу — под корни старого дерева', say: 'Лесные так хоронят своих: под корни самого старого дерева, без холма и без знака. Лес сам знает, кого принял.'},
+  stepnyak: {t: 'Насыпать курган и положить у изголовья конскую сбрую', say: 'Курган в степи видно издалека. У изголовья кладут сбрую и пояс — чтобы и там было на чём ехать.'},
+};
+const riteOf = x => x.faith === 'oko' ? 'oko' : x.people === 'terak' ? 'terak' : x.people === 'loss' ? 'loss' : x.people === 'stepnyak' ? 'stepnyak' : 'old';
+const ground = g => { const s = C.seasonOf ? C.seasonOf(g) : ''; return s === 'winter' ? 'Земля промёрзла — долбят её топорами, по очереди, пока не пойдёт мягче.' : s === 'autumn' ? 'Земля сырая, тяжёлая, липнет к заступу.' : s === 'spring' ? 'Земля оттаяла, пахнет талой водой и корнями.' : 'Земля сухая, рассыпается под заступом.'; };
+const digger = (g, x) => { const T = team(g).slice().sort((a, b) => ((b.stats || {}).str || 10) - ((a.stats || {}).str || 10)); return T[0] || null; };
+
+/* ---------- сцены ---------- */
+const cur = g => (g.fnQ || []).find(y => !y.wait) || null;
+const SC = {};
+SC.fn_grave = g => {
+  const x = cur(g); if (!x) return {title: 'Тишина', bg: 'road', lines: [['n', 'Хоронить некого.']], choices: [{t: 'Дальше', do: g2 => fnBack(g2)}]};
+  const d = digger(g, x), here = (nodes(g)[g.loc] || {}).name, place = (x.moved || x.late) && here ? 'Здесь, ' + (C.placeAt ? C.placeAt('в', here) : 'в ' + here) : (x.place || 'у дороги'), f = x.sex === 'f';
+  const L = [];
+  L.push(['n', `${x.late ? 'Ждать больше нельзя. ' : ''}${cap(place)}. ${f ? 'Её' : 'Его'} кладут на расстеленный плащ: ${x.name}, ${C.clsWord ? C.clsWord(x.cls, x.sex) : ''}${x.merc ? '' : (f ? ', что шла' : ', что шёл') + ' с вами с самого начала'}. Лицо спокойное — будто ${f ? 'прилегла' : 'прилёг'} отдохнуть у огня и вот-вот откроет глаза.`]);
+  if (d) L.push(['n', `${d.name} молча снимает пояс, берёт заступ. ${ground(g)} Остальные стоят рядом — никто не говорит, пока яма не станет глубокой.`]);
+  if (x.weapon) L.push(['n', `На грудь ${f ? 'ей' : 'ему'} кладут ${f ? 'её' : 'его'} оружие — ${x.weapon.toLowerCase()}. Пусть будет при ${f ? 'ней' : 'нём'} там, куда ${f ? 'она уходит' : 'он уходит'}.`]);
+  L.push(['n', 'Перед тем как засыпать, каждый говорит своё.']);
+  C.fnWords(g, x).forEach(w => L.push([w.who, '«' + w.t + '»']));
+  const rk = riteOf(x), RT = RITES[rk];
+  const ch = [{t: RT.t, do: g2 => fnBury(g2, rk, false)}, {t: 'И справить тризну — поминки на всех, сколько есть в сумках', do: g2 => fnBury(g2, rk, true)}];
+  if (rk !== 'old') ch.push({t: RITES.old.t, do: g2 => fnBury(g2, 'old', false)});
+  ch.push({t: 'Засыпать наскоро и уходить — оставаться здесь опасно', do: g2 => fnBury(g2, 'quick', false)});
+  if (raisable(g, x)) ch.unshift({t: `Не хоронить — нести ${f ? 'её' : 'его'} к храму или капищу: из Нави ещё можно вернуть`, do: g2 => { const y = cur(g2); if (y) { y.wait = 1; y.moved = 1; } C.note(g2, `${y ? y.name : ''}: тело несут с собой — ещё есть надежда вернуть из Нави.`); return fnBack(g2); }});
+  return {title: 'Похороны: ' + x.name, bg: 'graveyard', lines: L, choices: ch};
+};
+function fnBury(g, rk, trizna) {
+  const x = cur(g); if (!x) return fnBack(g);
+  // тело при отряде — предать земле: добро делят, из Нави уже не вернуть
+  let shares = x.shares || null;
+  try { const b = (g.bodies || []).find(y => y.id === x.id); if (b) { g.bodies = g.bodies.filter(y => y.id !== x.id); shares = C.inherit ? C.inherit(g, b) : null; } } catch (e) {}
+  const T = team(g), grief = []; g.fnGrief = g.fnGrief || {};
+  const wrong = rk !== 'quick' && rk !== riteOf(x) && (x.faith === 'oko' || x.people === 'terak');
+  T.forEach(s => { const love = C.fnLove(g, s, x); let days = K().GRIEF[love] || 0; if (!days) return;
+    if (trizna) days = Math.max(1, days - K().TRIZNA_CUT); if (rk === 'quick') days += K().QUICK_ADD; if (wrong) days += K().WRONG_ADD;
+    const sp = K().SPIRIT[love] || 0; if (sp && C.spiritAdd) try { C.spiritAdd(g, sp, '', s); } catch (e) {}
+    const was = g.fnGrief[s.id]; g.fnGrief[s.id] = {who: x.name, sex: x.sex, until: Math.max(was ? was.until : 0, day(g) + days)}; if (love >= 2) grief.push({s, love}); });
+  if (trizna) { const food = []; try { T.forEach(s => { if (C.eatOne && C.eatOne(s)) food.push(s); }); } catch (e) {} if (C.passH) C.passH(g, 2); if (C.spiritAdd) try { C.spiritAdd(g, 1, ''); } catch (e) {} }
+  else if (rk !== 'quick' && C.passH) C.passH(g, 1);
+  const parts = [];
+  parts.push(rk === 'quick' ? `Землю бросают наспех, холмик выходит низкий и кривой. Уходят, не оглядываясь, — оглянуться страшно.` : RITES[rk].say);
+  if (trizna) parts.push('Тризну справляют тут же: всё, что есть в сумках, — на общий плащ. Пьют молча, потом кто-то вспоминает смешное, и впервые за день отряд смеётся — сквозь слёзы, но смеётся. Так и надо.');
+  if (wrong) parts.push(`Не по ${x.faith === 'oko' ? 'вере' : 'обычаю'} ${x.sex === 'f' ? 'её' : 'его'} проводили. Это будет помниться.`);
+  grief.sort((a, b) => b.love - a.love).slice(0, 3).forEach(({s, love}) => parts.push(love >= 3
+    ? `${s.name} остаётся у могилы, когда все уже ушли. Никто не зовёт — знают, что не надо. ${vx(s, 'Он', 'Она')} вернётся к огню затемно и ни с кем не заговорит.`
+    : pk([`${s.name} долго стоит, опустив голову, потом кладёт на холмик горсть земли из своего кисета.`, `${s.name} отворачивается, чтобы никто не видел ${vx(s, 'его', 'её')} лица. Видят все.`], s.id + x.id)));
+  if (shares && Object.keys(shares).length) parts.push('Остальное добро делят по кругу: ' + Object.entries(shares).map(([n, y]) => n + ' — ' + [].concat((y.items || []).map(id => (R.item(id) || {name: id}).name), y.gold ? [R.priceText(y.gold)] : []).join(', ')).join('; ') + '.');
+  C.note(g, `${x.name} — ${rk === 'quick' ? 'похоронен' + (x.sex === 'f' ? 'а' : '') + ' наскоро' : 'проводили, как положено'}${trizna ? ', с тризной' : ''}. ${place2(x)}`);
+  g.fnLast = {name: x.name, text: parts.join('\n')}; g.fnQ = (g.fnQ || []).filter(y => y.id !== x.id);
+  return 'fn_after';
+}
+const place2 = x => x.place ? 'Могила — ' + String(x.place).toLowerCase() + '.' : '';
+SC.fn_after = g => { const A = g.fnLast || {text: ''}; const more = cur(g);
+  return {title: 'Могила', bg: 'graveyard', lines: A.text.split('\n').filter(Boolean).map(t => ['n', t]),
+    choices: [more ? {t: 'Проститься и со следующим: ' + more.name, do: () => 'fn_grave'} : {t: 'Идти дальше', do: g2 => fnBack(g2)}]}; };
+function fnBack(g) { const to = g.fnNext || null; delete g.fnNext; if (to) return to; const n = nodes(g)[g.loc]; return n && n.scene ? n.scene : 'map'; }
+Object.values(C.CAMPS || {}).forEach(cp => { if (cp && cp.scenes) Object.assign(cp.scenes, SC); });
+if (C.register) { const rg0 = C.register; C.register = function (camp) { const r = rg0.apply(this, arguments); try { Object.assign((C.CAMPS[camp.id] || camp).scenes, SC); } catch (e) {} return r; }; }
+C.FN_SCENES = SC;
+
+/* ---------- в месте: «Похоронить …» (тело несли к храму); не после боя — сцена сама при входе ---------- */
+{ const so = C.sceneOf; C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+  try { if (!sc || !g || g.net || g.battle || !g.fnQ || !g.fnQ.length || /^fn_/.test(id)) return sc; const n = nodes(g)[g.loc]; if (!n || n.scene !== id || !Array.isArray(sc.choices)) return sc;
+    const w = g.fnQ.filter(x => x.wait && !raisable(g, x)); w.forEach(x => { x.wait = 0; }); // нести больше нечего — хоронить
+    const next = cur(g); if (next) { g.fnNext = id; return C.sceneOf(g, 'fn_grave'); }
+    g.fnQ.filter(x => x.wait).forEach(x => { const i = Math.max(0, ...sc.choices.map(c => (typeof c.i === 'number' ? c.i : 0))) + 1;
+      sc.choices.unshift({i, label: `Похоронить ${decl(first(x.name), x.sex).a}`, hint: 'из Нави уже не вернуть', do: g2 => { const y = (g2.fnQ || []).find(z => z.id === x.id); if (y) y.wait = 0; g2.fnNext = id; return 'fn_grave'; }}); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; }; }
+
+/* ---------- горе: пока горюет — выше «ровен» не поднимется ---------- */
+const grief = (g, h) => { const x = g && g.fnGrief && h && g.fnGrief[h.id]; return x && day(g) < x.until ? x : null; };
+let GG = null;
+if (C.spiritAdd) { const sa0 = C.spiritAdd; C.spiritAdd = function (g) { if (g && g.heroes) GG = g; return sa0.apply(this, arguments); }; }
+if (C.spiritCap) { const cp0 = C.spiritCap; C.spiritCap = function (h) { const c = cp0.apply(this, arguments); try { if (GG && grief(GG, h)) return Math.min(c, 0); } catch (e) {} return c; }; }
+if (C.spiritText) { const st0 = C.spiritText; C.spiritText = function (h) { const t = st0.apply(this, arguments); try { const x = GG && grief(GG, h); if (x) return t + ` Горюет по ${decl(first(x.who), x.sex).d} — выше «ровен» не поднимется, пока не отболит.`; } catch (e) {} return t; }; }
+if (C.load) { const ld = C.load; C.load = function () { const g = ld.apply(this, arguments); GG = g; return g; }; }
+if (C.newGame) { const ng = C.newGame; C.newGame = function () { const g = ng.apply(this, arguments); GG = g; return g; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* districts.js */
 /* Колдовство — районы места (Ник 30.11: «Лента стала огромной. Разгрузить ленту по блокам кнопками в городах: как сделаны
    места — это районы: рыночная площадь, корчма, конюшня, кузня, храм, богатый дом, мыльня, дом книжника. Человек жмёт место —
