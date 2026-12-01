@@ -81,6 +81,7 @@ button{font:inherit;cursor:pointer}
 .line{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start}
 .line.n{grid-template-columns:1fr;font-style:italic;color:var(--paper-2)}
 .line>div:only-child{grid-column:1/-1}
+.jgoals .ghint{display:block;margin:2px 0 6px 14px;font-style:italic;opacity:.8;font-size:.92em;line-height:1.35}
 .feed-old{display:grid;gap:12px;opacity:.55;padding-bottom:10px;border-bottom:1px dashed rgba(200,170,120,.25)}
 .line.n.pick{font-style:normal;opacity:.85;font-size:.92em}
 .line .face{width:64px;height:64px;box-shadow:0 2px 8px rgba(0,0,0,.6);border-radius:6px;border:1px solid var(--rim);display:block}
@@ -8133,7 +8134,45 @@ Object.assign(C.ESCORT, {
     next: g => 'epilogue', fail: g => gordeyFled(g)},
 });
 function gordeyFled(g) { const F = g.flags; F.gordey_vedut = null; F.gordey_fled = 1; F.ending = 'free'; C.note(g, 'Гордей ушёл в суматохе боя — со связанными руками, в бор. Суда не будет. Дело кончено и так: можно слагать песнь о мёртвой воде.'); }
-camp.goals = g => ({title: 'К кургану', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags[k]}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт (глава у кургана); первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const vetaAt = g => { const F = g.flags; if (F.veta === 'hidden' && F.veta_fled && vis(g, 'kapishche')) return 'на Капище Мокоши';
+  if (['hidden', 'proved'].includes(F.veta) && !F.veta_gone && !F.veta_fled && !F.veta_esc) return 'в Ольшанке'; return ''; };
+const evstOk = g => g.flags.dozn_here && !g.flags.evst_left && okoCredit(g) && canKey(g, 'oko');
+const kapClean = g => g.flags.kapishche === 'ochishcheno' && vis(g, 'kapishche');
+const kapDirty = g => !g.flags.kapishche && vis(g, 'kapishche');
+const HINT = {
+  key_voda: g => { const F = g.flags, va = vetaAt(g);
+    if (va && F.veta_asked && F.devichiy) return `Знахарка Вета ${va} ждёт кувшин с Девичьего ключа — из него и сварит живую воду.`;
+    if (va && F.veta_asked && !F.devichiy && vis(g, 'lipovka')) return 'За пепелищем Липовки бьёт Девичий ключ — Вета просила набрать оттуда кувшин, да засветло.';
+    if (va && !F.veta_asked) return `Знахарка Вета ${va} знает, как сварить живую воду против навьего холода.`;
+    if (kapClean(g) && !F.kap_voda && canKey(g, 'kapishche')) return 'На Капище Мокоши ключ снова чист — Добрыня наберёт из него живой воды.';
+    if (evstOk(g)) return 'Брат Евстафий в Ольшанке возит с собой воду из эдвинской купели — тем, кому верит, может и дать.';
+    if (kapDirty(g)) return 'На Капище Мокоши анчутки загадили ключ — очистите его, и вода в нём снова станет живой.';
+    return ''; },
+  key_put: g => { const F = g.flags;
+    if (F.pahom_put && vis(g, 'melnitsa')) return 'У Мельницы на Ольше ищите днём три камня у ручья — по приметам деда Пахома.';
+    if (F.heard_laz && vis(g, 'kurgan')) return 'У Кургана под бором, на северном склоне, под упавшей сосной завален лаз — его можно откопать.';
+    if (F.pahom_healed && !F.pahom_dead && !F.pahom_put) return 'Погостный сторож дед Пахом в Ольшанке помнит старый ход под курган.';
+    if (!F.pahom_healed && !F.pahom_dead) return 'Дед Пахом, погостный сторож в Ольшанке, что-то знает о кургане — только сперва его надо привести в разум.';
+    if (!F.laz_search && vis(g, 'kurgan')) return 'Говорят, у Кургана под бором есть и другой вход — следопыт его отыщет.';
+    return ''; },
+  key_imya: g => { const F = g.flags;
+    if (kapClean(g) && !F.dobr_skaz && canKey(g, 'dobrynya')) return 'Хранитель Добрыня на Капище Мокоши помнит, кого положили под курган.';
+    if (lyubavaHere(g)) return 'В Таррене на площади поёт гуслярка Любава — есть у неё старая песнь про курган.';
+    if (!F.ulyana_seen && vis(g, 'lipovka')) return 'На пепелище Липовки, говорят, прячется живая душа — дочь сожжённой знахарки помнит материны песни.';
+    if (kapDirty(g)) return 'Хранитель Капища Мокоши знает старину про курган — только ключ у него сперва надо очистить.';
+    return ''; },
+  key_lyudi: g => { const F = g.flags;
+    if (F.veta !== 'given' && F.osada !== 'lost' && seloDeeds(g) >= 2) return 'Староста Ждан в Ольшанке может созвать сход — мужики помнят, кто им помогал.';
+    if (F.torvald === 'helped' && g.day <= 12 && vis(g, 'brod')) return 'У брода на Ольше свистните в ивняк — Торвальд должок помнит.';
+    if (kapClean(g) && canKey(g, 'les')) return 'На Капище Мокоши Добрыня может позвать лесных людей постоять у кургана.';
+    if (evstOk(g)) return 'Брат Евстафий в Ольшанке даст ратников — тем, кому верит.';
+    if (F.veta !== 'given' && F.osada !== 'lost') return seloDeeds(g) === 1 ? 'Староста Ждан в Ольшанке может созвать сход — мужиков ещё можно уговорить, хоть дел за отрядом и немного.' : 'Ольшанские мужики пойдут к кургану за теми, кто помог селу: деду Пахому, мельнице, погорельцам.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 5 || s >= 7 || g.flags[k]) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К кургану', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags[k], hint: hintOf(g, k)}))});
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -9945,7 +9984,39 @@ Object.assign(C.ESCORT, {
 
 /* для журнала: что собрано к финалу */
 camp.advice = g => (st(g) === 3 && !g.flags.torg_won) ? {who: 'Ярополк', where: 'korovino', lines: ashesAdvice(g)} : null;
-camp.goals = g => { const N = {arms: 'оружие', people: 'люди', scout: 'глаза', inside: 'ворота', pravo: 'право'}; return {title: 'К восстанию', need: 3, list: Object.keys(KEYS).map(k => ({name: N[k], done: !!g.flags[KEYS[k]]}))}; };
+/* намёки журнала (Ник 2.12): где искать недостающее дело — только пока путь открыт (глава «Пять дел»); первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const HINT = {
+  arms: g => { const F = g.flags;
+    if (F.oboz_vezut) return 'Возы с теракским оружием надо довести до Коровина, к кузне Тихомира.';
+    if (vis(g, 'trakt')) return 'По тракту идёт теракский обоз с оружием — его можно перехватить в овраге.';
+    if (!F.oboz_vezut && g.purse >= 800) return 'В Таррене из-под полы торгуют железом — за серебро.';
+    return ''; },
+  people: g => { const F = g.flags;
+    if (F.vys_state === 'raid' && vis(g, 'vyselki')) return 'Каратели идут на Выселки — встаньте за них, и вся округа это запомнит.';
+    if (!F.vys_state && !F.skhod_tried && vis(g, 'vyselki')) return 'В Выселках Горазд может созвать сход старост со всей округи.';
+    if (F.vys_state === 'burned') return 'Погорельцы из Выселок сидят у ворот Коровина — им больше нечего терять.';
+    if (F.spiski === 'exposed') return 'В Липках мужики помнят, кто вычеркнул их из списков, — вдова Малуша их поднимет.';
+    return ''; },
+  scout: g => { const F = g.flags;
+    if (!F.pisar_tried) return 'В Коровине, в корчме «Три вороны», пьёт писарь острога — его можно разговорить.';
+    return 'Ночью в Коровине можно залечь у частокола острога и дождаться смены караула.'; },
+  inside: g => { const F = g.flags;
+    if (F.hod && !F.yama_done && vis(g, 'melnitsa')) return 'От Старой мельницы стоки ведут к яме под острогом — узники знают острог изнутри.';
+    if (mironOffer(g)) return 'Мирон в корчме «Три вороны» за серебро достанет ключ от водяной калитки.';
+    if (bjarniOpen(g)) return 'На Теракской заставе сотник Бьярни ненавидит яму — с ним можно поговорить начистоту.';
+    if (F.bjarni_known && !F.zastava && !F.bjarni) return 'Сотник Бьярни стоит на Теракской заставе — только застава сперва потребует побор.';
+    if (!F.hod && !F.ned_met && g.entry !== 'nav') return 'Говорят, сын лавочника Нед знает ход под стеной острога — его видели у острога в Коровине.';
+    return ''; },
+  pravo: g => { const F = g.flags;
+    if (F.pact === 'oko' && !F.gramota) return g.day >= (F.pact_day || 0) + 2 ? 'Гонца Ока с грамотой подстерегают в овраге за Липками — встретьте его первыми.' : 'Око обещало грамоту — гонец будет в Липках через день-другой.';
+    if (gordeyTen(g)) return 'Гордей у Старой мельницы может позвать тень князя над пустой могилой в Скудельне.';
+    if (pravoOpen(g) && vis(g, 'skudelnya')) return 'В Скудельне могильщик Сыч прячет перстень князя Мстислава.';
+    if (ratiborOpen(g) && vis(g, 'hutor')) return 'На Ратиборовом хуторе доживает старый воевода Ратибор — у него стяг Мстислава.';
+    return ''; },
+};
+const hintOf = (g, k) => { if (st(g) !== 3 || g.flags.torg_won || g.flags[KEYS[k]]) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => { const N = {arms: 'оружие', people: 'люди', scout: 'глаза', inside: 'ворота', pravo: 'право'}; return {title: 'К восстанию', need: 3, list: Object.keys(KEYS).map(k => ({name: N[k], done: !!g.flags[KEYS[k]], hint: hintOf(g, k)}))}; };
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -11575,7 +11646,44 @@ Object.assign(C.ESCORT, {
 });
 
 /* для журнала: что собрано к финалу */
-camp.goals = g => ({title: 'К колодцу под храмом', need: 3, list: KEYS.map(k => ({name: KEY_NAME[k], done: !!g.flags[k]}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт; первое подходящее */
+const HINT = {
+  key_voda: g => { const F = g.flags;
+    if (mirakJailed(g)) return 'Лекаря Мирака увели в Башню дознания — вызволите его, и он доведёт своё дело.';
+    if (!F.clue_mirak) return 'В Чумном доме лекарь Мирак что-то нашёл — только сперва помогите ему пережить ночь.';
+    if (F.brew_day) return g.day >= F.brew_day ? 'В Чумном доме у Мирака готова вытяжка — заберите её.' : 'В Чумном доме у Мирака настаивается вытяжка — ей нужно время.';
+    if (F.proba) return 'Проба мёртвой воды у вас — Мирак ждёт её в Чумном доме.';
+    return 'Мираку нужна вода из самой жилы — она выходит в Старые стоки, ищите там, где холоднее всего.'; },
+  key_khroniki: g => { const F = g.flags;
+    if (F.clue_allexa) return g.day >= (F.chron_day || 0) ? 'Книжница Аллекса в Скриптории уже вычитала из хроник то, что нужно.' : F.nadgrob ? 'Аллекса в Скриптории сверяет хроники — отнесите ей список с надгробий.' : 'Аллекса в Скриптории сверяет хроники — дайте ей время.';
+    if (F.kniga_trail && !F.ieronim_talk && !F.key_kniga) return 'В Сером доме брат Иероним хранит архив канцелярии — с ним можно сторговаться.';
+    if (F.voz_gone && !F.box_seryy) return 'Ящик с хрониками серые увезли в свой Серый дом, а книжница Аллекса в Скриптории многое помнит наизусть.';
+    if (F.voz_gone) return 'Ящик с хрониками надо донести до Аллексы в Скриптории.';
+    if (!F.allexa_tried) return 'В Скриптории книжница Аллекса бьётся над старыми хрониками основания — ей нужна помощь.';
+    return ''; },
+  key_znak: g => { const F = g.flags;
+    if (F.znak_day) return 'Обетник Влад в Верхнем городе обещал свой знак — он держит слово.';
+    if (F.clue_vlad && proof(g)) return 'Обетник Влад в Верхнем городе ждёт доказательств — покажите ему, что нашли.';
+    if (F.riz_quest === 3) return 'Хранитель Бальдур в Верхнем городе ждёт вестей о брате.';
+    if (F.riz_quest === 2) return 'Тело Ансгара надо предать земле на Погосте за рвом — как положено, с солью и железом.';
+    if (F.riz_quest === 1) return F.pozhar ? 'В Нижнем городе дом у Медных ворот сгорел, но от брата хранителя там кое-что осталось.' : 'Брат хранителя Бальдура лежит непогребённым в Нижнем городе, в доме у Медных ворот.';
+    return 'В Верхнем городе хранитель Бальдур носит на поясе ключ от усыпальницы — его стоит выслушать.'; },
+  key_vedunyi: g => { const F = g.flags;
+    if (C.escorts && C.escorts(g).some(e => e.id === 'ed_vedunyi')) return 'Ведуний надо довести до Лагеря у стен — там Звенислава скажет заговор.';
+    if (g.day === D_KOSTER && !F.kostry && g.entry !== 'kap') return 'Сегодня на Площади костров жгут ведуний — ещё не поздно вмешаться.';
+    if (vedunyiHere(g)) return 'В Башне дознания держат ведуний — к ночи стражи у дверей становится меньше.';
+    if (vedunyiSoon(g)) return 'Ведуний свозят со всего края в Башню дознания — скоро все будут там.';
+    if (F.kostry && !F.vedunyi) return 'Этот путь закрыт: костры на площади догорели.';
+    return ''; },
+  key_kniga: g => { const F = g.flags;
+    if (F.kniga_left) return '';
+    if (F.kniga_trail) return 'Чёрную книгу канцелярия держит в Сером доме у Скриптория.';
+    if (!F.kanc && !F.voz_gone) return 'По ночам у Скриптория ходят люди в сером — за ними стоит проследить.';
+    if (!F.martin_talk && !martinGone(g) && C.nodes(g).some(n => n.id === 'pogost')) return 'Могильщик Мартин на Погосте за рвом видел, куда серые несли ящик из храма.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 2 || s > 3 || g.flags[k] || !g.flags.inside) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К колодцу под храмом', need: 3, list: KEYS.map(k => ({name: KEY_NAME[k], done: !!g.flags[k], hint: hintOf(g, k)}))});
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -13123,7 +13231,35 @@ Object.assign(C.ESCORT, {
 });
 
 /* для журнала: что собрано к финалу */
-camp.goals = g => ({title: 'К мечу и клятве', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags['k_' + k]}))});
+/* намёки журнала (Ник 2.12): где искать недостающую нить — только если путь сейчас открыт; первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const HINT = {
+  tayna: g => { const f = g.flags, s = st(g);
+    if (f.zhila_known && !f.svyat && vis(g, 'svyat')) return 'Говорят, жила мёртвой воды уходит в Нижнее святилище — там уговор выбит прямо в камне.';
+    if (f.brod_known && s <= 2 && !f.zhrets && vis(g, 'brod')) return 'По ночам через брод на Ледянице идёт обоз с бочками, и при нём всегда жрец в чёрном — он знает цену.';
+    if (f.peschera && reader(g) && !f.read_tried && vis(g, 'peschera')) return 'В Пещере ключа под знаком остались навьи строки — тому, кто умеет такое читать, они скажут всё.';
+    if (f.ring_seen && !f.sovetnik && s <= 2) return 'В ставке короля держится человек в сером с перстнем без герба — что-то он носит в сумке.';
+    if (!f.bashnya && !f.brod_known && vis(g, 'bashnya')) return 'Имперцы в Сторожевой башне неделями следят за санной дорогой — они видели, куда возят воду.';
+    return ''; },
+  voda: g => { const f = g.flags;
+    if (npc(g).mirak === 'friend' && !f.mirak_t) return 'В ставке короля объявился Мирак — расспросите его о чёрной воде, он знает толк в ядах.';
+    if (f.utes_known && vis(g, 'utes')) return 'В ставке короля лекарка Тордис варит отвар для хирда, а на Громовом утёсе бьёт Перунов ключ — хранитель дуба делится водой не со всяким.';
+    return 'В ставке короля, в лазаретном шатре, лекарка Тордис варит отвар от чёрной воды.'; },
+  plecho: g => { const f = g.flags, s = st(g);
+    if (!f.rudnik) return 'На Руднике горцев кузнецы куют королю мечи в цепях — освободите горн, и горцы этого не забудут.';
+    if (f.rod_asked && !f.rod && vis(g, 'pastbishche')) return 'На Летнем пастбище дозор Скегги стоит на земле Орма — род ждёт, кто за него вступится.';
+    if (torvaldHere(g) && !f.torvald_tried && (npc(g).torvald === 'helped' || f.knows_deal || f.flyaga || f.k_tayna) && !(g.entry === 'free' && freeBoss(g) === 'torvald')) return 'В ставке короля воевода Торвальд давно не пьёт из фляги — с ним стоит поговорить начистоту.';
+    if (halgaOk(g) && !f.rod_asked && !f.rod) return 'В ставке короля ярл Орм ищет, кто отстоит пастбище его рода.';
+    if (g.entry === 'oko' && s === 2 && !f.vrata && vis(g, 'vrata')) return 'У Каменных врат легат Корвин держит последние сотни — выведите их живыми, и они встанут за вас.';
+    return ''; },
+  pravo: g => { const f = g.flags, s = st(g);
+    if (s === 2 && f.k_tayna && !f.told_king) return 'Король в шатре ещё не знает цены своей победы — расскажите ему, и он может отдать то, что признаёт хирд.';
+    if (f.kurgan_known && !f.skald && vis(g, 'kurgan')) return 'У Кургана Эйрика сидит скальд Эйнар: чью песнь он споёт у шатра, за тем пойдёт и хирд.';
+    if (s >= 2 && g.day >= (f.holm_next || 0)) return 'В ставке короля поединщик Скегги ждёт, кто выйдет против него на плащ.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 1 || s > 3 || g.flags['k_' + k]) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К мечу и клятве', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags['k_' + k], hint: hintOf(g, k)}))});
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -14947,7 +15083,33 @@ Object.keys(S).forEach(id => {
 });
 
 /* для журнала: что собрано к финалу */
-camp.goals = g => ({title: 'К сердцу пирамиды', need: 3, list: KEYS.map(k => ({name: k[1], done: !!k[2](g)}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт; первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const war = g => ['war', 'war_children'].includes(g.flags.kult);
+const HINT = {
+  imya: g => { const F = g.flags;
+    if (F.mirak_imya_day) return 'Мирак в Утопленной башне ищет имя по своим картам — ему нужно время.';
+    if (!F.nadpis_tried && vis(g, 'akropol')) return 'На ступенях Акрополя высечены надписи — кто разберёт древний язык, прочтёт и имя.';
+    if (vis(g, 'posad') && !F.tabl_tried && !posadUshel(g)) return F.kult ? 'В Нижнем посаде, в храме девяти, под воском таблицы хранятся имена Безликих.' : 'В Нижнем посаде есть храм девяти с таблицей имён — только сперва посад должен вас пропустить.';
+    if (['ally', 'merc'].includes(F.mirak) && vis(g, 'bashnya')) return 'Мирак в Утопленной башне может найти имя по своим картам.';
+    if (!F.mirak && relic(g, 'chernaya_kniga') && vis(g, 'bashnya')) return 'Учёный из Пар-Насса в Утопленной башне прочтёт в чёрной книге то, что вам нужно.';
+    return ''; },
+  hod: g => { const F = g.flags;
+    if (F.zal_done && !F.karta_tried && (F.karta || mirakHere(g)) && vis(g, 'zal')) return 'В Зале жил, за жилами, по карте Мирака можно найти ход носильщиков.';
+    if (vis(g, 'kostnitsa')) return 'В Костнице мёртвые носильщики ходят к сердцу пирамиды — за ними можно пройти.';
+    return ''; },
+  zhily: g => { const left = [['zhila', g.flags.zhila !== 'closed', 'Холодная жила'], ['gorn', g.flags.gorn !== 'cut', 'Огненная жила'], ['rodnik', g.flags.rodnik !== 'cut', 'Светлая жила']].filter(x => x[1] && vis(g, x[0])).map(x => x[2]);
+    return left.length ? `Пирамида пьёт из жил края — ещё не разомкнуты: ${left.join(', ')}.` : ''; },
+  posad: g => { const F = g.flags;
+    if (!vis(g, 'posad') || posadUshel(g)) return '';
+    if (war(g)) return 'Этот путь закрыт: посад взялся за ножи.';
+    if (F.posad_talked) return 'Старец Нечай в Нижнем посаде ждёт, что отряд даст за его слово.';
+    return 'В Нижнем посаде старец Нечай держит слово всего посада — с ним стоит поговорить.'; },
+  venets: g => { if (!vis(g, 'vrata')) return '';
+    return hasKey(g) ? 'Ключ короля у вас — Верхние врата Акрополя ждут его.' : 'Верхние врата Акрополя стерегут каменные стражи — их можно одолеть, а знающий древний язык прочтёт клятву на створках.'; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 1 || s > 4 || g.flags.boss) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К сердцу пирамиды', need: 3, list: KEYS.map(k => ({name: k[1], done: !!k[2](g), hint: k[2](g) ? '' : hintOf(g, k[0])}))});
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -17161,7 +17323,35 @@ Object.assign(C.ESCORT, {
 
 camp.test = {finalBattle, pack, sily, gramotaOf, finals, keys, ready, reqOpen, REQ, ZERO};
 /* для журнала: что собрано к финалу */
-camp.goals = g => { const k = keys(g); return {title: 'К Коляде', need: 3, list: Object.keys(KEYS).map(x => ({name: KEYS[x], done: k.includes(x)}))}; };
+/* намёки журнала (Ник 2.12): где искать недостающее — по открытым просьбам живых и следам серых; один-два пути */
+const RQ_HINT = {
+  veta: g => vetaCaptive(g) ? 'В Ольшанке у Мокошина камня складывают хворост для старой ведуньи — её ученицы ждут помощи.' : 'В Ольшанке Вета стережёт огонь у Мокошина камня — одной ей не выстоять.',
+  luka: () => 'В Звёздном храме Коровина брат Лука никого не пускает — а он знает, кто и как пишет списки.',
+  ratsha: () => 'У Велесовой рощи седой ведьмак Ратша точит меч на лихо — роща ещё держит свой огонь.',
+  gordey: () => 'У Коровинского острога старый Гордей слушает землю — он знает, куда уходит пепел.',
+  evst: () => 'В Липках снова пишут списки — говорят, тем же почерком, что и двадцать лет назад.',
+  allexa: () => 'В Эдвине Аллекса заперлась в скриптории с книгами, описанными к сожжению, — в них есть и про чаши.',
+  mirak: () => 'Мирака держат в Тарренской темнице — костёр ему уже назначен.',
+  vlad: () => 'Судья Влад ждёт у Перунова дуба тех, кто стоял с ним на стене.',
+  ting: () => 'Теракские ярлы съезжаются на тинг у Тингового камня — там решат и о Звезде.',
+  gorn: () => 'Латники идут на Сварожий горн — горцы ждут подмоги.',
+  niko: () => 'В Панштадте у Нико последний корабль — решите вместе, кого он увезёт.',
+  knyaz: () => 'Князь Ярополк в Коровине готов говорить — один раз.',
+};
+const RQ_KEY = {spisok: ['luka', 'evst'], slovo: ['vlad', 'ting', 'knyaz'], ogon: ['veta', 'ratsha', 'gorn'], chasha: ['gordey', 'allexa', 'luka'], lyudi: ['veta', 'ratsha', 'gordey', 'mirak', 'vlad', 'ting', 'gorn', 'niko']};
+const rqOk = (g, k, id) => reqOpen(g, id) && !(id === 'luka' && !lukaJudge(g));
+const SUD_HINT = {
+  spisok: g => zhOpen(g) && zhSeen(g) ? `Чашники едут на ${zhWhere(g)} с книгой мер — в ней записано, кто и по какой мере сносит.` : '',
+  slovo: g => g.flags.ulika && !g.flags.ep_done && !g.flags.ep_hostile ? 'В Коровине на торгу стоят сани епископа с окованными сундуками — с ним самим стоит поговорить.' : '',
+  ogon: g => zhOpen(g) && zhSeen(g) ? `Чашники едут на ${zhWhere(g)} — отстойте его, и огонь останется живым.` : '',
+  chasha: g => g.flags.chasha_known || g.flags.chasha_sluh ? 'В Зале чаш, в леднике у острожного рва, брат Сильвестр наполняет Великую чашу.' : g.flags.ulika && !g.flags.kanc_done ? 'На Подворье канцелярии в Таррене держат архив — там узнаете, куда везут пепел.' : '',
+  lyudi: () => '',
+};
+const hintOf = (g, k) => { if (st(g) < 1 || st(g) >= 3) return '';
+  try { const out = []; const own = SUD_HINT[k](g); if (own) out.push(own);
+    for (const id of RQ_KEY[k]) { if (out.length >= 2) break; if (rqOk(g, k, id)) out.push(RQ_HINT[id](g)); }
+    return out.join(' '); } catch (e) { return ''; } };
+camp.goals = g => { const k = keys(g); return {title: 'К Коляде', need: 3, list: Object.keys(KEYS).map(x => ({name: KEYS[x], done: k.includes(x), hint: k.includes(x) ? '' : hintOf(g, x)}))}; };
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -18618,7 +18808,42 @@ camp.chronicle = function (g, ch) {
   ch.holes = ch.holes || {}; ch.holes.olshanka = ({oko: 'pusta', earth: 'zavalena', blood: 'pusta', nav: 'zalozhena'})[ch.pillars.olsha];
   ch.late_olsha = {keys: keys(g).map(k => k + ':' + F[k]), named: !!F.knyaz_named, erm: ch.npc.ermolay, surge: F.surge || null, vasilka: F.vasilka || null, days: g.day};
 };
-camp.goals = g => ({title: lowWater(g) ? 'К последней воде' : 'К последней воде (вода ещё стоит на пороге)', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags[k]}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт (глава «Последние дни»); первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const ermOk = g => !g.flags.erm_drank && !g.flags.erm_beaten && vis(g, 'kurgan') && canKey(g, 'ermolay');
+const HINT = {
+  key_put: g => { const F = g.flags;
+    if (F.heard_laz && vis(g, 'kurgan')) return 'У Кургана под бором, на северном склоне, под упавшей сосной завален лаз — его можно откопать.';
+    if (F.mill_done && vis(g, 'melnitsa')) return 'Сухое русло под Мельницей на Ольше уходит под бор, к самому кургану.';
+    if (vis(g, 'brod') && !F.torv_gone && canKey(g, 'laz') && (torvaldHere(g) || g.purse >= 1000 || C.who(g, {ppl: ['terak']}))) return torvaldHere(g) ? 'Старый Торвальд у брода на Ольше помнит лаз под курган.' : 'Хрольв, сын Торвальда, у брода на Ольше знает дорогу к старому лазу.';
+    if (vis(g, 'melnitsa')) return 'Под Мельницей на Ольше в сухом русле гнездится полоз — а русло ведёт к кургану.';
+    if (ermOk(g)) return 'Ермолай в землянке у Кургана под бором прокопал свой ход — может, и уступит.';
+    return ''; },
+  key_imya: g => { const F = g.flags;
+    if (F.heard_ulyana && !F.ulyana_done && !escOn(g, 'lo_ulyana')) return `В Ольшанке живёт ${ulName(g)} — она помнит старую колыбельную о том, кто лежит на воде.`;
+    if (F.heard_kniga && !F.kniga_done) return 'Песенник гуслярки Любавы, говорят, лежит в архиве ратуши в Таррене.';
+    if (C.who(g, {cls: ['guslyar']})) return 'В Таррене, в корчме, гусляр Боян помнит запретный напев — подыграйте ему.';
+    if (ermOk(g) && (g.purse >= 1500 || C.who(g, {cls: ['knizhnik', 'charovnik'], ppl: ['parnass']}))) return 'Ермолай у Кургана под бором хранит тетрадь своего учителя — имя там есть.';
+    if (navi(g) || C.who(g, {cls: ['volhv', 'zhrets', 'vedmak']})) return 'На Погосте ночью мёртвые ответят тому, кто умеет спрашивать.';
+    return ''; },
+  key_voda: g => { const F = g.flags;
+    if (F.devichiy) return 'Знахарка Милава в Ольшанке ждёт кувшин с Девичьего ключа — из него и сварит живую воду.';
+    if (F.mil_asked && vis(g, 'lipovka')) return F.spring_clean ? 'В Липовке Девичий ключ снова чист — наберите кувшин для Милавы.' : 'В Липовке в Девичьем ключе засел болотник — а Милаве нужна вода именно оттуда.';
+    if (!F.mil_asked) return 'Знахарка Милава в Ольшанке знает, где ещё осталась живая вода.';
+    if (F.iva_trust && canKey(g, 'les') && vis(g, 'kapishche')) return 'На Пепелище Мокоши Ива знает последний тайный ключ в лесу.';
+    if (!F.lor_gone && vis(g, 'smolokurnya')) return 'В Смолокурне в бору купец Лоренцо торгует склянками живой воды — недёшево.';
+    if (okoCredit(g) && canKey(g, 'oko')) return 'Брат Лука в ратуше Таррена бережёт воду из эдвинской купели — для тех, кому верит.';
+    return ''; },
+  key_lyudi: g => { const F = g.flags;
+    if (F.surge !== 'lost' && seloDeeds(g) >= 1) return seloDeeds(g) >= 2 ? 'Староста Мирослав в Ольшанке может созвать сход — мужики помнят, кто помог селу.' : 'Староста Мирослав в Ольшанке может созвать сход — мужиков ещё можно уговорить, хоть дел за отрядом и немного.';
+    if (vis(g, 'brod') && !F.torv_gone && canKey(g, 'torvald') && (torvaldHere(g) || g.purse >= 2000)) return torvaldHere(g) ? 'Старый Торвальд у брода на Ольше может позвать своих сыновей.' : 'Хрольв у брода на Ольше за серебро пришлёт крепких парней с топорами.';
+    if (F.iva_trust && canKey(g, 'les') && vis(g, 'kapishche')) return 'На Пепелище Мокоши Ива может позвать лесных людей постоять у кургана.';
+    if (okoCredit(g) && canKey(g, 'oko')) return 'Брат Лука в ратуше Таррена даст ратников — тем, кому верит.';
+    if (F.surge !== 'lost') return 'Ольшанские мужики пойдут к кургану за теми, кто помог селу: Васильке, погосту, мельнице.';
+    return ''; },
+};
+const hintOf = (g, k) => { if (st(g) !== 4 || g.flags[k]) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: lowWater(g) ? 'К последней воде' : 'К последней воде (вода ещё стоит на пороге)', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags[k], hint: hintOf(g, k)}))});
 C.LEVELS = C.LEVELS || {};
 C.LEVELS.late_olsha = [5, 15];
 C.register(camp);
@@ -19665,9 +19890,38 @@ Object.assign(C.ESCORT, {
 });
 
 /* для журнала: что собрано к финалу */
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт (главы II–III); первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const FIRE_AT = {les: 'у Ключа Мокоши', melnitsa: 'у Велесова камня', hutor: 'на Ратиборовом кургане'};
+const HINT = {
+  topor: g => { const F = g.flags;
+    if (obozOnRoad(g) && vis(g, 'trakt')) return 'Храмовый обоз везёт звёздный топор по тракту — его можно перехватить на стоянке.';
+    if (F.topor_hram) return 'Звёздный топор лежит в храме Ока в Коровине, а закаляет его кузнец Тихон.';
+    if (!F.oboz_road) return 'Говорят, из Таррена скоро выйдет храмовый обоз со звёздным топором.';
+    return ''; },
+  volhv: g => { const F = g.flags;
+    if (F.bog_porub) return 'Последнего волхва Богумила держат в порубе в Коровине.';
+    if (C.who(g, {cls: ['volhv', 'zhrets']}) && vis(g, 'dub')) return 'У Перунова дуба последнего волхва можно позвать громовым словом.';
+    if (!F.bog_met && bogWhere(g) === 'les' && vis(g, 'les')) return 'У Ключа Мокоши, говорят, ещё прячется стан волхвов.';
+    if (!F.bog_met && bogWhere(g) === 'hutor' && vis(g, 'hutor')) return 'От Ратиборова кургана тянется пеший след к кострищу последнего волхва.';
+    return ''; },
+  ogon: g => { const F = g.flags;
+    if (ugolOn(g)) return 'Огонь у вас — донесите его до корней Перунова дуба, пока не остыл.';
+    if (F.milava_ugol && !F.milava_ugol_taken) return 'Знахарка Милава в Ольшанке прячет за печью уголь Мокоши.';
+    const at = Object.keys(FIRES).filter(n => fireAlive(g, n) && vis(g, n)).map(n => FIRE_AT[n]);
+    return at.length ? `Живой огонь ещё горит ${at.slice(0, 2).join(' и ')} — но огни в бору гаснут один за другим.` : ''; },
+  klyatva: g => { const F = g.flags;
+    if (F.lyub_escort) return 'Любаву надо провести в Коровине мимо храмовой стражи к терему.';
+    if (F.lyub_heard && !F.lyub_tried) return 'Гуслярка Любава в корчме «Три вороны» в Коровине помнит песнь о княжьей клятве — уговорите её спеть князю.';
+    if (F.oath_heard && vis(g, 'dub') && (!F.kora_tried || C.who(g, {cls: ['knizhnik', 'volhv', 'guslyar']}))) return 'На коре Перунова дуба под листвой заплыл старый затёс — там княжья клятва.';
+    if (vis(g, 'skudelnya')) return 'На Погосте за ручьём похоронен волхв Велемир с посохом, а на посохе — зарубка княжьей клятвы.';
+    if (!F.lyub_heard) return 'В корчме «Три вороны» в Коровине старая Любава поёт песни — есть у неё одна о князе.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 2 || s > 3 || g.flags['k_' + k]) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
 camp.goals = g => ({title: 'К ночи у дуба', need: NEED, list: [
-  {name: 'звёздный топор', done: !!g.flags.k_topor}, {name: 'последний волхв', done: !!g.flags.k_volhv},
-  {name: 'живой огонь у корней', done: !!g.flags.k_ogon}, {name: 'слово клятвы', done: !!g.flags.k_klyatva}]});
+  {name: 'звёздный топор', done: !!g.flags.k_topor, hint: hintOf(g, 'topor')}, {name: 'последний волхв', done: !!g.flags.k_volhv, hint: hintOf(g, 'volhv')},
+  {name: 'живой огонь у корней', done: !!g.flags.k_ogon, hint: hintOf(g, 'ogon')}, {name: 'слово клятвы', done: !!g.flags.k_klyatva, hint: hintOf(g, 'klyatva')}]});
 camp.keys = KEYS; camp.ready = ready;
 C.register(camp);
 if (C.escortRegister) C.escortRegister(camp);
@@ -20845,7 +21099,34 @@ camp.chronicle = function (g, ch) {
 };
 
 /* для журнала: что собрано к финалу */
-camp.goals = g => ({title: 'К колодцу под храмом', need: 3, list: KEYS.map(k => ({name: k === 'key_kniga' ? bookName(g) : KEY_NAME[k], done: !!g.flags[k]}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт; первое подходящее */
+const HINT = {
+  key_voda: g => { const F = g.flags;
+    if (!F.clue_mirak) return 'В Мираковом доме ждут беды к ночи — отстойте его, и лекарь расскажет, что знает о воде.';
+    if (F.brew_day) return g.day >= F.brew_day ? 'В Мираковом доме обратная вода готова — заберите её.' : 'В Мираковом доме проба из жилы стоит на серебре — ей нужно время.';
+    if (F.proba) return 'Фляга из жилы у вас — отнесите её в Мираков дом.';
+    return 'В Лесном стане ключ под корнями ещё живой — Милава знает, как из него набрать. А пробу из самой жилы ищут в Старых стоках.'; },
+  key_zov: g => { const F = g.flags;
+    if (zvanaHere(g)) return 'В Башне дознания держат ведунью Звану — выведите её, и она скажет слово порога.';
+    if (!F.yakov) return F.yakov_talk ? 'На Погосте за рвом сторож Яков ждёт, кто отстоит с ним ночь, — у него есть соль и слово.' : 'На Погосте за рвом сторож Яков знает, чем держат мёртвых за порогом.';
+    if (C.who(g, {cls: ['volhv', 'zhrets', 'vedmak', 'guslyar']})) return 'В Лесном стане Милава скажет слово порога вместе с тем, в ком отзовётся старая кровь.';
+    return ''; },
+  key_hod: g => { const F = g.flags;
+    if (F.plan_day) return g.day >= F.plan_day ? 'В Скриптории готов план бокового хода — заберите его.' : 'В Скриптории книжница чертит боковой ход — ей нужно время.';
+    if (F.znak_day) return 'Обетник Влад в Верхнем городе обещал свой знак — он держит слово.';
+    if (F.clue_vlad && !F.hod && vladSt(g) !== 'oko' && proof(g)) return 'Обетник Влад в Верхнем городе ждёт доказательств — покажите ему, что нашли.';
+    if (F.clue_allexa && F.hod !== 'pass') return 'Книжница в Скриптории может начертить по хроникам боковой ход в усыпальницу.';
+    if (!F.clue_vlad) return 'В Верхнем городе обетник Влад стоит ночами у гроба святого — помогите ему отстоять караул.';
+    if (!F.hod && !F.perenos && !F.regin_beaten) return 'На Площади Звезды магистр Регинхард набирает стражу Перенесения — в неё пускают и чужих.';
+    return ''; },
+  key_kniga: g => { const F = g.flags;
+    if (has(g, 'le_klyuchik')) return 'Ключ Иеронима подходит к железному ларцу в архиве Палаты мощей — открывать лучше ночью.';
+    if (F.kniga_heard) return F.clue_allexa ? 'Список с чёрной книги лежит в архиве Палаты мощей, а книжница в Скриптории кое-что помнит наизусть.' : 'Список с чёрной книги лежит в архиве Палаты мощей.';
+    if (!F.ieronim && !F.ieronim_dead) return 'В Мираковом доме у окна сидит старый Иероним — он знает, где канцелярия держит книгу.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 2 || s > 3 || g.flags[k] || !g.flags.inside) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К колодцу под храмом', need: 3, list: KEYS.map(k => ({name: k === 'key_kniga' ? bookName(g) : KEY_NAME[k], done: !!g.flags[k], hint: hintOf(g, k)}))});
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -21842,7 +22123,30 @@ Object.assign(C.ESCORT, {
 });
 
 /* для журнала: что собрано к спуску */
-camp.goals = g => ({title: 'К сердцу горы', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags['k_' + k]}))});
+/* намёки журнала (Ник 2.12): по открытым нитям camp.leads — где искать и кто поможет; первая подходящая */
+const HINT = {
+  put: {rudnik: 'За глубоким штреком Рудника горцев, говорят, уходит вниз старая лестница жрецов.',
+    brod: 'У брода на Ледянице по ночам сидят старики Хальвдана — они помнят дорогу жрецов под гору.',
+    vrata: 'У Каменных врат брат Ивор хранит опись жилы — и знает ей цену.',
+    bashnya: 'Опись жилы теперь лежит на Заставе Ока — стерегут её не так уж зорко.'},
+  slovo: {pastbishche: g => g.flags.golos ? 'Ведунья Ульда у Межевых камней ждёт голос горы — отнесите его ей.' : 'У Межевых камней ведунья Ульда слушает гору — она знает, как говорят с Дедами.',
+    peschera: 'В Сухом ключе ещё звенит голос горы — Ульда просила его достать.',
+    kurgan: 'В Курганах королей старый скальд Эйнар разбирает руны — песнь для Дедов начиналась там.',
+    utes: 'На Громовом утёсе Ратимир слушает Перунов дуб — бывает, дуб отвечает.'},
+  sosud: {kurgan: 'Меч Хальвдана лежит в Курганах королей — жильная сталь удержит жар.',
+    utes: g => swordAt(g) === 'utes' && !g.flags.mech_tried ? 'Меч Хальвдана так и сидит в Перуновом дубе на Громовом утёсе.' : 'На Громовом утёсе под корнями дуба бьёт Перунова вода — хранителю за неё приносят дар.',
+    vrata: 'Пепел меча Хальвдана хранят у Каменных врат, в ковчеге под звездой.',
+    brod: 'Старики у брода на Ледянице берегут королевский рог Хальвдана.',
+    rudnik: 'На Руднике горцев остыл старый горн — раздуйте его, и огонь можно унести с собой.'},
+  mir: {stavka: g => g.flags.razgadka && g.day >= (g.flags.zakon_next || 0) ? 'При дворе владычицы собирается тинг — там можно сказать, отчего рода режут друг друга.' : 'При дворе владычицы Кетиль Медвежья Шкура ждёт, кто вызовет его на хольмганг.',
+    pereval: g => g.flags.ulika ? 'В Стане Хрольфа ярлу стоит увидеть счёт скупщика Стефана.' : 'В Стане Хрольфа ярл примет виру — или вызов на хольмганг.'},
+};
+const ORDER = {mir: ['stavka', 'pereval']};
+const hintOf = (g, k, leads) => { if (g.flags['k_' + k]) return '';
+  const nodes = leads.filter(o => o.key === k).map(o => o.node); if (ORDER[k]) nodes.sort((a, b) => ORDER[k].indexOf(a) - ORDER[k].indexOf(b));
+  for (const n of nodes) { const h = HINT[k][n]; const t = typeof h === 'function' ? h(g) : h; if (t) return t; } return ''; };
+camp.goals = g => { let leads = []; try { leads = camp.leads(g); } catch (e) {}
+  return {title: 'К сердцу горы', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags['k_' + k], hint: hintOf(g, k, leads)}))}; };
 C.register(camp);
 if (C.escortRegister) C.escortRegister(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -22897,7 +23201,39 @@ Object.keys(S).forEach(id => {
 
 camp.keys = g => KEYS.map(k => ({id: k[0], name: k[1], done: !!k[2](g)}));
 camp.ready = g => heartOpen(g);
-camp.goals = g => ({title: 'К девятой грани', need: 3, list: KEYS.map(k => ({name: k[1], done: !!k[2](g)}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт; первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const HINT = {
+  imya: g => { const F = g.flags;
+    if (!F.budit && g.flags.son_day !== g.day) return 'Сонные в Мокрой Гриве шепчут во сне одно и то же — лягте рядом и послушайте.';
+    if (mirakFriend(g)) return F.nadpis ? 'Мирак в Утопленной башне ждёт оттиск надписей со ступеней Акрополя.' : 'Мирак в Утопленной башне читает старую хронику — вдвоём имя найдётся быстрее.';
+    if (posadFriend(g) && !F.girl_dead && !F.imya_dev_tried && vis(g, 'posad')) return `В храме девяти, в Нижнем посаде, ${girlName(g)} знает имя той, что внутри неё.`;
+    if (F.bashnya_boy) return 'Журнал учёного в Утопленной башне так и лежит непрочитанным.';
+    return 'В Утопленной башне среди мертвецов лежит журнал учёного — только мертвецов сперва надо упокоить.'; },
+  hod: g => { const F = g.flags;
+    if (F.posad_slovo && vis(g, 'kostnitsa')) return 'Векша из посада знает старый ход жриц через Костницу.';
+    if (vis(g, 'kostnitsa')) return 'В Костнице мёртвые носильщики ходят к грани — за ними можно пройти.';
+    if (st(g) >= 4 && !F.trop_tried) return 'Ночью у Акрополя сонные уходят вниз — следом за ними можно пройти к грани.';
+    return ''; },
+  budit: g => { const F = g.flags;
+    if (has(g, 'lb_voda')) return yarFree(g) ? 'Светлая вода у вас — ведунья Ярина сварит из неё отвар для сонных Мокрой Гривы.' : 'Светлая вода у вас — отвар для сонных Мокрой Гривы сварит тот, кто знает травы.';
+    if (F.agn === 'ally' && !F.zvezda) return 'Лекарка Агния в молельне Мокрой Гривы готова снять звезду вместе с вами.';
+    if (F.zarubki && !F.zvezda) return 'Звезду в молельне Мокрой Гривы вытесали из камня Акрополя — пока она висит, сонные не проснутся.';
+    if (C.who(g, {cls: ['guslyar', 'volhv', 'zhrets']}) && !F.pesnya_tried) return 'Сонным в Мокрой Гриве можно спеть — песня зовёт их обратно.';
+    if (!F.voda && vis(g, 'rodnik')) return 'В Светлой жиле течёт светлая вода — из неё варят отвар, что будит сонных.';
+    if (!F.kolodets && vis(g, 'akropol')) return 'В сухом колодце Акрополя, говорят, найдётся то, что объяснит, откуда в Гриве сон.';
+    return ''; },
+  posad: g => { const F = g.flags;
+    if (!vis(g, 'posad')) return '';
+    if (F.kult === 'war') return 'Этот путь закрыт: посад взялся за ножи.';
+    if (F.kult === 'talk') { if (has(g, 'lb_hleb')) return 'Хлеб и соль у вас — отнесите их в Нижний посад.';
+      if (['soyuz', 'up'].includes(posadOld(g))) return 'В Нижнем посаде помнят старое слово, данное двенадцать лет назад, — напомните его.';
+      return 'Нижний посад просит хлеба и соли — их можно купить в Мокрой Гриве.'; }
+    if (!F.kult) return 'В Нижнем посаде Векша держит слово всего посада — с ним стоит поговорить.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 1 || s > 4 || g.flags.boss) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К девятой грани', need: 3, list: KEYS.map(k => ({name: k[1], done: !!k[2](g), hint: k[2](g) ? '' : hintOf(g, k[0])}))});
 C.LEVELS[ID] = [5, 15];
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -24251,7 +24587,34 @@ camp.chronicle = function (g, ch) {
 };
 
 camp.test = {keys, ready, finalBattle, finalDiff, sily, KOLD, kst, won, anyFree, ZERO, NVEST, applyVest};
-camp.goals = g => { const k = keys(g); return {title: 'К Дедовой ночи', need: 3, list: Object.keys(KEYS).map(x => ({name: KEYS[x], done: k.includes(x)}))}; };
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт (до Дедовой ночи); один-два пути */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const KAT = {chernava: 'в Велесовой роще', gordey: 'на Курганах у тракта', storozh: 'на Мокрой Гриве'};
+const HINT = {
+  spisok: g => { const F = g.flags;
+    if (!F.lipki_done && !F.evst_umer && vis(g, 'lipki')) return evstAlive(g) ? 'В Липках доживает век старый Евстафий — первые списки писал он сам.' : 'В Липках писарь Прокл помнит нынешний список охоты наизусть.';
+    if (!F.kanc_done && vis(g, 'kanc')) return F.gramota_l ? 'Грамота ловчего откроет вам писцовую на Ловчем дворе — там и список охоты.' : 'Список охоты лежит у писцов на Ловчем дворе — дневной караул там строже ночного.';
+    if (oko(g) && !F.izmena) return 'Ловчий Феликс в Таррене даст список охоты тому, кто ловит вместе с ним.';
+    return ''; },
+  slovo: g => { const open = KOLD.filter(id => !won(g, id) && !netted(g, id) && !captive(g, id) && g.flags[KZN[id]] && vis(g, KNODE[id]));
+    if (open.length) return 'Из троих ещё ждут вашего слова: ' + open.slice(0, 2).map(id => `${cap(KNAME[id](g))} — ${KAT[id]}`).join('; ') + '.';
+    if (KOLD.some(id => !g.flags[KZN[id]] && !kst(g, id))) return 'Где прячутся колдуны, шепчутся в корчмах Таррена и Коровина — каждый день что-то новое.';
+    return ''; },
+  kovcheg: g => { const F = g.flags;
+    if (vis(g, 'chasha') && !F.kripta_done) return 'В Усыпальнице под острогом хранят опись Ковчега — караул там не спит.';
+    if (vis(g, 'edvin') && !F.edv_done && !F.edv_chin) return 'В Эдвине записан «Чин собирания» — в нём сказано, что такое Ковчег.';
+    if (vis(g, 'sobor') && !F.luka_done) return 'Великий дознаватель Лука в Звёздном храме знает о Ковчеге больше, чем говорит.';
+    if (oko(g) && !F.izmena && KOLD.some(id => netted(g, id))) return 'Ловчий Феликс в Таррене может показать Ковчег тому, кто приносит ему улов.';
+    if (!F.kovcheg_sluh) return 'Куда везут сети с пойманными, шепчутся в корчмах Таррена и Коровина.';
+    return ''; },
+  ogon: g => { const F = g.flags;
+    if (!F.olsh_done && vis(g, 'olshanka')) return 'В Ольшанке знахарка Милава бережёт за печью живой огонь — а ловцы уже за околицей.';
+    if (vis(g, 'gorn') && !F.gorn_done && !F.gorn_zalit) return 'У Сварожьего горна горцы держат огонь — латники Ока идут его заливать.';
+    if (vis(g, 'vorota') && !F.ogon_posad && !F.posad_try2) return 'За Навьими воротами, в Нижнем посаде, ещё горят навьи свечи.';
+    return ''; },
+};
+const hintOf = (g, k) => { if (st(g) < 1 || st(g) >= 3 || g.day >= ZERO) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => { const k = keys(g); return {title: 'К Дедовой ночи', need: 3, list: Object.keys(KEYS).map(x => ({name: KEYS[x], done: k.includes(x), hint: k.includes(x) ? '' : hintOf(g, x)}))}; };
 C.register(camp);
 if (C.escortRegister) C.escortRegister(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -25255,7 +25618,30 @@ Object.keys(S).forEach(id => {
 
 /* для журнала: что собрано к спуску */
 camp.keys = g => Object.keys(KEYS).map(k => ({id: k, name: KEYS[k], done: !!g.flags['k_' + k]}));
-camp.goals = g => ({title: 'К Дну', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags['k_' + k]}))});
+/* намёки журнала (Ник 2.12): по открытым нитям camp.leads — где искать и кто поможет; первая подходящая */
+const HINT = {
+  put: {rudnik: 'Под Провалом на руднике, в старых штольнях первого яруса, Полоз, говорят, проел себе лаз вниз.',
+    peschera: g => g.flags.posad === 'vedut' ? 'Посадских надо довести до Горского подворья — там их старший Векша расскажет про тропу под горами.' : g.flags.posad === 'vstrecheny' ? 'У Сухого ключа ждут посадские из-под горы — уведите их в безопасное место, и Векша покажет свою тропу.' : 'У Сухого ключа, говорят, прячутся посадские из-под горы — они знают ходы внизу.',
+    vrata: 'У Каменных врат брат Север держит чертёж ярусов — только Палата ничего не даёт даром.',
+    bashnya: 'Чертёж ярусов хранят на Заставе Палаты — там же клети с пленными.'},
+  imya: {svyat: g => !g.flags.cheshuya ? 'В Нижнем святилище лежат выеденные Деды — их чешуя кое-что помнит.' : 'В Нижнем святилище след Полоза ещё тёплый — тот, в чьей крови живёт тень, может его услышать.',
+    pastbishche: g => g.flags.cheshuya ? 'У Межевых камней Сольвейг умеет читать чешую — отнесите её ей.' : 'У Межевых камней Сольвейг слушает землю — тот, кто сам умеет слушать, услышит вместе с ней.',
+    kurgan: 'В Курганах королей под рунами высечено кое-что о Полозе — только путь туда лежит сквозь мёртвый хирд.',
+    brod: 'На Хуторе у брода живёт девочка Ясна, которой по ночам шепчут из-под земли.',
+    bashnya: 'Ясну увели на Заставу Палаты — там держат пленных в клетях.'},
+  primanka: {vrata: 'У Каменных врат под звёздным камнем стоит ковчег с мощами — Полоза к таким тянет.',
+    rudnik: g => g.flags.ruda && !g.flags.uzda ? 'Живую руду стоит отнести к горну Хьяльти на руднике — из неё выйдет то, что Полоз учует.' : 'В старых штольнях под Провалом на руднике осталась живая руда — из неё куют то, что Полоз учует.',
+    utes: 'На Громовом утёсе старый Ратимир бережёт громовой камень — просить его надо с уважением.'},
+  zaslon: {stavka: g => g.day >= (g.flags.ting_next || 0) ? 'При дворе владычицы можно созвать тинг — пусть рода сами встанут над провалами.' : 'При дворе владычицы Кетиль Медвежья Шкура ждёт, кто вызовет его на хольмганг.',
+    pereval: g => (g.flags.yarus1 || g.flags.razgadka_med) && !g.flags.hrolf_tried ? 'В Стане Хрольфа ярлу стоит показать медь из скорлупы Деда — он поверит своим глазам.' : 'В Стане Хрольфа ярла можно уговорить серебром — или вызвать его поединщика.',
+    vrata: 'У Каменных врат Палата может поставить латников у провалов — раз уж вы с ней в уговоре.'},
+};
+const ORDER = {zaslon: ['stavka', 'pereval', 'vrata']};
+const hintOf = (g, k, leads) => { if (g.flags['k_' + k]) return '';
+  const nodes = leads.filter(o => o.key === k).map(o => o.node); if (ORDER[k]) nodes.sort((a, b) => ORDER[k].indexOf(a) - ORDER[k].indexOf(b));
+  for (const n of nodes) { const h = HINT[k][n]; const t = typeof h === 'function' ? h(g) : h; if (t) return t; } return ''; };
+camp.goals = g => { let leads = []; try { leads = camp.leads(g); } catch (e) {}
+  return {title: 'К Дну', need: 3, list: Object.keys(KEYS).map(k => ({name: KEYS[k], done: !!g.flags['k_' + k], hint: hintOf(g, k, leads)}))}; };
 camp.test = {keysOf, ready, waiting, heirsOf, shadowHero, bossFoes, allies, T, proval};
 C.register(camp);
 if (C.escortRegister) C.escortRegister(camp);
@@ -26470,7 +26856,35 @@ camp.chronicle = function (g, ch) {
   if (F.osv) ch.npc.tihie = 'ostalis';
   ['rutger', 'radim', 'helga'].forEach(id => { const f = fate(g, id); if (f !== 'free') ch.npc['lm_' + id] = f; });
 };
-camp.goals = g => ({title: 'К Великой Раке', need: 3, list: KEYS.map(k => ({name: KEY_NAME[k], done: !!g.flags[k]}))});
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт; первое подходящее */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const HINT = {
+  key_spisok: g => { const F = g.flags;
+    if (F.spisok_day) return g.day >= F.spisok_day ? `В Скриптории ${axName(g)} закончила опись — заберите её.` : `В Скриптории ${axName(g)} вспоминает опись мощей — ей нужно время.`;
+    if (F.clue_ax) return `Книжница ${axName(g)} в Скриптории видела описи мощей и может вспомнить их по памяти.`;
+    return 'Опись мощей лежит в архиве Палаты мощей — брат Кунрад ею приторговывает, а ночью архив стерегут хуже.'; },
+  key_teni: g => { const F = g.flags;
+    if (F.teni_raid) return 'Палата взяла Дом теней — беглецы ушли в Старые стоки и оставили по пути метки.';
+    if (plenHere(g) && vis(g, 'bashnya')) return 'В Башне дознания держат Радима из Дома теней — выведите его, и Дом этого не забудет.';
+    if (F.teni_met) return shadowHero(g) ? 'Ярина из Дома теней в Нижнем городе поверит тому, в ком сама живёт тень.' : 'Ярина из Дома теней в Нижнем городе ещё не решила, с кем идти, — а Палата к её дому уже присматривается.';
+    return 'В Нижнем городе стоит Дом теней — там живут те, в чьей крови осталась тень старых чар.'; },
+  key_hod: g => { const F = g.flags;
+    if (F.znak_day) return 'Старики-обетники в Верхнем городе собираются — дождитесь их знака.';
+    if (F.liho_hod) return 'Ход лиха в Старых стоках ведёт к серебряной решётке под самой Ракой.';
+    if (F.clue_vlad && !vladOko(g)) return 'Старый прецептор в Верхнем городе может собрать стариков-обетников — они знают боковые двери храма.';
+    if (g.day >= D_ZVER && !F.likho && vis(g, 'pogost')) return 'На Погосте за рвом стоит последнее лихо — оно знает дорогу под землю.';
+    if (!F.hod && !F.osv && !F.bert_beaten) return 'На Площади Звезды великий хранитель набирает стражу Освящения — в неё пускают и чужих.';
+    if (!F.clue_vlad) return 'В Верхнем городе старый Влад стоит ночами у Раки — отстойте с ним ночь.';
+    return ''; },
+  key_sol: g => { const F = g.flags;
+    if (F.brew_day) return g.day >= F.brew_day ? `В Богадельне у реки ${lekName(g)} приготовил${lekName(g) === 'Агата' ? 'а' : ''} тихую воду — заберите её.` : 'В Богадельне у реки слёзы Раки стоят на полыни и серебре — им нужно время.';
+    if (F.slezy && F.clue_lek) return `Слёзы Раки у вас — ${lekName(g)} в Богадельне у реки сварит из них тихую воду.`;
+    if (vis(g, 'stan')) return `В Пустом стане ведунья ${vedName(g)} знает слово тишины — его не дают даром.`;
+    if (F.pesn_heard && !F.pesn_tried) return 'В Паломническом стане слепой гусляр помнит песни, которые петь запрещено.';
+    return ''; },
+};
+const hintOf = (g, k) => { const s = st(g); if (s < 2 || s > 3 || g.flags[k] || !g.flags.inside) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => ({title: 'К Великой Раке', need: 3, list: KEYS.map(k => ({name: KEY_NAME[k], done: !!g.flags[k], hint: hintOf(g, k)}))});
 C.register(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -27707,7 +28121,34 @@ camp.chronicle = function (g, ch) {
 };
 
 camp.test = {keys, ready, finalBattle, finalDiff, sily, words, way, CREA, ZERO, NVEST, applyVest, gramotaZakat, heirsOf, pillars};
-camp.goals = g => { const k = keys(g); return {title: 'К Купальской ночи', need: 3, list: Object.keys(KEYS).map(x => ({name: KEYS[x], done: k.includes(x)}))}; };
+/* намёки журнала (Ник 2.12): где искать недостающее — только пока путь открыт (до Купалы); один-два пути */
+const vis = (g, id) => C.nodes(g).some(n => n.id === id);
+const CR_AT = {leshiy: ['veles', 'в Велесовой роще леший смотрит, как рубят его дубы'], vod: ['brod', 'у брода на Ольше собиратели ставят невод на водяного'],
+  dom: ['lipki', 'в Липках, в старом овине, спорят домовые со всего края'], gory: ['ting', 'у Тингового камня горы ещё отвечают тем, кто знает их язык']};
+const HINT = {
+  slovo: g => { const open = Object.keys(CR_AT).filter(id => !crW(g, id) && !crLost(g, id) && vis(g, CR_AT[id][0])).map(id => CR_AT[id][1]);
+    if (open.length) return cap(open.slice(0, 2).join('; а ')) + '.';
+    if (vis(g, 'chasha') && !g.flags.zal_done) return 'В Зале чаш под острогом в серебряных ларцах томятся пойманные — их ещё можно вызволить.';
+    return ''; },
+  put: g => { const F = g.flags, out = [];
+    if (!F.way_earth && vis(g, 'vorota')) out.push('За Навьими воротами Нижний посад может принять уходящих под землю.');
+    if (!F.way_sea && !F.ship_gone && g.day < SHIP_UNTIL && vis(g, 'port')) out.push('В Панштадте «Ласточка» ещё может увезти Силу за море — у сходней стоит таможня Совета Ока.');
+    if (!F.way_song && out.length < 2) out.push(F.pesn_kniga ? 'Книга песен у вас — гусельница Зорька в корчме Коровина ждёт её.' : F.zorka_met ? 'Песнь всей саги записана в книге, что уцелела в Эдвине, — Зорька из Коровина её ищет.' : 'В корчме Коровина гусельница Зорька собирает старую песнь — в песню Сила тоже может уйти.');
+    return out.slice(0, 2).join(' '); },
+  taina: g => { const F = g.flags;
+    if (!F.prokl_try || (g.purse >= 800 && !F.prokl_kup)) return 'В Липках остались бумаги писаря Прокла — в них написано, кто правит Советом.';
+    if (!F.kanc_done && vis(g, 'kanc')) return 'На Дворе собирателей у старшего есть книга — в ней всё про Безликого.';
+    if (!F.varson_try && vis(g, 'sobor')) return 'Владыка Ока в Звёздном храме знает, кто на самом деле правит Советом.';
+    if (!F.edv_pisma && vis(g, 'edvin')) return 'В Эдвине сохранились письма с чёрной печатью — о Безликом.';
+    return ''; },
+  ogon: g => { const F = g.flags, out = [];
+    if (vis(g, 'perun') && !F.perun_slovo) out.push('У пня Перунова дуба Ратмир бережёт угли — уговорите его, пока не поздно.');
+    if (vis(g, 'gorn') && (!F.gorn_boy || !F.gorn_kup)) out.push('У Сварожьего горна горцы держат огонь — латники Ока идут его гасить.');
+    if (!out.length && C.who(g, {cls: ['volhv', 'zhrets', 'yaryi']}) && !F.tren_try) out.push('На Пепелище Святой рощи живой огонь можно добыть трением, по-старому.');
+    return out.slice(0, 1).join(' '); },
+};
+const hintOf = (g, k) => { if (st(g) < 1 || st(g) >= 4 || g.day >= ZERO) return ''; try { return HINT[k](g) || ''; } catch (e) { return ''; } };
+camp.goals = g => { const k = keys(g); return {title: 'К Купальской ночи', need: 3, list: Object.keys(KEYS).map(x => ({name: KEYS[x], done: k.includes(x), hint: k.includes(x) ? '' : hintOf(g, x)}))}; };
 C.register(camp);
 if (C.escortRegister) C.escortRegister(camp);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -52122,7 +52563,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020042"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020042"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020042"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020042"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020121"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020121"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020121"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020121"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53536,7 +53977,7 @@ function showJournal(tab) {
   if (g.ended) main += `<div class="jcard fin"><b>Сага края пройдена.</b><p class="note">Можно ещё бродить: доделать дела, продать добро, поучиться. Когда будете готовы — закончите главу.</p><button class="btn small primary" id="j-end">Закончить главу</button></div>`;
   else { const f = finalHint(); if (f) main += `<div class="jcard fin"><b>★ Нужно идти к ${esc(placeDat(f.name))}.</b>${f.here ? '<p class="note">Вы уже на месте.</p>' : goBtn('node', f.id)}</div>`; }
   try { const G0 = camp.goals && camp.goals(g); if (G0) { const d = G0.list.filter(x => x.done).length;
-    main += `<div class="jcard"><b>${esc(G0.title)}</b><ul class="jgoals">${G0.list.map(x => `<li class="${x.done ? 'ok' : ''}">${x.done ? '✓' : '·'} ${esc(x.name[0].toUpperCase() + x.name.slice(1))}</li>`).join('')}</ul></div>`; } } catch (e) {}
+    main += `<div class="jcard"><b>${esc(G0.title)}</b><ul class="jgoals">${G0.list.map(x => `<li class="${x.done ? 'ok' : ''}">${x.done ? '✓' : '·'} ${esc(x.name[0].toUpperCase() + x.name.slice(1))}${!x.done && x.hint ? `<small class="ghint">${esc(x.hint)}</small>` : ''}</li>`).join('')}</ul></div>`; } } catch (e) {} // x.hint — намёк, где искать (Ник 2.12)
   const lead = (g.mainLog && g.mainLog.length ? g.mainLog : g.journal.filter(j => j.main)).slice().reverse();
   try { const A = camp.advice && camp.advice(g); if (A && A.lines && A.lines.length) { const wn = A.where && camp.map.nodes[A.where] ? camp.map.nodes[A.where].name : '';
     main += `<div class="jcard"><b>Что делать дальше</b>${A.who ? `<p class="note">Так говорит ${esc(A.who)}${wn ? ' — в ' + esc(((C.placeDecl && C.placeDecl(wn)) || {p: wn}).p) : ''}:</p>` : ''}<ul class="jold">${A.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${A.where && A.where !== g.loc ? goBtn('node', A.where) : ''}</div>`; } } catch (e) {}
@@ -54314,7 +54755,10 @@ function showRooms(id) {
 }
 /* итог броска: одна строка для сцен мест и для встречи до боя */
 function checkText(chk) { return chk.groupLine ? chk.groupLine : `${chk.hero ? chk.hero.name : ''}: бросок ${chk.rolls ? `${chk.rolls.join(' и ')} — ${chk.adv > 0 ? 'с преимуществом' : 'с помехой'}${chk.advWhy ? ' (' + chk.advWhy + ')' : ''}, берётся ${chk.roll}` : chk.roll}, итог ${chk.total} против ${chk.dc} — ${chk.ok ? 'удача' : 'неудача'}.${chk.helpSay ? ' ' + chk.helpSay : ''}`; }
-function checkHTML(chk) { return `<div class="check ${chk.ok ? '' : 'bad'}">${esc(checkText(chk))}</div>${chk.say ? lineHTML(['n', chk.say]) : ''}`; }
+/* исход «другого подхода» (approach_scenes.js) — сценой: строка проверки коротко, под ней 2–3 строки повествования с репликами */
+const apvLinesHTML = chk => (Array.isArray(chk.apvLines) ? chk.apvLines.map(t => lineHTML(['n', String(t)])).join('') : '');
+const checkFull = chk => [checkText(chk)].concat(Array.isArray(chk.apvLines) ? chk.apvLines : []).join(' ');
+function checkHTML(chk) { return `<div class="check ${chk.ok ? '' : 'bad'}">${esc(checkText(chk))}</div>${apvLinesHTML(chk)}${chk.say ? lineHTML(['n', chk.say]) : ''}`; }
 /* подпись проверки под кнопкой: навык, сложность, кто бросит — как в сценах мест */
 /* правило Ника: в интерфейсе только слова — сложность словом (C.dcWord), без числа прибавки бросающего */
 const dcW = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc), uiW = t => (C.uiWords ? C.uiWords(t) : t);
@@ -54757,7 +55201,7 @@ function showScene(id, talk) {
   if (who && !sc.people.includes(who)) who = null;
   TALK = hub ? {scene: id, who} : null;
   if (NETH() && g.net && C.splitOn) { if (C.splitOn(g)) { const pv0 = C.splitPv(g, 'p0'); pv0.id = id; pv0.busy = sc.title || ''; } else splitMaybeStart(id); }
-  if (NETH()) { if (VOTE && (VOTE.sid !== id)) { clearTimeout(VOTE.timer); VOTE = null; } SCR = {k: 'scene', id, who, chk: chk && {hero: {name: chk.hero ? chk.hero.name : ''}, roll: chk.roll, total: chk.total, dc: chk.dc, ok: chk.ok, adv: chk.adv || 0, rolls: chk.rolls || null, advWhy: chk.advWhy || '', say: chk.say || '', helpSay: chk.helpSay || '', groupLine: chk.groupLine || ''}, ups, nws, voice: vce, shop: 0}; }
+  if (NETH()) { if (VOTE && (VOTE.sid !== id)) { clearTimeout(VOTE.timer); VOTE = null; } SCR = {k: 'scene', id, who, chk: chk && {hero: {name: chk.hero ? chk.hero.name : ''}, roll: chk.roll, total: chk.total, dc: chk.dc, ok: chk.ok, adv: chk.adv || 0, rolls: chk.rolls || null, advWhy: chk.advWhy || '', say: chk.say || '', helpSay: chk.helpSay || '', groupLine: chk.groupLine || '', apvLines: Array.isArray(chk.apvLines) ? chk.apvLines.slice(0, 6) : null}, ups, nws, voice: vce, shop: 0}; }
   save();
   let lines = sc.lines, choices = sc.choices, people = '';
   if (hub) {
@@ -55763,8 +56207,8 @@ function meetBattle(spec) {
       if (r.again) return draw();
       closeModal();
       if (r.scene) return showScene(r.scene);
-      if (r.battle) { const tt = [mchk ? checkText(mchk) : '', r.text || ''].filter(Boolean).join(' '); if (tt) toast(tt); return startBattle(r.battle); }
-      if (mchk) toast(checkText(mchk));
+      if (r.battle) { const tt = [mchk ? checkFull(mchk) : '', r.text || ''].filter(Boolean).join(' '); if (tt) toast(tt); return startBattle(r.battle); }
+      if (mchk) toast(checkFull(mchk));
       g.road = (g.road || []).concat({d: g.day, tm: C.timeName(g), t: r.away}).slice(-6); save(); showHexMap(); }); };
   draw();
 }

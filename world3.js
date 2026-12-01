@@ -8410,7 +8410,7 @@ C.choose = function (g, sceneId, idx) {
       if (!h) h = actorHero(g);
       const text = h ? C.voiceLine(g, sceneId, ch, h, sk, npcW) : null;
       const out = [];
-      if (text) { const isM = h.kind === 'merc'; out.push(isM ? {k: 'm', id: h.id, name: h.name, face: h.portrait || '', text} : {k: 'h', id: h.id, name: h.name, text}); }
+      if (text && !(ch._apv && got && got.r && got.r.apvSaid)) { /* у «другого подхода» реплика героя уже в сцене исхода (approach_scenes.js) */ const isM = h.kind === 'merc'; out.push(isM ? {k: 'm', id: h.id, name: h.name, face: h.portrait || '', text} : {k: 'h', id: h.id, name: h.name, text}); }
       if (ch._vtone && npcW) { const t = toneReact(g, npcW, ch._vtone, sceneId + '|' + g.day + '|' + ch._vtone + '|' + idx); if (t) out.push({k: 'n', who: npcW, text: t}); }
       if (out.length) g.lastVoice = out;
       /* нрав за тон (кнопки тона в nrav-таблицах не видны — пишем сами) */
