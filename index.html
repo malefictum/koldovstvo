@@ -4381,7 +4381,7 @@ Q.make = function (g, src, opt) {
   let site = null, terr = R.pick(T.terr);
   if (hex) {
     const w = W().world(g), here = W().pos(g);
-    const far = src === 'town' ? [3, 9] : [2, 6];
+    const far = opt.far || (src === 'town' ? [3, 9] : [2, 6]); // opt.far — дальность от ранга дела (folk_rank.js)
     let cand = Object.values(w.cells).filter(x => !x.node && x.t !== 'water' && !x.poi && W().dist(x, here) >= far[0] && W().dist(x, here) <= far[1] && !(g.jobs || []).some(j => j.site && j.site.c === x.c && j.site.r === x.r));
     const pref = cand.filter(x => T.terr.includes(x.t));
     if (pref.length) cand = pref;
@@ -43328,6 +43328,62 @@ C.heroBond = function (g, h) { const out = []; Object.entries(g.folkRel || {}).f
   out.push(`${r.bond === 'wed' ? (p.sex === 'f' ? 'Жена' : 'Муж') : r.bond === 'kin' ? (p.sex === 'f' ? 'Мать' : 'Отец') : (p.sex === 'f' ? 'Посестра' : 'Побратим')}: ${p.n}, ${p.t}${n ? ' (' + n.name + ')' : ''}`); }); return out; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* folk_rank.js */
+/* Колдовство — ранг дела у жителя (Ник 1.12: «пусть задания от обычных жителей будут сложнее; репутация у нпс — чем выше,
+   тем опаснее дела и выше награда; если уровень ниже требуемого — даже не дают; дальность и сложность — выше с уровнем»).
+   • Ранг дела = доверие человека (folkRel.rep через C.relTier): чужой — 1, знакомый (20+) — 2, расположен (50+) — 3, друг/родня (80+) — 4.
+   • Ранг требует уровня отряда (C.FRANK.REQ). Не дорос — человек даёт дело ниже рангом и намекает: «есть и потяжелее — да рано вам».
+   • Ранг: сложность (easy/mid → hard), лишнее препятствие (4-й), сила врагов (Q.foes), трудность проверок (Q.dc), дальность (opt.far),
+     плата (×PAY). Дальность растёт ещё и с уровнем отряда. В подписях — только слова. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !Q.make || !C.folkMakeJob || !C.relOf) return;
+C.FRANK = Object.assign({
+  REQ: [0, 1, 3, 6, 10],                 // уровень отряда для ранга
+  PAY: [0, 1, 1.5, 2.2, 3.2],            // плата
+  FOE: [0, 1, 1.15, 1.35, 1.6],          // сила врагов
+  DC: [0, 0, 1, 2, 3],                   // трудность проверок
+  FAR: [null, [2, 7], [4, 10], [6, 13], [8, 16]], // дальность в клетках (+ уровень/5)
+  NAME: ['', 'простое дело', 'нелёгкое дело', 'опасное дело', 'смертельно опасное дело'],
+}, C.FRANK || {});
+const K = () => C.FRANK;
+const atKey = g => g.folkAt || g.loc;
+C.folkRankOf = (g, role, at) => { try { const r = C.relOf(g, role, at || atKey(g)); return Math.min(4, 1 + (C.relTier ? Math.min(3, C.relTier(r)) : 0)); } catch (e) { return 1; } };
+C.folkRankFor = (g, role, at) => { const want = C.folkRankOf(g, role, at), lv = Q.lvl(g); let rk = want; while (rk > 1 && lv < K().REQ[rk]) rk--; return {rank: rk, want}; };
+let CUR = null; // ранг, пока folkMakeJob делает дело
+{ const mk0 = Q.make; Q.make = function (g, src, opt) {
+    if (CUR) { opt = Object.assign({}, opt || {}); const rk = CUR.rank, lv = Q.lvl(g), add = Math.floor(lv / 5), f = K().FAR[rk];
+      if (!opt.diff) opt.diff = rk >= 3 ? 'hard' : rk === 2 ? (R.rand() < 0.5 ? 'mid' : 'hard') : (R.rand() < 0.4 ? 'easy' : 'mid');
+      if (f && !opt.far) opt.far = [f[0] + add, f[1] + add]; arguments[2] = opt; }
+    const j = mk0.call(this, g, src, opt);
+    if (CUR && j) { const rk = CUR.rank; j.rank = rk; if (j.pay) j.pay = Math.round(j.pay * K().PAY[rk] / 10) * 10;
+      if (rk >= 4) { const KI = Q.KIND[j.kind]; const m = ((KI && KI.mid) || []).filter(k => !j.stages.includes(k) && Q.OB[k]); if (m.length) j.stages.push(R.pick(m)); } }
+    return j; }; }
+{ const fm0 = C.folkMakeJob; C.folkMakeJob = function (g, role) {
+    const RF = C.folkRankFor(g, role); CUR = RF; let j; try { j = fm0.apply(this, arguments); } finally { CUR = null; }
+    if (j) { j.rank = RF.rank; if (RF.want > RF.rank) j.rankLocked = RF.want;
+      const say = rankSay(j, RF); if (say) j.rankSay = say; }
+    return j; }; }
+const SAY = {
+  1: null,
+  2: ['«Вы люди, видно, надёжные. Дело не из лёгких — да и плата не медная»'],
+  3: ['«Вам — доверю. Дело опасное, и платить буду как за опасное»', '«Чужому бы не сказал. Вам скажу: туда не всякий дойдёт, а кто дойдёт — не всякий вернётся»'],
+  4: ['«Это дело я никому не говорил. Смертельное. Зато и плата — какой я никому не давал»', '«Только вам, и только потому, что знаю вас. Там смерть ходит, и ходит не одна»'],
+};
+const LOCK = ['«Было бы у меня дело и посерьёзнее, да не по вам пока. Подрастёте — приходите»', '«Есть и потяжелее работа — но вам рано. Не обижайтесь: живыми вы мне нужнее»'];
+function rankSay(j, RF) { const L = SAY[j.rank], a = L ? L[(j.hook || 0) % L.length] : ''; const b = RF.want > RF.rank ? LOCK[(j.hook || 0) % LOCK.length] : ''; return [a, b].filter(Boolean).join(' '); }
+if (Q.offerLines) { const ol0 = Q.offerLines; Q.offerLines = function (g, j) { const L = ol0.apply(this, arguments); try { if (j && j.rankSay && j.v && j.v.giver) { const hk = j.txt && j.txt.hook ? String(j.txt.hook).slice(0, 40) : null, k = hk ? L.findIndex(l => l && String(l[1] || '').includes(hk)) : -1; L.splice(k >= 0 ? k + 1 : Math.min(2, L.length), 0, [j.v.giver.n, j.rankSay]); } } catch (e) {} return L; }; }
+/* сила врагов и трудность проверок — по рангу текущего дела */
+const curJob = g => { try { return g && g.curJob && Q.byId ? Q.byId(g, g.curJob) : null; } catch (e) { return null; } };
+{ const fo0 = Q.foes; Q.foes = function (g, thr, diff) { const j = curJob(g), k = j && j.rank && j.thr === thr ? K().FOE[j.rank] || 1 : 1; if (k === 1) return fo0.apply(this, arguments);
+    const D = Q.DIFF[diff] || Q.DIFF.mid, f0 = D.foe; D.foe = f0 * k; try { return fo0.apply(this, arguments); } finally { D.foe = f0; } }; }
+{ const dc0 = Q.dc; Q.dc = function (g, job, add) { const d = dc0.apply(this, arguments); return job && job.rank ? d + (K().DC[job.rank] || 0) : d; }; }
+/* в названии дела — слово ранга (только слова) */
+if (Q.title) { const t0 = Q.title; Q.title = function (j) { const t = t0.apply(this, arguments); return j && j.rank >= 3 && j.status === 'offer' ? t + ' (' + K().NAME[j.rank] + ')' : t; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* hearts_more.js */
 /* Колдовство — ещё реплики мастеров: по ремеслу и ступени, заигрывания, любовь, семья, грамотки. Только тексты.
    {n} — имя мастера, {N} — короткое имя, {h} — имя героя; {ns:м|ж} — по полу мастера, {hs:м|ж} — по полу героя. */
@@ -52066,7 +52122,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612011921"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612011921"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612011921"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612011921"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612012000"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612012000"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612012000"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612012000"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
