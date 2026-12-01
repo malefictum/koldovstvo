@@ -275,7 +275,8 @@ C.fwRehouse = function (g) { if (!g || !g.kvLoc || !g.heroes || g.net) return 0;
   Object.values(g.kvLoc).forEach(r => { if (!r || !(r.forest || r.junior) || r.st === 'gone' || r.st === 'wed') return; if (r.camp && r.camp !== g.camp) return; if (N[r.at]) return;
     const h = (g.heroes || []).find(x => x.id === r.hid); if (!h || h.dead) return;
     let L = C.heroHomes(g, h); if (!L.length) { const vis = k => { try { return !hiddenAt(g, k); } catch (e) { return true; } }; L = villages(g).filter(vis); if (!L.length) L = villages(g); }
-    if (!L.length) return; r.at = C.leastWives(g, L); r.camp = g.camp; moved++; });
+    if (!L.length) return; r.at = C.leastWives(g, L); r.camp = g.camp; moved++;
+    try { Object.values(((g.w2kids || {}).fam) || {}).forEach(F => { if (F && F.kv && F.kv.pid === 'loc:' + r.id) { F.at = r.at; F.camp = g.camp; } }); } catch (e) {} });
   return moved; };
 if (C.load) { const ldR = C.load; C.load = function () { const g = ldR.apply(this, arguments); try { C.fwRehouse(g); } catch (e) {} return g; }; }
 { const soR = C.sceneOf; C.sceneOf = function (g, id) { try { if (g && g.kvLoc && g.fwRhDay !== (g.day || 1) + '|' + g.camp) { g.fwRhDay = (g.day || 1) + '|' + g.camp; C.fwRehouse(g); } } catch (e) {} return soR.apply(this, arguments); }; }

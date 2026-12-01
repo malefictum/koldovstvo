@@ -27405,9 +27405,10 @@ C.worldPack = function (g) {
     if (k === 'kvLoc') Object.keys(v).forEach(x => { if (v[x] && v[x].st === 'wed') delete v[x]; });
     keys[k] = deep(v, f); });
   /* Ник 1.12: «куда пропали все дети» — дети от лесных и младших жён (семьи w2kids с kv) тоже едут в новую главу; годы — как «давно родился» */
-  try { const day = g.day || 1, L = Object.values(((g.w2kids || {}).fam) || {}).filter(F => F && F.kv && !F.gone && (F.kids || []).some(k => !k.dead))
+  try { const day = g.day || 1, L = Object.values(((g.w2kids || {}).fam) || {}).filter(F => F && F.kv && !F.gone && ((F.kids || []).some(k => !k.dead) || F.kvPreg))
       .map(F => { const o = JSON.parse(JSON.stringify(F)); o.kids = (o.kids || []).map(k => { k.ago = day - (k.born || day); delete k.born; return k; }); o.wedAgo = day - (o.wed || day); delete o.wed;
-        if (o.preg) { o.preg.ago = day - (o.preg.start || day); } return o; });
+        if (o.preg) { o.preg.ago = day - (o.preg.start || day); }
+        if (o.kvPreg) { const P = o.kvPreg; P.ago = day - (P.start || day); P.toldAgo = P.told ? day - P.told : null; delete P.start; delete P.due; delete P.told; delete P.seen; } return o; });
     if (L.length) keys.__kvKids = deep(L, f); } catch (e) {}
   return {v: 1, from: camp, day: g.day, keys, seen: Object.assign({}, g.seen || {})}; };
 /* начало главы (или Вечного мира): всё на свои места */
@@ -27419,12 +27420,18 @@ C.worldUnpack = function (g, P) {
       deep(P.keys.__kvKids, f).forEach(F => { if (!F || !F.id || g.w2kids.fam[F.id]) return; F.wed = day - (F.wedAgo || 0) - shift; delete F.wedAgo;
         F.kids = (F.kids || []).map(k => { k.born = day - (k.ago || 0) - shift; delete k.ago; return k; });
         if (F.preg) { F.preg.start = day - (F.preg.ago || 0) - shift; delete F.preg.ago; if (C.KIDS && C.KIDS.TERM) F.preg.due = F.preg.start + C.KIDS.TERM; }
+        if (F.kvPreg) { const P = F.kvPreg; P.start = day - (P.ago || 0) - shift; P.due = P.start + ((C.KIDS && C.KIDS.TERM) || 270); P.told = P.toldAgo != null ? Math.max(1, day - P.toldAgo - shift) : 0; delete P.ago; delete P.toldAgo; } if (F.kvPreg && F.kvPreg.due <= day) { g._kvDue = g._kvDue || {}; g._kvDue[F.id] = F.kvPreg.due; } // срок прошёл между главами — родится при первом же дне
         g.w2kids.fam[F.id] = F; }); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   Object.entries(P.keys).forEach(([k, v]) => { if (k === '__kvKids') return; const x = deep(v, f);
     if (typeof x === 'number') { g[k] = Math.max(g[k] || 0, x); return; }
     if (Array.isArray(x)) { g[k] = (g[k] || []).concat(x); return; }
     if (x && typeof x === 'object') g[k] = Object.assign({}, x, g[k] || {}); });
   g.seen = Object.assign({}, P.seen || {}, g.seen || {}); };
+/* родился, пока шли годы между главами: возраст — от срока, а не от первого дня главы */
+if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const r = ps0.apply(this, arguments);
+  try { if (g && g._kvDue) { Object.keys(g._kvDue).forEach(id => { const F = ((g.w2kids || {}).fam || {})[id]; if (!F) { delete g._kvDue[id]; return; } if (F.kvPreg) return;
+      const k = (F.kids || [])[F.kids.length - 1]; if (k) k.born = g._kvDue[id]; delete g._kvDue[id]; }); if (!Object.keys(g._kvDue).length) delete g._kvDue; } } catch (e) {}
+  return r; }; }
 const cc0 = C.closeCampaign;
 C.closeCampaign = function (g) {
   let P = null; try { const ch0 = g && g.chron; if (!(ch0 && ch0.done && ch0.done.includes(g.camp))) P = C.worldPack(g); } catch (e) { if (C.BF_DEBUG) console.error(e); }
