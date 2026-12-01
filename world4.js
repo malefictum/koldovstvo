@@ -2697,8 +2697,10 @@ C.fcWives = function (g, h) {
 };
 C.fcAway = (g, key) => mercs(g).find(m => m && m.fwComp && m.fwComp.key === key) || null;
 const famsOf = (g, h, W) => { let F = []; try { F = C.kidsFams ? C.kidsFams(g) : []; } catch (e) { F = []; }
-  const fk = W.filter(w => w.kind === 'first').map(w => w.role + '@' + w.at), ja = W.filter(w => w.kind === 'junior').map(w => w.at);
-  return F.filter(x => x && x.hero === h.id && (fk.includes(x.key) || (x.role === 'kv' && ja.includes(x.at)))); };
+  const fk = W.filter(w => w.kind === 'first').map(w => w.role + '@' + w.at), jr = W.filter(w => w.kind === 'junior'), jp = jr.map(w => 'loc:' + w.rid), ja = jr.map(w => w.at);
+  /* младшую узнаём по её собственной семье (kv.pid), а не по селу: в одном доме живут многие, и чужая беременность — не её (Ник 2.12) */
+  const pidOf = x => x && x.kv ? (typeof x.kv === 'string' ? x.kv : x.kv.pid) : null;
+  return F.filter(x => x && x.hero === h.id && (fk.includes(x.key) || (x.role === 'kv' && (pidOf(x) ? jp.includes(pidOf(x)) : ja.includes(x.at))))); };
 C.fcKids = (g, h) => { const W = C.fcWives(g, h); return famsOf(g, h, W).reduce((a, F) => a.concat((F.kids || []).filter(k => k && !k.dead && !k.went)), []); };
 const pregOf = (g, h, w) => famsOf(g, h, [w]).some(F => (F.preg && F.preg.mom !== 'hero') || F.kvPreg);
 const homeAt = (g, w) => { if (w.kind === 'first') { const s = (g.homeSp || {})[w.role]; return (s && s.at) || w.at; } const r = (g.kvLoc || {})[w.rid]; return (r && r.at) || w.at; };
