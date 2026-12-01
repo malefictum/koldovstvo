@@ -35930,8 +35930,10 @@ C.estateDay = function (g) {
       const k = x < rk.raid ? 'raid' : x < rk.raid + rk.fire ? 'fire' : x < rk.raid + rk.fire + rk.blight ? 'blight' : null;
       if (k) { e.trouble = {k, day: g.day}; C.note(g, TROUBLE[k].news(g, e)); }
     } else if (g.day - e.trouble.day >= 10) C.estateResign(g, e, true);
-    if (e.steward && !e.trouble && g.day - e.payDay >= 7) {
-      e.payDay = g.day; const sum = Math.floor(e.acc), mine = r10(sum * (1 - C.stewardShare(g)));
+    const wf = C.estateWife ? C.estateWife(g, e) : null; // Ник 1.12: дело ведёт жена — весь доход вам
+    if ((e.steward || wf) && !e.trouble && g.day - e.payDay >= 7) {
+      e.payDay = g.day; const sum = Math.floor(e.acc), mine = r10(sum * (wf ? 1 : 1 - C.stewardShare(g)));
+      if (wf && mine > 0) { if (C.estateCredit) C.estateCredit(g, e, mine); else g.purse += mine; e.acc = 0; C.note(g, C.estateWifeNote(g, e, wf, mine)); return; }
       if (mine > 0) { if (C.estateCredit) C.estateCredit(g, e, mine); else g.purse += mine; e.acc = 0; C.note(g, `Управляющий ${(nodes(g)[e.node] || {}).name && C.placeAt ? C.placeAt('из', nodes(g)[e.node].name) : 'из села'} прислал ${R.priceText(mine)}: столько за седмицу дал${['izba', 'dvor', 'ugol'].includes(e.kind) ? '' : 'а'} ${E[e.kind].short}. Свою долю он, как уговорено, оставил себе.`); }
     }
   });
@@ -36065,7 +36067,7 @@ C.estateLines = function (g) {
   C.estates(g).forEach(e => {
     const K = E[e.kind]; let s = `${C.estateName(g, e)} — ${K.lv[e.level]}`;
     if (e.trouble) s += `. Беда: ${TROUBLE[e.trouble.k].name}, ждут хозяина`;
-    else if (K.week) s += `. Доход ≈ ${R.priceText(r10(C.estateWeek(g, e)))} в неделю, ${e.acc >= 10 ? 'накоплено ' + R.priceText(r10(Math.floor(e.acc))) : 'пока ничего не накоплено'}${e.steward ? ', ведёт управляющий' : ''}`;
+    else if (K.week) s += `. Доход ≈ ${R.priceText(r10(C.estateWeek(g, e)))} в неделю, ${e.acc >= 10 ? 'накоплено ' + R.priceText(r10(Math.floor(e.acc))) : 'пока ничего не накоплено'}${C.estateWife && C.estateWife(g, e) ? ', ведёт ' + C.estateWife(g, e).n.split(' ')[0] + ' — весь доход вам' : e.steward ? ', ведёт управляющий' : ''}`;
     if (e.kind === 'povozka') s += `. Поднимает ещё ${C.weightWord ? C.weightWord(C.estateCarry(g) * 0.41) : C.estateCarry(g) + ' фунтов'}, по тракту быстрее`;
     if (e.kind === 'ugol') s += `. В сундуке ${C.stash(g).length} из ${C.stashCap(g)}`;
     if (e.blight && g.day < e.blight && !e.trouble) s += `. После неурожая — до ${e.blight}-го дня почти пусто`;
@@ -36110,11 +36112,12 @@ SC.est_home = g => {
       ch.push({t: 'Смириться', do: g2 => { const r = C.estateResign(g2, C.estates(g2).find(x => x.id === e.id)); g2.estLast = r.text; return 'est_home'; }});
       return;
     }
-    if (K.week) lines.push(['n', `Приносит около ${R.priceText(r10(C.estateWeek(g, e)))} в неделю${e.kind === 'izba' ? ({autumn: ' — жатва, самое время', spring: ' — весна, пока больше сеют, чем жнут', winter: ' — зима, живут тем, что в амбаре', summer: ''})[season(g)] : ''}.${e.steward ? ` Управляющий шлёт серебро раз в неделю и берёт себе ${Math.round(C.stewardShare(g) * 100)} долей из сотни.` : ''}`]);
+    if (K.week) lines.push(['n', `Приносит около ${R.priceText(r10(C.estateWeek(g, e)))} в неделю${e.kind === 'izba' ? ({autumn: ' — жатва, самое время', spring: ' — весна, пока больше сеют, чем жнут', winter: ' — зима, живут тем, что в амбаре', summer: ''})[season(g)] : ''}.${e.steward && !(C.estateWife && C.estateWife(g, e)) ? ` Управляющий шлёт серебро раз в неделю и берёт себе ${Math.round(C.stewardShare(g) * 100)} долей из сотни.` : ''}`]);
     if (e.acc >= 10) ch.push({t: `Забрать накопленное (${R.priceText(r10(Math.floor(e.acc)))})`, own: e.owner || undefined, do: g2 => { const t = C.estateCollect(g2, true); g2.estLast = t.join(' ') || 'Пока нечего забирать.'; return 'est_home'; }});
     if (e.level < 3) { const pr = C.estatePrice(e.kind, e.level + 1);
       ch.push({t: `Расширить: ${K.lv[e.level + 1]} — ${R.priceText(pr)}`, own: e.owner || undefined, if: g2 => g2.purse >= pr, off: `не хватает серебра: нужно ${R.priceText(pr)}`, do: g2 => { const r = C.estateUpgrade(g2, C.estates(g2).find(x => x.id === e.id)); g2.estLast = r.err || r.text; return 'est_home'; }}); }
-    if (K.week) ch.push({own: e.owner || undefined, t: e.steward ? 'Отказать управляющему — забирать самим' : `Поставить управляющего (берёт ${C.stewardShareText ? C.stewardShareText(g) : 'долю дохода'})`,
+    const wfE = C.estateWife ? C.estateWife(g, e) : null; if (wfE) lines.push(['n', C.estateWifeLine(g, e, wfE)]);
+    if (K.week && !wfE) ch.push({own: e.owner || undefined, t: e.steward ? 'Отказать управляющему — забирать самим' : `Поставить управляющего (берёт ${C.stewardShareText ? C.stewardShareText(g) : 'долю дохода'})`,
       do: g2 => { const x = C.estates(g2).find(y => y.id === e.id); C.estateSteward(g2, x, !x.steward); g2.estLast = x.steward ? 'Управляющий кланяется: «Каждую седмицу гонец будет у вас с серебром».' : 'Управляющему заплатили за труды и отпустили.'; return 'est_home'; }});
     if (e.kind === 'kuznya') {
       ch.push({t: 'Наточить оружие отряду (даром)', do: g2 => { const r = C.estateSharpen(g2); g2.estLast = r.err || r.text; return 'est_home'; }});
@@ -52063,7 +52066,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612011841"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612011841"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612011841"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612011841"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612011853"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612011853"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612011853"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612011853"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

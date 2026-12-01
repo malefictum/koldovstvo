@@ -27404,12 +27404,23 @@ C.worldPack = function (g) {
     if (k === 'folkRel') Object.keys(v).forEach(x => { const r = v[x]; if (r && (r.bond === 'wed' || r.bond === 'kin')) delete v[x]; }); // семья едет своим путём
     if (k === 'kvLoc') Object.keys(v).forEach(x => { if (v[x] && v[x].st === 'wed') delete v[x]; });
     keys[k] = deep(v, f); });
+  /* Ник 1.12: «куда пропали все дети» — дети от лесных и младших жён (семьи w2kids с kv) тоже едут в новую главу; годы — как «давно родился» */
+  try { const day = g.day || 1, L = Object.values(((g.w2kids || {}).fam) || {}).filter(F => F && F.kv && !F.gone && (F.kids || []).some(k => !k.dead))
+      .map(F => { const o = JSON.parse(JSON.stringify(F)); o.kids = (o.kids || []).map(k => { k.ago = day - (k.born || day); delete k.born; return k; }); o.wedAgo = day - (o.wed || day); delete o.wed;
+        if (o.preg) { o.preg.ago = day - (o.preg.start || day); } return o; });
+    if (L.length) keys.__kvKids = deep(L, f); } catch (e) {}
   return {v: 1, from: camp, day: g.day, keys, seen: Object.assign({}, g.seen || {})}; };
 /* начало главы (или Вечного мира): всё на свои места */
 C.worldUnpack = function (g, P) {
   if (!g || !P || !P.keys || !onMap(g)) return; const back = fromXY(g), camp = g.camp;
   const f = t => (t === CAMP_TOK ? camp : back(t) || t);
-  Object.entries(P.keys).forEach(([k, v]) => { const x = deep(v, f);
+  try { if (P.keys.__kvKids) { const day = g.day || 1, shift = Math.max(0, C.ageGap ? C.ageGap(P.from, g.camp) || 0 : 0) * (C.AGE_YEAR || 360);
+      g.w2kids = g.w2kids || {}; g.w2kids.fam = g.w2kids.fam || {};
+      deep(P.keys.__kvKids, f).forEach(F => { if (!F || !F.id || g.w2kids.fam[F.id]) return; F.wed = day - (F.wedAgo || 0) - shift; delete F.wedAgo;
+        F.kids = (F.kids || []).map(k => { k.born = day - (k.ago || 0) - shift; delete k.ago; return k; });
+        if (F.preg) { F.preg.start = day - (F.preg.ago || 0) - shift; delete F.preg.ago; if (C.KIDS && C.KIDS.TERM) F.preg.due = F.preg.start + C.KIDS.TERM; }
+        g.w2kids.fam[F.id] = F; }); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  Object.entries(P.keys).forEach(([k, v]) => { if (k === '__kvKids') return; const x = deep(v, f);
     if (typeof x === 'number') { g[k] = Math.max(g[k] || 0, x); return; }
     if (Array.isArray(x)) { g[k] = (g[k] || []).concat(x); return; }
     if (x && typeof x === 'object') g[k] = Object.assign({}, x, g[k] || {}); });
@@ -29980,7 +29991,7 @@ C.kvAutoDay = function (g) {
   Object.values(g.kvLoc || {}).forEach(r => { if (!r || ['wed', 'gone'].includes(r.st) || (r.camp && r.camp !== g.camp)) return; const h = heroes(g).find(x => x.id === r.hid); if (!h) return;
     const nm = String(r.n).split(' ')[0];
     if (r.ask && r.ask.k === 'gift' && C.kvAskSend) { const why = C.kvAskSend(g, r); if (why) short(g, `Письмо из ${place(g, r.at)}: «Просила я гостинца — а ты и того не прислал. Видно, не до меня тебе», — пишет ${nm}. В кошеле не хватило серебра.`, 'gift|' + r.id); }
-    const kid = Object.values((g.w2kids || {}).fam || {}).some(F => F && F.kv && F.kv.pid === 'loc:' + r.id && (F.kids || []).some(k => !k.dead));
+    const kid = Object.values((g.w2kids || {}).fam || {}).some(F => F && F.kv && (F.kv === 'loc:' + r.id || F.kv.pid === 'loc:' + r.id) && (F.kids || []).some(k => !k.dead));
     if (kid && (!r.supD || d - r.supD >= ((C.KV_HEART || {}).SUPPORT_GAP || 30))) { const sum = C.kvAskSum ? C.kvAskSum(g, r) : 30;
       if ((g.purse || 0) >= sum) { g.purse -= sum; r.supD = d; r.supN = (r.supN || 0) + 1; r.rel = Math.min(C.kvRelMax(r), (r.rel || 0) + 3);
         Object.values(g.w2kids.fam).forEach(F => { if (F.kv && F.kv.pid === 'loc:' + r.id) (F.kids || []).forEach(k => { k.fatherGave = (k.fatherGave || 0) + 1; }); });

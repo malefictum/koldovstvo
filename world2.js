@@ -24086,7 +24086,7 @@ G.C = C;
 C.kidsPack = function (g) {
   if (!famOn(g)) return;
   const day = g.day || 1;
-  C.kidsFams(g).forEach(F => { if (F.gone) return; const h = alive(g, F.hero); if (!h || !h.spouse) return;
+  C.kidsFams(g).forEach(F => { if (F.gone || F.kv) return; /* дети лесных/младших жён едут своим путём (world_carry) — раньше затирали детей жены */ const h = alive(g, F.hero); if (!h || !h.spouse) return;
     h.spouse.kids = {wedAgo: day - (F.wed || day), nights: F.nights || 0, nameAsk: st(g).nameAsk || null,
       kids: (F.kids || []).filter(k => !k.went).map(k => Object.assign({}, k, {ago: day - k.born})),
       preg: F.preg ? Object.assign({}, F.preg, {ago: day - F.preg.start}) : null}; });
@@ -24097,7 +24097,7 @@ const kidsUnpack = (g, h, gap) => {
   const S = st(g), day = g.day || 1, shift = Math.max(0, gap || 0) * (C.AGE_YEAR || 360);
   const F = C.kidsFams(g).find(f => f.hero === h.id && !f.gone && (g.folkRel || {})[f.key] && g.folkRel[f.key].bond === 'wed' && g.folkRel[f.key].who === h.id);
   if (!F) return;
-  Object.values(S.fam).forEach(f => { if (f !== F && f.hero === h.id && !f.gone) delete S.fam[f.id]; }); // старая запись этого же дома — уже не нужна
+  Object.values(S.fam).forEach(f => { if (f !== F && f.hero === h.id && !f.gone && !f.kv) delete S.fam[f.id]; }); // семьи с лесными/младшими жёнами (f.kv) не трогаем (Ник 1.12: пропадали дети) // старая запись этого же дома — уже не нужна
   F.wed = day - (pk.wedAgo || 0) - shift; F.nights = pk.nights || 0;
   F.kids = (pk.kids || []).map(k => { const o = Object.assign({}, k, {fam: F.id, born: day - (k.ago || 0) - shift}); delete o.ago; if (!o.n) { o.n = (o.opts || [])[0] || (o.sex === 'f' ? 'Милава' : 'Ждан'); o.byMom = 1; } return o; });
   if (pk.nameAsk && S.nameAsk === pk.nameAsk) S.nameAsk = null;
