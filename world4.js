@@ -1433,6 +1433,9 @@ const markSeen = g => { const n = nodes(g)[g.loc]; if (n && C.CVG.KINDS.includes
 C.cvgTowns = g => { const N = nodes(g), S = C.cvgSeen(g);
   // старые сохранения: города, чьи сцены отряд уже открывал
   Object.keys(N).forEach(k => { if (C.CVG.KINDS.includes(N[k].kind) && !S[k] && g.visited && g.visited[N[k].scene] && Object.keys(N).filter(x => N[x].scene === N[k].scene).length === 1) S[k] = 1; });
+  // Ник 1.12: города из прошлых глав (тот же край, та же дорога) — караван туда ходит и в новой главе
+  try { const done = (g.chron && g.chron.done) || [], seen = {}; done.forEach(id => { const M = C.CAMPS[id] && C.CAMPS[id].map && C.CAMPS[id].map.nodes; if (M) Object.values(M).forEach(n => { if (n && n.name) seen[n.name] = 1; }); });
+    Object.keys(N).forEach(k => { if (C.CVG.KINDS.includes(N[k].kind) && !S[k] && seen[N[k].name]) S[k] = 1; }); } catch (e) {}
   return Object.keys(N).filter(k => k !== g.loc && C.CVG.KINDS.includes(N[k].kind) && S[k] && shown(g, k)); };
 C.cvgHours = (g, to) => { try { if (W && W.isHex && W.isHex(g)) { const w = W.world(g), a = w.nodeAt[g.loc], b = w.nodeAt[to]; if (a && b) return Math.max(C.CVG.MIN_H, Math.round(W.dist(a, b) * C.CVG.H_PER_CELL)); } } catch (e) {}
   const N = nodes(g), A = N[g.loc] || {}, B = N[to] || {}; return Math.max(C.CVG.MIN_H, Math.round(Math.hypot((A.x || 0) - (B.x || 0), (A.y || 0) - (B.y || 0)) / 4)); };
