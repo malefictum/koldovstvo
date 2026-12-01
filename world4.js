@@ -265,10 +265,25 @@ const templeAt = (g, at) => { if (!C.kvTempleHere) return false; const l0 = g.lo
 C.wifeTempleAt = templeAt;
 /* селятся там, где нет храма Ока; есть храм — изба за околицей (Ник 28.11) */
 const villages = g => { const N = nodes(g), all = Object.keys(N).filter(k => VIL.includes(N[k].kind)), free = all.filter(k => !templeAt(g, k)); return free.length ? free : all; };
+/* Ник 1.12: «жён лесных порасселяй: есть дома — по своим домам, где построены; нет — по сёлам равномерно» */
+C.heroHomes = (g, h) => { const N = nodes(g), out = [];
+  Object.values((g && g.homeSp) || {}).forEach(s => { if (s && !s.gone && !s.abandoned && (!h || s.hero === h.id || s.exHero === h.id) && N[s.at] && (!s.camp || s.camp === g.camp) && !out.includes(s.at)) out.push(s.at); });
+  Object.keys((g && g.fhome) || {}).forEach(k => { const a = k.split('@')[1]; if (a && N[a] && !out.includes(a) && Object.values(g.homeSp || {}).some(s => s && s.at === a && !s.gone && (!h || s.hero === h.id))) out.push(a); });
+  return out; };
+C.leastWives = (g, L) => { const n = {}; L.forEach(k => { n[k] = 0; }); Object.values((g && g.kvLoc) || {}).forEach(r => { if (r && (r.forest || r.junior) && r.st !== 'gone' && n[r.at] != null) n[r.at]++; }); return L.slice().sort((a, b) => n[a] - n[b])[0]; };
+C.fwRehouse = function (g) { if (!g || !g.kvLoc || !g.heroes || g.net) return 0; const N = nodes(g); let moved = 0;
+  Object.values(g.kvLoc).forEach(r => { if (!r || !(r.forest || r.junior) || r.st === 'gone' || r.st === 'wed') return; if (r.camp && r.camp !== g.camp) return; if (N[r.at]) return;
+    const h = (g.heroes || []).find(x => x.id === r.hid); if (!h || h.dead) return;
+    let L = C.heroHomes(g, h); if (!L.length) { const vis = k => { try { return !hiddenAt(g, k); } catch (e) { return true; } }; L = villages(g).filter(vis); if (!L.length) L = villages(g); }
+    if (!L.length) return; r.at = C.leastWives(g, L); r.camp = g.camp; moved++; });
+  return moved; };
+if (C.load) { const ldR = C.load; C.load = function () { const g = ldR.apply(this, arguments); try { C.fwRehouse(g); } catch (e) {} return g; }; }
+{ const soR = C.sceneOf; C.sceneOf = function (g, id) { try { if (g && g.kvLoc && g.fwRhDay !== (g.day || 1) + '|' + g.camp) { g.fwRhDay = (g.day || 1) + '|' + g.camp; C.fwRehouse(g); } } catch (e) {} return soR.apply(this, arguments); }; }
 C.wifeJunior = function (g, h, b) {
   const vis = k => { try { return !hiddenAt(g, k); } catch (e) { return true; } }; // только видимые сёла — чтобы прощальное слово и журнал назвали одно место (QA 29.11)
   const skip = [b.at, h.spouse && h.spouse.at].concat(C.juniorsOf(g, h).map(r => r.at)), V0 = villages(g).filter(vis), V = V0.filter(k => !skip.includes(k)), L = V.length ? V : V0.length ? V0 : villages(g);
-  const at = L.length ? L[hsh(b.key + h.id) % L.length] : b.at, name = (nodes(g)[at] || {}).name || 'село';
+  const H0 = C.heroHomes(g, h), atHome = H0.length ? C.leastWives(g, H0) : null; // Ник 1.12: есть свой дом — живёт там
+  const at = atHome || (L.length ? L[hsh(b.key + h.id) % L.length] : b.at), name = (nodes(g)[at] || {}).name || 'село';
   const r = C.kvMakeLoc(g, {at, hid: h.id, n: b.n, sex: b.sex, face: b.face, ppl: b.ppl, st: 'maid', t: v(b, 'считает вас своей женой', 'считает вас своим мужем')}, 100);
   if (r) { Object.assign(r, {fromBansh: b.key, forest: 1, junior: 1, banshPpl: b.ppl, rel: 100}); }
   g.banshRun = g.banshRun || {}; g.banshRun[b.key] = {hero: h.id, day: day(g), to: at, junior: 1, gen: b.gen || 0};
@@ -278,7 +293,7 @@ C.wifeJunior = function (g, h, b) {
     C.note(g, `Грамотка от ${Q.decl(s.n, s.sex).g}: ${line}`); }
   if (C.spiritAdd) try { C.spiritAdd(g, 2, `${b.n} спасена.`, h); } catch (e) {}
   const text = `${b.n} пересчитывает серебро трижды, потом прячет его за пазуху и вдруг кланяется вам в ноги — как кланяются мужу. «Я куплю избу в селе ${name}. С огородом. Буду ждать. Ты не забывай — я твоя». Наутро ${b.ves ? 'в весёлом доме' : 'в бане'} её уже нет.`;
-  C.note(g, `${b.n} уходит жить в село ${name} — одна, в свою избу. Считает ${Q.decl(h.name, h.sex).a} своим ${v(h, 'мужем', 'женой')}.`);
+  C.note(g, `${b.n} уходит жить ${atHome ? 'в ваш дом — ' + name : 'в село ' + name + ' — одна, в свою избу'}. Считает ${Q.decl(h.name, h.sex).a} своим ${v(h, 'мужем', 'женой')}.`);
   return {r, at, name, junior: 1, text};
 };
 if (C.banshRun) { const br0 = C.banshRun; C.banshRun = function (g, h, b) { if (C.forestFirst(h)) return C.wifeJunior(g, h, b); return br0.apply(this, arguments); }; }
@@ -973,7 +988,7 @@ if (C.kvMaybeKid) { const mkW = C.kvMaybeKid; C.kvMaybeKid = function (g, h, o, 
   try { if (!force && g && h && o && o.kind === 'local' && o.loc && h.sex !== 'f' && C.kvLocOf) { const r = C.kvLocOf(g, o.loc);
       if (r && isForestLoc(r) && r.sex === 'f') { const K0 = C.KIDS || {P: 0.15, P2: 0.25, SPACE: 720, MAX: 3}, d = day(g), pid = 'loc:' + r.id;
         const p = r.kidLastN === d - 1 ? (K0.P2 || K0.P) : K0.P; r.kidLastN = d;
-        const kids = (C.kidsFams ? C.kidsFams(g) : []).filter(f => f && f.kv && f.kv.pid === pid).reduce((a, f) => a.concat(f.kids || []), []);
+        const kids = (C.kidsFams ? C.kidsFams(g) : []).filter(f => f && f.kv && (f.kv === pid || f.kv.pid === pid)).reduce((a, f) => a.concat(f.kids || []), []);
         if (kids.some(k => d - (k.born || 0) < (K0.SPACE || 720))) return null;
         if (R.rand() >= p) return null;
         return mkW.call(this, g, h, o, true); } } } catch (e) {}
@@ -8374,40 +8389,56 @@ const nName = (g, at, camp) => ((nodes(g, camp)[at] || {}).name) || '';
 const first = n => String(n || '').split(' ')[0];
 const fx = (sex, m, f) => (sex === 'f' ? f : m);
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const cap1 = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+const HOWMANY = n => ['', 'одно дитя', 'двое детей', 'трое детей', 'четверо детей', 'пятеро детей', 'шестеро детей', 'семеро детей'][n] || 'много детей';
 const KIDW = {m: ['младенец', 'малец', 'отрок', 'юноша'], f: ['младенец', 'малая', 'отроковица', 'девушка']};
 const heroesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
 const ST = {maid: 'знакомая', lover: 'зазноба', wife: 'чужая жена', widow: 'вдова', bride: 'невеста'};
 const DRUZH = n => n <= 1 ? 'один воин' : n <= 4 ? 'несколько воинов' : n <= 6 ? 'полдесятка воинов' : n <= 12 ? 'десяток воинов' : n <= 30 ? 'несколько десятков воинов' : 'целая сотня';
 
 C.myPeople = function (g) {
-  const out = {places: [], road: [], far: []}; if (!g || !g.heroes) return out;
+  const out = {places: [], road: [], far: [], kids: [], own: []}; if (!g || !g.heroes) return out;
   const H = heroesOf(g), many = H.length > 1, byId = id => H.find(h => h.id === id), whose = id => { const h = byId(id); return many && h ? ` (${first(h.name)})` : ''; };
   const P = {}, seen = new Set();
   const xy = at => { if (!/^xy:/.test(String(at || ''))) return at; try { const c = G.W && G.W.world(g).cells[String(at).slice(3)]; return c && c.node ? c.node : null; } catch (e) { return null; } };
-  const names = new Set(); const put = (at, camp, row, home) => { if ((row.k === 'warm' || row.k === 'heart') && names.has(row.n)) return; if (row.k !== 'foe') names.add(row.n); const a0 = at; at = xy(at); if (a0 && !at) { out.far.push(Object.assign({}, row, {w: row.w + ' — в другом краю'})); return; }
+  const names = new Set(); const put = (at, camp, row, home) => { if ((row.k === 'warm' || row.k === 'heart') && names.has(row.n)) return; if (row.k !== 'foe') names.add(row.n); const a0 = at; at = xy(at); if (a0 && !at) { if ((!camp || camp === g.camp) && C.placeNameAt && /^xy:/.test(String(a0))) { const nm = C.placeNameAt(g, a0), x = P['nm:' + nm] || (P['nm:' + nm] = {at: a0, name: nm, home: false, rows: []}); if (home) x.home = true; x.rows.push(row); return; } out.far.push(Object.assign({}, row, {w: row.w + ' — в другом краю'})); return; }
     if (camp && camp !== g.camp) { out.far.push(Object.assign({}, row, {w: row.w + (nName(g, at, camp) ? ' — в другом краю' : '')})); return; }
     if (!at || !nodes(g)[at]) { out.far.push(row); return; }
     const key = row.k + '|' + first(row.n) + '|' + at; if (seen.has(key)) return; seen.add(key);
     const x = P[at] || (P[at] = {at, name: nName(g, at), home: false, rows: []}); if (home) x.home = true; x.rows.push(row); };
-  /* семья: супруги */
-  H.forEach(h => { const s = h.spouse; if (s) put(s.at, s.camp, {n: s.n, w: (s.sex === 'f' ? 'жена' : 'муж') + whose(h.id), k: 'fam'}, true); });
+  /* семья: супруги — ниже, после детей */
   Object.values(g.homeSp || {}).forEach(s => { if (!s) return; const h = byId(s.hero || s.exHero);
     if (s.widow && !s.gone) put(s.at, s.camp, {n: s.n, w: fx(s.sex, 'вдовец', 'вдова') + ' в вашем доме', k: 'fam'}, true);
     else if (h && (s.gone || s.abandoned) && s.exHero === h.id) put(s.at, s.camp, {n: s.n, w: fx(s.sex, 'брошенный муж', 'брошенная жена') + whose(h.id), k: 'fam'}); });
   /* дети */
-  try { (C.kidsFams ? C.kidsFams(g) : []).forEach(F => { if (!F || !byId(F.hero)) return; (F.kids || []).filter(k => !k.dead && !k.went).forEach(k => {
-    const stg = C.kidStage ? C.kidStage(g, k) : 1, w = KIDW[k.sex === 'f' ? 'f' : 'm'][stg] || 'дитя', mom = F.sp && F.sp.n ? first(F.sp.n) : '';
-    put(F.at, F.camp, {n: k.n || (k.sex === 'f' ? 'дочь' : 'сын'), w: (k.sex === 'f' ? 'дочь' : 'сын') + ', ' + w + (mom ? ', от ' + (decl(mom, F.sp.sex || 'f').g || mom) : '') + whose(F.hero), k: 'kid'}, true); }); }); } catch (e) {}
+  /* Ник 1.12: «выводить своих детей — сколько и у какой жены» — отдельным списком «Дети», а у жены — сколько от неё */
+  const kidsBy = {}; const momKey = F => (typeof F.kv === 'string' ? F.kv : F.kv && F.kv.pid) || (F.sp && F.sp.kv ? 'loc:' + F.sp.kv : '') || first(F.sp && F.sp.n);
+  try { (C.kidsFams ? C.kidsFams(g) : []).forEach(F => { if (!F || !byId(F.hero)) return; const K = (F.kids || []).filter(k => !k.dead && !k.went); if (!K.length) return;
+    const momN = (F.sp && F.sp.n) || (F.kv && F.kv.n) || 'мать', mk = momKey(F); kidsBy[mk] = (kidsBy[mk] || 0) + K.length; if (mk !== first(momN)) kidsBy[first(momN)] = (kidsBy[first(momN)] || 0) + K.length;
+    const place = (() => { try { const a = xy(F.at); return a && nodes(g)[a] ? nName(g, a) : (C.placeNameAt && (!F.camp || F.camp === g.camp) ? C.placeNameAt(g, F.at) : 'в другом краю'); } catch (e) { return ''; } })();
+    out.kids.push({n: momN, w: HOWMANY(K.length) + ': ' + K.map(k => { const stg = C.kidStage ? C.kidStage(g, k) : 1; return (k.n || (k.sex === 'f' ? 'дочь' : 'сын')) + ' (' + (k.sex === 'f' ? 'дочь' : 'сын') + ', ' + (KIDW[k.sex === 'f' ? 'f' : 'm'][stg] || 'дитя') + ')'; }).join(', ') + (place ? ' — ' + place : '') + whose(F.hero), k: 'kid'}); }); } catch (e) {}
+  const kidsOf = (id, n) => kidsBy['loc:' + id] || kidsBy[first(n)] || 0, kidsTail = (id, n) => { const c = kidsOf(id, n); return c ? ', ' + HOWMANY(c) + ' от вас' : ''; };
+  H.forEach(h => { const s = h.spouse; if (s) put(s.at, s.camp, {n: s.n, w: (s.sex === 'f' ? 'жена' : 'муж') + kidsTail(s.kv, s.n) + whose(h.id), k: 'fam'}, true); });
   /* наделы, своё село */
-  try { (C.estates ? C.estates(g) : []).forEach(e => { const E = (C.ESTATE || {})[e.kind]; put(e.node, null, {n: E ? E.name : 'надел', w: e.steward ? 'своё хозяйство, при управляющем' : 'своё хозяйство', k: 'land'}, true); }); } catch (e) {}
-  const W = g.ws || {};
-  if (W.fief) put(W.fief, null, {n: 'Своё село', w: 'люди кланяются вам в пояс', k: 'land'}, true);
+  /* Ник 1.12: «своё имущество — дома и постройки и доход» — отдельным списком «Имущество» */
+  const W = g.ws || {}; let inc = 0, cost = 0;
+  try { const homes = {}; Object.entries(g.homeSp || {}).forEach(([role, s]) => { if (!s || s.gone || s.abandoned || !byId(s.hero || s.exHero)) return; const key = role + '@' + s.at; if (homes[key]) return; homes[key] = 1;
+      const F = (g.fhome || {})[key] || {}, X = (C.FH && C.FH.EXT) || {}, ext = (F.ext || []).map(id => X[id] && X[id].n).filter(Boolean);
+      const top = ['terem', 'svetlica', 'gornitsa'].find(id => (F.ext || []).includes(id)), kind = top === 'terem' ? 'терем' : top === 'svetlica' ? 'дом со светлицей' : top === 'gornitsa' ? 'дом с горницей' : 'изба';
+      const pl = (s.camp && s.camp !== g.camp) ? 'в другом краю' : (nodes(g)[s.at] ? nName(g, s.at) : (C.placeNameAt ? C.placeNameAt(g, s.at) : ''));
+      let c = 0; try { c = C.hearthWeek ? C.hearthWeek(g, key) || 0 : 0; } catch (e) {} cost += c;
+      out.own.push({n: cap1(kind) + (pl ? ' — ' + pl : ''), w: (ext.length ? ext.join(', ').toLowerCase() : 'без пристроек') + (F.build && X[F.build.ext] ? '; строится: ' + X[F.build.ext].n.toLowerCase() : '') + (c && R.priceText ? '; дом в седмицу ест ' + R.priceText(c) : ''), k: 'land'}); });
+  } catch (e) {}
+  try { (C.estates ? C.estates(g) : []).forEach(e => { let v = 0; try { v = C.estateWeek ? C.estateWeek(g, e) || 0 : 0; } catch (x) {} inc += v;
+      out.own.push({n: C.estateName ? C.estateName(g, e) : 'надел', w: (e.steward ? 'при управляющем' : 'своё хозяйство') + (v && R.priceText ? '; в седмицу даёт ' + R.priceText(Math.round(v)) : ''), k: 'land'}); }); } catch (e) {}
+  if (W.fief) out.own.push({n: 'Своё село' + (nName(g, W.fief) ? ' — ' + nName(g, W.fief) : ''), w: 'люди кланяются вам в пояс', k: 'land'});
+  if (out.own.length && (inc || cost) && R.priceText) out.own.push({n: 'За седмицу', w: 'хозяйство даёт ' + (inc ? R.priceText(Math.round(inc)) : 'ничего') + ', дома едят ' + (cost ? R.priceText(Math.round(cost)) : 'ничего'), k: 'land'});
   if (W.liege) { const row = {n: W.liege.who || (C.wsLiegeName ? C.wsLiegeName(byId(W.hid) || H[0]) : 'князь'), w: 'ваш ' + (C.lordW ? C.lordW(g, 'n') : 'князь') + ': служба, жалование, приказы', k: 'lord'}; if (W.liege.at) put(W.liege.at, null, row); else out.far.push(row); }
   /* младшие жёны, зазнобы, знакомые */
   Object.values(g.kvLoc || {}).forEach(r => { if (!r || !byId(r.hid) || r.st === 'gone' || r.st === 'wed') return; const h = byId(r.hid);
     if (h.spouse && (h.spouse.kv === r.id || first(h.spouse.n) === first(r.n))) return;
     const jun = r.junior || (r.fromBansh && r.forest);
-    if (jun) { put(r.at, r.camp, {n: r.n, w: (h.sex === 'f' ? 'младший муж' : 'младшая жена') + whose(h.id), k: 'fam'}); return; }
+    if (jun) { put(r.at, r.camp, {n: r.n, w: (h.sex === 'f' ? 'младший муж' : 'младшая жена') + whose(h.id) + kidsTail(r.id, r.n), k: 'fam'}); return; }
     if (r.fromBansh) { put(r.at, r.camp, {n: r.n, w: 'спасённая' + (C.rnMembers ? ', из своих' : '') + whose(h.id), k: 'net'}); return; }
     if ((r.rel || 0) >= 30) put(r.at, r.camp, {n: r.n, w: (r.t || ST[r.st] || 'знакомая') + whose(h.id), k: 'heart'}); });
   /* тайная сеть — жёны из спасённых */
@@ -8424,16 +8455,17 @@ C.myPeople = function (g) {
   if (W.n) out.road.push({n: 'Дружина', w: DRUZH(W.n) + (W.liege ? ', жалование платит ' + (C.lordW ? C.lordW(g, 'n') : 'князь') : ', на вашем жаловании'), k: 'road'});
   (g.mercIdle || []).forEach(x => { if (x && x.hero) put(x.at, null, {n: x.hero.name, w: 'бывший спутник, ждёт в корчме', k: 'warm'}); });
   const O = {fam: 0, kid: 1, land: 2, lord: 3, net: 4, heart: 5, warm: 6, foe: 7};
+  if (!out.kids.length) out.kids.push({n: 'Детей пока нет', w: '', k: 'kid'});
   out.places = Object.values(P).map(x => (x.rows.sort((a, b) => (O[a.k] || 0) - (O[b.k] || 0)), x)).sort((a, b) => (b.home - a.home) || (b.rows.length - a.rows.length) || a.name.localeCompare(b.name));
   return out;
 };
-C.myPeopleCount = g => { const M = C.myPeople(g); return M.places.length + M.road.length + M.far.length; };
+C.myPeopleCount = g => { const M = C.myPeople(g); return M.places.length + M.road.length + M.far.length + M.kids.filter(k => k.w).length + M.own.length; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const MARK = {fam: '♥', kid: '•', land: '⌂', lord: '★', net: '✦', heart: '♡', warm: '·', foe: '✕', road: '›'};
 C.myPeopleHTML = function (g) {
-  const M = C.myPeople(g); const row = r => `<li class="mp-${r.k}"><span class="mp-m">${MARK[r.k] || '·'}</span> <b>${esc(r.n)}</b> — ${esc(r.w)}</li>`;
+  const M = C.myPeople(g); const row = r => `<li class="mp-${r.k}"><span class="mp-m">${MARK[r.k] || '·'}</span> <b>${esc(r.n)}</b>${r.w ? ' — ' + esc(r.w) : ''}</li>`;
   const block = (t, L, sub) => L.length ? `<div class="it" style="display:block"><b>${esc(t)}</b>${sub ? ` <span class="note">${esc(sub)}</span>` : ''}<ul class="jold" style="margin:4px 0 8px;list-style:none;padding-left:4px">${L.map(row).join('')}</ul></div>` : '';
-  const html = block('В дороге', M.road) + M.places.map(x => block(x.name, x.rows, x.home ? 'дом' : (x.at === g.loc ? 'вы здесь' : ''))).join('') + block('В другом краю и без места', M.far);
+  const html = block('Дети', M.kids) + block('Имущество', M.own) + block('В дороге', M.road) + M.places.map(x => block(x.name, x.rows, x.home ? 'дом' : (x.at === g.loc ? 'вы здесь' : ''))).join('') + block('В другом краю и без места', M.far);
   return html ? `<div class="list">${html}</div>` : '<p class="note">Своих людей пока нет: ни дома, ни родни, ни друзей по сёлам.</p>';
 };
 G.C = C;

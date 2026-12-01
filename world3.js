@@ -18721,6 +18721,7 @@ const placeName = (g, at) => { const ns = (C.CAMPS[g.camp] && C.CAMPS[g.camp].ma
   try { const m = /^xy:(\d+),(\d+)$/.exec(String(k)); if (m && G.W && G.W.world) { const w = G.W.world(g), c = +m[1], r = +m[2]; let best = null, bd = 1e9;
       Object.entries(w.nodeAt || {}).forEach(([id, x]) => { const d = Math.abs(x.c - c) + Math.abs(x.r - r); if (d < bd && ns[id]) { bd = d; best = id; } }); if (best) { const nm = ns[best].name, d = C.placeDecl && C.placeDecl(nm); return bd === 0 ? nm : 'хутор близ ' + (d && !d.fixed ? d.g : '«' + nm + '»'); } } } catch (e) {}
   return 'село'; };
+C.placeNameAt = placeName;
 const T_ = (h) => (C.profTier ? (id => C.profTier(h, id) || 0) : () => 0);
 const perfOf = h => { const t = T_(h); return 2 * (t('iskusstvo') + t('muzyka') + t('tanec')) + (h.cls === 'guslyar' ? 2 : 0) + (C.toolBonus ? C.toolBonus(h, 'music') || 0 : 0); };
 const nameOf = (g, sex, ppl) => { try { return Q.person(g, sex, ppl).n; } catch (e) { try { return Q.person(g, sex, 'nolgrim').n; } catch (e2) { return sex === 'f' ? 'Милава' : 'Ждан'; } } };
