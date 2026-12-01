@@ -7038,9 +7038,9 @@ const BOATS = set(['plot', 'cheln_dolblenka', 'cheln_naboynyy', 'doshchanik_rech
 const ID = {
   kuzn: set(['kotelok_zheleznyy', 'koshka_kryuk', 'kryuk_skalnyy', 'tsep_legkaya_30_sm', 'tsep_tyazhelaya_30_sm', 'zamok_grubyy', 'zamok_dobryy', 'tochilnyy_kamen', 'tochilo', 'zhelezo_1_ed', 'mednaya_ruda_1_ed', 'stal_1_ed', 'haralug_1_ed', 'podkovy_s_podkovkoy', 'kuznets_podkovat_konya', 'shpory']),
   bronnik: set(['kolchuzhnaya_popona', 'cheshuychatyy_konskiy_dospeh_nepolnyy', 'cheshuychatyy_konskiy_dospeh']),
-  shvea: set(['holst_arshin', 'igla_shveynaya', 'tkan_prostaya_1_ed', 'tkan_bogataya_1_ed', 'odeyalo_zimnee_ovchina', 'stirka', 'lenta_krasnaya']),
+  shvea: set(['kushak', 'holst_arshin', 'igla_shveynaya', 'tkan_prostaya_1_ed', 'tkan_bogataya_1_ed', 'odeyalo_zimnee_ovchina', 'stirka', 'lenta_krasnaya']),
   kozhevnik: set(['veshchmeshok_kotomka', 'meshok_bolshoy', 'meshok_malyy', 'koshel_poyasnoy_bolshoy', 'koshel_poyasnoy_malyy', 'burdyuk', 'kolchan', 'tul_dlya_gramot', 'odeyalo_zimnee_ovchina',
-    'peremetnye_sumy_bolshie', 'peremetnye_sumy_malye', 'povod', 'uzda_s_udilami', 'sedlo_verhovoe', 'sedlo_vyuchnoe', 'upryazh', 'homut_konskiy', 'steganyy_konskiy_dospeh', 'kozhanyy_konskiy_dospeh', 'nozhny_dlya_mecha', 'nozhny_dlya_nozha', 'poyas', 'sandalii']),
+    'peremetnye_sumy_bolshie', 'peremetnye_sumy_malye', 'povod', 'uzda_s_udilami', 'sedlo_verhovoe', 'sedlo_vyuchnoe', 'upryazh', 'homut_konskiy', 'steganyy_konskiy_dospeh', 'kozhanyy_konskiy_dospeh', 'nozhny_dlya_mecha', 'nozhny_dlya_nozha', 'poyas', 'sandalii', 'kushak', 'remen_kozh', 'wb_poyas', 'poyas_ratnyy']), // пояса под руку — у кожевника (Ник 2.12)
   znahar: set(['nabor_lekarya', 'korchazhka_glinyanaya_pod_zele', 'lekar_perevyazat_rany', 'lekar_lechit_bolezn', 'zele_lecheniya', 'protivoyadie', 'blagovoniya_puzyrek', 'banya']),
   knizhnik: set(['chernila_puzyrek', 'pisalo_i_beresta_10_listov', 'pergament_list', 'tul_dlya_gramot', 'kniga_char_pustaya_pergament', 'zvezdnye_tablitsy', 'vodyanye_chasy', 'mel', 'svecha_voskovaya',
     'znak_zvezdy', 'svyataya_voda_flyaga', 'retsept_chary']),
@@ -7060,7 +7060,7 @@ const ID = {
   korobeinik: set(['fakel', 'luchina_puchok_10', 'svecha_voskovaya', 'fonar_slyudyanoy', 'maslo_dlya_svetilnika_flyaga', 'ognivo_s_kremnem', 'verevka_penkovaya_15_m', 'verevka_shelkovaya_15_m', 'koshka_kryuk',
     'nabor_putnika', 'meshok_malyy', 'mel', 'mylo_0_5_kg', 'vosk_0_5_kg', 'kolokolchik', 'svistok', 'igla_shveynaya', 'lenta_krasnaya', 'korzina_malaya', 'pisalo_i_beresta_10_listov', 'svintsovye_shariki_k_prashche_10',
     'tochilnyy_kamen', 'koshel_poyasnoy_malyy', 'vesy_menyalnye', 'udochka_s_kryuchkami', 'lestnitsa_verevochnaya_3_m', 'koshka', 'vorovskoy_nabor', 'zele_lecheniya', 'protivoyadie', 'nabor_lekarya',
-    'harch_v_dorogu_na_den_suhari_vyalenoe_myaso', 'burdyuk', 'kolchan', 'onuchi', 'poyas', 'rukavitsy', 'chernila_puzyrek', 'pergament_list']),
+    'harch_v_dorogu_na_den_suhari_vyalenoe_myaso', 'burdyuk', 'kolchan', 'onuchi', 'poyas', 'rukavitsy', 'chernila_puzyrek', 'pergament_list', 'kushak', 'remen_kozh']),
 };
 /* служебное и то, чему в игре нет места: не продаётся вовсе (см. отчёт) */
 const NEVER = set(['zhrets_volhv_lechit_rany', 'zhrets_volhv_lechit_uveche', 'zhrets_volhv_snyat_proklyatie', 'zhrets_volhv_raspoznat_veshch', 'zhrets_volhv_iskuplenie', 'zhrets_volhv_posvyashchenie_ispytanie',
@@ -7149,8 +7149,8 @@ const REG_FACE_ROLES = {tk: ['kuzn', 'bronnik', 'kozhevnik', 'konyuh', 'snedi', 
 
 /* ---------- кто стоит на торгу ---------- */
 const POOL = {
-  'город': {all: ['kuzn', 'snedi', 'kupec', 'shvea'], opt: ['bronnik', 'kozhevnik', 'znahar', 'yuvelir', 'knizhnik', 'konyuh', 'gonchar', 'plotnik', 'ohotnik', 'korobeinik'], n: [6, 10]},
-  'торг': {all: ['snedi', 'kupec', 'konyuh', 'kozhevnik'], opt: ['kuzn', 'shvea', 'korobeinik', 'ohotnik', 'gonchar', 'yuvelir'], n: [6, 9]},
+  'город': {all: ['kuzn', 'snedi', 'kupec', 'shvea', 'znahar'], opt: ['bronnik', 'kozhevnik', 'yuvelir', 'knizhnik', 'konyuh', 'gonchar', 'plotnik', 'ohotnik', 'korobeinik'], n: [6, 10]},
+  'торг': {all: ['snedi', 'kupec', 'konyuh', 'kozhevnik', 'znahar'], opt: ['kuzn', 'shvea', 'korobeinik', 'ohotnik', 'gonchar', 'yuvelir'], n: [6, 9]},
   'площадь': {all: ['snedi', 'korobeinik', 'kupec'], opt: ['kuzn', 'shvea', 'kozhevnik', 'gonchar', 'yuvelir', 'knizhnik', 'znahar'], n: [5, 7]},
   'крепость': {all: ['kuzn', 'bronnik', 'snedi'], opt: ['konyuh', 'kozhevnik', 'korobeinik'], n: [3, 5]},
   'застава': {all: ['snedi'], opt: ['kuzn', 'bronnik', 'korobeinik', 'konyuh'], n: [2, 3]},
@@ -7337,7 +7337,7 @@ const placeOk = (g, role, x, ctx) => {
   return true;
 };
 /* основа, что не исчезает: дорожное, лечебное, еда, стрелы, корм */
-const STAPLE = x => (C.SHOP_KEEP || []).includes(x.id) || isFood(x) || !!(C.AMMO_PACK && C.AMMO_PACK[x.id]) || x.category === 'корм' || x.category === 'услуги' || x.category === 'ночлег' || FARM.has(x.id);
+const STAPLE = x => (C.SHOP_KEEP || []).includes(x.id) || !!(C.BELTS && C.BELTS[x.id]) || ['protivoyadie', 'zelye_protivoyadie', 'yad_prostoy', 'volchya_yagoda', 'bolegolov', 'durman'].includes(x.id) || isFood(x) || !!(C.AMMO_PACK && C.AMMO_PACK[x.id]) || x.category === 'корм' || x.category === 'услуги' || x.category === 'ночлег' || FARM.has(x.id);
 const SHARE = {market: 0.6, road: 0.5, village: 0.75};
 const kindOf = (g, at) => { if (/^road:/.test(at)) return 'road'; const n = nodeAt(g, at); if (!n) return 'village';
   return ['город', 'крепость', 'торг', 'площадь'].includes(n.kind) ? 'market' : ['стан', 'лагерь', 'застава'].includes(n.kind) ? 'road' : 'village'; };
@@ -32086,6 +32086,7 @@ const R = G.R, C = G.C;
 if (!R || !C || !C.beltOf || !C.WEAR || !G.DATA) return;
 const I = G.DATA.items, base = id => (R.baseId ? R.baseId(id) : id);
 C.BELTS = Object.assign({
+  poyas: {n: 1, noise: 0, name: 'Пояс', price: 30, w: 0.3, word: 'тихий', notes: 'Простой кожаный пояс. Одно место под руку, за него же затыкают топор и рукавицы — ноша чуть легче. Тихий.'}, // Ник 2.12: «пропали пояса» — простой пояс тоже носится как пояс
   kushak: {n: 1, noise: 0, name: 'Кушак тканый', price: 20, w: 0.2, word: 'тихий', notes: 'Широкий тканый кушак. Одно место под руку. Тихий — таиться не мешает.'},
   remen_kozh: {n: 2, noise: 1, name: 'Ремень кожаный', price: 100, w: 0.4, word: 'чуть поскрипывает', notes: 'Кожаный ремень с пряжкой. Два места под руку. Чуть поскрипывает — таиться немного труднее.'},
   wb_poyas: {n: 3, noise: 1, name: 'Пояс из волчьей шкуры', price: 200, w: 0.5, word: 'мех глушит — шумит не больше ремня', notes: 'Широкий пояс из волчьей шкуры, мехом наружу. Три места под руку, а мех глушит — шумит не больше простого ремня.'},
