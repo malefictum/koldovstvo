@@ -1451,7 +1451,17 @@ C.cvgTowns = g => { const N = nodes(g), S = C.cvgSeen(g);
   // Ник 1.12: города из прошлых глав (тот же край, та же дорога) — караван туда ходит и в новой главе
   try { const done = (g.chron && g.chron.done) || [], seen = {}; done.forEach(id => { const M = C.CAMPS[id] && C.CAMPS[id].map && C.CAMPS[id].map.nodes; if (M) Object.values(M).forEach(n => { if (n && n.name) seen[n.name] = 1; }); });
     Object.keys(N).forEach(k => { if (C.CVG.KINDS.includes(N[k].kind) && !S[k] && seen[N[k].name]) S[k] = 1; }); } catch (e) {}
-  return Object.keys(N).filter(k => k !== g.loc && C.CVG.KINDS.includes(N[k].kind) && S[k] && shown(g, k)); };
+  const own = C.cvgOwn(g);
+  return Object.keys(N).filter(k => k !== g.loc && ((C.CVG.KINDS.includes(N[k].kind) && S[k]) || own[k]) && shown(g, k)); };
+/* Ник 1.12: «чтобы был полный список и своих мест тоже» — свой дом, свои дела, своё село, сёла жён: туда обоз тоже довезёт */
+C.cvgOwn = g => { const N = nodes(g), O = {}, add = (k, w) => { if (k && N[k]) (O[k] = O[k] || []).includes(w) || O[k].push(w); };
+  try { Object.values(g.homeSp || {}).forEach(s => { if (s && !s.gone && !s.abandoned && (!s.camp || s.camp === g.camp)) add(s.at, 'ваш дом'); });
+    (g.estate || []).forEach(e => { const K = (C.ESTATE || {})[e.kind]; if (e && e.node && K && !K.mobile) add(e.node, K.short || 'своё дело'); });
+    if (g.ws && g.ws.fief) add(g.ws.fief, 'своё село');
+    const al = (C.alive ? C.alive(g) : g.heroes || []).map(h => h.id), inParty = new Set((g.mercs || []).map(m => String(m.name || '').split(' ')[0]));
+    const wv = {}; Object.values(g.kvLoc || {}).forEach(r => { if (!r || !(r.forest || r.junior) || ['gone', 'wed'].includes(r.st) || !al.includes(r.hid) || (r.camp && r.camp !== g.camp) || inParty.has(String(r.n || '').split(' ')[0])) return; (wv[r.at] = wv[r.at] || []).push(String(r.n || '').split(' ')[0]); });
+    Object.entries(wv).forEach(([k, L]) => add(k, L.length === 1 ? 'там живёт ' + L[0] : L.length <= 3 ? 'там живут ' + L.join(', ') : 'там живут ваши жёны')); } catch (e) {}
+  return O; };
 C.cvgHours = (g, to) => { try { if (W && W.isHex && W.isHex(g)) { const w = W.world(g), a = w.nodeAt[g.loc], b = w.nodeAt[to]; if (a && b) return Math.max(C.CVG.MIN_H, Math.round(W.dist(a, b) * C.CVG.H_PER_CELL)); } } catch (e) {}
   const N = nodes(g), A = N[g.loc] || {}, B = N[to] || {}; return Math.max(C.CVG.MIN_H, Math.round(Math.hypot((A.x || 0) - (B.x || 0), (A.y || 0) - (B.y || 0)) / 4)); };
 const whenWord = h => h <= 8 ? 'полдня пути' : h <= 16 ? 'день пути' : h <= 36 ? 'два дня пути' : h <= 60 ? 'три дня пути' : 'несколько дней пути';
@@ -1465,18 +1475,19 @@ C.cvgGo = function (g, to) {
 };
 const SC = {cvg_list: g => {
   const L = C.cvgTowns(g), back = (nodes(g)[g.loc] || {}).scene || 'map';
-  const ch = L.map(k => ({t: `${nodes(g)[k].name} — ${whenWord(C.cvgHours(g, k))}, ${R.priceText(C.CVG.PRICE)}`, if: g2 => (g2.purse || 0) >= C.CVG.PRICE, off: 'не хватает серебра', do: g2 => { const r = C.cvgGo(g2, k); return r.ok ? r.scene : back; }}));
+  const OW = C.cvgOwn(g); L.sort((a, b) => (OW[b] ? 1 : 0) - (OW[a] ? 1 : 0));
+  const ch = L.map(k => ({t: `${nodes(g)[k].name}${OW[k] ? ' (' + OW[k].join('; ') + ')' : ''} — ${whenWord(C.cvgHours(g, k))}, ${R.priceText(C.CVG.PRICE)}`, if: g2 => (g2.purse || 0) >= C.CVG.PRICE, off: 'не хватает серебра', do: g2 => { const r = C.cvgGo(g2, k); return r.ok ? r.scene : back; }}));
   ch.push({t: 'Назад', do: () => back});
-  return {title: 'Караван', bg: 'town', lines: [['n', L.length ? 'У ворот собирается обоз: возы, охрана с копьями, лошади под попонами. Старшина обоза берёт плату вперёд и не спрашивает, кто вы. Дорога — спокойная: ни засад, ни ночёвок в поле, кормёжка — обозная.' : 'Караван ходит только туда, где вы уже бывали. В новые города дорогу прокладывайте сами.']], choices: ch}; }};
+  return {title: 'Караван', bg: 'town', lines: [['n', L.length ? 'У ворот собирается обоз: возы, охрана с копьями, лошади под попонами. Старшина обоза берёт плату вперёд и не спрашивает, кто вы. Дорога — спокойная: ни засад, ни ночёвок в поле, кормёжка — обозная.' : 'Караван ходит только в свои места и туда, где вы уже бывали. В новые города дорогу прокладывайте сами.']], choices: ch}; }};
 Object.values(C.CAMPS || {}).forEach(cp => { if (cp && cp.scenes) Object.assign(cp.scenes, SC); });
 if (C.register) { const rg0 = C.register; C.register = function (camp) { const r = rg0.apply(this, arguments); try { Object.assign((C.CAMPS[camp.id] || camp).scenes, SC); } catch (e) {} return r; }; }
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) {
   const sc = so0.apply(this, arguments);
-  try { if (!sc || !g || !g.heroes) return sc; const n = nodes(g)[g.loc]; if (!n || id !== n.scene || !C.CVG.KINDS.includes(n.kind)) return sc;
-    markSeen(g); if (sc.choices.some(c => c.go === 'cvg_list')) return sc;
+  try { if (!sc || !g || !g.heroes) return sc; const n = nodes(g)[g.loc]; if (!n || id !== n.scene) return sc; const isTown = C.CVG.KINDS.includes(n.kind); if (!isTown && !C.cvgOwn(g)[g.loc]) return sc; // из своих мест обоз тоже ходит
+    if (isTown) markSeen(g); if (sc.choices.some(c => c.go === 'cvg_list')) return sc;
     const i = Math.max(0, ...sc.choices.map(c => c.i || 0)) + 1, b = sc.choices.length && /^(Назад|Уйти|На карту|Уйти на карту)/.test(sc.choices[sc.choices.length - 1].label || '') ? 1 : 0;
-    sc.choices.splice(sc.choices.length - b, 0, {i, go: 'cvg_list', label: 'Уехать с караваном в другой город', do: () => 'cvg_list'});
+    sc.choices.splice(sc.choices.length - b, 0, {i, go: 'cvg_list', label: isTown ? 'Уехать с караваном в другой город' : 'Уехать с обозом', do: () => 'cvg_list'});
   } catch (e) {}
   return sc;
 };
