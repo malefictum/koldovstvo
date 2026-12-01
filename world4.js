@@ -2946,7 +2946,7 @@ C.sceneOf = function (g, id) {
     if (id === 'folk' && g.folkRole) { const at = g.folkAt || g.loc, s = (g.homeSp || {})[g.folkRole], h = s && heroById(g, s.hero);
       const W = h ? C.fcWives(g, h) : [], w = W.find(x => x.kind === 'first' && x.role === g.folkRole && x.at === at);
       if (w && C.fcAway(g, w.key)) { sc.lines = awayLines(g, h, w, W).map(t => ['n', t]).concat((sc.lines || []).filter(l => l && l[0] !== 'n' ? false : /^(Пока вас не было|— )/.test(String(l[1] || ''))));
-        sc.choices = sc.choices.filter(c => !c.own && !/^(Поговорить по душам|Остаться дома на ночь|Учиться|Посидеть с ней|Расспросить|Поцеловать|Подарить)|ночь: /.test(c.label || c.t || '')); homeChoice(g, sc, w, 'folk'); }
+        sc.choices = sc.choices.filter(c => /^(Остаться дома на ночь|Ночь дома уже была)/.test(c.label || c.t || '') || !c.own && !/^(Поговорить по душам|Учиться|Посидеть с ней|Расспросить|Поцеловать|Подарить)|ночь: /.test(c.label || c.t || '')); sc.choices = sc.choices.map(c => (c && c.label === 'Остаться дома на ночь' && c.dis && !/уже/.test(c.dis)) ? Object.assign({}, c, {dis: undefined}) : c); homeChoice(g, sc, w, 'folk'); }
       else if (w && W.length >= 2 && !g.folkLast) { const o = otherLine(g, h, w, W); if (o) sc.lines = (sc.lines || []).concat([['n', o]]); takeChoice(g, sc, h, w, 'folk'); }
       else if (w && W.length >= 2) takeChoice(g, sc, h, w, 'folk'); }
     // младшая в своей избе
