@@ -18704,7 +18704,7 @@ if (!R || !C || !C.CAMPS || !C.KVT || !C.kvAfter) return;
 const T = C.KVT, fill = C.kvFill;
 Object.assign(C.KV, Object.assign({
   GUEST_CH: [0.1, 0.25, 0.45], GUEST_GAP: 3, LOCAL_V: 0.55, LOCAL_T: 0.35, LOCAL_ST: {widow: 0.35, maid: 0.35, wife: 0.3},
-  LATER: 0.6, LATER_DAYS: [6, 25], REL_GUEST: 40, REL_NO: 20, REL_TALK: 6, REL_GIFT: 8, REL_NIGHT: 5, NIGHT_MIN: 50, GAIN: 0.4, // Ник 29.11: «слишком быстро» — прирост вдвое-втрое медленнее, ночь не с первого дня
+  LATER: 0.6, LATER_DAYS: [6, 25], REL_GUEST: 40, REL_NO: 20, REL_TALK: 6, REL_GIFT: 8, REL_NIGHT: 8, NIGHT_MIN: 50, GAIN: 0.2, // Ник 2.12: дневной потолок убран — приросты дробные и мельче, большие поступки дают много // Ник 29.11: «слишком быстро» — прирост вдвое-втрое медленнее, ночь не с первого дня
  
   SVAT_REL: 80, SVAT_PREG: 50, SVAT_DAYS: 21, SVAT_MEETS: 12, REL_SLOW: 120, REL_CAP0: 55, REL_CAP_MEET: 3, RUN_REL: 85, GIFT_P: 50, HUSB: 0.12, HUSB_N: 0.06, HUSB_KNOWS: 0.3, HUSB_MAX: 0.45, VIRA: 150, FIGHT_DC: 13,
 }, C.KV.VES || {}));
@@ -18916,8 +18916,8 @@ SC.kv_local = g => {
     let add = K().REL_TALK + 2 * R.mod((hh.stats || {}).cha || 10) + Math.floor(R.rand() * 5) + Math.round(2 * (C.kvAgeMod ? C.kvAgeMod(hh, x.st === 'maid' ? 19 : x.st === 'widow' ? 40 : 28, {widow: x.st === 'widow'}) : 0)); if (dirty) add = Math.floor(add / 2);
     if (C.dressRelMul && C.kvRankWho) add = Math.round(add * C.dressRelMul(hh, C.kvRankWho(x))); // наряд — по сословию того, кто смотрит
     if (x.meetDay !== day(g2)) { x.meetDay = day(g2); x.meets = meetsOf(x) + 1; }
-    add = Math.round(add * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW));   // чем ближе, тем медленнее (Ник 25.11: не влюбляются за неделю; 29.11 — ещё медленнее)
-    x.rel = Math.min(relCap(x), x.rel + Math.max(1, add)); if (C.passH) C.passH(g2, 1);
+    add = add * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW); // дробно (Ник 2.12)   // чем ближе, тем медленнее (Ник 25.11: не влюбляются за неделю; 29.11 — ещё медленнее)
+    x.rel = Math.min(relCap(x), x.rel + Math.max(0.2, add)); if (C.passH) C.passH(g2, 1);
     const rkv = x.st === 'wife' && C.KV_RANK && C.KV_RANK[x.rank] ? (C.KV_RANK[x.rank].power ? 'power' : x.rank === 'kupec' ? 'kupec' : null) : null;
     const vv = C.kvVoice ? ((rkv && R.rand() < 0.5 && C.kvVoice('talkRank', rkv, x.sex)) || (R.rand() < 0.65 && C.kvVoice('talk', x.st, x.sex))) : null;
     g2.kvLast = fill(vv || pick(T.talk[x.sex === 'f' ? 'f' : 'm']), {h: hh, p}) + (dirty ? ` Только морщится украдкой: от ${decl(hh.name, hh.sex).g} несёт дорогой.` : ''); return 'kv_local'; }});
@@ -18928,11 +18928,11 @@ SC.kv_local = g => {
     const x = C.kvLocOf(g2, r.id); const sum = Math.max(0, Math.min(g2.purse || 0, g2._sum || K().GIFT_P)); delete g2._sum; if (!x || !sum) return 'kv_local';
     g2.purse -= sum; x.giftDay = day(g2); delete g2.kvArt;
     const q = sum / C.kvGiftWant(g2, x), f = x.sex === 'f', up = n => { x.rel = Math.min(relCap(x), Math.max(0, x.rel + n)); };
-    const base = Math.max(1, Math.round(K().REL_GIFT * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW)));
+    const base = Math.max(0.3, K().REL_GIFT * K().GAIN * Math.max(0.25, 1 - x.rel / K().REL_SLOW));
     g2.kvGiftMood = q < 0.35 ? 'low' : q < 0.8 ? 'cold' : q <= 2.5 ? 'ok' : 'much';
     if (q < 0.35) { up(-(3 + Math.floor(R.rand() * 4))); g2.kvLast = f ? `${x.n} вертит в руках дешёвую ленточку и поджимает губы: «Это ты мне? Спасибо… Соседке Мишка с мельницы и то бусы принёс». Обиделась.` : `${x.n} глядит на гостинец и хмыкает: «Щедро. На вечер хватит — на семечки». Обиделся.`; }
     else if (q < 0.8) { up(1); g2.kvLast = f ? `${x.n} благодарит — вежливо, но без огонька: «Спасибо. Пригодится». Видно, ждала другого.` : `${x.n} кивает: «Спасибо». И только.`; }
-    else if (q <= 2.5) { up(base + (q >= 1.3 ? 1 : 0)); g2.kvLast = f ? `Платок с вышитыми птицами, медовый пряник, бусы из речного жемчуга. ${x.n} прячет улыбку, но гостинец прибирает в сундук, бережно.` : `Новый нож с костяной рукоятью, кисет, хмельной мёд в жбане. ${x.n} крутит нож в руках и смеётся: «Угадала ведь»`; }
+    else if (q <= 2.5) { up(base + (q >= 1.3 ? 0.5 : 0)); g2.kvLast = f ? `Платок с вышитыми птицами, медовый пряник, бусы из речного жемчуга. ${x.n} прячет улыбку, но гостинец прибирает в сундук, бережно.` : `Новый нож с костяной рукоятью, кисет, хмельной мёд в жбане. ${x.n} крутит нож в руках и смеётся: «Угадала ведь»`; }
     else { up(Math.max(1, base - 1)); g2.kvLast = f ? `${x.n} ахает и прячет гостинец за спину: «Ты с ума сошёл? Люди увидят — что скажут?» Рада — и напугана.` : `${x.n} неловко отводит глаза: «Это слишком. Я не из тех, кого покупают». Но гостинец всё же берёт.`;
       if (x.st === 'wife') x.husbHint = (x.husbHint || 0) + 1; }
     return 'kv_local'; }});
@@ -19030,7 +19030,7 @@ C.KV_TICK.push(later);
 C.kvLocalNight = function (g2, rid, force) {
     const r = C.kvLocOf(g2, rid); if (!r) return 'kv_local'; const p = {n: r.n, sex: r.sex};
     const x = r, hh = heroById(g2, r.hid); if (!x || !hh || (!force && C.kvLocalWhy(g2, x, 'night'))) return 'kv_local';
-    x.nightDay = day(g2); x.nights = (x.nights || 0) + 1; x.rel = Math.min(relCap(x), x.rel + Math.max(1, Math.round(K().REL_NIGHT * K().GAIN)));
+    x.nightDay = day(g2); x.nights = (x.nights || 0) + 1; x.rel = Math.min(relCap(x), x.rel + K().REL_NIGHT * K().GAIN * Math.max(0.5, 1 - x.rel / K().REL_SLOW));
     freeNight(g2, 'peasant', placeName(g2, x.at));
     const caught = !!(x.hb && x.st === 'wife' && R.rand() < Math.min(K().HUSB_MAX, K().HUSB + K().HUSB_N * (x.nights - 1) + 0.05 * (x.husbHint || 0) + (x.hb.knows ? K().HUSB_KNOWS : 0))); // ушла от мужа — муж больше не ходит (Ник 25.11); и при живом муже не каждую ночь
     const say = T.nightSay && T.nightSay[x.st] && T.nightSay[x.st][x.sex === 'f' ? 'f' : 'm']; // у каждой — свои слова ночью (Ник 25.11)
@@ -24657,7 +24657,7 @@ const placeName = (g, at) => { try { const n = C.CAMPS[g.camp].map.nodes[at]; re
 const hsh = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const decl = (n, sex) => (C.Q && C.Q.decl ? C.Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
 const she = r => r.sex === 'f', who = r => r.n, verb = (r, f, m) => (she(r) ? f : m);
-const K = {GAP: [14, 24], TERM: 14, GIFT: 20, KID: 1.5, COLD: 30, MEND: 3, REL_GIFT: 4, REL_VISIT: 5, REL_FAR: 10, FAR: 20, WARM_BACK: 50, OKO_CAP: 20};
+const K = {GAP: [14, 24], TERM: 14, GIFT: 20, KID: 1.5, COLD: 30, MEND: 3, REL_GIFT: 18, REL_VISIT: 6, REL_FAR: 12, /* Ник 2.12: личная просьба выполнена — заметный шаг */ FAR: 20, WARM_BACK: 50, OKO_CAP: 20};
 C.KV_ASK = K;
 const eligible = (g, r) => { if (!r || r.newHome || ['wed', 'gone'].includes(r.st) || (r.camp && r.camp !== g.camp)) return false; const h = heroById(g, r.hid); if (!h) return false;
   if (h.spouse && h.spouse.n === r.n && h.spouse.at === r.at) return false; return kidWith(g, r) || (r.rel || 0) >= 40 || !!r.cold || !!r.ask; };
@@ -28847,7 +28847,7 @@ if (C.register) { const reg0 = C.register; C.register = function (camp) { const 
 (function (G) {
 'use strict';
 const R = G.R, C = G.C; if (!R || !C || !C.kvLocOf) return;
-const W = 3, N = 1, X = -3, XX = -6; // тепло, ровно, холодно, обидно
+const W = 1.5, N = 0.5, X = -2, XX = -5; // Ник 2.12: без дневного потолка — тёплый ответ даёт меньше // тепло, ровно, холодно, обидно
 /* тема: [зачин, [ответ, её слово, сдвиг], …] */
 const T = (o, ...r) => ({o, r});
 const Tk = (s0, s1, o, ...r) => ({o, r, s0, s1}); // о дитяти: от какой поры до какой (0 — младенец, 1 — малой, 2 — отрок, 3 — почти взрослый)
@@ -29863,7 +29863,7 @@ if (C.walkClose) { const wc0 = C.walkClose; C.walkClose = function (g, S) { try 
         x.hb.dead = day(g); x.st = 'widow'; x.t = 'вдова'; delete x.hb.plan; if (g.kvHbTgt && g.kvHbTgt.r === x.id) delete g.kvHbTgt;
         if (h && C.crimeAdd) try { C.crimeAdd(g, h, 'murder', {seen: !!wit, noWit: true, quiet: 1, why: 'муж знакомой', place: 'village'}); } catch (e) {}
         if (C.repAdd && wit) C.repAdd(g, x.at, -2, 'убит муж');
-        x.hbClean = wit ? 0 : 1; x.hbAmbush = 0; if (x.hb.bad) x.rel = Math.min(C.kvRelMax(x), (x.rel || 0) + 10); else { x.hbGood = 1; }
+        x.hbClean = wit ? 0 : 1; x.hbAmbush = 0; if (x.hb.bad) x.rel = Math.min(C.kvRelMax(x), (x.rel || 0) + 15); else { x.hbGood = 1; }
         C.note(g, `Утром ${x.hb.n} не проснулся. ${wit ? 'Кто-то видел ночью чужого у его избы.' : 'Никто ничего не видел.'} ${x.n.split(' ')[0]} — вдова.`); } } } catch (e) {}
   return wc0.apply(this, arguments); }; }
 /* сцена */
@@ -29874,7 +29874,7 @@ const sc = function (g) {
     C.kvLikes(r); daily(g);
     // остывает, если редко ходишь, а Обаяние низкое
     if (r.seenD && d - r.seenD > 4 && mod(h, 'cha') < 0 && !r.coolD) { r.rel = Math.max(0, r.rel - Math.min(15, Math.round((d - r.seenD - 4) * -mod(h, 'cha') / 2))); }
-    if (r.seenD !== d) { r.seenD = d; r.relB = r.rel; } else { const cap = K.DAYCAP + Math.max(-2, mod(h, 'cha')) / 3 + likeMod(h, r) / 3; if (r.rel > r.relB + Math.max(1, cap)) r.rel = Math.round(r.relB + Math.max(1, cap)); }
+    if (r.seenD !== d) { r.seenD = d; r.relB = r.rel; } // дневного потолка больше нет (Ник 2.12): мелкое — раз в день и дробно, большие поступки — целиком
     // сроки: обещал/требовала свадьбу — не посватался
     const due = r.demand || r.promise; if (due && d > due && !wedTo(g, r)) { const was = r.demand; delete r.demand; delete r.promise;
       if (was && high(r)) { r.st = 'gone'; r.goneDay = d; r.rel = 0; if (C.repAdd) C.repAdd(g, r.at, -3, 'скандал: обещал жениться и не женился'); g.kvLast = null; C.note(g, `${r.n} не дождалась сватов: всему селу рассказала, каков ${h.name}, и выставила за порог.`); return Object.assign({}, out, {lines: [['n', `${r.n} не пускает на порог: «Срок вышел. Иди, куда шёл». Соседи смотрят из-за плетней.`]], choices: out.choices.filter(c => c.t === 'Уйти')}); }

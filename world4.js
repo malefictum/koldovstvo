@@ -14488,7 +14488,7 @@ const others = (g, o) => { const inParty = new Set((g.mercs || []).filter(m => m
 C.homeNightAll = function (g, pre) { const o = myHome(g); if (!o) return null; const {homeW, party} = pre || others(g, o); if (!homeW.length && !party.length) return null;
   const full = [String(o.s.n || '')].concat(homeW.map(r => String(r.n || '')), party.map(m => String(m.name || ''))), cnt = {}; full.forEach(n => { cnt[first(n)] = (cnt[first(n)] || 0) + 1; });
   const names = full.map(n => cnt[first(n)] > 1 ? n : first(n)), d = day(g), got = [];
-  homeW.forEach(r => { r.nightDay = d; r.nights = (r.nights || 0) + 1; r.rel = Math.min(C.kvRelMax ? C.kvRelMax(r) : 100, (r.rel || 0) + 2);
+  homeW.forEach(r => { r.nightDay = d; r.nights = (r.nights || 0) + 1; r.rel = Math.min(C.kvRelMax ? C.kvRelMax(r) : 100, (r.rel || 0) + 1);
     try { const F = C.kvMaybeKid && C.kvMaybeKid(g, o.h, {kind: 'local', p: {n: r.n, sex: 'f'}, loc: r.id}); if (F && F.kvPreg) got.push(first(r.n)); } catch (e) {} });
   party.forEach(m => { m.fwComp.night = d; m.fwComp.nights = (m.fwComp.nights || 0) + 1;
     const r = Object.values(g.kvLoc || {}).find(x => x && x.hid === o.h.id && String(x.n || '') === String(m.name || '') && !['gone', 'wed'].includes(x.st));
