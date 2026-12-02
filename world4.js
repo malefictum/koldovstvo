@@ -20548,6 +20548,49 @@ if (C.newGame) { const ng = C.newGame; C.newGame = function () { const g = ng.ap
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* shop_links.js */
+/* Колдовство — где у мастера купить (Ник 2.12: «знахарь не продаёт зелий; торговцы-специалисты много чего не продают»).
+   Причина была не в товаре, а в дверях: лавка знахаря (зелья, противоядия, травы) открывалась только общей кнопкой «Купить припасов» / «На дорогу»,
+   а в избе у той же знахарки (мастер folk.js, «Изба знахарки») кнопки товара не было — только учёба, заказы и «продать травы».
+   В городе изба знахарки и вовсе не показывалась (мастерица-знахарка живёт по сёлам), а лавка знахаря в городе была — но спрятана в общий список.
+   Теперь:
+   • у мастера, если на этом месте есть лавка его ремесла, — «Посмотреть товар: …» (знахарка — зелья и травы, кузнец — оружие, швея — одежда,
+     охотник, купец, ювелир, книжник);
+   • если мастер на месте есть, а лавки его ремесла в списке торговцев нет — лавка добавляется (у сельской знахарки теперь всегда есть зелья);
+   • на «Торге» — «Лавки: все торговцы» (тот же список, что за «Купить припасов»), чтобы знахаря, охотника, торговку снедью было где найти;
+   • плотник продаёт простые заготовки для посоха (дуб, осина, ясень, черёмуха, орешник, клён, ива). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.TRD || !C.trdRoster || !C.sceneOf) return;
+const FOLK2TRD = {}; Object.keys(C.TRD).forEach(r => { const f = C.TRD[r].folk; if (f && !FOLK2TRD[f]) FOLK2TRD[f] = r; });
+const nodeAt = (g, at) => { try { const cp = C.CAMPS[g.camp]; return cp && cp.map && cp.map.nodes && cp.map.nodes[String(at || '').replace(/^road:.*@/, '')]; } catch (e) { return null; } };
+/* лавка ремесла мастера, что живёт на этом месте */
+const ro0 = C.trdRoster;
+C.trdRoster = function (g, at, any) { const out = ro0.apply(this, arguments);
+  try { if (!out.length || /^road:/.test(String(at || g.trdAt || g.loc))) return out; const n = nodeAt(g, at || g.trdAt || g.loc); if (!n || !C.FOLK) return out;
+    Object.keys(FOLK2TRD).forEach(f => { const F = C.FOLK[f], r = FOLK2TRD[f]; if (F && (F.kinds || []).includes(n.kind) && !out.includes(r) && ['herb', 'forge', 'weave', 'hunt'].includes(f)) out.push(r); }); } catch (e) {}
+  return out; };
+/* заготовки посоха — у плотника */
+const ZAG = /^zag_(dub|osina|yasen|cheremuha|oreh|klen|iva)$/;
+if (C.trdRolesOf) { const rr0 = C.trdRolesOf; C.trdRolesOf = function (x) { const out = rr0.apply(this, arguments); try { const id = typeof x === 'string' ? x : x && x.id; if (ZAG.test(id || '') && !out.includes('plotnik')) return out.concat('plotnik'); } catch (e) {} return out; }; }
+/* мастер → его лавка */
+const WHAT = r => (C.TRD[r] && C.TRD[r].what) || 'товар';
+const so = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+  try { if (sc && Array.isArray(sc.choices) && g && !g.net && !g.dungeon) {
+    if (id === 'folk' && g.folkRole && FOLK2TRD[g.folkRole] && !sc.choices.some(c => c && c.slShop)) { const at = g.folkAt || g.loc, r = FOLK2TRD[g.folkRole];
+      if (C.trdRoster(g, at).includes(r)) { const key = C.trdKey(r, at);
+        const i = sc.choices.findIndex(c => /^(Назад|Уйти)/.test(String(c.label || c.t || ''))); const ch = {t: 'Посмотреть товар: ' + WHAT(r), label: 'Посмотреть товар: ' + WHAT(r), slShop: 1, free: 1,
+          do: g2 => { g2.trdAt = at; g2.trdKey = key; g2.trdLast = null; g2.shopMode = 'trader'; g2.shopBack = 'folk'; g2.shopIdent = null; return {shop: true, back: 'folk'}; }};
+        if (i >= 0) sc.choices.splice(i, 0, ch); else sc.choices.push(ch); } }
+    if (townScene(g, id) && !sc.choices.some(c => c && c.slAll) && C.trdRoster(g, g.loc).length > 1) { patchDist();
+      sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: 'Лавки: все торговцы', label: 'Лавки: все торговцы', slAll: 1, free: 1, do: g2 => C.trdOpen(g2, id, id)}); } } } catch (e) {}
+  return sc; };
+const townScene = (g, id) => { const n = nodeAt(g, g.loc); return !!(n && n.scene === id && /город|торг|площадь|крепость/.test(n.kind || '')); };
+let distOk = 0; const patchDist = () => { if (distOk || !Array.isArray(C.DIST_RULES)) return; distOk = 1; C.DIST_RULES.unshift([c => (c && c.slAll ? 'torg' : undefined)]); };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* districts.js */
 /* Колдовство — районы места (Ник 30.11: «Лента стала огромной. Разгрузить ленту по блокам кнопками в городах: как сделаны
    места — это районы: рыночная площадь, корчма, конюшня, кузня, храм, богатый дом, мыльня, дом книжника. Человек жмёт место —
