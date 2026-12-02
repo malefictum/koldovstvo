@@ -396,6 +396,7 @@ button.prow:hover{background:rgba(255,255,255,.3)}button.prow.on{box-shadow:inse
 .klh small{font:700 11px var(--t-label);letter-spacing:.14em;text-transform:uppercase;color:#8b6a3a}.klh h3{margin:2px 0;font:400 26px/1.25 var(--t-display)}
 .kltext{margin:0;padding:14px 18px;font:italic 18px/1.55 var(--t-text);color:#3a2a18;background:linear-gradient(#e9dcc0,#dccaa3);border:1px solid #b39a6e;border-radius:3px 10px 4px 12px;box-shadow:inset 0 0 18px rgba(120,90,50,.25)}
 .kltalk{display:grid;gap:8px;padding:12px 14px;background:linear-gradient(#e9dcc0,#dccaa3);border:1px solid #b39a6e;border-radius:3px 10px 4px 12px;box-shadow:inset 0 0 18px rgba(120,90,50,.25);max-height:60vh;overflow:auto}.kl-ln{display:flex;gap:10px;align-items:flex-start}.kl-ln .kface.sm{width:48px;height:48px;border-radius:50%;border:2px solid #8a6d44;flex:none}.kl-ln span.kface.sm{border-color:transparent}.kl-ln b{font:700 13px var(--t-label);color:#6b4a22}.kl-ln small{margin-left:6px;font:12px var(--t-text);color:#8b6a3a}.kl-ln p{margin:2px 0 0;font:italic 17px/1.45 var(--t-text);color:#3a2a18}.kl-ln.cont{margin-top:-4px}
+.mpack{display:grid;gap:12px;max-width:620px}.mpack>h3{margin:0;font:400 24px/1.25 var(--t-display)}.mp-card{display:grid;gap:10px;padding:10px 0;border-bottom:1px solid rgba(139,106,58,.35)}.mp-card .kface{width:52px;height:52px}.mp-card .klh h3{font-size:21px}.mp-card .kltext{font-size:16px;padding:10px 14px}.mp-card.wait{border-left:3px solid #b5842f;padding-left:10px}.mp-sub{font:700 11px var(--t-label);letter-spacing:.14em;text-transform:uppercase;color:#8b6a3a}
 .klgift{margin:0;color:var(--ink-2)}
 .title .khall{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:16px 22px;min-height:84px;text-align:left;border:1px solid var(--brass);border-radius:10px;background:linear-gradient(90deg,rgba(18,13,8,.92),rgba(18,13,8,.55)),url(img/bg_s_tavern.webp) center 40%/cover;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .title .khall::before{display:none!important}.title .khall:hover{border-color:var(--brass-2);box-shadow:0 0 0 2px rgba(231,201,131,.25),0 6px 24px rgba(0,0,0,.45)}
@@ -52563,7 +52564,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020542"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020542"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020542"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020542"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020551"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020551"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020551"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020551"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54992,8 +54993,36 @@ function drawDMap(anim) {
 }
 window.addEventListener('resize', () => { if ($('#main .dmap')) drawDMap(false); });
 /* грамотка от любимых и родных: догоняет в дороге */
+/* пачка вестей (Ник 2.12: «иногда игра присылает 10 грамот… сразу в одно окно всё собирать с нужными кнопками»):
+   две и больше грамоток — одним окном, каждая своей карточкой со своими кнопками; простые прочитаны сразу,
+   с выбором — уходят из очереди, когда на них ответили. В конце пачки — что говорят в отряде (если пора). */
+let MAIL_PACK = null;
+const mailHead = m => m.head ? m.head : m.kind === 'wed' ? (m.sex === 'f' ? 'От жены' : 'От мужа') : m.kind === 'brat' ? (m.sex === 'f' ? 'От посестры' : 'От побратима') : m.mercAsk ? 'Просьба наёмника' : 'От того, кто ждёт';
+function showMailPack() {
+  if (!MAIL_PACK) {
+    const ms = (g.mail || []).slice(); MAIL_PACK = {ms, done: {}, talk: []};
+    g.mail = (g.mail || []).filter(m => (m.acts || []).length && C.mailAct); // простые — прочитаны
+    try { const hNow = (g.day || 1) * 24 + (C.hourOf ? C.hourOf(g) : 12);
+      if (TALK_OK && C.compTalkBatch && !(C.sporNext && C.sporNext(g)) && !(g.talkAt != null && hNow - g.talkAt < TALK_GAP_H && hNow >= g.talkAt)) {
+        const t = C.compTalkBatch(g); if (t && t.length) { MAIL_PACK.talk = t; g.talkAt = hNow; g.w2rest = 0; } } } catch (e) {}
+    save(); }
+  const P = MAIL_PACK, hr = C.alive(g)[0], left = P.ms.filter((m, i) => (m.acts || []).length && C.mailAct && !P.done[i]).length;
+  const card = (m, i) => { const acts = (m.acts || []).length && C.mailAct;
+    const btns = !acts ? '' : P.done[i] ? `<p class="note">${esc(P.done[i])}</p>` : `<div class="row" style="gap:6px;flex-wrap:wrap">${m.acts.map(x => `<button class="btn small ${x.id === 'send' ? 'primary' : ''}" data-mpi="${i}" data-mpa="${esc(x.id)}">${esc(x.t)}</button>`).join('')}</div>`;
+    return `<div class="mp-card${acts && !P.done[i] ? ' wait' : ''}"><div class="klh">${faceHTML(m.face, 'kface')}<div><small>${esc(mailHead(m))}</small><h3>${esc(m.from)}</h3><div class="note">${esc(m.t || '')}${m.to ? ' · кому: ' + esc(m.to) : ''}</div></div></div>
+      <p class="kltext">${esc(m.text)}</p>${m.gift ? `<p class="klgift">В свёртке — <b>${esc(m.gift)}</b>.</p>` : ''}${btns}</div>`; };
+  const talk = P.talk.length ? `<div class="mp-card"><small class="mp-sub">В отряде говорят</small>${P.talk.map(x => `<div class="tk-l o">${faceHTML(x.face || '', 'tk-fs')}<div class="tk-b"><b>${esc(x.from)}</b><p>${esc(unq(x.text))}</p></div></div>`).join('')}</div>` : '';
+  openModal(`<div class="mpack"><h3>Вести: ${P.ms.length} ${P.ms.length < 5 ? 'грамотки' : 'грамот'}${P.talk.length ? ' и слово отряда' : ''}</h3>${P.ms.map(card).join('')}${talk}
+    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="mp-ok"${left ? ' disabled title="сперва ответьте на грамотки с выбором"' : ''}>${left ? 'Ждут ответа: ' + left : 'Спрятать грамотки за пазуху'}</button></div></div>`, 'md', {sticky: true, keep: !!P.shown}); P.shown = 1;
+  $('#modal').querySelectorAll('[data-mpi]').forEach(b => b.onclick = () => { const i = +b.dataset.mpi, m = P.ms[i], id = b.dataset.mpa; if (P.done[i]) return;
+    const k = (g.mail || []).indexOf(m); if (k >= 0) g.mail.splice(k, 1);
+    const a = (m.acts || []).find(x => x.id === id); C.mailAct(g, m, id); P.done[i] = 'Ответ: ' + ((a && a.t) || 'дан') + '.'; save(); renderTop(); showMailPack(); });
+  if ($('#mp-ok')) $('#mp-ok').onclick = () => { if (left) return; MAIL_PACK = null; closeModal(); setTimeout(showMail, 300); setTimeout(() => { if (TALK_OK) showCompTalk(); }, 700); };
+}
 function showMail() {
   if (!g || NETG() || battle || !C.mailNext) return; const m = C.mailNext(g); if (!m || !$('#modal').hidden) return;
+  if (MAIL_PACK) MAIL_PACK = null;
+  if ((g.mail || []).length >= 2) return showMailPack();
   C.mailDone(g); save();
   if (m.mercAsk && (m.acts || []).length && C.mailAct) { // просьба наёмника — разговор, а не грамотка
     const hr = C.alive(g).find(x => x.name === m.to) || C.alive(g)[0], act = id => () => { C.mailAct(g, m, id); save(); renderTop(); closeModal(); setTimeout(showMail, 300); setTimeout(() => { if (TALK_OK) showCompTalk(); }, 700); };
@@ -55919,9 +55948,13 @@ function spotPause(m, target) {
   $('#sp-stay').onclick = close; $('#modal .x').onclick = close;
 }
 function walkTo(target) {
+  /* один поход за раз (Ник 2.12: «если дважды кликнуть — герой несётся до точки, и плевать на события»): второй клик по месту
+     запускал второй ход рядом с первым — первый вставал на событии, второй шёл дальше. Пока идём — второй клик только ускоряет. */
+  if (WM.walking) { WM.skip = true; return; }
   const p = W.path(W.world(g), W.pos(g), target, {g}); if (!p || !p.length) return;
-  WM.walking = true; WM.path = p; WM.skip = false; let i = 0; const sk = $('#wskip'); if (sk) sk.hidden = false;
+  const run = WM.run = {}; WM.walking = true; WM.path = p; WM.skip = false; let i = 0; const sk = $('#wskip'); if (sk) sk.hidden = false;
   const tick = () => {
+    if (WM.run !== run || !WM.walking || !$('#modal').hidden) { if (WM.run === run) { WM.walking = false; save(); } return; }
     const q0 = g.day * 4 + g.time, cell = p[i], dur = walkMs(cell);
     WM.stepDur = dur;
     const res = withPurse(leader(), () => W.step(g, cell, i === p.length - 1));
