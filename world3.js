@@ -19030,7 +19030,7 @@ C.KV_TICK.push(later);
 C.kvLocalNight = function (g2, rid, force) {
     const r = C.kvLocOf(g2, rid); if (!r) return 'kv_local'; const p = {n: r.n, sex: r.sex};
     const x = r, hh = heroById(g2, r.hid); if (!x || !hh || (!force && C.kvLocalWhy(g2, x, 'night'))) return 'kv_local';
-    const NC = C.kvNightCheck(g2, hh, x); // проверка: оправдал ли ожидания (Ник 2.12)
+    const NC = C.kvNightCheck(g2, hh, x); try { const ft = C.kvBedFameAdd(g2, hh, x, NC); if (ft) NC.text = (NC.text ? NC.text + '\n' : '') + ft; } catch (e) {} // проверка: оправдал ли ожидания (Ник 2.12)
     x.nightDay = day(g2); x.nights = (x.nights || 0) + 1;
     if (NC.crit) x.rel = Math.min(relCap(x), x.rel + K().NIGHT_CRIT); else if (NC.ok) x.rel = Math.min(relCap(x), x.rel + K().REL_NIGHT * K().GAIN * K().NIGHT_OK * Math.max(0.5, 1 - x.rel / K().REL_SLOW));
     freeNight(g2, 'peasant', placeName(g2, x.at));
@@ -19069,6 +19069,26 @@ C.kvNightCheck = function (g, h, r) { if (!r || r.sex !== 'f' || !h || h.sex ===
   const crit = d === 20, ok = crit || (d !== 1 && d + bonus >= dc), n = String(r.n || '').split(' ')[0], key = (r.id || '') + (g.day || 0);
   const L = crit ? NT.crit : ok ? NT.ok : (r.rel || 0) >= 60 ? NT.failKind : NT.failMock;
   return {dc, d, bonus, ok, crit, text: L[hshN(key) % L.length].replace(/\{n\}/g, n)}; };
+
+/* ---------- молва «на деле» (Ник 2.12: «харизма — отдельно, а это дело — отдельно; успехи усиливают молву среди девиц того же сословия:
+   не на словах, а на деле нравишься») ----------
+   g.kvBed[hero][сословие] — копится: удачная ночь +1, двадцать на броске +3, провал −1 (засмеяли — −2). Сословие — C.kvRankWho
+   (простые, бедные, купеческие, знатные; королевская кровь — знатные). Лесных и банных не считаем — им всё мило.
+   Что даёт: новая знакомая того же сословия начинает теплее (+1 к любви за очко, не больше +15),
+   и такие чаще заговаривают сами (C.kvAttract, не больше ×1,5). Пороги молвы — строкой утром. */
+const estOf = r => r && (r.royal ? 'noble' : C.kvRankWho ? C.kvRankWho(r) : 'peasant');
+const EST_W = {peasant: 'простых баб', poor: 'бедноты', merchant: 'купеческих жён и дочерей', noble: 'знатных'};
+C.kvBedFame = (g, h, est) => Math.max(-10, Math.min(30, ((((g && g.kvBed) || {})[h && h.id] || {})[est]) || 0));
+C.kvBedFameAdd = function (g, h, r, NC) { if (!g || !h || !r || !NC || !NC.dc || r.forest || r.junior || r.fromBansh || r.vesely) return '';
+  const est = estOf(r), B = ((g.kvBed = g.kvBed || {})[h.id] = g.kvBed[h.id] || {}), was = B[est] || 0;
+  B[est] = Math.max(-10, Math.min(30, was + (NC.crit ? 3 : NC.ok ? 1 : (r.rel || 0) >= 60 ? -1 : -2))); const now = B[est];
+  const up = [3, 6, 10, 18].find(t => was < t && now >= t), dn = was > -3 && now <= -3;
+  if (up) return `Среди ${EST_W[est] || 'женщин'} ползёт шёпот: ${up >= 10 ? 'про вас говорят так, что иные краснеют и всё равно слушают' : up >= 6 ? 'вы не только на язык ловки' : 'с вами, мол, не скучно'}. Слава эта — не от слов.`;
+  if (dn) return `Среди ${EST_W[est] || 'женщин'} над вами посмеиваются: мол, слава одна, а толку… Такое тоже разносится быстро.`;
+  return ''; };
+{ const mk1 = C.kvMakeLoc; C.kvMakeLoc = function (g, G0, rel) { const r = mk1.apply(this, arguments);
+  try { const h = r && (g.heroes || []).find(x => x.id === r.hid); if (h && r.sex === 'f' && !r.forest && !r.junior && !r.fromBansh) { const f = C.kvBedFame(g, h, estOf(r)); if (f) { r.fameB = Math.max(-10, Math.min(15, f)); r.rel = Math.max(0, Math.min(relCap(r), (r.rel || 0) + r.fameB)); } } } catch (e) {}
+  return r; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -23889,6 +23909,11 @@ C.kvAttract = function (g, h, viewerAge, o) {
   v *= C.kvAgeMul ? C.kvAgeMul(h, viewerAge, o) : 1;
   return Math.max(0, Math.round(v * 100) / 100);
 };
+/* молва «на деле» (vesely.js, C.kvBedFame) — того же сословия заговаривают чаще */
+if (C.kvAttract) { const at1 = C.kvAttract; C.kvAttract = function (g, h, age, o) { const v = at1.apply(this, arguments);
+  try { const est = o && o.rank === 'merchant' ? 'merchant' : o && o.rank === 'noble' ? 'noble' : 'peasant', f = C.kvBedFame(g, h, est); if (f) return Math.max(0, Math.round(v * Math.max(0.7, Math.min(1.5, 1 + 0.03 * f)) * 100) / 100); } catch (e) {}
+  return v; }; }
+
 const pickSt = (E) => { const x = hsh(E.seed + 'st') % 100; return x < 40 ? 'maid' : x < 70 ? 'widow' : 'wife'; };
 const AGE = {maid: 19, widow: 40, wife: 30};
 C.TL_EV.kv_flirt = {id: 'kv_flirt', grp: ['torg', 'ulica', 'korchma'], safe: 1,
@@ -29725,7 +29750,7 @@ const tfRel = (g, at, pid) => { g.tf = g.tf || {}; const A = g.tf[g.camp + '|' +
 const flBlock = (g, h, at, pid) => { if (C.grimeStage && C.grimeStage(h) >= 2) return 'сперва в баню: от тебя несёт дорогой'; const rr = tfRel(g, at, pid); if (rr.flNo && rr.flNo > day(g)) return 'отшила — пусть пару дней остынет'; return ''; };
 const won = (g, at, pid, hid) => Object.values(g.kvLoc || {}).some(k => k.tf === at + '|' + pid && k.hid === hid);
 const flAfter = (g, h, at, pid) => { if (!won(g, at, pid, h.id)) { const rr = tfRel(g, at, pid); rr.flNo = day(g) + K.FLIRT_NO; return; }
-  const r = Object.values(g.kvLoc || {}).find(k => k.tf === at + '|' + pid && k.hid === h.id); if (r && !r.kh0) { r.kh0 = 1; r.rel = Math.min(r.rel || 0, K.START); } }; // новое знакомство — с симпатии (Ник 27.11: «растяни»)
+  const r = Object.values(g.kvLoc || {}).find(k => k.tf === at + '|' + pid && k.hid === h.id); if (r && !r.kh0) { r.kh0 = 1; r.rel = Math.min(r.rel || 0, K.START + (r.fameB || 0)); } }; // новое знакомство — с симпатии (Ник 27.11: «растяни»)
 if (C.tfFlirt) { const tf0 = C.tfFlirt; C.tfFlirt = function (g, hh, at, pid) { const why = hh ? flBlock(g, hh, at, pid) : ''; if (why) return {ok: false, text: why[0].toUpperCase() + why.slice(1) + '.'};
   LB = hh ? likeMod(hh, {likes: likesOf(at + '|' + pid)}) * 2 - (C.kvHodok(g, at, hh.id) ? 3 : 0) : 0; try { const r = tf0.apply(this, arguments); if (r && hh) flAfter(g, hh, at, pid); return r; } finally { LB = 0; } }; }
 const so0 = C.sceneOf;
