@@ -66,6 +66,7 @@ button{font:inherit;cursor:pointer}
 .scene{display:grid;grid-template-rows:minmax(170px,42%) 1fr;height:100%}
 .scene .bg{background-size:cover;background-position:center;position:relative}
 .scene .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--night))}
+#dgbig{position:fixed;inset:0;z-index:9000;background:#0d0905;display:flex}#dgbig .dgbmap{flex:1;position:relative;min-width:0;cursor:zoom-out}#dgbig .dgbmap canvas{width:100%;height:100%;display:block}#dgbig .dgbname{position:absolute;left:18px;top:12px;font:400 22px Georgia,serif;color:#e7c983;text-shadow:0 2px 4px #000;pointer-events:none}#dgbig .dgbside{width:min(360px,38vw);flex:none;overflow:auto;padding:14px;border-left:1px solid rgba(201,163,92,.25);background:rgba(20,14,8,.92);display:flex;flex-direction:column;gap:10px}#dgbig .dgbch{display:flex;flex-direction:column;gap:8px}#dgbig .dgbch .mscroll{overflow:visible;flex:none}#dgbig .dgbnews{font:14px/1.4 var(--t-text);color:#e9d7a8}#dgbig .dgbnews p{margin:0 0 6px}#dgbig .dgbclose{margin-top:auto}#dgbig~.toast{z-index:9100}.dgpick{position:fixed;z-index:9200;display:grid;gap:7px;padding:10px;background:rgba(20,14,8,.97);border:1px solid var(--brass);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6)}.dgpick .dgph{font:600 13px var(--t-label);color:#e7c983}@media (max-width:700px){#dgbig{flex-direction:column}#dgbig .dgbside{width:auto;max-height:46vh;border-left:0;border-top:1px solid rgba(201,163,92,.25)}#dgbig .dgbname{font-size:18px}}
 .scene .bg.dg::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 45% 50%,rgba(14,10,6,.72),rgba(8,6,3,.9));z-index:0}.scene .bg .dmap{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .seller{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}.seller .say{margin:4px 0 0;font-style:italic;opacity:.9;font-size:.92em;line-height:1.35}.seller .face{width:64px;height:64px;border-radius:6px;border:1px solid var(--rim);box-shadow:0 2px 8px rgba(0,0,0,.6)}.seller b{display:block}.seller small{opacity:.8}
 .scene .bg .sface{position:absolute;right:22px;top:16px;z-index:3;width:170px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
@@ -1654,12 +1655,16 @@ B.start = function (o) {
   const W = S.field.w, H = S.field.h;
   const SP = S.field.spawn || {party: 1, foe: W - 2, mid: Math.floor(H / 2)};
   // ставить только туда, откуда можно дойти до остального поля: наибольший связный кусок проходимой земли (не за избами, не в загородке)
+  // в подземелье — кусок, где вход отряда (bf.pa): иначе отряд ставился в чужую камору, видную с края окна, — оттуда ни до своих ходов,
+  // ни до вещей каморы не дойти (Ник 02.12: «проход на мини-карте есть, а пройти нельзя»)
+  const BFX = S.field.bf, PAK = BFX && BFX.kind === 'dungeon' && BFX.pa ? BFX.pa.c + ',' + BFX.pa.r : null; let PAC = null;
   const REACH = (() => { const seen = new Set(), best = []; let top = new Set();
     for (const x of Object.values(S.field.cells)) { const k0 = x.c + ',' + x.r; if (seen.has(k0) || !B.passable(S, x.c, x.r)) continue;
       const comp = new Set([k0]), q = [[x.c, x.r]]; seen.add(k0);
       while (q.length) { const [c, r] = q.pop(); for (const n of B.neigh(c, r)) { const k = n.c + ',' + n.r; if (seen.has(k) || !B.passable(S, n.c, n.r)) continue; seen.add(k); comp.add(k); q.push([n.c, n.r]); } }
+      if (PAK && comp.has(PAK)) PAC = comp;
       if (comp.size > top.size) top = comp; }
-    return top; })();
+    return PAC || top; })();
   const okCell = (c, r) => B.passable(S, c, r) && !B.unitAt(S, c, r) && (!REACH.size || REACH.has(c + ',' + r));
   // большое поле: места для своих и врагов заданы списком клеток (по смыслу места), по порядку
   const LIST = {party: (SP.partyCells || []).slice(), foe: (SP.foeCells || []).slice()};
@@ -38025,9 +38030,20 @@ function SCN(g) {
         say(dd, dead ? 'Завалили проход чем нашлось, легли спина к спине и проспали до утра. Никто не потревожил.' : 'Караулили по очереди, вслушиваясь в капель и шорохи. Ночь прошла тихо: отряд встаёт отдохнувшим.');
         return null; })});
     }
-    // выходы
+    exitCh(false);
+  }
+  // выходы — кнопками всегда, сколько их нарисовано на карте (Ник 02.12: «на мини-карте проход есть, а пройти нельзя»):
+  // в каморе с недругами назад, туда, где уже были, отойти можно; вглубь мимо них и к запертым дверям — нет, с причиной
+  function exitCh(hostileHere) {
+    const blocked = r.trap && r.trap.found && !r.trap.off && !r.trap.chest;
     exitsOf(d, d.at).forEach(e => {
-      const to = other(e, d.at), k = dirOf(d, d.at, to);
+      const to = other(e, d.at), k = dirOf(d, d.at, to), n0 = ch.length;
+      if (hostileHere) {
+        if (e.lock && !e.open) { ch.push({t: `Дверь ${DIRS[k][3]}: вскрыть или выбить`, dgDoor: to, if: () => false, off: 'здесь не одни — сперва разобраться с ними'}); return; }
+        const lab = `${DIRS[k][2]}${d.seen[to] ? (to === 0 ? ' — к выходу' : to === d.from ? ' — назад' : '') : ''}`;
+        if (!d.seen[to]) { ch.push({t: lab, dgTo: to, if: () => false, off: 'путь заступают'}); return; }
+        ch.push({t: lab, dgTo: to, do: act((g2, dd) => enter(g2, dd, to), 1)}); return;
+      }
       if (e.lock && !e.open) {
         // ловушка на двери: заметить (Засечь ловушки) → снять (Взлом); не сняли — сработает на замке или под плечом
         if (e.trap && !e.trap.off) {
@@ -38066,6 +38082,7 @@ function SCN(g) {
           else if (near(c)) return C.failOffer(g2, 'dg_door', {back: 'dungeon', bg: (K[dd.kind] || K.kurgan).bg, e: e.id, h: h.id, bk, text: `${C.failSay(g2, h, 'Атлетика', 'near')} Петли уже подались. Ещё один удар со всей силы — и дверь вылетит, только плечу это даром не пройдёт.`, yes: 'Ударить ещё раз, не жалея плеча', no: 'Отступить от двери'});
           else { mark(g2, bk, h); alarm(g2, dd, 1, 'Дверь гудит от удара, но держит, а эхо катится по ходам далеко вглубь.'); }
           return null; })});
+        ch.slice(n0).forEach(c => { c.dgDoor = to; }); // всё про эту дверь — щелчком по ней на карте (dungeon_map.js)
         return;
       }
       const lab = `${DIRS[k][2]}${d.seen[to] ? (to === 0 ? ' — к выходу' : to === d.from ? ' — назад' : '') : ''}`;
@@ -38073,6 +38090,7 @@ function SCN(g) {
       ch.push({t: lab, dgTo: to, do: act((g2, dd) => enter(g2, dd, to), 1)});
     });
   }
+  if (foes.length && !friendly) exitCh(true);
   // выходы видны всегда — строками описания, с приметами
   exitsOf(d, d.at).forEach(e => lines.push(['n', exitLine(g, d, e, P)]));
   const hot = Math.max(d.alarm >= 5 ? d.alarm : 0, ...(d.fac || []).map(f => f.pact ? 0 : f.alarm || 0), (d.fac || []).length ? 0 : d.alarm);
@@ -38311,6 +38329,20 @@ C.dgVoids = function (d) {
     .filter(x => x.n >= 2 && !d.edges.some(e => (e.a === x.r.id || e.b === x.r.id) && (!e.secret || e.found))).map(x => x.r.id);
 };
 
+/* куда на карте можно щёлкнуть из нынешней каморы: каждый нарисованный ход (не тайный или уже найденный) — его клетки и камора за ним.
+   Те же цели — и для щелчка в dgPaint, и для проверки tests/dg_nav_test.js (Ник 02.12: «нарисован проход, а пройти нельзя»). */
+C.dgMapTargets = function (d, geo) {
+  geo = geo || C.dgGeom(d); const seen = id => !!d.seen[id];
+  return d.edges.filter(e => (!e.secret || e.found) && (e.a === d.at || e.b === d.at)).map(e => { const to = e.a === d.at ? e.b : e.a, c = geo.cors[e.id];
+    return {e, to, cells: c ? c.cells : [], room: (seen(to) || d.known[to]) ? geo.rooms[to] : null, door: !!(e.lock && !e.open)}; });
+};
+/* что делает щелчок по ходу к каморе to: кнопки окна подземелья — переход (dgTo) или всё про запертую дверь (dgDoor).
+   sc — сцена, что сейчас на экране (иначе соберём заново). Возвращает список выборов, пустой — ход не ведёт никуда. */
+C.dgMapGo = function (g, to, sc) {
+  if (!g || !g.dungeon) return []; if (!sc) { try { sc = C.sceneOf(g, 'dungeon'); } catch (e) { return []; } }
+  const L = (sc && sc.choices) || []; const go = L.filter(c => c.dgTo === to); return go.length ? go : L.filter(c => c.dgDoor === to);
+};
+
 /* ---------- рисование (только в браузере) ---------- */
 let LAST = null; // {seed, at} — откуда метка отряда едет в новую камору
 const zname = (d, z) => { const N = (C.DGT || {}).ZNAME || {}; return ((N[d.kind] || {})[z]) || ((N._ || {})[z]) || ''; };
@@ -38339,9 +38371,9 @@ C.dgPaint = function (cv, d, anim, big) {
   const center = id => { const g = geo.rooms[id]; return PX(g.x + g.w / 2, g.y + g.h / 2); };
   // куда ведёт щелчок: ход из нынешней каморы (его клетки) или соседняя камора (Ник 26.11: «перейти на соседний тайл по карте нельзя»)
   cv._dgHit = (mx, my) => { let best = null, bd = 1e9;
-    d.edges.filter(e => vis(e) && (e.a === d.at || e.b === d.at)).forEach(e => { const to = e.a === d.at ? e.b : e.a, c = geo.cors[e.id], pts = (c ? c.cells.map(([cx, cy]) => PX(cx + 0.5, cy + 0.5)) : []);
-      const g2 = geo.rooms[to]; if (g2 && (seen(to) || d.known[to])) { const [ax, ay] = PX(g2.x, g2.y), [bx, by] = PX(g2.x + g2.w, g2.y + g2.h); if (mx >= ax && mx <= bx && my >= ay && my <= by) { bd = 0; best = to; } }
-      pts.forEach(([px, py]) => { const dd = Math.hypot(px - mx, py - my); if (dd < bd && dd < Math.max(14, sc * 1.4)) { bd = dd; best = to; } }); });
+    C.dgMapTargets(d, geo).forEach(T => { const pts = T.cells.map(([cx, cy]) => PX(cx + 0.5, cy + 0.5));
+      if (T.room) { const [ax, ay] = PX(T.room.x, T.room.y), [bx, by] = PX(T.room.x + T.room.w, T.room.y + T.room.h); if (mx >= ax && mx <= bx && my >= ay && my <= by) { bd = 0; best = T.to; } }
+      pts.forEach(([px, py]) => { const dd = Math.hypot(px - mx, py - my); if (dd < bd && dd < Math.max(14, sc * 1.4)) { bd = dd; best = T.to; } }); });
     return best; };
   const draw = (mx, my, arrow) => {
     x.clearRect(0, 0, W, H);
@@ -38412,13 +38444,20 @@ C.dgPaint = function (cv, d, anim, big) {
   };
   const [tx, ty] = center(d.at), from = d.from != null && d.from !== d.at && seen(d.from) && R0[d.from] ? center(d.from) : null;
   const same = LAST && LAST.seed === d.seed;
-  const goTo = to => { if (typeof document === 'undefined') return false; const g = window.__kldv && window.__kldv.g ? window.__kldv.g() : null; if (!g || !g.dungeon) return false; let sc0 = null; try { sc0 = C.sceneOf(g, 'dungeon'); } catch (e) {}
-    const c = sc0 && (sc0.choices || []).find(o => o.dgTo === to); if (!c) return false; const b = document.querySelector(`[data-ch="${c.i}"]`); if (b && !b.disabled) { b.click(); return true; } if (b && b.disabled) { b.title && C.toast && C.toast(b.title); } return !!b; };
+  // щелчок по ходу: та же кнопка окна подземелья; у запертой двери кнопок несколько — список рядом (ui.js C.dgPickMenu)
+  const goTo = (to, ev) => { if (typeof document === 'undefined') return false; const g = window.__kldv && window.__kldv.g ? window.__kldv.g() : null; if (!g || !g.dungeon) return false;
+    const L = C.dgMapGo(g, to, C.dgSceneNow && C.dgSceneNow.d === g.dungeon ? C.dgSceneNow.sc : null); if (!L.length) return false;
+    const btn = c => document.querySelector(`#main .choices [data-ch="${c.i}"]`);
+    const ok = L.filter(c => { const b = btn(c); return b && !b.disabled; });
+    if (ok.length === 1 && L.filter(c => c.dgTo === to).length) { btn(ok[0]).click(); return true; }
+    if (ok.length && C.dgPickMenu) { C.dgPickMenu(ok.map(c => ({label: c.label, el: btn(c)})), ev); return true; }
+    const off = L.map(c => { const b = btn(c); return (b && b.title) || c.off || c.dis; }).find(Boolean); if (C.toast) C.toast(off ? 'Туда нельзя: ' + off + '.' : 'Туда сейчас нельзя.');
+    return true; };
   C.dgGoByMap = goTo;
   const hitOf = e => { const r = cv.getBoundingClientRect(); return cv._dgHit ? cv._dgHit(e.clientX - r.left, e.clientY - r.top) : null; };
   cv.onmousemove = e => { const t = hitOf(e); cv.style.cursor = t != null ? 'pointer' : big ? 'zoom-out' : 'zoom-in'; };
-  if (!big) { cv.title = 'Щелчок по ходу — идти туда; по карте — развернуть'; cv.onclick = e => { const t = hitOf(e); if (t != null && goTo(t)) return; C.dgMapOpen(); }; }
-  else { cv.onclick = e => { const t = hitOf(e); if (t == null) return; e.stopPropagation(); const ov = document.getElementById('dgbig'); if (ov) ov.click(); goTo(t); }; }
+  if (!big) { cv.title = 'Щелчок по ходу — идти туда; по карте — развернуть'; cv.onclick = e => { const t = hitOf(e); if (t != null && goTo(t, e)) return; C.dgMapOpen(); }; }
+  else { cv.onclick = e => { const t = hitOf(e); if (t == null) return; e.stopPropagation(); goTo(t, e); }; }
   if (big) { draw(tx, ty, from); return true; }
   if (anim && same && LAST.at !== d.at && LAST.at != null && R0[LAST.at] && typeof requestAnimationFrame !== 'undefined') { const [sx, sy] = center(LAST.at), t0 = performance.now(), dur = 520;
     const step = now => { if (!cv.isConnected) return; const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; draw(sx + (tx - sx) * e, sy + (ty - sy) * e, [sx, sy]); if (k < 1) requestAnimationFrame(step); };
@@ -38427,20 +38466,61 @@ C.dgPaint = function (cv, d, anim, big) {
   LAST = {seed: d.seed, at: d.at};
   return true;
 };
-/* карта во весь экран: по щелчку по карте сцены; закрыть — щелчком или Esc */
+/* карта во весь экран — «режим карты» (Ник 02.12: «все те кнопки, что есть в обычном интерфейсе, можно нажать и в режиме карты»):
+   слева карта (щелчок по ходу — идти, по двери — что с ней сделать), справа — те же кнопки, что под окном подземелья
+   (копии кнопок сцены: нажатие жмёт настоящую кнопку, той же логикой), над ними — что сейчас случилось (d.msg).
+   Режим держится, пока его не закроют: после каждого шага окно подземелья перерисовывается, и карта открывается снова
+   (ui.js зовёт C.dgMapRefresh). Закрыть — «Закрыть карту», Esc или щелчок по пустому месту карты. */
+C.dgMapMode = false;
+const msgText = m => Array.isArray(m) ? ((C.SPEAKERS && C.SPEAKERS[m[0]] ? C.SPEAKERS[m[0]][0].split(',')[0] + ': ' : '') + m[1]) : String(m || '');
 C.dgMapOpen = function () {
   if (typeof document === 'undefined') return; const g = window.__kldv && window.__kldv.g ? window.__kldv.g() : null, d = g && g.dungeon; if (!d) return;
-  let ov = document.getElementById('dgbig'); if (ov) ov.remove();
-  ov = document.createElement('div'); ov.id = 'dgbig';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#0d0905;display:flex;flex-direction:column;cursor:zoom-out';
-  const hd = document.createElement('div'); hd.textContent = d.name; hd.style.cssText = 'position:absolute;left:18px;top:12px;font:400 22px Georgia,serif;color:#e7c983;text-shadow:0 2px 4px #000;pointer-events:none';
-  const cv = document.createElement('canvas'); cv.style.cssText = 'flex:1;width:100%;height:100%;display:block';
-  ov.appendChild(cv); ov.appendChild(hd); document.body.appendChild(ov);
-  const paint = () => C.dgPaint(cv, d, false, true); requestAnimationFrame(paint);
-  const close = () => { ov.remove(); window.removeEventListener('keydown', key, true); window.removeEventListener('resize', paint); };
+  C.dgMapMode = true; C.dgMapClose();
+  const ov = document.createElement('div'); ov.id = 'dgbig';
+  const wrap = document.createElement('div'); wrap.className = 'dgbmap';
+  const hd = document.createElement('div'); hd.className = 'dgbname'; hd.textContent = d.name;
+  const cv = document.createElement('canvas');
+  wrap.appendChild(cv); wrap.appendChild(hd); ov.appendChild(wrap);
+  const side = document.createElement('aside'); side.className = 'dgbside'; ov.appendChild(side);
+  document.body.appendChild(ov);
+  const paint = () => { const g2 = window.__kldv.g(), d2 = g2 && g2.dungeon; if (d2 && cv.isConnected) C.dgPaint(cv, d2, false, true); };
+  const close = () => { C.dgMapMode = false; C.dgMapClose(); };
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
-  ov.onclick = close; window.addEventListener('keydown', key, true); window.addEventListener('resize', paint);
+  ov._off = () => { window.removeEventListener('keydown', key, true); window.removeEventListener('resize', paint); };
+  wrap.onclick = close; window.addEventListener('keydown', key, true); window.addEventListener('resize', paint);
+  ov._paint = paint; C.dgMapSide(side);
+  requestAnimationFrame(paint);
 };
+/* правая полоса: что случилось и кнопки окна подземелья */
+C.dgMapSide = function (side) {
+  const g = window.__kldv.g(), d = g && g.dungeon; if (!side || !d) return;
+  const src = document.querySelector('#main .scene .choices');
+  const msgs = (d.msg || []).map(msgText).filter(Boolean).slice(-4);
+  const chk = document.querySelector('#main .scene .lines .check');
+  side.innerHTML = `${msgs.length || chk ? `<div class="dgbnews">${chk ? `<div class="check">${chk.innerHTML}</div>` : ''}${msgs.map(t => `<p>${t.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c])}</p>`).join('')}</div>` : ''}<div class="choices dgbch"></div><button class="btn dgbclose" type="button">Закрыть карту</button>`;
+  const box = side.querySelector('.dgbch');
+  if (src) { box.innerHTML = src.innerHTML; box.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    box.querySelectorAll('[data-ch]').forEach(b => { b.onclick = e => { e.stopPropagation(); const real = document.querySelector(`#main .scene .choices [data-ch="${b.dataset.ch}"]`); if (!real) return; if (real.disabled) { if (C.toast) C.toast(real.title || 'Сейчас нельзя.'); return; } C.dgMapClose(); real.click(); }; });
+    box.querySelectorAll('[data-talk],[data-inn]').forEach(b => { b.onclick = e => { e.stopPropagation(); C.dgMapMode = false; C.dgMapClose(); }; }); }
+  side.querySelector('.dgbclose').onclick = e => { e.stopPropagation(); C.dgMapMode = false; C.dgMapClose(); };
+  side.onclick = e => e.stopPropagation();
+};
+C.dgMapClose = function () { if (typeof document === 'undefined') return; const ov = document.getElementById('dgbig'); if (!ov) return; if (ov._off) ov._off(); ov.remove(); };
+/* щелчок по запертой двери: всё, что с ней можно сделать, — списком у места щелчка; пункт жмёт настоящую кнопку окна */
+C.dgPickMenu = function (items, ev) {
+  if (typeof document === 'undefined' || !items.length) return; const old = document.getElementById('dgpick'); if (old) old.remove();
+  const m = document.createElement('div'); m.id = 'dgpick'; m.className = 'dgpick';
+  m.innerHTML = '<div class="dgph">Дверь заперта</div>' + items.map((it, i) => `<button class="btn ch" type="button" data-k="${i}"><span class="ct">${String(it.label).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c])}</span></button>`).join('');
+  document.body.appendChild(m);
+  const W = window.innerWidth, H = window.innerHeight, w = Math.min(340, W - 24); m.style.width = w + 'px';
+  const x = ev ? Math.max(12, Math.min(W - w - 12, ev.clientX - w / 2)) : (W - w) / 2, h = m.offsetHeight, y = ev ? Math.max(12, Math.min(H - h - 12, ev.clientY + 14)) : (H - h) / 2;
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  const shut = () => { m.remove(); document.removeEventListener('pointerdown', out, true); };
+  const out = e => { if (!m.contains(e.target)) shut(); }; setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  m.querySelectorAll('[data-k]').forEach(b => { b.onclick = e => { e.stopPropagation(); const it = items[+b.dataset.k]; shut(); if (document.getElementById('dgbig')) C.dgMapClose(); if (it.el && it.el.isConnected) it.el.click(); }; });
+};
+/* после перерисовки окна подземелья: режим карты включён — открыть снова (новая камора, новые кнопки); не подземелье — закрыть */
+C.dgMapRefresh = function (inDungeon) { if (typeof document === 'undefined') return; if (!inDungeon) { C.dgMapClose(); return; } if (C.dgMapMode) C.dgMapOpen(); };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -47276,6 +47356,17 @@ BF.dungeon = function (d, o) {
     tgt.forEach(x => { if (!BF.joined(F, pa, x)) BF.carve(F, pa, x, WL); });
     const ex = Object.keys(F.bf.exits); if (ex.length) { const C1 = BF.comps(F), id0 = C1.id[key(pa.c, pa.r)];
       if (!ex.some(k => C1.id[k] === id0)) { const [c, r] = ex.map(k => k.split(',').map(Number)).sort((a, b) => B.dist({c: a[0], r: a[1]}, pa) - B.dist({c: b[0], r: b[1]}, pa))[0]; BF.carve(F, pa, {c, r}, WL); } }
+    // каждый ход каморы, что нарисован на карте, — на поле до его устья можно дойти: неровная стена пещеры, сталагмит
+    // или бочка у самого хода его не отрезают (Ник 02.12: «на мини-карте проход есть, а пройти нельзя»). Запертая дверь —
+    // до клетки перед ней.
+    const CW = WL.concat(['barrels', 'crate', 'table', 'wood', 'rubble', 'bed', 'column', 'urns', 'coffin', 'dslab', 'cairn', 'barrow', 'niche']);
+    if (ctr && !BF.joined(F, pa, ctr)) BF.carve(F, pa, ctr, CW); // отряд вошёл из хода — сама камора от него не отрезана
+    d.edges.filter(e => vis(e) && (e.a === at || e.b === at)).forEach(e => { const cs = Object.values(F.cells).filter(z => z.cor === e.id); if (!cs.length) return;
+      const mouth = cs.sort((a, b) => B.dist(a, ctr) - B.dist(b, ctr))[0];
+      const tg = mouth.t === 'door_shut' ? B.neigh(mouth.c, mouth.r).map(p => BF.at(F, p.c, p.r)).filter(y => y && y.cor == null && y.t !== 'door_shut').sort((a, b) => B.dist(a, ctr) - B.dist(b, ctr))[0] : mouth;
+      if (!tg || BF.joined(F, pa, tg) || (pa.cor === e.id && mouth.t === 'door_shut')) return; // за запертой дверью в обход не рубим
+      BF.carve(F, pa, tg, CW); if (CW.includes(tg.t)) tg.t = 'floor';
+      if (!BF.joined(F, pa, tg)) { BF.carve(F, ctr, tg, CW); if (!BF.joined(F, pa, ctr)) BF.carve(F, pa, ctr, CW); } });
     const C2 = BF.comps(F), id2 = C2.id[key(pa.c, pa.r)]; Object.keys(F.bf.exits).forEach(k => { if (C2.id[k] !== id2) delete F.bf.exits[k]; });
     fCells = fCells.filter(([c, r]) => C2.id[key(c, r)] === id2); void C0; void pid; }
   F.spawn = Object.assign({}, F.spawn, {party: pa.c, foe: ctr.c, mid: pa.r, partyCells: F.spawn.partyCells || pCells, foeCells: fCells});
@@ -48057,13 +48148,17 @@ BF.propsInit = function (S, ctx) {
   const wall = x => B.neigh(x.c, x.r).some(n => { const y = B.cell(S, n.c, n.r); return y && y.t === 'wall'; });
   const want = [];
   if (F.bf.kind === 'dungeon') {
+    // вещь, что загораживает (подпорка, било, бочка), — не в горле прохода: отряд от входа должен дойти всюду, куда доходил
+    // (Ник 02.12: подпорка в пещере вставала между ходом и каморой — «на мини-карте проход есть, а пройти нельзя»)
+    const paX = pa && BF.at(F, pa.c, pa.r), reachN = () => { if (!paX) return 0; const K = BF.comps(F), i = K.id[BF.key(paX.c, paX.r)]; return i == null ? 0 : K.sizes[i]; }, nComp = () => BF.comps(F).sizes.length;
+    const addSafe = (k, x) => { if (!x) return null; const n0 = reachN(), c0 = nComp(), t0 = x.t, p = BF.addProp(F, k, x); if (p && ((paX && reachN() < n0 - 1) || nComp() > c0)) { x.t = t0; F.props.splice(F.props.indexOf(p), 1); return null; } return p; };
     const room = F.bf.room, d = ctx.d, R0 = d && d.rooms[room] || {}, Z = R0.zone, inRoom = x => x.room === room;
     const fire = cells.find(x => x.t === 'fire' && inRoom(x)); if (fire) BF.addProp(F, 'fire', fire);
-    if (['karaul', 'kazarma'].includes(Z) || (Z === 'boss' && rnd() < 0.5)) { const x = near(F.bf.fa, 1, 6, y => free(y) && inRoom(y) && wall(y)); if (x) BF.addProp(F, 'gong', x); }
-    if (['kazarma', 'zhiloe', 'svyat', 'boss', 'usyp'].includes(Z) && !fire) { const x = near(F.bf.fa, 1, 7, y => free(y) && inRoom(y) && wall(y)); if (x) BF.addProp(F, 'lamp', x); }
+    if (['karaul', 'kazarma'].includes(Z) || (Z === 'boss' && rnd() < 0.5)) { const x = near(F.bf.fa, 1, 6, y => free(y) && inRoom(y) && wall(y)); if (x) addSafe('gong', x); }
+    if (['kazarma', 'zhiloe', 'svyat', 'boss', 'usyp'].includes(Z) && !fire) { const x = near(F.bf.fa, 1, 7, y => free(y) && inRoom(y) && wall(y)); if (x) addSafe('lamp', x); }
     if (Z === 'kukhnya') { const k = cells.find(x => x.t === 'cauldron' && inRoom(x)); if (k) { F.props.push({id: 'p' + F.props.length, k: 'cauldron', c: k.c, r: k.r, st: null}); } }
-    if (Z === 'sklad' || (Z === 'kukhnya' && rnd() < 0.5)) { const x = near(F.bf.fa, 0, 8, y => free(y) && inRoom(y) && wall(y)); if (x) BF.addProp(F, 'tar', x); }
-    if (['shakhta', 'peshchera'].includes(d && d.kind)) for (let i = 0; i < 2; i++) { const x = near(F.bf.fa, 2, 12, y => free(y) && (y.room != null || y.cor != null) && B.neigh(y.c, y.r).filter(n => { const z = B.cell(S, n.c, n.r); return z && !B.TERRAIN[z.t].block; }).length >= 4); if (x) BF.addProp(F, 'beam', x); }
+    if (Z === 'sklad' || (Z === 'kukhnya' && rnd() < 0.5)) { const x = near(F.bf.fa, 0, 8, y => free(y) && inRoom(y) && wall(y)); if (x) addSafe('tar', x); }
+    if (['shakhta', 'peshchera'].includes(d && d.kind)) for (let i = 0; i < 2; i++) { const x = near(F.bf.fa, 2, 12, y => free(y) && (y.room != null || y.cor != null) && B.neigh(y.c, y.r).filter(n => { const z = B.cell(S, n.c, n.r); return z && !B.TERRAIN[z.t].block; }).length >= 4); if (x) addSafe('beam', x); }
     if (d && ['podval', 'ruiny', 'khran'].includes(d.kind) && rnd() < 0.4) { const x = near(F.bf.fa, 2, 8, y => free(y) && inRoom(y)); if (x) BF.addProp(F, 'hatch', x); }
     // двери кроме той, откуда пришли (тех, откуда может прийти подмога) — у людей
     cells.filter(x => x.cor != null && x.t === 'floor' && B.neigh(x.c, x.r).some(n => { const z = B.cell(S, n.c, n.r); return z && z.room === room; })).forEach(x => {
@@ -52610,7 +52705,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612022224"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612022224"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612022224"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612022224"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612030037"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612030037"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612030037"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612030037"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53366,6 +53461,7 @@ function bootLoad(fn) { try { const d = document.createElement('div'); d.id = 'b
   d.innerHTML = '<div style="width:min(420px,80vw);height:10px;border:1px solid #6b5330;border-radius:6px;overflow:hidden;background:#241a10"><div id="boot-bar" style="height:100%;width:30%;background:linear-gradient(90deg,#8a6a32,#d9b56a);transition:width 2.5s"></div></div><div id="boot-t" style="opacity:.8;font-style:italic">Разворачиваем сохранение…</div>';
   document.body.appendChild(d); requestAnimationFrame(() => { const b = document.getElementById('boot-bar'); if (b) b.style.width = '85%'; setTimeout(() => { try { fn(); } finally { if (window.__boot) window.__boot(-1); } }, 60); }); } catch (e) { fn(); } }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+C.toast = toast; // подсказки карты подземелья (dungeon_map.js): «туда нельзя: путь заступают»
 
 /* ---------- верхняя полоса ---------- */
 /* состояния на карточке героя в шапке: два самых тревожных, прочие — «ещё N» с подсказкой; всё целиком — в окне героя
@@ -54854,7 +54950,11 @@ function checkText(chk) { return chk.groupLine ? chk.groupLine : `${chk.hero ? c
 /* исход «другого подхода» (approach_scenes.js) — сценой: строка проверки коротко, под ней 2–3 строки повествования с репликами */
 const apvLinesHTML = chk => (Array.isArray(chk.apvLines) ? chk.apvLines.map(t => lineHTML(['n', String(t)])).join('') : '');
 const checkFull = chk => [checkText(chk)].concat(Array.isArray(chk.apvLines) ? chk.apvLines : []).join(' ');
-function checkHTML(chk) { return `<div class="check ${chk.ok ? '' : 'bad'}">${esc(checkText(chk))}</div>${apvLinesHTML(chk)}${chk.say ? lineHTML(['n', chk.say]) : ''}`; }
+/* Ник 2.12: «результаты проверок не выглядят как часть нарратива — просто ярлык». Когда есть рассказ исхода (chk.say, apvLines),
+   серую строку с бросками сводим к короткому слову (кто и чем кончилось), а числа оставляем во всплывающей подсказке */
+function checkHTML(chk) { const story = !!(chk.say || (Array.isArray(chk.apvLines) && chk.apvLines.length));
+  const short = chk.groupLine ? chk.groupLine : `${chk.hero ? chk.hero.name + ' — ' : ''}${chk.ok ? 'удалось' : 'не вышло'}${chk.helpSay ? '. ' + chk.helpSay : ''}`;
+  return `<div class="check ${chk.ok ? '' : 'bad'}" title="${esc(checkText(chk))}">${esc(story ? short : checkText(chk))}</div>${apvLinesHTML(chk)}${chk.say ? lineHTML(['n', chk.say]) : ''}`; }
 /* подпись проверки под кнопкой: навык, сложность, кто бросит — как в сценах мест */
 /* правило Ника: в интерфейсе только слова — сложность словом (C.dcWord), без числа прибавки бросающего */
 const dcW = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc), uiW = t => (C.uiWords ? C.uiWords(t) : t);
@@ -55246,7 +55346,7 @@ function showSporDone(sp, hero, prev, rl, fin) {
 function sayWin(t, after) {
   const h = (g.mercs || []).concat(C.alive(g)).find(x => x.name === t.from), sub = t.sub || (h && C.NRAV && C.NRAV[h.nrav] ? (h.sex === 'f' ? C.NRAV[h.nrav].f : C.NRAV[h.nrav].n) : '');
   const sx = t.sex || (h && h.sex), hr = C.alive(g)[0];
-  const bye = t.bye || (t.head === 'Подарок' ? 'Носи на здоровье.' : `Спасибо, что рассказал${sx === 'f' ? 'а' : ''}.`);
+  const bye = t.bye || (C.tvHeroBye ? C.tvHeroBye(g, h || {id: t.from, sex: sx}, t.head === 'Подарок' ? 'gift' : 'thanks') : null) || (t.head === 'Подарок' ? 'Носи на здоровье.' : `Спасибо, что рассказал${sx === 'f' ? 'а' : ''}.`);
   talkWin({who: {name: t.from, face: t.face, sub, head: t.head || 'По душам'}, hero: hr ? {name: hr.name, face: hr.portrait || ''} : null,
     lines: (Array.isArray(t.paras) ? t.paras.map(x => ({who: 'n', text: x})) : [{who: 'o', text: unq(t.text)}]).concat(t.after ? [{who: 'n', text: t.after}] : []),
     opts: [{t: bye, end: 1, attr: 'id="kl-ok"', on: () => { closeModal(); if (after) after(); }}]});
@@ -55270,7 +55370,7 @@ function showMercTalk(id, log, later) {
   const keep = (qid, t, add) => { if (!qid) return; const r = mem[qid] = mem[qid] || {t, lines: []}; r.at = Date.now(); r.lines.push(...add.map(x => x.nar ? {nar: 1, text: x.text} : x)); r.lines = r.lines.slice(-12); };
   const draw = (opts, rec) => talkWin({who: {name: V.name, face: V.face, sub: V.sub, head: 'По душам'}, hero: V.hero, lines: log.map(toL), opts,
     recall: rec === false ? [] : recall()});
-  const bye = (t, nar) => ({nar, t: t || (V.left ? talkBye() : (C.hourOf && (C.hourOf(g) >= 21 || C.hourOf(g) < 5) ? 'Доброй ночи. Завтра договорим.' : 'Ладно, завтра договорим.')), end: 1, attr: 'id="mt-end"', on: () => { closeModal(); back(); }});
+  const bye = (t, nar) => ({nar, t: t || (C.tvHeroBye ? C.tvHeroBye(g, h, V.left ? 'talk' : (C.hourOf && (C.hourOf(g) >= 21 || C.hourOf(g) < 5) ? 'night' : 'later')) : null) || (V.left ? talkBye() : (C.hourOf && (C.hourOf(g) >= 21 || C.hourOf(g) < 5) ? 'Доброй ночи. Завтра договорим.' : 'Ладно, завтра договорим.')), end: 1, attr: 'id="mt-end"', on: () => { closeModal(); back(); }});
   /* разговор-испытание (w2_mercsoul): узлы с ответами героя */
   const tl = r => (r.lines || []).forEach(x => log.push(x.who === 'n' ? {nar: 1, text: x.text} : x.who === 'o' ? {who: 'o', name: x.name, face: x.face, text: x.text} : {who: x.who === 'h' ? 'h' : 'm', text: x.text}));
   const tk = (r, tid, tt) => { tl(r); if (tid) keep('t:' + tid, tt, (r.lines || []).map(x => x.who === 'n' ? {nar: 1, text: x.text} : x.who === 'o' ? {who: 'o', name: x.name, face: x.face, text: x.text} : {who: x.who === 'h' ? 'h' : 'm', text: x.text})); };
@@ -55354,8 +55454,10 @@ function showScene(id, talk) {
    ${ups.map(u => `<div class="check">${esc(u.hero)} достигает ${u.level}-го уровня (+${u.hp} хитов${u.profPts ? `, +${u.profPts} очк. профессий` : ''})${u.lesson ? `. Можно выучить новое заклинание — ${esc(C.teacherWhere ? C.teacherWhere(u.cls) : 'у наставника')}` : ''}.</div>`).join('')}
    ${SAYS.filter(x => x.sid === id).slice(-8).map(x => x.html).join('')}</div>${lbox}<div class="choices${lbox ? ' lchoices' : ''}">${NET() ? `<div class="votebar" id="votebar"></div>${myHeroes().length ? `<label class="claim note">Проверку бросает: <select id="claimSel"><option value="">лучший в отряде</option>${myHeroes().map(h => `<option value="${h.id}" ${CLAIM === h.id ? 'selected' : ''}>${esc(h.name)} — беру на себя</option>`).join('')}</select></label>` : `<div class="hint">${C.alive(g).length ? 'У вас нет героя за этим столом — можно смотреть и говорить.' : 'Отряд пал. Посадите нового героя.'}</div>`}` : ''}${hub && !who ? sc.people.map(p => `<button class="btn ch" data-talk="${p}"><span class="ui-i i-chat"></span><span class="ct">Подойти: ${esc(shortName(p))}</span></button>`).join('') : ''}${choices.filter(c => c.who).map(c => choiceBtn(id, c)).join('')}${hub && who ? `<button class="btn ch" data-talk=""><span class="ui-i i-steps"></span><span class="ct">Отойти</span></button>` : ''}${menuHTML(id, choices.filter(c => !c.who && !(lbox && c.learn)))}</div></div></div>`;
   paintFaces($('#main')); paintIcons($('#main')); bindFolds($('#main')); if (lbox) bindLearn(id, sc);
-  if (dmap) drawDMap(true);
+  if (dmap) { C.dgSceneNow = {d: g.dungeon, sc}; drawDMap(true); }
   if (!dmap) feedShow(id, sc);
+  // режим карты подземелья (dungeon_map.js): после шага — карта с теми же кнопками снова; ушли из подземелья — закрыть
+  if (C.dgMapRefresh) { try { const mOpen = $('#modal') && !$('#modal').hidden; if (!(dmap && mOpen)) C.dgMapRefresh(!!dmap); } catch (e) {} }
   try { const box = $('#main .scene .lines'), vs = box ? [...box.querySelectorAll(':scope > .vsay, :scope > .vn')] : []; // голос героя — на месте его выбора в ленте, а не над всем
     const picks = box ? [...box.querySelectorAll(':scope > .line.n')].filter(l => l.classList.contains('pick') || /^— [^:«]{1,40}: /.test(l.textContent)) : [], pk = picks[picks.length - 1];
     if (vs.length && pk) { let at = pk; vs.forEach(v => { at.after(v); at = v; }); pk.remove(); } } catch (e) {}
@@ -55587,6 +55689,7 @@ function showShop(back, local) {
 
 /* ---------- карта края ---------- */
 function showMap() {
+  if (C.dgMapClose) C.dgMapClose(); // режим карты подземелья — не поверх карты края
   if (window.W && W.isHex(g)) return showHexMap();
   TALK_OK = true; setTimeout(showMail, 700); setTimeout(showCompTalk, 1100);
   battle = null; g.scene = 'map'; if (NETH()) SCR = {k: 'map'}; save(); renderTop();
@@ -55619,8 +55722,10 @@ function showMap() {
 
 /* ---------- карта края на гексах ---------- */
 const WG = {town: 'road', meadow: 'meadow', field: 'field', forest: 'forest', hills: 'hills', mountains: 'rock', marsh: 'marsh', wasteland: 'wasteland', water: 'water', steppe: 'steppe', sand: 'beach', sea: 'sea', vineyard: 'vineyard', cave: 'cave', cavewall: 'cave'};
-const NODE_SPR = {'ворота': [], 'площадь': ['set5'], 'книжня': ['house5'], 'храм': ['house6'], 'дом': ['house3'], 'подземелье': [], 'село': ['set1', 'set2', 'set3'], 'город': ['set4', 'set5'], 'подворье': ['house4'], 'мельница': ['windmill'], 'застава': ['house2'], 'рудник': ['smithy'], 'стан': ['set3'], 'лагерь': ['set3'], 'крепость': ['set5'], 'перевал': [], 'пещера': [], 'лес': ['house1'], 'брод': [], 'погост': [], 'капище': [], 'курган': []};
-const NODE_PROP = {'подземелье': ['pg_stone', 0.9], 'ворота': ['pg_fence', 1.1], 'погост': ['pg_golubets', 0.95], 'капище': ['pg_idol', 1.15], 'курган': ['pg_mound', 0.9], 'пещера': ['pg_stone', 0.9], 'перевал': ['pg_pole', 1.0], 'лес': ['pg_idol_small', 0.9]};
+const NODE_SPR = {'хутор': ['house4', 'house3'], 'болото': ['hummock'], 'ворота': [], 'площадь': ['set5'], 'книжня': ['house5'], 'храм': ['house6'], 'дом': ['house3'], 'подземелье': [], 'село': ['set1', 'set2', 'set3'], 'город': ['set4', 'set5'], 'подворье': ['house4'], 'мельница': ['windmill'], 'застава': ['house2'], 'рудник': ['smithy'], 'стан': ['set3'], 'лагерь': ['set3'], 'крепость': ['set5'], 'перевал': [], 'пещера': [], 'лес': ['house1'], 'брод': [], 'погост': [], 'капище': [], 'курган': []};
+/* виды мест без своего рисунка (Ник 2.12: «чтобы на точках были города, не было пустого тайла») — рисунок из второго листа */
+const NODE_W2 = {'башня': 'war_tower', 'пепелище': 'war_burned', 'пастбище': 'step_herd', 'руины': 'imp_temple'};
+const NODE_PROP = {'брод': ['pg_pole', 0.9], 'болото': ['pg_stump', 0.9], 'подземелье': ['pg_stone', 0.9], 'ворота': ['pg_fence', 1.1], 'погост': ['pg_golubets', 0.95], 'капище': ['pg_idol', 1.15], 'курган': ['pg_mound', 0.9], 'пещера': ['pg_stone', 0.9], 'перевал': ['pg_pole', 1.0], 'лес': ['pg_idol_small', 0.9]};
 const POI_PROP = {ruins: ['pg_stone', 0.8], camp: ['pg_open', 0.6], shrine: ['pg_idol_small', 0.95], barrow: ['pg_mound', 0.6], trail: ['pg_stump', 0.8], spring: ['pg_spring', 0.6], hermit: ['pg_urn', 0.6]};
 let WM = null; // состояние экрана карты: {cv, ctx, s, ox, oy, hover, path, walking}
 function wspr(x2, name, x, y, h) { name = seasonal(name); const a = ATLAS.world && ATLAS.world[name]; if (!a || !IMG.world) return; const w = h * a[2] / a[3]; x2.drawImage(IMG.world, a[0], a[1], a[2], a[3], x - w / 2, y - h, w, h); }
@@ -55702,6 +55807,7 @@ function showHexMap() {
    <div class="wskip" id="wskip" hidden>Щелчок по карте — дойти быстрее</div></div>
    <div class="side">${NET() ? `<div class="info lead"><i class="pdot" style="background:${pcol(leader())}"></i>${lead ? 'Вы ведёте отряд.' : `Ведёт ${esc(pname(leader()))}. Щелчок по карте — метка для всех.`}</div>` : ''}${(() => { const nw = NETG() ? [] : g.lastNews || []; if (!NETG()) g.lastNews = null; return nw.length ? `<div class="news">${nw.map(esc).join(' ')}</div>` : ''; })()}<h3>${esc(node ? camp.map.nodes[node].name : T.name[0].toUpperCase() + T.name.slice(1))}</h3>
     ${C.escorts(g).map(e => { const d = C.ESCORT[e.id], n = camp.map.nodes[d.to]; return `<div class="info esc"><span class="ui-i i-people"></span><span>${C.escortVerb(d)} <b>${esc(d.acc || d.name)}</b> — в «${esc(n ? n.name : '?')}»${d.dl ? `, до ${e.day + d.dl}-го дня` : ''}. Дело закроется, когда отряд остановится там.</span></div>`; }).join('')}
+    ${C.pkList ? C.pkList(g).map(p => `<div class="info esc"><span class="ui-i i-people"></span><span>Ведёте пленн${p.sex === 'f' ? 'ицу' : 'ого'}: <b>${esc(p.n || p.name || '')}</b>${C.pkStageWord ? ' — ' + esc(C.pkStageWord(p)) : ''}. Поговорить — на привале или в месте.</span></div>`).join('') : ''}
     <div class="info" id="m-where">День ${g.day}, ${C.timeName(g)}. ${here.road ? 'На дороге.' : esc(T.word[0].toUpperCase() + T.word.slice(1)) + '.'} ${C.isNight(g) ? 'Ночью опаснее.' : ''}</div>
     ${node ? `<button class="btn primary" id="m-enter" ${dis}>Войти: ${esc(camp.map.nodes[node].name)}</button>` : ''}
     ${(() => { if (g.ended) return `<div class="info fin">Сага края пройдена. <button class="btn small" id="m-endch">Закончить главу</button></div>`; const f = finalHint(); return f ? `<div class="info fin">★ Финал: <b>${esc(f.name)}</b> — «${esc(f.label)}»${f.here ? '. Вы на месте — войдите.' : ` <button class="btn small" ${dis} data-goto="${f.id}">Идти туда</button>`}</div>` : ''; })()}
@@ -56205,7 +56311,7 @@ function drawWorld() {
   // спрайты по глубине
   cells.forEach(c => { const p = wxy(c.c, c.r), k = c.h, node = W.visibleNode(g, c);
     if (c.t === 'town' && !node && !c.road) { const hs = ['house1', 'house2', 'house3', 'house5', 'house6', 'granary', 'smithy', 'house4']; if (k % 9 < 7) { wsprDim(x2, hs[k % hs.length] + '_summer', p.x + ((k >> 3) % 3 - 1) * s * 0.15, p.y + s * 0.55, s * 1.25); } else wspr(x2, ['stones', 'log', 'snag'][k % 3] + '_summer', p.x, p.y + s * 0.45, s * 0.7); return; }
-    if (node && camp.map.nodes[node].spr && wspr2(x2, camp.map.nodes[node].spr, p.x, p.y + s * 0.62, s * 2.0)) return;
+    if (node && (camp.map.nodes[node].spr || NODE_W2[camp.map.nodes[node].kind]) && wspr2(x2, camp.map.nodes[node].spr || NODE_W2[camp.map.nodes[node].kind], p.x, p.y + s * 0.62, s * 2.0)) return;
     if (node) { const n = camp.map.nodes[node], sp = NODE_SPR[n.kind] || [], pr = NODE_PROP[n.kind];
       if (sp.length) wspr(x2, sp[k % sp.length] + (sp[0].startsWith('set') || sp[0].startsWith('house') ? '_summer' : '_summer'), p.x, p.y + s * 0.6, s * 1.9);
       if (pr) wprop(x2, pr[0], p.x + (sp.length ? s * 0.5 : 0), p.y + s * 0.55, s * 1.6 * pr[1]);
@@ -56358,6 +56464,7 @@ function startBattle(spec) {
 }
 let cv = null, ctx = null, geo = null;
 function drawBattleScreen() {
+  if (C.dgMapClose) C.dgMapClose(); // режим карты подземелья — не поверх боя
   setTimeout(() => tip1('battle'), 500);
   $('#main').innerHTML = `<div class="screen battle"><canvas id="bf"></canvas><div class="tline" id="tline" aria-label="Очерёдность хода"></div><div class="bcam" id="bcam" hidden><canvas id="bmini" class="bmini" title="Всё поле: нажми, чтобы перейти"></canvas><div class="bzoom"><button class="btn" data-z="1" title="Ближе">+</button><button class="btn" data-z="-1" title="Дальше">−</button><button class="btn" data-z="0" title="К тому, чей ход">◎</button></div></div><aside class="bside"><div id="ucard"></div><div id="finfo" class="finfo"></div><div class="acts" id="acts"></div><div class="log" id="blog"></div></aside></div>`;
   cv = $('#bf'); ctx = cv.getContext('2d');

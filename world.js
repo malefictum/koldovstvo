@@ -20180,12 +20180,17 @@ C.fdgAdd = list => list.forEach(F => { if (C.FDG[F.id]) return; C.FDG[F.id] = F;
 const poiOf = F => 'fx_' + F.id;
 const done = (g, F) => (g.flags || {})['dg_' + poiOf(F)] === 'done';
 const flag = (g, f) => !!((g.taleFlags || {})[f] || (g.flags || {})[f]);
+// отметки одного прохождения (рычаг повёрнут, надпись прочтена): живут в самом подземелье (d.fxf), уходят и возвращаются вместе с ним
+const dfl = (g, f) => !!(g && g.dungeon && g.dungeon.fxf && g.dungeon.fxf[f]);
 const okNeed = (g, N) => {
   N = N || {};
   if (N.after && !arr(N.after).every(id => (g.taleDone || []).includes(id))) return false;
   if (N.dg && !arr(N.dg).every(id => (g.flags || {})['dg_fx_' + id] === 'done')) return false;
   if (N.flag && !arr(N.flag).every(f => flag(g, f))) return false;
   if (N.noFlag && arr(N.noFlag).some(f => flag(g, f))) return false;
+  if (N.dflag && !arr(N.dflag).every(f => dfl(g, f))) return false;
+  if (N.noDflag && arr(N.noDflag).some(f => dfl(g, f))) return false;
+  if (N.noDall && arr(N.noDall).every(f => dfl(g, f))) return false;
   if (N.fame != null && (g.fame || 0) < N.fame) return false;
   if (N.season && !arr(N.season).includes(C.seasonOf ? C.seasonOf(g) : 'summer')) return false;
   if (N.cls && !C.alive(g).some(h => arr(N.cls).includes(h.cls))) return false;
@@ -20206,6 +20211,78 @@ const campOk = (g, F) => F.camps ? arr(F.camps).includes(g.camp) : isFreeG(g) ||
 const anchorOf = (g, F) => { const a = F.at || (F.site && F.site.near); if (!a) return null; return isFreeG(g) ? a : a.replace(new RegExp('^' + F.land + '_'), ''); };
 const hidden = (g, F) => !!F.site || (!isFreeG(g) && !!F.at);
 C.fdgAt = (g, loc) => isFreeG(g) ? C.FDG_LIST.filter(F => F.at && arr(F.at).includes(loc) && campOk(g, F) && okNeed(g, F.need)) : [];
+/* ---------- связки «загадка в одной каморе — следствие в другой» (Ник 02.12.2026) ----------
+   C.fdgPuz(id, S) дописывает к подземелью узлы-связку; отметки — d.fxf (одно прохождение), имена fx_<id>_<что>.
+   Виды S.type:
+   • gate  — механизм/вода/свет: S.levers (рычаг, ворот, шлюз, зеркала — по каморам) открывают S.lock (ворота, сокровищница);
+   • order — S.hint (надпись с порядком) и три S.steps (гонги, струны, плиты): не по порядку — тревога и всё сначала; потом S.lock;
+   • parts — S.parts (обломки ключа/печати по каморам) собираются у S.lock;
+   • hex   — S.puzzle (руны, зеркала, имена, весы) снимает заклятие с S.chest; открыть сразу можно, но заклятие ляжет на открывшего;
+             S.clue — камора, где подсказка к S.puzzle (без неё — вслепую, тяжелее и с ценой);
+   • guard — страж (S.guard) пускает к кладу за ответ, подсказка — в S.clue; без неё — угадывать, с ценой.
+   У S.lock без решения: S.lock.force — ломать силой (тяжело, шум), S.lock.pick — вскрыть исподтишка (часть добычи).
+   Награда: S.gold, S.magic (уровень вещи) или S.items, S.xp. Размер подземелья подрастает, чтобы всем узлам хватило камор. */
+C.FDG_PUZ = C.FDG_PUZ || {};
+C.fdgPuz = function (id, S) {
+  const F = C.FDG[id]; if (!F || C.FDG_PUZ[id]) return null;
+  const P = k => `fx_${id}_${k}`, nodes = [];
+  const full = Object.assign({gold: S.gold || 0, items: S.items || (S.magic ? ['magic:' + S.magic] : []), xp: S.xp || 25}, S.lore ? {lore: S.lore} : {});
+  const part = {gold: Math.round((S.gold || 0) * 0.4), xp: 10};
+  const node = (key, o, choices, extra) => { const n = Object.assign({key: 'pz_' + key, depth: o.depth || 'any', title: o.title, text: o.text, choices}, extra || {}); if (o.after) n.after = o.after; nodes.push(n); return n; };
+  const ck = (c, d) => c === false ? null : (c || d);
+  // замок/ворота/сокровищница: открыть, когда решено; без решения — ломать или вскрыть
+  const lock = (L, need) => {
+    const ch = [{t: L.open.t, need: {dflag: need}, ok: L.open.ok, reward: full}];
+    if (L.force) ch.push({t: L.force.t, need: {noDall: need}, check: ck(L.force.check, ['str', 'Атлетика', 5]), ok: L.force.ok, reward: full, okHarm: L.force.okHarm || {alarm: 3}, fail: L.force.fail, harm: L.force.harm || {dmg: 3, alarm: 2}});
+    if (L.pick) ch.push({t: L.pick.t, need: {noDall: need, noDflag: P('jam')}, check: ck(L.pick.check, ['dex', 'Ловкость рук', 3]), ok: L.pick.ok, reward: part, fail: L.pick.fail, harm: Object.assign({dflag: P('jam')}, L.pick.harm || {dmg: 2})});
+    return node('lock', L, ch, L.dtext ? {dtext: [[need, L.dtext]]} : null);
+  };
+  let need;
+  if (S.type === 'gate') {
+    need = S.levers.map((L, i) => P('l' + i));
+    S.levers.forEach((L, i) => node('l' + i, L, [{t: L.t, need: {noDflag: P('l' + i)}, check: L.check || null, ok: L.ok, reward: {dflag: P('l' + i), xp: 10}, fail: L.fail, harm: L.harm || {dmg: 2}}]));
+    lock(S.lock, need);
+  } else if (S.type === 'order') {
+    const st = S.steps.map((x, i) => P('s' + i)), dn = P('done');
+    node('hint', S.hint, [{t: S.hint.t, ok: S.hint.ok, reward: {xp: 10}}]);
+    S.steps.forEach((x, i) => {
+      const bad = {t: x.t, close: false, ok: x.bad, reward: {dclear: st}, okHarm: x.harm || {alarm: 1, dmg: 1}};
+      const ch = [{t: x.t, close: false, need: {dflag: i ? st[i - 1] : [], noDflag: [st[i], dn]}, ok: i === st.length - 1 ? x.last || x.ok : x.ok, reward: Object.assign({dflag: i === st.length - 1 ? [st[i], dn] : st[i]}, i === st.length - 1 ? {xp: 15} : {})}];
+      if (i) ch.push(Object.assign({}, bad, {need: {noDflag: [st[i - 1], dn]}}));
+      ch.push(Object.assign({}, bad, {need: {dflag: st[i], noDflag: dn}}));
+      node('s' + i, x, ch, {dtext: [[st[i], x.sounding || x.text], [dn, x.done || S.stepsDone || x.text]]});
+    });
+    need = dn; lock(S.lock, need);
+  } else if (S.type === 'parts') {
+    need = S.parts.map((x, i) => P('p' + i));
+    S.parts.forEach((x, i) => node('p' + i, x, [{t: x.t, need: {noDflag: P('p' + i)}, check: x.check || null, ok: x.ok, reward: {dflag: P('p' + i), xp: 10}, fail: x.fail, harm: x.harm || {dmg: 2}}]));
+    lock(S.lock, need);
+  } else if (S.type === 'hex') {
+    const cl = P('clue'), ok = P('clean'), Z = S.puzzle, X = S.chest;
+    if (S.clue) node('clue', S.clue, [{t: S.clue.t, ok: S.clue.ok, reward: {dflag: cl, xp: 10}}]);
+    const pc = [];
+    if (S.clue) pc.push({t: Z.t, need: {dflag: cl, noDflag: ok}, check: Z.check || null, ok: Z.ok, reward: {dflag: ok, xp: 20}, fail: Z.fail, harm: Z.harm || {dmg: 2}});
+    pc.push({t: Z.tBlind || Z.t, need: S.clue ? {noDflag: [cl, ok]} : {noDflag: ok}, check: Z.checkBlind || ['int', null, S.clue ? 5 : 2], ok: Z.okBlind || Z.ok, reward: {dflag: ok, xp: 15}, fail: Z.failBlind || Z.fail, harm: Z.harmBlind || {dmg: 2, all: true}});
+    node('puz', Z, pc, Z.dtext ? {dtext: [[ok, Z.dtext]]} : null);
+    const hex = Object.assign({sev: S.sev || 1}, S.hexItem ? {item: 'magic:' + S.hexItem} : {}, S.hexAll ? {all: true} : {}, S.hexSay ? {say: S.hexSay} : {});
+    const cc = [{t: X.open.t, need: {noDflag: ok}, ok: X.open.ok, reward: Object.assign({}, full, {hex})}, {t: X.clean.t, need: {dflag: ok}, ok: X.clean.ok, reward: full}];
+    if (X.ward) cc.push({t: X.ward.t, need: {cls: X.ward.cls, noDflag: ok}, off: X.ward.off || 'в отряде нет того, кто снимает заклятия', check: X.ward.check || ['wis', null, 3], ok: X.ward.ok, reward: full, fail: X.ward.fail, harm: {hex}, failClose: true});
+    node('chest', X, cc, X.dtext ? {dtext: [[ok, X.dtext]]} : null);
+    need = ok;
+  } else if (S.type === 'guard') {
+    const cl = P('clue'), G0 = S.guard;
+    node('clue', S.clue, [{t: S.clue.t, ok: S.clue.ok, reward: {dflag: cl, xp: 10}}]);
+    node('guard', G0, [{t: G0.t, need: {dflag: cl}, ok: G0.ok, reward: full},
+      {t: G0.tGuess, need: {noDflag: cl}, check: G0.checkGuess || ['wis', null, 5], ok: G0.okGuess, reward: full, fail: G0.failGuess, harm: G0.harm || {dmg: 3, all: true}}]);
+    need = cl;
+  } else return null;
+  F.nodes = (F.nodes || []).concat(nodes);
+  // каждому узлу — своя камора: подземелье подрастает
+  const want = F.nodes.filter(n => !n.hidden).length + 4, sz = F.size || [8, 10];
+  if (sz[0] < want) F.size = [want, Math.max(sz[1], want + 1)];
+  C.FDG_PUZ[id] = Object.assign({}, S, {keys: nodes.map(n => n.key), solve: need});
+  return F;
+};
 /* ---------- скрытые подземелья: становятся известны по слуху, записке, сказанию или случайно ---------- */
 const W = G.W;
 const known = (g, F) => !!(g.fdgKnown || {})[F.id];
@@ -20274,9 +20351,28 @@ C.fdgEnter = (g, F, back) => en0(g, F.kind, {seed: (g.seed || g.camp) + ':fx:' +
   lvl: Math.max(A.lvlOf(g), F.lv ? F.lv[0] : 1), size: F.size || [8, 10]});
 
 /* ---------- сцена: узлы, хозяин, награда ---------- */
+/* N.dtext: [[отметки, текст], …] — пока узел не закрыт, а отметки уже стоят (рычаг повёрнут в другой каморе), вместо N.text — этот текст;
+   берётся последний подходящий */
+const dtextOf = (g, N) => { let t = null; arr(N.dtext).forEach(([fs, x]) => { if (arr(fs).every(f => dfl(g, f))) t = x; }); return t; };
 const nodeOf = (d, r) => { const F = C.FDG[d.fx]; return F && r.fx ? (F.nodes || []).find(n => n.key === r.fx) : null; };
-const pay = (g, d, rw, why) => {
+/* заклятие клада: тяжесть на открывшего (хворь «Заклятие клада», сходит сама за несколько дней или у лекаря/знахаря),
+   а с H.item — ещё и проклятая вещь в суме (обычное проклятие магических вещей, magic.js) */
+if (C.AILS && !C.AILS.zaklyatie) C.AILS.zaklyatie = {name: 'Заклятие клада', dc: 14, self: 0.4, grow: 0.1,
+  say: ['на плечах будто чужая рука лежит', 'заклятие клада гнетёт: всё валится из рук, удар вялый', 'заклятие давит к земле: сил нет, по ночам снится чужое золото'],
+  catchTxt: h => `${h.sex === 'f' ? 'почуяла' : 'почуял'} на себе заклятие клада: на плечи легла чужая тяжесть и не уходит`,
+  pen: s => ({chk: s, atk: s >= 2 ? 1 : 0, hp: 0.05 * s})};
+const hexOn = (g, d, H, h) => {
+  if (!H) return;
+  const hs = C.alive(g).filter(x => x.kind !== 'merc'); if (!hs.length) return;
+  const who = H.all ? hs : [h && hs.includes(h) ? h : hs[Math.floor(R.rand() * hs.length)]];
+  who.forEach(x => { if (C.ailAdd) C.ailAdd(g, x, 'zaklyatie', H.sev || 1, true); A.say(d, H.say ? H.say.replace('{h}', x.name) : `${x.name}: на плечи ложится холодная тяжесть и не уходит. На кладе было заклятие, и теперь оно на том, кто его тронул.`); });
+  if (H.item && C.rollMagic) { const it = C.rollMagic(+String(H.item).split(':')[1] || d.lvl + 1, {unknown: true, curse: 1}); A.take(g, 0, [it], 'И ещё вещь, что лежала сверху, будто нарочно:'); }
+};
+const dset = (d, fs, v) => { d.fxf = d.fxf || {}; arr(fs).forEach(f => { if (v) d.fxf[f] = 1; else delete d.fxf[f]; }); };
+const pay = (g, d, rw, why, h) => {
   if (!rw) return;
+  if (rw.dflag) dset(d, rw.dflag, 1);
+  if (rw.dclear) dset(d, rw.dclear, 0);
   const items = arr(rw.items).filter(id => R.item(id) || (C.rollMagic && /^magic:/.test(id)));
   const its = items.map(id => /^magic:/.test(id) ? C.rollMagic(+id.split(':')[1] || d.lvl + 1, {unknown: true, noCurse: true}) : id);
   if (rw.gold || its.length) A.take(g, rw.gold || 0, its, why || 'Добыча:');
@@ -20287,9 +20383,13 @@ const pay = (g, d, rw, why) => {
   if (rw.map) { d.rooms.forEach(x => { if ((x.foes || []).length) d.known[x.id] = 1; }); d.edges.forEach(e => { if (e.secret) e.found = 1; }); }
   if (rw.side && C.trust && g.chron) Object.entries(rw.side).forEach(([s, v]) => C.trust(g, s, v));
   arr(rw.reveal).forEach(id => { const F2 = C.fdgReveal(g, id, 'note'); if (F2) A.say(d, `${F2.note || 'Среди находок — записка'}${F2.site ? ' Место отмечено на карте.' : ''}`); });
+  if (rw.hex) hexOn(g, d, rw.hex, h);
 };
-const harm = (g, d, H) => {
+const harm = (g, d, H, h) => {
   if (!H) return null;
+  if (H.dflag) dset(d, H.dflag, 1);
+  if (H.dclear) dset(d, H.dclear, 0);
+  if (H.hex) hexOn(g, d, H.hex, h);
   if (H.dmg) { const n = (H.dmg | 0) + Math.floor(d.lvl / 2); (H.all ? C.alive(g) : [A.pickH(g, () => R.rand())]).forEach(x => A.hurt(x, n)); }
   if (H.alarm) A.alarm(g, d, H.alarm);
   if (H.foes && H.foes.length) return A.fight(g, d, H.foes.filter(id => C.beast(id)), {title: `${d.name}: ${H.title || 'засада'}`});
@@ -20297,16 +20397,16 @@ const harm = (g, d, H) => {
 };
 // выбор, который держится на знании (прошлое сказание, найденная улика, другое подземелье), без этого знания не показывается вовсе:
 // откуда герою знать, что можно «прочесть имена по списку», если списка он не видел
-const KNOW = ['after', 'flag', 'noFlag', 'dg'];
+const KNOW = ['after', 'flag', 'noFlag', 'dg', 'dflag', 'noDflag', 'noDall'];
 const knowOk = (g, N) => { if (!N) return true; const K = {}; KNOW.forEach(k => { if (N[k] != null) K[k] = N[k]; }); return !Object.keys(K).length || okNeed(g, K); };
 const nodeChoices = (g, d, r, N) => (N.choices || []).map((c, i) => [c, i]).filter(([c]) => (!c.hide || okNeed(g, c.need)) && knowOk(g, c.need)).map(([c, i]) => {
   const lbl = c.check ? `${c.t} (${C.STAT_NAME[c.check[0]] || c.check[0]}${c.check[1] ? ', ' + c.check[1] : ''})` : c.t;
   return {t: lbl, if: g2 => okNeed(g2, c.need), off: c.off || 'не хватает того, что нужно', do: g2 => {
     const dd = g2.dungeon; if (!dd) return 'dungeon'; dd.msg = []; const rr = A.room(dd); if (C.passH) C.passH(g2, (C.HOURS && C.HOURS.dungeonAct) || 0.5);
-    let ok = true;
-    if (c.check) { const h = A.pickH(g2, x => A.st(x, c.check[0]) + R.skill(x, c.check[1] || '')); const res = A.chk(g2, h, c.check[0], c.check[1] || null, 12 + Math.floor(dd.lvl / 2) + (c.check[2] || 0), 0); ok = res.ok; }
-    if (ok) { if (c.ok) A.say(dd, c.ok); pay(g2, dd, Object.assign({key: N.key + i}, c.reward)); if (c.close !== false) rr.fxDone = 1; if (c.fight) { rr.fxDone = 1; return A.fight(g2, dd, c.fight, {room: rr.id, title: `${dd.name}: ${N.title || 'бой'}`}); } const o2 = harm(g2, dd, c.okHarm); if (o2) return o2; }
-    else { if (c.fail) A.say(dd, c.fail); if (c.failClose) rr.fxDone = 1; const out = harm(g2, dd, c.harm); if (out) return out; }
+    let ok = true, h = null;
+    if (c.check) { h = A.pickH(g2, x => A.st(x, c.check[0]) + R.skill(x, c.check[1] || '')); const res = A.chk(g2, h, c.check[0], c.check[1] || null, 12 + Math.floor(dd.lvl / 2) + (c.check[2] || 0), 0); ok = res.ok; }
+    if (ok) { if (c.ok) A.say(dd, c.ok); pay(g2, dd, Object.assign({key: N.key + i}, c.reward), undefined, h); if (c.close !== false) rr.fxDone = 1; if (c.fight) { rr.fxDone = 1; return A.fight(g2, dd, c.fight, {room: rr.id, title: `${dd.name}: ${N.title || 'бой'}`}); } const o2 = harm(g2, dd, c.okHarm, h); if (o2) return o2; }
+    else { if (c.fail) A.say(dd, c.fail); if (c.failClose) rr.fxDone = 1; const out = harm(g2, dd, c.harm, h); if (out) return out; }
     return 'dungeon'; }};
 });
 const wrapSCN = SCN0 => function (g) {
@@ -20321,7 +20421,7 @@ const wrapSCN = SCN0 => function (g) {
   if (d.bossDown && !d.fxLore) { d.fxLore = 1; if (F.lore) pay(g, d, {key: 'lore', lore: F.lore}); C.FDG_LIST.filter(F2 => F2.revealBy && arr(F2.revealBy.dg).includes(F.id)).forEach(F2 => { if (C.fdgReveal(g, F2.id, 'note')) A.say(d, F2.note || `Теперь известно и другое место: ${F2.name}.`); }); }
   const N = nodeOf(d, r);
   if (N && !(r.foes || []).length && !d.pending) {
-    sc.lines.splice(0, 0, ['n', r.fxDone ? (N.after || N.text) : N.text]);
+    sc.lines.splice(0, 0, ['n', r.fxDone ? (N.after || N.text) : (dtextOf(g, N) || N.text)]);
     if (!r.fxDone) { const add = nodeChoices(g, d, r, N); sc.choices.splice(0, 0, ...add); }
   }
   return sc;
@@ -20463,4 +20563,21 @@ C.fdgAdd([
   reward: {gold: 650, items: ['magic:5', 'zelye_lechenie'], xp: 30},
   lore: 'Сухой ход под Ольшей ведёт от мельницы вниз, к подземной заводи. Там кто-то заставил болотника носить чёрную воду вёдрами со звездой Ока. Куда её носят дальше — неизвестно.'},
 ]);
+/* ── связки «загадка в одной каморе — следствие в другой» (Ник 02.12.2026; движок — C.fdgPuz в fixed_dg.js) ── */
+if (C.fdgPuz) {
+C.fdgPuz('dw_fx_melnitsa_hod', {type: 'gate', gold: 300, magic: 5,
+  levers: [{title: 'Мельничный затвор', depth: 'deep',
+    text: 'Поперёк старого русла стоит дубовый затвор, такой, как на мельничных ларях, а ворот к нему обмотан цепью. Цепь уходит в щель под сводом, и на зубьях ворота свежий жир: кто-то сюда ходит. За затвором слышно, как вода сочится куда-то вбок.',
+    after: 'Затвор поднят, ворот застопорен клином. Вода ушла в нижний ход и журчит там глухо.',
+    t: 'Повернуть ворот', check: ['str', 'Атлетика', 0],
+    ok: 'Ворот идёт туго, с визгом, цепь ползёт из щели виток за витком. Затвор поднимается на две ладони, и где-то за стеной вода с шумом срывается вниз, в другое русло. Будто плотину на мельнице спустили.',
+    fail: 'Ворот проворачивается на пол-оборота и бьёт назад рукоятью. Цепь снова уползает в щель.'}],
+  lock: {title: 'Залитая клеть', depth: 'mid',
+    text: 'Ход обрывается в клеть, залитую чёрной водой по самый свод. У дальней стены под водой что-то тускло блестит, а по стенам видна старая полоса ила: когда-то вода стояла много ниже. Вода прибывает сверху, тонкой струёй из жёлоба.',
+    dtext: 'Клеть, что была залита по свод, стоит пустая, только лужи да ил. Струя из жёлоба иссякла. У дальней стены, где блестело, лежит окованный короб, весь в тине.',
+    after: 'Пустая клеть, ил на полу. Короб унесли.',
+    open: {t: 'Вытащить короб из ила', ok: 'Короб тяжёлый, тина на нём как шуба. Внутри, в промасленной холстине, мельничная казна: серебро, которое прятали от сборщиков ещё при дедах, и вещица поценнее. На крышке нацарапано: «Ить, не моё — Ольшино».'},
+    force: {t: 'Нырнуть за коробом в чёрную воду', check: ['con', 'Атлетика', 5], ok: 'Ныряете трижды, всякий раз до звона в ушах, и на третий раз выволакиваете короб за ручку. Плеск разносится по ходам, и из глубины кто-то отзывается.', fail: 'Вода ледяная и мутная, руки шарят по илу и ничего не находят. Выныриваете с синими губами, а плеск уже разбудил кого-то в глубине.'},
+    pick: {t: 'Подцепить короб жердью', ok: 'Жердь цепляет короб за край, и с третьего раза удаётся сорвать крышку. Всплывает только то, что полегче: мешочек с серебром. Остальное уходит в ил.', fail: 'Жердь срывается, и короб уходит в ил ещё глубже. Так его уже не достать.'}}});
+} /* ── конец связок ── */
 })(typeof window !== 'undefined' ? window : globalThis);
