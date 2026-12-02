@@ -281,6 +281,7 @@ button{font:inherit;cursor:pointer}
 .log .crit{color:#ffcf7a}
 .log .round{color:var(--brass);font:700 12px var(--t-label);margin-top:4px}
 .log .kill,.log .death{color:#ff9d8a}.log .heal{color:#a6d38a}.log .spell{color:#c9b0ff}.log .bad{color:#f2a46a}.log .win{color:var(--brass-2);font-weight:700}.log .flee{color:#9fc1ff}
+#helper{position:fixed;left:14px;bottom:14px;z-index:25;width:min(330px,calc(100vw - 28px));display:grid;gap:6px;pointer-events:none}#helper>*{pointer-events:auto}.hp-h{display:flex;justify-content:space-between;align-items:center;font:700 11px var(--t-label);letter-spacing:.14em;text-transform:uppercase;color:#e9d7a8;text-shadow:0 1px 2px #000}.hp-all{background:none;border:0;color:#cdb98a;font:12px var(--t-label);cursor:pointer;text-decoration:underline}.hp-c{position:relative;display:flex;gap:8px;align-items:center;background:#efe3c4;color:#2b2015;border:1px solid #8a6d44;border-left:4px solid #a5732a;border-radius:6px;padding:7px 28px 7px 10px;box-shadow:0 4px 14px rgba(0,0,0,.45);font:14px/1.35 var(--t-text);animation:hpin .25s ease-out}.hp-c p{margin:0;flex:1}.hp-go{flex:none;background:#5b3d1f;color:#f3e4bf;border:1px solid #2e1d0d;border-radius:4px;padding:3px 8px;font:12px var(--t-label);cursor:pointer}.hp-x{position:absolute;right:4px;top:2px;background:none;border:0;font:18px/1 serif;color:#6b5030;cursor:pointer}@keyframes hpin{from{opacity:0;transform:translateY(8px)}}body.hastip #helper{bottom:var(--tiph,16px)}#modal:not([hidden])~#helper{display:none}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--oak-2);border:1px solid var(--brass);border-radius:8px;padding:8px 14px;z-index:30;font:15px var(--t-label)}
 .title{display:grid;place-items:center;height:100%;background:linear-gradient(rgba(10,8,6,.25),rgba(10,8,6,.8)),url(img/bg_s_cover.webp) center/cover,url(img/bg_bg_menu.webp) center/cover}
 .title .box{text-align:center;max-width:620px;padding:16px;display:grid;gap:14px;justify-items:center}
@@ -52564,7 +52565,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020555"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020555"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020555"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020555"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020637"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020637"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020637"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020637"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53348,7 +53349,54 @@ function renderTop() {
   try { paintGuide(); } catch (e) {}
   if (NET()) netBanners();
   renderSide();
+  try { renderHelper(); } catch (e) {}
   setTimeout(checkInsight, 350);
+}
+/* помощник (Ник 2.12: «уведомления помощником как подсказку: нехватка еды, пора платить жалованье, что ещё важное; накапливаются внизу»).
+   Не советы, как играть, а состояние отряда — то, что легко прозевать. Карточки копятся стопкой внизу слева; крестик прячет карточку,
+   пока её повод не изменится (стало ещё меньше еды, подошёл срок другому наёмнику). Только слова — без шансов и процентов. */
+const HELP_N = ['меньше чем на день', 'на день', 'на два дня', 'на три дня'];
+function helperItems() {
+  const out = [], d = g.day || 0, al = C.alive(g), names = a => { const f = a.map(h => String(h.name || '').split(' ')[0]); return nameList(f.map((x, i) => f.indexOf(x) !== f.lastIndexOf(x) ? String(a[i].name) : x)); };
+  const add = (key, sig, t, btn) => out.push({key, sig: String(sig), t, btn});
+  // еда
+  try { const fh = C.foodDays && !C.FOOD_OFF ? al : []; if (fh.length) { const hungry = fh.filter(h => h.hunger > 0), min = Math.min(...fh.map(h => C.foodDays(h)));
+    if (hungry.length) add('food', 'h' + hungry.length, `Отряд голодает: ${names(hungry)}. Силы тают — нужен торг, охота или чей-то стол.`);
+    else if (min < 3) add('food', 'f' + Math.floor(min), `Еды осталось ${HELP_N[Math.max(0, Math.floor(min))] || 'на пару дней'}. Пора запастись.`); } } catch (e) {}
+  // жалованье
+  try { const due = (g.mercs || []).filter(h => h && !h.dead && C.wageDue && C.wageDue(g, h)); if (due.length) { const sum = due.reduce((a, h) => a + C.wageOf(h), 0);
+    add('wage', due.map(h => h.id).join(','), `Пора платить жалованье: ${names(due)} — ${R.priceText(sum)}.${(g.purse || 0) < sum ? ' В кошеле на всех не хватает.' : ''} Затянете — начнут роптать.`, {t: 'Отряд', on: () => showParty(due[0].id)}); } } catch (e) {}
+  // раны
+  try { const hurt = al.concat((g.mercs || []).filter(h => h && !h.dead)).filter(h => h.hpMax && h.hp > 0 && h.hp < h.hpMax * 0.35);
+    if (hurt.length) add('hurt', hurt.map(h => h.id).join(','), `Тяжело ранены: ${names(hurt)}. В бой так лучше не соваться — отдых, знахарь или зелье.`); } catch (e) {}
+  // усталость и ноша
+  try { const f = C.fatigue ? C.fatigue(g) : 0; if (f >= 2) add('tired', f, f >= 3 ? 'Отряд валится с ног — без сна в бою толку не будет. Пора на привал.' : 'Отряд давно без сна. Пора подумать о ночлеге.'); } catch (e) {}
+  try { const L = C.partyLoad ? C.partyLoad(g) : null; if (L && L.tier >= 2) add('load', L.tier, L.tier >= 3 ? 'С такой ношей не сдвинуться с места — надо бросить лишнее.' : 'Отряд гнётся под ношей и идёт вдвое медленнее. Лишнее продать, оставить или навьючить на скотину.'); } catch (e) {}
+  // просьбы любимых — срок на исходе
+  try { const late = Object.values(g.kvLoc || {}).filter(r => r && !r.dead && ((r.ask && r.ask.by != null && r.ask.by - d <= 3 && r.ask.by >= d) || (r.ask2 && !r.ask2.done && r.ask2.by != null && r.ask2.by - d <= 3 && r.ask2.by >= d)));
+    if (late.length) add('kvask', late.map(r => r.id).join(','), `Срок просьбы на исходе: ${nameList(late.map(r => String(r.n || '').split(' ')[0]))}. Не успеете — остынет.`); } catch (e) {}
+  // хворое дитя
+  try { const sick = []; (C.kidsFams ? C.kidsFams(g) : []).forEach(F => (F.kids || []).forEach(k => { if (k && !k.dead && k.kl && k.kl.sick && k.kl.sick.cause !== 'rana' && !k.kl.sick.cure) sick.push(k); }));
+    if (sick.length) add('kidsick', sick.map(k => k.id).join(','), `Хворает дитя: ${nameList(sick.map(k => String(k.n || 'младенец').split(' ')[0]))}. Мать ждёт — травы, знахарь или самому прийти.`); } catch (e) {}
+  // грамотки, что ждут ответа
+  try { const w = (g.mail || []).filter(m => (m.acts || []).length); if (w.length) add('mail', w.length, `Грамотки ждут ответа: ${w.length < 2 ? 'одна' : 'несколько'}.`, {t: 'Прочесть', on: () => showMail()}); } catch (e) {}
+  return out;
+}
+function renderHelper() {
+  let box = document.getElementById('helper');
+  const off = (() => { try { return localStorage.getItem('kldv-helper') === 'off'; } catch (e) { return false; } })();
+  if (!g || battle || NETG() || off || g.trial) { if (box) box.remove(); return; }
+  g.helpHide = g.helpHide && typeof g.helpHide === 'object' ? g.helpHide : {};
+  const its = helperItems().filter(x => g.helpHide[x.key] !== x.sig);
+  Object.keys(g.helpHide).forEach(k => { if (!helperItems().some(x => x.key === k)) delete g.helpHide[k]; }); // повод ушёл — забыть, что прятали
+  if (!its.length) { if (box) box.remove(); return; }
+  const sig = its.map(x => x.key + ':' + x.sig).join('|');
+  if (!box) { box = document.createElement('div'); box.id = 'helper'; document.body.appendChild(box); }
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  box.innerHTML = `<div class="hp-h"><b>Обозный шепчет</b><button class="hp-all" title="Убрать все">Убрать все</button></div>` + its.map((x, i) => `<div class="hp-c" data-k="${esc(x.key)}"><p>${esc(x.t)}</p>${x.btn ? `<button class="hp-go" data-i="${i}">${esc(x.btn.t)}</button>` : ''}<button class="hp-x" title="Убрать">×</button></div>`).join('');
+  box.querySelectorAll('.hp-x').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k, it = its.find(x => x.key === k); if (it) g.helpHide[k] = it.sig; save(); renderHelper(); });
+  box.querySelectorAll('.hp-go').forEach(b => b.onclick = () => { const it = its[+b.dataset.i]; if (it && it.btn) it.btn.on(); });
+  box.querySelector('.hp-all').onclick = () => { its.forEach(x => { g.helpHide[x.key] = x.sig; }); save(); renderHelper(); };
 }
 /* озарение ведьмака: выбрать одно из трёх заклинаний */
 function checkInsight() {
@@ -53578,6 +53626,7 @@ function showMenu() {
    <div class="mset"><span>Счётчик скорости</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(perfOn() ? 'on' : 'off') === k ? 'on' : ''}" data-perf="${k}">${t}</button>`).join('')}</span></div>
    ${perfOn() ? `<div class="mset"><span>Журнал медленных кадров</span><span class="seg"><button id="m-plog">выгрузить файлом</button><button id="m-plogc">скопировать</button></span></div>` : ''}
    <div class="mset"><span>Дождь и снег на экране</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(wfxOff() ? 'off' : 'on') === k ? 'on' : ''}" data-wfx="${k}">${t}</button>`).join('')}</span></div>
+   <div class="mset"><span>Обозный шепчет (еда, жалованье, раны)</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-helper') === 'off'; } catch (e) { return false; } })() ? 'off' : 'on') === k ? 'on' : ''}" data-helper="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span title="Новый герой сразу садится за стол на выбранном уровне — опробовать умения и заклинания">Пробный герой</span><span class="seg">${[[0, 'нет'], [5, '5'], [10, '10'], [15, '15'], [20, '20']].map(([k, t]) => `<button class="${trialLevel() === k ? 'on' : ''}" data-trial="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span class="note">Игра сохраняется сама после каждой сцены, дороги и боя.${trialLevel() ? ` Новые герои садятся за стол сразу ${trialLevel()}-го уровня.` : ''}</span></div>
@@ -53591,6 +53640,7 @@ function showMenu() {
   if ($('#m-plogc')) $('#m-plogc').onclick = () => { const t = plogText(); try { navigator.clipboard.writeText(t).then(() => toast('Журнал скопирован — вставьте его в письмо или чат.'), () => toast('Не вышло скопировать — выгрузите файлом.')); } catch (e) { toast('Не вышло скопировать — выгрузите файлом.'); } };
   $('#modal').querySelectorAll('[data-perf]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-perf', b.dataset.perf); } catch (e) {} perfMeter(); showMenu(); });
   $('#modal').querySelectorAll('[data-wfx]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-wfx', b.dataset.wfx); } catch (e) {} if (b.dataset.wfx === 'off' && WFX) { cancelAnimationFrame(WFX.raf); if (WFX.cv && WFX.cv.parentNode) WFX.cv.remove(); WFX = null; } showMenu(); });
+  $('#modal').querySelectorAll('[data-helper]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-helper', b.dataset.helper); } catch (e) {} b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); try { renderHelper(); } catch (e) {} });
   $('#modal').querySelectorAll('[data-tips]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-tips', b.dataset.tips); if (b.dataset.tips === 'on') localStorage.removeItem('kldv-tips-seen'); } catch (e) {} showMenu(); });
   $('#modal').querySelectorAll('[data-trial]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-trial', b.dataset.trial); } catch (e) {} showMenu(); });
   $('#m-new').onclick = () => { if (confirmBox('m-new', 'Всё пройденное пропадёт. Нажмите ещё раз')) { try { saveDrop(SAVE_KEY); } catch (e) {} closeModal(); newGame(g ? g.camp : C.SAGA[0], loadChron()); } };
