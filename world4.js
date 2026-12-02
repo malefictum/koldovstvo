@@ -14234,6 +14234,97 @@ Object.values(C.CAMPS || {}).forEach(cp => cp && cp.scenes && Object.assign(cp.s
 if (C.register) { const rg0 = C.register; C.register = function (camp) { const r = rg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* tempt.js */
+/* Колдовство — нечаянный соблазн (Ник 2.12: «немного спонтанности: если в разговоре у мужчины с женщиной выпала 20 — она может сразу
+   предложить остаться. Случайный флирт, даже на лёгком знакомстве. Реплики, что она смотрит на вас как-то иначе: женщина просто
+   захотела вас сама. Кнопка „Поддаться соблазну“ — со всеми вытекающими по репутации, что есть в системе»).
+   • Где: разговор с жителем места (tf_talk, town_folk.js) и с мастерами (сцена folk, hearts.js). Собеседник запоминается при показе сцены.
+   • Когда: в выборе этой сцены герой-мужчина бросает проверку Очарованием-словом (Дипломатия, Убеждение, Обман, Торговля, Проницательность)
+     и выкидывает двадцать — и собеседница взрослая женщина (не старуха, не дитя, не жена героя, не служительница Ока, не родовитая).
+     Тогда с долей шанса (C.TEMPT.P) — она «смотрит иначе»: строка в сцене и две кнопки — «Поддаться соблазну» и «Сделать вид, что не заметил».
+   • Поддаться — она становится знакомой (kvLoc, как после удачного заигрывания), и сразу ночь у неё — тем же путём, что «Остаться на ночь»
+     (vesely.js C.kvLocalNight): проверка ожиданий, молва «на деле» среди её сословия, муж может застать, обида жены дома, дитя — всё как есть.
+   • Не для героинь, не для обетников Ока (C.vowChaste), не в сети. Раз в день на героя. Числа — C.TEMPT. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf || !C.kvMakeLoc) return;
+const K = C.TEMPT = Object.assign({P: 0.75, REL: 45, AGE_MIN: 18, AGE_MAX: 55}, C.TEMPT || {});
+const SOC = new Set(['Дипломатия', 'Убеждение', 'Обман', 'Торговля', 'Проницательность']);
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
+const day = g => g.day || 0;
+const pk = (a, k) => a[hsh(k) % a.length];
+const first = n => String(n || '').split(' ')[0];
+const NO_ROLE = /^(sp_|temple|oko|priest)/;
+
+/* ---------- кто перед нами ---------- */
+let CUR = null; // {g, kind, key, p, role, at}
+const atKey = g => g.folkAt || g.loc;
+const adult = p => { if (!p || p.sex !== 'f') return false; if (p.age === 'kid' || p.st === 'old') return false; if (typeof p.age === 'number') return p.age >= K.AGE_MIN && p.age <= K.AGE_MAX; return true; };
+const okHere = g => g && g.heroes && !g.net && !g.dungeon;
+function curFor(g, id) {
+  try { if (!okHere(g)) return null;
+    if (id === 'tf_talk' && C.tfPeople && g.tfCur) { const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (adult(p)) return {g, kind: 'tf', key: 'tf:' + g.loc + '|' + p.id, p, at: g.loc}; }
+    if (id === 'folk' && g.folkRole && C.folkPerson && !NO_ROLE.test(g.folkRole)) { const p = C.folkPerson(g, g.folkRole, atKey(g)); if (adult(p) && !(p.royal)) return {g, kind: 'folk', key: 'fk:' + g.folkRole + '@' + atKey(g), p, role: g.folkRole, at: g.loc}; }
+  } catch (e) {} return null; }
+
+/* ---------- двадцать на броске ---------- */
+const chk0 = R.check;
+R.check = function (h, stat, skill) { const r = chk0.apply(this, arguments);
+  try { const X = CUR; if (r && r.roll === 20 && X && X.g && (!X.g.scene || X.g.scene === (X.kind === 'tf' ? 'tf_talk' : 'folk')) && h && h.sex === 'm' && h.kind !== 'merc' && SOC.has(skill) && !(C.vowChaste && C.vowChaste(h)) && !h.okoVow) {
+    const g = X.g, T = g.tempt; if (!(T && T.d === day(g) && T.hid === h.id) && !(g.temptDone && g.temptDone[h.id] === day(g)) && !isWife(g, h, X) && R.rand() < K.P)
+      g.tempt = {d: day(g), hid: h.id, key: X.key, kind: X.kind, role: X.role || null, at: X.at, n: X.p.n, sex: 'f', face: X.p.face, ppl: X.p.ppl, st: X.p.st || null, t: X.p.t, rank: X.p.rank || null, age: X.p.age, pid: X.p.id || null}; } } catch (e) {}
+  return r; };
+const isWife = (g, h, X) => { try { const sp = h.spouse; return !!(sp && sp.n && X.p.n && first(sp.n) === first(X.p.n) && (sp.role ? sp.role === X.role : true)); } catch (e) { return false; } };
+
+/* ---------- что она делает ---------- */
+const LOOK = {
+  maid: ['{n} вдруг замолкает на полуслове и смотрит на {h_a} — долго, прямо, совсем не так, как минуту назад. Щёки у неё розовеют, а глаз она не отводит. «Ты… надолго к нам?» — спрашивает она тихо, и это уже не про дорогу.',
+    'Что-то меняется в {n_p}: она приглаживает косу, хотя та и так ровно лежит, и улыбается одними губами. «А пойдём… покажу, где у нас сеновал, — говорит она будто между делом. — Там тихо. Никто не ходит»'],
+  wife: ['{n} оглядывается через плечо — нет ли кого — и касается руки {h_g}, будто случайно. Пальцы у неё горячие. «Муж до завтра на торгу, — шепчет она. — А ты… ты на него совсем не похож»',
+    'Взгляд у {n_g} делается тяжёлым и тёплым, как печь к ночи. Она говорит что-то про погоду, про цены, а смотрит так, что слова не важны. Наконец бросает, будто про хлеб: «Дверь у меня в сенях не запирается. Если что»'],
+  widow: ['{n} умолкает, разглядывает {h_a} без стеснения — от сапог до бровей — и усмехается: «Давно на меня так не смотрели. А может, это я давно не смотрела». И уже тише: «Оставайся. Не пожалеешь»',
+    '«Одна я, — говорит {n} просто, без жалобы. — Ночи длинные». И глядит так, что недосказанное слышно лучше сказанного.'],
+  master: ['{n} откладывает работу, вытирает руки о передник и смотрит на {h_a} так, будто видит впервые. «Знаешь что, — говорит она медленно, — заходи вечером. Без дела. Просто так»',
+    'Мастерица вдруг смеётся не к месту, и в смехе этом что-то новое. «Ты мне голову заморочил, — признаётся {n}. — Сиди теперь, пока не раскручу обратно. До утра, может»']};
+const fill = (t, T, h) => { const D = C.Q && C.Q.decl ? C.Q.decl : (n => ({n, g: n, d: n, a: n, i: n, p: n})); const nd = D(first(T.n), 'f') || {}, hd = D(first(h.name), 'm') || {};
+  return t.replace(/\{n_g\}/g, nd.g || T.n).replace(/\{n_p\}/g, nd.p || T.n).replace(/\{n\}/g, first(T.n)).replace(/\{h_a\}/g, hd.a || h.name).replace(/\{h_g\}/g, hd.g || h.name); };
+const stOf = T => T.st === 'wife' || T.st === 'widow' ? T.st : T.st === 'single' || T.st === 'maid' ? 'maid'
+  : (typeof T.age === 'number' ? (T.age >= 45 ? 'widow' : ['wife', 'maid', 'widow'][hsh(T.key) % 3]) : 'maid');
+const heroOf = (g, id) => (C.alive ? C.alive(g) : g.heroes || []).find(x => x.id === id) || null;
+
+/* знакомая из соблазнившей: та же, что дало бы удачное заигрывание */
+function loverOf(g, T, h) {
+  const all = Object.values(g.kvLoc || {});
+  let r = all.find(x => x && !x.gone && x.hid === h.id && (x.temptKey === T.key || (T.kind === 'tf' && C.tfKv && x === C.tfKv(g, T.at, T.pid))));
+  if (r) return r;
+  const st = stOf(T);
+  r = C.kvMakeLoc(g, {at: T.at, hid: h.id, n: T.n, sex: 'f', face: T.face, ppl: T.ppl || 'nolgrim', st, t: T.t, rank: T.rank === 'kupec' ? 'merchant' : T.rank}, K.REL);
+  if (r) { r.temptKey = T.key; if (T.kind === 'tf') r.tf = T.at + '|' + T.pid; if (T.kind === 'folk') r.folkRole = T.role; }
+  return r; }
+
+/* ---------- сцена: строка «смотрит иначе» и две кнопки ---------- */
+const so = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so.apply(this, arguments);
+  { const c0 = curFor(g, id); if (c0) CUR = c0; }
+  try { const T = g && g.tempt; const C1 = curFor(g, id); if (sc && T && T.d === day(g) && C1 && C1.key === T.key && Array.isArray(sc.choices) && !sc.choices.some(c => c && c.tempt)) {
+    const h = heroOf(g, T.hid); if (!h) { delete g.tempt; return sc; }
+    const st = T.kind === 'folk' ? 'master' : stOf(T), line = fill(pk(LOOK[st] || LOOK.maid, T.key + day(g)), T, h);
+    sc.lines = (sc.lines || []).concat([['n', line]]);
+    sc.choices.unshift(
+      {tempt: 1, own: h.id, t: 'Поддаться соблазну', label: 'Поддаться соблазну', do: g2 => { const TT = g2.tempt; const hh = TT && heroOf(g2, TT.hid); if (!TT || !hh) return id;
+        delete g2.tempt; g2.temptDone = g2.temptDone || {}; g2.temptDone[hh.id] = day(g2);
+        const r = loverOf(g2, TT, hh); if (!r) return id; g2.kvCur = r.id; g2.kvLast = null;
+        return C.kvLocalNight ? C.kvLocalNight(g2, r.id, true) : 'kv_local'; }},
+      {tempt: 1, own: h.id, t: 'Сделать вид, что не заметил', label: 'Сделать вид, что не заметил', do: g2 => { const TT = g2.tempt; if (!TT) return id; delete g2.tempt;
+        g2.temptDone = g2.temptDone || {}; g2.temptDone[TT.hid] = day(g2);
+        if (C.note) C.note(g2, pk([`${first(TT.n)} моргает, будто проснулась, и отводит глаза: «Почудилось мне что-то… Ступай, ступай». Но у порога всё же оглядывается.`,
+          `${first(TT.n)} краснеет, хмыкает и снова берётся за своё — так усердно, будто ничего и не было. Может, и не было.`], TT.key)); return id; }});
+  } } catch (e) {}
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* folk_gens.js */
 /* Колдовство — круг поколений у простых жителей (Ник 29.11: «как устроена база всех жителей … как добавляются новые и отмечаются
    умершие» → «Да», живой круг). Без DOM.
