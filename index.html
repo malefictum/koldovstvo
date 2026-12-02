@@ -52564,7 +52564,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020551"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020551"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020551"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020551"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612020555"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612020555"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612020555"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612020555"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55099,25 +55099,29 @@ function showCompTalk(tries) {
   // окно занято (итог привала, грамотка) — подождать, пока его закроют, а не терять реплики
   if (!$('#modal').hidden) { if ((tries || 0) < 40 && ((g.compTalk || []).length || (g.compBanter || []).length)) setTimeout(() => showCompTalk((tries || 0) + 1), 700); return; }
   if (g.dungeon && g.scene !== 'map') return;
-  if (C.sporNext) { const sp = C.sporNext(g); if (sp) return showSpor(sp); }
-  /* не подряд (Ник 29.11: «диалоги могут быть четыре раза подряд с ними»): одно окно разговоров — и пауза на несколько часов пути; остальное скажут потом */
-  const hNow = (g.day || 1) * 24 + (C.hourOf ? C.hourOf(g) : 12); if (g.talkAt != null && hNow - g.talkAt < TALK_GAP_H && hNow >= g.talkAt) return;
-  let ms; if (C.compTalkBatch) ms = C.compTalkBatch(g); else { const m = C.compTalkNext(g); ms = m ? [m] : []; if (m) C.compTalkDone(g); }
-  if (!ms.length) return; g.w2rest = 0; g.talkAt = hNow; save();
-  const m = ms[0], ban = ms.some(x => x.ban), names = [...new Set(ms.map(x => x.from))], one = names.length === 1;
+  /* не подряд (Ник 29.11: «диалоги могут быть четыре раза подряд с ними»): одно окно разговоров — и пауза на несколько часов пути; остальное скажут потом.
+     Ник 2.12: «иногда два-три подряд в разных окнах» — всё, что накопилось (перебранка, слово наёмников, спор), — одним окном. */
+  const hNow = (g.day || 1) * 24 + (C.hourOf ? C.hourOf(g) : 12), gap = g.talkAt != null && hNow - g.talkAt < TALK_GAP_H && hNow >= g.talkAt;
+  const gather = () => { const all = []; if (!C.compTalkBatch) { const m = C.compTalkNext(g); if (m) { C.compTalkDone(g); all.push(m); } return all; }
+    for (let k = 0; k < 3 && all.length < 10; k++) { const b = C.compTalkBatch(g); if (!b || !b.length) break; if (all.length) all.push({sep: 1}); all.push(...b); } return all; };
+  if (C.sporNext) { const sp = C.sporNext(g); if (sp) { const pre = gap ? [] : gather(); if (pre.length) { g.talkAt = hNow; g.w2rest = 0; save(); } return showSpor(pre.length ? Object.assign({}, sp, {pre}) : sp); } }
+  if (gap) return;
+  const ms = gather(); if (!ms.filter(x => !x.sep).length) return; g.w2rest = 0; g.talkAt = hNow; save();
+  const ms0 = ms.filter(x => !x.sep), m = ms0[0], ban = ms0.some(x => x.ban), names = [...new Set(ms0.map(x => x.from))], one = names.length === 1;
   const head = ms.some(x => x.hero) ? 'У костра' : ban ? 'Разговор в отряде' : one ? 'Слово наёмника' : 'Слово наёмников';
-  const bye = ms.length === 1 && m.up ? 'Кивнуть.' : ms.length === 1 && m.up === false ? 'Выслушать молча.' : ban ? 'Дослушать и идти дальше.' : 'Дослушать.';
+  const bye = ms0.length === 1 && m.up ? 'Кивнуть.' : ms0.length === 1 && m.up === false ? 'Выслушать молча.' : ban ? 'Дослушать и идти дальше.' : 'Дослушать.';
   const hr = C.alive(g)[0];
   talkWin({who: one ? {name: m.from, face: m.face, sub: m.sub, head} : {name: nameList(names), faces: names.map(n => (ms.find(x => x.from === n) || {}).face), head},
     hero: hr ? {name: hr.name, face: hr.portrait || ''} : null,
-    lines: ms.map(x => ({who: x.hero && hr && x.from === hr.name ? 'h' : 'o', name: one ? '' : x.from, face: x.face, text: unq(x.text)})),
+    lines: ms.map(x => x.sep ? {who: 'n', text: '· · ·'} : ({who: x.hero && hr && x.from === hr.name ? 'h' : 'o', name: one ? '' : x.from, face: x.face, text: unq(x.text)})),
     opts: [{t: bye, nar: 1, end: 1, attr: 'id="kl-ok"', on: () => { closeModal(); }}]});
 }
 /* спор в отряде и совет перед делом (w2_mercsoul): реплики двоих, выбор героя, отклики */
 const COUNCIL_SAY = [n => `Первым пойдёт ${n}.`, n => `Спину отряду побережёт ${n}.`, n => `С встречными будет говорить ${n}.`];
 function showSpor(sp, done) {
   const pick = x => x.who === 'a' ? sp.who && sp.who.a : x.who === 'b' ? sp.who && sp.who.b : x.who === 'm' ? {name: x.name, face: x.face} : null;
-  const lines = (done || sp.lines || []).map(x => { if (x.who === 'h') return {who: 'h', text: x.text}; const f = pick(x); return f ? {who: 'o', name: f.name, face: f.face, text: x.text} : {who: 'n', text: x.text}; });
+  const hr0 = C.alive(g)[0], preL = done ? [] : (sp.pre || []).map(x => x.sep ? {who: 'n', text: '· · ·'} : {who: x.hero && hr0 && x.from === hr0.name ? 'h' : 'o', name: x.from, face: x.face, text: unq(x.text)});
+  const lines = preL.concat(preL.length ? [{who: 'n', text: '· · ·'}] : [], (done || sp.lines || []).map(x => { if (x.who === 'h') return {who: 'h', text: x.text}; const f = pick(x); return f ? {who: 'o', name: f.name, face: f.face, text: x.text} : {who: 'n', text: x.text}; }));
   const faces = sp.who ? [sp.who.a && sp.who.a.face, sp.who.b && sp.who.b.face] : [...new Set((sp.opts || []).filter(x => !x.hero).map(x => x.face).concat((done || sp.lines || []).filter(x => x.who === 'm').map(x => x.face)))];
   const names = sp.who ? [sp.who.a && sp.who.a.name, sp.who.b && sp.who.b.name].filter(Boolean) : [];
   const hero = sp.hero || ((C.alive(g)[0] && {name: C.alive(g)[0].name, face: C.alive(g)[0].portrait || ''}) || null);
