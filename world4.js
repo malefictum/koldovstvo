@@ -8530,6 +8530,102 @@ if (C.estateBuy) { const eb = C.estateBuy; C.estateBuy = function (g) { const r 
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* royal_kin.js */
+/* Колдовство — женщины королевской крови в городах (Ник 2.12: «посели таких в городах. Жёны чьи-то и могут быть их дочери взрослые.
+   Родословные им заделай заранее. Их немного»).
+   • C.ROY.KIN — младшие ветви пяти домов (royals.js): жена знатного человека и её взрослая дочь, у Степи — вдова с дочерью.
+     Родословная неизменна. Главных особ домов (княжна, королевна, ханум…) это не касается — к ним по-прежнему только через нить.
+   • В игре их немного: в каждой главе — не больше трёх родов, по одному роду на город (g.royKin[kin] = место), выбор по зерну.
+   • Встреча — обычным заигрыванием (town_life: kv_flirt): в городе, где живёт ещё не знакомая родовитая, заговорить может именно она.
+     Знакомая получает r.royal (ночь — сложность 25, vesely.js), r.rank 'boyar', родословную r.line — она видна в её сцене и в «Моих людях».
+   • Девицам больше двадцати, взрослые. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.kvMakeLoc) return;
+const ROY = C.ROY = C.ROY || {};
+const K = (id, house, n, st, title, ppl, line, o) => Object.assign({id, house, n, st, title, ppl, line}, o || {});
+ROY.KIN = [
+  K('zvenislava', 'yaropolk', 'Звенислава Всеволодовна', 'wife', 'жена тысяцкого', 'nolgrim',
+    'дочь воеводы Всеволода, племянница князя Ярополка; за тысяцким — двадцать лет', {pair: 'lyubomila'}),
+  K('lyubomila', 'yaropolk', 'Любомила', 'maid', 'тысяцкого дочь', 'nolgrim',
+    'дочь Звениславы, внучка воеводы Всеволода; двадцать один год, князю — внучатая племянница', {mother: 'zvenislava'}),
+  K('gudrun', 'halvdan', 'Гудрун Свейнсдоттир', 'wife', 'жена ярла-торговца', 'terak',
+    'двоюродная сестра покойного короля Хальвдана; отдана за ярла, что держит торг на северных пристанях', {pair: 'solveig'}),
+  K('solveig', 'halvdan', 'Сольвейг', 'maid', 'дочь ярла', 'terak',
+    'дочь Гудрун; в ней кровь Хальвдана — королевна Ингвильд зовёт её сестрой; двадцать два года', {mother: 'gudrun'}),
+  K('aygerim', 'tugay', 'Айгерим', 'widow', 'вдова бека', 'stepnyak',
+    'младшая сестра хана Тугая; бек её пал в набеге, а брат не спешит выдать её снова', {pair: 'zhanar'}),
+  K('zhanar', 'tugay', 'Жанар', 'maid', 'дочь бека', 'stepnyak',
+    'дочь Айгерим, племянница хана; двадцать лет, в седле — с трёх', {mother: 'aygerim'}),
+  K('klavdiya', 'flavii', 'Клавдия Флавия', 'wife', 'жена откупщика', 'imperets',
+    'двоюродная сестра легата Публия; род обеднел, и её выдали за богатого откупщика без имени', {pair: 'liviya'}),
+  K('liviya', 'flavii', 'Ливия', 'maid', 'дочь откупщика', 'imperets',
+    'дочь Клавдии; по матери — Флавия, по отцу — никто, и это ей твердят с детства; двадцать три года', {mother: 'klavdiya'}),
+  K('rimgayle', 'vilgaylis', 'Римгайле', 'wife', 'жена городского старшины', 'loss',
+    'внучатая племянница кунигаса Вилгайлиса; ушла из пущи за человеком из города — пуща ей этого не простила', {pair: 'aushra'}),
+  K('aushra', 'vilgaylis', 'Аушра', 'maid', 'дочь старшины', 'loss',
+    'дочь Римгайле; лес в ней слышен — так говорят старухи; двадцать лет', {mother: 'rimgayle'}),
+];
+const byId = id => ROY.KIN.find(k => k.id === id);
+const hsh = s => { let x = 7; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; };
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const towns = g => { const N = nodes(g); return Object.keys(N).filter(k => N[k] && N[k].kind === 'город').sort(); };
+/* расселить: не больше трёх родов на главу, по роду на город (мать и дочь — вместе) */
+C.royKinPlace = function (g) {
+  if (!g || !g.camp) return {}; g.royKin = g.royKin || {}; const S = g.royKin[g.camp] = g.royKin[g.camp] || {};
+  if (S.done) return S.at || {};
+  const T = towns(g), houses = [...new Set(ROY.KIN.map(k => k.house))].sort((a, b) => hsh(a + (g.seed || g.camp)) - hsh(b + (g.seed || g.camp)));
+  const at = {}; houses.slice(0, Math.min(3, T.length)).forEach((hs, i) => { const town = T[(hsh(hs + g.camp) + i) % T.length]; if (Object.values(at).includes(town)) return; ROY.KIN.filter(k => k.house === hs).forEach(k => { at[k.id] = town; }); });
+  S.at = at; S.done = 1; return at; };
+const met = (g, id) => Object.values((g && g.kvLoc) || {}).some(r => r && r.royalKin === id);
+const hereFree = (g, h) => { const at = C.royKinPlace(g); return ROY.KIN.filter(k => at[k.id] === g.loc && !met(g, k.id) && (!k.mother || met(g, k.mother) || true)); };
+/* встреча: заговорить может родовитая */
+if (C.TL_EV && C.TL_EV.kv_flirt) { const E0 = C.TL_EV.kv_flirt, who0 = E0.who;
+  E0.who = function (g, E, x) { const p = who0.apply(this, arguments);
+    try { if (!p || p.sex !== 'f' || g.net) return p; const L = hereFree(g); if (!L.length || hsh(E.seed + 'roy') % 100 >= 35) return p;
+      const k = L[hsh(E.seed + 'k') % L.length]; E.data.st = k.st; E.data.t = k.title; E.data.rank = 'boyar'; E.data.royal = k.id;
+      p.name = k.n; p.ppl = k.ppl; if (p.sub != null) p.sub = k.title; } catch (e) {}
+    return p; }; }
+/* лесному мужу заигрывания на улице не достаются (kv_spurn) — родовитые зовут сами: в городе, где живёт незнакомая, иной день приходит приглашение в дом */
+const inviteOf = (g) => { if (!g || g.net || !g.heroes) return null; const L = hereFree(g); if (!L.length) return null; const d = g.day || 1;
+  const k = L.filter(x => x.st !== 'maid').concat(L)[0]; return hsh(k.id + d + (g.seed || '')) % 100 < 40 ? k : null; };
+const SC = {};
+SC.rk_feast = g => { const k = byId(g.rkCur); const h = (C.alive ? C.alive(g) : g.heroes || []).find(x => x.kind !== 'merc' && x.sex !== 'f') || (g.heroes || [])[0];
+  if (!k || !h) return {title: 'Пир', bg: 'tavern', lines: [['n', 'Гостей уже проводили.']], choices: [{t: 'Уйти', do: g2 => back(g2)}]};
+  const H = ROY.HOUSES && ROY.HOUSES[k.house], dau = ROY.KIN.find(x => x.mother === k.id), mom = k.mother ? byId(k.mother) : null;
+  const L = [['n', `Слуга в шитом кафтане кланяется в пояс: ${k.st === 'wife' ? 'хозяйка дома' : k.st === 'widow' ? 'госпожа' : 'молодая хозяйка'} зовёт к столу — наслышана о вас. Дом за резным тыном, в сенях пахнет воском и дорогими травами.`],
+    ['n', `Вас встречает ${k.n}, ${k.title}. Кто она, шепчет на ухо слуга, пока ведёт к лавке: ${k.line}.${H ? ' Кровь ' + H.name.replace(/^Дом /, 'дома ') + '.' : ''}`]];
+  if (dau && !met(g, dau.id)) L.push(['n', `За её плечом — дочь, ${dau.n}. Взгляд прямой, оценивающий; ей явно скучно с материнскими гостями — до вашего прихода.`]);
+  if (mom) L.push(['n', `Мать её, ${mom.n}, сидит во главе стола и не спускает с дочери глаз.`]);
+  L.push(['n', 'Разговор идёт о дорогах, о войне, об Оке — и всё время чуть-чуть о вас. Такие женщины не говорят прямо. Но и не зовут к столу просто так.']);
+  const ch = [{t: `Ответить ${k.st === 'maid' ? 'на её взгляд' : 'хозяйке тем же — вниманием'}`, do: g2 => meet(g2, k, h)}];
+  if (dau && !met(g, dau.id)) ch.push({t: `Заговорить с дочерью — с ${C.Q && C.Q.decl ? C.Q.decl(dau.n, 'f').i : dau.n}`, do: g2 => meet(g2, dau, h)});
+  ch.push({t: 'Поблагодарить за хлеб-соль и откланяться', do: g2 => { (g2.rkNo = g2.rkNo || {})[k.id] = g2.day || 1; return back(g2); }});
+  return {title: 'В доме родовитых', bg: 'tavern', lines: L, choices: ch}; };
+function meet(g, k, h) { const r = C.kvMakeLoc(g, {hid: h.id, at: g.loc, n: k.n, sex: 'f', ppl: k.ppl, st: k.st, t: k.title, rank: 'boyar'}, 45); if (r) { r.n = k.n; r.royal = 1; r.royalKin = k.id; r.rank = 'boyar'; r.line = k.line; r.house = k.house; g.kvCur = r.id; } C.note(g, `Знакомство в знатном доме: ${k.n}, ${k.title}.`); return r ? 'kv_local' : back(g); }
+function back(g) { const n = nodes(g)[g.loc]; return n && n.scene ? n.scene : 'map'; }
+Object.values(C.CAMPS || {}).forEach(cp => { if (cp && cp.scenes) Object.assign(cp.scenes, SC); });
+{ const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { const n = nodes(g)[g.loc]; if (!sc || !n || n.scene !== id || n.kind !== 'город' || !Array.isArray(sc.choices)) return sc; const k = inviteOf(g); if (!k || ((g.rkNo || {})[k.id] === (g.day || 1))) return sc;
+    const i = Math.max(0, ...sc.choices.map(c => (typeof c.i === 'number' ? c.i : 0))) + 1;
+    sc.choices.push({i, label: `Приглашение в дом: ${k.title}`, hint: 'знатный дом зовёт к столу', do: g2 => { g2.rkCur = k.id; return 'rk_feast'; }}); } catch (e) {}
+  return sc; }; }
+/* знакомство: имя совпало с родовитой этого города — кровь и родословная при ней */
+{ const mk0 = C.kvMakeLoc; C.kvMakeLoc = function (g, G0) { const r = mk0.apply(this, arguments);
+  try { if (r && G0 && G0.sex === 'f') { const at = C.royKinPlace(g), k = ROY.KIN.find(x => x.n === G0.n && at[x.id] === G0.at && !met(g, x.id)); if (k) { r.royal = 1; r.royalKin = k.id; r.rank = 'boyar'; r.line = k.line; r.house = k.house; } } } catch (e) {}
+  return r; }; }
+/* родословная — в её сцене (раз) и в «Моих людях» */
+{ const so = C.sceneOf; C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+  try { if (id === 'kv_local' && sc && Array.isArray(sc.lines) && g.kvCur) { const r = C.kvLocOf && C.kvLocOf(g, g.kvCur); if (r && r.royal && r.line && r.lineSeen !== (g.day || 1)) { r.lineSeen = g.day || 1;
+      const H = ROY.HOUSES && ROY.HOUSES[r.house]; sc.lines = sc.lines.concat([['n', `${String(r.n).split(' ')[0]} — из ${H ? H.name.replace(/^Дом /, 'дома ') : 'знатного рода'}: ${r.line}. Такие не ищут простой ласки — и простой не прощают.`]]); } } } catch (e) {}
+  return sc; }; }
+if (C.myPeople) { const mp0 = C.myPeople; C.myPeople = function (g) { const M = mp0.apply(this, arguments);
+  try { const L = Object.values(g.kvLoc || {}).filter(r => r && r.royal && r.line); if (L.length) [].concat(M.places.reduce((a, p) => a.concat(p.rows), []), M.far, M.road).forEach(row => { const r = L.find(x => x.n === row.n); if (r && row.w.indexOf('кровь') < 0) row.w += ' — королевской крови'; }); } catch (e) {}
+  return M; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* folk_gens.js */
 /* Колдовство — круг поколений у простых жителей (Ник 29.11: «как устроена база всех жителей … как добавляются новые и отмечаются
    умершие» → «Да», живой круг). Без DOM.
