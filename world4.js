@@ -14293,6 +14293,18 @@ const stOf = T => T.st === 'wife' || T.st === 'widow' ? T.st : T.st === 'single'
   : (typeof T.age === 'number' ? (T.age >= 45 ? 'widow' : ['wife', 'maid', 'widow'][hsh(T.key) % 3]) : 'maid');
 const heroOf = (g, id) => (C.alive ? C.alive(g) : g.heroes || []).find(x => x.id === id) || null;
 
+/* случайная ночь (Ник 2.12: «после такого они и не рассчитывают на продолжение. Репутация за такой секс не растёт. Исключение — если залетит»):
+   новая знакомая из соблазна помечена r.fling — молва «на деле» за неё не растёт, просьб и обид нет; наутро следующего дня запись уходит
+   (её помнят как жительницу, а не как знакомую). Если понесла — остаётся знакомой со всем, что положено. */
+const FLING_BYE = ['Провожая, {n} смеётся и легонько толкает тебя в грудь: «Ну, ступай. Было — и было. Не вздумай свататься, слышишь?»',
+  '«Ты не думай чего, — говорит {n} у порога, глядя в сторону. — Нашло на меня. Бывает. Иди с миром»',
+  'Утром {n} держится так, будто ничего и не было: здоровается ровно, провожает до калитки. Только у самой калитки подмигивает.'];
+const findLover = (g, T, h) => Object.values(g.kvLoc || {}).find(x => x && !x.gone && x.hid === h.id && (x.temptKey === T.key || (T.kind === 'tf' && C.tfKv && x === C.tfKv(g, T.at, T.pid)))) || null;
+if (C.kvBedFameAdd) { const bf0 = C.kvBedFameAdd; C.kvBedFameAdd = function (g, h, r) { if (r && r.fling) return ''; return bf0.apply(this, arguments); }; }
+if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const out = ps0.apply(this, arguments);
+  try { if (g && g.kvLoc && g.day > d0) Object.keys(g.kvLoc).forEach(k => { const r = g.kvLoc[k]; if (!r || !r.fling || g.day < r.fling + 2 || g.kvHusb === k || g.kvCur === k && g.scene && /^kv_/.test(g.scene)) return;
+    if (C.kvPregOf && C.kvPregOf(g, 'loc:' + k)) { delete r.fling; return; } if (g.kvCur === k) g.kvCur = null; delete g.kvLoc[k]; }); } catch (e) {}
+  return out; }; }
 /* знакомая из соблазнившей: та же, что дало бы удачное заигрывание */
 function loverOf(g, T, h) {
   const all = Object.values(g.kvLoc || {});
@@ -14315,15 +14327,52 @@ C.sceneOf = function (g, id) {
     sc.choices.unshift(
       {tempt: 1, own: h.id, t: 'Поддаться соблазну', label: 'Поддаться соблазну', do: g2 => { const TT = g2.tempt; const hh = TT && heroOf(g2, TT.hid); if (!TT || !hh) return id;
         delete g2.tempt; g2.temptDone = g2.temptDone || {}; g2.temptDone[hh.id] = day(g2);
-        const r = loverOf(g2, TT, hh); if (!r) return id; g2.kvCur = r.id; g2.kvLast = null;
-        return C.kvLocalNight ? C.kvLocalNight(g2, r.id, true) : 'kv_local'; }},
+        const known = !!findLover(g2, TT, hh), r = loverOf(g2, TT, hh); if (!r) return id; g2.kvCur = r.id; g2.kvLast = null;
+        if (!known) { r.fling = day(g2); r.askNext = 1e9; } // на продолжение не рассчитывает (Ник 2.12)
+        const nx = C.kvLocalNight ? C.kvLocalNight(g2, r.id, true) : 'kv_local';
+        if (r.fling && C.kvPregOf && C.kvPregOf(g2, 'loc:' + r.id)) { delete r.fling; r.askNext = day(g2) + 7; } // залетела — теперь уже не случайность
+        else if (r.fling) g2.kvLast = (g2.kvLast ? g2.kvLast + '\n' : '') + pk(FLING_BYE, r.id + day(g2)).replace(/\{n\}/g, first(r.n));
+        return nx; }},
       {tempt: 1, own: h.id, t: 'Сделать вид, что не заметил', label: 'Сделать вид, что не заметил', do: g2 => { const TT = g2.tempt; if (!TT) return id; delete g2.tempt;
         g2.temptDone = g2.temptDone || {}; g2.temptDone[TT.hid] = day(g2);
         if (C.note) C.note(g2, pk([`${first(TT.n)} моргает, будто проснулась, и отводит глаза: «Почудилось мне что-то… Ступай, ступай». Но у порога всё же оглядывается.`,
           `${first(TT.n)} краснеет, хмыкает и снова берётся за своё — так усердно, будто ничего и не было. Может, и не было.`], TT.key)); return id; }});
   } } catch (e) {}
   return sc; };
+
+/* ---------- напарница в дороге (Ник 2.12: «и это может сработать с напарницей в дороге, обычной») ----------
+   Разговор по душам с наёмницей (окно разговора: C.mtAsk) — скрытый бросок d20 героя-мужчины; двадцать — и с той же долей шанса
+   она вечером сама зовёт его отойти от костра. Сцена — окном «Разговор в отряде» (merc_romance: C.mrScene, вид 'tempt').
+   Поддаться — ночь у костра со всем, что положено (C.kvAfter: ревность любимых, слух до жены, набожные хмурятся, дитя);
+   на продолжение она не рассчитывает — дружба и ухаживание (h.mr) не двигаются. Не для лесных жён, селянок, жён-наёмниц, братьев Ока. */
+const mercOk = m => m && !m.dead && m.hp > 0 && m.sex === 'f' && !m.fwComp && !m.vcComp && !(m.mw && m.mw.tier === 'wed') && !(C.vowChaste && C.vowChaste(m)) && !/chernets|obetnik/.test(String(m.cls || '')) && (m.age == null || (m.age >= K.AGE_MIN && m.age <= K.AGE_MAX + 5));
+const M_LOOK = ['Вечером {m} подсаживается к {h_d} ближе, чем обычно, и долго молчит, глядя в огонь. Потом, не поворачивая головы: «Пойдём к реке. Только ты и я. Не спрашивай зачем»',
+  '{m} весь вечер ловит взгляд {h_g} — и не отводит своего. Когда отряд укладывается, она проходит мимо и роняет тихо, одними губами: «Я лягу у ольхи. Там просторно»',
+  'Днём ты сказал ей что-то — сам уже не помнишь что, — а она с тех пор смотрит иначе. Ночью {m} трогает тебя за плечо: «Не спишь? Вот и я не сплю. Пойдём»'];
+const M_YES = ['Вы отходите от костра туда, где не достаёт свет. {m} смеётся тихо, в плечо, чтобы не разбудить отряд. Под утро она возвращается к своему месту первой — и спит как ни в чём не бывало.',
+  'Ночь короткая. На рассвете {m} уже седлает коня и подмигивает тебе через плечо: «Было и было. В бою спину прикрою, как прежде. Не больше и не меньше»'];
+const M_NO = ['{m} пожимает плечами, будто ничего и не предлагала: «Ну, как знаешь». И ложится спать, отвернувшись. Утром — ни слова, ни косого взгляда.',
+  '«Испугался? — {m} хмыкает беззлобно. — Ладно. Не всякий день такое на меня находит». И уходит к своему месту.'];
+const mfill = (t, m, h) => { const D = C.Q && C.Q.decl ? C.Q.decl : (n => ({n, g: n, d: n})); const hd = D(first(h.name), 'm') || {};
+  return t.replace(/\{m\}/g, first(m.name)).replace(/\{h_d\}/g, hd.d || h.name).replace(/\{h_g\}/g, hd.g || h.name); };
+if (C.MR_KIND && C.mrScene) {
+  C.MR_KIND.tempt = {pick(g, m, hero, P, O) { const salt = m.id + '|' + P.id, out = [];
+    g.temptDone = g.temptDone || {}; g.temptDone[hero.id] = day(g);
+    if (O.c === 'yes') { out.push({who: 'n', text: mfill(pk(M_YES, salt), m, hero)});
+      try { const more = C.kvAfter ? C.kvAfter(g, hero, {kind: 'camp', p: {n: m.name, sex: m.sex}, m, spirit: 1, know: 0.3}) : []; more.forEach(t => out.push({who: 'n', text: t})); } catch (e) {}
+      m.mrFling = (m.mrFling || 0) + 1; }
+    else out.push({who: 'n', text: mfill(pk(M_NO, salt), m, hero)});
+    return out; }};
+  const ask0 = C.mtAsk;
+  if (ask0) C.mtAsk = function (g, m) { const r = ask0.apply(this, arguments);
+    try { if (g && g.heroes && !g.net && mercOk(m) && !g.mrPend) { const h = (C.actorHero && C.actorHero(g)) || C.alive(g).find(x => x.sex === 'm' && x.kind !== 'merc');
+      if (h && h.sex === 'm' && !(C.vowChaste && C.vowChaste(h)) && !(g.temptDone && g.temptDone[h.id] === day(g)) && R.d(20) === 20 && R.rand() < K.P)
+        C.mrScene(g, m, h, 'tempt', 'Взгляд у костра', [{who: 'n', text: mfill(pk(M_LOOK, m.id + day(g)), m, h)}],
+          [{t: 'Поддаться соблазну', c: 'yes', nar: 1}, {t: 'Сделать вид, что не понял', c: 'no', nar: 1}]); } } catch (e) {}
+    return r; };
+}
 })(typeof window !== 'undefined' ? window : globalThis);
+
 
 /* folk_gens.js */
 /* Колдовство — круг поколений у простых жителей (Ник 29.11: «как устроена база всех жителей … как добавляются новые и отмечаются
