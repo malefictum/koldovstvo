@@ -19030,16 +19030,45 @@ C.KV_TICK.push(later);
 C.kvLocalNight = function (g2, rid, force) {
     const r = C.kvLocOf(g2, rid); if (!r) return 'kv_local'; const p = {n: r.n, sex: r.sex};
     const x = r, hh = heroById(g2, r.hid); if (!x || !hh || (!force && C.kvLocalWhy(g2, x, 'night'))) return 'kv_local';
-    x.nightDay = day(g2); x.nights = (x.nights || 0) + 1; x.rel = Math.min(relCap(x), x.rel + K().REL_NIGHT * K().GAIN * Math.max(0.5, 1 - x.rel / K().REL_SLOW));
+    const NC = C.kvNightCheck(g2, hh, x); // проверка: оправдал ли ожидания (Ник 2.12)
+    x.nightDay = day(g2); x.nights = (x.nights || 0) + 1;
+    if (NC.crit) x.rel = Math.min(relCap(x), x.rel + K().NIGHT_CRIT); else if (NC.ok) x.rel = Math.min(relCap(x), x.rel + K().REL_NIGHT * K().GAIN * K().NIGHT_OK * Math.max(0.5, 1 - x.rel / K().REL_SLOW));
     freeNight(g2, 'peasant', placeName(g2, x.at));
     const caught = !!(x.hb && x.st === 'wife' && R.rand() < Math.min(K().HUSB_MAX, K().HUSB + K().HUSB_N * (x.nights - 1) + 0.05 * (x.husbHint || 0) + (x.hb.knows ? K().HUSB_KNOWS : 0))); // ушла от мужа — муж больше не ходит (Ник 25.11); и при живом муже не каждую ночь
     const say = T.nightSay && T.nightSay[x.st] && T.nightSay[x.st][x.sex === 'f' ? 'f' : 'm']; // у каждой — свои слова ночью (Ник 25.11)
     let txt = pick(T.nightLocal) + (caught ? '' : ' ' + fill(pick(say && say.length ? say : T.guestMorning.local), {h: hh, p, hb: x.hb || {n: x.sex === 'f' ? 'муж' : 'жена', sex: x.sex === 'f' ? 'm' : 'f'}}));
+    if (NC.text) txt += '\n' + NC.text;
     const more = C.kvAfter(g2, hh, {kind: 'local', p, spirit: 1, loc: x.id}); if (more.length) txt += '\n' + more.join('\n');
     g2.kvLast = txt; g2.kvArt = x.st === 'maid' ? 'hayloft' : 'morning_after';
     if (caught) { g2.kvHusb = x.id; return 'kv_husb'; }
     return 'kv_local'; };
 
+
+/* ---------- ночь — не верный прирост, а проверка (Ник 2.12) ----------
+   d20 + сила + ловкость + телосложение (бонусы) + опытность (сколько женщин на тебя западают: любят с 55 и выше, по одной на троих, не выше +5)
+   против ожидания женщины: лесная, из бань и весёлых домов — 1; девственница — 5; девица — 7; вдова победнее, незамужняя молодая — 10;
+   замужняя молодая — 12; незамужняя богатая — 15; замужняя богатая — 20; королевского рода — 25. Каждая прежняя ночь с ней — на 1 легче (не ниже 1).
+   Единица — всегда провал; двадцать — всегда успех и большой шаг любви (C.KV.NIGHT_CRIT). Провал — без прироста: кто любит — простит, кто нет — засмеёт. */
+Object.assign(K(), {NIGHT_OK: 1.6, NIGHT_CRIT: 30});
+const RICH = ['kupec', 'tiun', 'boyar'];
+const hshN = s => { let x = 7; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; };
+C.kvNightDC = function (r) { if (!r) return 10; let dc;
+  if (r.forest || r.junior || r.fromBansh || r.vesely || r.st === 'vesely') dc = 1;
+  else if (r.royal) dc = 25;
+  else { const rich = RICH.includes(r.rank); if (r.st === 'wife') dc = rich ? 20 : 12; else if (r.st === 'maid') dc = rich ? 15 : (r.nights || 0) === 0 && !r.hadMan ? 5 : 7; else if (r.st === 'widow') dc = rich ? 15 : 10; else dc = rich ? 15 : 10; }
+  return Math.max(1, dc - (r.nights || 0)); };
+C.kvExp = (g, h) => { const n = Object.values((g && g.kvLoc) || {}).filter(r => r && r.hid === h.id && r.st !== 'gone' && (r.rel || 0) >= 55).length + (C.kvLovers ? C.kvLovers(g, h).length : 0); return Math.min(5, Math.floor(n / 3)); };
+const NT = {
+  crit: ['Под утро {n} долго лежит молча, глядя в потолок, и вдруг смеётся — тихо, счастливо. «Вот ты какой, — шепчет она. — Таких, оказывается, бывает». Утром она провожает вас до самых ворот и не прячет глаз от соседок.',
+    'Наутро {n} будто светится. Соседке у колодца она ничего не говорит — но та всё понимает по одной улыбке. Вам {n} шепчет на прощание: «Приходи. Слышишь? Обязательно приходи».'],
+  ok: ['{n} засыпает у вас на плече, довольная, как кошка у печи. Утром она напевает, собирая на стол.', 'Утром {n} смотрит на вас иначе — с уважением и с тайной улыбкой. «Сильный ты», — говорит она, будто сама себе.'],
+  failKind: ['Ночь выходит неловкой — то не так, то не туда. {n} гладит вас по волосам: «Ничего. Не всё сразу. Я ведь не за это тебя…» — и не договаривает.', 'Не задалось. {n} только улыбается в темноте: «Устал ты, видно. Спи. Завтра будет завтра»'],
+  failMock: ['Ночь выходит скучной — и {n} не считает нужным это скрывать. Утром она зевает напоказ: «И это всё? Ох, мужики… Слава одна, а толку».', '{n} наутро прыскает в кулак, глядя на вас: «Неумеха. Ладно, не дуйся — может, ещё научишься». Смешно ей, а вам — не очень.'],
+};
+C.kvNightCheck = function (g, h, r) { if (!r || r.sex !== 'f' || !h || h.sex === 'f') return {ok: true, crit: false, text: '', dc: 0}; const dc = C.kvNightDC(r), m = s => R.mod(((h && h.stats) || {})[s] || 10), bonus = m('str') + m('dex') + m('con') + C.kvExp(g, h), d = R.d(20);
+  const crit = d === 20, ok = crit || (d !== 1 && d + bonus >= dc), n = String(r.n || '').split(' ')[0], key = (r.id || '') + (g.day || 0);
+  const L = crit ? NT.crit : ok ? NT.ok : (r.rel || 0) >= 60 ? NT.failKind : NT.failMock;
+  return {dc, d, bonus, ok, crit, text: L[hshN(key) % L.length].replace(/\{n\}/g, n)}; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
