@@ -52705,7 +52705,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612030037"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612030037"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612030037"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612030037"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612030116"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612030116"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612030116"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612030116"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55442,7 +55442,12 @@ function showScene(id, talk) {
     }
   }
   // мастера и люди: выбор человека — карточками с лицом под текстом, а не простынёй кнопок справа
-  const cards = choices.filter(c => c.card);
+  /* один человек — одна карточка (Ник 3.12): поручение горожанина сливается с карточкой мастера — «!» и «есть поручение» на ней, само поручение — внутри */
+  const cards = (() => { const all = choices.filter(c => c.card), out = [], by = {}; all.forEach(c => { const k = c.card.n; const o = by[k];
+    if (!o) { by[k] = c; out.push(c); return; }
+    const keep = o.tc && !c.tc ? c : o, drop = keep === o ? c : o; if (keep !== o) out[out.indexOf(o)] = keep; by[k] = keep;
+    if (drop.tc) { if (drop.mark) keep.mark = drop.mark; const w = String(drop.card.sub || '').split(' · ').pop(); if (w && !String(keep.card.sub || '').includes(w)) keep.card = Object.assign({}, keep.card, {sub: (keep.card.sub ? keep.card.sub + ' · ' : '') + w}); } });
+    const gone = all.filter(c => !out.includes(c)); if (gone.length) choices = choices.filter(c => !gone.includes(c)); return out; })();
   if (cards.length) { people += `<div class="people">${cards.map(c => `<button class="person" data-ch="${c.i}" ${c.dis ? `disabled title="${esc(c.dis)}"` : ''}>${faceHTML(c.card.face)}<span><b>${qmHTML(c)}${esc(c.card.n)}</b><small>${esc(c.card.sub || '')}</small></span></button>`).join('')}</div>`; choices = choices.filter(c => !c.card); }
   const dmap = id === 'dungeon' && g.dungeon && g.dungeon.rooms;
   const sface = sceneFace(sc, id, who, lines);
