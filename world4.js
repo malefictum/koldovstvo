@@ -17736,6 +17736,32 @@ C.sceneOf = function (g, id) {
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* nav_world.js */
+/* Колдовство — навьи знаки помнит весь мир (Ник 3.12: «навья тропа должна работать по всем открытым камням… даже в другой
+   конец мира? запоминать между главами?» — да).
+   Главы и Вечный мир лежат на одной карте (shared_map.js), поэтому знак пишем не по месту главы, а по клетке общей карты:
+   g.ng.x = {'c,r': день}. Где на этой клетке в текущей главе есть место, годное для врат, — знак там «уже лежит».
+   Конец главы уносит знаки в летопись (ch.ngx), новая глава и Вечный мир — возвращают. Сам nav_gates.js не трогаем. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C, W = G.W;
+if (!C || !W || !C.ngDests || !C.ngMarked) return;
+const big = g => { try { return !!(g && W.isHex && W.isHex(g) && (g.camp === 'free' || (C.campShared && C.campShared(g)))); } catch (e) { return false; } };
+const sync = g => { if (!g || !g.ng || !big(g)) return; const s = g.ng; s.m = s.m || {}; s.x = s.x || {}; const L = (s.m[g.camp] = s.m[g.camp] || {});
+  let w; try { w = W.world(g); } catch (e) { return; } if (!w || !w.cells) return;
+  Object.keys(L).forEach(id => { const c = w.nodeAt && w.nodeAt[id]; if (c) { const k = W.key(c.c, c.r); if (s.x[k] == null) s.x[k] = L[id]; } });
+  Object.keys(s.x).forEach(k => { const c = w.cells[k]; if (!c || !c.node || L[c.node] != null) return; try { if (C.ngStoneKind(g, c.node)) L[c.node] = s.x[k]; } catch (e) {} }); };
+C.ngSync = sync;
+const d0 = C.ngDests; C.ngDests = function (g) { try { sync(g); } catch (e) {} return d0.apply(this, arguments); };
+const m0 = C.ngMarked; C.ngMarked = function (g, loc) { if (m0.apply(this, arguments)) { try { sync(g); } catch (e) {} return true; }
+  try { if (g && g.ng && g.ng.x) { sync(g); return m0.apply(this, arguments); } } catch (e) {} return false; };
+/* между главами */
+if (C.closeCampaign) { const cc0 = C.closeCampaign; C.closeCampaign = function (g) { try { sync(g); } catch (e) {} const ch = cc0.apply(this, arguments);
+  try { if (ch && g && g.ng && g.ng.x) ch.ngx = Object.assign({}, ch.ngx || {}, g.ng.x); } catch (e) {} return ch; }; }
+if (C.newGame) { const ng0 = C.newGame; C.newGame = function (camp, seed, chron) { const g = ng0.apply(this, arguments);
+  try { if (g && chron && chron.ngx) { g.ng = g.ng || {}; g.ng.m = g.ng.m || {}; g.ng.x = Object.assign({}, chron.ngx, g.ng.x || {}); } } catch (e) {} return g; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* dark_jobs.js */
 /* Колдовство — тёмные заказы для колдунов (Ник 2.12: «Надо отработать заказы для колдунов: наслать порчу, сделать гадость,
    дождь наслать где надо, проклясть — и некромантия. И чтобы можно было таких колдунов в розыске ловить»). Без DOM.
@@ -27111,4 +27137,477 @@ C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
     if (c.label == null && c.t != null) c.label = typeof c.t === 'function' ? c.t(g, C.ctx(g)) : c.t;
     if (typeof c.i !== 'number') { c.i = 90000 + k; if (c.if && !c.dis && c.off) { try { if (!c.if(g, C.ctx(g))) c.dis = typeof c.off === 'function' ? c.off(g, C.ctx(g)) : c.off; } catch (e) {} } } }); } catch (e) {}
   return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* explore.js */
+/* Колдовство — исследование карты края (Ник 3.12.2026).
+   1. Дорога к делу словами: при взятии дела путь по гексам режется на 2–4 отрезка (сторона света, чем идти, сколько идти,
+      ориентир в конце), как объясняет местный: «От Коровина на юг по дороге — полдня до брода. Оттуда на восток лесом —
+      четверть дня, к горелой делянке». Маршрут пишется в дело (j.route) один раз и больше не меняется; старым делам — лениво.
+   2. Метки «?» (места интереса) и «!» (места дел) не видны, пока отряд не подошёл: в двух клетках (у зоркого — в трёх),
+      при разведке округи — в четырёх-пяти. Увиденное — навсегда (g.mkSeen). Слухи «место отмечено на карте» (W.reveal с малым
+      радиусом на клетку метки) открывают метку, как и раньше. Место дела при взятии больше не высвечивается из тумана.
+      Ушли не туда — следопыт (ловчий, «Знание местности», «Поиск пути», крепкое Выживание) один раз за дело подскажет.
+   3. Ступени приближения карты края (C.exZoomSnap / C.exZoomStep) — без «всей карты в рамке»; сам зум и узор земли — в ui.js.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, W = G.W, Q = (C && C.Q) || G.Q;
+if (!C || !W || !Q) return;
+const EX = C.EX = {WALK_R: 2, KEEN_R: 3, SCOUT_R: 4, SCOUT_KEEN_R: 5, ZOOMS: [1.2, 1.8, 2.6], V: 1};
+
+/* ---------- ступени приближения ---------- */
+C.exZoomSnap = z => { z = +z; if (!isFinite(z) || z <= 0) z = 1.8; let b = EX.ZOOMS[0]; EX.ZOOMS.forEach(s => { if (Math.abs(Math.log(s / z)) < Math.abs(Math.log(b / z))) b = s; }); return b; };
+C.exZoomStep = (z, dir) => { const i = EX.ZOOMS.indexOf(C.exZoomSnap(z)); return EX.ZOOMS[Math.max(0, Math.min(EX.ZOOMS.length - 1, i + (dir > 0 ? 1 : -1)))]; };
+
+/* ---------- мелочи ---------- */
+const hs = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (L, k) => L[hs(k) % L.length];
+const K = (c, r) => W.key(c, r);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const low = s => s ? s[0].toLowerCase() + s.slice(1) : s;
+const camp = g => C.CAMPS[g.camp];
+const nodeName = (g, id) => { const n = camp(g) && camp(g).map.nodes[id]; return n ? n.name : ''; };
+const at = (prep, name) => { if (!name) return ''; try { if (C.placeAt) return C.placeAt(prep, name); } catch (e) {} return `${prep} места «${name}»`; };
+const px = c => ({x: Math.sqrt(3) * (c.c + 0.5 * (c.r & 1)), y: 1.5 * c.r});
+/* сторона света от клетки a к клетке b: 0 восток, 1 северо-восток … по кругу против часовой */
+const sector = (a, b) => { const A = px(a), B = px(b), an = Math.atan2(-(B.y - A.y), B.x - A.x); return ((Math.round(an / (Math.PI / 4)) % 8) + 8) % 8; };
+const DIR_NA = ['на восток', 'на северо-восток', 'на север', 'на северо-запад', 'на запад', 'на юго-запад', 'на юг', 'на юго-восток'];
+const DIR_K = ['к востоку', 'к северо-востоку', 'к северу', 'к северо-западу', 'к западу', 'к юго-западу', 'к югу', 'к юго-востоку'];
+C.exDirTo = (a, b) => DIR_K[sector(a, b)];
+
+/* ---------- кто в отряде знает дорогу ---------- */
+const prof = (h, id) => (h && h.prof && h.prof[id]) || 0;
+const guideScore = h => { let v = 0; try { v = R.skill(h, 'Выживание') || 0; } catch (e) {} if (h.cls === 'lovchiy') v += 4; v += 3 * (prof(h, 'mestnost') + prof(h, 'poisk_puti'));
+  if (['loss', 'stepnyak'].includes(h.people)) v += 1; return v; };
+C.exGuide = g => { let best = null, bv = 4; (C.alive(g) || []).forEach(h => { const v = guideScore(h); if (v > bv) { bv = v; best = h; } }); return best; }; // «хорошее» Выживание — от пяти, ловчий и знаток местности — всегда
+const keen = g => { try { return !!C.exGuide(g); } catch (e) { return false; } };
+
+/* ---------- метки: что уже видели ---------- */
+const mk = g => (g.mkSeen = g.mkSeen && typeof g.mkSeen === 'object' && !Array.isArray(g.mkSeen) ? g.mkSeen : {});
+const siteOf = (g, c) => (g.jobs || []).some(j => j && j.site && (j.status === 'open' || j.status === 'offer') && j.site.c === c.c && j.site.r === c.r);
+const isMark = (g, c) => !!(c && (c.poi || siteOf(g, c)));
+/* отметить метки в радиусе от клетки (обход по окну, без перебора всего Вечного мира) */
+C.exSee = function (g, cell, rad) {
+  if (!g || !cell || !W.isHex(g)) return 0; const w = W.world(g), M = mk(g); let n = 0;
+  for (let r = cell.r - rad; r <= cell.r + rad; r++) for (let c = cell.c - rad - 1; c <= cell.c + rad + 1; c++) {
+    const x = w.cells[K(c, r)]; if (!x || W.dist(x, cell) > rad) continue;
+    if (isMark(g, x) && !M[K(c, r)]) { M[K(c, r)] = 1; n++; } }
+  return n;
+};
+EX.walkR = g => keen(g) ? EX.KEEN_R : EX.WALK_R;
+/* видна ли метка на клетке: однажды увиденная — всегда; рядом с отрядом — видна сразу (и запоминается) */
+C.exMarkOn = function (g, c) {
+  if (!g || !c) return false; const M = mk(g), k = K(c.c, c.r); if (M[k]) return true;
+  const p = g.pos; if (p && W.dist(c, p) <= EX.walkR(g)) { M[k] = 1; return true; }
+  return false;
+};
+C.exSeenN = g => Object.keys(mk(g)).length;
+
+/* ---------- дорога словами ---------- */
+const GROUP = {road: 'road', ford: 'ford', water: 'ford', meadow: 'meadow', field: 'field', forest: 'forest', hills: 'hills', mountains: 'mountains', marsh: 'marsh',
+  wasteland: 'wasteland', steppe: 'steppe', sand: 'sand', beach: 'sand', vineyard: 'vineyard', town: 'town', cave: 'cave'};
+const cls = c => c.road ? 'road' : (c.ford || c.t === 'water') ? 'ford' : GROUP[c.t] || 'other';
+const HOW = {road: ['по дороге', 'дорогой', 'по наезженной дороге'], ford: ['вброд'], meadow: ['лугом', 'через луг', 'по лугу'], field: ['полем', 'межами', 'краем полей'],
+  forest: ['лесом', 'через лес', 'лесной тропой'], hills: ['холмами', 'по холмам', 'через холмы'], mountains: ['горами', 'горной тропой'], marsh: ['болотом', 'по кочкам через болото', 'краем трясины'],
+  wasteland: ['пустошью', 'по голой пустоши'], steppe: ['степью', 'по степи'], sand: ['песками', 'берегом по песку'], vineyard: ['виноградниками'], town: ['улицами'], cave: ['подземным ходом'], other: ['целиной', 'напрямик']};
+const RIVER = ['вдоль реки', 'берегом реки', 'по-над рекой'];
+const hodu = t => /^(рукой подать|совсем недолго)$/.test(t) ? t : t + ' ходу';
+const timeW = (q, k) => q < 0.75 ? pk(['рукой подать', 'совсем недолго', 'меньше четверти дня'], k) : q < 1.5 ? 'четверть дня' : q < 2.5 ? 'полдня' : q < 3.5 ? 'три четверти дня'
+  : q < 5 ? pk(['день пути', 'целый день'], k) : q < 7 ? 'полтора дня' : q < 10 ? 'два дня' : 'несколько дней';
+const GENERIC = {forest: ['до старой вырубки', 'до поваленной сосны', 'до лесного ручья', 'до кривой берёзы', 'до старого дуба с дуплом'],
+  meadow: ['до одинокого дуба', 'до сухой балки', 'до пригорка с тремя берёзами', 'до старой вербы', 'до пастушьего кострища'],
+  field: ['до одинокой груши', 'до межевого столба', 'до стога у межи', 'до полевого колодца'], hills: ['до каменистого гребня', 'до седловины меж холмов', 'до сухого оврага'],
+  mountains: ['до осыпи', 'до приметной скалы', 'до старой тропы над обрывом'], marsh: ['до кочки с кривой ивой', 'до старой гати', 'до чёрного омута'],
+  wasteland: ['до горелого пня', 'до белых камней', 'до сухого русла'], steppe: ['до каменной бабы', 'до старого кургана у дороги', 'до сухого колодца'],
+  sand: ['до выброшенной лодки', 'до песчаной косы'], other: ['до приметного камня', 'до одинокого дерева']};
+const roadN = (w, c) => W.neigh(c.c, c.r).filter(n => { const d = w.cells[K(n.c, n.r)]; return d && d.road; }).length;
+const byWater = (w, c) => !c.road && W.neigh(c.c, c.r).some(n => { const d = w.cells[K(n.c, n.r)]; return d && d.t === 'water' && !d.ford; });
+const visNode = (g, c) => { try { return W.visibleNode(g, c); } catch (e) { return null; } };
+/* ориентир в конце отрезка: место на карте, брод, развилка, смена местности, приметное */
+function landmark(g, w, E, a, b, k, avoid, fromNode) {
+  const nd = visNode(g, E); if (nd && nd !== fromNode) return at('до', nodeName(g, nd));
+  if (E.ford || E.t === 'water') return pk(['до брода', 'до переправы', 'до брода через реку'], k);
+  if (E.road && roadN(w, E) >= 3) return pk(['до развилки', 'до развилки дорог', 'до перекрёстка'], k);
+  try { if (E.folk && W.folkName) { const fn = W.folkName(E); if (fn) return at('до', fn); } } catch (e) {}
+  if (E.shrine) return 'до старого капища';
+  const near = W.neigh(E.c, E.r).map(n => w.cells[K(n.c, n.r)]).find(x => x && visNode(g, x) && visNode(g, x) !== fromNode); if (near) return pk(['до поворота ', 'до места '], k) + at('у', nodeName(g, visNode(g, near)));
+  if (b && a !== b) {
+    if (a === 'road') return pk(['до поворота с дороги', 'до места, где тропа уходит с дороги'], k);
+    if (b === 'road') return pk(['до дороги', 'до наезженной дороги'], k);
+    if (b === 'forest') return pk(['до опушки', 'до края леса'], k);
+    if (a === 'forest') return pk(['до лесной опушки', 'до конца леса'], k);
+    if (b === 'hills') return 'до подножия холмов'; if (b === 'mountains') return 'до подножия гор';
+    if (b === 'marsh') return pk(['до края болота', 'до первых кочек'], k); }
+  if (byWater(w, E)) return pk(['до излучины реки', 'до речного обрыва'], k);
+  const L = (GENERIC[cls(E)] || GENERIC[E.t] || GENERIC.other).filter(x => !avoid || !avoid.test(x)); return pk(L.length ? L : GENERIC.other, k);
+}
+/* путь от клетки до клетки → 2–4 отрезка */
+function segs(g, w, P, salt) {
+  const n = P.length - 1; if (n < 1) return [];
+  let runs = []; for (let i = 1; i <= n; i++) { const c = cls(P[i]), L = runs[runs.length - 1]; if (L && L.cls === c) L.i1 = i; else runs.push({cls: c, i0: i, i1: i}); }
+  const len = r => r.i1 - r.i0 + 1;
+  const join = (a, b) => ({cls: len(a) >= len(b) ? a.cls : b.cls, i0: Math.min(a.i0, b.i0), i1: Math.max(a.i1, b.i1)});
+  // брод и короткие клочки — к соседям
+  for (let guard = 0; guard < 200 && runs.length > 1; guard++) { const i = runs.findIndex(r => len(r) === 1 || r.cls === 'ford'); if (i < 0) break;
+    const j = i > 0 && (i === runs.length - 1 || len(runs[i - 1]) >= len(runs[i + 1])) ? i - 1 : i + 1; const a = Math.min(i, j); runs.splice(a, 2, join(runs[a], runs[a + 1])); }
+  const same = () => { for (let i = runs.length - 1; i > 0; i--) if (runs[i].cls === runs[i - 1].cls) runs.splice(i - 1, 2, join(runs[i - 1], runs[i])); };
+  same();
+  while (runs.length > 4) { let bi = 0, bv = 1e9; for (let i = 0; i < runs.length - 1; i++) { const v = len(runs[i]) + len(runs[i + 1]); if (v < bv) { bv = v; bi = i; } } runs.splice(bi, 2, join(runs[bi], runs[bi + 1])); same(); }
+  // один кусок — режем там, где путь поворачивает сильнее всего (или посредине)
+  if (runs.length === 1 && n >= 2) { let bi = Math.ceil(n / 2), bv = -1; for (let i = 1; i < n; i++) { const d = Math.abs(((sector(P[0], P[i]) - sector(P[i], P[n])) % 8 + 12) % 8 - 4); const v = (4 - d) * 10 + (visNode(g, P[i]) || P[i].ford ? 15 : 0) - Math.abs(i - n / 2); if (v > bv) { bv = v; bi = i; } }
+    const r = runs[0]; runs = [{cls: cls(P[bi]) === 'road' && r.cls === 'road' ? 'road' : r.cls, i0: 1, i1: bi}, {cls: r.cls, i0: bi + 1, i1: n}]; }
+  return runs.map(r => { const S = P[r.i0 - 1], E = P[r.i1]; const cnt = {}; let cost = 0, river = 0;
+    for (let i = r.i0; i <= r.i1; i++) { const c = cls(P[i]); cnt[c] = (cnt[c] || 0) + 1; cost += Math.min(9, W.cost(P[i]) || 2); if (byWater(w, P[i])) river++; }
+    const main = Object.keys(cnt).filter(c => c !== 'ford').sort((a, b) => cnt[b] - cnt[a])[0] || r.cls;
+    return {s: {c: S.c, r: S.r}, e: {c: E.c, r: E.r}, i0: r.i0, i1: r.i1, cls: main, river: main !== 'road' && river * 2 > len(r), cost}; });
+}
+const LEAD = [(t, n, a) => `Как сказал${a} ${t} ${n}: `, (t, n, a) => `${cap(n)} растолковал${a} дорогу так: `, (t, n, a) => `${cap(t)} ${n} объяснил${a} путь: `];
+const TAIL = {nolgrim: ['Не заплутаете, ить.', 'Там уж сами увидите, мил человек.'], imperets: ['Ошибиться затруднительно.', 'Путь описан точно, отступать от него не советую.'], parnass: ['Ошибиться затруднительно.'],
+  terak: ['Не сворачивайте.', 'Дальше — глаза в помощь.'], yuzhnober: ['Не собьётесь, друг мой.', 'Дорога сама выведет, друг мой.'], loss: ['Лес выведет, если с ним не спорить.', 'Там ветер подскажет.'],
+  gorets: ['Камень не обманет — держитесь его.'], stepnyak: ['Не собьёшься, брат.', 'Глаз у тебя острый, брат, — найдёшь.']};
+/* текст пути: from — клетка начала, P — путь с началом, place — {to, n}, who — заказчик */
+function routeText(g, w, P, sg, j) {
+  const k0 = (j && j.id || '') + '|' + g.camp + '|' + P[0].c + ',' + P[0].r, fromNode = visNode(g, P[0]), fromN = fromNode ? nodeName(g, fromNode) : '';
+  const place = j && j.v && j.v.place, plFirst = place && place.n ? new RegExp(String(place.n).split(/\s+/).filter(x => x.length > 3)[0] || '^$', 'i') : null;
+  const tk = w.timeK || 1, L = []; let prevDir = -1;
+  sg.forEach((s, i) => { const k = k0 + '|' + i, last = i === sg.length - 1, S = w.cells[K(s.s.c, s.s.r)], E = w.cells[K(s.e.c, s.e.r)];
+    const dI = sector(S, E), turn = dI !== prevDir, dir = dI === prevDir ? pk(['дальше ' + DIR_NA[dI], 'всё так же ' + DIR_NA[dI]], k) : DIR_NA[dI]; prevDir = dI;
+    const how = s.river ? pk(RIVER, k) + (s.cls === 'forest' ? ', лесом' : '') : pk(HOW[s.cls] || HOW.other, k), time = timeW(s.cost * tk / 6, k);
+    let to = last ? (place && place.to ? place.to : place && /^у /.test(place.at || '') ? 'до ' + place.at.slice(2) : 'до места') : landmark(g, w, E, s.cls, sg[i + 1].cls, k, plFirst, fromNode); s.to = to;
+    if (i === 0) { const F = fromN ? [`От ${at('от', fromN).replace(/^от /, '')} ${dir} ${how} — ${time} ${to}.`, `Из ${at('из', fromN).replace(/^из /, '')} ${dir} ${how}, ${hodu(time)} ${to}.`, `Выйдете ${at('из', fromN)} — и ${dir} ${how}, ${time} ${to}.`]
+        : [`Отсюда ${dir} ${how} — ${time} ${to}.`, `От этого места ${dir} ${how}, ${hodu(time)} ${to}.`];
+      L.push(pk(F, k)); return; }
+    if (last) { L.push(pk([`Оттуда ${dir} ${how} — ${time}, ${to}.`, `А там ${dir} ${how}, ещё ${time} — и ${/^до /.test(to) ? 'дойдёте' : 'выйдете'} ${to}.`, `Последний кусок — ${dir} ${how}, ${time} ${to}.`], k)); return; }
+    L.push(pk(turn ? [`Оттуда ${dir} ${how} — ${time} ${to}.`, `Дальше ${dir} ${how}, ${time} ${to}.`, `Там свернуть ${dir}: ${how} ${time} ${to}.`] : [`Оттуда ${dir} ${how} — ${time} ${to}.`, `Дальше ${DIR_NA[dI]} ${how}, ${time} ${to}.`], k));
+  });
+  let txt = L.join(' ').replace(/\s+/g, ' ').replace(/ ,/g, ',');
+  if (place && !place.to && place.at && !/^у /.test(place.at)) txt += ` Место — ${place.at}.`;
+  const GV = j && Q.GIVER && Q.GIVER[j.giverId], gv = j && j.v && j.v.giver;
+  if (GV && !GV.omen && gv && gv.n && GV.t) { const a = gv.sex === 'f' ? 'а' : ''; txt = (/\s/.test(GV.t) ? LEAD[1] : pk(LEAD, k0 + 'l'))(GV.t, gv.n, a) + low(txt);
+    const T = TAIL[gv.ppl]; if (T && hs(k0 + 't') % 3) txt += ' ' + pk(T, k0 + 'tt'); }
+  return txt;
+}
+/* свой поиск пути для описания дороги: те же цены шага и запреты, что у W.path, но на куче и с потолком —
+   W.path на большой общей карте, когда места не достать, перебирает весь мир (испытание approach_vars вставало намертво) */
+EX.PATH_LIM = 25000;
+function apath(g, w, from, to) {
+  const k0 = W.key(from.c, from.r), goal = W.key(to.c, to.r), tf = w.camp && w.camp.map && w.camp.map.hex && w.camp.map.hex.townFlag;
+  const D = {[k0]: 0}, prev = {}, H = [];
+  const up = i => { while (i) { const p = (i - 1) >> 1; if (H[p].f <= H[i].f) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
+  const down = i => { for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l].f < H[m].f) m = l; if (r < H.length && H[r].f < H[m].f) m = r; if (m === i) break; [H[m], H[i]] = [H[i], H[m]]; i = m; } };
+  const push = x => { H.push(x); up(H.length - 1); }, pop = () => { const t0 = H[0], e = H.pop(); if (H.length) { H[0] = e; down(0); } return t0; };
+  push({k: k0, c: from, d: 0, f: 0}); let n = 0;
+  while (H.length) { const cur = pop(); if (cur.k === goal) break; if (cur.d > D[cur.k]) continue; if (++n > EX.PATH_LIM) return null;
+    const nb = W.neigh(cur.c.c, cur.c.r);
+    for (let i = 0; i < nb.length; i++) { const nk = W.key(nb[i].c, nb[i].r), cell = w.cells[nk]; if (!cell || cell.shut) continue;
+      if (tf && cell.town && !((g && g.flags) || {})[tf]) continue;
+      const st = W.cost(cell); if (!isFinite(st)) continue; const nd = D[cur.k] + st;
+      if (D[nk] == null || nd < D[nk]) { D[nk] = nd; prev[nk] = cur.k; push({k: nk, c: cell, d: nd, f: nd + W.dist(cell, to)}); } } }
+  if (D[goal] == null) return null;
+  const out = []; let k = goal; while (k !== k0) { out.unshift(w.cells[k]); k = prev[k]; } return out;
+}
+C.exPath = (g, from, to) => apath(g, W.world(g), from, to);
+/* где отряд — без побочных действий W.pos (тот ставит фишку и открывает туман) */
+const posCell = (g, w) => (g.pos && w.cells[K(g.pos.c, g.pos.r)]) || w.nodeAt[g.loc] || null;
+/* маршрут дела: строится один раз (при предложении или взятии), дальше — из дела */
+C.exRoute = function (g, j, from) {
+  if (!g || !j || !j.site || !W.isHex(g)) return null;
+  if (j.route && j.route.v === EX.V) return j.route;
+  const w = W.world(g), site = w.cells[K(j.site.c, j.site.r)]; if (!site) return null;
+  let st = from || null; if (!st) { const fresh = j.status === 'offer' || j.tookDay === g.day; st = fresh ? posCell(g, w) : (j.node && w.nodeAt[j.node]) || posCell(g, w); } if (!st) return null;
+  let path = null; try { path = apath(g, w, st, site); } catch (e) {}
+  const P = path ? [st].concat(path) : [st];
+  const d0 = W.dist(st, site), sg = path && path.length ? segs(g, w, P, j.id) : [];
+  let txt; if (sg.length) txt = routeText(g, w, P, sg, j);
+  else txt = d0 ? `Место — ${DIR_NA[sector(st, site)].replace(/^на /, 'на ')} отсюда, ${(j.v && j.v.place && j.v.place.at) || 'в стороне от дорог'}; дорогу придётся искать самим.` : 'Место — прямо здесь.';
+  j.route = {v: EX.V, from: {c: st.c, r: st.r}, d0, txt, segs: sg.map(s => ({c: s.e.c, r: s.e.r, to: s.to, dir: DIR_NA[sector(w.cells[K(s.s.c, s.s.r)], w.cells[K(s.e.c, s.e.r)])], how: s.cls}))};
+  j.exT = j.exT || {best: d0, prev: d0};
+  return j.route;
+};
+C.exRouteText = (g, j) => { const r = C.exRoute(g, j); return r ? r.txt : ''; };
+/* путь к узлу словами (журнал вне карты: «идти — с карты края» → как идти); не хранится */
+C.exWayTo = function (g, cell) {
+  try { if (!g || !cell || !W.isHex(g)) return ''; const w = W.world(g), st = posCell(g, w); if (!st || st.c === cell.c && st.r === cell.r) return '';
+    const path = apath(g, w, st, cell); if (!path || !path.length) return ''; const P = [st].concat(path), sg = segs(g, w, P, 'way');
+    const nm = visNode(g, cell) ? nodeName(g, visNode(g, cell)) : ''; return routeText(g, w, P, sg, {id: 'way' + K(cell.c, cell.r), v: {place: {to: nm ? at('к', nm) : 'к месту'}}}); } catch (e) { return ''; }
+};
+/* куда вести кнопкой «идти к делу»: к самому месту, если метка уже видна, иначе — к последнему ориентиру, где ещё не были */
+C.exJobTarget = function (g, j) {
+  if (!g || !j || !j.site || !W.isHex(g)) return null; const w = W.world(g), site = w.cells[K(j.site.c, j.site.r)]; if (!site) return null;
+  if (C.exMarkOn(g, site)) return {cell: site, site: true};
+  const r = C.exRoute(g, j); const here = posCell(g, w); if (!r || !here || !r.segs || r.segs.length < 2) return null;
+  for (let i = r.segs.length - 2; i >= 0; i--) { const s = r.segs[i], c = w.cells[K(s.c, s.r)]; if (!c) continue; if (c.c === here.c && c.r === here.r) return null; return {cell: c, to: s.to}; }
+  return null;
+};
+
+/* ---------- «прошли мимо» ---------- */
+const DRIFT = [(n, d) => `${n} останавливается и оглядывается: «Кажется, мы прошли мимо — поворачивать надо ${d}».`,
+  (n, d) => `${n} хмурится, глядя на солнце и на тени: «Не туда идём. Место осталось ${d.replace(/^к /, 'к ')} — надо поворачивать».`,
+  (n, d) => `${n} трогает за плечо идущего впереди: «Мы его проскочили. Поворачивать надо ${d}, иначе до ночи проплутаем».`];
+C.exDrift = function (g) {
+  if (!g || !g.pos || !W.isHex(g)) return null; let out = null; const w = W.world(g);
+  (g.jobs || []).forEach(j => { if (!j || j.status !== 'open' || !j.site || !j.route) return; const site = w.cells[K(j.site.c, j.site.r)]; if (!site) return;
+    const T = j.exT = j.exT || {best: j.route.d0, prev: j.route.d0}; const d = W.dist(g.pos, site); if (d < T.best) T.best = d;
+    const away = d > 2 * Math.max(2, j.route.d0) || (d >= T.best + 4 && d > T.prev); T.prev = d;
+    if (T.done || !away || mk(g)[K(site.c, site.r)] || out) return;
+    const h = C.exGuide(g); if (!h) return; T.done = 1;
+    out = pk(DRIFT, j.id + '|' + g.day)(h.name, C.exDirTo(g.pos, site)); C.note(g, out); });
+  return out;
+};
+
+/* ---------- обёртки ---------- */
+let QUIET = 0, HIDE = null;
+{ const rv0 = W.reveal; W.reveal = function (g, cell, rad) {
+  if (HIDE && cell && HIDE.c === cell.c && HIDE.r === cell.r) return; // место нового дела не высвечиваем: дойти по описанию
+  const r = rv0.apply(this, arguments);
+  try { if (!QUIET && g && cell && rad != null && rad <= 1 && W.isHex(g)) C.exSee(g, cell, rad); } catch (e) {} // «место отмечено на карте» — слух, находка, тропа
+  return r; }; }
+{ const rk0 = W.revealKnown; if (rk0) W.revealKnown = function () { QUIET++; try { return rk0.apply(this, arguments); } finally { QUIET--; } }; }
+{ const st0 = W.step; W.step = function (g, cell, isLast) { const r = st0.apply(this, arguments);
+  try { if (g && g.pos && W.isHex(g)) { C.exSee(g, g.pos, EX.walkR(g)); C.exDrift(g); } } catch (e) {} return r; }; }
+/* разведка: четыре клетки, у знатока дороги — пять; у ловчего, лосса и степняка — сколько видит сам W.scout (шесть), чтобы «приметили и отметили на карте» не врало */
+const scoutR = g => (C.alive(g) || []).some(h => h.cls === 'lovchiy' || ['loss', 'stepnyak'].includes(h.people)) ? 6 : keen(g) ? EX.SCOUT_KEEN_R : EX.SCOUT_R;
+{ const sc0 = W.scout; if (sc0) W.scout = function (g) { const r = sc0.apply(this, arguments); try { if (g && g.pos && W.isHex(g)) C.exSee(g, g.pos, scoutR(g)); } catch (e) {} return r; }; }
+{ const qa0 = Q.accept; Q.accept = function (g, j) {
+  const hex = !!(g && j && j.site && W.isHex(g)); const was = j && j.status === 'open' && (g.jobs || []).includes(j);
+  if (hex) HIDE = j.site; let r; try { r = qa0.apply(this, arguments); } finally { HIDE = null; }
+  try { if (hex && !was && j.status === 'open') C.exRoute(g, j); } catch (e) {} // дорога — в деле (журнал, «Дела»); в ленту не пишем, чтобы «прежде было» помнило настоящее последнее
+  return r; }; }
+/* в предложении дела: вместо «место отмечаете на карте» — как туда идти */
+{ const ol0 = Q.offerLines; if (ol0) Q.offerLines = function (g, j) { const L = ol0.apply(this, arguments);
+  try { if (g && j && j.site && W.isHex(g) && Array.isArray(L)) { const rt = C.exRoute(g, j); if (rt && rt.txt) { const i = L.findIndex(l => l && /отмечаете на карте/.test(l[1] || ''));
+    if (i >= 0) L[i] = ['n', rt.txt]; else L.push(['n', rt.txt]); } } } catch (e) {}
+  return L; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* towns_live.js */
+/* Колдовство — города и сёла живут во всех главах (Ник 3.12.2026: «Почему-то в кампаниях после Мёртвой воды нет городов. Они никуда ж
+   не делись… Сюжетных квестов больше там нет, но жители и торговцы должны жить»; «даже если это город на краю мира — я могу в него
+   прийти, просто потому что можно»). Без DOM.
+   • Свои места главы. Поселение главы (город, село, подворье, застава, стан, крепость, мельница…; храм и «пустое место» — если в другой
+     главе той же карты на этой клетке поселение), скрытое условием if, теперь на карте всегда. Пока сюжетное условие не выполнено —
+     сцена места общая, живая (жители, торг, корчма, ночлег, уйти); выполнено — прежняя сюжетная сцена. Сюжетные подсказки глав
+     (C.nodes → «vis») по-прежнему смотрят на исходное условие: открытый на карте город ничего не выдаёт наперёд.
+     Исключения — места, что по сюжету появляются (Стан Хрольфа, Странноприимный дом), темницы и мёртвые руины (Акрополь, Утопленная башня).
+     Город за стеной, куда сюжет пока не пускает (Эдвин в «Эдвине» до входа) — на карте с подписью, у ворот понятные слова.
+   • Чужие места. Главы ходят по общей карте Вечного мира (shared_map.js): чужие края видны, а их сёла и города не были местами главы.
+     Теперь каждое поселение мира, которого нет в главе (ни по имени, ни по клетке), — место главы 'tlv_<id мира>' со сценой 'tlv_place'
+     на той же клетке, что в Вечном мире; видно, когда клетку разведали (как в Вечном мире). Подземье — нет (оно под землёй).
+     Медный конец ≠ Странноприимный дом: в «Мощах» Медный конец ставится рядом, на соседнюю свободную клетку.
+   • Сцена живого места собирается из того же, что и места глав: своя основа (описание по виду места и народу края, встречный
+     со своим говором, торг, ночлег, корчма, уйти) + всё, что общие модули вставляют по узлу (мастера и люди, торговцы, районы,
+     доска дел, поручения горожан, тайные истории, турнир, распорядок).
+   • Карта главы строится без добавленных мест (их снимают на время сборки), затем они встают на свои клетки; дороги на общей карте
+     уже есть, рёбра map.edges — по рёбрам Вечного мира. Старые сохранения: g.loc/g.pos не трогаются; места добавлены данными. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, W = G.W;
+if (!R || !C || !W || !C.CAMPS || !C.CAMPS.free || !W.build || !C.sceneOf) return;
+const FREE = C.CAMPS.free, FN = FREE.map.nodes;
+
+/* ---------- что считается поселением ---------- */
+const SET = ['город', 'село', 'подворье', 'застава', 'стан', 'торг', 'мельница', 'промысел', 'хутор', 'слобода', 'деревня', 'острог', 'крепость'];
+const NAME_EX = /темниц|Утопленная башня|Акрополь/i;
+const OWN_EX = new Set(['late2_moshchi:mednyy', 'late_terak:pereval', 'late2_podzem:pereval']); // появляются по сюжету
+const FREE_OK = ['город', 'село', 'подворье', 'застава', 'стан', 'торг', 'мельница', 'промысел'];
+const FREE_FORT = ['Каменные врата', 'Седьмой лагерь легиона'], FREE_CAMP = ['Лагерь у стен'];
+const DISTINCT = {late2_moshchi: ['ed_mednyy']}; // на той же клетке — другое место: ставим рядом
+const freeSettle = (fid, f) => !!f && f.reg !== 'pod' && !NAME_EX.test(f.name || '') &&
+  (FREE_OK.includes(f.kind) || (f.kind === 'крепость' && FREE_FORT.includes(f.name)) || (f.kind === 'лагерь' && FREE_CAMP.includes(f.name)));
+/* места для навьих врат (nav_gates.js): капища, погосты, курганы, камни и жертвенники, Навьи ворота Эдвина — простые места на своих клетках */
+const NG = () => C.NG || {KINDS: ['капище', 'погост', 'курган'], NAME: /(?:^|[^а-яё])(?:камни|камень|жертвенник)/i};
+const freeStone = (fid, f) => !!f && f.reg !== 'pod' && !freeSettle(fid, f) && (NG().KINDS.includes(f.kind) || (f.kind === 'ворота' && f.reg === 'ed') ||
+  (NG().NAME.test(f.name || '') && !['город', 'село', 'подворье', 'торг', 'крепость', 'храм'].includes(f.kind)));
+C.TLV = {SET, FREE_OK, OWN_EX, DISTINCT, freeSettle, freeStone};
+
+const chapters = Object.keys(C.CAMPS).filter(id => { const cp = C.CAMPS[id]; return cp && !cp.free && cp.map && cp.map.hex && !cp.map.hex.free && cp.map.nodes; });
+const onBig = id => (C.SHARED_CAMPS || []).includes(id) || (C.SPREAD_CAMPS || []).includes(id);
+const gkey = cp => [cp.map.hex.seed, cp.map.hex.cols, cp.map.hex.rows].join('|');
+const GROUP = {}; chapters.forEach(id => { (GROUP[gkey(C.CAMPS[id])] = GROUP[gkey(C.CAMPS[id])] || []).push(id); });
+C.tlvGroup = id => (C.CAMPS[id] && C.CAMPS[id].map && C.CAMPS[id].map.hex ? (GROUP[gkey(C.CAMPS[id])] || [id]) : [id]).slice();
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const settleKind = n => !!n && SET.includes(n.kind) && !NAME_EX.test(n.name || '');
+
+/* ---------- 1. свои места глав: открыть ---------- */
+const OPEN = {}; // cid → [nid]
+chapters.forEach(cid => {
+  const cp = C.CAMPS[cid], N = cp.map.nodes, grp = C.tlvGroup(cid);
+  Object.entries(N).forEach(([nid, n]) => {
+    if (!n || typeof n.if !== 'function' || OWN_EX.has(cid + ':' + nid)) return;
+    const canon = grp.map(o => C.CAMPS[o].map.nodes[nid]).filter(m => m && m.x === n.x && m.y === n.y).find(settleKind)
+      || grp.map(o => Object.values(C.CAMPS[o].map.nodes).find(m => m.x === n.x && m.y === n.y && settleKind(m))).find(Boolean);
+    const ok = (settleKind(n) && n.scene !== 'zakryto') || ((n.kind === 'храм' || n.scene === 'zakryto') && canon && !NAME_EX.test(n.name || ''));
+    if (!ok) return;
+    if (n.scene === 'zakryto' && canon) { n.tlWas = n.name; n.name = canon.name; n.kind = canon.kind; }
+    n._tlStory = n.if; n._tlOpen = 1;
+    n.if = function () { return true; };
+    (OPEN[cid] = OPEN[cid] || []).push(nid);
+  });
+});
+C.tlvOpen = cid => (OPEN[cid] || []).slice();
+
+/* ---------- 2. чужие поселения мира: добавить ---------- */
+const EXTRA = {}; // cid → [id]
+const seenIf = id => function (g) { try { const w = W.world(g), c = w.nodeAt[id]; return !!(c && g.seen && g.seen[W.key(c.c, c.r)]); } catch (e) { return false; } };
+chapters.filter(onBig).forEach(cid => {
+  const cp = C.CAMPS[cid], N = cp.map.nodes, names = new Set(Object.values(N).map(n => n.name).concat(Object.values(N).map(n => n.tlWas).filter(Boolean)));
+  Object.entries(FN).forEach(([fid, f]) => {
+    const stone = !freeSettle(fid, f) && freeStone(fid, f); if (!freeSettle(fid, f) && !stone) return;
+    const distinct = (DISTINCT[cid] || []).includes(fid);
+    if (!stone && names.has(f.name) && !distinct) return; // камни — по клетке и по имени рядом (имена вроде «Погост» не единственны)
+    const id = 'tlv_' + fid; if (N[id]) return;
+    N[id] = Object.assign({name: f.name, kind: f.kind, scene: stone ? 'tlv_stone' : 'tlv_place', reg: f.reg, x: f.x, y: f.y, _tlExtra: 1, _tlFid: fid, if: seenIf(id)}, stone ? {_tlStone: 1} : {}, f.spr ? {spr: f.spr} : {}, f.art ? {art: f.art} : {});
+    (EXTRA[cid] = EXTRA[cid] || []).push(id);
+  });
+});
+C.tlvExtra = cid => (EXTRA[cid] || []).filter(id => C.CAMPS[cid].map.nodes[id]);
+
+/* ---------- сборка карты: без добавленных, потом — на свои клетки ---------- */
+let BARE = 0; const STASH = [];
+const bare = fn => {
+  if (BARE++ === 0) Object.keys(EXTRA).forEach(cid => { const N = C.CAMPS[cid].map.nodes; EXTRA[cid].forEach(id => { if (N[id]) { STASH.push([N, id, N[id]]); delete N[id]; } }); });
+  try { return fn(); } finally { if (--BARE === 0) STASH.splice(0).forEach(([N, id, n]) => { N[id] = n; }); }
+};
+const campIdOf = camp => Object.keys(C.CAMPS).find(k => C.CAMPS[k] === camp) || null;
+const freeCell = (w, x) => !!x && !x.node && !x.shut && !x.wall && x.t !== 'water' && x.t !== 'mountains' && isFinite(W.cost(x));
+const nearFree = (w, from, want, avoid) => { // ближайшая свободная клетка; want — того же вида (улицы города), avoid — до других мест не ближе
+  const nodes = Object.values(w.nodeAt);
+  for (let d = 1; d <= 6; d++) { const ring = Object.values(w.cells).filter(x => W.dist(x, from) === d && freeCell(w, x) && !x.poi && !x.folk && !x.shrine && (!want || !!x.town === !!from.town) && nodes.every(n => W.dist(n, x) >= (avoid || 1)))
+    .sort((a, b) => hsh(a.c + ',' + a.r) - hsh(b.c + ',' + b.r)); if (ring.length) return ring[0]; }
+  return null; };
+const moveMarks = (w, cell) => { ['folk', 'shrine', 'poi'].forEach(k => { if (!cell[k]) return; const to = nearFree(w, cell, false, 2) || nearFree(w, cell, false, 1);
+  if (to) { to[k] = cell[k]; if (k === 'poi') to.poiId = cell.poiId; } delete cell[k]; if (k === 'poi') delete cell.poiId; }); };
+function place(camp, w) {
+  if (!w || w._tl) return; w._tl = 1;
+  const cid = campIdOf(camp), ids = EXTRA[cid]; if (!ids || !ids.length) return;
+  const N = camp.map.nodes;
+  if (!w.shared) { ids.forEach(id => { delete N[id]; }); return; }
+  const fw = W.buildBase ? W.buildBase(FREE) : null; if (!fw) { ids.forEach(id => { delete N[id]; }); return; }
+  ids.forEach(id => { const n = N[id]; if (!n) return; const fc = fw.nodeAt[n._tlFid]; let cell = fc && w.cells[W.key(fc.c, fc.r)];
+    if (!cell || cell.shut) { delete N[id]; return; }
+    if (cell.node) { if (!(DISTINCT[cid] || []).includes(n._tlFid)) { delete N[id]; return; } cell = nearFree(w, cell, true, 1); if (!cell) { delete N[id]; return; } }
+    if (cell.t === 'water') { delete N[id]; return; }
+    if (n._tlStone && Object.entries(w.nodeAt).some(([k, c]) => N[k] && !N[k]._tlExtra && N[k].name === n.name && W.dist(c, cell) <= 4)) { delete N[id]; return; }
+    moveMarks(w, cell);
+    cell.node = id; w.nodeAt[id] = cell; n.hex = [cell.c, cell.r]; });
+  // рёбра — по рёбрам Вечного мира
+  const toC = {}; Object.entries(fw.nodeAt).forEach(([fid, fc]) => { const c = w.cells[W.key(fc.c, fc.r)]; if (c && c.node && N[c.node]) toC[fid] = c.node; });
+  ids.forEach(id => { if (N[id] && w.nodeAt[id]) toC[N[id]._tlFid] = id; });
+  const have = new Set(camp.map.edges.map(e => [e[0], e[1]].sort().join('|')));
+  (FREE.map.edges || []).forEach(e => { const a = toC[e[0]], b = toC[e[1]]; if (!a || !b || a === b || !(N[a]._tlExtra || N[b]._tlExtra)) return; const k = [a, b].sort().join('|'); if (have.has(k)) return; have.add(k);
+    camp.map.edges.push([a, b, e[2] || 'plains', {time: (e[3] && e[3].time) || 2}]); });
+}
+const b0 = W.build;
+const WMEMO = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+W.build = function (camp) {
+  if (BARE) return b0.apply(this, arguments);
+  // быстрый путь: карта уже собрана — сборка вернёт её же из кэша, места трогать не нужно (иначе каждый W.world снимал и ставил узлы всех глав)
+  if (WMEMO && camp && WMEMO.has(camp)) { const w0 = WMEMO.get(camp), w1 = b0.apply(this, arguments); if (w1 === w0) return w1;
+    WMEMO.delete(camp); if (camp._world === w1) delete camp._world; if (camp._worldShared === w1) delete camp._worldShared; }
+  const a = arguments, t = this, w = bare(() => b0.apply(t, a));
+  if (WMEMO && camp && w) WMEMO.set(camp, w);
+  try { if (camp && !camp.free) place(camp, w); } catch (e) { if (typeof console !== 'undefined') console.error('towns_live', e); }
+  return w; };
+if (W.buildBase) { const bb0 = W.buildBase; W.buildBase = function () { const a = arguments, t = this; return BARE ? bb0.apply(t, a) : bare(() => bb0.apply(t, a)); }; }
+
+/* ---------- видимость: карта — новое условие, сюжетные подсказки глав — прежнее ---------- */
+C.tlvStoryVisible = (g, n) => { const f = n && (n._tlOpen ? n._tlStory : n.if); try { return !f || !!f(g, C.ctx(g)); } catch (e) { return false; } };
+const nodes0 = C.nodes;
+C.nodes = function (g) { const camp = g && C.CAMPS[g.camp]; if (!camp || camp.free) return nodes0.apply(this, arguments);
+  return Object.entries(camp.map.nodes).filter(([id, n]) => C.tlvStoryVisible(g, n)).map(([id, n]) => Object.assign({id}, n)); };
+
+/* ---------- живая сцена ---------- */
+const inPoly = (x, y, P) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } return ins; };
+const nodeHere = g => { const camp = C.CAMPS[g.camp]; return camp && camp.map.nodes[g.loc]; };
+/* живой режим своего места: стоим в нём, сцена — его, а сюжет здесь сейчас не идёт */
+C.tlvLive = (g, id) => { try { if (!g || !g.camp || C.CAMPS[g.camp].free) return false; const n = nodeHere(g); if (!n || n.scene !== id) return false;
+  if (n._tlExtra) return true; if (!n._tlOpen) return false; return !C.tlvStoryVisible(g, n); } catch (e) { return false; } };
+const closedHere = g => { const camp = C.CAMPS[g.camp], H = camp.map.hex, n = nodeHere(g); return !!(H && H.townFlag && H.walls && n && !n._tlExtra && !g.flags[H.townFlag] && inPoly(n.x, n.y, H.walls)); };
+const regOf = g => { try { const n = nodeHere(g); if (n && n.reg) return n.reg; const c = W.world(g).nodeAt[g.loc]; return (c && c.reg) || null; } catch (e) { return null; } };
+const PEOPLE_OF = {dw: 'nolgrim', as: 'nolgrim', sw: 'nolgrim', ed: 'imperets', imp: 'imperets', tk: 'terak', wd: 'loss', step: 'stepnyak', par: 'parnass', ber: 'yuzhnober'};
+const peopleOf = g => { const r = regOf(g), fr = (C.FREE_REGIONS || []).find(x => x.id === r); return PEOPLE_OF[r] || (fr && fr.people) || 'nolgrim'; };
+const KIND_TXT = {
+  'город': ['За воротами шумит торг: телеги, лотки, перекличка зазывал. Звенят кузни, из корчмы тянет печёным, по улицам снуют люди по своим делам, и до вас никому нет особого дела.',
+    'Город живёт своим чередом: стража у ворот лениво оглядывает входящих, на площади судачат, мальчишки гоняют собаку, а в соляном ряду ругаются из-за цены.'],
+  'село': ['Село в два десятка дворов: дым над крышами, гуси у лужи, бабы у колодца. Чужих здесь замечают сразу, но гонят редко.',
+    'Плетни, огороды, пасека за околицей. На завалинке сидят старики и провожают вас глазами, а из ближнего двора уже кличут хозяйку: гости, мол.'],
+  'подворье': ['Подворье при дороге: коновязь, амбар, колодец с журавлём. Хозяин выходит на крыльцо, вытирает руки о передник и прикидывает, с чем вы пожаловали.',
+    'Крепкий двор за тыном: пёс на цепи, дым из трубы, на жердях сохнет сбруя. Здесь привыкли к проезжим и умеют с них взять.'],
+  'хутор': ['Хутор в одну усадьбу: изба, клеть, баня у ручья. Хозяева живут своим хозяйством, но путнику угол и кусок хлеба найдут.'],
+  'застава': ['Дорогу перегораживает рогатка, над ней бревенчатая вышка. Сборщик пошлины уже прикидывает, что с вас взять, а караульные греются у костра и спорят о чём-то своём.'],
+  'стан': ['Стан стоит кругом: шатры, повозки, кони на привязи. Люди здесь едят, не снимая оружия, а к чужим подходят не сразу.'],
+  'торг': ['Торг шумит с рассвета: возы, лотки, гомон на трёх языках. Здесь продают всё, что можно увезти, и кое-что из того, что нельзя.'],
+  'промысел': ['Над промыслом стоит пар и едкий дух. Работники снуют с коробами, приказчик пересчитывает мешки и косится на чужих.'],
+  'мельница': ['На реке скрипит колесо. Мельник, в муке до бровей, выглядывает из дверей: заходите, коли с делом, а без дела тоже заходите, квасу хватит.'],
+  'крепость': ['Стены, окованные ворота, стража на башнях. Внутри казармы, кузня, маркитантский ряд и корчма для служилых. Жизнь тут идёт по смене караула.',
+    'Крепость стоит крепко и живёт тесно: во дворе гремят доспехом, у кузни очередь, а у ворот торгуются с караульными бабы из ближнего посада.'],
+  'храм': ['Под высокими сводами тихо, пахнет воском. Над входом звезда о восьми лучах. Служители заняты своим, богомольцы своим, и путников здесь не гонят.'],
+  'лагерь': ['Палатки и шалаши лепятся к стенам, у костров сушат онучи. Народ здесь пёстрый и бывалый, и всякий чем-нибудь да торгует.'],
+};
+const GREET = {
+  nolgrim: ['Старик у ворот щурится: «Издалёка, мил человек? Ить, заходи, у нас не кусаются».', 'Баба с коромыслом останавливается: «Ить, гостюшки. Корчма вон там, за колодцем, а на торг прямо».',
+    'Мужик чинит телегу и кивает: «Здорово, мил человек. Дорога-то как, не размыло?»'],
+  imperets: ['Встречный писарь с лёгким поклоном осведомляется: «Путники? Добро пожаловать. Порядок здесь соблюдается, стало быть, и вам рады».',
+    'Стражник у арки произносит, будто читает по писаному: «Оружие в ножнах, споры в суд, торг в установленных рядах».', 'Почтенный горожанин в тёмном плаще замечает: «Вы, вероятно, издалека. Здесь принято сперва назвать себя, а уж затем спрашивать».'],
+  terak: ['Теракец у ворот: «Пришли. Хорошо. Не шумите».', 'Седой теракец с топором на плече: «Еда есть. Ночлег есть. Ссор нет. Так и живём».', 'Девка с вёдрами бросает коротко: «Чужие. Корчма там».'],
+  loss: ['Лосс с тонким лицом говорит, не глядя: «Кто пришёл с тропы, тот уйдёт тропой. А пока будьте как вода в чаше».', 'Старуха-лосска кивает: «Лес нынче шепчет о вас. Шёпот добрый, значит, и встреча будет доброй».'],
+  stepnyak: ['Степняк у коновязи скалится: «Здравствуй, брат. Коня напоишь, сам напьёшься».', 'Пастух в лисьей шапке машет рукой: «Брат, издалека? Садись к огню, кумыс не кончится».'],
+  parnass: ['Пар-нассец в выцветшем плаще поднимает глаза от таблички: «Ветер сегодня с востока, к гостям. Вот вы и пришли».', 'Молодая пар-насска улыбается: «Здесь считают звёзды, а не монеты. Но монеты тоже берут».'],
+  yuzhnober: ['Южнобережец с серьгой в ухе: «Друг мой, с дороги и сразу к нам? Правильно. Рыба свежая, вино молодое».', 'Торговка у причала: «Друг мой, не стой столбом, проходи. Соль, рыба, сети, всё есть».'],
+  hram: ['Служитель у входа кивает: «Входите с миром. Звезда светит всем, и путникам тоже».', 'Старуха-богомолка чертит в воздухе звезду о восьми лучах и шепчет: «Добрые люди, видать. Свечку бы поставили, за дорогу-то».'],
+  gorets: ['Горец оглядывает вас, как камень на излом: «Крепкие. Значит, дойдёте и дальше. А пока отдохните».'],
+};
+const SHOP = ['город', 'село', 'подворье', 'хутор', 'застава', 'стан', 'торг', 'промысел', 'мельница', 'крепость', 'лагерь'];
+const LODGE = {'город': 30, 'крепость': 30, 'село': 20, 'подворье': 20, 'хутор': 20, 'застава': 20, 'стан': 15, 'торг': 20, 'промысел': 15, 'мельница': 15, 'храм': 20, 'лагерь': 10};
+const BG = n => ['город', 'крепость', 'храм', 'торг'].includes(n.kind) ? 'town' : 'village';
+const day = g => g.day || 1;
+C.tlvScene = function (g, sid) {
+  const n = nodeHere(g) || {name: 'Место', kind: 'село'}, back = sid;
+  if (closedHere(g)) return {title: n.name, bg: 'town', art: n.art || null, lines: [['n', 'Ворота заперты, на стене стража. «Город закрыт, — кричат сверху. — Чужим ходу нет, пока не будет слова от властей». За стеной дымят трубы и лают собаки: город жив, только пока не для вас. Сперва надо найти, как войти.']], tlvLive: 1,
+    choices: [{t: 'Уйти на карту', go: 'map'}]};
+  const ppl = peopleOf(g), pool = KIND_TXT[n.kind] || KIND_TXT['село'], gp = n.kind === 'храм' ? GREET.hram : GREET[ppl] || GREET.nolgrim, h = hsh(n.name + ':' + g.camp);
+  const lines = [['n', `${n.name}. ${pool[h % pool.length]}`], ['n', gp[(h + day(g)) % gp.length]]];
+  const ch = [];
+  if (SHOP.includes(n.kind)) ch.push({t: g2 => (C.trdRoster && C.trdRoster(g2, g2.loc).length ? 'Торг' : 'Лавка'), do: () => ({shop: true, back})});
+  if (LODGE[n.kind]) { const price = LODGE[n.kind], nm = n.name; ch.push({t: 'Заночевать', do: g2 => { C.lodge(g2, price, nm); return back; }}); }
+  if (!(C.Q && C.Q.TOWN_KINDS || []).includes(n.kind) && n.kind !== 'храм' && C.CAMPS[g.camp].scenes.folk_tavern) ch.push({t: 'Корчма: наёмники, объявления, песни', go: 'folk_tavern'});
+  ch.push({t: 'Позвать нового героя', if: g2 => g2.pendingCreate > 0 || C.alive(g2).length < 4, do: () => ({create: true})});
+  ch.push({t: 'Уйти на карту', go: 'map'});
+  return {title: n.name, bg: BG(n), art: n.art || null, lines, choices: ch, tlvLive: 1};
+};
+/* обёртка сцен своих мест: живая сцена, пока сюжет тут не идёт */
+const wrapScene = (camp, sid) => { const raw = camp.scenes[sid]; if (!raw || (raw && raw._tlWrap)) return;
+  const f = function (g) { if (g && C.tlvLive(g, sid)) return C.tlvScene(g, sid); return typeof raw === 'function' ? raw.apply(this, arguments) : raw; };
+  if (typeof raw === 'function') Object.keys(raw).forEach(k => { f[k] = raw[k]; });
+  f._tlWrap = 1; camp.scenes[sid] = f; };
+Object.entries(OPEN).forEach(([cid, ids]) => { const camp = C.CAMPS[cid]; new Set(ids.map(id => camp.map.nodes[id].scene)).forEach(sid => wrapScene(camp, sid)); });
+/* простое место для навьих врат: осмотреться и уйти; кнопки знака и тропы добавляет nav_gates.js (по C.ngStoneKind) */
+const STONE_TXT = {
+  'капище': ['Резные столбы стоят в круге и глядят на поляну. На ветвях полощутся выцветшие ленты, в середине серый пепел старого огня. Кто-то бывает здесь и теперь: у подножия свежая краюха.',
+    'Старое капище на взгорке: идолы почернели от дождей, жертвенный камень порос мхом. Тихо, только ветер перебирает ленты.'],
+  'погост': ['Погост прячется под берёзами. Столбики с резьбой покосились, камни поросли мхом, и даже птицы здесь поют тише.'],
+  'курган': ['Трава на кургане по пояс, по краю лежат камни. Сюда не ходят ночью, и днём-то стараются не задерживаться.', 'Курган оплыл от времени. На вершине кто-то сложил горку камней, а внизу чернеет старое кострище.'],
+  'ворота': ['Каменная арка в овраге за городом: ни створок, ни стены, только проход в никуда. Из-под свода тянет холодом, и трава у порога не растёт.'],
+};
+const STONE_MORE = ['Под ногами шуршит прошлогодний лист. Где-то далеко каркает ворон, и снова тихо.', 'Камни здесь холоднее, чем должны быть в такую пору. Кто знает Навь, тот поймёт почему.',
+  'На камне видны старые зарубки: кто-то когда-то считал здесь дни или имена. Теперь не разобрать.'];
+C.tlvStoneScene = function (g) { const n = nodeHere(g) || {name: 'Место', kind: 'курган'}, h = hsh(n.name + ':' + (n._tlFid || g.loc));
+  const pool = STONE_TXT[n.kind] || (/жертвенник/i.test(n.name) ? STONE_TXT['капище'] : ['Старые камни стоят здесь с незапамятных времён. Кто их поставил и зачем, никто уже не скажет, а трогать их не любят.']);
+  const lines = [['n', `${n.name}. ${pool[h % pool.length]}`]]; const looked = g2 => !!(g2.tlvLook && g2.tlvLook.at === g2.loc && day(g2) - g2.tlvLook.d <= 1);
+  if (looked(g)) lines.push(['n', STONE_MORE[(h + day(g)) % STONE_MORE.length]]);
+  return {title: n.name, bg: n.kind === 'погост' || n.kind === 'курган' ? 'graveyard' : n.kind === 'ворота' ? 'road' : 'forest', art: n.art || null, lines, tlvLive: 1,
+    choices: [{t: 'Осмотреться', if: g2 => !looked(g2), do: g2 => { g2.tlvLook = {at: g2.loc, d: day(g2)}; if (C.passH) C.passH(g2, 1); return 'tlv_stone'; }}, {t: 'Уйти на карту', do: g2 => { g2.tlvLook = null; return 'map'; }}]}; };
+if (C.ngStoneKind) { const nk0 = C.ngStoneKind; C.ngStoneKind = function (g, loc) { try { const camp = g && C.CAMPS[g.camp], n = camp && !camp.free && camp.map.nodes[loc];
+  if (n && n._tlStone && n.kind === 'ворота' && n.reg === 'ed') return 'vorota'; } catch (e) {} return nk0.apply(this, arguments); }; }
+const SC = {tlv_place: g => C.tlvScene(g, 'tlv_place'), tlv_stone: g => C.tlvStoneScene(g)};
+Object.values(C.CAMPS).forEach(cp => { if (cp && !cp.free && cp.scenes) Object.assign(cp.scenes, SC); });
+const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); if (camp && !camp.free && camp.scenes) Object.assign(camp.scenes, SC); return r; };
+
+/* живая сцена — не сюжетная (опыт без сюжетной надбавки) и не «посещение» сюжетной сцены */
+const ss0 = C.storyScene; C.storyScene = function (g, id) { if (C.tlvLive(g, id)) return false; return ss0.apply(this, arguments); };
+const en0 = C.enter; C.enter = function (g, id) { const live = !!(g && g.visited && C.tlvLive(g, id)), was = live ? g.visited[id] : 0; const r = en0.apply(this, arguments);
+  if (live && id !== 'tlv_place') { if (was) g.visited[id] = was; else delete g.visited[id]; } return r; };
+/* торговцы чужого места — своего края (в главе край по умолчанию — край главы) */
+if (C.trdReg) { const tr0 = C.trdReg; C.trdReg = function (g, at) { try { if (g && C.CAMPS[g.camp] && !C.CAMPS[g.camp].free) { const loc = String(at || g.loc || '').replace(/^road:[^@]*@?/, '') || g.loc, n = C.CAMPS[g.camp].map.nodes[loc]; if (n && n._tlExtra && n.reg) return n.reg; } } catch (e) {} return tr0.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);

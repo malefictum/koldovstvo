@@ -52716,7 +52716,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612031059"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612031059"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612031059"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612031059"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612031900"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612031900"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612031900"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612031900"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53405,6 +53405,16 @@ function gImg(name) { const s = SEASON(); if (s === 'summer' || GROUND2.includes
   return IMG['g_' + name + '_' + s] || IMG['g_' + name]; }
 function seasonal(name) { const s = SEASON(); if (s === 'summer' || !/_summer$/.test(name)) return name; const v = name.replace(/_summer$/, '_' + s); return ATLAS.world && ATLAS.world[v] ? v : name; }
 const TEXP = {};
+/* земля без швов (Ник 3.12: «прямоугольные швы плитки»): плитка смешивается со своей копией, сдвинутой на полплитки, —
+   у краёв видна середина копии, поэтому края сходятся без шва. Делается раз на картинку. */
+const SEAMC = new WeakMap();
+function seamless(im) { if (!im || !im.width || typeof document === 'undefined') return im; let c = SEAMC.get(im); if (c) return c;
+  try { const w = im.width, h = im.height; c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+    [[0, 0], [-w, 0], [0, -h], [-w, -h]].forEach(([dx, dy]) => x.drawImage(im, dx + w / 2, dy + h / 2)); // копия, сдвинутая на полплитки
+    const a = document.createElement('canvas'); a.width = w; a.height = h; const y = a.getContext('2d'); y.drawImage(im, 0, 0); y.globalCompositeOperation = 'destination-in';
+    const gr = y.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.22, w / 2, h / 2, Math.min(w, h) * 0.5); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); y.fillStyle = gr; y.fillRect(0, 0, w, h);
+    x.drawImage(a, 0, 0); } catch (e) { c = im; }
+  SEAMC.set(im, c); return c; }
 const GROUND = ['meadow', 'forest', 'marsh', 'plain', 'road', 'rock', 'wasteland', 'field', 'water', 'shallow', 'hills', 'sand'];
 // земля дальних краёв — одна на все времена года
 const GROUND2 = ['steppe', 'beach', 'sea', 'cave', 'paved', 'vineyard'];
@@ -54173,7 +54183,14 @@ let JTAB = 'main', BK_F = 'all', BOOK_S = 'mail'; // BK_F — фильтр кн�
 function showJournal(tab) {
   setTimeout(() => tip1('journal'), 300); if (tab) JTAB = tab; if (g && !g.flags._g_journal) { g.flags._g_journal = 1; save(); }
   const onMap = g.scene === 'map' && !battle && W && W.isHex && W.isHex(g), camp = CAMP_OF();
-  const goBtn = (k, v) => onMap ? `<button class="btn small primary" data-jgo="${k}:${esc(v)}">Идти туда</button>` : `<span class="note">идти — с карты края</span>`;
+  const goBtn = (k, v, lbl) => { if (onMap) return `<button class="btn small primary" data-jgo="${k}:${esc(v)}">${esc(lbl || 'Идти туда')}</button>`; // вне карты — как идти, словами (explore.js, Ник 3.12)
+    let way = ''; try { const w0 = W.isHex && W.isHex(g) ? W.world(g) : null, cl = w0 && (k === 'node' ? w0.nodeAt[v] : w0.cells[W.key(+String(v).split(',')[0], +String(v).split(',')[1])]); way = cl && C.exWayTo ? C.exWayTo(g, cl) : ''; } catch (e) {}
+    return way ? `<p class="note jway">${esc(way)}</p>` : `<span class="note">идти — с карты края</span>`; };
+  /* дело с местом: дорога словами (зафиксирована при взятии) и кнопка — к месту, если метка уже видна, иначе к последнему ориентиру */
+  const jobWay = j => { try { return j.site && j.status === 'open' && C.exRouteText ? C.exRouteText(g, j) : ''; } catch (e) { return ''; } };
+  const jobGo = j => { let T = null; try { T = C.exJobTarget ? C.exJobTarget(g, j) : {cell: j.site, site: true}; } catch (e) {} if (!onMap) return '';
+    if (!T) return `<span class="note">дальше — по описанию, глядя по сторонам</span>`;
+    return T.site ? goBtn('cell', j.site.c + ',' + j.site.r) : goBtn('cell', T.cell.c + ',' + T.cell.r, 'Идти ' + (T.to || 'до ориентира')); };
   const jobs = (g.jobs || []).filter(j => ['open', 'done'].includes(j.status)).slice().reverse(), old = (g.jobs || []).filter(j => ['paid', 'late', 'dropped'].includes(j.status)).slice(-20).reverse(); // просроченное — в закрытые (Ник 26.11: «висит»)
   // --- главное
   let main = '';
@@ -54200,8 +54217,8 @@ function showJournal(tab) {
     const where = j.status === 'done' ? `за платой — к ${esc(Q.giverName(j))}, ${esc(jobNode(j))}${j.node === g.loc ? ' (вы здесь)' : ''}` : site ? `место: ${esc(j.v && j.v.place ? j.v.place.n : 'на карте')}` : `выдал: ${esc(Q.giverName(j))}, ${esc(jobNode(j))}`;
     return `<div class="jcard job ${j.status}"><div class="jh2"><b>${esc(Q.title(j))}</b><span class="tag">${ST[j.status] || ''}</span></div>
       <p class="note">${where}${j.status === 'open' && j.stages ? ` · шаг ${Math.min(j.stage + 1, j.stages.length)} из ${j.stages.length}` : ''}${left != null && j.status === 'open' ? ` · ${left > 0 ? 'осталось ' + B.plural(left, 'день', 'дня', 'дней') : left === 0 ? 'срок — сегодня' : 'срок вышел'}` : ''}</p>
-      ${(j.notes || []).length ? `<ul class="jold">${j.notes.slice(-3).map(t => `<li>${esc(typeof t === 'string' ? t : t.t || '')}</li>`).join('')}</ul>` : ''}${jobStory(j)}
-      <div class="row">${site ? goBtn('cell', j.site.c + ',' + j.site.r) : j.status === 'done' && j.node !== g.loc ? goBtn('node', j.node) : ''}${j.status === 'open' ? `<button class="btn small" data-abandon="${j.id}">Отказаться</button>` : ''}</div></div>`; };
+      ${jobWay(j) ? `<p class="jway">${esc(jobWay(j))}</p>` : ''}${(j.notes || []).length ? `<ul class="jold">${j.notes.slice(-3).map(t => `<li>${esc(typeof t === 'string' ? t : t.t || '')}</li>`).join('')}</ul>` : ''}${jobStory(j)}
+      <div class="row">${site ? jobGo(j) : j.status === 'done' && j.node !== g.loc ? goBtn('node', j.node) : ''}${j.status === 'open' ? `<button class="btn small" data-abandon="${j.id}">Отказаться</button>` : ''}</div></div>`; };
   const deals = (jobs.length ? jobs.map(jobCard).join('') : '<p class="note">Дел нет. Их дают старосты, корчмари, купцы и служители — спросите в селе или в городе.</p>') + (old.length ? `<h4 class="jh">Закрытые</h4><ul class="jold">${old.map(j => `<li class="${j.status === 'paid' ? '' : 'fail'}">${esc(Q.title(j))} — ${esc(Q.giverName(j))}${j.status === 'late' ? (j.dropped ? ' · <i>отказались</i>' : ' · <i>срок вышел</i>') : ''}${jobStory(j)}</li>`).join('')}</ul>` : '');
   // --- записи
   const notes = `<div class="list">${g.journal.slice().reverse().map(j => `<div class="it ${j.main ? 'mn' : ''}"><span class="r" style="margin:0;min-width:56px">день ${j.day}</span><span>${esc(j.t)}</span></div>`).join('')}</div>`;
@@ -55833,8 +55850,9 @@ function showHexMap() {
       return `<div class="grp2">Куда идти</div><div class="gotos">${near.map(gb).join('')}</div>${rest.length ? `<details class="gomore" ${open ? 'open' : ''}><summary>Ещё ${rest.length} ${rest.length % 10 === 1 && rest.length % 100 !== 11 ? 'место' : [2, 3, 4].includes(rest.length % 10) && ![12, 13, 14].includes(rest.length % 100) ? 'места' : 'мест'}</summary><div class="gotos">${rest.map(gb).join('')}</div></details>` : ''}`; })()}
     ${(() => { const js = (g.jobs || []).filter(j => j.status === 'open' || j.status === 'done'); if (!js.length) return '';
       return `<div class="grp2">Дела</div>` + js.map(j => { if (j.status === 'done') { const n = camp.map.nodes[j.node]; return `<div class="info jobi">✔ ${esc(Q.title(j))} — за платой: ${esc(n ? n.name : 'в село')}</div>`; }
-        const cell = j.site && W.world(g).cells[W.key(j.site.c, j.site.r)], pc = cell && W.pathCost(g, cell);
-        return `<button class="btn jobb" data-jgo="${j.id}" ${pc && lead ? '' : 'disabled'}><span class="ui-i i-hint"></span>${esc(Q.title(j))}${pc ? ' · ' + esc(W.costText(pc.cost)) : ''}<small>${j.noDl ? 'без срока' : 'до ' + j.dl + '-го дня'} · ${esc(j.v.place.n)}</small></button>`; }).join(''); })()}
+        let JT = null; try { JT = C.exJobTarget ? C.exJobTarget(g, j) : null; } catch (e) {} // метка ещё не видна — ведём до последнего ориентира (explore.js)
+        const cell = JT ? JT.cell : !C.exJobTarget && j.site && W.world(g).cells[W.key(j.site.c, j.site.r)], pc = cell && W.pathCost(g, cell);
+        return `<button class="btn jobb" data-jgo="${j.id}" ${pc && lead ? '' : 'disabled'} title="${esc(JT && !JT.site ? 'Идти ' + (JT.to || 'до ориентира') + '; дальше — по описанию' : C.exRouteText ? C.exRouteText(g, j) : '')}"><span class="ui-i i-hint"></span>${esc(Q.title(j))}${pc ? ' · ' + esc(W.costText(pc.cost)) : ''}<small>${j.noDl ? 'без срока' : 'до ' + j.dl + '-го дня'} · ${esc(j.v.place.n)}</small></button>`; }).join(''); })()}
     ${g.hunt && C.huntText ? `<div class="info hunt">${esc(C.huntText(g))}</div>` : ''}
     <div class="grp2">Здесь</div>
     ${C.wildOk && C.wildOk(g) ? `<button class="btn" id="m-look" ${dis || (NET() ? 'disabled' : '')} title="${esc(NET() ? 'В сетевой игре пока нельзя.' : 'Пройтись по округе всем отрядом: травы, грибы, хворост, рыбалка у воды, следы и дичь, находки. Время идёт по минутам.')}">Осмотреться: ${esc(C.wildWord(g))}</button>` : ''}
@@ -55855,12 +55873,12 @@ function showHexMap() {
   const cv = $('#wmap'); const keepTok = WM && WM.tokAt; WM = {cv, ctx: cv.getContext('2d'), hover: null, path: null, walking: false, tokAt: keepTok}; WM.clockH = null;
   // приближение: колесо, «+/−», щипок; карту можно таскать. Масштаб помнится.
   let zoom = 1.9; try { zoom = +localStorage.getItem('kldv-zoom') || 1.9; } catch (e) {}
-  WM.zoom = zoom;
+  WM.zoom = C.exZoomSnap ? C.exZoomSnap(zoom) : zoom; // ступени приближения, старое значение — к ближайшей (explore.js, Ник 3.12)
   const fit = (keepCenter) => { const box0 = $('#wbox'); const r = box0.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); const w0 = W.world(g), v = wview(), w = v ? {cols: v.cols, rows: v.rows} : w0; if (v) keepCenter = false;
     const cx = keepCenter && WM.s ? (box0.scrollLeft + box0.clientWidth / 2) / WM.s : null, cy = keepCenter && WM.s ? (box0.scrollTop + box0.clientHeight / 2) / WM.s : null;
     const Wc = Math.max(280, r.width - 8), Hc = window.innerWidth < 760 ? Wc * 0.9 : Math.max(240, window.innerHeight - 128);
     const s0 = Math.min(Wc / (Math.sqrt(3) * (w.cols + 0.5)), Hc / (1.5 * w.rows + 0.5));
-    // масштаб — от постоянного размера клетки (14 px × приближение); сильнее всего отдалить — вся карта в рамке
+    // масштаб — от постоянного размера клетки (14 px × ступень приближения); холст не меньше рамки. «Вся карта» — только на бумажной карте края (Ник 3.12)
     const sCover = window.innerWidth >= 1280 ? Math.max(Wc / (Math.sqrt(3) * (w.cols + 0.5)), Hc / (1.5 * w.rows + 0.5)) : s0;
     const s = Math.max(sCover, Math.min(70, 14 * WM.zoom)); WM.s = s;
     const pw = Math.sqrt(3) * s * (w.cols + 0.5), ph = 1.5 * s * w.rows + 0.5 * s;
@@ -55871,10 +55889,12 @@ function showHexMap() {
     if (cx != null) { box.scrollLeft = cx * s - box.clientWidth / 2; box.scrollTop = cy * s - box.clientHeight / 2; } else { box.scrollLeft = pp.x - box.clientWidth / 2; box.scrollTop = pp.y - box.clientHeight / 2; } };
   fit(); WM.refit = () => fit(); weatherFx($('#wbox').parentElement, $('#wbox'));
   wleafNews(); { const h0 = $('#m-hint'); if (h0) $('#wl-hex').textContent = (h0.textContent || '').trim(); }
-  const setZoom = z => { WM.zoom = Math.max(0.5, Math.min(5, z)); try { localStorage.setItem('kldv-zoom', WM.zoom); } catch (e) {} fit(true); };
-  $('#wz-in').onclick = () => setZoom(WM.zoom * 1.25); $('#wz-out').onclick = () => setZoom(WM.zoom / 1.25); $('#wz-me').onclick = () => fit();
-  const wbox = $('#wbox');
-  wbox.onwheel = e => { e.preventDefault(); setZoom(WM.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); };
+  const ZS = C.EX && C.EX.ZOOMS, zMin = ZS ? ZS[0] : 0.5, zMax = ZS ? ZS[ZS.length - 1] : 5;
+  const setZoom = z => { const z0 = WM.zoom; WM.zoom = C.exZoomSnap ? C.exZoomSnap(z) : Math.max(0.5, Math.min(5, z)); try { localStorage.setItem('kldv-zoom', WM.zoom); } catch (e) {} if (WM.zoom !== z0 || !C.exZoomSnap) fit(true); };
+  const zStep = d => C.exZoomStep ? C.exZoomStep(WM.zoom, d) : WM.zoom * (d > 0 ? 1.25 : 1 / 1.25);
+  $('#wz-in').onclick = () => setZoom(zStep(1)); $('#wz-out').onclick = () => setZoom(zStep(-1)); $('#wz-me').onclick = () => fit();
+  const wbox = $('#wbox'); let wheelT = 0;
+  wbox.onwheel = e => { e.preventDefault(); const now = Date.now(); if (C.exZoomStep && now - wheelT < 280) return; wheelT = now; setZoom(zStep(e.deltaY < 0 ? 1 : -1)); }; // колесо — по ступени
   // перетаскивание: зажал и тянешь — карта едет; короткий щелчок — ход
   let drag = null; WM.dragged = false;
   cv.onpointerdown = e => { if (e.pointerType === 'touch') return; drag = {x: e.clientX, y: e.clientY, l: wbox.scrollLeft, t: wbox.scrollTop}; WM.dragged = false; };
@@ -55882,7 +55902,7 @@ function showHexMap() {
   window.onpointerup = () => { drag = null; cv.style.cursor = ''; };
   let pinch = null;
   wbox.ontouchstart = e => { if (e.touches.length === 2) pinch = {d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), z: WM.zoom}; };
-  wbox.ontouchmove = e => { if (pinch && e.touches.length === 2) { e.preventDefault(); const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); WM.zoom = Math.max(0.5, Math.min(5, pinch.z * d / pinch.d)); } };
+  wbox.ontouchmove = e => { if (pinch && e.touches.length === 2) { e.preventDefault(); const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); WM.zoom = Math.max(zMin, Math.min(zMax, pinch.z * d / pinch.d)); } };
   wbox.ontouchend = () => { if (pinch) { pinch = null; setZoom(WM.zoom); } };
   if ($('#m-endch')) $('#m-endch').onclick = () => showEnd();
   if (node) $('#m-enter').onclick = () => NET() ? act({a: 'enter'}) : showScene(camp.map.nodes[node].scene);
@@ -55899,10 +55919,11 @@ function showHexMap() {
   $('#main').querySelectorAll('[data-march]').forEach(b => b.onclick = () => { if (NET()) return act({a: 'march', k: b.dataset.march}); g.march = b.dataset.march; save(); showHexMap(); });
   { const dm = $('#main').querySelector('.gomore'); if (dm) dm.ontoggle = () => { try { localStorage.setItem('kldv-goto', dm.open ? '1' : '0'); } catch (e) {} }; }
   $('#main').querySelectorAll('[data-goto]').forEach(b => b.onclick = () => NET() ? act({a: 'goto', node: b.dataset.goto}) : walkTo(W.world(g).nodeAt[b.dataset.goto]));
-  $('#main').querySelectorAll('[data-jgo]').forEach(b => b.onclick = () => { if (NET()) return act({a: 'jgo', job: b.dataset.jgo}); const j = Q.byId(g, b.dataset.jgo); if (!j || !j.site) return; const here = W.pos(g); if (here.c === j.site.c && here.r === j.site.r) { g.curJob = j.id; return showScene('q_site'); } walkTo(W.world(g).cells[W.key(j.site.c, j.site.r)]); });
+  $('#main').querySelectorAll('[data-jgo]').forEach(b => b.onclick = () => { if (NET()) return act({a: 'jgo', job: b.dataset.jgo}); const j = Q.byId(g, b.dataset.jgo); if (!j || !j.site) return; const here = W.pos(g); if (here.c === j.site.c && here.r === j.site.r) { g.curJob = j.id; return showScene('q_site'); }
+    let JT = null; try { JT = C.exJobTarget ? C.exJobTarget(g, j) : null; } catch (e) {} if (C.exJobTarget && !JT) return toast('Дальше — по описанию дороги.'); walkTo(JT ? JT.cell : W.world(g).cells[W.key(j.site.c, j.site.r)]); });
   const xy = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.onmousemove = e => { if (WM.walking) return; const c = wpick(...xy(e)); if (c !== WM.hover) { WM.hover = c; const pc = c && g.seen[W.key(c.c, c.r)] ? hoverPath(c) : null; WM.path = pc ? pc.path : null;
-    $('#m-hint').textContent = $('#wl-hex').textContent = c ? (g.seen[W.key(c.c, c.r)] ? `${(W.T[c.t] || W.T.meadow).name}${c.road ? ', дорога' : ''}${c.ford ? ', брод' : ''}${W.visibleNode(g, c) ? ' — ' + camp.map.nodes[c.node].name : ''}${c.poi && !g.flags['poi_' + c.poiId] ? ' — ' + W.POI_NAMES[c.poi] : ''}${W.markAt && W.markAt(g, c) ? ' — вдали виднелось: ' + W.markAt(g, c).see : ''}${(c.folk || (C.shrineOn && C.shrineOn(g, c))) && W.folkName ? ' — ' + W.folkName(c) : ''}${(() => { const jb = Q.siteAt(g, c); return jb ? ' — дело: ' + Q.title(jb) : ''; })()}. ${pc ? 'Путь: ' + W.costText(pc.cost) + '.' : c.t === 'water' ? 'Здесь не перейти.' : ''}` : 'Неразведанные земли. Подойди ближе.') : ''; drawWorld(); } };
+    $('#m-hint').textContent = $('#wl-hex').textContent = c ? (g.seen[W.key(c.c, c.r)] ? `${(W.T[c.t] || W.T.meadow).name}${c.road ? ', дорога' : ''}${c.ford ? ', брод' : ''}${W.visibleNode(g, c) ? ' — ' + camp.map.nodes[c.node].name : ''}${c.poi && !g.flags['poi_' + c.poiId] && (!C.exMarkOn || C.exMarkOn(g, c)) ? ' — ' + W.POI_NAMES[c.poi] : ''}${W.markAt && W.markAt(g, c) ? ' — вдали виднелось: ' + W.markAt(g, c).see : ''}${(c.folk || (C.shrineOn && C.shrineOn(g, c))) && W.folkName ? ' — ' + W.folkName(c) : ''}${(() => { const jb = Q.siteAt(g, c); return jb && (!C.exMarkOn || C.exMarkOn(g, c)) ? ' — дело: ' + Q.title(jb) : ''; })()}. ${pc ? 'Путь: ' + W.costText(pc.cost) + '.' : c.t === 'water' ? 'Здесь не перейти.' : ''}` : 'Неразведанные земли. Подойди ближе.') : ''; drawWorld(); } };
   cv.onclick = e => { if (WM.walking && !WM.dragged) { WM.skip = true; return; } if (WM.walking || WM.dragged) { WM.dragged = false; return; } const c = wpick(...xy(e)); if (!c) return;
     if (NET()) { if (!lead || !g.seen[W.key(c.c, c.r)]) return act({a: 'mark', c: c.c, r: c.r}); if (c.c === here.c && c.r === here.r && node) return act({a: 'enter'}); return act({a: 'walk', c: c.c, r: c.r}); }
     if (c.c === here.c && c.r === here.r && node) return showScene(camp.map.nodes[node].scene); if (g.seen[W.key(c.c, c.r)]) walkTo(c); };
@@ -56312,15 +56333,18 @@ function drawWorld() {
     return [WM.ox.toFixed(1), WM.oy.toFixed(1), s.toFixed(3), WM.bcv.width, WM.bcv.height, SEASON(), C.isNight(g) ? 1 : 0, g.day, g.time, g.camp, Object.keys(g.seen || {}).length, Object.keys(g.flags || {}).length,
       (g.jobs || []).filter(j => j.status === 'open' && j.site).map(j => j.id).join(','), mk.length + (mk[0] ? mk[0].c + ':' + mk[0].r : ''), g.hunt ? g.hunt.c + ':' + g.hunt.r : '', C.huntSeen && C.huntSeen(g) ? 1 : 0,
       (C.escorts ? C.escorts(g).length : 0), g.necro ? g.necro.c + ':' + g.necro.r : '', (g.estate || []).length, hs, fh ? fh.id : '', Object.keys(C.savedHomes ? C.savedHomes(g) : {}).join(','),
-      (C.heErrands ? C.heErrands(g).length : 0) + (C.homeCalls ? C.homeCalls(g).length : 0), C.homeNodes ? C.homeNodes(g).join(',') : '', IMG.world ? 1 : 0, IMG.world2 ? 1 : 0, IMG.props ? 1 : 0].join('|'); } catch (e) { return Math.random(); } })();
+      (C.heErrands ? C.heErrands(g).length : 0) + (C.homeCalls ? C.homeCalls(g).length : 0), C.homeNodes ? C.homeNodes(g).join(',') : '', IMG.world ? 1 : 0, IMG.world2 ? 1 : 0, IMG.props ? 1 : 0, C.exSeenN ? C.exSeenN(g) : 0, IMG['g_meadow_' + SEASON()] ? 1 : 0].join('|'); } catch (e) { return Math.random(); } })();
   if (!WM.scv || WM.scv.width !== WM.bcv.width || WM.scv.height !== WM.bcv.height) { WM.scv = WM.scv || document.createElement('canvas'); WM.scv.width = WM.bcv.width; WM.scv.height = WM.bcv.height; WM.sKey = null; }
   const statHit = WM.sKey === SK;
   if (statHit) { x2.save(); x2.setTransform(1, 0, 0, 1, 0, 0); x2.drawImage(WM.scv, 0, 0); x2.restore(); }
   const xMain = x2; if (!statHit) { const sc = WM.scv.getContext('2d'); sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, WM.scv.width, WM.scv.height); sc.setTransform(xMain.getTransform()); x2 = sc; }
-  const pats = {}; const pat = k => pats[k] || (pats[k] = gImg(k) ? x2.createPattern(gImg(k), 'repeat') : '#5a6b3e');
+  /* узор земли прибит к карте (Ник 3.12): сдвиг окна (WM.ox/oy) и приближение двигают узор вместе с клетками — кусты и камни в узоре не «переезжают» */
+  const PMX = (() => { try { const k = s / 26; return new DOMMatrix().translateSelf(WM.ox, WM.oy).scaleSelf(k, k); } catch (e) { return null; } })();
+  const pats = {}; const pat = k => pats[k] || (pats[k] = (() => { const im = gImg(k); if (!im) return '#5a6b3e'; const p = x2.createPattern(seamless(im), 'repeat'); if (p && PMX && p.setTransform) p.setTransform(PMX); return p || '#5a6b3e'; })());
   const hex = (p, rr) => { x2.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); x2.lineTo(p.x + rr * Math.cos(a), p.y + rr * Math.sin(a)); } x2.closePath(); };
   const cells = wcells(w).slice().sort((a, b) => a.r - b.r || a.c - b.c);
   const seen = c => g.seen && g.seen[W.key(c.c, c.r)];
+  const MKON = c => !C.exMarkOn || C.exMarkOn(g, c); // «?» и «!» — только когда отряд подошёл (explore.js, Ник 3.12)
   if (!statHit) {
   cells.forEach(c => { const p = wxy(c.c, c.r); hex(p, s * 1.01); x2.fillStyle = pat(c.ford ? 'shallow' : WG[c.t] || 'meadow'); x2.fill();
     if (c.t === 'mountains' && snow) { x2.fillStyle = 'rgba(235,240,245,.18)'; x2.fill(); }
@@ -56352,7 +56376,7 @@ function drawWorld() {
     else if (c.t === 'meadow' && k % 7 === 0) wspr(x2, ['shrub', 'juniper', 'boulder', 'stump'][k % 4] + '_summer', p.x, p.y + s * 0.45, s * 0.7);
     if (!c.folk && C.shrineOn && C.shrineOn(g, c)) { wprop(x2, 'pg_idol', p.x, p.y + s * 0.5, s * 1.3); x2.font = `600 ${Math.max(10, Math.round(s * 0.36))}px Alegreya, serif`; x2.textAlign = 'center'; x2.lineWidth = 3; x2.strokeStyle = 'rgba(30,20,10,.85)'; const sn = C.shrineName(c); x2.strokeText(sn, p.x, p.y + s * 0.95); x2.fillStyle = '#e7c983'; x2.fillText(sn, p.x, p.y + s * 0.95); }
     if (c.folk && seen(c)) { wspr(x2, 'house4_summer', p.x, p.y + s * 0.55, s * 1.45); x2.font = `600 ${Math.max(10, Math.round(s * 0.36))}px Alegreya, serif`; x2.textAlign = 'center'; x2.lineWidth = 3; x2.strokeStyle = 'rgba(30,20,10,.85)'; const nm = W.folkName(c); x2.strokeText(nm, p.x, p.y + s * 0.95); x2.fillStyle = '#f0dcae'; x2.fillText(nm, p.x, p.y + s * 0.95); }
-    if (c.poi && seen(c) && !g.flags['poi_' + c.poiId]) { const pr = POI_PROP[c.poi]; wprop(x2, pr[0], p.x, p.y + s * 0.45, s * 1.2 * pr[1]);
+    if (c.poi && seen(c) && !g.flags['poi_' + c.poiId] && MKON(c)) { const pr = POI_PROP[c.poi]; wprop(x2, pr[0], p.x, p.y + s * 0.45, s * 1.2 * pr[1]);
       x2.beginPath(); x2.arc(p.x + s * 0.45, p.y - s * 0.45, s * 0.32, 0, Math.PI * 2); x2.fillStyle = '#e7c983'; x2.fill(); x2.fillStyle = '#3a2410'; x2.font = `700 ${Math.round(s * 0.5)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('?', p.x + s * 0.45, p.y - s * 0.28); }
   });
   // где финал — звезда над местом
@@ -56369,7 +56393,7 @@ function drawWorld() {
     x2.beginPath(); x2.arc(p.x, p.y - s * 0.15, rr, 0, Math.PI * 2); x2.fillStyle = m.heavy ? '#a4503c' : '#e7c983'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#6b3b12'; x2.stroke();
     x2.fillStyle = m.heavy ? '#f3e3bd' : '#3a2410'; x2.font = `700 ${Math.round(s * 0.66)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('?', p.x, p.y - s * 0.15 + s * 0.23); });
   // места дел
-  (g.jobs || []).filter(j => j.status === 'open' && j.site).forEach(j => { const p = wxy(j.site.c, j.site.r);
+  (g.jobs || []).filter(j => j.status === 'open' && j.site && MKON(j.site)).forEach(j => { const p = wxy(j.site.c, j.site.r);
     x2.beginPath(); x2.arc(p.x, p.y - s * 0.2, s * 0.42, 0, Math.PI * 2); x2.fillStyle = '#9b3226'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#f3e3bd'; x2.stroke();
     x2.fillStyle = '#f3e3bd'; x2.font = `700 ${Math.round(s * 0.62)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('!', p.x, p.y - s * 0.2 + s * 0.22); });
   // поручения своих (жена, спутники): куда идти — метка на карте, хоть и в тумане (Ник 25.11)
@@ -56978,14 +57002,14 @@ function drawField0(noFollow) {
   // узор земли привязан к полю, а не к окну: едет вместе с полем и растёт с приближением
   const PM = (() => { const k = geo.s / (geo.near || geo.s); try { return new DOMMatrix().translateSelf(geo.ox, geo.oy).scaleSelf(k, k); } catch (e) { return null; } })();
   const pin = p => { if (p && PM && p.setTransform) p.setTransform(PM); return p; };
-  const P = pat ? pin(ctx.createPattern(pat, 'repeat')) : '#4a5a32';
+  const P = pat ? pin(ctx.createPattern(seamless(pat), 'repeat')) : '#4a5a32';
   const cur = B.current(S);
   const reach = cur && cur.side === 'party' && !cur.ai && !busy && !S.over ? reachMemo(S, cur) : {};
   const cells = sortedCells(F);
   const off = p => p.x < -s * 2 || p.x > geo.W + s * 2 || p.y < -s * 2 || p.y > geo.H + s * 4;
   FOGC = false; FOGF++; // bfFogOf заполнит на эту отрисовку
   const UNK = '#0d0a07'; if (F.fog) { ctx.fillStyle = UNK; ctx.fillRect(0, 0, geo.W, geo.H); }
-  const tex = n => { const im = gImg(n); return im ? (TEXP[n] = TEXP[n] && TEXP[n].im === im ? TEXP[n] : {im, p: ctx.createPattern(im, 'repeat')}).p && pin(TEXP[n].p) : null; };
+  const tex = n => { const im = gImg(n); return im ? (TEXP[n] = TEXP[n] && TEXP[n].im === im ? TEXP[n] : {im, p: ctx.createPattern(seamless(im), 'repeat')}).p && pin(TEXP[n].p) : null; };
   const RFC = {}, roofed = id => { if (RFC[id] == null) { let r = false; try { const h = B.BF.houseById && B.BF.houseById(F, id); r = !!(h && F.big && B.BF.houseOpen && !B.BF.houseOpen(S, h) && !(F.fog && B.BF.explored && h.cells && false)); } catch (e) {} RFC[id] = r; } return RFC[id]; };
   // земля клетки: узор, местность, подложка домов, ночь, сетка
   const cellBase = (c, p) => {
