@@ -11524,7 +11524,11 @@ C.cleanOk = r => !!(r && r.ok && !r.auto && !r._priced && (r.roll === 20 || (typ
 /* выгода и строка мастера; r — итог проверки, skill — навык */
 C.cleanHit = function (g, r, skill) {
   if (!g || !g.heroes || !C.cleanOk(r) || r._clean) return null;
-  r._clean = 1; const T = CLEAN[skill] || CLEAN._, h = (r.hero && r.hero.name) ? r.hero : heroes(g)[0];
+  r._clean = 1;
+  /* Ник 3.12: «Вышло чисто, без сучка и задоринки: даже бывалые переглянулись» — кринж везде: общая похвала без дела не нужна,
+     исход и так рассказан словами сцены. Строка мастера — только там, где чистый успех даёт что-то своё (время, монету, торг, молву, след) */
+  if (!CLEAN[skill]) { r.clean = 1; return null; }
+  const T = CLEAN[skill], h = (r.hero && r.hero.name) ? r.hero : heroes(g)[0];
   let line = fill(pickL(g, 'cl|' + (CLEAN[skill] ? skill : '_'), T.say), h);
   try {
     if (T.fx === 'time') g.walk = Math.max(0, (g.walk || 0) - K.cleanLockH);
