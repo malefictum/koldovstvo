@@ -546,6 +546,17 @@ select.dd-src{position:absolute!important;opacity:0!important;pointer-events:non
 .wroad .rl small{display:block;font:11px var(--t-label);font-style:normal;letter-spacing:.06em;color:#7a5a36;text-transform:uppercase}
 .wroad .rl.new{animation:rlin .7s ease-out}
 @keyframes rlin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.wleaf{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;width:min(560px,calc(100% - 40px));pointer-events:none;
+  background:linear-gradient(#f1e5c8,#e2d2ab);color:var(--ink);border:1px solid #a88c5c;border-radius:4px 10px 4px 12px;padding:8px 14px 9px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 22px rgba(140,105,50,.25);font:15px/1.35 var(--t-text);transform-origin:center bottom;rotate:-.4deg}
+.wleaf:has(#wl-hex:empty):has(#wl-news:empty){display:none}
+#wl-hex{font-weight:600;color:#3a2a18}
+#wl-hex:empty{display:none}
+#wl-news{font-style:italic;color:#4a3a28;font-size:14px;margin-top:4px;padding-top:4px;border-top:1px dashed #b49a6c;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#wl-hex:empty + #wl-news{border-top:0;margin-top:0;padding-top:0}
+#wl-news small{font:600 11px var(--t-label);letter-spacing:.06em;text-transform:uppercase;color:#7a6040;font-style:normal;margin-right:4px}
+#wl-news:empty{display:none}
+@media (min-width:760px){#m-hint{display:none}}
 .wskip{position:absolute;right:62px;top:14px;z-index:2;background:#1a130cd9;color:#d8c49b;font:12px var(--t-text);padding:4px 10px;border-radius:12px;pointer-events:none}
 @media (max-width:760px){.wclock canvas{width:42px;height:42px}.wroad .rl{font-size:13px}.wroad .rl:nth-child(n+3){display:none}}
 
@@ -52705,7 +52716,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612030116"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612030116"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612030116"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612030116"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612031059"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612031059"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612031059"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612031059"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55809,7 +55820,7 @@ function showHexMap() {
   const T = W.T[here.t] || W.T.meadow;
   $('#main').innerHTML = `<div class="screen mapwrap"><div class="wframe"><div class="paper" id="wbox"><canvas id="wmap"></canvas></div><div class="wzoom"><button class="btn" id="wz-in" title="Ближе (колесо мыши)">+</button><button class="btn" id="wz-out" title="Дальше">−</button><button class="btn" id="wz-me" title="К отряду">◎</button></div>
    <div class="wclock" id="wclock" title="Время в пути"><canvas id="wclk" width="112" height="112"></canvas><div><b id="wclk-d"></b><span id="wclk-t"></span></div></div>
-   <div class="wskip" id="wskip" hidden>Щелчок по карте — дойти быстрее</div></div>
+   <div class="wskip" id="wskip" hidden>Щелчок по карте — дойти быстрее</div><div class="wleaf" id="wleaf"><div id="wl-hex"></div><div id="wl-news"></div></div></div>
    <div class="side">${NET() ? `<div class="info lead"><i class="pdot" style="background:${pcol(leader())}"></i>${lead ? 'Вы ведёте отряд.' : `Ведёт ${esc(pname(leader()))}. Щелчок по карте — метка для всех.`}</div>` : ''}${(() => { const nw = NETG() ? [] : g.lastNews || []; if (!NETG()) g.lastNews = null; return nw.length ? `<div class="news">${nw.map(esc).join(' ')}</div>` : ''; })()}<h3>${esc(node ? camp.map.nodes[node].name : T.name[0].toUpperCase() + T.name.slice(1))}</h3>
     ${C.escorts(g).map(e => { const d = C.ESCORT[e.id], n = camp.map.nodes[d.to]; return `<div class="info esc"><span class="ui-i i-people"></span><span>${C.escortVerb(d)} <b>${esc(d.acc || d.name)}</b> — в «${esc(n ? n.name : '?')}»${d.dl ? `, до ${e.day + d.dl}-го дня` : ''}. Дело закроется, когда отряд остановится там.</span></div>`; }).join('')}
     ${C.pkList ? C.pkList(g).map(p => `<div class="info esc"><span class="ui-i i-people"></span><span>Ведёте пленн${p.sex === 'f' ? 'ицу' : 'ого'}: <b>${esc(p.n || p.name || '')}</b>${C.pkStageWord ? ' — ' + esc(C.pkStageWord(p)) : ''}. Поговорить — на привале или в месте.</span></div>`).join('') : ''}
@@ -55859,6 +55870,7 @@ function showHexMap() {
     box.parentElement.style.height = box.style.height;
     if (cx != null) { box.scrollLeft = cx * s - box.clientWidth / 2; box.scrollTop = cy * s - box.clientHeight / 2; } else { box.scrollLeft = pp.x - box.clientWidth / 2; box.scrollTop = pp.y - box.clientHeight / 2; } };
   fit(); WM.refit = () => fit(); weatherFx($('#wbox').parentElement, $('#wbox'));
+  wleafNews(); { const h0 = $('#m-hint'); if (h0) $('#wl-hex').textContent = (h0.textContent || '').trim(); }
   const setZoom = z => { WM.zoom = Math.max(0.5, Math.min(5, z)); try { localStorage.setItem('kldv-zoom', WM.zoom); } catch (e) {} fit(true); };
   $('#wz-in').onclick = () => setZoom(WM.zoom * 1.25); $('#wz-out').onclick = () => setZoom(WM.zoom / 1.25); $('#wz-me').onclick = () => fit();
   const wbox = $('#wbox');
@@ -55890,7 +55902,7 @@ function showHexMap() {
   $('#main').querySelectorAll('[data-jgo]').forEach(b => b.onclick = () => { if (NET()) return act({a: 'jgo', job: b.dataset.jgo}); const j = Q.byId(g, b.dataset.jgo); if (!j || !j.site) return; const here = W.pos(g); if (here.c === j.site.c && here.r === j.site.r) { g.curJob = j.id; return showScene('q_site'); } walkTo(W.world(g).cells[W.key(j.site.c, j.site.r)]); });
   const xy = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.onmousemove = e => { if (WM.walking) return; const c = wpick(...xy(e)); if (c !== WM.hover) { WM.hover = c; const pc = c && g.seen[W.key(c.c, c.r)] ? hoverPath(c) : null; WM.path = pc ? pc.path : null;
-    $('#m-hint').textContent = c ? (g.seen[W.key(c.c, c.r)] ? `${(W.T[c.t] || W.T.meadow).name}${c.road ? ', дорога' : ''}${c.ford ? ', брод' : ''}${W.visibleNode(g, c) ? ' — ' + camp.map.nodes[c.node].name : ''}${c.poi && !g.flags['poi_' + c.poiId] ? ' — ' + W.POI_NAMES[c.poi] : ''}${W.markAt && W.markAt(g, c) ? ' — вдали виднелось: ' + W.markAt(g, c).see : ''}${(c.folk || (C.shrineOn && C.shrineOn(g, c))) && W.folkName ? ' — ' + W.folkName(c) : ''}${(() => { const jb = Q.siteAt(g, c); return jb ? ' — дело: ' + Q.title(jb) : ''; })()}. ${pc ? 'Путь: ' + W.costText(pc.cost) + '.' : c.t === 'water' ? 'Здесь не перейти.' : ''}` : 'Неразведанные земли. Подойди ближе.') : ''; drawWorld(); } };
+    $('#m-hint').textContent = $('#wl-hex').textContent = c ? (g.seen[W.key(c.c, c.r)] ? `${(W.T[c.t] || W.T.meadow).name}${c.road ? ', дорога' : ''}${c.ford ? ', брод' : ''}${W.visibleNode(g, c) ? ' — ' + camp.map.nodes[c.node].name : ''}${c.poi && !g.flags['poi_' + c.poiId] ? ' — ' + W.POI_NAMES[c.poi] : ''}${W.markAt && W.markAt(g, c) ? ' — вдали виднелось: ' + W.markAt(g, c).see : ''}${(c.folk || (C.shrineOn && C.shrineOn(g, c))) && W.folkName ? ' — ' + W.folkName(c) : ''}${(() => { const jb = Q.siteAt(g, c); return jb ? ' — дело: ' + Q.title(jb) : ''; })()}. ${pc ? 'Путь: ' + W.costText(pc.cost) + '.' : c.t === 'water' ? 'Здесь не перейти.' : ''}` : 'Неразведанные земли. Подойди ближе.') : ''; drawWorld(); } };
   cv.onclick = e => { if (WM.walking && !WM.dragged) { WM.skip = true; return; } if (WM.walking || WM.dragged) { WM.dragged = false; return; } const c = wpick(...xy(e)); if (!c) return;
     if (NET()) { if (!lead || !g.seen[W.key(c.c, c.r)]) return act({a: 'mark', c: c.c, r: c.r}); if (c.c === here.c && c.r === here.r && node) return act({a: 'enter'}); return act({a: 'walk', c: c.c, r: c.r}); }
     if (c.c === here.c && c.r === here.r && node) return showScene(camp.map.nodes[node].scene); if (g.seen[W.key(c.c, c.r)]) walkTo(c); };
@@ -55902,6 +55914,9 @@ function showHexMap() {
   restCheck();
 }
 let LAST_SPOT = null;
+/* листок на карте (Ник 3.12): что за клетка под мышью и последняя запись летописи — там, куда смотришь, а не в колонке сбоку */
+function wleafNews() { const el = $('#wl-news'); if (!el || !g || !g.journal) return; const j = g.journal[g.journal.length - 1]; const k = g.journal.length + '|' + (j ? j.t : '');
+  if (el.dataset.k === k) return; el.dataset.k = k; el.innerHTML = j ? `<small>день ${j.day}</small> ${esc(j.t)}` : ''; }
 /* ---------- бумажная карта Вечного мира: края, дороги, места, где вы ---------- */
 const PM_INK = {meadow: '#c9b98c', field: '#d2c08a', forest: '#8f9a6a', hills: '#b29f72', mountains: '#8c7f6a', marsh: '#9aa58c', wasteland: '#c2ad86', water: '#7c97a0', town: '#b8a07a', steppe: '#d6c48e', sand: '#e2d2a4', sea: '#8fa8b0', vineyard: '#a9a46e', cave: '#8a8070', cavewall: '#5e554a'};
 /* значки бумажной карты по виду места */
@@ -56282,6 +56297,7 @@ function presentWorld() {
 }
 function drawWorld() {
   if (!WM.bctx) return;
+  try { wleafNews(); } catch (e) {}
   if (WM.view && WM.refit && !wnear()) { const f = WM.refit; WM.refit = null; f(); WM.refit = f; return; }
   let x2 = WM.bctx; const w = W.world(g), s = WM.s, camp = CAMP_OF(), snow = SEASON() === 'winter';
   x2.clearRect(0, 0, WM.cv.width, WM.cv.height);
