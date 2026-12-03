@@ -1891,7 +1891,11 @@ B.attack = function (S, u, t, ranged) {
   B.fx(S, {kind: ranged ? 'shot' : 'slash', from: {c: u.c, r: u.r}, to: {c: t.c, r: t.r}, uid: u.id, tid: t.id, bolt: !!(u.ranged && /самостр|арбалет/i.test(u.ranged.name || ''))});
   const fromHiding = !!u.conds.hidden; if (fromHiding) { delete u.conds.hidden; }
   if (u.look && (ranged ? u.look.wr : u.look.wm)) u.look.weapon = ranged ? u.look.wr : u.look.wm;
-  const sneaky = !!u.sneak && (fromHiding || (!ranged && (t.conds.surprised || t.conds.held || (t.conds.sleep && !t.conds.sleep.venomNap) || S.units.some(x => x !== u && x.side === u.side && B.active(x) && B.dist(x, t) === 1))));
+  /* удар со спины (Ник 3.12: «бил не в спину, а засчитывалось в спину»): свой рядом с целью считается, только если он с ДРУГОЙ стороны —
+     не плечом к плечу с бьющим, а напротив (до бьющего от него не меньше двух клеток): цель отбивается от него и открывает бок */
+  const flankBy = !ranged && u.sneak ? S.units.find(x => x !== u && x.side === u.side && B.active(x) && B.dist(x, t) === 1 && B.dist(x, u) >= 2) : null;
+  const sneakWhy = !u.sneak ? null : fromHiding ? 'hide' : ranged ? null : t.conds.surprised ? 'surprised' : t.conds.held ? 'held' : (t.conds.sleep && !t.conds.sleep.venomNap) ? 'sleep' : flankBy ? 'flank' : null;
+  const sneaky = !!sneakWhy;
   const up0 = B.active(t); // стоял — упал: остальные удары пропадают
   for (let i = 0; i < hits; i++) {
     if (!B.active(t) && !(t.down && !t.dead)) break;
@@ -1914,7 +1918,7 @@ B.attack = function (S, u, t, ranged) {
     if (B.dmgHook) d += B.dmgHook(S, u, t, ranged, i, sneakNow);
     // бесплотные и прочие стойкие к простому железу — в foes_steel.js
     d = Math.max(1, d);
-    B.log(S, G.N ? G.N.attack(S, {u, t, a, ranged, d, crit, helm, sneaky: sneakNow}) : `${u.name} → ${t.name}: ${d} урона.`, crit ? 'hit crit' : 'hit', `${nums} → ${d} урона${crit ? ', крит' : ''}${helm ? ', шлем погасил крит' : ''}${sneakNow ? ', в спину' : ''}`);
+    B.log(S, G.N ? G.N.attack(S, {u, t, a, ranged, d, crit, helm, sneaky: sneakNow, sneakWhy, flankBy}) : `${u.name} → ${t.name}: ${d} урона.`, crit ? 'hit crit' : 'hit', `${nums} → ${d} урона${crit ? ', крит' : ''}${helm ? ', шлем погасил крит' : ''}${sneakNow ? ', в спину' : ''}`);
     if (helm) B.ev(S, {kind: 'helm', tid: t.id, by: u.id, i});
     S._crit = crit; S._hitI = i; try { B.damage(S, t, d, a.name, u); } finally { S._crit = false; S._hitI = null; }
     if (u.venom && !ranged && !t.dead) {
@@ -2184,7 +2188,7 @@ B.passives = function (S, u) {
   if (u.layOnHands || cls.layOnHands) out.push('Возложение рук: в запасе ' + B.plural(u.layOnHands, 'хит', 'хита', 'хитов'));
   if (cls.turn) out.push(h.level >= cls.turn ? 'Изгнание нечисти: ' + B.plural(u.turns, 'раз', 'раза', 'раз') + ' за бой' : `Изгнание нечисти — с ${cls.turn}-го уровня`);
   if (u.slayer) out.push(`Губитель нечисти: +${u.level} к урону по нечисти и нежити`);
-  if (u.sneak) out.push(`Удар со спины ×${u.sneak}: из укрытия, по застигнутому, скованному или когда рядом с целью свой`);
+  if (u.sneak) out.push(`Удар со спины ×${u.sneak}: из укрытия, по застигнутому, скованному или спящему — или когда свой стоит с другой стороны от цели`);
   if (cls.poison) out.push(`Яд: склянок ${u.poison}`);
   if (u.forester) out.push('Стрелок: +2 из лука и самострела; в лесу +1 к попаданию');
   if (['tat', 'lovchiy', 'dushegub'].includes(u.cls)) out.push('Таится и без укрытия');
@@ -2813,6 +2817,8 @@ const HELM = [
   'Сталь звенит о сталь: шлем спасает от худшего.',
 ];
 const SNEAK = ['{A} заходит со спины —', 'Пока {T} смотрит в другую сторону, {A} бьёт сзади —', 'Удар в спину:'];
+const SNEAK_F = ['{X} теснит с другой стороны — и {A} бьёт в открытый бок:', 'С той стороны — {X}, с этой — {A}: в открытый бок —', '{X} отвлекает на себя, и {A} находит открытый бок —'];
+const SNEAK_H = ['{T} не может ни увернуться, ни прикрыться —', 'Скованный, {T} открыт со всех сторон —'];
 const DOWN = {
   kill: ['{T} падает замертво.', '{T} валится и больше не встаёт.', '{T} оседает в траву — кончено.', 'С хрипом {T} падает лицом вниз.', '{T} роняет оружие и падает.', '{T} опускается на колени — и валится набок.', '{T} падает навзничь и затихает.', 'Всё — {T} лежит неподвижно.'],
   killDead: ['{T} рассыпается и затихает — теперь навсегда.', 'Мертвец валится грудой костей.', '{T} падает, и нечистая сила уходит из тела.'],
@@ -2839,7 +2845,9 @@ N.attack = function (S, o) {
   const k = N.wkind(o.a, o.ranged), set = HIT[k] || HIT.blunt;
   const frac = o.d / Math.max(1, o.t.hpMax), sev = frac < 0.2 ? 'light' : frac < 0.45 ? 'solid' : 'heavy';
   let s = fill(pick(S, 'hit' + k + sev, set[sev] || set.solid), A, T, wname);
-  if (o.sneaky) s = fill(pick(S, 'sneak', SNEAK), A, T, wname) + ' ' + s[0].toLowerCase() + s.slice(1);
+  if (o.sneaky) { const why = o.sneakWhy; const X = o.flankBy && o.flankBy.name ? String(o.flankBy.name) : '';
+    const pre = why === 'flank' && X ? fill(pick(S, 'sneakF', SNEAK_F), A, T, wname).replace(/\{X\}/g, X) : why === 'held' || why === 'sleep' ? fill(pick(S, 'sneakH', SNEAK_H), A, T, wname) : fill(pick(S, 'sneak', SNEAK), A, T, wname);
+    s = pre + ' ' + s[0].toLowerCase() + s.slice(1); }
   if (o.crit) s = fill(pick(S, 'crit', CRIT), A, T, wname) + ' ' + s;
   if (o.helm) s = fill(pick(S, 'helm', HELM), A, T, wname) + ' ' + s;
   return cap(s);
@@ -52721,7 +52729,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032319"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032319"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032319"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032319"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032332"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032332"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032332"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032332"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
