@@ -27589,14 +27589,22 @@ const fixSex = h => { if (!h || !h.eq) return; ['dress', 'ubor'].forEach(k => { 
 /* кто перед нами */
 const SOC = new Set(['Дипломатия', 'Убеждение', 'Обман', 'Торговля', 'Проницательность']);
 let CS = null; // пол собеседника на время нажатия
+/* сословие собеседника: 2 — мужики, мастера, сельские и посадские; 3 — купцы, староста, тиун; 4 — знать */
+const EST = {muzhik: 2, peasant: 2, master: 2, kupec: 3, merchant: 3, starosta: 3, tiun: 3, boyar: 4, noble: 4};
+const estOf = (p, kindHint) => { if (!p) return 2; if (p.royal || p.royalKin) return 4; const r = EST[p.rank]; if (r) return r; return kindHint || 2; };
 const vis = (g, id) => { try {
-  if (id === 'tf_talk' && C.tfPeople && g.tfCur) { const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); return p && p.sex; }
-  if (id === 'folk' && g.folkRole && C.folkPerson) { const p = C.folkPerson(g, g.folkRole, g.folkAt || g.loc); return p && p.sex; }
-  if (id === 'trd' && g.trdKey && C.trdPerson) { const p = C.trdPerson(g, g.trdKey); return p && p.sex; }
-  if (/^(kv|vesely|bansh|tf_)/.test(String(id)) && g.kvCur && g.kvLoc && g.kvLoc[g.kvCur]) return g.kvLoc[g.kvCur].sex;
+  if (id === 'tf_talk' && C.tfPeople && g.tfCur) { const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); return p && {sex: p.sex, est: estOf(p)}; }
+  if (id === 'folk' && g.folkRole && C.folkPerson) { const p = C.folkPerson(g, g.folkRole, g.folkAt || g.loc); return p && {sex: p.sex, est: estOf(p)}; }
+  if (id === 'trd' && g.trdKey && C.trdPerson) { const p = C.trdPerson(g, g.trdKey); return p && {sex: p.sex, est: estOf(p, /kupec/.test(g.trdKey) ? 3 : 2)}; }
+  if (/^(kv|vesely|bansh|tf_|rk_|feast|noble|roy)/.test(String(id)) && g.kvCur && g.kvLoc && g.kvLoc[g.kvCur]) { const r = g.kvLoc[g.kvCur]; return {sex: r.sex, est: estOf(r)}; }
 } catch (e) {} return null; };
 const tierOf = h => { try { return C.dressTier ? C.dressTier(h) : 0; } catch (e) { return 0; } };
-C.dressCharm = h => { const t = tierOf(h); return t >= 4 ? 2 : t >= 3 ? 1 : 0; };
+/* Ник 3.12: «ряженый с сельской; сельский с сельской; плохо одетый со знатной; знатно одетый со знатной — второй и четвёртый равны».
+   Наряд меряется сословием собеседника: одет по чину — ровно; нарядней простых — +1 (сельская заглядится); беднее знатной — помеха
+   (на ступень — −1, на две и больше — −2). Знатной по чину — ровно, переодеть её нельзя: боярский наряд для боярыни — норма, не диво. */
+C.dressCharmVs = (h, est) => { const t = Math.max(1, tierOf(h)), e = est || 2, d = t - e;
+  if (d >= 1) return e <= 2 ? 1 : 0; if (d >= 0) return 0; if (d === -1) return e >= 3 ? -1 : 0; return -2; };
+C.dressCharm = h => C.dressCharmVs(h, 2);
 const isForest = h => !!(h && (/^fw_/.test(String(h.mercId || '')) || h.forestWife));
 const inTown = g => { try { const n = C.CAMPS[g.camp].map.nodes[g.loc]; return !!(n && /город|крепость|острог|торг/.test(n.kind || '')); } catch (e) { return false; } };
 C.forestRags = (g, h) => isForest(h) && inTown(g) && tierOf(h) < 2;
@@ -27604,7 +27612,7 @@ if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId) { const k
 const sk0 = R.skill;
 R.skill = function (h, skill) { let v = sk0.apply(this, arguments);
   try { if (!h || !SOC.has(skill)) return v; const g = C._g;
-    if (CS && h.sex && CS !== h.sex) v += C.dressCharm(h);
+    if (CS && CS.sex && h.sex && CS.sex !== h.sex) v += C.dressCharmVs(h, CS.est);
     if (g && C.forestRags(g, h)) v -= 1; } catch (e) {}
   return v; };
 /* лавочник: нарядному уступают; лавочник другого пола — охотнее */
@@ -27614,7 +27622,7 @@ if (C.trdDeal) { const d0 = C.trdDeal; C.trdDeal = function (g, key) { let k = d
 /* слово в лавке и в описании */
 if (C.wearFx) { const wf0 = C.wearFx; C.wearFx = function (x) { let t = wf0.apply(this, arguments);
   try { const b = x && base(x.id), T = C.DRESS_T[b] || 0, s = C.dressSex(b);
-    if (T >= 3) t += `; ${s === 'f' ? 'мужчины' : s === 'm' ? 'женщины' : 'люди другого пола'} смотрят иначе — разговор с ними легче, ${T >= 4 ? 'заметно' : 'чуть'}; торговцы уступают`;
+    if (T >= 3) t += `; ${s === 'f' ? 'мужчины' : s === 'm' ? 'женщины' : 'люди другого пола'} попроще заглядываются${T >= 4 ? ', со знатью — по чину' : ''}; торговцы уступают`; else if (T && T <= 2) t += '; со знатью в таком — не по чину';
     if (s) t += `; ${s === 'f' ? 'женское' : 'мужское'}`; } catch (e) {}
   return t; }; }
 /* лесная в городе: в рванине — косятся; в нарядном — не узнать */
