@@ -27130,7 +27130,10 @@ const FEM = {'знахарь': 'знахарка', 'ткач': 'ткачиха',
 const femT = p => { if (p && p.sex === 'f' && typeof p.t === 'string') { const w = p.t.split(/(\s|,)/)[0]; if (FEM[w]) p.t = FEM[w] + p.t.slice(w.length); } return p; };
 ['folkPerson', 'trdPerson', 'tcPerson'].forEach(k => { if (typeof C[k] === 'function') { const f0 = C[k]; C[k] = function () { const p = f0.apply(this, arguments); try { return femT(p); } catch (e) { return p; } }; } });
 const so = C.sceneOf;
-C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+/* лица знакомым без лица (Ник 3.12: «где портреты новых дам? разбери из наших») — княжеская родня и прочие, кого заводили без портрета */
+const faceFill = g => { const L = g && g.kvLoc; if (!L || !C.fightFace) return; for (const k in L) { const r = L[k]; if (r && !r.face && r.n) r.face = C.fightFace(r.sex === 'm' ? 'm' : 'f', r.n + '|' + (r.royalKin || r.at || k)); } };
+C.kvFaceFill = faceFill;
+C.sceneOf = function (g, id) { try { faceFill(g); } catch (e) {} const sc = so.apply(this, arguments);
   try { if (!sc || !Array.isArray(sc.choices) || !g || g.dungeon) return sc;
     const cards = () => sc.choices.filter(c => c && c.card && c.card.n);
     // поручения горожан
