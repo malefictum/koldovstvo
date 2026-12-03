@@ -29535,7 +29535,7 @@ C.wearFx = x => {
   if (w.fx) out.push(w.fx); else if (w.sk) out.push(Object.entries(w.sk).map(([k, v]) => `${v > 0 ? '+' : ''}${v} к ${k}`).join(', '));
   return out.join('; ');
 };
-const worn = h => ['dress', 'hands', 'legs', 'feet', 'cloak', 'neck', 'ring1', 'ring2'].map(k => h.eq && h.eq[k]).filter(Boolean);
+const worn = h => ['dress', 'ubor', 'hands', 'legs', 'feet', 'cloak', 'neck', 'ring1', 'ring2'].map(k => h.eq && h.eq[k]).filter(Boolean);
 C.worn = worn;
 const DIVINE = ['chernets', 'obetnik', 'volhv', 'zhrets', 'vedmak', 'lovchiy'];
 const sk0 = R.skill;
@@ -52721,7 +52721,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032259"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032259"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032259"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032259"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032304"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032304"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032304"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032304"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54287,7 +54287,7 @@ function itemNote(x) {
   if (x.dmg) p.push('урон ' + x.dmg);
   if (x.def) p.push('Защита +' + x.def);
   if (HELM_SAVE_TXT[x.id]) p.push(critWord(HELM_SAVE_TXT[x.id]) + ' гасит крит');
-  if (C.wearSlotOf && C.wearSlotOf(x)) { const f = C.wearFx(x); p.push('носится: ' + ({hands: 'руки', legs: 'ноги', feet: 'обувь', cloak: 'плащ', neck: 'шея', ring: 'кольцо', dress: 'наряд', belt: 'пояс', head: 'голова', body: 'тело'})[C.wearSlotOf(x)] || 'на себе' + (f ? ' — ' + f : '')); }
+  if (C.wearSlotOf && C.wearSlotOf(x)) { const f = C.wearFx(x); p.push('носится: ' + ({hands: 'руки', legs: 'ноги', feet: 'обувь', cloak: 'плащ', neck: 'шея', ring: 'кольцо', dress: 'наряд', belt: 'пояс', ubor: 'головной убор', head: 'голова', body: 'тело'})[C.wearSlotOf(x)] || 'на себе' + (f ? ' — ' + f : '')); }
   if (C.toolFx && C.isTool(x.id)) { const t = C.toolFx(x.id); if (t[0]) p.push(t[0]); if (t.length > 1) p.push(t.slice(1).join('; ')); }
   const n = cleanNote(x.notes); if (n) p.push(n.length > 90 ? n.slice(0, 88).replace(/\s+\S*$/, '') + '…' : n);
   return p.join(' · ');

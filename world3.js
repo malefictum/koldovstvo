@@ -27558,6 +27558,11 @@ if (C.register) { const reg0 = C.register; C.register = function (camp) { const 
     if (sc && /^dg_|^dress_/.test(id) && sc.raw && sc.raw.face && !sc.face) Object.assign(sc, {face: sc.raw.face, faceName: sc.raw.faceName, faceSub: sc.raw.faceSub}); } catch (e) {}
   return sc; }; }
 if (C.wearFx) { const wf0 = C.wearFx; C.wearFx = function (x) { const t = wf0.apply(this, arguments); try { if (x && C.DRESS_T[R.baseId ? R.baseId(x.id) : x.id] > 1) return t + '; в непогоду и в бою изнашивается — в дорогу лучше простое'; } catch (e) {} return t; }; }
+/* шуба и кокошник — тоже на себя (Ник 3.12: «шуба, кокошники — я не увидел для них слотов»):
+   шуба — вместо плаща, тёплая и богатая; кокошник — головной убор, свой слот «Убор» (к шлему не относится) */
+if (!C.WEAR_SLOTS.some(s => s[0] === 'ubor')) { const i = C.WEAR_SLOTS.findIndex(s => s[0] === 'neck'); C.WEAR_SLOTS.splice(i < 0 ? C.WEAR_SLOTS.length : i, 0, ['ubor', 'Убор']); }
+C.WEAR.shuba_sobolya = Object.assign({slot: 'cloak', sk: {Выживание: 2, Дипломатия: 1}, fx: 'шуба вместо плаща: в стужу тепло (+2 к Выживанию), знать признаёт за своего (+1 к Дипломатии)'}, C.WEAR.shuba_sobolya && C.WEAR.shuba_sobolya.slot ? C.WEAR.shuba_sobolya : {});
+C.WEAR.kokoshnik = Object.assign({slot: 'ubor', sk: {Дипломатия: 1}, fx: 'головной убор на праздник: +1 к Дипломатии; на пиру и в знатном доме — честь'}, C.WEAR.kokoshnik && C.WEAR.kokoshnik.slot ? C.WEAR.kokoshnik : {});
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
