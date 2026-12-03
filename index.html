@@ -29584,7 +29584,7 @@ C.wearAuto = function (h) {
   if (!h || !h.eq || h.wearAuto) return; h.wearAuto = 1;
   const used = new Set(Object.values(h.eq).filter(Boolean));
   C.WEAR_SLOTS.forEach(([k]) => { if (h.eq[k]) return; const want = k.startsWith('ring') ? 'ring' : k;
-    const id = h.inv.find(i => C.wearSlotOf(R.item(i)) === want && (!C.wearFits || C.wearFits(h, i)) && (!used.has(i) || h.inv.filter(x => x === i).length > 1)); if (id) { h.eq[k] = id; used.add(id); } });
+    const id = h.inv.find(i => C.wearSlotOf(R.item(i)) === want && (!C.wearFits || C.wearFits(h, i)) && !((C.magicParse && C.magicParse(i)) || {}).curse && (!used.has(i) || h.inv.filter(x => x === i).length > 1)); if (id) { h.eq[k] = id; used.add(id); } });
 };
 /* цвет одежды на фигурке — по верхней одежде */
 C.CLOAK_TINT = {svita_sherstyanaya: '#8a6a48', plashch_pohodnyy_korzno_prostoe: '#5f6e4c', korzno_knyazheskoe: '#9a2c2c', kaftan_shelkovyy: '#2f6a8f', mantiya_grubaya_votola: '#a8936c', mantiya_rasshitaya_oblachenie: '#3d4c94'};
@@ -29931,12 +29931,15 @@ C.pass = function (g, steps) {
 const rest0 = C.rest;
 C.rest = function (g, full) { const before = {}; C.alive(g).concat(g.mercs || []).forEach(h => { before[h.id] = h.power; }); rest0(g, full);
   C.alive(g).concat(g.mercs || []).forEach(h => { if (curses(h).includes('proklyatie_bespamyatstvo') && h.power > before[h.id]) h.power = before[h.id] + Math.floor((h.power - before[h.id]) / 2); }); };
-/* снять проклятие: вещь чиста, вред уходит */
+/* снять проклятие (Ник 3.12: «это не избавить предмет от него — а просто он снимается»): обряд и заклинание отпускают носящего —
+   проклятую вещь можно снять, она уходит в суму и остаётся проклятой (наденешь снова — снова пристанет); вред, что уже лёг, уходит.
+   Очистить саму вещь — другое: отворотное зелье на выпившего (одно проклятие) — C.removeCurse. */
 C.cleanse = function (g, h) {
-  const ids = C.cursedOn(h).concat(h.inv.filter(x => { const o = C.magicParse(x); return o && o.curse && !o.unknown; }));
-  [...new Set(ids)].forEach(id => C.removeCurse(h, id));
+  const worn = C.cursedOn(h); const names = [];
+  worn.forEach(id => { ALL_SLOTS.forEach(s => { if (h.eq && h.eq[s] === id) h.eq[s] = null; }); const it = R.item(id); if (it && it.name) names.push(it.name); });
   if (h.navTaken) { h.hpMax += h.navTaken; h.navTaken = 0; } h.stoneSteps = 0;
-  return ids.length;
+  C.cleanseLast = names;
+  return worn.length;
 };
 
 /* ---------- генерация: мастерские вещи и находки ---------- */
@@ -30253,9 +30256,9 @@ SC.svc_temple = g => {
   const unkN = hs.reduce((n, x) => n + x.inv.filter(y => /^m\?:/.test(y)).length, 0);
   if (unkN) ch.push((C.templeIdentCh && C.templeIdentCh(g, 'svc_temple')) || {t: `Распознать находки (${unkN}) — по ${R.priceText(C.identPrice())} за вещь`, free: 1, do: g2 => { g2.shopIdent = 1; return {shop: true, back: 'svc_temple'}; }});
   team.forEach(h => {
-    const cursed = C.cursedOn(h).length || h.navTaken || h.stoneSteps || h.inv.some(x => { const o = C.magicParse(x); return o && !o.unknown && o.curse; });
+    const cursed = C.cursedOn(h).length || h.navTaken || h.stoneSteps;
     if (cursed) ch.push({t: `${h.name}: снять проклятие — ${R.priceText(3000)}`, if: g2 => g2.purse >= 3000, off: 'не хватает серебра',
-      do: g2 => { const hh = C.alive(g2).concat(g2.mercs || []).find(y => y.id === h.id); g2.purse -= 3000; C.cleanse(g2, hh); g2.templeLast = `Обряд долгий, дымный. ${hh.name} выходит налегке — проклятие снято.`; C.note(g2, g2.templeLast); return 'svc_temple'; }});
+      do: g2 => { const hh = C.alive(g2).concat(g2.mercs || []).find(y => y.id === h.id); g2.purse -= 3000; C.cleanse(g2, hh); const nm = (C.cleanseLast || []).map(x => x.toLowerCase()).join(', '); g2.templeLast = `Обряд долгий, дымный. Проклятие отпускает ${hh.name}${nm ? `: ${nm} — наконец снимается и уходит в суму. Сама вещь проклята по-прежнему: наденешь — снова пристанет` : ''}.`; C.note(g2, g2.templeLast); return 'svc_temple'; }});
   });
   if (!ch.length) lines.push(['n', 'Распознавать и снимать нечего.']);
   ch.push({t: 'Уйти', do: g2 => { g2.templeLast = null; return nodeScene(g2); }});
@@ -31893,7 +31896,7 @@ C.outCast = function (g, h, id, arg) {
   if (k === 'ident' && /^for:/.test(arg)) { const [, tid, ...rest] = arg.split(':'), t = C.alive(g).find(x => x.id === tid), id = rest.join(':'); if (!t || !t.inv.includes(id)) return {err: 'вещи нет'}; const nk = C.identify(t, id); return say(`${h.name} берёт находку у ${t.name} — и узнаёт её: ${R.item(nk).name}.`); }
   if (k === 'ident') { const nk = C.identify(h, arg); return say(`${h.name} держит находку в ладонях — и узнаёт её: ${R.item(nk).name}.`); }
   if (k === 'identAll') { const n = C.identifyAll(g, h); return say(`${h.name} смотрит «Зрением мага» — находки открываются: ${n}.`); }
-  if (k === 'curse') { const t = team.find(x => x.id === arg); const n = C.cleanse ? C.cleanse(g, t) : C.cursedOn(t).map(x => C.removeCurse(t, x)).length; return say(`${h.name} читает над ${t.name} — проклятие сходит с вещей${n > 1 ? ` (${n})` : ''}.`); }
+  if (k === 'curse') { const t = team.find(x => x.id === arg); const n = C.cleanse ? C.cleanse(g, t) : C.cursedOn(t).map(x => C.removeCurse(t, x)).length; const nm = (C.cleanseLast || []).map(x => x.toLowerCase()).join(', '); return say(`${h.name} читает над ${t.name} — проклятие отпускает${nm ? `: ${nm} снимается и уходит в суму, но сама вещь проклята по-прежнему` : ''}.`); }
   if (k === 'raise' || k === 'raiseN') { const b = (g.bodies || []).find(x => x.id === arg); if (k === 'raiseN') { C.pass(g, 4); g.flags.necro_rite = (g.flags.necro_rite || 0) + 1; if (g.chron) { C.trust(g, 'oko', -1); C.trust(g, 'nav', 1); g.chron.navTies = (g.chron.navTies || 0) + 1; } g.flags.vodilis_s_navyu = 1; C.note(g, 'Отряд водится с навью: об этом шепчутся, и Око это запомнит.'); } g.lastRaise = {name: b.name, sex: b.hero.sex, necro: k === 'raiseN' ? 1 : 0}; C.raise(g, b.id, k === 'raiseN'); return say(`${h.name} творит «${s.name}». ${b.name} открывает глаза.`); }
   if (k === 'luck') { g.luckDay = g.day + 2; C.alive(g).forEach(x => { x.luck = g.day + 2; }); return say(`${h.name} раскладывает знаки: путь благоприятен. Три дня отряду +1 к проверкам.`); }
   if (k === 'veil') { g.veil = g.day + 1; return say(`${h.name} отводит чужие глаза: до конца завтрашнего дня отряд замечают с трудом.`); }
@@ -52729,7 +52732,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032339"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032339"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032339"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032339"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032350"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032350"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032350"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032350"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
