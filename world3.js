@@ -9799,7 +9799,7 @@ SC.trd = g => {
     ch.push(back);
     return {title: `${p.n}, ${p.t}`, bg: D.bg, art: D.art, lines, choices: ch, talk: talkOf(g, p)};
   }
-  ch.push({t: 'Посмотреть товар', free: 1, do: g2 => { g2.shopMode = 'trader'; g2.trdKey = key; g2.shopBack = 'trd'; g2.shopIdent = null; return {shop: true, back: 'trd'}; }});
+  ch.push({t: 'Лавка: купить и продать', free: 1, do: g2 => { g2.shopMode = 'trader'; g2.trdKey = key; g2.shopBack = 'trd'; g2.shopIdent = null; return {shop: true, back: 'trd'}; }});
   if (p.role === 'kupec') ch.push({t: 'Посмотреть диковинки', free: 1, do: g2 => { g2.shopMode = 'rare'; g2.trdKey = key; g2.folkRole = 'trade'; g2.folkAt = null; g2.shopBack = 'trd'; return {shop: true, back: 'trd'}; }});
   if (p.role === 'yuvelir' && C.jewelTradeCh) { const jc = C.jewelTradeCh(g, 'trd')[0]; if (jc) ch.push(Object.assign({}, jc, {do: g2 => { g2.folkRole = 'jewel'; g2.folkAt = null; return jc.do(g2); }})); }
   /* заказы, что ждут */

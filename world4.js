@@ -25933,14 +25933,22 @@ C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
   try { if (sc && Array.isArray(sc.choices) && g && !g.net && !g.dungeon) {
     if (id === 'folk' && g.folkRole && FOLK2TRD[g.folkRole] && !sc.choices.some(c => c && c.slShop)) { const at = g.folkAt || g.loc, r = FOLK2TRD[g.folkRole];
       if (C.trdRoster(g, at).includes(r)) { const key = C.trdKey(r, at);
-        const i = sc.choices.findIndex(c => /^(Назад|Уйти)/.test(String(c.label || c.t || ''))); const ch = {t: 'Посмотреть товар: ' + WHAT(r), label: 'Посмотреть товар: ' + WHAT(r), i: 27301, slShop: 1, free: 1,
+        const i = sc.choices.findIndex(c => /^(Назад|Уйти)/.test(String(c.label || c.t || ''))); const ch = {t: 'Лавка: купить и продать — ' + WHAT(r), label: 'Лавка: купить и продать — ' + WHAT(r), i: 27301, slShop: 1, free: 1,
           do: g2 => { g2.trdAt = at; g2.trdKey = key; g2.trdLast = null; g2.shopMode = 'trader'; g2.shopBack = 'folk'; g2.shopIdent = null; return {shop: true, back: 'folk'}; }};
         if (i >= 0) sc.choices.splice(i, 0, ch); else sc.choices.push(ch); } }
+    /* Ник 3.12: «кто продаёт зелья?» — лавочник ремесла стоит и в своём районе (знахарь — в «Избе знахарки»), а не только в общем списке на торгу */
+    if (townScene(g, id) && C.trdPeople && C.DIST_FOLK && !sc.choices.some(c => c && c.slDist)) { patchDist(); let k = 0;
+      (C.trdPeople(g, g.loc) || []).forEach(p => { const f = (C.TRD[p.role] || {}).folk, d = f && C.DIST_FOLK[f]; if (!d || d === 'torg') return;
+        sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: `${p.n}, ${p.t} — лавка`, label: `${p.n}, ${p.t} — лавка`, i: 27330 + (k++), free: 1, slDist: d,
+          card: {face: p.face, n: p.n, sub: `${p.t} · ${WHAT(p.role)} · лавка`}, do: g2 => { g2.trdBack = id; g2.trdAt = g2.loc; g2.trdKey = p.key; g2.trdLast = null; g2.trdSolo = 1; return 'trd'; }}); }); }
     if (townScene(g, id) && !sc.choices.some(c => c && c.slAll) && C.trdRoster(g, g.loc).length > 1) { patchDist();
       sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: 'Лавки: все торговцы', label: 'Лавки: все торговцы', i: 27302, slAll: 1, free: 1, do: g2 => C.trdOpen(g2, id, id)}); } } } catch (e) {}
   return sc; };
+/* для мастера, которого нет на месте (жена-знахарка в походе): товар его ремесла — у лавочника этого места */
+C.slShopFor = function (g, role, back) { try { const r = FOLK2TRD[role], at = g.folkAt || g.loc; if (!r || !C.trdRoster(g, at).includes(r)) return null; const key = C.trdKey(r, at), p = C.trdPerson ? C.trdPerson(g, key) : null;
+  return {t: `Лавка: купить и продать — ${WHAT(r)}${p ? ', у ' + p.n : ''}`, i: 27301, slShop: 1, free: 1, do: g2 => { g2.trdAt = at; g2.trdKey = key; g2.trdLast = null; g2.shopMode = 'trader'; g2.shopBack = back || 'folk'; g2.shopIdent = null; return {shop: true, back: back || 'folk'}; }}; } catch (e) { return null; } };
 const townScene = (g, id) => { const n = nodeAt(g, g.loc); return !!(n && n.scene === id && /город|торг|площадь|крепость/.test(n.kind || '')); };
-let distOk = 0; const patchDist = () => { if (distOk || !Array.isArray(C.DIST_RULES)) return; distOk = 1; C.DIST_RULES.unshift([c => (c && c.slAll ? 'torg' : undefined)]); };
+let distOk = 0; const patchDist = () => { if (distOk || !Array.isArray(C.DIST_RULES)) return; distOk = 1; C.DIST_RULES.unshift([c => (c && c.slAll ? 'torg' : c && c.slDist ? c.slDist : undefined)]); };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* tourney.js */
@@ -27117,6 +27125,10 @@ C.mailBudget = function (g, fresh) {
 (function (root) { const C = root.C; if (!C || !C.sceneOf) return;
 const lab = c => String((c && (c.label || c.t)) || '');
 const tcWhat = (g, role) => { try { const S = (C.tcStateFor(g, role) || []).filter(x => x.k !== 'wait'); if (!S.length) return null; return S.some(x => x.k === 'ready') ? 'отчитаться' : S.some(x => x.k === 'talk') ? 'передать слово' : 'есть поручение'; } catch (e) { return null; } };
+/* ремесло по полу (Ник 3.12: у Асгерд Румяной стояло «знахарь») */
+const FEM = {'знахарь': 'знахарка', 'ткач': 'ткачиха', 'книжник': 'книжница', 'купец': 'купчиха', 'кожевник': 'кожевница', 'портной': 'портниха', 'гончар': 'гончарка', 'охотник': 'охотница', 'плотник': 'плотничиха', 'резчик': 'резчица', 'ювелир': 'мастерица-ювелир', 'травник': 'травница', 'лекарь': 'лекарка', 'пекарь': 'пекарка', 'мясник': 'мясничиха', 'рыбак': 'рыбачка', 'бортник': 'бортничиха', 'конюх': 'конюшиха', 'корчмарь': 'корчмарка', 'банщик': 'банщица', 'жрец': 'жрица', 'гусляр': 'гуслярка', 'торговец': 'торговка', 'кузнец': 'кузнечиха', 'сапожник': 'сапожница', 'мельник': 'мельничиха', 'староста': 'старостиха'};
+const femT = p => { if (p && p.sex === 'f' && typeof p.t === 'string') { const w = p.t.split(/(\s|,)/)[0]; if (FEM[w]) p.t = FEM[w] + p.t.slice(w.length); } return p; };
+['folkPerson', 'trdPerson', 'tcPerson'].forEach(k => { if (typeof C[k] === 'function') { const f0 = C[k]; C[k] = function () { const p = f0.apply(this, arguments); try { return femT(p); } catch (e) { return p; } }; } });
 const so = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
   try { if (!sc || !Array.isArray(sc.choices) || !g || g.dungeon) return sc;
@@ -27132,6 +27144,8 @@ C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
     if (role && C.tcPerson && !sc.choices.some(c => c && c.pcTc)) { const w = tcWhat(g, role);
       if (w) { const k = sc.choices.findIndex(c => /^(Назад|Уйти)/.test(lab(c))); const ch = {i: 27311, t: w === 'есть поручение' ? 'Поручение: выслушать' : w === 'отчитаться' ? 'Поручение: отчитаться' : 'Поручение: передать слово', pcTc: 1, mark: {k: w === 'отчитаться' ? '?' : '!', c: 'chain'}, do: g2 => { g2.tcWho = role; g2.tcLog = []; return 'tc_talk'; }};
         ch.label = ch.t; sc.choices.splice(k >= 0 ? k : sc.choices.length, 0, ch); } }
+    // мастера нет на месте — товар его ремесла всё равно можно посмотреть (у лавочника)
+    if (id === 'folk' && g.folkRole && C.slShopFor && !sc.choices.some(c => c && c.slShop)) { const ch = C.slShopFor(g, g.folkRole); if (ch) { ch.label = ch.t; const k = sc.choices.findIndex(c => /^(Назад|Уйти)/.test(lab(c))); sc.choices.splice(k >= 0 ? k : sc.choices.length, 0, ch); } }
     // «Навестить: Имя»
     const L = (g.kvLoc ? Object.values(g.kvLoc) : []).concat((g.heroes || []).filter(h => h && h.name && h.portrait).map(h => ({n: h.name, face: h.portrait, sex: h.sex, t: ''})))
       .concat((g.heroes || []).map(h => h && h.spouse).filter(x => x && x.n && x.face).map(x => ({n: x.n, face: x.face, sex: x.sex, t: x.t || ''})));
