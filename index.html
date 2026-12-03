@@ -178,6 +178,7 @@ button{font:inherit;cursor:pointer}
 .dslot label{display:block;font:700 11px var(--t-label);letter-spacing:.08em;color:#c9a96a;text-transform:uppercase;margin-bottom:4px}
 .dslot select{width:100%;font:14px var(--t-text);padding:4px;background:#2a1f15;color:#f1e3c3;border:1px solid #5a4329;border-radius:4px}
 @media (max-width:600px){.doll{grid-template-columns:1fr;padding:8px;gap:8px}.dfig{grid-column:1;grid-row:1;max-width:150px;margin:0 auto}.dcol{gap:6px}.dwear{grid-template-columns:1fr 1fr;gap:6px}.dslot{grid-template-columns:36px minmax(0,1fr);padding:4px 6px;column-gap:6px}.dico{width:36px;height:36px}.dslot select{font-size:13px}}
+.news .nw{padding:2px 0}.news .nw+.nw{border-top:1px dashed rgba(231,201,131,.18);margin-top:3px;padding-top:5px}
 .news{border-left:3px solid var(--brass-2);background:rgba(231,201,131,.08);padding:8px 12px;margin-bottom:12px;border-radius:0 6px 6px 0;color:#f1e3c3;animation:newsIn .4s ease}
 .news.say{font-style:italic;margin-top:-6px}
 @keyframes newsIn{from{opacity:0;transform:translateY(-4px)}}
@@ -458,7 +459,7 @@ button.prow:hover{background:rgba(255,255,255,.3)}button.prow.on{box-shadow:inse
 .fxl{list-style:none;margin:0;padding:0;display:grid;gap:6px}.fxl li{padding:6px 10px;border-radius:6px;border-left:3px solid #4f7fa8;background:rgba(79,127,168,.1);display:grid;gap:1px}.fxl li.fb{border-left-color:#a3341f;background:rgba(163,52,31,.09)}.fxon{margin-top:2px;font-size:.92em}.fxon .fb{color:#b5452c}.fxon .fg{color:#3f6f98}
 .fxl li b{font:700 14px var(--t-label)}.fxl .fl{font:700 12px var(--t-label);color:#2f5a7a}.fxl li.fb .fl{color:#8a2a18}.fxl small{color:var(--ink-2);font-size:13px}.ipface{width:72px;height:72px;border-radius:6px}
 #blog .ldmg,#side .ldmg,.ldmg{color:#ff6a4d;font:700 15px var(--t-label);margin-left:4px;text-shadow:0 1px 2px #000}.lheal{color:#7fdc6a;font:700 15px var(--t-label);margin-left:4px;text-shadow:0 1px 2px #000}.ldmgn{color:#ff8f74}
-.jtabs{margin:4px 0 10px}.jbody{display:grid;gap:10px}.jcard{border:1px solid rgba(107,85,55,.45);border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.22);display:grid;gap:5px}
+.jtabs{margin:4px 0 10px}.jgist{margin:0}.jpay{color:#6b4a1c;font-weight:600}.jway{margin:0;font-style:italic;color:#4a3a28}.jday{margin:10px 0 2px}.jbody{display:grid;gap:10px}.jcard{border:1px solid rgba(107,85,55,.45);border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.22);display:grid;gap:5px}
 .jcard.fin{border-color:#b08a3a;background:rgba(231,201,131,.22);color:#3a2a18}.jcard .note{margin:0}.jcard .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.jh2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .jcard.job.done{box-shadow:inset 3px 0 0 #6f9a4a}.jcard.job.late{box-shadow:inset 3px 0 0 #a3341f;opacity:.85}.jgoals{list-style:none;margin:0;padding:0;display:grid;gap:2px}.jgoals li{color:var(--ink-2)}.jgoals li.ok{color:var(--ink);font-weight:600}
 .jstory{margin:4px 0 2px}.jstory>summary{cursor:pointer;font-size:13px;color:var(--ink-2);text-decoration:underline dotted}.jstory ol{margin-top:4px}
@@ -3008,8 +3009,8 @@ C.MERC_ROOM = g => Math.max(0, C.PARTY_MAX - C.partySize(g));
 C.recordFallen = function (g, h, place, cause) {
   h.dead = true;
   g.bodies = (g.bodies || []).filter(b => b.id !== h.id).concat({id: h.id, name: h.name, day: g.day, place, owner: g.net ? g.net.own[h.id] : null, hero: JSON.parse(JSON.stringify(h))});
-  g.fallen.push({id: h.id, name: h.name, cls: h.cls, clsName: R.CLASSES[h.cls].name, people: h.people, sex: h.sex, portrait: h.portrait, level: h.level, day: g.day, place, cause, deeds: (h.deeds || []).slice(), kills: h.kills || 0});
-  C.note(g, `Пал${h.sex === 'f' ? 'а' : ''} ${h.name} (${R.CLASSES[h.cls].name}, ${h.level}-й ур.) — ${place}, ${cause}.`);
+  g.fallen.push({id: h.id, name: h.name, cls: h.cls, clsName: C.clsNm(h), people: h.people, sex: h.sex, portrait: h.portrait, level: h.level, day: g.day, place, cause, deeds: (h.deeds || []).slice(), kills: h.kills || 0});
+  C.note(g, `Пал${h.sex === 'f' ? 'а' : ''} ${h.name} (${C.clsNm(h)}, ${h.level}-й ур.) — ${place}, ${cause}.`);
 };
 /* за общим столом тело павшего отряд несёт с собой: его можно вернуть из Нави в храме, в городе или на капище */
 C.bodies = g => { const live = (g.bodies || []).filter(b => g.day - b.day <= C.RAISE_DAYS); return live; };
@@ -3072,7 +3073,7 @@ C.placeReact = function (g, lines) {
 };
 /* варианты для класса или народа: need = {cls: [...], ppl: [...]} — кто в отряде подходит и как его назвать на кнопке */
 C.who = (g, need) => C.alive(g).find(h => (need.cls || []).includes(h.cls) || (need.ppl || []).includes(h.people));
-C.tagOf = (g, need) => { const h = C.who(g, need); if (!h) return ''; return (need.cls || []).includes(h.cls) ? (R.CLASSES[h.cls].short || R.CLASSES[h.cls].name) : R.PEOPLES[h.people][h.sex === 'f' ? 'f' : 'name']; };
+C.tagOf = (g, need) => { const h = C.who(g, need); if (!h) return ''; return (need.cls || []).includes(h.cls) ? (R.CLASSES[h.cls].short || C.clsNm(h)) : R.PEOPLES[h.people][h.sex === 'f' ? 'f' : 'name']; };
 C.ctx = g => ({
   hero: C.alive(g)[0], heroes: C.alive(g), fallen: C.lastFallen(g), fallenAll: g.fallen,
   has: id => g.keyItems.includes(id), flag: k => g.flags[k], merc: id => C.hasMerc(g, id),
@@ -3843,7 +3844,7 @@ W.camp = function (g) {
   if (r.ok && !worn) { C.alive(g).concat(g.mercs).filter(h => !(h.hunger > 0)).forEach(h => { h.hp = Math.min(h.hpMax, h.hp + Math.ceil(h.hpMax / 4)); }); C.note(g, say(g, 'camp_ok', [`Привал. ${r.hero.name} промывает и перевязывает раны как следует — к вечеру всем легче.`, `Костёр, кипяток, чистые тряпицы. ${r.hero.name} обходит всех по очереди — раны затягиваются.`, `${r.hero.name} ставит котелок с травами и не отпускает никого, пока не перевяжет.`])); }
   else C.note(g, say(g, 'camp_no', ['Привал у костра. Раны перевязаны наспех.', 'Перекусили, перемотали раны чем было — и ладно.', 'Отдых короткий: дым ест глаза, ветер задувает огонь.']));
 };
-W.costText = cost => { const q = cost / 6; return q < 0.75 ? 'меньше четверти дня' : q < 1.5 ? 'четверть дня' : q < 2.5 ? 'полдня' : q < 3.5 ? 'три четверти дня' : `${(q / 4).toFixed(1).replace('.0', '').replace('.', ',')} дн.`; };
+W.costText = cost => { const q = cost / 6; return q < 0.75 ? 'меньше четверти дня' : q < 1.5 ? 'четверть дня' : q < 2.5 ? 'полдня' : q < 3.5 ? 'три четверти дня' : q < 5 ? 'день пути' : q < 7 ? 'полтора дня' : q < 10 ? 'два дня' : q < 14 ? 'дня три' : q < 22 ? 'дней пять' : q < 34 ? 'с неделю' : 'больше недели'; }; // словами, без цифр (Ник)
 
 /* --- метки приключений: общие сцены для всех кампаний на гексах --- */
 const L = (who, t) => [who, t];
@@ -8028,7 +8029,7 @@ S.epilogue = {
     if (F.seryi_proof) out.push(L('n', 'Письмо с оттиском перстня без герба лежит у отряда. Кто такой «П.» и зачем ему страх — край ещё узнает.'));
     else if (F.knows_gordey) out.push(L('n', 'Человек в сером исчез из Таррена так же тихо, как появился. Перстень без герба вы запомнили.'));
     out.push(L('guslyar', 'А песнь о мёртвой воде я сложу, как водится, и никого в ней не забуду — ни живых, ни мёртвых.'));
-    const names = C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`);
+    const names = C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`);
     out.push(L('guslyar', `Первыми спою тех, кто вышел из-под кургана живым: ${names.join('; ') || 'никого'}.`));
     if (g.fallen.length) out.push(L('guslyar', `А следом помяну павших: ${g.fallen.map(f => `${f.name} (${f.place.toLowerCase()})`).join('; ')}. Пусть земля им будет пухом, а имя — песней.`));
     else out.push(L('guslyar', 'Павших в этой песни не будет ни одного. Редкая выйдет песнь — такие нечасто поют.'));
@@ -9837,7 +9838,7 @@ S.epilogue = g => ({
     if (F.burial) out.push(L('n', 'Над Нолгой — новый курган. Мстиславов стяг на нём выцветает к осени, и его меняют каждую весну.'));
     if (F.putyata === 'fled' || F.putyata === 'trap') out.push(L('n', 'Боярин Путята ушёл к Хродгару. Человек в сером, говорят, тоже исчез из Коровина — до времени.'));
     out.push(L('guslyar', 'Сложу я песнь о Коровине и никого в ней не забуду — ни живых, ни мёртвых.'));
-    const names = C.alive(g).map(h => `${R.CLASSES[h.cls].name.toLowerCase()} ${h.name}`);
+    const names = C.alive(g).map(h => `${C.clsNm(h).toLowerCase()} ${h.name}`);
     out.push(L('guslyar', names.length ? `Спою, как живыми из этого дела вышли ${names.join(', ')}.` : 'Спою и о том, что живым из этого дела не вышел никто.'));
     const all = g.chron.fallen.concat(g.fallen);
     if (all.length) out.push(L('guslyar', `И помяну павших — и в этом деле, и в прежних, — и где кто лёг: ${all.map(f => `${f.name} (${f.place.toLowerCase()})`).join('; ')}.`));
@@ -11538,7 +11539,7 @@ S.epilogue = g => ({
     if (F.shluz) out.push(L('n', 'Через месяц из сёл ниже по Эдве приходят первые беженцы — с волдырями на руках. Мёртвая вода ушла недалеко.'));
     if (F.kniga_left) out.push(L('n', 'Брат Иероним уехал из Эдвина в первый же день, когда открыли ворота. В его телеге был ящик, тяжёлый, как камень из погреба.'));
     out.push(L('guslyar', 'Сложу я песнь об Эдвине и назову её так: «И даже мёртвое может умереть». А в песне назову всех, кто там был, — никого не забуду.'));
-    out.push(L('guslyar', `Первыми спою тех, кто вышел из мёртвого города живым: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ') || 'никого'}.`));
+    out.push(L('guslyar', `Первыми спою тех, кто вышел из мёртвого города живым: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ') || 'никого'}.`));
     const all = g.chron.fallen.concat(g.fallen);
     if (all.length) out.push(L('guslyar', `А потом помяну павших — и в этом деле, и в прежних: ${all.map(f => f.name).join(', ')}. Без них и песни бы не было.`));
     return out;
@@ -13201,7 +13202,7 @@ S.epilogue = g => ({
     if (f.skald) out.push(L('skald', 'Песнь спета. Ваши имена в ней — между мечом и курганом.'));
     if (f.sovetnik === 'fled') out.push(L('n', 'Человек в сером ушёл на юг, к Таррену. Теперь канцелярия знает ваши лица.'));
     out.push(L('guslyar', 'Сложу я песнь о Терак-князе и никого в ней не забуду — ни живых, ни павших.'));
-    out.push(L('guslyar', `Спою о тех, кто вернулся с гор живыми: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ') || 'никого'}.`));
+    out.push(L('guslyar', `Спою о тех, кто вернулся с гор живыми: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ') || 'никого'}.`));
     const all = g.chron.fallen.concat(g.fallen); if (all.length) out.push(L('guslyar', `И помяну павших — в этом деле и в прежних: ${all.map(f => f.name).join(', ')}.`));
     return out;
   },
@@ -15027,7 +15028,7 @@ S.epilogue = g => ({
     if (C.hasMerc(g, 'veta')) out.push(L('veta', e === 'kap' ? 'Мокошин камень у нас тёплый. Слышите, родимые? Тёплый!' : 'Огонь наш не вернулся. Ну что ж. Травы-то растут, и на том спасибо.'));
     if (g.flags.ship) out.push(L('niko', 'Корабль идёт на юг, друзья мои, — и вы на нём. Панштадт будет рад. Я — уже рад.'));
     out.push(L('guslyar', 'Сложу я песнь о Гиблом болоте и в ней назову всех — никого не забуду.'));
-    out.push(L('guslyar', C.alive(g).length ? `Спою про тех, кто вернулся: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ')}.` : 'Живых из отряда не осталось, так что петь буду о тех, кто не вернулся.'));
+    out.push(L('guslyar', C.alive(g).length ? `Спою про тех, кто вернулся: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ')}.` : 'Живых из отряда не осталось, так что петь буду о тех, кто не вернулся.'));
     if (e === 'nav') out.push(L('guslyar', `А у чаши, сторожем болота, сидит ${g.flags.storozh === 'gordey' ? 'Гордей, колдун нави' : g.flags.storozh}. ${g.flags.storozh_f ? 'Не павшая, а оставшаяся' : 'Не павший, а оставшийся'} — так и спою.`));
     const dead = [['ratsha', 'Ратша-ведьмак'], ['luka', 'брат Лука'], ['halga', 'Хальга-лучница'], ['ned', 'Нед'], ['allexa', 'Аллекса-книжница'], ['mirak', 'Мирак из Пар-Насса']].filter(([id]) => npc(g)[id] === 'dead' || g.flags['merc_dead_' + id]).map(x => x[1]);
     if (dead.length) out.push(L('guslyar', `Помяну и тех, кто шёл рядом и не дошёл: ${dead.join(', ')}.`));
@@ -17211,7 +17212,7 @@ S.epilogue = g => ({
     const done = (g.chron.done || []).filter(x => x !== 'sud').concat(['sud']);
     done.forEach(id => { const c = C.CAMPS[id]; if (!c) return; const end = (g.chron.endings || {})[id] || (id === 'sud' ? e : null), how = SONG[id] && SONG[id][end];
       out.push(L('guslyar', id === 'sud' ? `«${c.name}» — как в год ноль отряд ${({oko: 'судил у дуба', kap: 'вёз богов через горы', nav: 'держал Навьи ворота', free: 'вёл людей к последнему кораблю'})[g.entry]}.` : `«${c.name}» — ${how || 'и каждый, кто там был'}.`)); });
-    out.push(L('guslyar', `А вот кто из отряда дошёл живым до года ноль: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ') || 'никого из отряда'}.`));
+    out.push(L('guslyar', `А вот кто из отряда дошёл живым до года ноль: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ') || 'никого из отряда'}.`));
     const liv = [['veta', 'Вета', g => vetaAlive(g)], ['luka', 'брат Лука', g => lukaAlive(g)], ['ratsha', 'Ратша', g => ratshaAlive(g)], ['gordey', 'Гордей', g => gordeyAlive(g)], ['evstafiy', 'брат Евстафий', g => !!npc(g).evstafiy], ['mirak', 'Мирак', g => mirakFriend(g)],
       ['allexa', 'Аллекса', g => npc(g).allexa === 'friend'], ['vlad', 'Влад', g => ['friend', 'doubting'].includes(npc(g).vlad)], ['ned', 'Нед', g => npc(g).ned === 'saved'], ['halga', 'Хальга', g => halgaAlive(g)], ['torvald', 'Торвальд', g => npc(g).torvald === 'helped'], ['niko', 'Нико', g => nikoSaved(g)], ['beowulf', 'Беовульф', g => npc(g).beowulf === 'friend']]
       .filter(x => x[2](g) && !g.flags['merc_dead_' + x[0]]).map(x => x[1]);
@@ -18776,7 +18777,7 @@ S.epilogue = {
     if (F.lor_gone === 'oko') out.push(L('n', 'Лоренцо отпустили через месяц, взяв с него пеню. Бочки его стоят в подвале ратуши.'));
     if (F.ulyana_done) out.push(L(ulSp(g), 'Колыбельную теперь пою до конца. Последнюю строчку я сама не знала — а она была.'));
     out.push(L('lo_boyan', 'Песнь о последней воде сложу. Тихо, у огня, как бабка пела.'));
-    const names = C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`);
+    const names = C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`);
     out.push(L('lo_boyan', names.length ? `Спою про тех, кто вышел из кургана живым: ${names.join('; ')}.` : 'Живых из того отряда не осталось — некому будет и послушать.'));
     if (g.fallen.length) out.push(L('lo_boyan', `И про тех, кто не вернулся: ${g.fallen.map(f => `${f.name} (${f.place.toLowerCase()})`).join('; ')}. Пусть земля им будет пухом — теперь-то она их удержит.`));
     else out.push(L('lo_boyan', 'А павших в этой песне не будет. Редкая выйдет песнь, такие нечасто поют.'));
@@ -19834,7 +19835,7 @@ S.epilogue = g => ({
     if (F.zhelud && F.ending !== 'blood') out.push(L('n', 'Золотой желудь так и лежит в суме — тёплый. Его не сажают: незачем. Он не прорастёт.'));
     if (F.ending === 'blood') out.push(L('n', `${F.blood_hero || 'Герой'} уходит из Нолгрима весной. У его детей будут седые пряди с рождения, и гроза будет обходить их дом стороной.`));
     out.push(L('ld_lyubava', 'Сложу я песнь о дубе — последнюю, какую успею. И всех в ней назову, никого не забуду.'));
-    const names = C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`);
+    const names = C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`);
     out.push(L('ld_lyubava', names.length ? `Первыми спою живых, что вышли из бора в ту ночь: ${names.join('; ')}.` : 'Живых из того бора назвать некого — так и спою.'));
     const all = (g.chron.fallen || []).concat(g.fallen);
     if (all.length) out.push(L('ld_lyubava', `А следом — павших, и тех, что в этом деле легли, и тех, что раньше: ${all.map(f => `${f.name} (${(f.place || '').toLowerCase()})`).join('; ')}.`));
@@ -21060,7 +21061,7 @@ S.epilogue = g => ({
     if (vladSt(g) !== 'oko' && F.clue_vlad) out.push(L('le_vlad', e === 'oko' ? 'Я служил Свету двадцать лет. Сегодня я видел, как Свет кладёт навь в ящик под замок. Не знаю, что я почувствовал. Наверное, облегчение.' : 'Я стар. Мне можно не понимать, что мы сделали. Вам — придётся.'));
     if (F.clue_allexa) out.push(L(AX(g), 'Запишу. Кто-то же должен записать, как кончилось колдовство в Эдвине. Не как в песнях — как было.'));
     out.push(L('n', 'Над Эдвином в ту осень впервые за триста лет не поднимался туман. Старухи говорили: колодец больше не дышит. Молодые не понимали, о чём речь.'));
-    out.push(L('guslyar', `Сложу я песнь и про тех, кто спускался под храм. А имена в ней будут такие, запомните: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ') || 'никого'}.`));
+    out.push(L('guslyar', `Сложу я песнь и про тех, кто спускался под храм. А имена в ней будут такие, запомните: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ') || 'никого'}.`));
     const all = g.fallen; if (all.length) out.push(L('guslyar', `И тех помяну, кто остался внизу и наверх не поднялся: ${all.map(f => f.name).join(', ')}. Им — первый куплет.`));
     return out;
   },
@@ -22059,7 +22060,7 @@ S.epilogue = g => ({
     if (f.gorn && e !== 'iron') out.push(L(smith(g), e === 'oko' ? 'Огонь горна погас в ту же ночь. Горы отдали Оку своё сердце — горн это понял раньше нас.' : 'Огонь горна догорел к весне. Мы не раздували. Пусть уйдёт сам, как Деды.'));
     out.push(L('n', 'Пятнадцать лет назад здесь кончилась империя. Теперь здесь кончились Деды. Горы стоят, как стояли. Только эха в ущельях больше нет.'));
     out.push(L('guslyar', 'Сложу я песнь о Тихих горах и назову в ней всех, кто спускался к сердцу.'));
-    out.push(L('guslyar', `Спою о тех, кто вышел из-под горы живым: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ') || 'таких не нашлось, и об этом тоже спою'}.`));
+    out.push(L('guslyar', `Спою о тех, кто вышел из-под горы живым: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ') || 'таких не нашлось, и об этом тоже спою'}.`));
     const all = g.chron.fallen.concat(g.fallen); if (all.length) out.push(L('guslyar', `И помяну павших — и в этом деле, и в прежних: ${all.map(x => x.name).join(', ')}.`));
     return out;
   },
@@ -23199,7 +23200,7 @@ S.lb_epilogue = g => ({
     if (storozh(g)) out.push(L(storozhSp(g), F.nositel === 'storozh' ? 'Я наверху, на солнце. Совсем забыл, что оно так жжётся... Хорошо.' : F.storozh_rel === 'obeshchali' && e !== 'fire' ? 'Вы обещали, и я помню. Восемь спят крепко, теперь их можно не держать. Я ухожу. Спасибо вам.' : e === 'fire' ? 'Восемь сгорели вместе с ней, и мне больше нечего держать. Я свободен — и мне холодно.' : 'Я сижу, как сидел, и восемь спят. Мне не тяжело — просто долго.'));
     if (C.hasMerc(g, 'mirak') || (mirakFriend(g) && F.imya === 'mirak')) out.push(L('lb_mirak', 'Трактат дописан. Последняя глава называется «О девятой, вымоленной». Его запретят. Это лучшая рекомендация.'));
     out.push(L('n', `Седьмой год Веры. Ещё один столп ушёл ${({earth: 'в землю', oko: 'в мощи', blood: 'в кровь', fire: 'в огонь'})[e]}, и болото это запомнит. Отряд пробыл на нём ${G.B.plural(g.day, 'день', 'дня', 'дней')}.`));
-    out.push(L('guslyar', C.alive(g).length ? `Спою, как вернулись с Гиблого болота живыми ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ')}.` : 'Спою и о том, что с Гиблого болота живым не вернулся никто.'));
+    out.push(L('guslyar', C.alive(g).length ? `Спою, как вернулись с Гиблого болота живыми ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ')}.` : 'Спою и о том, что с Гиблого болота живым не вернулся никто.'));
     if (g.fallen.length) out.push(L('guslyar', `И помяну тех, кто остался в трясине: ${g.fallen.map(f => f.name).join(', ')}.`));
     return out;
   },
@@ -25552,7 +25553,7 @@ S.pz_epilogue = g => ({
     if (f.kurgan_done) out.push(L('n', 'Мёртвый хирд на склоне у курганов так и сидит в снегу, лицом в землю. К лету его затянуло травой.'));
     out.push(L('n', 'Двадцать лет назад здесь кончилась империя. Девять лет назад — Каменные Деды. Теперь кончилось и то, на чём они сидели. Под горами больше ничего нет, кроме камня.'));
     out.push(L('guslyar', 'Сложу я песнь о Подземье, о последнем тепле под горами, и никого в ней не забуду — ни живых, ни мёртвых.'));
-    const alive = C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`);
+    const alive = C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`);
     out.push(L('guslyar', alive.length ? `Спою, как живыми со Дна поднялись ${alive.join('; ')}.` : 'Спою и о том, что со Дна живым не поднялся никто.'));
     const all = (ch_(g).fallen || []).concat(g.fallen); if (all.length) out.push(L('guslyar', `И помяну павших — и в этом деле, и в прежних: ${all.map(x => x.name).join(', ')}.`));
     return out;
@@ -26819,7 +26820,7 @@ S.epilogue = g => ({
     if (F.key_teni && e !== 'blood') out.push(L('lm_yarina', 'Тени наши тают и без Раки. Ну и пусть тают. Мы последние, значит, нам и гасить последнюю лучину, когда придёт срок.'));
     if (F.clue_ax) out.push(L(AX(g), 'Запишу. Последняя строка в хронике чар: «В шестнадцатый год Веры сила ушла из мощей. Мощи остались».'));
     out.push(L('n', 'Той весной над Эдвином шёл обычный дождь, а паломники уходили домой шумными. Чудес больше не было. Святыни остались.'));
-    out.push(L('lm_slepets', `А я сложу песню про тех, кто спускался к Раке и вышел наверх живым, — чтобы помнили их шумными: ${C.alive(g).map(h => `${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()}`).join('; ') || 'никого'}.`));
+    out.push(L('lm_slepets', `А я сложу песню про тех, кто спускался к Раке и вышел наверх живым, — чтобы помнили их шумными: ${C.alive(g).map(h => `${h.name}, ${C.clsNm(h).toLowerCase()}`).join('; ') || 'никого'}.`));
     if (g.fallen.length) out.push(L('lm_slepets', `И про тех спою, кто остался внизу и уже не вернётся: ${g.fallen.map(f => f.name).join(', ')}. Их тоже надо помнить по именам.`));
     return out;
   },
@@ -28695,7 +28696,7 @@ const SC = {
         do: g2 => { const mm = (C.roadBoard(g2) || []).find(x => x.id === m.id); if (mm) { C.hireRoad(g2, mm); g2.hireLast = null; } return 'hire_road'; }}))
         .concat(idle.map(x => ({t: `Позвать снова: ${x.hero.name} (${C.clsWord ? C.clsWord(x.hero.cls, x.hero.sex) : R.CLASSES[x.hero.cls].name.toLowerCase()}, ${x.hero.level}-й ур.)`, if: () => !full, off: () => 'места нет: сперва распрощайтесь с кем-то',
           do: g2 => { C.rehireMerc(g2, x.hero.id); g2.hireLast = null; return 'hire_road'; }})))
-        .concat((g.mercs || []).map(h => ({t: `Распрощаться: ${h.name} (${C.clsWord ? C.clsWord(h.cls, h.sex) : R.CLASSES[h.cls].name.toLowerCase()}, ${h.level}-й ур.)`, do: g2 => C.dismissMerc(g2, h.id) ? 'hire_road' : 'hire_road'})))
+        .concat((g.mercs || []).map(h => ({t: `Распрощаться: ${h.name} (${C.clsWord ? C.clsWord(h.cls, h.sex) : C.clsNm(h).toLowerCase()}, ${h.level}-й ур.)`, do: g2 => C.dismissMerc(g2, h.id) ? 'hire_road' : 'hire_road'})))
         .concat([{t: 'Уйти', go: g2 => { g2.hireLast = null; return nodeScene(g2); }}])};
   },
 };
@@ -30714,7 +30715,7 @@ SC.folk_hub = g => {
   const ch = roles.map(role => { const p = C.folkPerson(g, role, g.loc), F = C.FOLK[role];
     g.folkAt = null; const prev = g.folkRole; g.folkRole = role;
     const tags = []; if (C.folkTeaches(role).length) tags.push('учит');
-    if (C.folkOffers(g, role).length) tags.push('есть дело'); if (F.craft) tags.push('ремесло'); if (role === 'trade') tags.push('диковинки'); if (role === 'jewel') tags.push('украшения');
+    if (C.folkOffers(g, role).length) tags.push('даст работу'); if (F.craft) tags.push('ремесло'); if (role === 'trade') tags.push('диковинки'); if (role === 'jewel') tags.push('украшения');
     g.folkRole = prev;
     return {t: `${p.n}, ${p.t} — ${tags.join(' · ') || F.learn}`, card: {face: p.face, n: p.n, sub: p.t + (tags.length ? ' · ' + tags.join(' · ') : '')}, do: g2 => { g2.folkRole = role; g2.folkAt = null; return 'folk'; }}; });
   ch.push({t: 'Назад', do: g2 => { g2.folkRole = null; return nodeScene(g2); }});
@@ -45361,6 +45362,8 @@ C.isDivine = sc => C.DIVINE.includes(sc);
 Object.assign(R.SCHOOL, {holy: 'Святая магия', druid: 'Магия Волхвов', veles: 'Магия Велеса', mokosh: 'Магия Мокоши', svarog: 'Магия Сварога', stribog: 'Магия Стрибога', chernobog: 'Магия Чернобога'});
 C.GOD_GEN = {veles: 'Велеса', mokosh: 'Мокоши', svarog: 'Сварога', stribog: 'Стрибога', chernobog: 'Чернобога'};
 C.clsName = h => h && h.cls === 'zhrets' && C.GOD_GEN[h.school] ? (h.sex === 'f' ? 'Жрица ' : 'Жрец ') + C.GOD_GEN[h.school] : (h && h.sex === 'f' && C.CR_F_NAME && C.CR_F_NAME[h.cls]) || (R.CLASSES[h && h.cls] || {}).name;
+/* имя класса по полу героя, с запасом (Ник 3.12: ведьмачка говорила «я ведьмак») */
+C.clsNm = h => { try { return C.clsName(h) || ((R.CLASSES || {})[h.cls] || {}).name || ''; } catch (e) { return ((R.CLASSES || {})[h && h.cls] || {}).name || ''; } };
 C.GOD_NAME = {veles: 'Велес', mokosh: 'Мокошь', svarog: 'Сварог', stribog: 'Стрибог', chernobog: 'Чернобог'};
 C.GOD_NOTE = {veles: 'скот, богатство, путь в Навь: лечит не спеша, бережёт от нежити, морочит', mokosh: 'судьба и пряжа: сразу сшивает раны, переигрывает неудачу, вяжет узлом',
   svarog: 'небесный огонь и горн: закаляет временными хитами, жжёт огнём, кует защиту', stribog: 'ветры и дорога: лечит понемногу всех, гонит стрелы мимо, валит вихрем',
@@ -52716,7 +52719,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612031900"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612031900"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612031900"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612031900"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032059"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032059"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032059"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032059"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54213,21 +54216,31 @@ function showJournal(tab) {
     if (j.outcome) L.push('Чем кончилось: ' + j.outcome); if (j.status === 'paid') L.push(j.paid ? `Плата: ${R.priceText(j.paid)}${j.giftItem ? ' и подарок' : ''}.` : j.how === 'other' ? 'Платы не было: вещь ушла настоящему хозяину.' : 'Платы не было.');
     if (j.status === 'late') L.push(j.dropped ? 'Отказались.' : 'Срок вышел.');
     return L.length > 1 ? `<details class="jstory"><summary>Вся история дела</summary><ol class="jold">${L.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>` : ''; };
+  /* суть дела в журнале (Ник 3.12: «больше внимания журналу»): кто просил, о чём — его словами, и сколько обещано */
+  const jobGist = j => { try { if (j.status !== 'open' && j.status !== 'done') return ''; const t = j.txt && typeof j.txt === 'object' ? j.txt : null; const hook = t && (t.task || t.hook);
+    const who = Q.giverName(j); const pay = j.pay ? R.priceText(j.pay) : '';
+    const w2 = esc(who) + (/,/.test(who) ? ',' : '');
+    return `<p class="jgist">${hook ? `${w2} просит: «${esc(String(hook).replace(/^«|»$/g, ''))}»` : `Просит ${esc(who)}.`}${pay ? ` <span class="jpay">Обещано: ${pay}.</span>` : ''}</p>`; } catch (e) { return ''; } };
   const jobCard = j => { const left = j.dl != null && !j.noDl ? j.dl - g.day : null, site = j.site && j.status === 'open';
     const where = j.status === 'done' ? `за платой — к ${esc(Q.giverName(j))}, ${esc(jobNode(j))}${j.node === g.loc ? ' (вы здесь)' : ''}` : site ? `место: ${esc(j.v && j.v.place ? j.v.place.n : 'на карте')}` : `выдал: ${esc(Q.giverName(j))}, ${esc(jobNode(j))}`;
     return `<div class="jcard job ${j.status}"><div class="jh2"><b>${esc(Q.title(j))}</b><span class="tag">${ST[j.status] || ''}</span></div>
       <p class="note">${where}${j.status === 'open' && j.stages ? ` · шаг ${Math.min(j.stage + 1, j.stages.length)} из ${j.stages.length}` : ''}${left != null && j.status === 'open' ? ` · ${left > 0 ? 'осталось ' + B.plural(left, 'день', 'дня', 'дней') : left === 0 ? 'срок — сегодня' : 'срок вышел'}` : ''}</p>
-      ${jobWay(j) ? `<p class="jway">${esc(jobWay(j))}</p>` : ''}${(j.notes || []).length ? `<ul class="jold">${j.notes.slice(-3).map(t => `<li>${esc(typeof t === 'string' ? t : t.t || '')}</li>`).join('')}</ul>` : ''}${jobStory(j)}
+      ${jobGist(j)}${jobWay(j) ? `<p class="jway">${esc(jobWay(j))}</p>` : ''}${(j.notes || []).length ? `<ul class="jold">${j.notes.slice(-3).map(t => `<li>${esc(typeof t === 'string' ? t : t.t || '')}</li>`).join('')}</ul>` : ''}${jobStory(j)}
       <div class="row">${site ? jobGo(j) : j.status === 'done' && j.node !== g.loc ? goBtn('node', j.node) : ''}${j.status === 'open' ? `<button class="btn small" data-abandon="${j.id}">Отказаться</button>` : ''}</div></div>`; };
   const deals = (jobs.length ? jobs.map(jobCard).join('') : '<p class="note">Дел нет. Их дают старосты, корчмари, купцы и служители — спросите в селе или в городе.</p>') + (old.length ? `<h4 class="jh">Закрытые</h4><ul class="jold">${old.map(j => `<li class="${j.status === 'paid' ? '' : 'fail'}">${esc(Q.title(j))} — ${esc(Q.giverName(j))}${j.status === 'late' ? (j.dropped ? ' · <i>отказались</i>' : ' · <i>срок вышел</i>') : ''}${jobStory(j)}</li>`).join('')}</ul>` : '');
   // --- записи
-  const notes = `<div class="list">${g.journal.slice().reverse().map(j => `<div class="it ${j.main ? 'mn' : ''}"><span class="r" style="margin:0;min-width:56px">день ${j.day}</span><span>${esc(j.t)}</span></div>`).join('')}</div>`;
+  /* записи (Ник 3.12): по дням, и по умолчанию — только важное; болтовня отряда, погода и мелочи — под «Всё» */
+  const chat = t => /^[А-ЯЁA-Z][^:«»]{1,40}: «/.test(t) || /^За столом|^У костра|^На привале|шепчут|пошёл .* год|пошла .* год|^\d+-й день:|^Тёплый угол|^Поели|отогрелись|смотрит на вас теплее|приободрил|весёлом доме|Сын нарекли|Дочь нарекли|горница|на ужин/.test(t);
+  const NJ = (() => { try { return localStorage.getItem('kldv-jnotes') || 'imp'; } catch (e) { return 'imp'; } })();
+  const notes = (() => { const all = g.journal.slice().reverse(), L = NJ === 'all' ? all : all.filter(j => j.main || !chat(String(j.t || ''))); let day = null;
+    const rows = L.slice(0, 400).map(j => { const h = j.day !== day ? `<h4 class="jh jday">день ${j.day}</h4>` : ''; day = j.day; const t0 = String(j.t || '').replace(/^дорога:\s*/, ''); return h + `<div class="it ${j.main ? 'mn' : ''}"><span>${esc(t0.charAt(0).toUpperCase() + t0.slice(1))}</span></div>`; }).join('');
+    return `<div class="stabs"><button class="btn small ${NJ === 'imp' ? 'on' : ''}" data-jn="imp">Важное</button><button class="btn small ${NJ === 'all' ? 'on' : ''}" data-jn="all">Всё, со словами отряда</button></div><div class="list">${rows || '<p class="note">Важного пока не случилось.</p>'}</div>`; })();
   const tabs = [['main', 'Главное'], ['jobs', 'Дела' + (jobs.length ? ' (' + jobs.length + ')' : '')], ['notes', 'Записи']];
   /* поручения горожан (town_chains.js): все, без лимита — взятые и исполненные, с полной историей */
   const TJ = C.tcJournal ? C.tcJournal(g) : null;
   if (TJ && (TJ.act.length || TJ.done.length)) tabs.splice(2, 0, ['town', 'Поручения' + (TJ.act.length ? ' (' + TJ.act.length + ')' : '')]);
   const tcStory = e => e.L.length ? `<details class="jstory"><summary>Вся история поручения</summary><ol class="jold">${e.L.map(x => `<li><span class="note">день ${x.day}</span> ${esc(x.t)}</li>`).join('')}</ol></details>` : '';
-  const townT = () => !TJ ? '' : (TJ.act.length ? TJ.act.map(e => `<div class="jcard job open"><div class="jh2"><b>${esc(e.title)}</b><span class="tag">шаг ${e.step} из ${e.of}</span></div><p class="note">${esc(e.who)}${e.town ? ' · ' + esc(e.town) : ''}${e.here ? ' (вы здесь)' : ''}</p><p>${esc(e.now)}</p>${tcStory(e)}${!e.here ? goBtn('node', e.at) : ''}</div>`).join('') : '<p class="note">Сейчас поручений нет. Кому вы нужны — отмечены в селе или городе знаком «!».</p>')
+  const townT = () => !TJ ? '' : (TJ.act.length ? TJ.act.map(e => `<div class="jcard job open"><div class="jh2"><b>${esc(e.title)}</b><span class="tag">шаг ${e.step} из ${e.of}</span></div><p class="note">${esc(e.who)}${e.town ? ' · ' + esc(e.town) : ''}${e.here ? ' (вы здесь)' : ''}</p><p>${esc(e.now)}</p>${tcStory(e)}${!e.here ? goBtn('node', e.at) : ''}</div>`).join('') : '<p class="note">Сейчас поручений нет. Кому вы нужны — отмечены в селе или городе знаком «!».</p>') + (() => { const O = C.tcOffersHere ? C.tcOffersHere(g) : []; return O.length ? `<h4 class="jh">Ждут, кто бы взялся — здесь</h4><ul class="jold">${O.map(o => `<li><b>${esc(o.title)}</b> — ${esc(o.who)}${o.place ? ', ' + esc(o.place) : ''}</li>`).join('')}</ul>` : ''; })()
     + (TJ.done.length ? `<h4 class="jh">Исполненные</h4>${TJ.done.map(e => `<div class="jcard job paid"><div class="jh2"><b>${esc(e.title)}</b><span class="tag">день ${e.doneDay}</span></div><p class="note">${esc(e.who)}${e.town ? ' · ' + esc(e.town) : ''}</p>${tcStory(e)}</div>`).join('')}` : '');
   // Вечный мир: летопись сказаний, силы мира, молва, найденные письмена — из сцен систем мира
   const isFreeJ = camp && camp.free, scLines = id => { try { const sc = C.sceneOf(g, id); return sc ? sc.lines.map(l => `<p class="${l[0] === 'n' ? '' : 'q'}">${esc(l[1] || '')}</p>`).join('') : ''; } catch (e) { return ''; } };
@@ -54249,6 +54262,7 @@ function showJournal(tab) {
   m.querySelectorAll('[data-jtab]').forEach(b => b.onclick = () => showJournal(b.dataset.jtab));
   m.querySelectorAll('[data-bkf]').forEach(b => b.onclick = () => { BK_F = b.dataset.bkf; showJournal('beast'); });
   m.querySelectorAll('[data-bks]').forEach(b => b.onclick = () => { BOOK_S = b.dataset.bks; showJournal('book'); });
+  m.querySelectorAll('[data-jn]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-jnotes', b.dataset.jn); } catch (e) {} showJournal('notes'); });
   m.querySelectorAll('[data-abandon]').forEach(b => b.onclick = () => { if (!confirmBox('ab' + b.dataset.abandon, 'Нажми ещё раз — отказаться от дела')) return; Q.abandon(g, Q.byId(g, b.dataset.abandon)); save(); renderTop(); showJournal(); });
   m.querySelectorAll('[data-jgo]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.jgo.split(':'), w = W.world(g);
     const cell = k === 'node' ? w.nodeAt[v] : w.cells[W.key(+v.split(',')[0], +v.split(',')[1])]; if (!cell) return toast('Путь туда пока не ясен.');
@@ -54568,7 +54582,7 @@ function startChapter(campId, wipe, keepChron) {
 function heroPick(campId, ok, L, away, lo, hi, begin) {
   openModal(`<h3 class="ttl"><span class="ui-i i-people"></span>${esc(C.CAMPS[campId].name)}</h3>
    <p class="note">Кто поведёт отряд? Сюда годятся герои ${lo}–${hi}-го уровня. Сила врагов встанет по герою.${ok.length ? '' : ' Из ваших героев сейчас не подходит никто — можно начать новым.'}</p>
-   <div class="pool">${ok.map(h => `<div class="pcard">${faceHTML(h.portrait, '')}<div><b>${esc(h.name)}</b><div class="note">${esc(R.CLASSES[h.cls] ? R.CLASSES[h.cls].name : h.cls)}, ${h.level}-й ур.${h._camp ? ' · ' + esc(h._camp) : ''}</div></div><button class="btn small" data-cpick="${h.id}">Вести</button></div>`).join('') || '<p class="note">Подходящих героев пока нет.</p>'}</div>
+   <div class="pool">${ok.map(h => `<div class="pcard">${faceHTML(h.portrait, '')}<div><b>${esc(h.name)}</b><div class="note">${esc(R.CLASSES[h.cls] ? C.clsNm(h) : h.cls)}, ${h.level}-й ур.${h._camp ? ' · ' + esc(h._camp) : ''}</div></div><button class="btn small" data-cpick="${h.id}">Вести</button></div>`).join('') || '<p class="note">Подходящих героев пока нет.</p>'}</div>
    ${away.length ? `<p class="note">В других сагах: ${esc(away.map(h => h.name + ' — «' + heroSaga(h.id).name + '»').join(', '))}.</p>` : ''}
    ${L.length > ok.length ? `<p class="note">Не подходят по уровню: ${esc(L.filter(h => !ok.includes(h)).map(h => h.name + ' (' + h.level + ')').join(', '))}.</p>` : ''}
    <div class="row" style="margin-top:10px"><button class="btn primary" id="cp-new">Новый герой</button></div>`);
@@ -55474,7 +55488,7 @@ function showScene(id, talk) {
   const cards = (() => { const all = choices.filter(c => c.card), out = [], by = {}; all.forEach(c => { const k = c.card.n; const o = by[k];
     if (!o) { by[k] = c; out.push(c); return; }
     const keep = o.tc && !c.tc ? c : o, drop = keep === o ? c : o; if (keep !== o) out[out.indexOf(o)] = keep; by[k] = keep;
-    if (drop.tc) { if (drop.mark) keep.mark = drop.mark; const w = String(drop.card.sub || '').split(' · ').pop(); if (w && !String(keep.card.sub || '').includes(w)) keep.card = Object.assign({}, keep.card, {sub: (keep.card.sub ? keep.card.sub + ' · ' : '') + w}); } });
+    if (drop.tc) { if (drop.mark) keep.mark = drop.mark; const w = String(drop.card.sub || '').split(' · ').pop(); if (w && !String(keep.card.sub || '').includes(w)) { const P = String(keep.card.sub || '').split(' · '); P.splice(1, 0, w); keep.card = Object.assign({}, keep.card, {sub: P.filter(Boolean).join(' · ')}); } } });
     const gone = all.filter(c => !out.includes(c)); if (gone.length) choices = choices.filter(c => !gone.includes(c)); return out; })();
   if (cards.length) { people += `<div class="people">${cards.map(c => `<button class="person" data-ch="${c.i}" ${c.dis ? `disabled title="${esc(c.dis)}"` : ''}>${faceHTML(c.card.face)}<span><b>${qmHTML(c)}${esc(c.card.n)}</b><small>${esc(c.card.sub || '')}</small></span></button>`).join('')}</div>`; choices = choices.filter(c => !c.card); }
   const dmap = id === 'dungeon' && g.dungeon && g.dungeon.rooms;
@@ -55531,7 +55545,10 @@ function newsHTML(nws, lines, chk) {
     if (keep.length) plain.push(keep.join(' ')); });
   if (says.length && g && !NETG() && g.compTalk && g.compTalk.length) { const shown = g.compTalk.filter(it => says.some(x => normT(x) === normT(`${it.from}: «${it.text}»`)));
     if (shown.length) { g.compTalk = g.compTalk.filter(it => !shown.includes(it)); shown.forEach(it => C.compTalkShown && C.compTalkShown(g, it)); } }
-  return (plain.length ? `<div class="news">${esc(plain.join(' '))}</div>` : '') + says.map(x => `<div class="news say">${esc(x)}</div>`).join('');
+  /* Ник 3.12: «понятные ли диалоги событий» — каждая весть своей строкой, время — первым, а не сплошным абзацем */
+  const tm = plain.filter(x => /^(Наступил|Наступила|Наступило|Время к )/.test(x)), rest = plain.filter(x => !tm.includes(x));
+  const items = tm.concat(rest);
+  return (items.length ? `<div class="news">${items.length > 1 ? items.map(x => `<div class="nw">${esc(x)}</div>`).join('') : esc(items[0])}</div>` : '') + says.map(x => `<div class="news say">${esc(x)}</div>`).join('');
 }
 /* что изменилось после кнопки: записи журнала, деньги, раны, время — чтобы ни одно действие не проходило молча */
 const snap = () => ({j: g.journal.length, purse: g.purse, hp: C.alive(g).concat(g.mercs).reduce((a, h) => a + h.hp, 0), pw: C.alive(g).reduce((a, h) => a + (h.power || 0), 0), day: g.day, time: g.time, n: C.alive(g).length + g.mercs.length});
@@ -55888,7 +55905,7 @@ function showHexMap() {
     box.parentElement.style.height = box.style.height;
     if (cx != null) { box.scrollLeft = cx * s - box.clientWidth / 2; box.scrollTop = cy * s - box.clientHeight / 2; } else { box.scrollLeft = pp.x - box.clientWidth / 2; box.scrollTop = pp.y - box.clientHeight / 2; } };
   fit(); WM.refit = () => fit(); weatherFx($('#wbox').parentElement, $('#wbox'));
-  wleafNews(); { const h0 = $('#m-hint'); if (h0) $('#wl-hex').textContent = (h0.textContent || '').trim(); }
+  wleafNews();
   const ZS = C.EX && C.EX.ZOOMS, zMin = ZS ? ZS[0] : 0.5, zMax = ZS ? ZS[ZS.length - 1] : 5;
   const setZoom = z => { const z0 = WM.zoom; WM.zoom = C.exZoomSnap ? C.exZoomSnap(z) : Math.max(0.5, Math.min(5, z)); try { localStorage.setItem('kldv-zoom', WM.zoom); } catch (e) {} if (WM.zoom !== z0 || !C.exZoomSnap) fit(true); };
   const zStep = d => C.exZoomStep ? C.exZoomStep(WM.zoom, d) : WM.zoom * (d > 0 ? 1.25 : 1 / 1.25);
@@ -58635,7 +58652,7 @@ function showEnd() {
     // гостям — итог, стол закрывается; хозяин идёт дальше по своей саге
     const camp = CAMP_OF();
     if (C.chapterReward) C.chapterReward(g); // награда за главу — до того, как гости заберут героев
-    SCR = {k: 'end', name: camp.name, text: `Пройдено за ${g.day} дн. Боёв: ${g.battles}. Павших: ${g.fallen.length}.`, heroes: C.alive(g).map(h => `${h.name} (${R.CLASSES[h.cls].name}, ${h.level}-й ур.)`).join(', ')};
+    SCR = {k: 'end', name: camp.name, text: `Пройдено за ${g.day} дн. Боёв: ${g.battles}. Павших: ${g.fallen.length}.`, heroes: C.alive(g).map(h => `${h.name} (${C.clsNm(h)}, ${h.level}-й ур.)`).join(', ')};
     publish(true); const gg = g; setTimeout(() => { try { Net.Hall.uninvite(Net.S.code); KR.role = ''; Net.leave('Кампания завершена. Ваши герои вернулись в ваш список — с опытом и добром.'); } catch (e) {} }, 1500); g = gg;
   }
   const camp = CAMP_OF(), ch = C.closeCampaign(g);
@@ -58647,7 +58664,7 @@ function showEnd() {
   renderTop();
   $('#main').innerHTML = `<div class="screen title"><div class="box"><h1 style="font-size:clamp(36px,7vw,64px)">${esc(camp.name)}</h1>
    <p>Кампания пройдена за ${done.day} дн. Боёв: ${done.battles}. Павших: ${done.fallen.length}.</p>
-   <p>${esc(C.alive(done).map(h => `${h.name} (${R.CLASSES[h.cls].name}, ${h.level}-й ур.)`).join(', '))}</p>
+   <p>${esc(C.alive(done).map(h => `${h.name} (${C.clsNm(h)}, ${h.level}-й ур.)`).join(', '))}</p>
    <p>${esc(LEADW[C.lead(ch)])}</p>
    <div class="row"><button class="btn" id="e-chron">Летопись края</button>${CH.stage === 'after' && C.CAMPS.free ? '<button class="btn primary" id="e-stay">Остаться в этом мире — жить дальше</button>' : ''}${CH.main.map(id => `<button class="btn primary" data-enext="${id}">Дальше: «${esc(C.CAMPS[id].name)}»</button>`).join('')}${CH.extra.map(id => `<button class="btn" data-enext="${id}">«${esc(C.CAMPS[id].name)}»</button>`).join('')}<button class="btn ${nc ? '' : 'primary'}" id="e-title">На титул</button></div>
    ${CH.stage === 'dusk' ? `<p style="font-size:14px">Годы спустя после Веры. «Сумерки»: шесть историй в тех же краях — в каждой гаснет один столп старых чар. Выбирайте любую; пройдя три, откроете «Последние чары». Пройдено: ${C.chainDusk(ch)} из ${Object.values(C.CAMPS).filter(c => c.late && c.tier === 1).length}.</p>`
@@ -59215,7 +59232,7 @@ function addNetHero(h, pid) {
   h = JSON.parse(JSON.stringify(h)); delete h._at; delete h._camp; delete h._dead;
   h.hp = h.hpMax; h.power = R.powerMax(h); h.dead = false;
   C.addHero(g, h); g.net.own[h.id] = pid; if (C.worldEnter) C.worldEnter(g, h, pid); g.pendingCreate = 0;
-  Net.sysChat(`${pname(pid)}: ${h.name}, ${R.CLASSES[h.cls].name.toLowerCase()} ${h.level}-го уровня, садится к огню.`);
+  Net.sysChat(`${pname(pid)}: ${h.name}, ${C.clsNm(h).toLowerCase()} ${h.level}-го уровня, садится к огню.`);
   try { if (Net.Hall.on()) { if (C.alive(g).length >= 4) Net.Hall.uninvite(Net.S.code); else Net.Hall.invite(inviteText()); } } catch (e) {}
   save(); rerender();
 }
@@ -59423,7 +59440,7 @@ function renderLobby() {
    <div class="lcamp">${NETH() ? C.SAGA.map(id => `<button class="btn small ${L.camp === id ? 'on' : ''}" data-lcamp="${id}">${esc(C.CAMPS[id].name)} · ${C.levelsOf(id).join('–')} ур.</button>`).join('') : `<p>«${esc(C.CAMPS[L.camp].name)}» — для героев ${lo}–${hi}-го уровня.</p>`}</div>
    <p class="intro">${esc(C.CAMPS[L.camp].intro || '')}</p>
    <div class="lplayers">${ps.map(p => { const hs = L.picks[p.pid] || []; return `<div class="lp ${p.online ? '' : 'off'}"><div class="lpn"><i class="pdot" style="background:${pcol(p.pid)}"></i><b>${esc(p.name)}</b>${p.host ? ' · хозяин' : ''}${p.online ? '' : ' · нет связи'}</div>
-     <div class="lph">${hs.map(h => `<span class="lh">${faceHTML(h.portrait, '')}<span>${esc(h.name)}<small>${esc(R.CLASSES[h.cls].name)}, ${h.level}-й</small></span>${p.pid === me ? `<button class="btn small" data-lrm="${h.id}" title="Убрать">×</button>` : ''}</span>`).join('') || '<span class="note">героя ещё нет</span>'}</div></div>`; }).join('')}</div>
+     <div class="lph">${hs.map(h => `<span class="lh">${faceHTML(h.portrait, '')}<span>${esc(h.name)}<small>${esc(C.clsNm(h))}, ${h.level}-й</small></span>${p.pid === me ? `<button class="btn small" data-lrm="${h.id}" title="Убрать">×</button>` : ''}</span>`).join('') || '<span class="note">героя ещё нет</span>'}</div></div>`; }).join('')}</div>
    <div class="row">${total < 4 ? `<button class="btn" id="l-pool">Взять из своих героев</button><button class="btn" id="l-new">Новый герой (${lo}-й ур.)</button>` : '<span class="note">За столом четверо — больше не сесть.</span>'}
    ${NETH() ? `<button class="btn primary" id="l-start">Начать</button>` : '<span class="note">Начнёт хозяин, когда все сядут.</span>'}<button class="btn" id="l-leave">Выйти</button></div>
    <p style="font-size:14px">Каждый ведёт своих героев. Выборы в разговорах решаются голосом, путь по карте выбирает вожатый, в бою каждый ходит своими. Деньги и вещи у каждого героя свои.</p></div></div>`;
@@ -59563,7 +59580,7 @@ function showTable() {
   openModal(`<h3 class="ttl"><span class="ui-i i-keep"></span>Стол ${esc(Net.S.code)}</h3>
    <div class="list">${ps.map(p => { const hs = g ? heroesOf(p.pid) : []; return `<div class="it tp"><i class="pdot" style="background:${pcol(p.pid)}"></i><b>${esc(p.name)}</b>${p.host ? '<span class="note">хозяин</span>' : ''}${p.pid === ld ? '<span class="tag">вожатый</span>' : ''}<span class="note">${p.online ? esc(hs.map(h => h.name).join(', ') || 'без героя') : 'нет связи — героя ведёт ИИ'}</span>
      <span class="r">${(host || me === ld) && p.pid !== ld && p.online && g ? `<button class="btn small" data-lead="${p.pid}">Сделать вожатым</button>` : ''}${host && !p.host ? `<button class="btn small" data-kick="${p.pid}">Убрать</button>` : ''}</span></div>`; }).join('')}</div>
-   ${g ? `<h4 class="jh">Мои герои за столом</h4><div class="list">${myHeroes().map(h => `<div class="it"><b>${esc(h.name)}</b><span class="note">${esc(R.CLASSES[h.cls].name)}, ${h.level}-й ур. · ${esc(R.priceText(h.gold || 0))}</span><span class="r"><button class="btn small" data-trade="${h.id}">Обмен</button><button class="btn small" data-drop="${h.id}">Отпустить</button></span></div>`).join('') || '<p class="note">Нет.</p>'}</div>
+   ${g ? `<h4 class="jh">Мои герои за столом</h4><div class="list">${myHeroes().map(h => `<div class="it"><b>${esc(h.name)}</b><span class="note">${esc(C.clsNm(h))}, ${h.level}-й ур. · ${esc(R.priceText(h.gold || 0))}</span><span class="r"><button class="btn small" data-trade="${h.id}">Обмен</button><button class="btn small" data-drop="${h.id}">Отпустить</button></span></div>`).join('') || '<p class="note">Нет.</p>'}</div>
    <div class="row" style="margin-top:8px">${C.alive(g).length < 4 && !myHeroes().length ? '<button class="btn" id="tb-add">Посадить героя</button>' : ''}<button class="btn" id="tb-pool">Мои герои</button></div>` : ''}
    <h4 class="jh">Как играем</h4><p class="note">Выборы в разговорах решает голос: у кого больше — тот вариант, при равенстве — вожатый. Через 20 секунд после первого голоса выбор решается сам. «Бросаю сам» — проверку бросит ваш герой, а не лучший в отряде. Путь по карте и походные дела ведёт вожатый, остальные ставят метки щелчком по карте. В бою каждый ходит своими героями; за того, кто без связи, ходит ИИ. Платит тот, кто начал дело, добыча и награды делятся поровну. Отпущенный герой уходит в ваш список героев со всем добром.</p>
    <div class="row" style="margin-top:10px"><button class="btn" id="tb-leave">${host ? 'Закрыть стол' : 'Выйти из-за стола'}</button></div>`);

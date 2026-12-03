@@ -5103,7 +5103,7 @@ const wishOf = (X, h, used) => { const id = specId(h), Ov = id && C.MS_ROLE[id];
   /* по 3–4 слова на нрав (C.MS_WISH_V, merc_topics): двое одного нрава говорят по-разному; {zan} — своё ремесло */
   const nr = nravOf(h), V = (C.MS_WISH_V || {})[nr];
   if (V && V.length) { const all = V.map((_, i) => i), free = all.filter(i => !(used && used.has(nr + ':' + i))), L = free.length ? free : all, i = L[hsh(h.id + '|' + (h.name || '') + '|wish') % L.length];
-    if (used) used.add(nr + ':' + i); const zan = ((R.CLASSES || {})[h.cls] || {}).name; return txt(X, V[i]).replace(/\{zan\}/g, zan ? zan.toLowerCase() : 'наёмни' + (h.sex === 'f' ? 'ца' : 'к')); }
+    if (used) used.add(nr + ':' + i); let zan = null; try { zan = C.clsName ? C.clsName(h) : null; } catch (e) {} zan = zan || ((R.CLASSES || {})[h.cls] || {}).name; return txt(X, V[i]).replace(/\{zan\}/g, zan ? zan.toLowerCase() : 'наёмни' + (h.sex === 'f' ? 'ца' : 'к')); }
   return txt(X, WISH[nr] || WISH.chestny); };
 const REACT = {ok: {_: ['Добро, {a}. Это по мне, не подведу.', 'Вот и ладно. На этом месте от меня будет толк, сами увидите.']}, fear: {_: ['Как велишь, {a}. Не по душе мне это место, а встану.', 'Пойду, раз решено. Только ты уж держись поблизости, {a}.']},
   bad: {_: ['Ладно уж, встану. Только это не моё место, {a}, и ты это скоро увидишь.', 'Встану, куда поставили. Но, по мне, лучше было бы иначе, и я это запомню.']}, none: {lihoy: 'Ну, раз меня не вперёд, буду скучать. Громко.', _: ''}};

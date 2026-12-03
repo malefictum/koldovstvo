@@ -18815,7 +18815,7 @@ if (C.shopExtra) { const sx0 = C.shopExtra; C.shopExtra = function (g, city) { c
   if (!g || ['horse', 'rare'].includes(g.shopMode)) return base; return [...new Set(base.concat(GIFT_IDS.filter(id => DATA.items[id])))]; }; }
 
 /* ---------- кто знает обычай ---------- */
-const CLS = h => (R.CLASSES[h.cls] ? R.CLASSES[h.cls].name.toLowerCase() : '');
+const CLS = h => (R.CLASSES[h.cls] ? C.clsNm(h).toLowerCase() : '');
 C.nechKnower = function (g, sp) {
   const K = (sp && sp.know) || {}, hs = team(g);
   return hs.find(h => arr(K.cls).includes(h.cls)) || hs.find(h => arr(K.ppl).includes(h.people))

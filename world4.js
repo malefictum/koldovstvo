@@ -3035,7 +3035,15 @@ const activeN = g => Object.values(QT.st(g)).filter(t => t && IDS.includes(tidOf
 /* откуда её увезли: запись бани/весёлого дома */
 const banshOf = (g, key) => { const B = g.bansh || {}; return B[key] || Object.keys(B).filter(k => k.indexOf(String(key).split('#')[0] + '#') === 0).map(k => B[k]).find(b => b && b.n) || null; };
 const fromOf = (g, r) => { if (!r || !r.fromBansh) return null; const b = banshOf(g, r.fromBansh); return b && b.at && nodes(g)[b.at] ? {at: b.at, ves: !!b.ves} : null; };
-const inCase = nm => { const w = String(nm || ''); if (!w) return 'там'; const d = C.placeDecl ? C.placeDecl(w) : null; if (d && !d.fixed && d.p) return 'в ' + d.p; if (/\s/.test(w)) return 'там, где «' + w + '»'; return 'в ' + w; };
+/* «Верхний город» → «Верхнем городе», «Солёная Гавань» → «Солёной Гавани»; не узнали — null */
+const phrasePrep = w => { const P = String(w).split(/\s+/); if (P.length !== 2) return null; const [a, n] = P; let fem = null, A;
+  if (/(ий|ый)$/.test(a)) { A = a.replace(/(ий|ый)$/, /[кгхжшщч]ий$/.test(a) ? 'ом' : a.endsWith('ний') ? 'ем' : 'ом'); fem = false; }
+  else if (/ой$/.test(a)) { A = a.replace(/ой$/, 'ом'); fem = false; } else if (/(ая|яя)$/.test(a)) { A = a.replace(/ая$/, 'ой').replace(/яя$/, 'ей'); fem = true; } else return null;
+  let N; if (fem) { if (/а$/.test(n)) N = n.replace(/а$/, 'е'); else if (/я$/.test(n)) N = n.replace(/я$/, 'е'); else if (/ь$/.test(n)) N = n.replace(/ь$/, 'и'); else return null; }
+  else { if (/ец$/.test(n)) N = n.replace(/ец$/, 'це'); else if (/ь$/.test(n)) N = n.replace(/ь$/, 'е'); else if (/й$/.test(n)) N = n.replace(/й$/, 'е'); else if (/[бвгдзклмнпрстфхжшчщц]$/.test(n)) N = n + 'е'; else return null; }
+  return A + ' ' + N; };
+C.phrasePrep = C.phrasePrep || phrasePrep;
+const inCase = nm => { const w = String(nm || ''); if (!w) return 'там'; const d = C.placeDecl ? C.placeDecl(w) : null; if (d && !d.fixed && d.p) return 'в ' + d.p; if (/\s/.test(w)) { const pr = C.phrasePrep ? C.phrasePrep(w) : null; return pr ? 'в ' + pr : 'там, где «' + w + '»'; } return 'в ' + w; };
 C.stoldStart = function (g, id, at, pre, rid, hid, here) {
   const T = QT.T[id]; if (!T) return null;
   const st0 = QT.settle; QT.settle = () => {}; let t; try { t = QT.start(g, T, at, pre); } finally { QT.settle = st0; }
@@ -22412,6 +22420,10 @@ C.tcStateFor = function (g, role) { const s = ST(g), out = [];
   C.tcOffers(g, role).forEach(ch => out.push({k: 'offer', ch}));
   return out; };
 const bang = (g, role) => C.tcStateFor(g, role).some(x => x.k !== 'wait');
+/* кто в этом месте ждёт с поручением — для журнала и «что, где, куда» (Ник 3.12) */
+C.tcOffersHere = function (g) { const out = []; if (!g || !g.loc) return out; const here = ST(g).here[g.camp + '|' + g.loc] || [];
+  here.map(role => ({role, o: C.tcStateFor(g, role).find(x => x.k === 'offer')})).filter(x => x.o).sort((a, b) => (a.o.ch.order || 50) - (b.o.ch.order || 50)).slice(0, C.TC.MAX_OFFERS || 4)
+    .forEach(({role, o}) => { const p = C.tcPerson(g, role); if (p) out.push({role, who: p.n + ', ' + p.t, title: o.ch.title, place: placeOf(g, role)}); }); return out; };
 
 /* ---------- награда ---------- */
 const giveItem = (g, id) => { const h = lead(g); if (!h || !R.item(id)) return null; h.inv = h.inv || []; h.inv.push(id); return R.item(id).name; };
@@ -22500,7 +22512,8 @@ const SCN = {kv_banya: 'баня', kv_vesely: 'весёлый дом', folk_tave
 const goalScene = st => { const gl = st.goal || {}; return gl.k === 'visit' ? gl.scene : null; };
 SC.tc_hints = g => { const s = ST(g), lines = [], ch = [];
   const act = Object.keys(s.act).map(id => ({A: s.act[id], ch: chain(id)})).filter(x => x.ch);
-  if (!act.length) lines.push(['n', 'Поручений нет. Те, у кого есть для вас дело, отмечены в городе знаком «!».']);
+  const offs = (() => { try { return C.tcOffersHere(g); } catch (e) { return []; } })();
+  if (!act.length && !offs.length) lines.push(['n', 'Поручений нет. Те, у кого есть для вас дело, отмечены в городе знаком «!».']);
   act.forEach(x => { const st = stepOf(x.A, x.ch), giver = C.tcPerson(g, x.ch.role, x.A.at), town = (nodes(g)[x.A.at] || {}).name || '';
     const met = C.tcGoalMet(g, x.A, st), back = reportTo(x.ch, st), bp = C.tcPerson(g, back, x.A.at);
     lines.push(['n', `«${x.ch.title}» — ${giver ? giver.n + ', ' + giver.t : ''}${x.A.at !== g.loc ? ' (' + town + ')' : ''}. ${met && (st.goal || {}).k !== 'talk' ? `Готово — идите к ${bp ? decl(first(bp.n), bp.sex).d : 'заказчику'} за наградой.` : C.tcFill(g, st.hint || '', giver, x.A.at)}`]);
@@ -22508,6 +22521,8 @@ SC.tc_hints = g => { const s = ST(g), lines = [], ch = [];
     const r = met ? back : goalRole(st), sc = met ? null : goalScene(st);
     if (r) { const p = C.tcPerson(g, r); if (p) ch.push({t: `Пойти: ${p.n}, ${p.t}${placeOf(g, r) ? ' — ' + placeOf(g, r) : ''}`, do: g2 => { if (bang(g2, r) || (met && r === back)) { g2.tcWho = r; g2.tcLog = []; return 'tc_talk'; } const nv = navTo(g2, r); if (nv) return nv; g2.tcWho = r; g2.tcLog = []; return 'tc_talk'; }}); }
     if (sc) ch.push({t: `Пойти: ${SCN[sc] || (Object.values(OWN).find(o => o.scene === sc) || {}).place || 'туда'}`, do: () => sc}); });
+  if (offs.length) { lines.push(['n', 'Ещё ждут, кто бы взялся: ' + offs.map(o => `${o.who}${o.place ? ' (' + o.place + ')' : ''} — «${o.title}»`).join('; ') + '.']);
+    offs.forEach(o => ch.push({t: `Пойти: ${o.who}${o.place ? ' — ' + o.place : ''}`, do: g2 => { const nv = navTo(g2, o.role); if (nv) return nv; g2.tcWho = o.role; g2.tcLog = []; return 'tc_talk'; }})); }
   ch.push({t: 'Назад', end: 1, do: g2 => { const b = g2.tcHintFrom || nodeScene(g2); g2.tcHintFrom = null; return b; }});
   return {title: 'Поручения горожан', bg: 'town', lines, choices: ch}; };
 
@@ -26819,12 +26834,13 @@ const roleMark = (g, role, goals) => { const b = g.folkJobs && g.folkJobs[g.loc 
   const done = (g.jobs || []).some(j => j.status === 'done' && j.folk === role && (j.folkAt || j.node) === g.loc);
   // шаг поручения горожан ведёт к этому человеку (town_chains.js: sc.tcGoals) — оранжевая «›»
   const goal = (goals || []).some(x => x === role || x === String(role).replace(/^sp_/, ''));
-  return {offers, mark: done ? {k: '?', c: 'job'} : goal ? {k: '!', c: 'chain', goal: 1} : offers ? {k: '!', c: 'job'} : undefined}; };
+  /* Ник 3.12: «!» — только поручения и вести; работа за плату есть почти у каждого мастера — «!» на всех ничего не говорит, пишем словом «берёт в работу» */
+  return {offers, mark: done ? {k: '?', c: 'job'} : goal ? {k: '!', c: 'chain', goal: 1} : undefined}; };
 /* кнопка человека в районе — то же, что выбор его в «мастерах и людях»: сцена folk; «Назад» оттуда — снова в район */
 const personBtn = (g, role, goals) => { const p = C.folkPerson(g, role, g.loc), F = C.FOLK[role] || {};
   const {offers, mark} = roleMark(g, role, goals);
   const tags = []; try { if (C.folkTeaches && C.folkTeaches(role).length) tags.push('учит'); } catch (e) {}
-  if (offers) tags.push('есть дело'); if (F.craft) tags.push('ремесло'); if (role === 'trade') tags.push('диковинки'); if (role === 'jewel') tags.push('украшения');
+  if (offers) tags.push('даст работу'); if (F.craft) tags.push('ремесло'); if (role === 'trade') tags.push('диковинки'); if (role === 'jewel') tags.push('украшения');
   return {i: PBASE + FOLK_KEYS().indexOf(role), label: `${p.n}, ${p.t}`, distWho: role, free: 1,
     card: {face: p.face, n: p.n, sub: p.t + (tags.length ? ' · ' + tags.join(' · ') : '')},
     mark,
@@ -27109,7 +27125,7 @@ C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
     sc.choices = sc.choices.filter(c => { if (!c || !c.tc || !c.tcRole || c.card || !C.tcPerson) return true;
       const p = C.tcPerson(g, c.tcRole); if (!p || !p.n) return true; const what = (lab(c).split(' — ')[1] || 'есть поручение');
       const twin = cards().find(x => x.card.n === p.n);
-      if (twin) { if (!twin.mark && c.mark) twin.mark = c.mark; if (!/поручени|отчитаться|передать слово/.test(twin.card.sub || '')) twin.card = Object.assign({}, twin.card, {sub: (twin.card.sub ? twin.card.sub + ' · ' : '') + what}); return false; }
+      if (twin) { if (!twin.mark && c.mark) twin.mark = c.mark; if (!/поручени|отчитаться|передать слово/.test(twin.card.sub || '')) { const P = String(twin.card.sub || '').split(' · '); P.splice(1, 0, what); twin.card = Object.assign({}, twin.card, {sub: P.filter(Boolean).join(' · ')}); } return false; }
       if (p.face) c.card = {face: p.face, n: p.n, sub: (p.t || '') + ' · ' + what}; return true; });
     // поручение — кнопкой у самого человека (сцена мастера или торговца)
     const role = id === 'folk' ? g.folkRole : id === 'trd' && g.trdKey ? String(g.trdKey).split('@')[0] : null;
