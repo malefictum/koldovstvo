@@ -45837,6 +45837,8 @@ const ah0 = C.addHero; if (ah0) C.addHero = function (g) { const r = ah0.apply(t
 const wrap = camp => { const raw = camp.scenes && camp.scenes.folk; if (typeof raw !== 'function' || raw._shr) return;
   const f = function (g) { const sc = raw.apply(this, arguments); if (!sc || !sc.choices || !g || g.folkRole !== 'temple') return sc;
     const at = g.folkAt || g.loc, cell = g.folkAt ? cellAt(g, g.folkAt) : null, faith = C.placeFaith(g, at) || 'oko';
+    /* Ник 3.12: у жреца старых богов — не храм Ока с глазом, а лесное капище */
+    if (faith !== 'oko') { const BG = {perun: 'war_shrine', stribog: 'kurgan', chernobog: 'kurgan'}; sc.bg = BG[faith] || 'shrine'; sc.art = sc.bg; }
     if (cell && cell.shrine) { const S = C.SHRINE[cell.shrine]; sc.title = S.name + ' — ' + sc.title; sc.lines = [['n', S.art]].concat(sc.lines || []);
       const mine = C.alive(g).filter(h => C.faithFits(C.faithOf(h), cell.shrine)), key = at + ':' + g.day, add = [];
       add.push({t: 'Помолиться у идола — своим вернётся Сила', if: g2 => !(g2.shrinePray || {})[key], off: 'сегодня уже молились',
@@ -52719,7 +52721,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032122"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032122"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032122"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032122"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032227"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032227"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032227"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032227"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
