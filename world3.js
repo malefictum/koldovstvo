@@ -9131,7 +9131,7 @@ const BOATS = set(['plot', 'cheln_dolblenka', 'cheln_naboynyy', 'doshchanik_rech
 const ID = {
   kuzn: set(['kotelok_zheleznyy', 'koshka_kryuk', 'kryuk_skalnyy', 'tsep_legkaya_30_sm', 'tsep_tyazhelaya_30_sm', 'zamok_grubyy', 'zamok_dobryy', 'tochilnyy_kamen', 'tochilo', 'zhelezo_1_ed', 'mednaya_ruda_1_ed', 'stal_1_ed', 'haralug_1_ed', 'podkovy_s_podkovkoy', 'kuznets_podkovat_konya', 'shpory']),
   bronnik: set(['kolchuzhnaya_popona', 'cheshuychatyy_konskiy_dospeh_nepolnyy', 'cheshuychatyy_konskiy_dospeh']),
-  shvea: set(['kushak', 'holst_arshin', 'igla_shveynaya', 'tkan_prostaya_1_ed', 'tkan_bogataya_1_ed', 'odeyalo_zimnee_ovchina', 'stirka', 'lenta_krasnaya']),
+  shvea: set(['kushak', 'poyas', 'holst_arshin', 'igla_shveynaya', 'tkan_prostaya_1_ed', 'tkan_bogataya_1_ed', 'odeyalo_zimnee_ovchina', 'stirka', 'lenta_krasnaya']),
   kozhevnik: set(['veshchmeshok_kotomka', 'meshok_bolshoy', 'meshok_malyy', 'koshel_poyasnoy_bolshoy', 'koshel_poyasnoy_malyy', 'burdyuk', 'kolchan', 'tul_dlya_gramot', 'odeyalo_zimnee_ovchina',
     'peremetnye_sumy_bolshie', 'peremetnye_sumy_malye', 'povod', 'uzda_s_udilami', 'sedlo_verhovoe', 'sedlo_vyuchnoe', 'upryazh', 'homut_konskiy', 'steganyy_konskiy_dospeh', 'kozhanyy_konskiy_dospeh', 'nozhny_dlya_mecha', 'nozhny_dlya_nozha', 'poyas', 'sandalii', 'kushak', 'remen_kozh', 'wb_poyas', 'poyas_ratnyy']), // пояса под руку — у кожевника (Ник 2.12)
   znahar: set(['nabor_lekarya', 'korchazhka_glinyanaya_pod_zele', 'lekar_perevyazat_rany', 'lekar_lechit_bolezn', 'zele_lecheniya', 'protivoyadie', 'blagovoniya_puzyrek', 'banya']),
