@@ -27131,7 +27131,14 @@ const femT = p => { if (p && p.sex === 'f' && typeof p.t === 'string') { const w
 ['folkPerson', 'trdPerson', 'tcPerson'].forEach(k => { if (typeof C[k] === 'function') { const f0 = C[k]; C[k] = function () { const p = f0.apply(this, arguments); try { return femT(p); } catch (e) { return p; } }; } });
 const so = C.sceneOf;
 /* лица знакомым без лица (Ник 3.12: «где портреты новых дам? разбери из наших») — княжеская родня и прочие, кого заводили без портрета */
-const faceFill = g => { const L = g && g.kvLoc; if (!L || !C.fightFace) return; for (const k in L) { const r = L[k]; if (r && !r.face && r.n) r.face = C.fightFace(r.sex === 'm' ? 'm' : 'f', r.n + '|' + (r.royalKin || r.at || k)); } };
+/* степнячкам — лица посмуглее и с раскосыми глазами, южанкам — смуглые и темноволосые (Ник 3.12: «где цвет лица чуток смуглее — ты выберешь») */
+const FACE_PPL_F = {stepnyak: ['pd06', 'pd05', 'pa08', 'pi02'], yuzhnober: ['pd09', 'pc10', 'pd11', 'pf10', 'pa12', 'pd12']};
+const FACE_KIN = {aygerim: 'pd06', zhanar: 'pi02'};
+const hsx = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const faceFill = g => { const L = g && g.kvLoc; if (!L || !C.fightFace) return; for (const k in L) { const r = L[k]; if (!r || !r.n) continue;
+  if (r.royalKin && FACE_KIN[r.royalKin] && !r.faceSet) { r.face = FACE_KIN[r.royalKin]; r.faceSet = 1; continue; }
+  if (r.face) continue; const P = r.sex !== 'm' && FACE_PPL_F[r.ppl]; const key = r.n + '|' + (r.royalKin || r.at || k);
+  r.face = P ? P[hsx(key) % P.length] : C.fightFace(r.sex === 'm' ? 'm' : 'f', key); } };
 C.kvFaceFill = faceFill;
 C.sceneOf = function (g, id) { try { faceFill(g); } catch (e) {} const sc = so.apply(this, arguments);
   try { if (!sc || !Array.isArray(sc.choices) || !g || g.dungeon) return sc;
