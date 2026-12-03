@@ -27566,6 +27566,70 @@ C.WEAR.kokoshnik = Object.assign({slot: 'ubor', sk: {Дипломатия: 1}, f
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* dress_charm.js */
+/* Колдовство — наряд работает (Ник 3.12: «платья по полу распределить; дать эффекты на обожание противоположным полом и влияние на цены
+   торговцев — всё-таки наряды; лесную даже не узнать, если будет ходить не в своей рванине»; «касается и мужских нарядов тоже»).
+   • Женское — женщинам, мужское — мужчинам (сарафан, летник, понёва, кокошник; порты, кафтаны). Шуба и плащи — кому угодно.
+   • Нарядный (3-я ступень и выше, не в лохмотьях): в разговоре с человеком другого пола — прибавка к Дипломатии, Убеждению, Обману,
+     Торговле, Проницательности (нарядно +1, богато и по-боярски +2); у лавочника — уступка (а у лавочника другого пола — побольше).
+   • Лесная жена в городе в своей рванине — люди косятся (−1 к тем же проверкам); в нарядном её и не узнать — без помехи, и об этом скажут. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.WEAR || !C.DRESS_T) return;
+const I = (G.DATA && G.DATA.items) || {};
+const base = id => (R.baseId ? R.baseId(id) : id);
+const SEX = {kokoshnik: 'f', plate_rubaha_s_ponevoy: 'f', rubaha_vyshitaya: 'm', rubaha_prostaya: 'm', kaftan_shelkovyy: 'm'};
+C.dressSex = id => { const b = base(id); if (SEX[b]) return SEX[b]; const it = I[b] || R.item(b) || {}; if (it.dressSex) return it.dressSex;
+  const n = String(it.name || ''); if (/[Сс]арафан|[Лл]етник|[Пп]онёв|[Кк]окошник|[Пп]латье|[Кк]ика|[Ссороч]орочк/.test(n)) return 'f'; return null; };
+C.wearFits = (h, x) => { const id = typeof x === 'string' ? x : x && x.id; if (!h || !id) return true; const s = C.dressSex(id); return !s || !h.sex || s === (h.sex === 'f' ? 'f' : 'm'); };
+/* надетое не по полу — снять при наведении порядка */
+const fixSex = h => { if (!h || !h.eq) return; ['dress', 'ubor'].forEach(k => { if (h.eq[k] && !C.wearFits(h, h.eq[k])) h.eq[k] = null; }); };
+{ const pn0 = C.profNorm; C.profNorm = function (g) { if (pn0) pn0.apply(this, arguments); try { if (g) C.alive(g).concat(g.mercs || []).forEach(fixSex); } catch (e) {} }; }
+/* кто перед нами */
+const SOC = new Set(['Дипломатия', 'Убеждение', 'Обман', 'Торговля', 'Проницательность']);
+let CS = null; // пол собеседника на время нажатия
+const vis = (g, id) => { try {
+  if (id === 'tf_talk' && C.tfPeople && g.tfCur) { const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); return p && p.sex; }
+  if (id === 'folk' && g.folkRole && C.folkPerson) { const p = C.folkPerson(g, g.folkRole, g.folkAt || g.loc); return p && p.sex; }
+  if (id === 'trd' && g.trdKey && C.trdPerson) { const p = C.trdPerson(g, g.trdKey); return p && p.sex; }
+  if (/^(kv|vesely|bansh|tf_)/.test(String(id)) && g.kvCur && g.kvLoc && g.kvLoc[g.kvCur]) return g.kvLoc[g.kvCur].sex;
+} catch (e) {} return null; };
+const tierOf = h => { try { return C.dressTier ? C.dressTier(h) : 0; } catch (e) { return 0; } };
+C.dressCharm = h => { const t = tierOf(h); return t >= 4 ? 2 : t >= 3 ? 1 : 0; };
+const isForest = h => !!(h && (/^fw_/.test(String(h.mercId || '')) || h.forestWife));
+const inTown = g => { try { const n = C.CAMPS[g.camp].map.nodes[g.loc]; return !!(n && /город|крепость|острог|торг/.test(n.kind || '')); } catch (e) { return false; } };
+C.forestRags = (g, h) => isForest(h) && inTown(g) && tierOf(h) < 2;
+if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId) { const keep = CS; try { if (g && g.heroes) C._g = g; CS = g && !g.net ? vis(g, sceneId) : null; } catch (e) { CS = null; } try { return ch0.apply(this, arguments); } finally { CS = keep; } }; }
+const sk0 = R.skill;
+R.skill = function (h, skill) { let v = sk0.apply(this, arguments);
+  try { if (!h || !SOC.has(skill)) return v; const g = C._g;
+    if (CS && h.sex && CS !== h.sex) v += C.dressCharm(h);
+    if (g && C.forestRags(g, h)) v -= 1; } catch (e) {}
+  return v; };
+/* лавочник: нарядному уступают; лавочник другого пола — охотнее */
+if (C.trdDeal) { const d0 = C.trdDeal; C.trdDeal = function (g, key) { let k = d0.apply(this, arguments);
+  try { const h = (C.alive(g) || [])[0]; const t = tierOf(h); if (t >= 3) { const p = C.trdPerson && C.trdPerson(g, key); const add = t >= 5 ? 0.06 : t >= 4 ? 0.04 : 0.02; k += add * (p && h && p.sex && h.sex && p.sex !== h.sex ? 1.5 : 1); } } catch (e) {}
+  return k; }; }
+/* слово в лавке и в описании */
+if (C.wearFx) { const wf0 = C.wearFx; C.wearFx = function (x) { let t = wf0.apply(this, arguments);
+  try { const b = x && base(x.id), T = C.DRESS_T[b] || 0, s = C.dressSex(b);
+    if (T >= 3) t += `; ${s === 'f' ? 'мужчины' : s === 'm' ? 'женщины' : 'люди другого пола'} смотрят иначе — разговор с ними легче, ${T >= 4 ? 'заметно' : 'чуть'}; торговцы уступают`;
+    if (s) t += `; ${s === 'f' ? 'женское' : 'мужское'}`; } catch (e) {}
+  return t; }; }
+/* лесная в городе: в рванине — косятся; в нарядном — не узнать */
+const so = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+  try { if (!sc || !g || g.net || !inTown(g)) return sc; const n = C.CAMPS[g.camp].map.nodes[g.loc]; if (!n || n.scene !== id) return sc;
+    const W = (g.mercs || []).filter(isForest); if (!W.length) return sc; const k = g.loc + '|' + g.day; g.dcSeen = g.dcSeen || {}; if (g.dcSeen[k]) return sc; g.dcSeen[k] = 1;
+    const nice = W.filter(h => tierOf(h) >= 3), rag = W.filter(h => tierOf(h) < 2), first = s => String(s).split(' ')[0];
+    const L = [];
+    if (nice.length) L.push(`${nice.map(h => first(h.name)).join(' и ')} в нарядном — и не узнать лесн${nice.length > 1 ? 'ых' : 'ую'}: на ${nice.length > 1 ? 'них' : 'неё'} оглядываются, как на горожан${nice.length > 1 ? 'ок' : 'ку'}.`);
+    if (rag.length) L.push(`На ${rag.map(h => first(h.name)).join(' и ')} косятся: лесн${rag.length > 1 ? 'ых' : 'ую'} в ${rag.length > 1 ? 'их' : 'её'} рванине видно за версту. Швея в городе нашла бы что предложить.`);
+    if (L.length) sc.lines = (sc.lines || []).concat(L.map(t => ['n', t])); } catch (e) {}
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* night_tune.js */
 /* Колдовство — настройка ночей дома и молвы (Ник 25.11: «холодную урежь чуток, обычную семейную и жаркую подними по бенефитам;
    шансы, что узнают свои и что дойдёт до жены по слухам, — пониже»). Без DOM. Числа — тайна мастера (C.NT).

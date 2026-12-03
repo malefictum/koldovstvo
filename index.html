@@ -29576,7 +29576,7 @@ C.wearAuto = function (h) {
   if (!h || !h.eq || h.wearAuto) return; h.wearAuto = 1;
   const used = new Set(Object.values(h.eq).filter(Boolean));
   C.WEAR_SLOTS.forEach(([k]) => { if (h.eq[k]) return; const want = k.startsWith('ring') ? 'ring' : k;
-    const id = h.inv.find(i => C.wearSlotOf(R.item(i)) === want && (!used.has(i) || h.inv.filter(x => x === i).length > 1)); if (id) { h.eq[k] = id; used.add(id); } });
+    const id = h.inv.find(i => C.wearSlotOf(R.item(i)) === want && (!C.wearFits || C.wearFits(h, i)) && (!used.has(i) || h.inv.filter(x => x === i).length > 1)); if (id) { h.eq[k] = id; used.add(id); } });
 };
 /* цвет одежды на фигурке — по верхней одежде */
 C.CLOAK_TINT = {svita_sherstyanaya: '#8a6a48', plashch_pohodnyy_korzno_prostoe: '#5f6e4c', korzno_knyazheskoe: '#9a2c2c', kaftan_shelkovyy: '#2f6a8f', mantiya_grubaya_votola: '#a8936c', mantiya_rasshitaya_oblachenie: '#3d4c94'};
@@ -52721,7 +52721,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032304"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032304"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032304"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032304"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612032311"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612032311"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612032311"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612032311"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53955,7 +53955,7 @@ function heroSheet(h) {
     ${C.heroStatus ? (() => { const st = C.heroStatus(g, h); return `<div class="hstate"><b>Состояние:</b> ${st.length ? st.map(x => `<span class="hs ${x.cls}" title="${esc(x.why)}">${esc(x.t)}</span>`).join(' ') + `<div class="note">${esc(st.map(x => x.why).join(' '))}</div>` : '<span class="hs up">бодр и здоров</span>'}</div>`; })() : ''}
     <div class="doll"><div class="dcol">${slot('head', 'Шлем', x => R.isArmor(x) && x.slot === 'голова')}${slot('body', 'Доспех', x => R.isArmor(x) && x.slot === 'тело')}${slot('shield', 'Щит / вторая рука', x => (R.isArmor(x) && x.slot === 'щит') || (R.offhandOk(x) && (x.id !== h.eq.weapon || h.inv.filter(y => y === x.id).length > 1)))}</div>
       <canvas class="dfig" data-doll="${h.id}" width="400" height="520"></canvas>
-      <div class="dcol">${slot('weapon', 'Оружие', x => R.isWeapon(x) && !['лук', 'самострел', 'праща'].includes(x.group))}${slot('ranged', 'Стрелковое', x => R.isWeapon(x) && ['лук', 'самострел', 'праща', 'метательное'].includes(x.group))}</div>    ${C.WEAR_SLOTS ? `<div class="dwear">${C.WEAR_SLOTS.map(([k, lab]) => slot(k, lab, x => { const w = C.wearSlotOf(x); return k.startsWith('ring') ? w === 'ring' && (x.id !== h.eq[k === 'ring1' ? 'ring2' : 'ring1'] || h.inv.filter(y => y === x.id).length > 1) : w === k; })).join('')}${C.horseOf ? slot('mount', 'Конь', x => /^kon_/.test(x.id)) : ''}</div>` : ''}</div>
+      <div class="dcol">${slot('weapon', 'Оружие', x => R.isWeapon(x) && !['лук', 'самострел', 'праща'].includes(x.group))}${slot('ranged', 'Стрелковое', x => R.isWeapon(x) && ['лук', 'самострел', 'праща', 'метательное'].includes(x.group))}</div>    ${C.WEAR_SLOTS ? `<div class="dwear">${C.WEAR_SLOTS.map(([k, lab]) => slot(k, lab, x => { const w = C.wearSlotOf(x); if (C.wearFits && !C.wearFits(h, x)) return false; return k.startsWith('ring') ? w === 'ring' && (x.id !== h.eq[k === 'ring1' ? 'ring2' : 'ring1'] || h.inv.filter(y => y === x.id).length > 1) : w === k; })).join('')}${C.horseOf ? slot('mount', 'Конь', x => /^kon_/.test(x.id)) : ''}</div>` : ''}</div>
     ${C.beltOf ? beltBlock(h) : ''}
     ${h.kind === 'merc' ? '<p class="note">Наёмник ходит в своём. Дать ему вещь можно — через «Обмен», он сам наденет лучшее; забрать нельзя, и надетое он не снимает.</p>' : ''}
     ${C.horseOf && h.inv.some(x => /^kon_/.test(x)) ? `<p class="note">Конь: ${h.eq.mount && h.inv.includes(h.eq.mount) ? esc((R.item(h.eq.mount) || {}).name) + ' — ' + esc(C.horseFacts(h.eq.mount)) : 'не выбран — в бой и в дорогу сядет на самого резвого'}. В бой верхом — только на ездовом или боевом коне, не в подземелье и не на улицах.</p>` : ''}
@@ -54287,7 +54287,7 @@ function itemNote(x) {
   if (x.dmg) p.push('урон ' + x.dmg);
   if (x.def) p.push('Защита +' + x.def);
   if (HELM_SAVE_TXT[x.id]) p.push(critWord(HELM_SAVE_TXT[x.id]) + ' гасит крит');
-  if (C.wearSlotOf && C.wearSlotOf(x)) { const f = C.wearFx(x); p.push('носится: ' + ({hands: 'руки', legs: 'ноги', feet: 'обувь', cloak: 'плащ', neck: 'шея', ring: 'кольцо', dress: 'наряд', belt: 'пояс', ubor: 'головной убор', head: 'голова', body: 'тело'})[C.wearSlotOf(x)] || 'на себе' + (f ? ' — ' + f : '')); }
+  if (C.wearSlotOf && C.wearSlotOf(x)) { const f = C.wearFx(x); p.push('носится: ' + (({hands: 'руки', legs: 'ноги', feet: 'обувь', cloak: 'плащ', neck: 'шея', ring: 'кольцо', dress: 'наряд', belt: 'пояс', ubor: 'головной убор', head: 'голова', body: 'тело'})[C.wearSlotOf(x)] || 'на себе') + (f ? ' — ' + f : '')); }
   if (C.toolFx && C.isTool(x.id)) { const t = C.toolFx(x.id); if (t[0]) p.push(t[0]); if (t.length > 1) p.push(t.slice(1).join('; ')); }
   const n = cleanNote(x.notes); if (n) p.push(n.length > 90 ? n.slice(0, 88).replace(/\s+\S*$/, '') + '…' : n);
   return p.join(' · ');
