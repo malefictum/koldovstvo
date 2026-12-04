@@ -2203,16 +2203,17 @@ const pledgeTick = g => { try { const d = day(g);
 C.WIVES.OPEN = C.WIVES.OPEN || {kap: 1, oko: 0};
 const OKO_CLS = ['chernets', 'obetnik'];
 const trustOf = (g, k) => ((g.chron && g.chron.trust) || {})[k] || 0;
+/* что она видит: звезду Ока на шее (Ник 5.12: «будто она знает мою славу в Оке») — о храмовой славе ей знать неоткуда */
+const okoFaith = h => { try { const n = h && h.eq && h.eq.neck; return !!(n && C.signFaith && C.signFaith(n) === 'oko'); } catch (e) { return false; } };
 C.banshOpen = function (g, h) {
   if (!h) return false; if (C.forestTaken(g, h)) return true; // спасителя знают и так
-  if (OKO_CLS.includes(h.cls)) return false;
-  return trustOf(g, 'kap') >= K().OPEN.kap && trustOf(g, 'oko') <= K().OPEN.oko;
+  if (OKO_CLS.includes(h.cls) || okoFaith(h)) return false;
+  return trustOf(g, 'kap') >= K().OPEN.kap; /* Ник 5.12: «только капища. я же от их веры отказался. репутация одно, а вера — другое» — доверие Ока не мешает, мешает только вера в Око */
 };
 C.banshWhy = function (g, h, b) { return OKO_CLS.includes(h.cls) ? `Звезду у вас на груди ${v(b, 'он', 'она')} увидел${v(b, '', 'а')} раньше лица.`
-    : trustOf(g, 'oko') > K().OPEN.oko ? 'От вас пахнет храмом: Око вам доверяет — значит, ей с вами нельзя.' : 'В капищах о вас не слышали ни доброго, ни худого — а значит, вы для неё такой же, как все со Звездой.'; };
+    : okoFaith(h) ? 'У вас на шее звезда Ока — она смотрит на неё, а не на вас. Ей с вами нельзя.' : 'В капищах о вас не слышали ни доброго, ни худого — а значит, вы для неё такой же, как все со Звездой.'; };
 C.banshClosed = function (g, h, b) {
-  const n = v(b, 'Он', 'Она'), why = OKO_CLS.includes(h.cls) ? `Звезду у вас на груди ${v(b, 'он', 'она')} увидел${v(b, '', 'а')} раньше лица.`
-    : trustOf(g, 'oko') > K().OPEN.oko ? 'От вас пахнет храмом: Око вам доверяет — значит, ей с вами нельзя.' : 'В капищах о вас не слышали ни доброго, ни худого — а значит, вы для неё такой же, как все со Звездой.';
+  const n = v(b, 'Он', 'Она'), why = C.banshWhy(g, h, b);
   return `${n} парит молча, глядя мимо. На вопросы — «да, хозяин», «нет, хозяин». Имени не говорит. ${why}`;
 };
 
