@@ -29370,6 +29370,7 @@ const decl = (n, s) => (Q.decl ? Q.decl(n, s) : {n, g: n, d: n, a: n, i: n, p: n
 /* ---------- кто был этой ночью ---------- */
 const PL = g => (g.pillow = g.pillow || {});
 const mark = (g, key, h, who) => { if (!g || !key || !h || g.net) return; PL(g)[key] = Object.assign({d: day(g), hid: h.id, asked: {}}, who || {}); };
+C.pillowMark = mark;
 C.pillowOn = (g, key) => { const P = g && g.pillow && g.pillow[key]; return P && day(g) - P.d <= 1 ? P : null; };
 { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
   try { if (g && h && o && !(C.kvTooDrunk && C.kvTooDrunk(h))) { if (o.loc) mark(g, 'kv:' + o.loc, h); else if (o.m) mark(g, 'merc:' + o.m.id, h);
@@ -29389,6 +29390,7 @@ const whoOf = (g, key) => { const P = C.pillowOn(g, key); if (!P) return null; c
     const fr = (g.folkRel || {})[role + '@' + at] || {}; if (!p && !s.n) return null; const n = (p && p.n) || s.n, sx = (p && p.sex) || s.sex;
     return {key, n, sex: sx, face: (p && p.face) || s.face, t: (p && p.t) || s.t, role, at, wife: fr.bond === 'wed' && fr.who === h.id, rel: fr, h, ref: {role, at}, master: !!(C.FOLK && C.FOLK[role]) && !/^sp_/.test(role)}; }
   if (/^merc:/.test(key)) { const m = (g.mercs || []).find(x => x && x.id === key.slice(5)); return m ? {key, n: m.name, sex: m.sex, face: m.portrait, t: '', m, h, ref: m, wife: !!((m.mw && m.mw.tier === 'wed') || (m.fwComp) || (m.vcComp && m.vcComp.wed))} : null; }
+  if (P.gen) return {key, n: P.n, sex: P.sex, face: P.face, t: P.t, h, ref: P.ref || {n: P.n}, tf: P.tf || null, master: false, rel: null};
   if (/^bv:/.test(key)) { const W = {key, n: P.n, sex: P.sex, t: P.ves ? 'девица из весёлого дома' : 'банщица', paid: 1, ves: P.ves, h, ref: {n: P.n}};
     try { const b = (g.bansh || {})[g.camp + '|' + key.slice(3) + '|' + P.sex + (P.ves ? '|ves' : '')]; if (b && !b.closed && !(g.banshRun || {})[b.key] && (P.ves ? (P.sp || 1) >= 2 : C.banshSpecial && C.banshSpecial(g, key.slice(3))) && !(C.banshOpen && !C.banshOpen(g, h))) { const BB = (g.banshB = g.banshB || {}), bk = b.key + '|' + h.id; W.sav = {b, B: (BB[bk] = BB[bk] || {n: 0})}; W.n = b.n; W.ref = {n: b.n}; } } catch (e) {}
     return W; }
@@ -29455,7 +29457,7 @@ const OPEN = {krot: '{n} лежит, уткнувшись тебе в плечо
   vesel: '{n} ещё смеётся, но голос другой — тёплый, сонный, честный: «Ночью врать — грех. Спрашивай».', bespok: '{n} садится, обхватив колени: «Ну? Спрашивай, пока я добр[ый|ая]. Сегодня — ни слова лжи. Слово даю».'};
 
 /* ---------- тайна (folk_secrets): признается сразу ---------- */
-const secretOf = (g, W) => { if (!C.fsecOf || !C.fsecPerson || !W.role || !W.at || !W.master) return null; try { const p = C.fsecPerson(g, W.at, 'm:' + W.role); const x = p && C.fsecOf(g, W.at, p);
+const secretOf = (g, W) => { if (!C.fsecOf || !C.fsecPerson || !((W.role && W.at && W.master) || W.tf)) return null; try { const p = W.tf ? C.fsecPerson(g, W.tf.at, W.tf.id) : C.fsecPerson(g, W.at, 'm:' + W.role); const x = p && C.fsecOf(g, W.tf ? W.tf.at : W.at, p);
   const st = x && g.fsec && g.fsec.st && g.fsec.st[x.key]; if (!x || (st && /open|done|fail/.test(st.st || ''))) return null; return x; } catch (e) { return null; } };
 
 /* ---------- сцена ---------- */
@@ -29537,5 +29539,118 @@ const tick = g => { if (!g || !g.heroes || !C.fcSendHome) return; (g.mercs || []
   const t = `Ночью ${m.name} вдруг замирает у костра, кладёт ладонь на живот и долго слушает. Утром собирает узел: «Пора. Рожать — со своими, в лесу. Не ходи за мной — так у нас не делают. Вернусь — с ним»`;
   C.note(g, t); try { C.fcSendHome(g, m.id, 'bye'); } catch (e) {} }); };
 if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments); try { if (g && g.day !== d0) tick(g); } catch (e) {} return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tavern_company.js */
+/* Колдовство — компания за чаркой (Ник 5.12: «если ты в таверне выпил — там должны быть опции угостить того, кто там вечером есть.
+   А то пить одному не надо. И тут есть шанс напиться и того, с кем пил, и всё может сразу залететь в постельную сцену. И там могут
+   быть вечером мастера и разные сельские. И в итоге ты можешь даже разговорить того, кто скрывался»).
+   • Кто в корчме: вечером и поздно — торговцы и мастера, чей распорядок нынче «в корчме» (npc_schedule), и пара здешних жителей —
+     взрослых (молодёжь и дети в корчме не сидят). Всё по часам и дню: завтра — другие лица.
+   • У стойки (tavern_drink): строка «За столами — …» и «Подсесть с чаркой: …» к каждому. За столом (tc_table):
+     «Выпить вместе — …» (платишь за двоих; хмелеете оба), «Расспросить, что слышно» (после первой — слухи, байки),
+     «Разговорить: что у тебя на душе?» — у кого есть тайна (folk_secrets): со второй-третьей чарки язык развязывается, и он
+     выкладывает то, что прятал, — сколько бы отряд ни дорос (проверка Очарования с Дипломатией, чем пьянее — тем легче).
+   • Напились оба, он (она) другого пола и взрослый, герой не под обетом — может «сразу залететь» в постель: она (он) зовёт
+     своим голосом по нраву (temper.js), «Пойти с ней (ним)» — ночь (C.kvAfter, как с гостем: слухи, следы, дети — как везде),
+     и тут же постельный разговор (pillow.js) — где тайну скажут и без проверки. Слишком пьян — засыпает, ночи не было.
+   • Отношение мастера и жителя после хорошей чарки — чуть теплее. Без DOM, без чисел в интерфейсе. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !C.drink || !C.drinksHere) return;
+C.TCOMP = Object.assign({MAX: 4, TF_EVERY: 4, TF_MAX: 2, BED: 0.15, BED_STEP: 0.12, DC: 15}, C.TCOMP || {}); // тайна мастера
+const K = () => C.TCOMP;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const pickH = (L, s) => L[hsh(s) % L.length];
+const decl = (n, s) => (Q.decl ? Q.decl(n, s) : {n, g: n, d: n, a: n, i: n, p: n});
+const nodeOf = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes || {})[g.loc] || null;
+const sx = (p, m, f) => p && p.sex === 'f' ? f : m;
+const evening = g => { const ph = C.nsPhase ? C.nsPhase(g) : null; return ph === 'vecher' || ph === 'pozdno'; };
+const drinker = g => { const hs = C.alive(g); return hs.find(x => x.id === g.drinkWho) || hs[0]; };
+
+/* ---------- кто сидит в корчме ---------- */
+C.tcHere = function (g) { const out = []; if (!g || g.net || !evening(g)) return out; const at = g.loc;
+  try { (C.trdRoster ? C.trdRoster(g, at) : []).forEach(r => { const k = C.trdKey(r, at); if (C.nsTrdWhere && C.nsTrdWhere(g, k) === 'korchma') { const p = C.trdPerson(g, k); if (p) out.push({pid: 'trd:' + k, n: p.n, t: p.t, sex: p.sex, face: p.face, age: 'adult', role: p.folk || null, at, trd: k, nrav: p.nrav}); } }); } catch (e) {}
+  try { (C.folkHere ? C.folkHere(g) : []).forEach(role => { if (/^sp_/.test(role) || out.some(x => x.role === role)) return; if (!C.nsFolkWhere || C.nsFolkWhere(g, role) !== 'korchma') return;
+    const fr = (g.folkRel || {})[role + '@' + at]; if (fr && fr.bond) return; const p = C.folkPerson(g, role, at); if (p) out.push({pid: 'm:' + role, n: p.n, t: p.t, sex: p.sex || 'm', face: p.face, age: 'adult', role, at}); }); } catch (e) {}
+  try { (C.tfPeople ? C.tfPeople(g, at) : []).filter(p => p && (p.age === 'adult' || p.age === 'old') && p.st !== 'kid' && hsh(p.id + '|tc|' + day(g)) % K().TF_EVERY === 0).slice(0, K().TF_MAX)
+    .forEach(p => out.push({pid: 'tf:' + p.id, n: p.n, t: p.t, sex: p.sex, face: p.face, age: p.age, at, tf: p.id, nrav: p.nrav})); } catch (e) {}
+  return out.slice(0, K().MAX); };
+const T = g => { g.tc = g.tc && g.tc.d === day(g) && g.tc.at === g.loc ? g.tc : {d: day(g), at: g.loc, p: {}}; return g.tc; };
+const stOf = (g, pid) => { const S = T(g); return (S.p[pid] = S.p[pid] || {cups: 0}); };
+const ref = P => P.role ? {role: P.role, at: P.at} : {n: P.n, nrav: P.nrav, pid: P.pid};
+const temper = (g, P) => (C.temperOf ? C.temperOf(g, ref(P)) : 'spok');
+const relUp = (g, P, d) => { try { if (P.role && C.relAdd) C.relAdd(g, P.role, P.at, d, 'пили вместе'); else if (P.tf && g.tf) { const r = ((g.tf[g.camp + '|' + P.at] || {})[P.tf]); if (r) r.rel = Math.min(100, (r.rel || 0) + d * 2); } } catch (e) {} };
+const secretX = (g, P) => { try { if (!C.fsecOf || !C.fsecPerson) return null; const p = C.fsecPerson(g, P.at, P.role ? 'm:' + P.role : P.tf); if (!p) return null; const x = C.fsecOf(g, P.at, p);
+  const st = x && g.fsec && g.fsec.st && g.fsec.st[x.key]; return x && !(st && /told|open|done|fail/.test(st.st || '')) ? x : null; } catch (e) { return null; } };
+const adult = h => { try { const a = C.ageOf ? C.ageOf(h) : null; return a == null || a >= 18; } catch (e) { return true; } };
+const bedOk = (g, h, P) => !!(h && P && P.sex !== h.sex && P.age === 'adult' && adult(h) && h.kind !== 'merc' && !(C.vowChaste && C.vowChaste(h)));
+
+/* ---------- говор за чаркой: нрав × хмель ---------- */
+const SAY = {
+  krot: ['{n} пьёт мелкими глотками и краснеет: «Я вообще-то не пью… Ну, разве с хорошим человеком»', '{n} уже смелее смотрит в глаза: «Ты не смейся, но мне с тобой спокойно»', '{n} кладёт голову на руку и смотрит на тебя снизу вверх, улыбаясь неизвестно чему.'],
+  spok: ['{n} степенно чокается: «За знакомство. Пить — так с толком»', '{n} оттаивает, рассказывает про своё ремесло, а потом вдруг — про своё житьё, хоть никто не спрашивал.', '{n} ставит кружку дном вверх: «Хорош… Хотя — наливай ещё одну. Последнюю»'],
+  vesel: ['{n} хохочет на всю корчму: «Вот это я понимаю — угощение! За тебя!»', '{n} затягивает песню, сбивается, смеётся и тащит тебя подпевать.', '{n} пытается станцевать на лавке, едва не падает тебе на руки — и не очень-то торопится вставать.'],
+  bespok: ['{n} опрокидывает чарку залпом и стучит ею по столу: «Ещё! И не жалей!»', '{n} спорит с соседним столом, едва не лезет в драку и тут же мирится — обнимая тебя.', '{n} хватает тебя за ворот и говорит прямо в лицо: «Ты мне нравишься. Не спорь. Мне видней»']};
+const sayLine = (g, P, cups) => { const L = SAY[temper(g, P)] || SAY.spok; return L[Math.min(L.length - 1, Math.max(0, cups - 1))].replace(/\{n\}/g, first(P.n)); };
+
+/* ---------- у стойки: кто здесь, подсесть ---------- */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || id !== 'tavern_drink' || !g || g.net || !Array.isArray(sc.choices)) return sc; const L = C.tcHere(g);
+    if (!L.length) { if (evening(g)) sc.lines = (sc.lines || []).concat([['n', 'За столами — одни чужие, с дороги: молчат, пьют каждый своё.']]); return sc; }
+    sc.lines = (sc.lines || []).concat([['n', 'За столами вечером — ' + L.map(p => `${p.n}, ${p.t}`).join('; ') + '. Пить одному — тоска.']]);
+    let i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0; const back = sc.choices.findIndex(c => /^Назад/.test(c.label || c.t || ''));
+    const add = L.map(P => ({i: i++, label: `Подсесть с чаркой: ${decl(first(P.n), P.sex).d} (${P.t})`, t: '', card: {face: P.face, n: P.n, sub: P.t + ' · в корчме'}, do: g2 => { g2.tcCur = {pid: P.pid, last: null}; return 'tc_table'; }}));
+    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, ...add); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* ---------- за столом ---------- */
+const SC = {};
+SC.tc_table = g => { const c = g.tcCur || {}, P = C.tcHere(g).find(x => x.pid === c.pid), h = drinker(g);
+  if (!P || !h) return {title: 'Корчма', bg: 'tavern', art: 'tavern', lines: [['n', 'За тем столом уже пусто: человек ушёл домой.']], choices: [{t: 'Назад', do: g2 => { g2.tcCur = null; return 'tavern_drink'; }}]};
+  const S = stOf(g, P.pid), lines = [], ch = [], ds = C.drinksHere(g).slice().sort((a, b) => a.price - b.price), d = ds[Math.min(1, ds.length - 1)];
+  lines.push(['n', S.cups ? sayLine(g, P, S.cups) : `${P.n} поднимает глаза от кружки: «Подсаживайся, коли с чаркой». Пьёт ${h.name}; ${h.name} — ${C.drunkWord(h)}.`]);
+  if (c.last) lines.push(['n', c.last]);
+  if (S.bed && !S.bedDone) { /* зовёт */ lines.push(['n', S.bed]);
+    ch.push({t: `Пойти с ${sx(P, 'ним', 'ней')}`, own: h.id, do: g2 => { const S2 = stOf(g2, P.pid), h2 = drinker(g2); S2.bedDone = 1; return night(g2, h2, P); }});
+    ch.push({t: 'Отказаться — не сегодня', own: h.id, do: g2 => { const S2 = stOf(g2, P.pid); S2.bedDone = 1; g2.tcCur.last = pickH([`${first(P.n)} пожимает плечами: «Дело хозяйское»`, `${first(P.n)} фыркает и отворачивается — но через минуту уже смеётся с другими.`], P.pid + day(g2)); return 'tc_table'; }}); }
+  if (d) ch.push({t: `Выпить вместе: ${d.name.toLowerCase()} — ${R.priceText(d.price * 2)}`, own: h.id, if: g2 => (g2.purse || 0) >= d.price * 2 && (drinker(g2).drunk || 0) < C.drunkLimit(drinker(g2)) * 1.7 && stOf(g2, P.pid).cups < 5,
+    off: g2 => (g2.purse || 0) < d.price * 2 ? 'не хватает серебра' : stOf(g2, P.pid).cups >= 5 ? `${first(P.n)} уже под столом` : `${h.name} уже под лавкой`,
+    do: g2 => { const h2 = drinker(g2), S2 = stOf(g2, P.pid); const r = C.drink(g2, h2, d.id); if (r.err) { g2.tcCur.last = r.err; return 'tc_table'; } g2.purse = Math.max(0, (g2.purse || 0) - d.price); S2.cups++;
+      if (S2.cups === 1) relUp(g2, P, 1); g2.tcCur.last = null;
+      if (bedOk(g2, h2, P) && !S2.bed && !S2.bedDone && S2.cups >= 2 && C.isDrunk && (C.isDrunk(h2) || (h2.drunk || 0) >= C.drunkLimit(h2) * 0.5)) { const tp = temper(g2, P), cha = R.mod ? R.mod((h2.stats || {}).cha || 10) : 0;
+        const p = K().BED + K().BED_STEP * (S2.cups - 2) + 0.05 * cha + (tp === 'bespok' || tp === 'vesel' ? 0.1 : tp === 'krot' ? -0.05 : 0);
+        if (R.rand() < p) S2.bed = (C.temperLine && C.temperLine(g2, Object.assign({}, P, ref(P)), h2, 'invite', {heat: S2.cups >= 4 ? 'strast' : 'igra', salt: P.pid + day(g2)})) || `${first(P.n)} наклоняется к самому уху: «Наверху есть комната. Пойдём?»`; }
+      return 'tc_table'; }});
+  if (S.cups >= 1 && !S.r) ch.push({t: 'Расспросить, что слышно', free: 1, do: g2 => { const S2 = stOf(g2, P.pid); S2.r = 1; let t = null;
+    try { if (P.trd && C.trdRumor) t = C.trdRumor(g2, P.trd); } catch (e) {} try { if (!t && C.folkRumor) { t = C.folkRumor(g2); if (/разводит руками/.test(t || '')) t = null; } } catch (e) {}
+    try { if (!t && C.bayka) t = `${first(P.n)} хохочет и рассказывает байку: «${C.bayka(g2)}»`; } catch (e) {}
+    g2.tcCur.last = t || `${first(P.n)} машет рукой: «Тихо всё. Пей лучше»`; if (t) C.note(g2, g2.tcCur.last); return 'tc_table'; }});
+  const x = secretX(g, P);
+  if (x && S.cups >= 2 && !S.sec) ch.push({t: 'Разговорить: что у тебя на душе? (Очарование, Дипломатия)', own: h.id, do: g2 => { const S2 = stOf(g2, P.pid), h2 = drinker(g2); S2.sec = 1;
+    const dc = K().DC - 2 * Math.min(4, S2.cups) - (C.isDrunk && C.isDrunk(h2) ? -2 : 0), r = C.bestCheck ? C.bestCheck(g2, 'cha', 'Дипломатия', dc) : {ok: R.rand() < 0.5}; g2.lastCheck = r;
+    if (!r.ok) { g2.tcCur.last = pickH([`${first(P.n)} вдруг трезвеет глазами: «Э, нет. Пить — пью, а душу не пропиваю»`, `${first(P.n)} начинает было — и осекается: «Да ну. Байки это. Наливай»`], P.pid + day(g2)); return 'tc_table'; }
+    try { if (C.fsecHear) C.fsecHear(g2, x.key, sx(P, 'Сам', 'Сама') + ' проболтал' + sx(P, 'ся', 'ась') + ' за чаркой.', true); } catch (e) {}
+    g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'tc_table'}; return 'fs_talk'; }});
+  ch.push({t: 'Вернуться к стойке', free: 1, do: g2 => { g2.tcCur = null; return 'tavern_drink'; }});
+  return {title: `${P.n}, ${P.t}`, bg: 'tavern', art: 'tavern', face: P.face, faceName: P.n, faceSub: (C.TEMPER_LBL ? C.TEMPER_LBL[temper(g, P)] + ' · ' : '') + 'за чаркой', lines, choices: ch}; };
+
+/* ночь после корчмы — и сразу постельный разговор */
+const night = (g, h, P) => {
+  if (C.kvTooDrunk && C.kvTooDrunk(h)) { g.tcCur.last = `Наверху ${h.name} падает на лавку и засыпает, не сняв сапог. ${first(P.n)} хохочет, накрывает тебя своим платком — и уходит. Ночи не случилось.`; C.note(g, g.tcCur.last); return 'tc_table'; }
+  const t = pickH([`Комната наверху тесная, лавка узкая, внизу гудит корчма. ${first(P.n)} задвигает засов — и до утра вам нет дела ни до кого.`,
+    `${first(P.n)} тянет тебя по скрипучей лестнице, смеясь и шикая на самих себя. Дверь, засов, темнота — и хмель уходит куда-то, остаётся только ${sx(P, 'он', 'она')}.`], P.pid + day(g));
+  C.note(g, t); try { C.kvAfter(g, h, {kind: 'guest', p: {n: P.n, sex: P.sex}, spirit: 2}); } catch (e) {} relUp(g, P, 2); if (C.passH) try { C.passH(g, 3); } catch (e) {}
+  const key = P.role ? 'm:' + P.role + '@' + P.at : 'tc:' + P.pid;
+  if (C.pillowMark && C.pillowOpen) { C.pillowMark(g, key, h, P.role ? null : {gen: 1, n: P.n, sex: P.sex, face: P.face, t: P.t, ref: ref(P), tf: P.tf ? {at: P.at, id: P.tf} : null});
+    g.tcCur = null; g.plCur = {key, back: 'tavern_drink', bg: 'tavern', log: [['n', t]]}; return 'pillow'; }
+  g.tcCur.last = t; return 'tc_table'; };
+Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
