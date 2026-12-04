@@ -4421,6 +4421,57 @@ C.sceneOf = function (g, id) {
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* inn_spouse.js */
+/* Колдовство — inn_spouse: венчанная жена (муж) из спутников ночует с супругом и в корчме (Ник 4.12: «конечно. по умолчанию она,
+   если твоя жена, может решить, если номер богаче, — устроить ночь пожарче»).
+   • Как лесная жена (forest_companion): ночлег под крышей — вместе, сам собой, без кнопки. Та же ночь, что «Провести ночь с …» у костра
+     (w2_mercwed, mw_fire): ночь вдвоём на сегодня занята, дух, тепло в семье (divorce.js: чаша мира), возможное дитя (C.kidsNight).
+   • Разряд ночлега решает, какой будет ночь: в общей избе — просто рядом под одной овчиной; горница на двоих — тихая и тёплая;
+     купеческая светлица и знатные палаты — она (он) может решить устроить ночь пожарче: больше духа, крепче узы.
+   • Решает она сама: от нрава и случая (в палатах — почти всегда, в светлице — чаще да, чем нет). Чисел игрок не видит.
+   • Однополых браков нет (ступень 'wed' их не знает); лесные жёны — в своём модуле. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.lodge || !C.CAMPS) return;
+C.INNSP = Object.assign({HOT: {merchant: 0.6, noble: 0.9}, BOLD: ['lihoy', 'star'], SHY: ['nabozhny', 'trus']}, C.INNSP || {});
+const K = () => C.INNSP;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+const pick = (a, salt) => a[hsh(salt) % a.length];
+const sx = (p, m, f) => p && p.sex === 'f' ? f : m;
+const fill = (t, h, m) => t.replace(/\{m\}/g, first(m.name)).replace(/\{h\}/g, first(h.name)).replace(/\{ma\}/g, sx(m, '', 'а')).replace(/\{mon\}/g, sx(m, 'он', 'она')).replace(/\{mego\}/g, sx(m, 'его', 'её')).replace(/\{mzh\}/g, sx(m, 'муж', 'жена'));
+/* ночь — по разряду; «жарче» — её решение */
+const T = {
+  poor: ['В общей избе не до нежностей: {m} ложится рядом на лавку, под одну овчину, и засыпает, держа вас за руку. Храп со всех сторон — а вам всё равно хорошо.',
+    'На сеновале колко и пахнет конюшней. {m} смеётся в темноте: «Как в молодости, а?» — и прижимается к вам от холода, пока не уснёт.'],
+  peasant: ['Горница на двоих — своя. {m} задвигает засов, ставит лучину на подоконник и долго расчёсывает волосы, глядя на вас. Ночь тихая и тёплая.',
+    'В горнице жарко натоплено. {m} садится на лавку, стягивает сапоги и вздыхает: «Своя дверь. Хоть на одну ночь». Засыпаете вы вместе, не размыкая рук.'],
+  rich: ['Светлица с периной и замком на двери. {m} обходит её, трогает расписные ставни: «Когда ещё так?» — и, повернув ключ, оборачивается к вам. Ночь выходит долгой, и сна в ней — меньше всего.',
+    'Перина, свечи, на столе — кувшин мёда. {m} наливает две чарки, одну выпивает сам{ma}, вторую подносит вам — и дальше разговор идёт уже без слов. До рассвета.'],
+  noble: ['Палаты с изразцовой печью и медвежьими шкурами. {m} отсылает слугу, гасит лишние свечи и говорит негромко: «Сегодня ты мой{ma2} — и больше {hnich}». Ночь выходит такая, что поутру оба улыбаетесь без причины.',
+    'В палатах тепло, как летом. {m} велит не будить до полудня, сбрасывает дорожное и смеётся: «Раз уж мы нынче князья — будем жить по-княжески». И живёте — до самого утра.'],
+  calm: ['Светлица хороша, но {m} устал{ma} с дороги: умывается, ложится и тянет вас к себе — просто полежать рядом. Засыпает {mon} {mfirst}, и вам от этого почему-то спокойно.']};
+const fill2 = (t, h, m) => fill(t, h, m).replace(/\{mfirst\}/g, sx(m, 'первым', 'первой')).replace(/\{hnich\}/g, sx(h, 'ничей', 'ничья'));
+const pairs = g => (g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && !m.fwComp && m.mw && m.mw.tier === 'wed' && m.mw.who && m.mw.fireDay !== day(g))
+  .map(m => ({m, h: C.alive(g).find(x => x.id === m.mw.who)})).filter(x => x.h && !x.h.dead && x.h.sex !== x.m.sex);
+C.innSpouseNight = function (g, tierId) { const out = []; if (!g || !g.heroes || g.net) return out;
+  for (const {m, h} of pairs(g)) { const M = m.mw; M.fireDay = day(g); const tid = tierId || 'peasant', bold = K().BOLD.includes(m.nrav || ''), shy = K().SHY.includes(m.nrav || '');
+    const pHot = (K().HOT[tid] || 0) + (bold ? 0.15 : 0) - (shy ? 0.25 : 0); const hot = pHot > 0 && (hsh(m.id + day(g) + 'hot') % 100) / 100 < pHot;
+    const L = tid === 'poor' ? T.poor : tid === 'peasant' ? T.peasant : hot ? (tid === 'noble' ? T.noble : T.rich) : T.calm;
+    let t = pick(L, m.id + day(g) + tid); t = t.replace('мой{ma2}', sx(h, 'мой', 'моя')); t = fill2(t, h, m);
+    try { if (C.spiritAdd) { C.spiritAdd(g, hot ? 2 : 1, hot ? 'Ночь, о которой не рассказывают.' : 'Ночь вдвоём под крышей.', h); C.spiritAdd(g, 1, 'Ночь вдвоём.', m); } } catch (e) {}
+    try { if (C.mwAdd && hot) C.mwAdd(g, m, 1); } catch (e) {}
+    try { if (C.heCupAdd && M.key) C.heCupAdd(g, M.key, -((C.HE || {}).CUP_CARE || 1) * (hot ? 2 : 1), hot ? 'жаркая ночь в корчме' : 'ночь вдвоём в корчме'); } catch (e) {}
+    try { if (C.kidsNight && tid !== 'poor') C.kidsNight(g, M.key); } catch (e) {}
+    C.note(g, t); out.push(t); }
+  return out; };
+const lo0 = C.lodge; C.lodge = function (g) { const tid = (C._innTier && C._innTier.id) || 'peasant'; const r = lo0.apply(this, arguments);
+  try { if (g && g.heroes) C.innSpouseNight(g, tid); } catch (e) {} return r; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* rescue_net.js */
 /* Колдовство — тайная сеть спасённых (Ник 29.11: «сёла, где живут спасённые, складываются в тайную сеть»).
    • Кто в сети: спасённые из бань и весёлых домов, что живут в сёлах края (g.kvLoc с fromBansh — младшие жёны и те, с кем
