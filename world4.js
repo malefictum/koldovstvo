@@ -1262,7 +1262,7 @@ C.vesPillow = function (g, h, b, B, gap) {
   const P = {n: b.n}, pk = (L, s2) => L[hsh(b.key + h.id + day(g) + (s2 || '')) % L.length](P);
   if (gap > K().VES_GAP && (B.trust || 0) > 0 && !B.plan) { B.trust = Math.max(0, B.trust - 1); return pk(PILLOW.gap); }
   if (B.plan) return pk(PILLOW.t3, 'p');
-  if (C.banshOpen && !C.banshOpen(g, h)) return `${b.n} делает всё, за что заплачено, — умело, равнодушно, глядя в потолок. Ни слова о себе.`;
+  if (C.banshOpen && !C.banshOpen(g, h)) return `${b.n} делает всё, за что заплачено, — умело, равнодушно, глядя в потолок. Ни слова о себе.` + (C.banshWhy ? ' ' + C.banshWhy(g, h, b) : ''); /* Ник 4.12: почему холодна — словами, как в бане */
   const att = C.kvAttract ? C.kvAttract(g, h, 19, {rank: 'merchant'}) : 1;
   const c = R.check(h, 'cha', 'Убеждение', K().VES_DC - Math.round((att - 1) * 4)); // тайный бросок
   if (!c || !c.ok) return pk(PILLOW.no);
@@ -2208,6 +2208,8 @@ C.banshOpen = function (g, h) {
   if (OKO_CLS.includes(h.cls)) return false;
   return trustOf(g, 'kap') >= K().OPEN.kap && trustOf(g, 'oko') <= K().OPEN.oko;
 };
+C.banshWhy = function (g, h, b) { return OKO_CLS.includes(h.cls) ? `Звезду у вас на груди ${v(b, 'он', 'она')} увидел${v(b, '', 'а')} раньше лица.`
+    : trustOf(g, 'oko') > K().OPEN.oko ? 'От вас пахнет храмом: Око вам доверяет — значит, ей с вами нельзя.' : 'В капищах о вас не слышали ни доброго, ни худого — а значит, вы для неё такой же, как все со Звездой.'; };
 C.banshClosed = function (g, h, b) {
   const n = v(b, 'Он', 'Она'), why = OKO_CLS.includes(h.cls) ? `Звезду у вас на груди ${v(b, 'он', 'она')} увидел${v(b, '', 'а')} раньше лица.`
     : trustOf(g, 'oko') > K().OPEN.oko ? 'От вас пахнет храмом: Око вам доверяет — значит, ей с вами нельзя.' : 'В капищах о вас не слышали ни доброго, ни худого — а значит, вы для неё такой же, как все со Звездой.';

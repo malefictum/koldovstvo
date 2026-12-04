@@ -43588,12 +43588,12 @@ const romanceOk = (g, role, at) => role !== 'temple' || isKap(g, at);
 const heroById = (g, id) => C.alive(g).find(h => h.id === id);
 const bonded = (g, h, kind) => Object.values(g.folkRel || {}).some(r => r.bond === kind && r.who === h.id);
 /* сердце героя занято: ответил кому-то другому — прочие не заигрывают */
-const taken = (g, h, self) => Object.values(g.folkRel || {}).some(r => r !== self && r.who === h.id && r.bond !== 'brat' && (r.answered || r.love || r.bond === 'wed'));
+const taken = (g, h, self) => Object.values(g.folkRel || {}).some(r => r !== self && r.who === h.id && r.bond !== 'brat' && r.bond !== 'wed' && (r.answered || r.love)); /* брак сердца не запирает (Ник 4.12) — запирает только другая любовь */
 /* к кому из отряда тянется: иного пола, ещё без семьи; при той же любви — тот, кого выбрали */
 const suitor = (g, role, at, p) => {
-  const r = C.relOf(g, role, at); if (r.who) { const h = heroById(g, r.who); if (h && h.sex !== p.sex && !(h.spouse && !r.bond)) return h; }
+  const r = C.relOf(g, role, at); if (r.who) { const h = heroById(g, r.who); if (h && h.sex !== p.sex) return h; } /* Ник 4.12: «а флирт и измены?» — женатому сердце не заказано; свадьбы при живом браке нет (см. «Сделать предложение») */
   if (!romanceOk(g, role, at)) return null;
-  const hs = C.alive(g).filter(h => h.kind !== 'merc' && h.sex !== p.sex && !bonded(g, h, 'wed') && !h.spouse && !taken(g, h, r) && !(C.vowSuitorOk && !C.vowSuitorOk(g, h, p, role, at)));
+  const hs = C.alive(g).filter(h => h.kind !== 'merc' && h.sex !== p.sex && !taken(g, h, r) && !(C.vowSuitorOk && !C.vowSuitorOk(g, h, p, role, at)));
   /* кто приглянулся — дело случая: выбирает один раз и держится выбора; чаще — того, кто помогал (подарки, дела) и кто обаятельнее */
   if (!hs.length) return null; const keep = hs.find(h => h.id === r.eye); if (keep) return keep;
   const fav = r.fav || {}, w = h => 1 + 2 * (fav[h.id] || 0) + Math.max(0, R.mod(h.stats.cha || 10));
@@ -43607,7 +43607,7 @@ const kin = (g, role, at, p) => { const r = C.relOf(g, role, at); if (r.who) ret
 /* кто в семье — для прочих навсегда только друг: сердце остывает до дружбы, больше не заигрывают */
 const settle = (g, role, at, r) => { if (r.bond || r.rep < 80) return;
   /* избранник женился на другом — сердце свободно, смотрит на следующего, кто помогает */
-  if (r.who) { const h0 = heroById(g, r.who); if (!h0 || h0.spouse || bonded(g, h0, 'wed')) { r.who = null; r.love = 0; r.answered = 0; r.rep = Math.min(r.rep, 85); } } const p = C.folkPerson(g, role, at); if (romanceOk(g, role, at) && suitor(g, role, at, p)) return; r.rep = 79; r.love = 0; r.who = null; };
+  if (r.who) { const h0 = heroById(g, r.who); if (!h0) { r.who = null; r.love = 0; r.answered = 0; r.rep = Math.min(r.rep, 85); } } const p = C.folkPerson(g, role, at); if (romanceOk(g, role, at) && suitor(g, role, at, p)) return; r.rep = 79; r.love = 0; r.who = null; };
 C.relSettle = g => Object.entries(g.folkRel || {}).forEach(([k, r]) => { const [role, at] = k.split('@'); if (C.FOLK[role]) settle(g, role, at, r); });
 const capOf = (g, r, role, at) => { if (r.bond || r.love) return 100; const p = C.folkPerson(g, role, at); return romanceOk(g, role, at) && suitor(g, role, at, p) ? 85 : 79; };
 C.relAdd = function (g, role, at, d, why) {
@@ -52745,7 +52745,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612042322"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612042322"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612042322"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612042322"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612050019"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612050019"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612050019"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612050019"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
