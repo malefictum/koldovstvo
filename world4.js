@@ -14996,6 +14996,96 @@ C.sceneOf = function (g, id) {
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* forest_hut.js */
+/* Колдовство — избушка в чаще (Ник 5.12: «если я спас лесную, я ей даю денег, чтобы она поселилась подальше от родной жены.
+   И где-то домик в лесу. И мои визиты родная жена знать не должна никак… узнать может, только если ты с ней с походом домой заявишься»).
+   • Женатый герой (жена не лесная) спасает банщицу или девицу из весёлого дома — кроме «увезти, жену бросить» есть второй путь:
+     «пристроить тайно — на избушку в чаще, подальше от жены». Платит за сруб и обзаведение; жена не брошена, слухов нет.
+   • Она селится у дальнего хутора (выселок, мельницы, села) — как можно дальше от села жены, лучше в другом краю. В людях —
+     «живёт одна в избушке в чаще». Навещать — как знакомую (vesely.js: «Навестить», «Остаться на ночь»).
+   • Тайна: ночи у неё не дают ни слуха, ни сплетни — свидетелей в чаще нет (KV.SPOUSE и KV.KNOW на это время — ноль).
+   • Выдать может одно: явиться с ней в отряде к жене домой. Тогда жена всё понимает — это измена, о которой узнали (C.kvBetray:
+     холод, чаша обид, а там и развод).
+   Состояние: r.hut = 1 у знакомой; g.banshRun[key].hut. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !C.banshRun || !C.kvAfter) return;
+C.HUT = Object.assign({PRICE: [800, 1600]}, C.HUT || {}); // тайна мастера: сруб, печь, корова — в медных
+const K = () => C.HUT;
+const day = g => (g && g.day) || 1;
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const v = (p, m, f) => p && p.sex === 'f' ? f : m;
+const hsh = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const heroById = (g, id) => (g.heroes || []).find(h => h.id === id) || null;
+/* кому это: женат, жена не лесная (у кого первая лесная — там свой обычай: младшей дают на дом и огород) */
+const hideFor = h => !!(h && h.spouse && !h.spouse.forest && !(C.forestFirst && C.forestFirst(h)));
+C.hutPrice = (g, key) => { const [a, z] = K().PRICE; return a + (hsh(key || '') % (Math.floor((z - a) / 50) + 1)) * 50; };
+/* дальний угол: подальше от села жены — другой край лучше; из тихих мест (хутор, выселки, мельница, село) */
+const farFrom = (g, wifeAt, from) => { const N = nodes(g), W = C.W || G.W; let w = null; try { w = W && W.world ? W.world(g) : null; } catch (e) {}
+  const regOf = id => (N[id] || {}).reg || null, dist = (a, b) => { try { const A = w && w.nodeAt[a], B = w && w.nodeAt[b]; return A && B ? W.dist(A, B) : 0; } catch (e) { return 0; } };
+  const cand = Object.keys(N).filter(k => k !== wifeAt && k !== from && ['хутор', 'выселки', 'мельница', 'село', 'подворье'].includes(N[k].kind));
+  if (!cand.length) return null;
+  return cand.map(k => ({k, s: dist(k, wifeAt) + (regOf(k) && regOf(k) !== regOf(wifeAt) ? 20 : 0) + (N[k].kind === 'хутор' || N[k].kind === 'выселки' ? 4 : 0)})).sort((a, b) => b.s - a.s)[0].k; };
+const placeName = (g, at) => (nodes(g)[at] || {}).name || 'глухое место';
+const KG = {хутор: 'хутора', выселки: 'выселок', мельница: 'мельницы', село: 'села', подворье: 'подворья'};
+const nearAt = (g, at) => { const n = nodes(g)[at] || {}; return KG[n.kind] ? `у ${KG[n.kind]} ${n.name}` : (C.placeAt ? C.placeAt('у', n.name || '') : 'у ' + (n.name || 'глухого места')) || 'в глуши'; };
+
+/* 1. увезти тайно: банщица и весёлый дом */
+const run0 = C.banshRun;
+C.banshRun = function (g, h, b) {
+  const H = g && g._hutRun; if (!H || !h || !hideFor(h)) return run0.apply(this, arguments);
+  const sp = h.spouse; h.spouse = null; let x; try { x = run0.apply(this, arguments); } finally { h.spouse = sp; } // жена не брошена: никакой «горькой грамотки»
+  try { const at = farFrom(g, sp.at, b.at) || (x && x.at); const r = x && x.r; const nm = placeName(g, at);
+    if (r) { r.at = at; r.hut = 1; r.t = `живёт одна в избушке в чаще, ${nearAt(g, at)}`; }
+    if (g.banshRun && g.banshRun[b.key]) { g.banshRun[b.key].to = at; g.banshRun[b.key].hut = 1; }
+    if (C.kvRevealAt) try { C.kvRevealAt(g, at); } catch (e) {}
+    const t = `${h.name} отсчитывает серебро на сруб, печь и корову — и ${b.n} уходит одна, на рассвете, по лесной тропе. Избушку ей ставят в чаще, ${nearAt(g, at)}: от села жены — дальше некуда. «Там меня никто не знает, — говорит ${v(b, 'он', 'она')}. — И тебя со мной — тоже».`;
+    C.note(g, t); H.done = 1; H.t = t; return Object.assign({}, x, {at, name: nm, hutText: t}); } catch (e) { return x; } };
+
+/* кнопки: рядом с «увезти — жену придётся бросить» (и выкупом, и побегом из весёлого дома) — тайный путь */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || (id !== 'kv_banya' && id !== 'kv_vesely') || !g || g.net || !Array.isArray(sc.choices)) return sc;
+    const add = []; let i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0;
+    sc.choices.forEach((c, ix) => { const lab = String(c.label || c.t || ''), h = c.own && heroById(g, c.own); if (!h || !hideFor(h)) return;
+      const run = / — (жену|мужа) придётся бросить$/.test(lab), buy = /: выкупить .+ у хозяйки — /.test(lab), esc = /: увезти .+ по её плану/.test(lab);
+      if (!run && !buy && !esc) return; const pr = C.hutPrice(g, String(c.own) + id + g.loc);
+      const base = run ? lab.replace(/ — (жену|мужа) придётся бросить$/, '') : lab.replace(/ — [^—]+$/, '');
+            add.push({at: ix + 1, c: {i: i++, own: c.own, t: '', label: `${base}${buy ? ' — выкуп' : ''} и тайно поселить в избушке в чаще, подальше от ${v(h, 'жены', 'мужа')} — ещё ${R.priceText(pr)}`,
+        dis: c.dis || ((g.purse || 0) < pr ? 'не хватает серебра' : undefined),
+        do: (g2, ctx) => { if ((g2.purse || 0) < pr) return id; g2.purse -= pr; const H = g2._hutRun = {d: day(g2)}; let out; try { out = c.do(g2, ctx); } finally { delete g2._hutRun; }
+          if (!H.done) g2.purse += pr; else if (H.t) g2.kvLast = (run ? '' : (g2.kvLast ? g2.kvLast + '\n' : '')) + H.t; return out; }}}); });
+    add.reverse().forEach(a => sc.choices.splice(a.at, 0, a.c)); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* 2. тайна: ночи в избушке — без слухов */
+const ka0 = C.kvAfter;
+C.kvAfter = function (g, h, o) {
+  let r = null; try { r = o && o.loc && C.kvLocOf ? C.kvLocOf(g, o.loc) : null; } catch (e) {}
+  if (!r || !r.hut || !C.KV) return ka0.apply(this, arguments);
+  const S0 = C.KV.SPOUSE, K0 = C.KV.KNOW, zero = x => { const y = {}; Object.keys(x || {}).forEach(k => { y[k] = 0; }); return y; };
+  C.KV.SPOUSE = zero(S0); C.KV.KNOW = zero(K0); const o2 = Object.assign({}, o, {know: 0, noSee: 1});
+  try { return ka0.call(this, g, h, o2); } finally { C.KV.SPOUSE = S0; C.KV.KNOW = K0; } };
+
+/* 3. выдать может одно: прийти с ней к жене домой */
+const hutMate = (g, h) => (g.mercs || []).find(m => { if (!m || m.dead) return false; const rid = (m.vcComp && m.vcComp.rid) || (m.fwComp && m.fwComp.rid) || m.kvRid || null;
+  const r = rid && C.kvLocOf ? C.kvLocOf(g, rid) : null; const mine = (m.vcComp && m.vcComp.hero === h.id) || (m.fwComp && m.fwComp.hero === h.id);
+  return !!(r && r.hut && mine); }) || null;
+const atWifeHome = (g, h, id) => { const s = h && h.spouse; if (!s || s.forest) return false;
+  if (id === 'folk' && g.folkRole === s.role && (g.folkAt || g.loc) === s.at) return true;
+  if (id === 'kv_local' && g.kvCur && s.kv && g.kvCur === s.kv) return true; return false; };
+const so1 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (!sc || !g || g.net || (id !== 'folk' && id !== 'kv_local')) return sc;
+    (g.heroes ? C.alive(g) : []).forEach(h => { if (!atWifeHome(g, h, id)) return; const m = hutMate(g, h); if (!m) return;
+      const k = 'hutSeen:' + m.id; g.hutSeen = g.hutSeen || {}; if (g.hutSeen[k]) return; g.hutSeen[k] = day(g);
+      const s = h.spouse, t = `${s.n} смотрит на ${Q.decl(m.name, m.sex).a} — на ${v(m, 'его', 'её')} лесную рубаху, на то, как ${v(m, 'он', 'она')} отводит глаза, — и всё понимает без слов. ${s.sex === 'f' ? 'Она' : 'Он'} не кричит. Только ставит на стол одну миску — для ${Q.decl(h.name, h.sex).g}.`;
+      sc.lines = (sc.lines || []).concat([['n', t]]); C.note(g, t); try { if (C.kvBetray) C.kvBetray(g, h, 'hut'); } catch (e) {} }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* prisoners.js */
 /* Колдовство — цена решения о пленных (Ник 2.12: «Отдать на суд, ограбить, добить — оцени награды, в чём выгода» → «Так точно лучше»).
    Раньше выгодно было только обобрать: денег больше, чем за суд, и никаких последствий; добить — ничего, кроме мстителя; отпустить — пусто.
