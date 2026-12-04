@@ -28243,6 +28243,10 @@ EX.walkR = g => keen(g) ? EX.KEEN_R : EX.WALK_R;
 C.exMarkOn = function (g, c) {
   if (!g || !c) return false; const M = mk(g), k = K(c.c, c.r); if (M[k]) return true;
   const p = g.pos; if (p && W.dist(c, p) <= EX.walkR(g)) { M[k] = 1; return true; }
+  /* Ник 4.12 («брошенный хутор — что не так с местами?»): дошли до последнего ориентира маршрута — местные показывают, куда дальше:
+     метка дела открывается (как мастер говорит «вон туда, за луг»). Ищем дальше сами — только если маршрута нет. */
+  if (p) { try { const j = (g.jobs || []).find(x => x && x.status === 'open' && x.site && x.site.c === c.c && x.site.r === c.r && x.route && Array.isArray(x.route.segs));
+    if (j) { const S = j.route.segs, last = S.length >= 2 ? S[S.length - 2] : null; if (last && (!j.route.from || W.dist(last, j.route.from) > 2) && W.dist(last, p) <= 1) { M[k] = 1; return true; } } } catch (e) {} }
   return false;
 };
 C.exSeenN = g => Object.keys(mk(g)).length;
