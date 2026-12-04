@@ -29373,7 +29373,7 @@ const mark = (g, key, h, who) => { if (!g || !key || !h || g.net) return; PL(g)[
 C.pillowOn = (g, key) => { const P = g && g.pillow && g.pillow[key]; return P && day(g) - P.d <= 1 ? P : null; };
 { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
   try { if (g && h && o && !(C.kvTooDrunk && C.kvTooDrunk(h))) { if (o.loc) mark(g, 'kv:' + o.loc, h); else if (o.m) mark(g, 'merc:' + o.m.id, h);
-    else if ((o.kind === 'bansh' || o.kind === 'vesely') && o.p) mark(g, 'bv:' + g.loc, h, {n: o.p.n, sex: o.p.sex, paid: 1, ves: o.kind === 'vesely'}); } } catch (e) {}
+    else if ((o.kind === 'bansh' || o.kind === 'vesely') && o.p) mark(g, 'bv:' + g.loc, h, {n: o.p.n, sex: o.p.sex, paid: 1, ves: o.kind === 'vesely', sp: o.spirit || 1}); } } catch (e) {}
   return out; }; }
 if (C.kvBedHome) { const bh0 = C.kvBedHome; C.kvBedHome = function (g, role, at, h) { const t = bh0.apply(this, arguments); try { if (t) mark(g, 'm:' + role + '@' + at, h); } catch (e) {} return t; }; }
 if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) { const r = ab0.apply(this, arguments); try { if (arg === 'mw_fire' && r && r.ok && m) { const h = heroById(g, (m.mw && m.mw.who) || (m.fwComp && m.fwComp.hero) || (m.vcComp && m.vcComp.hero)); mark(g, 'merc:' + m.id, h); } } catch (e) {} return r; }; }
@@ -29389,7 +29389,9 @@ const whoOf = (g, key) => { const P = C.pillowOn(g, key); if (!P) return null; c
     const fr = (g.folkRel || {})[role + '@' + at] || {}; if (!p && !s.n) return null; const n = (p && p.n) || s.n, sx = (p && p.sex) || s.sex;
     return {key, n, sex: sx, face: (p && p.face) || s.face, t: (p && p.t) || s.t, role, at, wife: fr.bond === 'wed' && fr.who === h.id, rel: fr, h, ref: {role, at}, master: !!(C.FOLK && C.FOLK[role]) && !/^sp_/.test(role)}; }
   if (/^merc:/.test(key)) { const m = (g.mercs || []).find(x => x && x.id === key.slice(5)); return m ? {key, n: m.name, sex: m.sex, face: m.portrait, t: '', m, h, ref: m, wife: !!((m.mw && m.mw.tier === 'wed') || (m.fwComp) || (m.vcComp && m.vcComp.wed))} : null; }
-  if (/^bv:/.test(key)) return {key, n: P.n, sex: P.sex, t: P.ves ? 'девица из весёлого дома' : 'банщица', paid: 1, ves: P.ves, h, ref: {n: P.n}};
+  if (/^bv:/.test(key)) { const W = {key, n: P.n, sex: P.sex, t: P.ves ? 'девица из весёлого дома' : 'банщица', paid: 1, ves: P.ves, h, ref: {n: P.n}};
+    try { const b = (g.bansh || {})[g.camp + '|' + key.slice(3) + '|' + P.sex + (P.ves ? '|ves' : '')]; if (b && !b.closed && !(g.banshRun || {})[b.key] && (P.ves ? (P.sp || 1) >= 2 : C.banshSpecial && C.banshSpecial(g, key.slice(3))) && !(C.banshOpen && !C.banshOpen(g, h))) { const BB = (g.banshB = g.banshB || {}), bk = b.key + '|' + h.id; W.sav = {b, B: (BB[bk] = BB[bk] || {n: 0})}; W.n = b.n; W.ref = {n: b.n}; } } catch (e) {}
+    return W; }
   return null; };
 
 /* подстановка: [м|ж] — говорящий, <м|ж> — герой */
@@ -29435,6 +29437,19 @@ const ANS = {
     if (d.length) out.push(`Слышал[|а] у колодца про тебя: «${d[hsh(W.key + day(g)) % d.length]}». Это правда?`);
     if (!out.length) out.push('Ничего. Ты для них — прохож<ий|ая>. Мне это даже нравится: ты только <мой|моя>.');
     return out.join(' '); }};
+/* она увидела в тебе спасителя (bansh_love: лучшая в доме, банщица лесного рода) — ночью говорит то, что днём боится */
+const SAV = {
+  me: (g, W) => { const t = W.sav.B.trust || 0; return t >= 2 ? 'Ты первый, кто спросил, как меня зовут по-настоящему. И первый, кто дослушал ответ. Я сначала думал[|а], что ты такой же — только тише. А ты не такой. Ты смотришь на меня, как на человека. Здесь от этого страшно.'
+    : 'Ты не торопишься. Здесь все торопятся — заплатили, значит, всё можно. А ты лежишь и молчишь, как будто тебе важно, что я скажу. Я не знаю, что с тобой делать.'; },
+  love: () => 'Я не знаю, что такое любить. Меня учили другому. Но когда ты уходишь — я считаю шаги до двери. А когда долго не приходишь — считаю дни. Раньше я считал[|а] только деньги хозяйки.',
+  hide: (g, W) => { const B = W.sav.B, b = W.sav.b; B.trust = Math.max(B.trust || 0, 2); B.talkDay = day(g);
+    if (B.plan) return W.ves ? 'Ты помнишь, что я сказал[|а] про книгу долгов и про калитку? Я не передумал[|а]. Я каждую ночь проверяю щеколду.' : 'Я жду. Год — это долго, когда считаешь. Я считаю.';
+    if (B.plea && !W.ves) return 'Я жду. Год — это долго, когда считаешь. Я считаю.';
+    if (W.ves && (B.trust || 0) >= 3 && !B.plan) { B.plan = day(g); return 'Слушай — и не перебивай, я скажу один раз. У хозяйки есть книга долгов, мой долг — в ней. Заплатишь — и я [твой|твоя], по закону. Не хватит серебра — есть второй путь: в ночь торга сторож пьян, задняя калитка на щеколде. Я выйду сам[|а]. Ты только жди с конём. Я давно это придумал[|а]. Ждал[|а] — кому сказать.'; }
+    if (!W.ves && (B.trust || 0) >= 3 && !B.plea) { B.plea = day(g); return 'Я не здешн[ий|яя]. Я из лесного рода — нас отсюда не выпускают, держат за долг, которого нет. Забери меня. Не как вещь — как человека. Я буду ждать — год, не больше. Потом меня здесь не будет.'; }
+    B.trust = (B.trust || 0) + 1; return pickH(['Меня продал отец. За мешок овса. Я тогда не плакал[|а] — думал[|а], на ярмарку везут. Шрам на запястье — от верёвки, это когда поняли, что я сбегу.', 'Мне скоро девятнадцать. Здесь держат до девятнадцати. Потом — за дверь, зимой, в одной рубахе. Я видел[|а], как уходят. Никто не возвращается.', 'Я лесн[ой|ая]. Я помню, как пахнет наш Круг. Здесь пахнет вином и чужими. Иногда ночью я нюхаю свои волосы — там ещё осталось немного леса.'], W.key + (B.trust || 0)); },
+  talk: () => 'Хозяйка говорит, ты опасн<ый|ая>: смотришь не туда, куда платишь. Девки шепчутся, что ты меня уведёшь. Я им не мешаю шептаться.',
+  out: (g, W) => { const B = W.sav.B; if (B.plan || B.plea) return 'Хочу. С тобой — хоть сейчас. Я уже всё сказал[|а] — дело за тобой.'; B.trust = (B.trust || 0) + 1; return (B.trust || 0) >= 3 ? 'Хочу. Больше всего на свете. Спроси меня ещё раз, когда придёшь, — я скажу, как.' : 'Отсюда не уходят. Отсюда выносят или выгоняют. …Хочу. Не спрашивай больше так — у меня сердце останавливается.'; }};
 const QS = [{id: 'me', t: 'Скажи честно, что ты обо мне думаешь?'}, {id: 'love', t: 'Ты меня любишь?'}, {id: 'hide', t: 'Что ты от меня скрываешь?'}, {id: 'talk', t: 'Что обо мне говорят?'}];
 const OPEN = {krot: '{n} лежит, уткнувшись тебе в плечо, и говорит в темноту — тихо, без утайки, как не говорят днём.', spok: '{n} лежит на спине, глядя в потолок: «Спрашивай. Сейчас — всё скажу. Утром, может, и пожалею, а сейчас — скажу».',
   vesel: '{n} ещё смеётся, но голос другой — тёплый, сонный, честный: «Ночью врать — грех. Спрашивай».', bespok: '{n} садится, обхватив колени: «Ну? Спрашивай, пока я добр[ый|ая]. Сегодня — ни слова лжи. Слово даю».'};
@@ -29447,9 +29462,11 @@ const secretOf = (g, W) => { if (!C.fsecOf || !C.fsecPerson || !W.role || !W.at 
 const SC = {};
 SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back = c.back || 'map';
   if (!W) return {title: 'Ночь', bg: 'tavern', lines: [['n', 'Утро. Говорить уже не о чем — день начался.']], choices: [{t: 'Встать', do: g2 => { g2.plCur = null; return back; }}]};
-  const P = C.pillowOn(g, c.key), T = temperOf(g, W), lines = [['n', fill(OPEN[T] || OPEN.spok, W)]].concat(c.log || []), ch = [];
+  const P = C.pillowOn(g, c.key), T = temperOf(g, W), lines = [['n', W.sav ? fill('{n} лежит, отвернувшись к стене, и говорит не заученным голосом — своим, хриплым со сна: «Спрашивай. Сейчас можно. Днём я опять стану той, за кого платят».', W) : fill(OPEN[T] || OPEN.spok, W)]].concat(c.log || []), ch = [];
   QS.forEach(q => { if (P.asked[q.id]) return; ch.push({t: q.t, do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2) return 'pillow'; P2.asked[q.id] = day(g2);
-    const a = fill(ANS[q.id](g2, W2), W2); g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«' + q.t + '»'], [first(W2.n), '«' + a + '»']]).slice(-8)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }}); });
+    const a = fill((W2.sav && SAV[q.id] ? SAV[q.id] : ANS[q.id])(g2, W2), W2); g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«' + q.t + '»'], [first(W2.n), '«' + a + '»']]).slice(-10)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }}); });
+  if (W.sav && !P.asked.out) ch.push({t: 'Хочешь уйти отсюда?', do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2 || !W2.sav) return 'pillow'; P2.asked.out = day(g2); const a = fill(SAV.out(g2, W2), W2);
+    g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«Хочешь уйти отсюда?»'], [first(W2.n), '«' + a + '»']]).slice(-10)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }});
   const x = !P.asked.secret && secretOf(g, W);
   if (x) ch.push({t: 'А тайна у тебя есть?', do: g2 => { const P2 = C.pillowOn(g2, c.key); if (P2) P2.asked.secret = day(g2); try { if (C.fsecHear) C.fsecHear(g2, x.key, 'Сам' + (W.sex === 'f' ? 'а' : '') + ' рассказал' + (W.sex === 'f' ? 'а' : '') + ' ночью.', true); } catch (e) {}
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
