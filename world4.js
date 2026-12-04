@@ -16148,7 +16148,9 @@ const INTRO = {laska: ['{n} улыбается: «Спрашивай, {addr}, ч
   hozyain: ['«Говори, да покороче, — {n} не отрывается от дела. — У меня тут своё горит»', '{n} оглядывает вас с ног до головы: «Ну, спрашивай. Посмотрим, стоит ли отвечать»', '«Я человек занятой, {addr}, — {n} вытирает руки. — Один вопрос — один ответ»', '{n} упирает руки в бока: «Чего стоишь? Спрашивай, коли пришли»']};
   Object.keys(M).forEach(k => { INTRO[k] = (INTRO[k] || []).concat(M[k]); }); })();
 const INTRO_KID = ['«А ты кто? А меч у тебя настоящий?» — глаза так и горят.', 'Малец прячется за плетень, но любопытство берёт верх: «Ну… спрашивай».', '«<Дяденька|Тётенька>, а ты <витязь|поляница>? Ну спрашивай, спрашивай!»'];
-const leaveTo = g2 => { const c = g2.ttCur || {}; const b = c.back || 'map'; g2.ttCur = null; return b; };
+const leaveTo = g2 => { const c = g2.ttCur || {}; const b = c.back || 'map'; try { const P = personOf(g2, c.who); if (P) memOf(g2, P).d = day(g2); } catch (e) {} g2.ttCur = null; return b; };
+/* память разговора: когда был, что взял, от чего отказался (Ник 4.12) */
+const memOf = (g, P) => { g.ttMem = g.ttMem || {}; const k = String(P.pid).split('#')[0]; const M = g.ttMem[k] = g.ttMem[k] || {}; const ks = Object.keys(g.ttMem); if (ks.length > 300) delete g.ttMem[ks[0]]; return M; };
 const SC = {};
 SC.tt_ask = g => ttAskScene(g); // сцена — во второй части (облако тем, ложь, слово из ответа)
 C.ttTopics = (g, P) => visible(g, P);
@@ -16550,7 +16552,7 @@ const ttAskScene = g => {
   const intro = P.wife ? fill(pickH(['{n} садится рядом: «О чём поговорить хочешь, {sweet}?»', '«Спрашивай, {sweet}, — {n} улыбается. — Что знаю — всё твоё»', '{n} откладывает шитьё: «Ну, рассказывай, кого ищешь»'], P.pid + day(g)).replace(/\{sweet\}/g, sweetOf(P, h, P.pid + 'in')), P, h, null)
     : fill(pickH(P.age === 'kid' ? INTRO_KID : INTRO[P.nrav] || INTRO.hozyain, P.pid + day(g)), P, h, null);
   /* Ник 4.12: «старые затираются» — весь разговор с этим человеком остаётся перед глазами (последние десять ответов), свежий — внизу */
-  if (c.last && c.last.length) { (c.hist || []).forEach(H => { H.forEach(l => lines.push(['n', l])); lines.push(['n', '· · ·']); }); c.last.forEach(l => lines.push(['n', l])); } else lines.push(['n', intro]);
+  if (c.last && c.last.length) { (c.hist || []).forEach(H => { H.forEach(l => lines.push(['n', l])); lines.push(['n', '· · ·']); }); c.last.forEach(l => lines.push(['n', l])); } else { if (c.recog === undefined) { c.recog = ''; try { c.recog = recogOf(g, P) || ''; } catch (e) {} } lines.push(['n', intro]); if (c.recog) lines.push(['n', c.recog]); }
   const L = visible(g, P), D = sync2(g), per = K().PAGE, pages = Math.max(1, Math.ceil(L.length / per)), pg = Math.min(c.page || 0, pages - 1);
   const ch = [];
   if (!L.length) lines.push(['n', 'Спросить пока не о чем: ни имён, ни мест вы ещё не слышали.']);
@@ -16896,12 +16898,16 @@ const dlWords = (g, j) => { const d = j && j.dl != null ? j.dl - day(g) : null; 
   return d <= 2 ? 'Только дело спешное — день-другой, не больше.' : d <= 5 ? 'Ждать оно не станет — до конца седмицы бы управиться.' : d <= 10 ? 'Время терпит, да недолго — седмица, от силы полторы.' : 'Не к спеху, а всё ж не тяни.'; };
 const noNum = s => (s && !/\d/.test(s) ? s : '');
 const reqWords = (g, j, P) => { const T = j.txt || {}, salt = j.id + '|req';
-  const intro = noNum(T.intro) || (P ? `${P.n} понижает голос.` : '');
-  const body = [noNum(T.hook), noNum(T.diff), payWords(j, salt), dlWords(g, j)].filter(Boolean).join(' ');
+  /* Ник 4.12 («как гейммастер»): не «начинает разговор», а отклик на вопрос героя; голос — по нраву */
+  const RE = {laska: ['{n} оживляется, придвигается ближе: «Раз уж спросили — скажу».', '{n} вздыхает: «Ох, есть одна беда…»'], shutnik: ['{n} хмыкает: «Спросили — на свою голову. Ну, слушайте».', '{n} криво усмехается: «Душа, говорите? Есть у меня одна заноза…»'],
+    tihiy: ['{n} молчит, потом решается: «Есть одно… Только между нами».', '{n} опускает глаза, говорит тихо: «Есть забота…»'], hozyain: ['{n} откладывает дело и оглядывается: «Раз уж спросили — есть разговор».', '{n} прищуривается: «Душа у меня одна — а забот на троих. Слушайте».']};
+  const intro = P ? pickH(RE[P.nrav] || RE.hozyain, salt + 're').replace('{n}', P.n) : (noNum(T.intro) || '');
+  const snub = snubWords(g, j);
+  const body = [snub, noNum(T.hook), noNum(T.diff), payWords(j, salt), dlWords(g, j)].filter(Boolean).join(' ');
   const nm = P ? P.n : ((j.v && j.v.giver && j.v.giver.n) || '');
   return [intro, (nm ? nm + ': ' : '') + '«' + (body || 'Помогите мне в одном деле.') + '»'].filter(Boolean); };
 const reqAfter = (g, R0) => { const c = g.ttCur; const j = R0.jid && (C.Q.byId(g, R0.jid) || C.Q.offerJob(g));
-  if (j && j.status === 'open' && (g.jobs || []).includes(j)) { histPush(g, [pickH(['«Берёмся».', '«По рукам».', '«Сделаем».'], j.id), pickH(['{n} облегчённо выдыхает: «Вот и ладно. Век не забуду»', '{n} крепко жмёт руку: «Ну, с богами. Жду с вестями»'], j.id + 'ok').replace('{n}', (personOf(g, c.who) || {}).n || 'Заказчик')].concat((() => { try { const L = C.Q.offerLines(g, j); const r = L[L.length - 1]; return r && /дорог/.test(r[1]) ? [r[1]] : []; } catch (e) { return []; } })()));
+  if (j && j.status === 'open' && (g.jobs || []).includes(j)) { try { const P3 = c && personOf(g, c.who); if (P3) { const M = memOf(g, P3); M.took = j.id; M.no = null; } } catch (e) {} histPush(g, [pickH(['«Берёмся».', '«По рукам».', '«Сделаем».'], j.id), pickH(['{n} облегчённо выдыхает: «Вот и ладно. Век не забуду»', '{n} крепко жмёт руку: «Ну, с богами. Жду с вестями»'], j.id + 'ok').replace('{n}', (personOf(g, c.who) || {}).n || 'Заказчик')].concat((() => { try { const L = C.Q.offerLines(g, j); const r = L[L.length - 1]; return r && /дорог/.test(r[1]) ? [r[1]] : []; } catch (e) { return []; } })()));
     if (c) c.req = null; return; }
   if (j && j.note && c && c.req) { histPush(g, [j.note]); return; } };
 /* кнопки предложения дела (q_offer) — внутрь разговора: «Взяться — плата», «Поторговаться», «Не сейчас» */
@@ -16916,6 +16922,7 @@ const reqChoices = (g) => { const c = g.ttCur; if (!c || !c.req) return []; cons
       if (sid === 'q_site_go') { cc.req = null; return r; }
       reqAfter(g2, {jid, req: 1}); return 'tt_ask'; }})); });
   out.push({i: 6100 + out.length, t: 'Не сейчас', label: 'Не сейчас', free: 1, ttSelf: 'req', do: g2 => { const cc = g2.ttCur, j2 = C.Q.offerJob(g2); g2.jobOffer = null;
+    try { if (j2 && cc) { g2.ttSnub = g2.ttSnub || {}; if (g2.ttSnub[j2.id] == null) g2.ttSnub[j2.id] = day(g2); const P3 = personOf(g2, cc.who); if (P3) memOf(g2, P3).no = {id: j2.id, d: day(g2)}; } } catch (e) {}
     if (cc) { cc.req = null; const P = personOf(g2, cc.who); let V = null; try { V = j2 && C.Q.voice(j2); } catch (e) {} const rf = V && V.refuse && V.refuse.length ? pickH(V.refuse, (j2 || {}).id + 'rf') : '';
       histPush(g2, ['«Не сейчас. Может, после».', (P ? P.n + ': ' : '') + (rf ? (/^«/.test(rf) ? rf : '«' + rf + '»') : '«Ну, как знаете. Надумаете — приходите»')]); }
     return 'tt_ask'; }});
@@ -16949,6 +16956,37 @@ const SOUL_W = {laska: ['Да что на душе — свои живы-здо�
   '': ['Живём помаленьку, не жалуюсь.', 'Зима, говорят, долгая будет. А так — ничего.']};
 const soulWords = (g, P) => { try { if (P.k === 'trd' && C.trdJob && C.trdTier && C.trdTier(g, P.key) < 3) { const j = C.trdJob(g, P.key); if (j) return pickH(['Есть одна забота, да не всякому её скажешь. Заходите почаще — тогда, может, и поговорим.', 'Есть кой-что… Да мы с вами мало знакомы. После как-нибудь.'], P.pid + day(g)); } } catch (e) {}
   return pickH(SOUL_W[P.nrav] || SOUL_W[''], P.pid + day(g)); };
+/* ---------- как гейммастер (Ник 4.12): человек видит, кто перед ним, помнит прошлый разговор, а мир не ждёт ---------- */
+const snubWords = (g, j) => { try { const d0 = g.ttSnub && g.ttSnub[j.id]; if (d0 == null || day(g) - d0 < 2) return '';
+  if (!j.snubUp) { j.snubUp = 1; if (j.pay) j.pay = Math.round(j.pay * 1.3 / 10) * 10; }
+  return pickH(['Помните наш разговор? Вы тогда ушли, а дело с тех пор только хуже. Заплачу больше — лишь бы взялись.', 'Других звать — никто не берётся, а беда растёт. Накину сверху, только помогите.', 'Пока вы раздумывали, стало хуже. Теперь и плата будет выше — деваться некуда.'], j.id + 'sn'); } catch (e) { return ''; } };
+const recogOf = (g, P) => { if (!P || P.age === 'kid') return ''; const h = hero(g), d = day(g), M = memOf(g, P), salt = P.pid + d, N = P.n.split(' ')[0];
+  const Jall = g.jobs || [], mine = j => j && j.v && j.v.giver && String(j.v.giver.n || '') === P.n;
+  // 1. взялись — и не сделали
+  const took = M.took && Jall.find(j => j.id === M.took && j.status === 'open');
+  if (took) { let t = ''; try { t = C.Q.title(took).toLowerCase(); } catch (e) {} t = t ? t[0].toUpperCase() + t.slice(1) : ''; return `${N} поднимает глаза: «${pickH(['Ну что, есть вести?', 'Я всё жду вестей.'], salt)}${t ? ' ' + t + ' — не забыли?' : ' Не забыли про моё дело?'}»`; }
+  // 2. отказались — а дело ещё висит
+  if (M.no && d - M.no.d <= 10) { let still = true; try { const ids = P.k === 'trd' && C.trdJob ? [(C.trdJob(g, P.key) || {}).id] : P.k === 'm' && C.folkOffers ? (C.folkOffers(g, P.role) || []).map(x => x.id) : null; if (ids) still = ids.includes(M.no.id); } catch (e) {}
+    if (!still) { M.no = null; return `${N} ${pickH(['машет рукой: «А то дело уже без вас решилось. Не до вас было — ну и ладно».', 'поджимает губы: «Вы тогда отказались. Пришлось самим выкручиваться».'], salt)}`; }
+    return `${N} ${pickH(['щурится: «А, это вы. Надумали насчёт моего дела?»', 'вспоминает вас: «Вы тогда отказались. Может, теперь возьмётесь?»'], salt)}`; }
+  // 3. уже помогли этому человеку
+  const done = Jall.filter(j => mine(j) && /done|paid/.test(j.status)).length;
+  if (done) return `${N} ${pickH(['светлеет лицом: «А, это вы! Век не забуду, как вы мне помогли».', 'кивает как старым знакомым: «Своим — всегда рады».'], salt)}`;
+  // 4. отряд потрёпан
+  const hurt = C.alive(g).filter(x => x.hp < x.hpMax * 0.45).length;
+  if (hurt) return `${N} косится на ваши повязки: «${pickH(['Эк вас потрепало. Сядьте, отдышитесь.', 'Кто это вас так? Водицы дать?'], salt)}»`;
+  // 5. слава
+  if ((g.fame || 0) >= 6) return `${N} разглядывает вас с любопытством: «${pickH(['Наслышаны мы про вас.', 'Это про вас, что ли, на торгу рассказывают?'], salt)}»`;
+  // 6. кто с вами
+  const m = (g.mercs || []).find(x => x && x.name && !x.dead); if (m && hsh(salt + 'm') % 3 === 0) return `${N} поглядывает на ваших: «${pickH(['А это кто с вами — ' + m.name + '? Ну, пусть слушает.', m.name + ' — ваш человек? Пусть садится, в ногах правды нет.'], salt)}»`;
+  // 7. по одёжке
+  try { const est = P.k === 'trd' && /kupec/.test(String(P.key || '')) ? 3 : 2, v = C.dressCharmVs ? C.dressCharmVs(h, est) : 0;
+    if (v > 0 && hsh(salt + 'dr') % 2 === 0) return `${N} оглядывает ваш наряд: «${pickH(['Нарядные какие — не нашего полёта.', 'Ишь, разоделись. На свадьбу, что ли?'], salt)}»`;
+    if (v < 0) return `${N} оглядывает вашу одёжку: «${pickH(['Поистрепались вы в дороге.', 'Вид у вас — будто из лесу вышли.'], salt)}»`; } catch (e) {}
+  // 8. давно ли виделись
+  if (M.d != null) { const k = d - M.d; if (k <= 1) return `${N}: «${pickH(['Опять вы? Ну, садитесь.', 'Снова к нам? Что-то забыли?'], salt)}»`; if (k >= 14) return `${N}: «${pickH(['Давненько вас не видно было.', 'Сколько лет, сколько зим!'], salt)}»`; }
+  return ''; };
+C.ttRecog = (g, P) => { try { return recogOf(g, P); } catch (e) { return ''; } };
 C.ttMoved = g => { try { return movedChoices(g, g.ttCur || {}); } catch (e) { return []; } };
 
 G.C = C;
