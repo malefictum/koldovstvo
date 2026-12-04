@@ -5391,7 +5391,7 @@ const lvl = g => { try { return Math.max(1, C.partyLevel(g)); } catch (e) { retu
 const r10 = x => Math.max(10, Math.round(x / 10) * 10);
 const price = x => (R.priceText ? R.priceText(x) : x + ' мм');
 const dcl = (n, sex) => { try { return Q.decl(first(n), sex || 'm'); } catch (e) { const w = first(n); return {n: w, g: w, d: w, a: w, i: w, p: w}; } };
-const inCase = nm => { const w = String(nm || ''); if (w && !/\s/.test(w) && C.placeDecl) { const d = C.placeDecl(w); if (d && d.p) return 'в ' + d.p; } if (!w) return ''; if (/\s/.test(w)) return 'у места «' + w + '»'; if (/[кгх]и$/.test(w)) return 'в ' + w.replace(/и$/, 'ах'); if (/ы$/.test(w)) return 'в ' + w.replace(/ы$/, 'ах'); try { return 'в ' + Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm').p; } catch (e) { return 'в ' + w; } };
+const inCase = nm => { const w = String(nm || ''); if (w && C.placeDecl) { const d = C.placeDecl(w); if (d && d.p && !d.fixed) return 'в ' + d.p; } if (!w) return ''; if (/\s/.test(w)) return 'у места «' + w + '»'; if (/[кгх]и$/.test(w)) return 'в ' + w.replace(/и$/, 'ах'); if (/ы$/.test(w)) return 'в ' + w.replace(/ы$/, 'ах'); try { return 'в ' + Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm').p; } catch (e) { return 'в ' + w; } };
 const anyName = (at, camp) => { if (!at) return ''; const n = ((C.CAMPS[camp] || {}).map || {nodes: {}}).nodes[at]; if (n && n.name) return n.name; for (const cp of Object.values(C.CAMPS)) { const m = cp && cp.map && cp.map.nodes && cp.map.nodes[at]; if (m && m.name) return m.name; } return ''; };
 const CITY = ['город', 'крепость', 'столица', 'торг'];
 const isCity = (g, at) => CITY.includes((nodes(g)[at] || {}).kind);
@@ -5663,7 +5663,7 @@ const r10 = x => Math.max(10, Math.round(x / 10) * 10);
 const price = x => (R.priceText ? R.priceText(x) : x + ' мм');
 const dcl = (n, sex) => { try { return Q.decl(first(n), sex || 'm'); } catch (e) { const w = first(n); return {n: w, g: w, d: w, a: w, i: w, p: w}; } };
 const fromCase = nm => { const w = String(nm || ''); if (!w) return 'из села'; try { return 'из ' + Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm').g; } catch (e) { return 'из ' + w; } };
-const inCase = nm => { const w = String(nm || ''); if (w && !/\s/.test(w) && C.placeDecl) { const d = C.placeDecl(w); if (d && d.p) return 'в ' + d.p; } if (!w) return 'там'; if (/\s/.test(w)) return 'у места «' + w + '»'; if (/[кгх]и$/.test(w)) return 'в ' + w.replace(/и$/, 'ах'); if (/ы$/.test(w)) return 'в ' + w.replace(/ы$/, 'ах'); try { return 'в ' + Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm').p; } catch (e) { return 'в ' + w; } };
+const inCase = nm => { const w = String(nm || ''); if (w && C.placeDecl) { const d = C.placeDecl(w); if (d && d.p && !d.fixed) return 'в ' + d.p; } if (!w) return 'там'; if (/\s/.test(w)) return 'у места «' + w + '»'; if (/[кгх]и$/.test(w)) return 'в ' + w.replace(/и$/, 'ах'); if (/ы$/.test(w)) return 'в ' + w.replace(/ы$/, 'ах'); try { return 'в ' + Q.decl(w, /[ая]$/.test(w) ? 'f' : 'm').p; } catch (e) { return 'в ' + w; } };
 const CITY = ['город', 'крепость', 'столица', 'торг'];
 const SETTLE = CITY.concat(['село', 'подворье', 'мельница', 'выселки', 'хутор', 'застава', 'лагерь']);
 const kindAt = (g, at) => (nodes(g)[at] || {}).kind || '';
@@ -17067,6 +17067,85 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* director.js */
+/* Колдовство — director: «режиссёр» (Ник 4.12: «как гейммастер»). Следит за темпом игры и подправляет его, как живой мастер.
+   • Передышка: после тяжёлого боя (кто-то пал или отряд потерял больше половины сил) — дороги на день-два тише,
+     а в первом же поселении — короткая сцена отдыха и прибавка духа.
+   • Затишье: три дня без боя, без нового дела и без зацепки, отряд цел — в поселении подбрасывается зацепка
+     (у колодца судачат: «такой-то ходит сам не свой») — только о том, что в этом месте и правда есть; ведёт к человеку, не к делу.
+   • Скука: отряд силён и давно не дрался — встречи в пути чуть чаще; только что разбит — реже.
+   • Всё словами, без чисел; в сетевой игре и в подземелье режиссёр молчит.
+   Состояние — g.dir: {f: [{d, hard}], hook, rest, jobs, jd, pend}. */
+(function (G) {
+'use strict';
+const C = G.C, R = G.R, W = G.W;
+if (!C || !C.CAMPS) return;
+const off = g => !g || g.net || g.dungeon;
+const day = g => g.day || 0;
+const D = g => { g.dir = g.dir || {f: [], hook: -99, rest: -99, jobs: 0, jd: 0}; return g.dir; };
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+const pick = (a, salt) => a[hsh(salt) % a.length];
+const party = g => C.alive(g).concat((g.mercs || []).filter(m => m && !m.dead));
+const hpFrac = g => { const P = party(g); if (!P.length) return 0; return P.reduce((s, h) => s + Math.max(0, h.hp) / Math.max(1, h.hpMax), 0) / P.length; };
+const node = g => { try { return C.CAMPS[g.camp].map.nodes[g.loc]; } catch (e) { return null; } };
+const SETTLE = /село|город|подворье|стан|лагерь|торг|застава|хутор|крепость|острог|слобода|кочевье/;
+
+/* ---------- что случилось: бои, дела ---------- */
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S) { const before = g && !off(g) ? party(g).length : 0; const r = be0.apply(this, arguments);
+  try { if (g && !off(g)) { const d = D(g); const lost = before - party(g).length, hard = lost > 0 || hpFrac(g) < 0.5 || (S && S.over && S.over !== 'win');
+    d.f = d.f.concat({d: day(g), hard: hard ? 1 : 0}).slice(-10); } } catch (e) {}
+  return r; }; }
+const jobsSig = g => (g.jobs || []).filter(j => j && j.status === 'open').length * 100 + (g.jobs || []).filter(j => j && /done|paid/.test(j.status)).length;
+const lastEvent = g => { const d = D(g); const sig = jobsSig(g); if (sig !== d.jobs) { d.jobs = sig; d.jd = day(g); }
+  const lf = d.f.length ? d.f[d.f.length - 1].d : -99; return Math.max(lf, d.jd, d.hook); };
+const lastHard = g => { const d = D(g); for (let i = d.f.length - 1; i >= 0; i--) if (d.f[i].hard) return d.f[i].d; return -99; };
+
+/* ---------- темп дороги ---------- */
+C.dirEncMul = g => { if (off(g)) return 1; const d0 = day(g);
+  if (d0 - lastHard(g) <= 1) return 0.5; // только что разбиты — дорога тише
+  if (d0 - lastEvent(g) >= 3 && hpFrac(g) >= 0.8) return 1.35; // засиделись — мир напоминает о себе
+  return 1; };
+if (W && W.encMul) { const em0 = W.encMul; W.encMul = function (g) { const v = em0.apply(this, arguments); try { return v * C.dirEncMul(g); } catch (e) { return v; } }; }
+
+/* ---------- зацепка: только то, что в этом месте и правда есть ---------- */
+const hookOf = g => { const at = g.loc, out = [];
+  try { (C.tcOffersHere ? C.tcOffersHere(g) : []).forEach(o => out.push({who: o.who, k: 'tc'})); } catch (e) {}
+  try { Object.keys(g.folkJobs || {}).filter(k => k.split('#')[0] === at).forEach(k => { const role = k.split('#')[1], b = g.folkJobs[k];
+    if (/^sp_/.test(role) || role === 'thief' || !(C.FOLK || {})[role]) return; try { if (b && (b.offers || []).some(j => j.status === 'offer' && !j.rumor)) { const p = C.folkPerson ? C.folkPerson(g, role, at) : null; if (p) out.push({who: p.n + ', ' + p.t, k: 'm', sex: p.sex}); } } catch (e) {} }); } catch (e) {}
+  try { (C.trdRoster ? C.trdRoster(g, at) : []).forEach(r => { const key = C.trdKey(r, at); if ((C.trdTier ? C.trdTier(g, key) : 0) < 3) return; const j = C.trdJob ? C.trdJob(g, key) : null; const p = j && C.trdPerson(g, key); if (p) out.push({who: p.n + ', ' + p.t, k: 't', sex: p.sex}); }); } catch (e) {}
+  if (!out.length) return null; return out[hsh(g.camp + at + day(g)) % out.length]; };
+const HOOK = [
+  w => `У колодца бабы судачат вполголоса: ${w.who}, ходит сам${w.sex === 'f' ? 'а' : ''} не св${w.sex === 'f' ? 'оя' : 'ой'} — видно, есть забота, да чужим не скажут.`,
+  w => `Мальчишка-водонос, поравнявшись с вами, шепчет: «А ${w.who}, утром чуть не плакал${w.sex === 'f' ? 'а' : ''}. Может, вы чем поможете?» — и убегает.`,
+  w => `В воротах ворчит старик: «Нынче все при деле. Только ${w.who.split(',')[0]} людей ищет — да кто ж к ${w.sex === 'f' ? 'ней' : 'нему'} пойдёт…»`];
+const HOOK_TC = [w => `На площади говорят: ${w.who}, ищет толковых людей. Будто бы дело у них не на день.`, w => `Корчемные языки донесли: ${w.who}, спрашивает про бывалых путников.`];
+
+/* ---------- передышка ---------- */
+const REST = [
+  n => `После недавней сечи в отряде говорят вполголоса. На последнем привале ${n} перематывает повязку и вдруг усмехается: «А ведь живы». И будто отпускает.`,
+  n => `Последний привал перед воротами выдался тихим. ${n} долго смотрит на угли, потом достаёт хлеб и делит на всех поровну. Никто ничего не говорит — и не надо.`,
+  n => `По дороге сюда ${n} негромко затягивает старую песню — и ко второму куплету подтягивают все. Легче становится.`];
+
+/* ---------- приход в поселение ---------- */
+C.dirArrive = g => { if (off(g)) return; const n = node(g); if (!n || !SETTLE.test(n.kind || '')) return; const d = D(g), d0 = day(g), out = [];
+  const lh = lastHard(g);
+  if (lh > -99 && d0 - lh <= 2 && d.rest < lh) { d.rest = d0; const P = party(g); const who = P.length ? pick(P, d0 + 'r').name : 'кто-то';
+    out.push(pick(REST, d0 + g.loc)(who)); try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Передышка после сечи'); } catch (e) {} }
+  else if (d0 - lastEvent(g) >= 3 && d0 - d.hook >= 4 && hpFrac(g) >= 0.5) { const w = hookOf(g);
+    if (w) { d.hook = d0; const t = (w.k === 'tc' ? pick(HOOK_TC, d0 + g.loc) : pick(HOOK, d0 + g.loc))(w); out.push(t); try { C.note(g, t); } catch (e) {} } }
+  if (out.length) d.pend = {loc: g.loc, d: d0, lines: out}; };
+if (W && W.step) { const st0 = W.step; W.step = function (g) { const r = st0.apply(this, arguments); try { if (r && r.arrive) C.dirArrive(g); } catch (e) {} return r; }; }
+if (C.travel) { const tr0 = C.travel; C.travel = function (g) { const r = tr0.apply(this, arguments); try { if (r && r.arrive && !r.enc) C.dirArrive(g); } catch (e) {} return r; }; }
+
+/* строки режиссёра — в сцену места, пока отряд там в этот день */
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { const p = g && g.dir && g.dir.pend; if (p && sc && Array.isArray(sc.lines)) { const n = node(g);
+    if (p.loc !== g.loc || p.d !== day(g)) delete g.dir.pend; else if (n && n.scene === id) p.lines.forEach(t => { if (!sc.lines.some(l => l && l[1] === t)) sc.lines.push(['n', t]); }); } } catch (e) {}
+  return sc; }; }
+
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* npc_schedule.js */
 /* Колдовство — распорядок людей по часам (Ник 2.12, по образцу Ultima VI: «Распорядок людей по часам — ой, важно»). Без DOM.
    • Час — C.hourOf(g) (четверть g.time и часы внутри неё g.walk). Пора суток: утро (6–11), день (12–17), вечер (18–21),
@@ -19453,7 +19532,7 @@ const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
 const nm = (g, at) => (nodes(g)[at] || {}).name || '';
 const fx = (sex, m, f) => (sex === 'f' ? f : m);
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n || '', sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
-const from = (g, at) => { const n = nm(g, at); if (!n) return 'из дальних мест'; if (/\s/.test(n)) return `из места «${n}»`; const d = C.placeDecl ? C.placeDecl(n) : null; return 'из ' + ((d && d.g) || n); };
+const from = (g, at) => { const n = nm(g, at); if (!n) return 'из дальних мест'; if (/\s/.test(n)) { const d0 = C.placeDecl ? C.placeDecl(n) : null; return d0 && !d0.fixed ? 'из ' + d0.g : `из места «${n}»`; } const d = C.placeDecl ? C.placeDecl(n) : null; return 'из ' + ((d && d.g) || n); };
 const road = g => { g.pb = g.pb || {v: 1, P: {}, seq: 0}; return (g.pb.road = g.pb.road || []); };
 const news = (g, at, text) => { try { g.tn = g.tn || {}; const S = g.tn[g.camp + '|' + at]; const keep = (C.TN || {}).KEEP || 12;
   if (S) { S.ev = (S.ev || []).concat({kind: 'fate', text, day: day(g), at}).slice(-keep); S.log = (S.log || []).concat({day: day(g), text}).slice(-keep); }
@@ -20087,7 +20166,7 @@ const price = v => (R.priceText ? R.priceText(v) : v + ' мм');
 const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
 const nName = (g, at) => (nodes(g)[at] || {}).name || '';
 const capF = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
-const inPl = n => { const d = C.placeDecl ? C.placeDecl(n) : null; return /\s/.test(n) ? 'у места «' + n + '»' : 'в ' + ((d && d.p) || n); };
+const inPl = n => { const d = C.placeDecl ? C.placeDecl(n) : null; return d && !d.fixed ? 'в ' + d.p : /\s/.test(n) ? 'у места «' + n + '»' : 'в ' + ((d && d.p) || n); };
 const heroes = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
 const heroById = (g, id) => (g.heroes || []).find(h => h.id === id && !h.dead) || null;
 const B = h => { const b = h.bs = (h.bs && typeof h.bs === 'object') ? h.bs : {}; b.done = Array.isArray(b.done) ? b.done : []; b.bio = Array.isArray(b.bio) ? b.bio : []; return b; };

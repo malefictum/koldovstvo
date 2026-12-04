@@ -34659,10 +34659,35 @@ QT.ctx = (g, t) => Object.assign({}, t.cast, {f: t.f, at: t.at || '', g, t});
 /* «Брод на Ольше», «Курган под бором»: склоняется первое слово, хвост с предлогом — как есть («у Брода на Ольше»); прочие составные
    имена («Старая мельница») не склоняем — для них C.placeAt(предлог, имя) говорит «у места «…»» (QA 29.11) */
 const PLACE_TAIL = /^(\S+)(\s+(?:на|под|у|за|при|над|в|во|с|со|из|до|близ|возле|от|по|меж|между|посреди)\s.*)$/;
+/* QA 4.12: составные имена склоняем, где можно уверенно: «Верхний город» → «в Верхнем городе», «Солёная Гавань» → «у Солёной Гавани»,
+   «Кочевье Белых Юрт» → «из Кочевья Белых Юрт», «Седьмой лагерь легиона» → «в Седьмом лагере легиона». Не узнали — прежнее «у места «…»». */
+const ADJ = (a, gnd) => { if (/[жшщч]ий$|[жшщч]ья$|ьей$/.test(a)) return null; /* «Девичий», «Медвежий» — притяжательные, склоняются иначе */ const soft = /(ний|няя|нее)$/.test(a), hush = /[кгхжшщч](ий|ая|ое)$/.test(a); const st = a.slice(0, -2);
+  if (gnd === 'm') return /ой$/.test(a) ? {g: st + 'ого', d: st + 'ому', a, i: st + (/[кгх]ой$/.test(a) ? 'им' : 'ым'), p: st + 'ом'} : soft ? {g: st + 'его', d: st + 'ему', a, i: st + 'им', p: st + 'ем'} : {g: st + 'ого', d: st + 'ому', a, i: st + (hush ? 'им' : 'ым'), p: st + 'ом'};
+  if (gnd === 'f') return soft ? {g: st + 'ей', d: st + 'ей', a: st + 'юю', i: st + 'ей', p: st + 'ей'} : {g: st + 'ой', d: st + 'ой', a: st + 'ую', i: st + 'ой', p: st + 'ой'};
+  return soft ? {g: st + 'его', d: st + 'ему', a, i: st + 'им', p: st + 'ем'} : {g: st + 'ого', d: st + 'ому', a, i: st + (hush ? 'им' : 'ым'), p: st + 'ом'}; };
+const NOUN = (w, gnd) => { let m;
+  if (gnd === 'f') { if ((m = w.match(/^(.*)а$/))) return {g: m[1] + (/[кгхжшщч]$/.test(m[1]) ? 'и' : 'ы'), d: m[1] + 'е', a: m[1] + 'у', i: m[1] + (/[жшщчц]$/.test(m[1]) ? 'ей' : 'ой'), p: m[1] + 'е'};
+    if ((m = w.match(/^(.*)я$/))) return {g: m[1] + 'и', d: m[1] + 'е', a: m[1] + 'ю', i: m[1] + 'ей', p: m[1] + 'е'}; if ((m = w.match(/^(.*)ь$/))) return {g: m[1] + 'и', d: m[1] + 'и', a: w, i: m[1] + 'ью', p: m[1] + 'и'}; return null; }
+  if (gnd === 'm' && /(ол|ок|ек|ёк|ень|ёл|[жшщчц])$/.test(w) && !/ец$/.test(w)) return null; // беглая гласная и шипящие — не гадаем
+  if (gnd === 'm') { if ((m = w.match(/^(.*)ь$/))) return {g: m[1] + 'я', d: m[1] + 'ю', a: w, i: m[1] + 'ем', p: m[1] + 'е'}; if ((m = w.match(/^(.*)й$/))) return {g: m[1] + 'я', d: m[1] + 'ю', a: w, i: m[1] + 'ем', p: m[1] + 'е'};
+    if (/[бвгдзклмнпрстфхжшчщц]$/.test(w)) { const ec = w.match(/^(.*[^аеиоуыэюя])ец$/); const b = ec ? ec[1] + 'ц' : w; return {g: b + 'а', d: b + 'у', a: w, i: b + (/[жшщчц]$/.test(b) ? 'ем' : 'ом'), p: b + 'е'}; } return null; }
+  if ((m = w.match(/^(.*)о$/))) return {g: m[1] + 'а', d: m[1] + 'у', a: w, i: m[1] + 'ом', p: m[1] + 'е'}; if ((m = w.match(/^(.*)(ь|и)е$/))) return {g: m[1] + m[2] + 'я', d: m[1] + m[2] + 'ю', a: w, i: m[1] + m[2] + 'ем', p: m[1] + m[2] + 'е'}; return null; };
+const declPhrase = n => { const W = n.split(/\s+/); let m;
+  // прилагательное + существительное (+ хвост в родительном): «Верхний город», «Седьмой лагерь легиона»
+  if (W.length >= 2 && (m = W[0].match(/(ый|ий|ой|ая|яя|ое|ее)$/)) && /^[А-ЯЁ]/.test(W[0])) { const gnd = /(ая|яя)$/.test(m[1]) ? 'f' : /(ое|ее)$/.test(m[1]) ? 'n' : 'm';
+    const A = ADJ(W[0], gnd), N = NOUN(W[1], gnd); if (!A || !N) return null; const tail = W.slice(2).join(' ');
+    const o = {n}; ['g', 'd', 'a', 'i', 'p'].forEach(k => { o[k] = A[k] + ' ' + N[k] + (tail ? ' ' + tail : ''); }); if (gnd !== 'f') o.a = n; return o; }
+  // существительное + родительный: «Кочевье Белых Юрт», «Сторожка Кривого брода»
+  if (W.length >= 2 && /^[А-ЯЁ][а-яё-]+$/.test(W[0]) && (/(ых|их|ого|его|ой|ей|ов|ев)$/.test(W[1]) || (W.length === 2 && /^[А-ЯЁ][а-яё]+[ая]$/.test(W[1])))) { const w = W[0]; const gnd = /[ая]$/.test(w) ? 'f' : /(о|е)$/.test(w) ? 'n' : /ь$/.test(w) ? null : 'm'; if (!gnd) return null;
+    const N = NOUN(w, gnd); if (!N) return null; const tail = W.slice(1).join(' '); const o = {n}; ['g', 'd', 'a', 'i', 'p'].forEach(k => { o[k] = N[k] + ' ' + tail; }); return o; }
+  return null; };
 C.placeDecl = function (n) { n = String(n || ''); if (!n) return null;
   if (/\s/.test(n)) { const m0 = n.match(PLACE_TAIL); if (m0 && /^[А-ЯЁ][а-яё-]+$/.test(m0[1])) { const d = C.placeDecl(m0[1]); if (d) { const o = {n}; ['g', 'd', 'a', 'i', 'p'].forEach(k => { o[k] = d[k] + m0[2]; }); return o; } }
+    { const ph = declPhrase(n); if (ph) return ph; }
     return {n, g: n, d: n, a: n, i: n, p: n, fixed: 1}; }
-  let m; if ((m = n.match(/^(.*[кгх])и$/))) return {n, g: m[1].replace(/([кгх])$/, 'о$1'), d: m[1] + 'ам', a: n, i: m[1] + 'ами', p: m[1] + 'ах'};
+  let m;
+  if ((m = n.match(/^(.*)(ь|и)е$/))) return {n, g: m[1] + m[2] + 'я', d: m[1] + m[2] + 'ю', a: n, i: m[1] + m[2] + 'ем', p: m[1] + m[2] + 'е'}; // Кочевье, Займище
+  if ((m = n.match(/^(.*[кгх])и$/))) return {n, g: m[1].replace(/([кгх])$/, 'о$1'), d: m[1] + 'ам', a: n, i: m[1] + 'ами', p: m[1] + 'ах'};
   if ((m = n.match(/^(.*)ы$/))) return {n, g: m[1], d: m[1] + 'ам', a: n, i: m[1] + 'ами', p: m[1] + 'ах'};
   if ((m = n.match(/^(.*[^и])о$/))) return {n, g: m[1] + 'а', d: m[1] + 'у', a: n, i: m[1] + 'ом', p: m[1] + 'е'};
   const f = /[ая]$/.test(n), d = Object.assign({}, Q.decl(n, f ? 'f' : 'm')); if (!f) d.a = n; return d; }; // город — не живой: «в Таррен», не «в Таррена»
