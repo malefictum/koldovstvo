@@ -52732,7 +52732,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612041505"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612041505"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612041505"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612041505"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612041507"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612041507"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612041507"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612041507"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54963,7 +54963,7 @@ function giverFace(j) { if (!j || !j.v || !j.v.giver) return null; const GV = C.
   return {id: gv.face || own || L[hashS(gv.n + j.giverId) % L.length], n: gv.n, sub: GV.t || ''}; }
 function sceneFace(sc, id, who, lines) {
   try {
-    if (sc.face) return {id: sc.face, n: sc.faceName, sub: sc.faceSub};
+    { const R0 = sc.raw || {}; const fc = sc.face || R0.face; if (fc) return {id: fc, n: sc.faceName || R0.faceName, sub: sc.faceSub || R0.faceSub}; } // лицо собеседника из самой сцены (было мимо: сцена отдаёт его в raw)
     const spk = w => { const S = C.SPEAKERS[w]; if (!S || !S[1]) return null; const parts = S[0].split(','); return {id: S[1], n: parts[0], sub: parts.slice(1).join(',').trim()}; };
     if (who) { const f = spk(who); if (f) return f; }
     const sp = (lines || []).find(l => l[0] !== 'n' && C.SPEAKERS[l[0]] && C.SPEAKERS[l[0]][1]); if (sp) return spk(sp[0]);
