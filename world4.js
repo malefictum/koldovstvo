@@ -14613,7 +14613,7 @@ const tfRel = (g, at, pid) => { g.tf = g.tf || {}; const A = g.tf[g.camp + '|' +
 const tfPerson = (g, at, pid) => { try { return (C.tfPeople(g, at) || []).find(p => p.id === pid) || null; } catch (e) { return null; } };
 /* где хранится её снимок, характеристики, отказ: у знакомой — на записи kvLoc, у подруги — на записи «люди места» */
 const store = (g, s) => s.kind === 'kv' ? C.kvLocOf(g, s.rid) : tfRel(g, s.at, s.pid);
-const info = (g, s) => { if (s.kind === 'kv') { const r = C.kvLocOf(g, s.rid); return r ? {n: r.n, face: r.face, ppl: r.ppl, st: r.st === 'widow' ? 'widow' : 'maid', t: r.t, at: r.at, rank: r.rank, kids: (r.kidsOwn || []).length, love: true} : null; }
+const info = (g, s) => { if (s.kind === 'kv') { const r = C.kvLocOf(g, s.rid); return r ? {n: r.n, face: r.face, ppl: r.ppl, st: r.st === 'widow' ? 'widow' : r.st === 'wed' ? 'wed' : 'maid', t: r.t, at: r.at, rank: r.rank, kids: (r.kidsOwn || []).length, love: true} : null; }
   const p = tfPerson(g, s.at, s.pid); return p ? {n: p.n, face: p.face, ppl: p.ppl, st: p.st === 'widow' ? 'widow' : 'maid', t: p.t, at: s.at, rank: p.rank, kids: 0, love: false} : null; };
 C.vcAway = (g, key) => mercs(g).find(m => m && m.vcComp && m.vcComp.key === key) || null;
 const kidFams = (g, r) => Object.values(((g.w2kids || {}).fam) || {}).filter(F => F && F.kv && F.kv.pid === 'loc:' + r.id);
@@ -14624,7 +14624,7 @@ C.vcShow = function (g, h, s) {
   if (!g || g.net || !h || h.dead || h.kind === 'merc') return false;
   if (s.kind === 'kv') { const r = C.kvLocOf(g, s.rid); if (!r || r.hid !== h.id || h.sex === 'f' || r.sex !== 'f') return false;
     if (r.camp && r.camp !== g.camp) return false; if (forestW(r) || r.royal || r.royalKin || r.vesely) return false;
-    if (!['maid', 'widow', 'freed'].includes(r.st)) return false; if (r.age != null && !isNaN(r.age) && +r.age < 18) return false; return true; }
+    if (!['maid', 'widow', 'freed'].includes(r.st) && !(r.st === 'wed' && r.hid === h.id)) return false; /* Ник 4.12: своя жена — звать снова можно (родила, отлежалась) */ if (r.age != null && !isNaN(r.age) && +r.age < 18) return false; return true; }
   const p = tfPerson(g, s.at, s.pid); if (!p || p.gone || h.sex !== 'f' || p.sex !== 'f' || !['young', 'adult'].includes(p.age) || !['maid', 'widow'].includes(p.st)) return false;
   if (C.tfKv && C.tfKv(g, s.at, p.id)) return false; return true; };
 /* можно ли: '' — можно, иначе — почему нет (словами) */
@@ -14654,11 +14654,13 @@ const YES = {maid: ['{n} ахает, зажимает рот ладонью — 
     '{n} смотрит долго, будто проверяет, не шутишь ли. Потом решительно снимает с гвоздя платок: «Пойду. Только с родителями ты поговори — по-людски, не тайком»'],
   widow: ['{n} не удивляется — будто ждала: «Позвал всё-таки. Пойду. Вдове что — ни отца, ни мужа спрашивать. Только люди судачить станут — ты уж не обессудь»',
     '«Пойду, — просто говорит {n}. — Устала я одна у окна сидеть. Хоть мир погляжу, пока не поздно»'],
+  wed: ['{n} уже завязывает узелок, не дослушав: «Я знала, что позовёшь. Дом на соседку оставлю — она присмотрит»',
+    '«Соскучилась я по дороге, — смеётся {n}. — А по тебе — ещё больше. Пойдём»', '{n} снимает с гвоздя дорожный платок: «Жена за мужем — хоть в огонь. Только обещай: домой — вместе»'],
   friend: ['{n} хлопает в ладоши: «С тобой — хоть за тридевять земель! Девки от зависти полопаются. Только матери сама скажи — тебя она послушает»',
     '{n} прищуривается: «А возьмёшь? Не шутишь? Тогда пойду. Мне тут всё одно тесно — от колодца до околицы и обратно»']};
 const NOL = {yes: '«Ить я и не думала, что позовёшь, мил человек… Пойду. Чего уж там»', no: '«Ить мать хворая, мил человек. Куда я от неё? Погоди»'};
 const fillN = (t, n) => String(t).replace(/\{n\}/g, n);
-const lnOf = (g, s, I, kind) => { const L = kind === 'no' ? (I.kids && s.kind === 'kv' ? NO.kids : NO[s.kind === 'tf' ? 'friend' : I.st]) : YES[s.kind === 'tf' ? 'friend' : I.st];
+const lnOf = (g, s, I, kind) => { const L = (kind === 'no' ? (I.kids && s.kind === 'kv' ? NO.kids : NO[s.kind === 'tf' ? 'friend' : I.st]) : YES[s.kind === 'tf' ? 'friend' : I.st]) || (kind === 'no' ? NO.kids : YES.wed);
   const pool = I.ppl === 'nolgrim' || !I.ppl ? L.concat([kind === 'no' ? '{n}: ' + NOL.no : '{n}: ' + NOL.yes]) : L; return fillN(pk(pool, keyOf(s) + kind + day(g)), first(I.n)); };
 /* характеристики — как у обычного человека: без провалов, без чудес; бросок в миг согласия, на ней и остаётся */
 const STATS = ['str', 'dex', 'con', 'wis', 'int', 'cha'];
@@ -14669,7 +14671,7 @@ const refuseP = (g, h, s, I) => { const st = store(g, s), rel = st.rel || 0, cha
 C.vcAsk = function (g, hid, s, back) {
   const h = heroById(g, hid); if (!h || C.vcWhy(g, h, s)) return back;
   const I = info(g, s), st = store(g, s), setLast = t => { if (back === 'tf_talk') g.tfLast = t; else g.kvLast = t; };
-  if (!st.vcHero && R.rand() < refuseP(g, h, s, I)) { st.vcNo = day(g) + K().NO_DAYS; const t = lnOf(g, s, I, 'no'); setLast(t); C.note(g, t); return back; }
+  if (!st.vcHero && !(I.st === 'wed' && !I.kids) && R.rand() < refuseP(g, h, s, I)) { st.vcNo = day(g) + K().NO_DAYS; const t = lnOf(g, s, I, 'no'); setLast(t); C.note(g, t); return back; }
   if (!st.vcStats) st.vcStats = rollStats();
   g.vcPend = {s, hid, back, say: lnOf(g, s, I, 'yes')}; return 'vc_go';
 };
@@ -14707,7 +14709,7 @@ SC.vc_go = g => {
   else { const r = C.kvLocOf(g, P.s.rid), ks = kinState(g, r);
     if (ks === 'widow') { lines.push(['n', pk(WIDOW, r.id + day(g)).replace('{g}', nm)]);
       ch.push({own: h.id, t: 'Собираться в дорогу', do: g2 => { const x = C.kvLocOf(g2, r.id); if (x && !x.vcTalk) { x.vcTalk = day(g2); repAdd(g2, x.at, -1, 'вдова ушла с отрядом — село судачит'); } return goOn(g2, g2.vcPend); }}); }
-    else if (ks === 'word' || ks === 'paid' || ks === 'wed') { lines.push(['n', pk(FATHER[ks === 'wed' ? 'word' : ks], r.id).replace('{g}', nm)]); lines.push(['n', pk(MOTHER, r.id + day(g)).replace('{g}', nm)]);
+    else if (ks === 'word' || ks === 'paid' || ks === 'wed') { lines.push(['n', ks === 'wed' ? pk(['Соседка, которой оставляют избу, вздыхает: «Иди уж, иди. Мужняя жена — за мужем». И забирает ключ.', 'Свекровь у печи чертит в воздухе звезду о восьми лучах: «Веди, раз муж. Да смотри — береги»', 'Мать {g} выносит узелок и сама надевает дочери дорожный платок: «Мужняя — значит, за мужем».'], r.id + day(g)).replace('{g}', nm) : pk(FATHER[ks], r.id).replace('{g}', nm)]); if (ks !== 'wed') lines.push(['n', pk(MOTHER, r.id + day(g)).replace('{g}', nm)]);
       ch.push({own: h.id, t: 'Собираться в дорогу', do: g2 => goOn(g2, g2.vcPend)}); }
     else { const promised = r.promise && r.promise > day(g), angry = r.vcFather === 'angry';
       lines.push(['n', pk(angry ? FATHER.angry : promised ? FATHER.promised : FATHER.ask, r.id + day(g)).replace('{g}', nm)]); lines.push(['n', pk(MOTHER, r.id + day(g)).replace('{g}', nm)]);
@@ -14754,7 +14756,7 @@ function doTake(g, P, cls) {
   if (!m) m = makeHer(g, P.s, I, cls || 'lovchiy', st.vcStats || rollStats());
   Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g), mercId: 'vc_' + keyOf(P.s).replace(/[^A-Za-z0-9_]/g, '_'), dead: false});
   m.name = I.n; m.portrait = I.face || m.portrait; m.hp = m.hpMax || Math.max(1, m.hp || 1); if (R.powerMax) try { m.power = R.powerMax(m); } catch (e) {}
-  m.vcComp = {key: keyOf(P.s), kind: P.s.kind, rid: P.s.rid || null, at: I.at, pid: P.s.pid || null, hero: h.id, day: day(g), love: !!I.love, widow: I.st === 'widow', ppl: I.ppl};
+  m.vcComp = {key: keyOf(P.s), kind: P.s.kind, rid: P.s.rid || null, at: I.at, pid: P.s.pid || null, hero: h.id, day: day(g), love: !!I.love, widow: I.st === 'widow', ppl: I.ppl}; if (I.st === 'wed') m.vcComp.wed = 1;
   g.mercs = mercs(g); g.mercs.push(m);
   const t = fillN(pk(GO[I.love ? 'love' : 'friend'], keyOf(P.s) + day(g)), first(I.n));
   if (back === 'tf_talk') g.tfLast = t; else g.kvLast = t; C.note(g, `${I.n} идёт с отрядом.`);
@@ -14962,7 +14964,6 @@ C.sceneOf = function (g, id) {
     // её изба (знакомая)
     if (id === 'kv_local' && g.kvCur) { const r = C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid), s = r && {kind: 'kv', rid: r.id};
       const m = r && C.vcAway(g, 'kv:' + r.id); if (m) { kinAway(g, sc, r, m); return sc; }
-      if (r && r.st === 'wed') return sc;
       if (h && C.vcShow(g, h, s)) { const why = C.vcWhy(g, h, s);
         sc.choices.splice(backIx(sc), 0, {i: nextI(sc), own: h.id, label: `Взять ${decl(first(r.n), 'f').a} с собой в поход`, dis: why || undefined, do: g2 => C.vcAsk(g2, h.id, s, 'kv_local')}); } }
     // подруга-селянка героини
@@ -14972,6 +14973,10 @@ C.sceneOf = function (g, id) {
     // село: к той, что с вами, — «к родне»
     const n = nodes(g)[g.loc]; if (n && (id === n.scene || id === 'free_place')) { const away = mercs(g).filter(m => m && m.vcComp && m.vcComp.kind === 'kv');
       if (away.length) sc.choices = sc.choices.map(c => { const m = away.find(a => (c.label || '') === 'Навестить: ' + a.name); return m ? Object.assign({}, c, {label: `Зайти к родне: ${m.name}`}) : c; }); }
+    // её дом после свадьбы, когда она дома: снова позвать в поход (Ник 4.12: «нет опции назад позвать в поход»)
+    if (id === 'folk' && g.folkRole) { const s0 = (g.homeSp || {})[g.folkRole], r = s0 && s0.kv && C.kvLocOf(g, s0.kv), h = r && heroById(g, r.hid);
+      if (r && h && !C.vcAway(g, 'kv:' + r.id) && C.vcShow(g, h, {kind: 'kv', rid: r.id})) { const s1 = {kind: 'kv', rid: r.id}, why = C.vcWhy(g, h, s1);
+        sc.choices.splice(backIx(sc), 0, {i: nextI(sc), own: h.id, label: `Взять ${decl(first(r.n), 'f').a} с собой в поход`, dis: why || undefined, do: g2 => C.vcAsk(g2, h.id, s1, 'folk')}); } }
     // её дом после свадьбы, пока она в походе
     if (id === 'folk' && g.folkRole) { const s0 = (g.homeSp || {})[g.folkRole], m = s0 && s0.kv && C.vcAway(g, 'kv:' + s0.kv);
       if (m) { sc.lines = [['n', `Изба на щеколде: хозяйка, ${first(m.name)}, — с вами в походе. Соседка приглядывает за печью.`]].concat((sc.lines || []).filter(l => l && /^(Пока вас не было|— )/.test(String(l[1] || ''))));

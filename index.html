@@ -28583,7 +28583,7 @@ const placeKey = g => { const camp = C.CAMPS[g.camp], n = camp.map.nodes[g.loc];
 const xp0 = C.giveXP;
 C.giveXP = function (g, xp, why) {
   const ups = xp0(g, xp, why);
-  (g.mercs || []).forEach(m => { while ((m.lessons || 0) > 0) { m.lessons--; const p = C.studyPool(m); if (p.length) { const id = R.pick(p); m.spells = (m.spells || []).concat(id); C.note(g, `${m.name} между делом выучил «${DATA.spellById[id].name}».`); } } });
+  (g.mercs || []).forEach(m => { while ((m.lessons || 0) > 0) { m.lessons--; const p = C.studyPool(m); if (p.length) { const id = R.pick(p); m.spells = (m.spells || []).concat(id); C.note(g, `${m.name} между делом выучил${m.sex === 'f' ? 'а' : ''} «${DATA.spellById[id].name}».`); } } });
   ups.filter(u => u.lesson).forEach(u => C.note(g, `${u.hero} может выучить новое заклинание — учат ${C.teacherWhere(u.cls)}.`));
   return ups;
 };
@@ -52745,7 +52745,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612042303"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612042303"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612042303"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612042303"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612042322"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612042322"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612042322"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612042322"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
