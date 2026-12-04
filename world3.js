@@ -32313,7 +32313,8 @@ if (C.kvAfter) { const ka1 = C.kvAfter; C.kvAfter = function (g, h, o) { const w
   try { if (h && o && (o.kind === 'bansh' || o.kind === 'vesely')) { const part = day(g) - (K.D1 - K.PAID); h.kvDay = Math.max(was == null ? -1e9 : was, part); } } catch (e) {} return out; }; }
 { const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
   try { if (sc && id === 'folk' && g && g.folkRole && Array.isArray(sc.choices)) { const key = g.folkRole + '@' + (g.folkAt || g.loc), rr = (g.folkRel || {})[key];
-      if (K.NEED_TALK && rr && rr.bond === 'wed' && rr.talkDay !== day(g)) sc.choices = sc.choices.map(c => (c && c.label === 'Остаться дома на ночь' && !c.dis) ? Object.assign({}, c, {dis: 'сперва поговорить по душам'}) : c); } } catch (e) {}
+      const inParty = (() => { try { const s0 = (g.homeSp || {})[g.folkRole], m = s0 && s0.kv && C.vcAway && C.vcAway(g, 'kv:' + s0.kv); return m && m.vcComp && m.vcComp.talk === day(g); } catch (e) { return false; } })();
+      if (K.NEED_TALK && rr && rr.bond === 'wed' && rr.talkDay !== day(g) && !inParty) sc.choices = sc.choices.map(c => (c && c.label === 'Остаться дома на ночь' && !c.dis) ? Object.assign({}, c, {dis: 'сперва поговорить по душам'}) : c); } } catch (e) {}
   return sc; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 /* bf_cone.js */

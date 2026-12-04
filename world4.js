@@ -14934,7 +14934,13 @@ C.sceneOf = function (g, id) {
     // её дом после свадьбы, пока она в походе
     if (id === 'folk' && g.folkRole) { const s0 = (g.homeSp || {})[g.folkRole], m = s0 && s0.kv && C.vcAway(g, 'kv:' + s0.kv);
       if (m) { sc.lines = [['n', `Изба на щеколде: хозяйка, ${first(m.name)}, — с вами в походе. Соседка приглядывает за печью.`]].concat((sc.lines || []).filter(l => l && /^(Пока вас не было|— )/.test(String(l[1] || ''))));
-        sc.choices = sc.choices.filter(c => /^(Остаться дома на ночь|Ночь дома уже была)/.test(c.label || '') || !c.own && !/^(Поговорить по душам|Учиться|Посидеть с ней|Расспросить|Поцеловать|Подарить)|ночь: /.test(c.label || '')); } }
+        sc.choices = sc.choices.filter(c => /^(Остаться дома на ночь|Ночь дома уже была)/.test(c.label || '') || !c.own && !/^(Поговорить по душам|Учиться|Посидеть с ней|Расспросить|Поцеловать|Подарить)|ночь: /.test(c.label || ''));
+        /* Ник 4.12: она с вами — поговорить можно и дома (тот же разговор, что в окне отряда); ночь дома — после него */
+        const talked = m.vcComp.talk === day(g), ix = sc.choices.findIndex(c => /^(Остаться дома на ночь|Ночь дома уже была)/.test(c.label || ''));
+        sc.choices.splice(ix >= 0 ? ix : backIx(sc), 0, {i: nextI(sc), label: 'Поговорить по душам', dis: talked ? 'сегодня уже говорили' : undefined, if: () => !talked, off: 'сегодня уже говорили',
+          do: g2 => { let r = null; try { r = C.abil(g2, m, 'vc_talk'); } catch (e) {} try { const rr = (g2.folkRel || {})[g2.folkRole + '@' + (g2.folkAt || g2.loc)]; if (rr) rr.talkDay = day(g2); } catch (e) {}
+            if (r && r.text) { g2.vcHomeSay = {d: day(g2), t: r.text}; } return 'folk'; }});
+        if (g.vcHomeSay && g.vcHomeSay.d === day(g)) sc.lines = sc.lines.concat([['n', g.vcHomeSay.t]]); } }
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc;
 };
@@ -28194,6 +28200,18 @@ const faceFill = g => { const L = g && g.kvLoc; if (!L || !C.fightFace) return; 
   if (r.face) continue; const P = r.sex !== 'm' && FACE_PPL_F[r.ppl]; const key = r.n + '|' + (r.royalKin || r.at || k);
   r.face = P ? P[hsx(key) % P.length] : C.fightFace(r.sex === 'm' ? 'm' : 'f', key); } };
 C.kvFaceFill = faceFill;
+/* лица жителям без лица (Ник 4.12: «у Любавы-ведуньи портретика нет, да и у многих») — жители из цепочек (qt_*) заводились без портрета:
+   старым — лица стариков своего пола, детям — детские, прочим — по полу и народу; лицо пишется в человека навсегда */
+const faceFor = (p, key) => { const sx = p.sex === 'm' ? 'm' : 'f', all = (sx === 'f' ? C.PORTRAITS_F : C.PORTRAITS_M) || [];
+  if (p.age === 'kid' && C.FACE_KID) { const K0 = C.FACE_KID.filter(x => all.includes(x)); const L = K0.length ? K0 : C.FACE_KID; return L[hsx(key) % L.length]; }
+  if ((p.age === 'old' || p.st === 'old') && C.FACE_ELDER) { const E = C.FACE_ELDER.filter(x => all.includes(x)); if (E.length) return E[hsx(key) % E.length]; }
+  const P = sx === 'f' && FACE_PPL_F[p.ppl]; if (P) return P[hsx(key) % P.length]; return C.fightFace ? C.fightFace(sx, key) : (all[hsx(key) % all.length] || ''); };
+C.npcFaceFor = faceFor;
+/* люди вольной главы (w2_people.js) — все были без лица */
+try { (C.W2_PEOPLE || []).forEach(p => { if (p && !p.face) p.face = faceFor(p, 'w2:' + p.id + p.n); }); } catch (e) {}
+
+if (C.tfPeople) { const tp1 = C.tfPeople; C.tfPeople = function (g, at) { const out = tp1.apply(this, arguments);
+  try { (out || []).forEach(p => { if (p && !p.face && p.n) p.face = faceFor(p, p.pid || (p.n + '|' + at)); }); } catch (e) {} return out; }; }
 C.sceneOf = function (g, id) { try { faceFill(g); } catch (e) {} const sc = so.apply(this, arguments);
   try { if (!sc || !Array.isArray(sc.choices) || !g || g.dungeon) return sc;
     const cards = () => sc.choices.filter(c => c && c.card && c.card.n);
@@ -28219,6 +28237,8 @@ C.sceneOf = function (g, id) { try { faceFill(g); } catch (e) {} const sc = so.a
       c.pcKv = 1; c.card = {face: r.face, n: r.n, sub: /^Свой дом/.test(t) ? 'свой дом' : tail || r.t || (r.sex === 'm' ? 'знакомый' : 'знакомая')}; });
   } catch (e) {}
   return sc; };
+{ const so2 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so2.apply(this, arguments);
+  try { if (id === 'w2_ppl' && sc && g && g.w2pplCur) { const p = (C.W2_PPL || {})[g.w2pplCur]; if (p && p.face && !sc.face) { sc.face = p.face; sc.faceName = sc.faceName || p.n; sc.faceSub = sc.faceSub || p.t; } } } catch (e) {} return sc; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* choice_ids.js */
