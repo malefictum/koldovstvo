@@ -5431,6 +5431,10 @@ const KIND = C.FM_KIND = {
     vex: ['{n} загораживает дорогу посреди улицы: «Сестра моя из-за тебя глаз не поднимает. Дети отца не помнят. Иди, иди — люди пусть видят, кто идёт»'],
     ask: ['{n} хватает коня за узду: «Сестре на детей — серебро. Ты бросил — ты и корми. Не дашь — по всему краю расскажу, какой ты муж»'],
     hit: ['{n} с двумя мужиками из села: «За сестру. Слезай с коня»']},
+  zakaz: {t: ['обманутый заказчик', 'обманутая заказчица'], tg: ['обманутого заказчика', 'обманутой заказчицы'], how: 'local', anger: 40, decay: 1.2, pay: 400,
+    vex: ['{n} при людях отворачивается от вас и громко говорит соседу: «Вот эти взялись — и сгинули. А я ждал{a} — все глаза проглядел{a}»', '{n} проходит мимо и бросает через плечо: «Слово ваше — что вода в решете»'],
+    ask: ['{n} перехватывает вас посреди улицы: «Вы за моё дело взялись — и бросили. Мне убыток. Возместите хоть часть — и разойдёмся по-хорошему»'],
+    hit: ['{n} привёл{a} двоих с дубьём: «Вот они, обещальщики. Слово не держите — так хоть бока подержите»']},
   vdova: {t: ['вдова возчика', 'вдовец'], how: 'local', anger: 50, decay: 0.7, pay: 900,
     vex: ['{n}, вдова возчика, стоит у колодца в чёрном платке и смотрит на вас так, что вода в ведре холодеет. Бабы рядом шепчутся.'],
     ask: ['{n}, вдова возчика, подходит вплотную: «Ты знал. Ты знал и взял серебро. Отдай его мне — это моего мужа цена»'],
@@ -5504,7 +5508,7 @@ C.foeHere = function (g, where) {
     : f.at === g.loc || (kindOf(f).how === 'roam' && isCity(g, g.loc)) || (f.hire && f.anger >= 40 && isCity(g, g.loc))));
   if (!L.length) return null; return L.sort((a, b) => b.anger - a.anger || String(a.id).localeCompare(String(b.id)))[0];
 };
-const fill = (s, f) => String(s || '').replace(/\{n\}/g, f.n).replace(/\{n_g\}/g, dcl(f.n, f.sex).g);
+const fill = (s, f) => String(s || '').replace(/\{a\}/g, f.sex === 'f' ? 'а' : '').replace(/\{a2\}/g, f.sex === 'f' ? '' : '').replace(/\{n\}/g, f.n).replace(/\{n_g\}/g, dcl(f.n, f.sex).g);
 /* что говорят при встрече */
 C.foeOpenLine = (g, f) => { const k = kindOf(f), m = mode(f); return fill(pickH(k[m] || k.vex, f.id + day(g) + m), f); };
 C.foePrice = (g, f) => r10(kindOf(f).pay * (0.5 + f.anger / 100) * Math.max(1, lvl(g) / 3));
@@ -16922,7 +16926,7 @@ const reqChoices = (g) => { const c = g.ttCur; if (!c || !c.req) return []; cons
       if (sid === 'q_site_go') { cc.req = null; return r; }
       reqAfter(g2, {jid, req: 1}); return 'tt_ask'; }})); });
   out.push({i: 6100 + out.length, t: 'Не сейчас', label: 'Не сейчас', free: 1, ttSelf: 'req', do: g2 => { const cc = g2.ttCur, j2 = C.Q.offerJob(g2); g2.jobOffer = null;
-    try { if (j2 && cc) { g2.ttSnub = g2.ttSnub || {}; if (g2.ttSnub[j2.id] == null) g2.ttSnub[j2.id] = day(g2); const P3 = personOf(g2, cc.who); if (P3) memOf(g2, P3).no = {id: j2.id, d: day(g2)}; } } catch (e) {}
+    try { if (j2 && cc) { g2.ttSnub = g2.ttSnub || {}; if (g2.ttSnub[j2.id] == null) g2.ttSnub[j2.id] = day(g2); { const P4 = personOf(g2, cc.who); let tl = ''; try { tl = C.Q.title(j2); } catch (e) {} g2.ttSnubT = g2.ttSnubT || {}; if (!g2.ttSnubT[j2.id] && P4) g2.ttSnubT[j2.id] = {t: tl, n: P4.n, sex: P4.sex, d: day(g2), at: P4.at || g2.loc}; const ks = Object.keys(g2.ttSnubT); if (ks.length > 40) delete g2.ttSnubT[ks[0]]; } const P3 = personOf(g2, cc.who); if (P3) memOf(g2, P3).no = {id: j2.id, d: day(g2)}; } } catch (e) {}
     if (cc) { cc.req = null; const P = personOf(g2, cc.who); let V = null; try { V = j2 && C.Q.voice(j2); } catch (e) {} const rf = V && V.refuse && V.refuse.length ? pickH(V.refuse, (j2 || {}).id + 'rf') : '';
       histPush(g2, ['«Не сейчас. Может, после».', (P ? P.n + ': ' : '') + (rf ? (/^«/.test(rf) ? rf : '«' + rf + '»') : '«Ну, как знаете. Надумаете — приходите»')]); }
     return 'tt_ask'; }});
@@ -17126,11 +17130,44 @@ const REST = [
   n => `Последний привал перед воротами выдался тихим. ${n} долго смотрит на угли, потом достаёт хлеб и делит на всех поровну. Никто ничего не говорит — и не надо.`,
   n => `По дороге сюда ${n} негромко затягивает старую песню — и ко второму куплету подтягивают все. Легче становится.`];
 
+/* ---------- нити (Ник 4.12: «свяжи»): дела не кончаются, когда о них забыли ----------
+   • Сделали дело — через несколько дней заказчик шлёт поклон с мальчишкой и, если в этом месте кто-то ищет людей, — рекомендует вас.
+   • Отказали — через несколько дней слышите, чем кончилось без вас.
+   • Взялись и бросили (срок вышел) — заказчик становится недругом (foes_memory: «обманутый заказчик»): при встрече корит, требует возмещения. */
+const giverOf = j => (j && j.v && j.v.giver) || null;
+const sx = (sex, m, f) => sex === 'f' ? f : m;
+const THANK = [
+  (n, sex) => `У ворот вас догоняет запыхавшийся мальчишка: «От ${n} поклон! Велел${sx(sex, '', 'а')} сказать — век не забуд${sx(sex, 'ет', 'ет')}, как вы выручили».`,
+  (n, sex) => `Через проезжего возчика вам передают кулёк калёных орехов и слово: «${n} кланяется. Говорит, таких, как вы, мало».`];
+const RECO = w => ` И ещё велено передать: здесь ${w.who.split(',')[0]} ищет надёжных людей — мол, вам можно доверить.`;
+const ECHO = [
+  (o) => `На улице судачат: дело, о котором просил${sx(o.sex, '', 'а')} ${o.n}, — «${o.t}» — так никто и не взял. Говорят, стало только хуже.`,
+  (o) => `Слыхали? ${o.n} так и не наш${sx(o.sex, 'ёл', 'ла')} охотников на «${o.t}». Пришлось управляться сам${sx(o.sex, 'ому', 'ой')} — да неудачно.`,
+  (o) => `Прохожий, узнав вас, качает головой: «Это вы ${o.n} отказали? Ну-ну. Там теперь такое творится — лучше не спрашивайте».`];
+const threadOf = g => { const d = D(g), d0 = day(g); d.thx = d.thx || {}; d.echo = d.echo || {}; d.seen = d.seen || {};
+  // спасибо за сделанное
+  (g.jobs || []).forEach(j => { if (j && /done|paid/.test(j.status) && d.seen[j.id] == null) d.seen[j.id] = d0; });
+  const ks = Object.keys(d.seen); if (ks.length > 80) ks.slice(0, ks.length - 80).forEach(k => delete d.seen[k]);
+  const jt = (g.jobs || []).find(j => j && /done|paid/.test(j.status) && !d.thx[j.id] && d.seen[j.id] != null && d0 - d.seen[j.id] >= 3 && d0 - d.seen[j.id] <= 20 && giverOf(j) && giverOf(j).n);
+  if (jt) { d.thx[jt.id] = d0; const gv = giverOf(jt); let t = pick(THANK, jt.id)(gv.n, gv.sex); const w = hookOf(g); if (w && !String(w.who).startsWith(gv.n)) { t += RECO(w); d.hook = d0; }
+    try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Добрым словом помянули'); } catch (e) {} return t; }
+  // что вышло без вас
+  const T = g.ttSnubT || {}; const id = Object.keys(T).find(k => !d.echo[k] && d0 - T[k].d >= 4 && d0 - T[k].d <= 20 && !(g.jobs || []).some(j => j && j.id === k && j.status === 'open'));
+  if (id) { d.echo[id] = d0; const o = T[id]; return pick(ECHO, id)({n: o.n, sex: o.sex, t: String(o.t || 'то дело').toLowerCase()}); }
+  return ''; };
+/* брошенное дело — обманутый заказчик */
+if (C.Q && C.Q.tick) { const Q = C.Q, tk0 = Q.tick; Q.tick = function (g) { const before = new Set((g && g.jobs || []).filter(j => j && j.status === 'open').map(j => j.id)); const r = tk0.apply(this, arguments);
+  try { if (g && !g.net && C.foeAdd) (g.jobs || []).filter(j => j && before.has(j.id) && j.status === 'late').forEach(j => { const gv = giverOf(j); const h = C.alive(g)[0]; if (!gv || !gv.n || !h || /^(Око|Гонец)/.test(gv.n)) return;
+    let tl = ''; try { tl = Q.title(j).toLowerCase(); } catch (e) {}
+    C.foeAdd(g, h, {kind: 'zakaz', n: gv.n, sex: gv.sex === 'f' ? 'f' : 'm', face: gv.face, why: 'взялись за дело и бросили' + (tl ? ': ' + tl : ''), at: j.giverAt || j.from || g.loc, anger: 40}); }); } catch (e) {}
+  return r; }; }
+
 /* ---------- приход в поселение ---------- */
 C.dirArrive = g => { if (off(g)) return; const n = node(g); if (!n || !SETTLE.test(n.kind || '')) return; const d = D(g), d0 = day(g), out = [];
   const lh = lastHard(g);
   if (lh > -99 && d0 - lh <= 2 && d.rest < lh) { d.rest = d0; const P = party(g); const who = P.length ? pick(P, d0 + 'r').name : 'кто-то';
     out.push(pick(REST, d0 + g.loc)(who)); try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Передышка после сечи'); } catch (e) {} }
+  else if ((() => { const t = threadOf(g); if (t) { out.push(t); try { C.note(g, t); } catch (e) {} return true; } return false; })()) { /* нить */ }
   else if (d0 - lastEvent(g) >= 3 && d0 - d.hook >= 4 && hpFrac(g) >= 0.5) { const w = hookOf(g);
     if (w) { d.hook = d0; const t = (w.k === 'tc' ? pick(HOOK_TC, d0 + g.loc) : pick(HOOK, d0 + g.loc))(w); out.push(t); try { C.note(g, t); } catch (e) {} } }
   if (out.length) d.pend = {loc: g.loc, d: d0, lines: out}; };
