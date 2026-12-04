@@ -29339,3 +29339,186 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* pillow.js */
+/* Колдовство — постельный разговор (Ник 5.12: «в игре нет после постельных разговоров вовсе. Дать такие, где на все реплики они
+   максимально честны и готовы всё рассказать, что думают. Особенно это касается тем, где они скрывали или врали»).
+   • После ночи с человеком (знакомая, жена дома, банщица и девица весёлого дома, спутница и жена в отряде — у костра и в корчме)
+     до конца следующего дня с ним можно поговорить «в постели» — «Постельный разговор» у неё (него): в избе знакомой, дома,
+     в бане и весёлом доме; у спутников — те же вопросы в окне разговора по душам.
+   • Там говорят без утайки:
+     «Скажи честно, что ты обо мне думаешь?» — правда о герое: пьёт, грязен, женат, от него пахло другой, весь в рубцах,
+       кошель пуст — и что хорошего; по нраву (temper.js);
+     «Ты меня любишь?» — как есть, по близости; продажная скажет, что ей платят;
+     «Что ты от меня скрываешь?» — то, о чём молчала или врала: знает про измену, ей грозились, не верит обещанию посвататься,
+       хозяйка забирает всё; у наёмника — нерассказанный кусок его истории (он открывается); иначе — своя маленькая правда;
+     «Что обо мне говорят?» — слухи и молва о его делах;
+     «А тайна у тебя есть?» — у кого есть тайна (folk_secrets), признается сразу, сколько бы отряд ни дорос: «байки это» не будет.
+   • Каждый вопрос — раз за ночь. Без DOM, без чисел. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !C.kvAfter) return;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const pickH = (L, s) => L[hsh(s) % L.length];
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h.id === id) || null;
+const nodes = g => (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {};
+const decl = (n, s) => (Q.decl ? Q.decl(n, s) : {n, g: n, d: n, a: n, i: n, p: n});
+
+/* ---------- кто был этой ночью ---------- */
+const PL = g => (g.pillow = g.pillow || {});
+const mark = (g, key, h, who) => { if (!g || !key || !h || g.net) return; PL(g)[key] = Object.assign({d: day(g), hid: h.id, asked: {}}, who || {}); };
+C.pillowOn = (g, key) => { const P = g && g.pillow && g.pillow[key]; return P && day(g) - P.d <= 1 ? P : null; };
+{ const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
+  try { if (g && h && o && !(C.kvTooDrunk && C.kvTooDrunk(h))) { if (o.loc) mark(g, 'kv:' + o.loc, h); else if (o.m) mark(g, 'merc:' + o.m.id, h);
+    else if ((o.kind === 'bansh' || o.kind === 'vesely') && o.p) mark(g, 'bv:' + g.loc, h, {n: o.p.n, sex: o.p.sex, paid: 1, ves: o.kind === 'vesely'}); } } catch (e) {}
+  return out; }; }
+if (C.kvBedHome) { const bh0 = C.kvBedHome; C.kvBedHome = function (g, role, at, h) { const t = bh0.apply(this, arguments); try { if (t) mark(g, 'm:' + role + '@' + at, h); } catch (e) {} return t; }; }
+if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) { const r = ab0.apply(this, arguments); try { if (arg === 'mw_fire' && r && r.ok && m) { const h = heroById(g, (m.mw && m.mw.who) || (m.fwComp && m.fwComp.hero) || (m.vcComp && m.vcComp.hero)); mark(g, 'merc:' + m.id, h); } } catch (e) {} return r; }; }
+if (C.innSpouseNight) { const in0 = C.innSpouseNight; C.innSpouseNight = function (g) { const out = in0.apply(this, arguments);
+  try { (g.mercs || []).forEach(m => { if (m && m.mw && m.mw.tier === 'wed' && m.mw.fireDay === day(g)) mark(g, 'merc:' + m.id, heroById(g, m.mw.who)); }); } catch (e) {} return out; }; }
+if (C.fcNightAll) { const na0 = C.fcNightAll; C.fcNightAll = function (g) { const out = na0.apply(this, arguments);
+  try { (g.mercs || []).forEach(m => { const F = m && (m.fwComp || m.vcComp); if (F && F.night === day(g)) mark(g, 'merc:' + m.id, heroById(g, F.hero)); }); } catch (e) {} return out; }; }
+
+/* ---------- о ком речь ---------- */
+const whoOf = (g, key) => { const P = C.pillowOn(g, key); if (!P) return null; const h = heroById(g, P.hid) || C.alive(g)[0];
+  if (/^kv:/.test(key)) { const r = C.kvLocOf && C.kvLocOf(g, key.slice(3)); return r ? {key, n: r.n, sex: r.sex, face: r.face, t: r.t, kv: r, h, ref: r} : null; }
+  if (/^m:/.test(key)) { const [role, at] = key.slice(2).split('@'); let p = null; try { p = C.folkPerson(g, role, at); } catch (e) {} const s = (g.homeSp || {})[role] || {};
+    const fr = (g.folkRel || {})[role + '@' + at] || {}; if (!p && !s.n) return null; const n = (p && p.n) || s.n, sx = (p && p.sex) || s.sex;
+    return {key, n, sex: sx, face: (p && p.face) || s.face, t: (p && p.t) || s.t, role, at, wife: fr.bond === 'wed' && fr.who === h.id, rel: fr, h, ref: {role, at}, master: !!(C.FOLK && C.FOLK[role]) && !/^sp_/.test(role)}; }
+  if (/^merc:/.test(key)) { const m = (g.mercs || []).find(x => x && x.id === key.slice(5)); return m ? {key, n: m.name, sex: m.sex, face: m.portrait, t: '', m, h, ref: m, wife: !!((m.mw && m.mw.tier === 'wed') || (m.fwComp) || (m.vcComp && m.vcComp.wed))} : null; }
+  if (/^bv:/.test(key)) return {key, n: P.n, sex: P.sex, t: P.ves ? 'девица из весёлого дома' : 'банщица', paid: 1, ves: P.ves, h, ref: {n: P.n}};
+  return null; };
+
+/* подстановка: [м|ж] — говорящий, <м|ж> — герой */
+const fill = (t, W) => String(t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, a, b) => W.sex === 'f' ? b : a).replace(/<([^>|]*)\|([^>]*)>/g, (_, a, b) => W.h && W.h.sex === 'f' ? b : a)
+  .replace(/\{n\}/g, first(W.n)).replace(/\{h\}/g, first(W.h && W.h.name));
+const temperOf = (g, W) => (C.temperOf ? C.temperOf(g, W.ref) : 'spok');
+
+/* ---------- честные ответы ---------- */
+const ME_FACT = (g, W) => { const h = W.h, out = [];
+  if ((h.drunk || 0) >= 2) out.push('Ты пьёшь больше, чем надо. Я молчал[|а] — ты сразу хмуришься.');
+  if (C.grimeStage && C.grimeStage(h) >= 1) out.push('И мыться тебе надо чаще. Прости. Ты сам<|а> спросил<|а>.');
+  if (h.spouse && !W.wife) out.push(`Ты <женат|замужем>. И ты <вернёшься к ней|вернёшься к нему>. Я это знаю, даже когда ты молчишь.`);
+  if ((h.kvN || 0) >= 8 && !W.paid) out.push('Я у тебя не перв[ый|ая] и не последн[ий|яя]. Видно по рукам — знают дорогу.');
+  if (h.trace && h.trace.d >= day(g) - 4 && h.trace.n && h.trace.n !== first(W.n)) out.push('От тебя пахло друг[им|ой], когда ты <пришёл|пришла>. Я не спросил[|а]. Теперь спрашиваю.');
+  if (h.hpMax && h.hp < h.hpMax * 0.6) out.push('Ты весь в рубцах, и половина — по дурости. Береги себя, а то кому я тогда…');
+  if ((g.purse || 0) < 300) out.push('Денег у вас нет совсем. Я видел[|а], как ты на хлеб у прилавка смотришь.');
+  return out; };
+const ME_T = {krot: 'Ты добр<ый|ая>, но слеп<ой|ая>: не видишь, как на тебя смотрят.', spok: 'Ты упрям<ый|ая> и слушаешь только себя. Это и хорошо, и плохо.',
+  vesel: 'Ты слишком серьёзн<ый|ая>. Смеёшься редко. Мне это не нравится.', bespok: 'Ты слишком долго решаешь. Я бы уже десять раз всё сделал[|а].'};
+const closeness = (g, W) => { if (W.paid) return 0; if (W.wife) return 3; if (W.kv) { const K = C.KV_HEART || {}, r = W.kv.rel || 0; return r >= (K.STAGE2 || 75) ? 3 : r >= (K.STAGE1 || 55) ? 2 : 1; }
+  if (W.rel) return W.rel.love ? 3 : (W.rel.rep || 0) >= 80 ? 2 : 1; if (W.m) { const t = W.m.mw && W.m.mw.tier; return t === 'blizk' || t === 'wed' ? 3 : t === 'drug' ? 2 : 1; } return 1; };
+const ANS = {
+  me: (g, W) => { const F = ME_FACT(g, W), T = temperOf(g, W); const pick = F.length ? [F[hsh(W.key + day(g)) % F.length]].concat(F.length > 1 ? [F[(hsh(W.key + day(g)) + 1) % F.length]] : []) : [ME_T[T]];
+    const cl = closeness(g, W) >= 3 ? 'А в остальном — ты лучшее, что со мной было. Это тоже правда.' : closeness(g, W) === 2 ? 'Но с тобой хорошо. Мне давно ни с кем так не было.' : W.paid ? 'Но ты хотя бы не бьёшь и не торгуешься. Здесь это много.' : 'Но мне с тобой хорошо. Не больше — но и не меньше.';
+    return pick.concat(cl).join(' '); },
+  love: (g, W) => { const c = closeness(g, W), T = temperOf(g, W);
+    if (W.paid) return pickH(['Нет. Мне платят. Но сегодня… сегодня я бы и даром. Только хозяйке не говори.', 'Любить тут нельзя — хозяйка выгонит. Ты мне нравишься. Это всё, что у меня есть.'], W.key);
+    if (c >= 3) return ({krot: 'Люблю. Сам[|а] боюсь, как сильно. Не смотри — я сейчас заплачу.', spok: 'Люблю. Давно. Я не из тех, кто говорит это часто, — так что запомни.', vesel: 'Люблю! Вот, сказал[|а]. А ты думал<|а>, я с каждым так смеюсь?', bespok: 'Люблю. До злости. Если бы не любил[|а] — давно бы прибил[|а].'})[T];
+    if (c === 2) return pickH(['Не знаю. Наверное. Спроси через месяц — скажу точно.', 'Почти. Мне страшно сказать «да». Вдруг ты уйдёшь — а я уже сказал[|а].'], W.key);
+    return pickH(['Нет. Ты мне нравишься. Любить — это другое.', 'Не люблю. Пока. Не обижайся — ты же просил<|а> честно.'], W.key); },
+  hide: (g, W) => {
+    if (W.m && C.mtStory && !W.m.fwComp && !W.m.vcComp) { const S = C.mtStory(g, W.m).filter(Boolean), P = S.slice().reverse().find(x => !x.open && x.text); if (P) { try { W.m.mt.open.push(P.slot); } catch (e) {} return 'Я тебе не всё рассказывал[|а]… ' + P.text; } }
+    if (W.paid) return W.ves ? 'Хозяйка забирает почти всё. Я тебе улыбаюсь, потому что так велено. Сегодня — не потому.' : 'Банщик бьёт нас веником, если мало берём. Я тебе этого не говорил[|а]. Теперь говорю.';
+    if (W.wife && W.h.spouse) { const fr = (g.folkRel || {})[W.h.spouse.role + '@' + W.h.spouse.at] || {}; if (fr.kvBetray) return 'Я знаю про измену. Мне донесли. Я тогда промолчал[|а] — проглотил[|а]. Не делай так больше. Второй раз не проглочу.'; }
+    if (W.kv && W.kv.scared) return 'Ко мне приходил[|а] одн[ин|а] из твоих. Грозил[ся|ась]. Я испугал[ся|ась] и тебе не сказал[|а].';
+    if (W.kv && W.kv.promise) return 'Я не верю, что ты посватаешься. Говорю, что верю, — а не верю. Докажи, что я дур[ак|а].';
+    const T = temperOf(g, W); return pickH(({krot: ['Я боюсь темноты. Всегда боял[ся|ась]. Сплю с лучиной, когда тебя нет.', 'Я однажды украл[|а] у тебя пуговицу. Ношу её в мешочке на шее. Глупо, да?'],
+      spok: ['Я откладываю деньги. Понемногу. На случай, если ты не вернёшься. Не обижайся — так надо.', 'Я тебе однажды соврал[|а], что не устал[|а]. Я тогда еле ноги волочил[|а].'],
+      vesel: ['Я смеюсь, когда страшно. Ты думал<|а>, мне всегда весело? Нет. Просто я так прячусь.', 'Я гадал[|а] на тебя у бабки. Она сказала — дальняя дорога и много слёз. Я заплатил[|а] ей, чтобы она соврала по-другому.'],
+      bespok: ['Я ревную тебя ко всем. К [каждому|каждой] у колодца. Молчу — а внутри всё горит.', 'Я однажды чуть не [ушёл|ушла] насовсем. Узел собрал[|а]. Потом разобрал[|а] — и никто не узнал.']})[T], W.key + 'h'); },
+  talk: (g, W) => { const d = (W.h.deeds || []).slice(-3), gos = (g.kvGossip || []).some(x => x.hid === W.h.id);
+    const out = []; if (gos) out.push('Болтают, что ты по баням да по чужим постелям ходишь. Я не верю. Ну… почти не верю.');
+    if (d.length) out.push(`Слышал[|а] у колодца про тебя: «${d[hsh(W.key + day(g)) % d.length]}». Это правда?`);
+    if (!out.length) out.push('Ничего. Ты для них — прохож<ий|ая>. Мне это даже нравится: ты только <мой|моя>.');
+    return out.join(' '); }};
+const QS = [{id: 'me', t: 'Скажи честно, что ты обо мне думаешь?'}, {id: 'love', t: 'Ты меня любишь?'}, {id: 'hide', t: 'Что ты от меня скрываешь?'}, {id: 'talk', t: 'Что обо мне говорят?'}];
+const OPEN = {krot: '{n} лежит, уткнувшись тебе в плечо, и говорит в темноту — тихо, без утайки, как не говорят днём.', spok: '{n} лежит на спине, глядя в потолок: «Спрашивай. Сейчас — всё скажу. Утром, может, и пожалею, а сейчас — скажу».',
+  vesel: '{n} ещё смеётся, но голос другой — тёплый, сонный, честный: «Ночью врать — грех. Спрашивай».', bespok: '{n} садится, обхватив колени: «Ну? Спрашивай, пока я добр[ый|ая]. Сегодня — ни слова лжи. Слово даю».'};
+
+/* ---------- тайна (folk_secrets): признается сразу ---------- */
+const secretOf = (g, W) => { if (!C.fsecOf || !C.fsecPerson || !W.role || !W.at || !W.master) return null; try { const p = C.fsecPerson(g, W.at, 'm:' + W.role); const x = p && C.fsecOf(g, W.at, p);
+  const st = x && g.fsec && g.fsec.st && g.fsec.st[x.key]; if (!x || (st && /open|done|fail/.test(st.st || ''))) return null; return x; } catch (e) { return null; } };
+
+/* ---------- сцена ---------- */
+const SC = {};
+SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back = c.back || 'map';
+  if (!W) return {title: 'Ночь', bg: 'tavern', lines: [['n', 'Утро. Говорить уже не о чем — день начался.']], choices: [{t: 'Встать', do: g2 => { g2.plCur = null; return back; }}]};
+  const P = C.pillowOn(g, c.key), T = temperOf(g, W), lines = [['n', fill(OPEN[T] || OPEN.spok, W)]].concat(c.log || []), ch = [];
+  QS.forEach(q => { if (P.asked[q.id]) return; ch.push({t: q.t, do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2) return 'pillow'; P2.asked[q.id] = day(g2);
+    const a = fill(ANS[q.id](g2, W2), W2); g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«' + q.t + '»'], [first(W2.n), '«' + a + '»']]).slice(-8)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }}); });
+  const x = !P.asked.secret && secretOf(g, W);
+  if (x) ch.push({t: 'А тайна у тебя есть?', do: g2 => { const P2 = C.pillowOn(g2, c.key); if (P2) P2.asked.secret = day(g2); try { if (C.fsecHear) C.fsecHear(g2, x.key, 'Сам' + (W.sex === 'f' ? 'а' : '') + ' рассказал' + (W.sex === 'f' ? 'а' : '') + ' ночью.', true); } catch (e) {}
+    g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
+  ch.push({t: ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { g2.plCur = null; return back; }});
+  return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', lines, choices: ch}; };
+Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
+C.pillowOpen = (g, key, back, bg) => { g.plCur = {key, back, bg, log: []}; return 'pillow'; };
+
+/* кнопка «Постельный разговор» у неё */
+const keyHere = (g, id) => { if (id === 'kv_local' && g.kvCur) return 'kv:' + g.kvCur; if (id === 'folk' && g.folkRole) return 'm:' + g.folkRole + '@' + (g.folkAt || g.loc); if (id === 'kv_banya' || id === 'kv_vesely') return 'bv:' + g.loc; return null; };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && id === 'folk' && g && !g.net && g.folkRole && Array.isArray(sc.choices)) { const role = g.folkRole, at = g.folkAt || g.loc; // ночь дома — тоже ночь
+      sc.choices = sc.choices.map(c => { if (!c || !/^Остаться дома на ночь/.test(c.label || c.t || '') || typeof c.do !== 'function' || c.plW) return c; const d0 = c.do;
+        return Object.assign({}, c, {plW: 1, do: function (g2) { const out = d0.apply(this, arguments); try { const fr = (g2.folkRel || {})[role + '@' + at] || {}, h = heroById(g2, fr.who || c.own) || C.alive(g2)[0]; mark(g2, 'm:' + role + '@' + at, h); } catch (e) {} return out; }}); }); } } catch (e) {}
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const key = keyHere(g, id), P = key && C.pillowOn(g, key); if (!P) return sc;
+    if (id === 'kv_banya' && P.ves) return sc; if (id === 'kv_vesely' && !P.ves) return sc;
+    const left = ['me', 'love', 'hide', 'talk'].some(k => !P.asked[k]); if (!left) return sc;
+    const i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0, back = sc.choices.findIndex(c => /^(Уйти|Назад|Распрощаться|Отойти)/.test(c.label || c.t || ''));
+    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, {i, own: P.hid, label: 'Постельный разговор', t: '', do: g2 => C.pillowOpen(g2, key, id, sc.bg)}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* спутники: те же вопросы в окне разговора по душам */
+const mercKey = h => 'merc:' + (h && h.id);
+if (C.mtView && C.mtAsk) {
+  const mv0 = C.mtView; C.mtView = function (g, h) { const V = mv0.apply(this, arguments);
+    try { const P = V && C.pillowOn(g, mercKey(h)); if (P) { const W = whoOf(g, mercKey(h)); if (W) { V.intro = fill(OPEN[temperOf(g, W)] || OPEN.spok, W); V.qs = QS.filter(q => !P.asked[q.id]).map(q => ({id: 'pw:' + q.id, t: q.t, asked: false, dis: ''})).concat(V.qs); } } } catch (e) {}
+    return V; };
+  const ma0 = C.mtAsk; C.mtAsk = function (g, h, qid) { const m = /^pw:(\w+)$/.exec(String(qid || '')); if (!m) return ma0.apply(this, arguments);
+    const P = C.pillowOn(g, mercKey(h)), W = P && whoOf(g, mercKey(h)); if (!W || !ANS[m[1]]) return {err: 'утро — уже не то'}; if (P.asked[m[1]]) return {err: 'об этом уже сказано'};
+    P.asked[m[1]] = day(g); const a = fill(ANS[m[1]](g, W), W); C.note(g, `${first(W.n)}: «${a}»`); const q = QS.find(x => x.id === m[1]);
+    return {ok: true, q: q ? q.t : '', text: a, repeat: false, mood: 'warm', opts: []}; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* preg_road.js */
+/* Колдовство — тяжесть в дороге (Ник 5.12: «сделай, чтобы беременная уходила не сразу, а на 90-й день. До этого она не понимает ещё,
+   что тяжела… А лесные вообще с тобой ходят до последнего. Буквально до родов»).
+   • Сама понимает, что тяжела, — только к девяностому дню (C.KIDS.NEWS, C.KV.NEWS, C.KVR.NEWS). До того ни вести, ни грамотки,
+     ни «у нас будет ребёнок» — она и сама не знает. Спутница из села уходит домой лишь тогда, когда поймёт (village_comp: по вести).
+   • Лесная жена тяжесть в расчёт не берёт: её можно взять в поход и тяжёлой, и она идёт до последнего. Только когда роды у порога
+     (за несколько дней до срока, тайна мастера), уходит к своим — рожать с ними. Тогда и взять её нельзя.
+   Без DOM, без чисел в интерфейсе. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+const NEWS = 90;
+C.PREGROAD = Object.assign({NEWS, FOREST_GO: 3}, C.PREGROAD || {}); const K = () => C.PREGROAD;
+if (C.KIDS) C.KIDS.NEWS = K().NEWS;
+if (C.KV) C.KV.NEWS = K().NEWS;
+if (C.KVR) C.KVR.NEWS = [K().NEWS, K().NEWS + 15];
+const day = g => (g && g.day) || 1;
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h.id === id) || null;
+/* срок лесной жены: первая — семья дома (w2_kids), младшая — своя семья (intimacy, loc:rid) */
+const dueOf = (g, h, w) => { if (!w || !h) return null; try {
+  if (w.kind === 'first' || (!w.rid && w.role)) { const at = ((g.homeSp || {})[w.role] || {}).at || w.at; const F = (C.kidsFams ? C.kidsFams(g) : []).find(f => f && f.hero === h.id && f.key === w.role + '@' + at && f.preg && f.preg.mom !== 'hero'); return F ? (F.preg.mwDue || F.preg.due) : null; }
+  const P = w.rid && C.kvPregOf ? C.kvPregOf(g, 'loc:' + w.rid) : null; return P ? P.due : null; } catch (e) { return null; } };
+C.fcDue = dueOf;
+if (C.fcWhy) { const fw0 = C.fcWhy; C.fcWhy = function (g, h, w) { const why = fw0.apply(this, arguments);
+  try { const d0 = dueOf(g, h, w); if (d0 != null && d0 - day(g) <= K().FOREST_GO + 7 && (!why || /тяжела/.test(why))) return 'роды у порога — ей пора к своим';
+    if (/тяжела/.test(why || '')) { const d = d0; if (d != null && d - day(g) > K().FOREST_GO + 7) { if (C.MERC_ROOM && C.MERC_ROOM(g) <= 0) return 'в отряде нет места'; if (C.fcKids && C.fcKids(g, h).length && C.fcWives(g, h).filter(x => !C.fcAway(g, x.key)).length <= 1) return 'кто-то должен остаться с детьми'; return ''; } return 'роды у порога — ей пора к своим'; } } catch (e) {}
+  return why; }; }
+/* в отряде: идёт до последнего; за несколько дней до срока — к своим */
+const tick = g => { if (!g || !g.heroes || !C.fcSendHome) return; (g.mercs || []).filter(m => m && m.fwComp && !m.dead).forEach(m => { const F = m.fwComp, h = heroById(g, F.hero); if (!h) return;
+  const w = {kind: F.kind, role: F.role, rid: F.rid, at: F.at, key: F.key}; const d = dueOf(g, h, w); if (d == null || d - day(g) > K().FOREST_GO) return;
+  const t = `Ночью ${m.name} вдруг замирает у костра, кладёт ладонь на живот и долго слушает. Утром собирает узел: «Пора. Рожать — со своими, в лесу. Не ходи за мной — так у нас не делают. Вернусь — с ним»`;
+  C.note(g, t); try { C.fcSendHome(g, m.id, 'bye'); } catch (e) {} }); };
+if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments); try { if (g && g.day !== d0) tick(g); } catch (e) {} return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
