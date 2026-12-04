@@ -16501,7 +16501,7 @@ const lieAct = (g, how) => { const c = g.ttCur, P = c && personOf(g, c.who), s =
     else out.push(F(pickH(['«Пугать меня вздумал<|а>? — {n} вскидывает голову. — Ступай отсюда, пока людей не кликнул[|а]!»', '{n} не дрогнув выдерживает взгляд: «Не боюсь я тебя. И говорить с тобой больше не стану»'], k + 'sf'))); }
   else if (how === 'bribe') { const pr = bribeOf(g, P, t); if ((g.purse || 0) < pr) return 'tt_ask'; g.purse -= pr;
     out.push(F(pickH(['Монета исчезает в ладони {n_g} так быстро, будто её и не было.', '{n} косится на монету, вздыхает — и прячет её за пазуху.'], k + 'bo'))); const T = truthSay(g, P, t, 'bribe'); out.push(T.text); c.direct = T.direct; c.lie = null; }
-  c.last = out; return 'tt_ask'; };
+  if (c.last && c.last.length) { c.hist = (c.hist || []).concat([c.last]).slice(-10); } c.last = out; return 'tt_ask'; };
 const lieTask = (g, P, t) => { const Q0 = C.Q; if (!Q0 || !Q0.make) return null; try { if (Q0.busyN && Q0.busyN(g) >= 4) return null; } catch (e) {}
   let j; try { j = Q0.make(g, 'town', {}); } catch (e) { return null; } if (!j || !j.v) return null;
   j.v.giver = Object.assign(Q.decl(String(P.n).split(' ')[0], P.sex) || {}, {n: P.n, sex: P.sex, ppl: P.ppl}); j.ttFor = {pid: P.pid, key: t.key}; j.noHaggle = 1; j.pay = Math.round((j.pay || 0) * 0.5 / 10) * 10;
@@ -16524,7 +16524,8 @@ const ttAskScene = g => {
   const lines = [];
   const intro = P.wife ? fill(pickH(['{n} садится рядом: «О чём поговорить хочешь, {sweet}?»', '«Спрашивай, {sweet}, — {n} улыбается. — Что знаю — всё твоё»', '{n} откладывает шитьё: «Ну, рассказывай, кого ищешь»'], P.pid + day(g)).replace(/\{sweet\}/g, sweetOf(P, h, P.pid + 'in')), P, h, null)
     : fill(pickH(P.age === 'kid' ? INTRO_KID : INTRO[P.nrav] || INTRO.hozyain, P.pid + day(g)), P, h, null);
-  if (c.last && c.last.length) c.last.forEach(l => lines.push(['n', l])); else lines.push(['n', intro]);
+  /* Ник 4.12: «старые затираются» — весь разговор с этим человеком остаётся перед глазами (последние десять ответов), свежий — внизу */
+  if (c.last && c.last.length) { (c.hist || []).forEach(H => { H.forEach(l => lines.push(['n', l])); lines.push(['n', '· · ·']); }); c.last.forEach(l => lines.push(['n', l])); } else lines.push(['n', intro]);
   const L = visible(g, P), D = sync2(g), per = K().PAGE, pages = Math.max(1, Math.ceil(L.length / per)), pg = Math.min(c.page || 0, pages - 1);
   const ch = [];
   if (!L.length) lines.push(['n', 'Спросить пока не о чем: ни имён, ни мест вы ещё не слышали.']);
@@ -16565,7 +16566,7 @@ C.ttAsk = function (g, tkey) {
   else out.push(A.again);
   s.ask[k] = {d: day(g), n: ((rec && rec.n) || 0) + 1, ty: A.ty}; askPrune(g);
   if (A.lie) s.lastLie = {pid: P.pid, key: tkey, n: P.n, sex: P.sex, d: day(g), nrav: P.nrav};
-  c.last = out; c.direct = A.direct; c.lie = A.lie && !truthOf(g, P, t) ? tkey : null; return 'tt_ask'; };
+  if (c.last && c.last.length) { c.hist = (c.hist || []).concat([c.last]).slice(-10); } c.last = out; c.direct = A.direct; c.lie = A.lie && !truthOf(g, P, t) ? tkey : null; return 'tt_ask'; };
 
 /* ---------- знакомые люди — темы; жёны и родня — «Поговорить о…» ---------- */
 const metTopic = (g, who) => { const P = personOf(g, who); if (!P || P.age === 'kid') return; const s = S(g); if (s.met[P.pid] == null) s.met[P.pid] = day(g);
@@ -16661,7 +16662,12 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
 /* ---------- окно: облако тем и подсвеченные слова (поверх отрисованной сцены; ui.js не трогаем) ---------- */
 (function domHook() {
   if (typeof document === 'undefined' || !document.addEventListener || typeof MutationObserver === 'undefined') return;
-  const CSS = `.ttcloud{display:flex;flex-direction:column;gap:7px;margin:0 0 4px}
+  const CSS = `.ttcloud{display:flex;flex-direction:column;gap:7px;margin:0 0 6px;flex:1 1 auto;min-height:0;max-height:100%;overflow-y:auto;padding-right:4px;overscroll-behavior:contain;scrollbar-width:thin}
+.ttg>.mgh{cursor:pointer;user-select:none}
+.ttg>.mgh::before{content:'▾';display:inline-block;width:1em;color:var(--brass)}
+.ttg.fold>.mgh::before{content:'▸'}
+.ttg.fold>.ttchip{display:none}
+.ttg>.mgh small{opacity:.7;margin-left:4px;font-weight:400}
 .ttg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ttg>.mgh{width:100%;margin:2px 0 0}
 .ttchip{font:600 14px/1.2 var(--t-label);color:var(--paper);background:linear-gradient(#4a3a28,#2e2318);border:1px solid var(--rim);border-radius:14px;padding:5px 11px;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
@@ -16673,6 +16679,7 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
 .ttchip.ttmore{background:none;border-style:dashed;color:var(--paper-2)}
 .ttkw{color:var(--brass-2);border-bottom:1px dotted var(--brass);cursor:pointer;font-style:normal}
 .ttkw:hover{color:#fff3d0}
+#main .scene .lines .line:has(> .ttsep){opacity:.4}
 .ttkw.off{cursor:default;border-bottom-style:none;color:var(--brass)}
 @media (max-width:600px){.ttchip{font-size:13px;padding:4px 9px}.ttcloud{gap:5px}}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
@@ -16699,13 +16706,18 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
     chs.querySelectorAll('.mgrp, details.mgrp').forEach(gr => { if (![...gr.querySelectorAll('button')].some(b => b.style.display !== 'none')) gr.style.display = 'none'; });
     // облако
     const cl = document.createElement('div'); cl.className = 'ttcloud';
+    const FOLD = (() => { try { return JSON.parse(localStorage.getItem('kldv-ttfold') || '{}'); } catch (e) { return {}; } })();
     cl.innerHTML = M.groups.map(G => { const lim = OPEN[G.k] ? 99 : 12, it = G.items.slice(0, lim);
-      return `<div class="ttg" data-g="${G.k}"><div class="mgh">${esc(G.n)}</div>${it.map(x => `<button class="ttchip g-${x.gk}${x.st ? ' ' + x.st : ''}" data-ttk="${esc(x.key)}" title="${esc(x.tip)}"${x.st === 'asked' ? ' disabled' : ''}>${esc(x.label)}</button>`).join('')}${G.items.length > lim ? '<button class="ttchip ttmore" data-ttmore="' + G.k + '">ещё…</button>' : ''}</div>`; }).join('');
+      return `<div class="ttg${FOLD[G.k] ? ' fold' : ''}" data-g="${G.k}"><div class="mgh" data-fold="${G.k}">${esc(G.n)}<small>${FOLD[G.k] ? '· ' + G.items.length : ''}</small></div>${it.map(x => `<button class="ttchip g-${x.gk}${x.st ? ' ' + x.st : ''}" data-ttk="${esc(x.key)}" title="${esc(x.tip)}"${x.st === 'asked' ? ' disabled' : ''}>${esc(x.label)}</button>`).join('')}${G.items.length > lim ? '<button class="ttchip ttmore" data-ttmore="' + G.k + '">ещё…</button>' : ''}</div>`; }).join('');
     chs.insertBefore(cl, chs.firstChild);
     cl.querySelectorAll('[data-ttk]').forEach(b => { b.onclick = () => ask(root, M, b.dataset.ttk); });
+    /* свернуть ненужное (Ник 4.12) — помнится в этом браузере */
+    cl.querySelectorAll('[data-fold]').forEach(h => { h.onclick = () => { const k = h.dataset.fold, gr = h.parentNode; const on = !gr.classList.contains('fold'); gr.classList.toggle('fold', on);
+      try { const F = JSON.parse(localStorage.getItem('kldv-ttfold') || '{}'); if (on) F[k] = 1; else delete F[k]; localStorage.setItem('kldv-ttfold', JSON.stringify(F)); } catch (e) {}
+      const G = M.groups.find(x => x.k === k); const sm = h.querySelector('small'); if (sm) sm.textContent = on && G ? '· ' + G.items.length : ''; }; });
     cl.querySelectorAll('[data-ttmore]').forEach(b => { b.onclick = () => { OPEN[b.dataset.ttmore] = 1; delete root.dataset.tt; cl.remove(); decorate(); }; });
     // слова в ответе: после печати строк
-    const run = () => { try { decorateLines(root, M); } catch (e) {} };
+    const run = () => { try { decorateLines(root, M); } catch (e) {} try { const bx = root.querySelector('.lines'); if (bx) bx.scrollTop = bx.scrollHeight; } catch (e) {} };
     if (chs.classList.contains('waiting')) { const mo = new MutationObserver(() => { if (!chs.classList.contains('waiting')) { mo.disconnect(); setTimeout(run, 0); } }); mo.observe(chs, {attributes: true, attributeFilter: ['class']}); }
     else run(); };
   const ready = () => { try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
