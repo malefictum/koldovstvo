@@ -15081,7 +15081,64 @@ C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
     (g.heroes ? C.alive(g) : []).forEach(h => { if (!atWifeHome(g, h, id)) return; const m = hutMate(g, h); if (!m) return;
       const k = 'hutSeen:' + m.id; g.hutSeen = g.hutSeen || {}; if (g.hutSeen[k]) return; g.hutSeen[k] = day(g);
       const s = h.spouse, t = `${s.n} смотрит на ${Q.decl(m.name, m.sex).a} — на ${v(m, 'его', 'её')} лесную рубаху, на то, как ${v(m, 'он', 'она')} отводит глаза, — и всё понимает без слов. ${s.sex === 'f' ? 'Она' : 'Он'} не кричит. Только ставит на стол одну миску — для ${Q.decl(h.name, h.sex).g}.`;
-      sc.lines = (sc.lines || []).concat([['n', t]]); C.note(g, t); try { if (C.kvBetray) C.kvBetray(g, h, 'hut'); } catch (e) {} }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+      sc.lines = (sc.lines || []).concat([['n', t]]); C.note(g, t); try { if (h.trace) h.trace.seen = 1; if (C.kvBetrayFace) C.kvBetrayFace(g, h, 'hut'); else if (C.kvBetray) C.kvBetray(g, h, 'hut'); } catch (e) {} }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* trace_wash.js */
+/* Колдовство — следы измены и баня (Ник 5.12: «а как? если ты помылся в бане, то запахи стираются… можно баню тут сделать,
+   чтобы смывать следы вообще любой измены»).
+   • Любая чужая ночь (банщица, весёлый дом, знакомая, избушка в чаще, спутник у костра — всё, что идёт через C.kvAfter) оставляет
+     на женатом герое след: чужой запах, чужой волос на рубахе. Ночь с самой женой (спутницей) следа не оставляет.
+   • Смывает след только настоящее мытьё: баня («Помыться всем», «Попариться», банщица), река, чистое бельё дома — всё, что
+     моет начисто (C.grimeWash без меры). Умывальник в корчме — не мытьё. Сам след выветривается за несколько дней (тайна мастера).
+   • Пришёл к жене домой со следом — она может учуять. Учуяла — это измена, о которой она узнала, в лицо, без грамотки (C.kvBetray:
+     холод, обида, а там и развод). Не учуяла — этот след ей уже не выдаст.
+   • Жена в отряде — у неё свой счёт (banya.js: «здесь»), следы для неё не считаются.
+   Состояние: h.trace = {d, n, seen}. Без DOM, без чисел в интерфейсе. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !C.kvAfter || !C.grimeWash) return;
+C.TRACE = Object.assign({DAYS: 4, NOSE: 0.75}, C.TRACE || {}); // тайна мастера: сколько держится след, как часто жена чует
+const K = () => C.TRACE;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const wifeInParty = (g, h) => (g.mercs || []).some(m => m && !m.dead && ((m.mw && m.mw.tier === 'wed' && m.mw.who === h.id) || (m.vcComp && m.vcComp.wed && m.vcComp.hero === h.id)));
+const isSpouse = (g, h, o) => { const m = o && o.m; if (!m) return false; return !!((m.mw && m.mw.tier === 'wed' && m.mw.who === h.id) || (m.vcComp && m.vcComp.wed && m.vcComp.hero === h.id)); };
+C.traceOn = (g, h) => !!(h && h.trace && !h.trace.seen && day(g) - h.trace.d <= K().DAYS);
+
+/* след: любая чужая ночь женатого */
+const ka0 = C.kvAfter;
+C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
+  try { if (g && h && h.spouse && !(C.kvTooDrunk && C.kvTooDrunk(h)) && !isSpouse(g, h, o)) h.trace = {d: day(g), n: first(o && o.p && o.p.n)}; } catch (e) {}
+  return out; };
+
+/* мытьё начисто смывает след */
+const gw0 = C.grimeWash;
+C.grimeWash = function (h, d) { const r = gw0.apply(this, arguments); try { if (h && (d == null || d >= 99)) delete h.trace; } catch (e) {} return r; };
+
+/* измена в лицо — без грамотки (жена тут, рядом) */
+C.kvBetrayFace = function (g, h, how) { if (!C.kvBetray || !h || !h.spouse) return null;
+  const s = h.spouse, m0 = (g.mail || []).length, n0 = C.note; let out;
+  C.note = function (g2, t) { if (/^Грамотка от/.test(String(t || ''))) return; return n0.apply(this, arguments); };
+  try { out = C.kvBetray(g, h, how); } finally { C.note = n0; }
+  try { if ((g.mail || []).length > m0) g.mail = g.mail.filter((x, i) => !(i >= m0 && x.from === s.n && x.kind === 'kv')); } catch (e) {}
+  return out; };
+
+/* дома: учует ли */
+const SAY = {
+  f: (s, h, tr) => `${first(s.n)} подходит обнять — и замирает. От тебя пахнет чужим: не дорогой, не конём, не дымом. Она отступает на шаг и долго смотрит. «Хоть бы в бане отмылся, прежде чем домой идти», — говорит она тихо, и это хуже крика.`,
+  m: (s, h, tr) => `${first(s.n)} берёт тебя за плечи — и вдруг отпускает. На рубахе чужой запах, чужой волос. «Хоть бы в бане отмылась, прежде чем домой идти», — говорит он глухо и уходит во двор колоть дрова, хотя дров полная поленница.`};
+const atWifeHome = (g, h) => { const s = h && h.spouse; return !!(s && !s.forest && g.folkRole === s.role && (g.folkAt || g.loc) === s.at); };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || id !== 'folk' || !g || g.net || !g.folkRole) return sc;
+    C.alive(g).forEach(h => { if (h.kind === 'merc' || !atWifeHome(g, h) || !C.traceOn(g, h) || wifeInParty(g, h)) return;
+      h.trace.seen = 1; if (R.rand() >= K().NOSE) return;
+      const s = h.spouse, t = (s.sex === 'f' ? SAY.f : SAY.m)(s, h, h.trace);
+      sc.lines = (sc.lines || []).concat([['n', t]]); C.note(g, t); C.kvBetrayFace(g, h, 'trace'); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
