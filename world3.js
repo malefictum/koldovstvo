@@ -22793,7 +22793,7 @@ const spouseAt = (g, role, at) => {
 };
 const NRAV = ['laska', 'hozyain', 'shutnik', 'tihiy'];
 const MERC_NRAV = {lihoy: 'shutnik', star: 'tihiy', zhadny: 'hozyain', trus: 'tihiy', chestny: 'hozyain', nabozhny: 'tihiy', dobry: 'laska'};
-const nravOf = (o) => { const w = o.s && o.s.mw && o.s.mw.wife; if (w && MERC_NRAV[w.nrav]) return MERC_NRAV[w.nrav]; return NRAV[hsh(o.p.n + '|' + o.key) % NRAV.length]; };
+const nravOf = (o) => { const w = o.s && o.s.mw && o.s.mw.wife; if (w && MERC_NRAV[w.nrav]) return MERC_NRAV[w.nrav]; if (C.nrav4Of && o.role && o.at) { const n = C.nrav4Of(C._tg || {camp: ''}, {role: o.role, at: o.at}); if (NRAV.includes(n)) return n; } return NRAV[hsh(o.p.n + '|' + o.key) % NRAV.length]; }; // нрав — тот же, что в разговоре (temper.js)
 /* вера семьи: брат Ока или набожная жена — храм Ока, прочие — капище */
 const faithOf = o => { const w = o.s && o.s.mw && o.s.mw.wife; return (C.faithOf && C.faithOf(o.h) === 'oko') || (w && w.nrav === 'nabozhny') ? 'oko' : 'old'; };
 

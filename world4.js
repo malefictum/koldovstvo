@@ -29086,3 +29086,256 @@ const en0 = C.enter; C.enter = function (g, id) { const live = !!(g && g.visited
 /* торговцы чужого места — своего края (в главе край по умолчанию — край главы) */
 if (C.trdReg) { const tr0 = C.trdReg; C.trdReg = function (g, at) { try { if (g && C.CAMPS[g.camp] && !C.CAMPS[g.camp].free) { const loc = String(at || g.loc || '').replace(/^road:[^@]*@?/, '') || g.loc, n = C.CAMPS[g.camp].map.nodes[loc]; if (n && n._tlExtra && n.reg) return n.reg; } } catch (e) {} return tr0.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* temper.js */
+/* Колдовство — нрав человека и голос близости (Ник 5.12: «у нас у всех ровный характер… "Мне плохо без тебя — проведи со
+   мной эту ночь", "Я хочу с тобой провести ночь", "Давай пошалим", "Я хочу, чтобы ты взял меня этой ночью как животное". И это
+   зависит от типа характера — кроткая, спокойная, весёлая или беспокойная… на уровне флирта тоже, и дружеские реплики»).
+   • НРАВ — один на человека, прибит к нему: C.temperOf(g, кто) → krot (кроткая, меланхолик) | spok (спокойная, флегматик) |
+     vesel (весёлая, сангвиник) | bespok (беспокойная, холерик). Берётся из того, что уже прибито: у мастера и знакомой — их
+     четвёрка (ласковая, шутница, тихая, хозяйка — talk_topics/folk_secrets), у наёмника — нрав (лихой, трус…). Спутница из села
+     и лесная жена в отряде — тот же человек, что у себя дома: нрав её записи, не наёмничий.
+     C.nrav4Of(g, кто) — та же четвёрка для старых модулей (домашние поручения теперь знают тот же нрав, что разговор).
+   • ГОЛОС. Свой запас слов на каждый нрав: дружба, флирт, любовь, жена дома — и зов на ночь в четыре накала: тоска («мне плохо
+     без тебя»), нежность («хочу провести с тобой ночь»), игра («давай пошалим»), страсть («как зверь»). Какой накал — решает нрав
+     (кроткая редко зовёт по-звериному, беспокойная редко просит «просто полежать»), разлука, богатая горница, тяжёлый бой.
+     Чисел игрок не видит. У лесных — дикий оттенок и слова их наречия.
+   • КУДА: приветствие знакомой (C.kvGreet), речь мастера по ступени (сцена folk: дружба, флирт, любовь, жена; вечером жена зовёт),
+     удачное «Заигрывать» у знакомой (её зов вместо общего), ночь у костра (C.abil 'mw_fire') и в корчме (C.innSpouseNight).
+     Примерно через раз — свой голос, через раз — прежние заготовки, чтобы речь не приедалась.
+   • Только взрослые; однополым — только дружба; дети — никогда. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q) return;
+C.TEMPER = Object.assign({MIX: 0.55, APART_LONG: 7, APART: 3}, C.TEMPER || {});
+const K = () => C.TEMPER;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h.id === id) || null;
+const NRAV4 = ['laska', 'shutnik', 'tihiy', 'hozyain'];
+const MERC4 = {lihoy: 'shutnik', star: 'tihiy', zhadny: 'hozyain', trus: 'tihiy', chestny: 'hozyain', nabozhny: 'tihiy', dobry: 'laska'};
+const OTHER4 = {dobryak: 'laska', zhadny: 'hozyain', gordy: 'hozyain', hitry: 'shutnik', boltun: 'shutnik', ugryum: 'tihiy'};
+const MERCT = {lihoy: 'bespok', star: 'krot', zhadny: 'spok', trus: 'krot', chestny: 'spok', nabozhny: 'krot', dobry: 'vesel'};
+C.TEMPER_LBL = {krot: 'кроткая', spok: 'спокойная', vesel: 'весёлая', bespok: 'беспокойная'};
+
+/* ---------- кто это: ключ человека и его четвёрка ---------- */
+const kvRid = x => (x && x.vcComp && x.vcComp.rid) || (x && x.fwComp && x.fwComp.rid) || null;
+const refOf = (g, x) => { if (!x) return null;
+  if (typeof x === 'string') return {key: x, n4: null};
+  const rid = kvRid(x); if (rid) return {key: 'kv:' + rid, n4: NRAV4[hsh(rid + 'nr') % 4]};
+  if (x.fwComp && x.fwComp.role) { const at = ((g.homeSp || {})[x.fwComp.role] || {}).at || ''; return {key: 'm:' + at + ':' + x.fwComp.role, n4: NRAV4[hsh(g.camp + at + x.fwComp.role + 'nr') % 4]}; }
+  if (x.kind === 'merc' || x.mercId) return {key: 'merc:' + (x.id || x.name), n4: MERC4[x.nrav] || 'hozyain', merc: x.nrav};
+  if (x.id && x.at && x.n && (x.hid || x.st)) return {key: 'kv:' + x.id, n4: NRAV4[hsh(x.id + 'nr') % 4]}; // знакомая (kvLoc)
+  if (x.role && x.at) return {key: 'm:' + x.at + ':' + x.role, n4: NRAV4[hsh(g.camp + x.at + x.role + 'nr') % 4]};
+  if (x.nrav) return {key: 'p:' + (x.pid || x.n || ''), n4: NRAV4.includes(x.nrav) ? x.nrav : OTHER4[x.nrav] || NRAV4[hsh((x.n || '') + 'nr') % 4]};
+  return {key: 'p:' + (x.n || x.name || ''), n4: NRAV4[hsh((x.n || x.name || '') + 'nr') % 4]}; };
+C.nrav4Of = (g, x) => { const r = refOf(g, x); return r && r.n4 || 'hozyain'; };
+C.temperOf = function (g, x) { const r = refOf(g, x); if (!r) return 'spok'; if (r.merc && MERCT[r.merc]) return MERCT[r.merc];
+  const k = hsh(r.key + '|temper'); switch (r.n4) {
+    case 'tihiy': return 'krot';
+    case 'hozyain': return k % 3 === 0 ? 'bespok' : 'spok';
+    case 'shutnik': return k % 3 === 0 ? 'bespok' : 'vesel';
+    case 'laska': return k % 2 ? 'vesel' : 'krot';
+    default: return 'spok'; } };
+
+/* ---------- запас слов ---------- */
+/* [м|ж] — по полу говорящего (мужчина|женщина); <м|ж> — по полу героя; {n} — её (его) имя, {h} — имя героя */
+const B = {
+  friend: {
+    krot: ['«Ты <зашёл|зашла>… Я рад[|а]. Правда рад[|а], просто говорить не умею»', '{n} тихо улыбается и придвигает тебе лавку: «Садись. Я помолчу рядом, ладно?»', '«Я про тебя вспоминал[|а]. Не часто. Ну… часто»'],
+    spok: ['«А, {h}. Садись, кваса налью. Рассказывай, где носило»', '{n} кивает тебе, как своему: «Дверь знаешь где. Заходи без стука»', '«Опять похудел<|а>. Поешь сперва, потом дела»'],
+    vesel: ['«{h}! А я как раз думал[|а], кого бы подразнить. И вот ты!»', '{n} хохочет и хлопает тебя по плечу: «Живой! Ну, рассказывай, кого победил<|а>, кого обманул<|а>!»', '«Ты как солнце в дождь — редко, но вовремя»'],
+    bespok: ['«Где тебя носило?! Я уж думал[|а] — всё, сгинул<|а>. Не делай так больше»', '{n} то хмурится, то улыбается: «Пропадёшь ещё раз без слова — обижусь. Насмерть. На день»', '«Наконец-то! Тут без тебя скука — хоть на стену лезь»']},
+  flirt: {
+    krot: ['{n} краснеет до ушей и роняет то, что держал[|а]: «Ой… это ты. Я не… я просто…»', '«Ты так смотришь… Не надо. То есть — надо. Ой, всё»', '{n} поправляет ворот и не поднимает глаз: «Мне сказали, ты в наших краях. Я весь день к окну подходил[|а]»'],
+    spok: ['«Ты опять тут, {h}? Скажи уж прямо, что не за делом»', '{n} смотрит долго и спокойно: «Нравишься ты мне. Вот, сказал[|а]. Дальше сам<|а> решай»', '«Рубаха у тебя порвана. Снимай — зашью. Да не красней, я много чего видал[|а]»'],
+    vesel: ['«Ой, кто пришёл! Самый красивый человек в округе. После меня, конечно»', '{n} подмигивает: «Будешь так смотреть — придётся тебя поцеловать. Для порядку»', '«Спорим, ты ко мне не за делом? Проспоришь — поцелуешь»'],
+    bespok: ['«Что смотришь? Нравлюсь? Так подойди, а не стой столбом»', '{n} хватает тебя за рукав: «Ещё раз пройдёшь мимо и не зайдёшь — пожалеешь. Не знаю как, но пожалеешь»', '«Видел[|а], как ты на <мельничиху|мельника> глядел<|а>. Ещё раз увижу — глаза выцарапаю. <Ей|Ему>»']},
+  love: {
+    krot: ['«Я каждую ночь за тебя прошу… Не смейся. Мне так спокойнее»', '{n} прижимается лбом к твоему плечу и молчит. Долго. Потом шепчет: «Только не исчезай»'],
+    spok: ['«Я своё решил[|а]: ты — <мой|моя>. Остальное — дело времени»', '«[Сватов зашлю, как скажешь. Только скажи|Сватов жду не к спеху. Но жду], {h}»'],
+    vesel: ['«Знаешь, что я придумал[|а]? Ничего. Просто хотел[|а] тебя увидеть»', '{n} смеётся и целует тебя в нос: «Вот. Теперь ты <мой|моя>, с печатью»'],
+    bespok: ['«Если ты меня бросишь — я тебя найду. И не для того, чтобы плакать»', '{n} обнимает так, что хрустят рёбра: «<Мой|Моя>! Слышишь? Никому не отдам»']},
+  wife: {
+    krot: ['«Ты дома… [Я дров на всю зиму наколол|Я пирог испекла] — вдруг, думаю, придёшь. <Пришёл|Пришла>»', '{n} не бежит навстречу — стоит у печи и плачет, тихо, без звука. Потом улыбается: «Это я так. От радости»'],
+    spok: ['{n} ставит на стол миску и садится напротив: «Ешь. Потом расскажешь. Я подожду — я умею»', '«Корова отелилась, крыша не течёт, соседи живы. Теперь ты рассказывай»'],
+    vesel: ['«<Явился|Явилась>! А я уж думал[|а] тебя соседям на корову сменять!»', '{n} виснет у тебя на шее и болтает ногами: «Ну всё, теперь я тебя до весны не отпущу!»'],
+    bespok: ['«Где ты <был|была> так долго?! …Иди сюда. Не отпущу. Хоть всю избу разнеси — не отпущу»', '{n} колотит тебя кулаками в грудь, а потом целует — зло и долго: «Это за каждый день. Я считал[|а]»']},
+  toska: {
+    krot: ['«Мне без тебя плохо, {h}. Ночами — особенно. Останься… просто будь рядом»', '{n} берёт тебя за руку и не отпускает: «Не уходи сегодня. Мне одн[ому|ой] страшно»'],
+    spok: ['«Я долго ждал[|а]. Сегодня — со мной. Это не просьба»', '«Скучал[|а]. Говорю как есть. Останься на ночь»'],
+    vesel: ['«Без тебя тут так тоскливо, что я с котом разговаривал[|а]. Спаси кота — останься»', '«Мне плохо без тебя. Вот видишь — даже шутить не могу. Останься»'],
+    bespok: ['«Я с ума тут без тебя сходил[|а]. Не смей сегодня уходить. Слышишь? Не смей»', '{n} утыкается тебе в грудь: «Плохо мне без тебя. Плохо! Останься»']},
+  nezh: {
+    krot: ['«Я хочу провести с тобой эту ночь… Если ты тоже хочешь. Если нет — я пойму»', '{n} гасит лучину и шепчет в темноте: «Иди ко мне. Тихонько»'],
+    spok: ['«Постелил[|а] на двоих. Не спорь»', '«Ночь длинная, {h}. Проведём её вместе»'],
+    vesel: ['«Хочу с тобой эту ночь. И следующую. И ещё штук сто, если не прогонишь»', '«Я тут одеяло нагрел[|а]. Жалко, если пропадёт»'],
+    bespok: ['«Хочу тебя. Сегодня. Сейчас. Нечего на меня так смотреть»', '{n} тянет тебя за ворот к себе: «Ночь моя. И ты — <мой|моя>»']},
+  igra: {
+    krot: ['{n} краснеет, но глаз не отводит: «А давай… пошалим? Только ты не смейся надо мной»', '«Я сегодня смел[ый|ая]. Сам[|а] не знаю почему. Не спугни»'],
+    spok: ['«Давай пошалим. Раз в год можно и мне»', '{n} неторопливо распускает пояс: «Ну? Долго ты будешь стоять?»'],
+    vesel: ['«Давай пошалим! Чур, я перв[ый|ая]!»', '«Спорим, ты до петухов не уснёшь? Проиграешь — ещё раз»'],
+    bespok: ['«Пошалим? Нет, не так — по-настоящему. Чтобы соседи завидовали»', '{n} задвигает засов ногой: «Сегодня по-моему будет. А по-моему — горячо»']},
+  strast: {
+    krot: ['{n} долго молчит, потом шепчет, пряча лицо: «Я хочу… чтобы ты сегодня не [жалела меня|был нежен]. Совсем. Только не спрашивай ничего»', '«[Возьми меня сегодня|Возьми меня сегодня] — как хочешь. Я тво[й|я]»'],
+    spok: ['«Сегодня не жалей меня. Я не стеклянн[ый|ая]»', '«[Хочу взять тебя этой ночью — по-звериному|Хочу, чтобы ты взял меня этой ночью — по-звериному]. Сказал[|а] — и не краснею»'],
+    vesel: ['«[Хочу взять тебя этой ночью как зверь|Хочу, чтобы ты взял меня этой ночью как зверь]! Рычать умеешь? Научу»', '«Нежно — это для праздников. А сегодня будний день»'],
+    bespok: ['«[Хочу взять тебя этой ночью как животное|Хочу, чтобы ты взял меня этой ночью как животное]. И не смей быть [ласковой|ласковым]»', '{n} кусает тебя за плечо: «Ночью будешь платить за каждый день, что тебя не было. Дорого»']}};
+/* лесные: дикий оттенок, слова наречия */
+const FOREST = {
+  toska: ['«Я выла ночью. Тихо, чтобы ваши не слышали. Не заставляй меня выть ещё»', '{n} обнюхивает твою шею, как зверёк: «Ты пахнешь дорогой и чужими. Ляг со мной — пусть пахнешь мной»'],
+  nezh: ['«[ogon:Огонь] у нас один на двоих. И шкура одна. Иди»', '{n} кладёт твою ладонь себе на живот: «Слушай. Это [zhizn:жизнь]. Сегодня она хочет тебя»'],
+  igra: ['«Беги к [voda:воде]. Поймаю — съем. Шучу. Не всю»', '{n} гасит костёр горстью земли: «Темно. Теперь найди меня. По запаху»'],
+  strast: ['«Я сегодня зверь. Не человек. Не жди от меня слов — только зубы и [ogon:огонь]»', '{n} толкает тебя на шкуры и рычит — по-настоящему, низко, из горла: «Молчи. Сегодня говорит [les:лес]»']};
+const W8 = {krot: {toska: 4, nezh: 4, igra: 1, strast: 0.5}, spok: {toska: 2, nezh: 4, igra: 2, strast: 1.5}, vesel: {toska: 1, nezh: 3, igra: 4, strast: 2}, bespok: {toska: 2, nezh: 2, igra: 3, strast: 4}};
+C.TEMPER_BANK = B; C.TEMPER_FOREST = FOREST;
+
+/* подстановка */
+const knownOf = (h, ppl) => (h && h.wifeLang && h.wifeLang[ppl]) || (C.speaks && C.speaks(h, ppl)) ? 1 : Math.min(1, ((h && h.wifeTongue && h.wifeTongue[ppl]) || 0) / ((C.WIVES && C.WIVES.TONGUE) || 30));
+const fill = (t, sp, h, salt, ppl) => { const L = (C.FOREST_LEX || {})[ppl] || {}, known = ppl ? knownOf(h, ppl) : 1; let i = 0;
+  return String(t).replace(/\[(\w+):([^\]]+)\]/g, (mm, k, ru) => { i++; const own = ppl && known < 1 && (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; })
+    .replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, a, b) => sp && sp.sex === 'f' ? b : a).replace(/<([^>|]*)\|([^>]*)>/g, (_, a, b) => h && h.sex === 'f' ? b : a)
+    .replace(/\{n\}/g, first(sp && (sp.n || sp.name))).replace(/\{h\}/g, first(h && h.name)); };
+const pickS = (L, salt) => L[hsh(salt) % L.length];
+/* какой накал: нрав, разлука, горница, бой (тайна мастера) */
+C.temperHeat = function (g, sp, h, o) { o = o || {}; const T = o.temper || C.temperOf(g, sp), w = Object.assign({}, W8[T] || W8.spok);
+  const apart = o.apart || 0; if (apart >= K().APART_LONG) w.toska *= 3; else if (apart >= K().APART) w.toska *= 1.5;
+  if (o.rich) { w.igra *= 1.5; w.strast *= 1.5; } if (o.poor) { w.strast *= 0.5; w.igra *= 0.7; }
+  try { const D = g.dir; if (D && D.hard && day(g) - (D.hard.day || D.hard) <= 1) w.strast *= 2; } catch (e) {}
+  if (o.forest) w.strast *= 1.5;
+  const ks = Object.keys(w), sum = ks.reduce((a, k) => a + w[k], 0); let x = (hsh((o.salt || '') + '|' + day(g) + '|heat') % 1000) / 1000 * sum;
+  for (const k of ks) { x -= w[k]; if (x < 0) return k; } return 'nezh'; };
+/* строка: kind — friend|flirt|love|wife|invite */
+C.temperLine = function (g, sp, h, kind, o) { o = o || {}; if (!sp || !h) return null; const T = o.temper || C.temperOf(g, sp), salt = (o.salt || (sp.id || sp.n || sp.name)) + '|' + day(g) + '|' + kind;
+  if (kind !== 'friend' && (sp.sex === h.sex || !adult(g, h) || !adult(g, sp))) return null; // однополым и юным — только дружба
+  let k = kind; if (kind === 'invite') k = o.heat || C.temperHeat(g, sp, h, Object.assign({temper: T, salt}, o));
+  const forest = !!o.forest && kind === 'invite' && FOREST[k] && hsh(salt + 'f') % 2 === 0;
+  const L = forest ? FOREST[k] : (B[k] || {})[T]; if (!L || !L.length) return null;
+  return fill(pickS(L, salt), sp, h, salt, o.ppl); };
+const adult = (g, x) => { if (!x) return false; if (x.age === 'kid' || x.st === 'kid' || x.kid) return false; try { if (x.cls && C.ageOf) { const a = C.ageOf(x); if (a != null && a < 18) return false; } } catch (e) {} return true; };
+const mix = (g, salt) => (hsh(salt + '|' + day(g) + '|mix') % 100) / 100 < K().MIX;
+
+/* ---------- 1. знакомая: приветствие ---------- */
+if (C.kvGreet) { const kg0 = C.kvGreet; C.kvGreet = function (r, h) { const t0 = kg0.apply(this, arguments);
+  try { const g = C._tg || null; if (!r || !h || r.forest || r.fromBansh || r.st === 'gone') return t0; const KH = C.KV_HEART || {}, rel = r.rel || 0, gg = g || {day: h.kvDay || 1, camp: ''};
+    if (!mix(gg, 'kvg' + r.id)) return t0;
+    const kind = r.sex === h.sex ? 'friend' : rel >= (KH.STAGE2 || 75) ? 'love' : rel >= (KH.STAGE1 || 55) ? 'flirt' : 'friend';
+    const t = C.temperLine(gg, r, h, kind, {salt: 'kvg' + r.id}); return t || t0; } catch (e) { return t0; } }; }
+
+/* ---------- 2. мастер и жена дома: речь по ступени; вечером жена зовёт ---------- */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  C._tg = g;
+  try { if (!sc || id !== 'folk' || !g || !g.folkRole || g.net || !C.relOf || !C.relTier || !C.FOLK || !C.FOLK[g.folkRole] || !Array.isArray(sc.lines) || !sc.lines.length) return sc;
+    const role = g.folkRole, at = g.folkAt || g.loc, r = C.relOf(g, role, at), t = C.relTier(r); let p = null; try { p = C.folkPerson(g, role, at); } catch (e) {} if (!p || p.age === 'kid') return sc;
+    const sp = Object.assign({}, p, {role, at}), salt = 'm' + role + at, hs = C.alive(g).filter(x => x.kind !== 'merc');
+    const who = (r.who && heroById(g, r.who)) || hs.find(x => x.sex !== p.sex) || hs[0]; if (!who) return sc;
+    let kind = null; if (t === 4 && r.bond === 'wed') kind = 'wife'; else if (t === 4) kind = null; else if (t === 3 && r.love && who.sex !== p.sex) kind = 'love'; else if (t === 3 && who.sex !== p.sex && !r.bond) kind = 'flirt'; else if (t >= 2) kind = 'friend';
+    if (!kind) return sc;
+    if (kind === 'wife') { let wk = null; try { wk = C.wifeKind ? C.wifeKind(g, role + '@' + at) : null; } catch (e) {} const away = (g.mercs || []).some(m => m && ((m.fwComp && m.fwComp.role === role) || (m.vcComp && m.vcComp.wed && m.vcComp.at === at)));
+      if (wk === 'forest' || away || /в походе|нет дома/.test(sc.lines.map(l => l && l[1]).join(' '))) return sc; } // лесная дома говорит по-своему; в походе — её нет
+    let line = null;
+    if (kind === 'wife') { const ev = C.hourOf ? (C.hourOf(g) >= 18 || C.hourOf(g) < 5) : false, night = (sc.choices || []).some(c => c && /^Остаться дома на ночь/.test(c.label || c.t || '') && !c.dis);
+      if (ev && night) { const last = r.nightDay || r.kvNight || 0; line = C.temperLine(g, sp, who, 'invite', {salt, apart: last ? day(g) - last : 0}); } }
+    if (!line && mix(g, salt)) line = C.temperLine(g, sp, who, kind, {salt});
+    if (line && !g.folkLast && sc.lines[0] && sc.lines[0][0] === 'n') sc.lines[0] = ['n', line]; } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* ---------- 3. «Заигрывать» у знакомой: удалось — её зов, своим голосом ---------- */
+const so1 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (!sc || id !== 'kv_local' || !g || g.net || !Array.isArray(sc.choices)) return sc;
+    sc.choices = sc.choices.map(c => { if (!c || c.t !== 'Заигрывать' || typeof c.do !== 'function') return c; const d0 = c.do;
+      return Object.assign({}, c, {do: function (g2) { const out = d0.apply(this, arguments); try { const r = C.kvLocOf && C.kvLocOf(g2, g2.kvCur), h = r && heroById(g2, c.own || r.hid);
+        if (r && h && r.invite === day(g2) && g2.kvLast) { const L = C.temperLine(g2, r, h, 'invite', {salt: 'kvi' + r.id, apart: r.nightD ? day(g2) - r.nightD : 0}); if (L) { const parts = String(g2.kvLast).split('\n'); parts[0] = L; g2.kvLast = parts.join('\n'); } } } catch (e) {} return out; }}); }); } catch (e) {}
+  return sc; };
+
+/* ---------- 4. ночь у костра и в корчме: она зовёт ---------- */
+const partnerOf = (g, m) => { const who = (m.mw && m.mw.who) || (m.fwComp && m.fwComp.hero) || (m.vcComp && m.vcComp.hero); return heroById(g, who); };
+const lastNight = m => (m.fwComp && m.fwComp.night) || (m.vcComp && m.vcComp.night) || (m.mw && m.mw.fireDay) || 0;
+if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) { const last = m ? lastNight(m) : 0; const r = ab0.apply(this, arguments);
+  try { if (arg === 'mw_fire' && r && r.ok && typeof r.text === 'string' && m && !g.net) { const h = partnerOf(g, m); const L = h && C.temperLine(g, m, h, 'invite', {salt: 'fire' + m.id, apart: last ? day(g) - last : 0, forest: !!m.fwComp, ppl: m.fwComp && m.fwComp.ppl, poor: true});
+    if (L) { r.text = L + '\n' + r.text; C.note(g, L); } } } catch (e) {}
+  return r; }; }
+if (C.innSpouseNight) { const in0 = C.innSpouseNight; C.innSpouseNight = function (g, tierId) {
+  try { if (g && g.heroes && !g.net) (g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && !m.fwComp && m.mw && m.mw.tier === 'wed' && m.mw.who && m.mw.fireDay !== day(g)).forEach(m => { const h = partnerOf(g, m); if (!h || h.sex === m.sex) return;
+    const L = C.temperLine(g, m, h, 'invite', {salt: 'inn' + m.id, apart: m.mw.fireDay ? day(g) - m.mw.fireDay : 0, rich: tierId === 'merchant' || tierId === 'noble', poor: tierId === 'poor'}); if (L) C.note(g, L); }); } catch (e) {}
+  return in0.apply(this, arguments); }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* forest_night.js */
+/* Колдовство — лесные жёны и мужчины в отряде (Ник 5.12: «лесных жён не стоит брать с мужчинами-наёмниками в тёплые дни. Ночью
+   они ходят голые. Все жрецы Ока и обетники не выдержат такой прогулки, а другие начнут пытаться к ним клеиться, что дойдёт до
+   драки. Они в реку ходят мыться и не стесняются ничего. Почему так? Лесные жёны очень сильные, как ведьмы»).
+   • Когда: тёплая пора (C.kvWarm), ночёвка в поле (C.fcNightAll 'camp') или мытьё на реке («Сходить на реку»), в отряде — лесная
+     жена (m.fwComp) и мужчины, которым она не жена. В корчме и в холода — одеты, тихо.
+   • Люди Ока — набожные наёмники, братья Ока и обетники (C.vowChaste): глаз не сомкнут, бормочут до рассвета — дух падает,
+     наёмник обижен. Наёмник Ока не выдержит долго: после нескольких таких ночей уходит сам (тайна мастера).
+   • Прочие мужчины (не муж): кто-нибудь да подсядет к ней ночью. Чаще всего она справляется сама — ведьма: нос на сторону,
+     хромает, дурной сон на неделю; иной раз до драки у костра доходит у мужчин — синяки, обиды, у забияки — меньше верности.
+     Лихой лезет охотнее, трусоватый — реже. Раз за ночь — одна история.
+   • Сама она не стыдится ничего и не понимает, о чём шум. Без DOM, без чисел в интерфейсе. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !C.fcNightAll || !C.kvWarm) return;
+C.FNIGHT = Object.assign({TRY: 0.45, BOLD: 0.25, SHY: -0.25, WITCH: 0.65, QUIT: 3, HURT: [2, 6]}, C.FNIGHT || {}); // тайна мастера
+const K = () => C.FNIGHT;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h.id === id) || null;
+const pk = L => L[Math.floor(R.rand() * L.length)];
+const wivesOut = g => mercs(g).filter(m => m.fwComp && m.sex === 'f');
+const pious = (g, ws) => { const husb = new Set(ws.map(w => w.fwComp.hero)); return mercs(g).filter(m => m.sex !== 'f' && !m.fwComp && m.nrav === 'nabozhny')
+  .concat(C.alive(g).filter(h => h.kind !== 'merc' && h.sex !== 'f' && !husb.has(h.id) && C.vowChaste && C.vowChaste(h))); };
+const others = (g, ws) => mercs(g).filter(m => m.sex !== 'f' && !m.fwComp && !m.vcComp && m.nrav !== 'nabozhny' && !(m.mw && m.mw.tier === 'wed'));
+const hurt = (x, a, b) => { const d = a + Math.floor(R.rand() * (b - a + 1)); x.hp = Math.max(1, (x.hp || 1) - d); };
+
+const SHOW = {
+  camp: ['Ночь тёплая. {w} сбрасывает рубаху прямо у костра и уходит к воде — как есть, ни на кого не глядя. Возвращается мокрая, садится к огню и сушит волосы. Прикрыться ей и в голову не приходит.',
+    '{w} спит у костра нагишом, раскинувшись на шкуре, как кошка на солнце. Ночь душная — зачем ей рубаха?',
+    'В полночь {w} встаёт, голая, как луна, и долго стоит на краю света от костра, слушая лес. Потом возвращается и ложится, будто так и надо.'],
+  river: ['На реке {w} раздевается первой — донага, у всех на виду — и с визгом прыгает в воду. Мужчины не знают, куда девать глаза.',
+    '{w} моется в реке, стоя по пояс в воде, и что-то поёт на своём. Стыда в ней нет — ни капли.']};
+const PIOUS = ['{x} отворачивается к лесу и до рассвета бормочет слова Ока. Глаз так и не сомкнул.', '{x} уходит спать подальше, к коням, и всю ночь крутится, как на углях. Утром серый, злой и молчит.',
+  '{x} шепчет: «Око, отведи взор мой…» — и так до первых петухов.'];
+const QUIT = '{x} собирает пожитки затемно: «Не могу я так. Око мне свидетель — не могу. Либо они, либо я. Видно — они». И уходит, не попрощавшись.';
+const WITCH = ['{x} подсаживается к {w:d} с флягой и шуточками. Через миг он летит в костёр — {w} даже не встала. Наутро у него нос на сторону, а она будто и не заметила: «Ваши мужчины — как щенки. Лезут, пока не укусишь».',
+  '{x} ночью тянет руку к {w:d}. Она что-то шепчет — и он до утра не может ни встать, ни слова сказать, только мычит. «Пусть полежит. Подумает», — говорит {w} и отворачивается.',
+  '{x} пробует обнять {w:a} у воды. Она берёт его за горло — одной рукой — и держит, пока он не синеет. Отпускает, смеётся: «Ещё раз — и я сниму с тебя тень. Ходи потом без неё». Он хромает до утра и шарахается от собственной тени.'];
+const BRAWL = ['{x} пристаёт к {w:d} у костра — и {h} не выдерживает. До драки доходит прямо у огня: катаются по углям, рвут рубахи, пока их не растаскивают. {w} смотрит и грызёт яблоко.',
+  'Из-за {w:g} ночью дерутся: {x} полез к ней, {y} заступился — или сам хотел, кто их разберёт. Утром у обоих синяки, а {w} умывается в реке, напевая.'];
+const fillT = (t, o) => t.replace(/\{w:(\w)\}/g, (_, c) => Q.decl(first(o.w.name), 'f')[c] || first(o.w.name)).replace(/\{w\}/g, first(o.w.name)).replace(/\{x\}/g, o.x ? first(o.x.name) : '').replace(/\{y\}/g, o.y ? first(o.y.name) : '').replace(/\{h\}/g, o.h ? first(o.h.name) : '');
+
+C.fnNight = function (g, where) { const out = []; if (!g || !g.heroes || g.net || !C.kvWarm(g)) return out;
+  const ws = wivesOut(g); if (!ws.length) return out; const P = pious(g, ws), O = others(g, ws); if (!P.length && !O.length) return out;
+  const tag = where + ':' + day(g); if (g.fnDay === tag) return out; g.fnDay = tag;
+  const w = ws[Math.floor(R.rand() * ws.length)], h = heroById(g, w.fwComp.hero);
+  out.push(fillT(pk(SHOW[where] || SHOW.camp), {w}));
+  P.forEach(x => { out.push(fillT(pk(PIOUS), {x, w}));
+    try { if (C.spiritAdd) C.spiritAdd(g, -1, 'Бессонная ночь — глаза девать некуда.', x); } catch (e) {}
+    if (x.kind === 'merc') { try { if (C.compAdd) C.compAdd(g, x, -1, 'лесные ходят нагими'); } catch (e) {} x.fnShame = (x.fnShame || 0) + 1;
+      if (x.fnShame >= K().QUIT) { out.push(fillT(QUIT, {x, w})); x.fnShame = 0; try { if (C.dismissMerc) C.dismissMerc(g, x.id); else g.mercs = g.mercs.filter(m => m !== x); } catch (e) {} } } });
+  if (where === 'camp' && O.length) { const x = O[Math.floor(R.rand() * O.length)], p = K().TRY + (x.nrav === 'lihoy' ? K().BOLD : 0) + (x.nrav === 'trus' ? K().SHY : 0);
+    if (R.rand() < p) { x.fnTry = (x.fnTry || 0) + 1;
+      if (R.rand() < K().WITCH || !h) { out.push(fillT(pk(WITCH), {x, w})); hurt(x, K().HURT[0], K().HURT[1]); try { if (C.compAdd) C.compAdd(g, x, -1, 'лесная его отвадила'); } catch (e) {} }
+      else { const y = O.find(m => m !== x) || null; out.push(fillT(BRAWL[y ? Math.floor(R.rand() * 2) : 0], {x, y, w, h})); hurt(x, K().HURT[0], K().HURT[1]); if (y) hurt(y, 1, 3); else hurt(h, 1, 3);
+        try { if (C.compAdd) { C.compAdd(g, x, -2, 'драка из-за лесной'); if (y) C.compAdd(g, y, -1, 'драка из-за лесной'); } if (C.spiritAdd) C.spiritAdd(g, -1, 'Драка у костра.', h); } catch (e) {} } } }
+  out.forEach(t => C.note(g, t)); return out; };
+
+/* ночь в поле */
+const na0 = C.fcNightAll; C.fcNightAll = function (g, where) { const out = na0.apply(this, arguments) || [];
+  try { if (where === 'camp') out.push(...C.fnNight(g, 'camp')); } catch (e) {} return out; };
+/* мытьё на реке */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && id === 'kv_banya' && Array.isArray(sc.choices)) sc.choices = sc.choices.map(c => { if (!c || !/^Сходить на реку/.test(c.label || c.t || '') || typeof c.do !== 'function') return c; const d0 = c.do;
+    return Object.assign({}, c, {do: function (g2) { const r = d0.apply(this, arguments); try { const L = C.fnNight(g2, 'river'); if (L.length) g2.kvLast = [g2.kvLast].concat(L).filter(Boolean).join('\n'); } catch (e) {} return r; }}); }); } catch (e) {}
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
