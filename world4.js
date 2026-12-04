@@ -16710,6 +16710,8 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
     cl.innerHTML = M.groups.map(G => { const lim = OPEN[G.k] ? 99 : 12, it = G.items.slice(0, lim);
       return `<div class="ttg${FOLD[G.k] ? ' fold' : ''}" data-g="${G.k}"><div class="mgh" data-fold="${G.k}">${esc(G.n)}<small>${FOLD[G.k] ? '· ' + G.items.length : ''}</small></div>${it.map(x => `<button class="ttchip g-${x.gk}${x.st ? ' ' + x.st : ''}" data-ttk="${esc(x.key)}" title="${esc(x.tip)}"${x.st === 'asked' ? ' disabled' : ''}>${esc(x.label)}</button>`).join('')}${G.items.length > lim ? '<button class="ttchip ttmore" data-ttmore="' + G.k + '">ещё…</button>' : ''}</div>`; }).join('');
     chs.insertBefore(cl, chs.firstChild);
+    /* «Хватит расспросов» — сверху, над облаком (Ник 4.12: внизу её сплющивало) */
+    try { quit.style.flex = 'none'; chs.insertBefore(quit, cl); } catch (e) {}
     cl.querySelectorAll('[data-ttk]').forEach(b => { b.onclick = () => ask(root, M, b.dataset.ttk); });
     /* свернуть ненужное (Ник 4.12) — помнится в этом браузере */
     cl.querySelectorAll('[data-fold]').forEach(h => { h.onclick = () => { const k = h.dataset.fold, gr = h.parentNode; const on = !gr.classList.contains('fold'); gr.classList.toggle('fold', on);
