@@ -16524,6 +16524,25 @@ const everAsked = (g, key) => { const A = S(g).ask; for (const k in A) if (k.end
 let WANT = null, LASTM = null;
 const wordsOf = (g, L) => { const out = []; L.forEach(t => { const nm = chipOf(t); [nm].concat(nm.split(/\s+/).length > 1 ? [nm.split(/\s+/).find(w => /^[А-ЯЁ]/.test(w) && w.length >= 4 && !TITLE.has(w.toLowerCase())) || ''] : [])
   .filter(w => w && w.length >= 4).forEach(w => { const rx = rxOf(w); if (rx) out.push({key: t.key, src: rx.source}); }); }); return out; };
+/* ---------- береста под портретом: что человек делает сейчас (Ник 4.12) — настоящим временем, без рода ---------- */
+const MOOD_TY = {
+  know: {laska: ['улыбается, рассказывает', 'охотно рассказывает'], shutnik: ['усмехается, рассказывает', 'рассказывает с прибауткой'], tihiy: ['говорит негромко', 'отвечает, подумав'], hozyain: ['говорит деловито', 'отвечает коротко, по делу'], '': ['рассказывает', 'кивает, рассказывает']},
+  heard: ['морщит лоб, вспоминает', 'думает, вспоминает'], redirect: ['пожимает плечами, кивает на другого', 'разводит руками'],
+  refuse: ['поджимает губы', 'хмурится, молчит'], lie_close: ['отводит глаза', 'теребит рукав, глядит в сторону'], lie_own: ['отводит глаза', 'отвечает слишком быстро'],
+  never: ['разводит руками', 'качает головой'], shrug: ['пожимает плечами'], curious: ['оживляется, слушает', 'подаётся вперёд'], kid: ['шмыгает носом', 'глядит во все глаза'], kidknow: ['глядит во все глаза, шепчет']};
+const moodOf = (ty, nrav, salt) => { const M = MOOD_TY[ty]; if (!M) return ''; const L = Array.isArray(M) ? M : (M[nrav] || M['']); return pickH(L, salt); };
+const MOOD_ACT = [[/^(Подарить|Сделать подарок|Принести гостинец)/, ['улыбается, принимает подарок', 'улыбается, бережно прячет подарок']], [/^(Сторговаться|Поторговаться)/, ['прищуривается, торгуется', 'считает в уме']],
+  [/^Что слышно|^О здешнем|^Потолковать|^Поболтать|^Расспросить о новостях/, ['рассказывает', 'говорит охотно']], [/^О ремесле/, ['оживляется: о ремесле — охотно']],
+  [/^Просьба/, ['понижает голос', 'мнётся, просит']], [/^Взяться/, ['облегчённо выдыхает', 'крепко жмёт руку']], [/^Не сейчас/, ['поджимает губы', 'вздыхает']],
+  [/^Что за заказ/, ['загибает пальцы, перечисляет']], [/^Сдать заказ/, ['довольно кивает']]];
+const moodAct = (lbl, grp, salt) => { if (grp === 'heart') return pickH(['прячет улыбку', 'краснеет, отводит взгляд', 'улыбается краешком губ'], salt);
+  const m = MOOD_ACT.find(([rx]) => rx.test(String(lbl || ''))); return m ? pickH(m[1], salt) : ''; };
+/* жест из самого ответа: «Голуба Рябина пожимает плечами: «…»» → «пожимает плечами» */
+const moodFromText = (lines, P) => { if (!P || !P.n) return ''; const first = String(P.n).split(' ')[0];
+  for (const t of [].concat(lines || []).reverse()) { const m = String(t || '').match(new RegExp('(?:^|[.!?»]\\s+)' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s+[А-ЯЁ][а-яё]+)?\\s+([а-яё][а-яё ,-]{3,42}?)\\s*(?::|\\.|,\\s*«|\\s«|$)'));
+    if (m && !/^(говорит|сказал|сказала|отвечает|спрашивает|кузнец|корчмар|знахар)/.test(m[1])) return m[1].replace(/,\\s*$/, ''); } return ''; };
+const moodIdle = (P) => P && P.warm ? 'смотрит тепло' : 'смотрит, ждёт';
+C.ttMoodOf = moodOf;
 const ttAskScene = g => {
   const c = g.ttCur, P = c && personOf(g, c.who), h = hero(g);
   if (!P) return {title: 'Расспросы', bg: 'village', lines: [['n', 'Человек уже ушёл.']], choices: [{t: 'Назад', do: leaveTo}]};
@@ -16558,7 +16577,7 @@ const ttAskScene = g => {
     LASTM = {title: `${P.n}, ${P.t}`, wordI, quitI, topicBtn: new Set(ch.map((x, i) => (x.ttKey || x.ttPage ? i : -1)).filter(i => i >= 0)), groups: GROUPS.filter(([k]) => G0[k]).map(([k, n]) => ({k, n, items: G0[k]})), words: wordsOf(g, L.slice(0, K().CLOUD).filter(t => askable(g, P, t))), all: wordsOf(g, L.slice(0, K().CLOUD)), topicKeys: L.map(t => t.key),
       own: own.map(x => ({i: x.i, label: x.label, grp: x.ttSelf, dis: x.dis || (() => { try { if (typeof x.if === 'function' && !x.if(g)) return (typeof x.off === 'function' ? x.off(g) : x.off) || 'нельзя'; } catch (e) {} return ''; })()})), sex: P.sex}; } catch (e) { LASTM = null; }
   const wf = P.wife && P.wife !== 'kin' ? ' · ' + (P.sex === 'm' ? (P.wife === 'wed' ? 'муж' : 'милый') : (P.wife === 'wed' ? 'жена' : 'любимая')) : '';
-  return {title: `${P.n}, ${P.t}`, bg: P.bg || 'village', art: P.art, face: P.face, faceName: P.n, faceSub: P.t + wf, lines, choices: ch, ttCloud: LASTM};
+  return {title: `${P.n}, ${P.t}`, bg: P.bg || 'village', art: P.art, face: P.face, faceName: P.n, faceSub: P.t + wf, faceMood: (c.last && c.last.length && c.mood) || moodIdle(P), lines, choices: ch, ttCloud: LASTM};
 };
 C.ttCloud = g => { try { ttAskScene(g); } catch (e) {} return LASTM; };
 C.ttWant = k => { WANT = k || null; };
@@ -16576,7 +16595,8 @@ C.ttAsk = function (g, tkey) {
   else out.push(A.again);
   s.ask[k] = {d: day(g), n: ((rec && rec.n) || 0) + 1, ty: A.ty}; askPrune(g);
   if (A.lie) s.lastLie = {pid: P.pid, key: tkey, n: P.n, sex: P.sex, d: day(g), nrav: P.nrav};
-  if (c.last && c.last.length) { c.hist = (c.hist || []).concat([c.last]).slice(-10); } c.last = out; c.direct = A.direct; c.lie = A.lie && !truthOf(g, P, t) ? tkey : null; return 'tt_ask'; };
+  if (c.last && c.last.length) { c.hist = (c.hist || []).concat([c.last]).slice(-10); } c.last = out; c.direct = A.direct; c.lie = A.lie && !truthOf(g, P, t) ? tkey : null;
+  c.mood = fresh ? (moodFromText([A.text], P) || moodOf(A.ty, P.nrav, P.pid + tkey) || '') : pickH(['смотрит с досадой: уже говорено', 'машет рукой: было уж'], P.pid + tkey); return 'tt_ask'; };
 
 /* ---------- знакомые люди — темы; жёны и родня — «Поговорить о…» ---------- */
 const metTopic = (g, who) => { const P = personOf(g, who); if (!P || P.age === 'kid') return; const s = S(g); if (s.met[P.pid] == null) s.met[P.pid] = day(g);
@@ -16710,8 +16730,8 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
   const chipIco = (grp, l) => { l = String(l || '');
     if (grp === 'heart') return {h: ICO.heart};
     if (grp === 'req' && /^Просьба/.test(l)) return {h: ICO.job, imp: 1};
-    if (/^(Поручение|Отчитаться|Что за заказ)/.test(l)) return {h: ICO.job, imp: 1};
-    if (/^(Взяться|Сдать заказ|Поторговаться|Сторговаться|Помочь — )/.test(l)) return {h: ICO.coin, imp: /^(Взяться|Сдать заказ)/.test(l) ? 1 : 0};
+    if (/^(Поручение|Отчитаться)/.test(l)) return {h: ICO.job, imp: 1};
+    if (/^(Взяться|Сдать заказ|Что за заказ|Поторговаться|Сторговаться|Помочь — )/.test(l)) return {h: ICO.coin, imp: /^(Взяться|Сдать заказ)/.test(l) ? 1 : 0};
     if (/^(О ремесле|Учиться)/.test(l)) return {h: ICO.learn};
     if (/^(Подарить|Сделать подарок|Принести гостинец)/.test(l)) return {h: ICO.gift};
     return {h: ''}; };
@@ -16820,7 +16840,8 @@ const postScene = (g, id, sc) => {
   const nl = id === 'folk_tavern' && P ? `Поговорить с ${P.sex === 'f' ? 'корчмаркой' : 'корчмарём'}` : 'Поговорить';
   tb.t = tb.label = nl;
   if (!moved.length && tb.ttNone && !tb.dis) tb.dis = tb.ttNone;
-  const mk = markOf(moved); LASTP = mk ? {title: sc.title, k: mk.k, c: mk.c} : null; if (mk) { tb.mark = mk; tb.ttMark = 1;
+  const mk = markOf(moved); LASTP = mk ? {title: sc.title, k: mk.k, c: mk.c} : null;
+  if (P && !sc.faceMood) { try { sc.faceMood = mk ? 'смотрит выжидающе' : moodIdle(P); } catch (e) {} } if (mk) { tb.mark = mk; tb.ttMark = 1;
     const w = DEAL_W[P && P.sex === 'f' ? 'f' : 'm'];
     if (moved.some(x => x.grp === 'req' || /^Поручение: (выслушать|передать)/.test(x.lbl))) { if (sc.raw && sc.raw.talk && sc.raw.talk.who) { try { sc.raw.talk = Object.assign({}, sc.raw.talk, {who: Object.assign({}, sc.raw.talk.who, {sub: String(sc.raw.talk.who.sub || '') + ' ' + w})}); } catch (e) {} }
       else if (Array.isArray(sc.lines)) sc.lines.push(['n', w]); sc.ttDeal = w; } }
@@ -16839,12 +16860,15 @@ const ctxSnap = g => { const o = {}; CTX_K.forEach(k => { o[k] = g[k] == null ? 
 const ctxPut = (g, c) => { if (c && c.ctx) CTX_K.forEach(k => { if (c.ctx[k] == null) delete g[k]; else g[k] = c.ctx[k]; }); };
 const personScene = g => { const c = g.ttCur; if (!c || !PERSON_SC[c.back]) return null; ctxPut(g, c); let sc = null; try { sc = C.sceneOf(g, c.back); postScene(g, c.back, sc); } catch (e) { if (C.BF_DEBUG) console.error(e); } return sc; };
 const lineTxt = sc => (sc && Array.isArray(sc.lines) ? sc.lines.map(l => (Array.isArray(l) ? (l[0] !== 'n' && C.SPEAKERS && C.SPEAKERS[l[0]] ? String(C.SPEAKERS[l[0]][0]).split(',')[0] + ': ' : l[0] !== 'n' && /^[А-ЯЁ]/.test(String(l[0] || '')) ? l[0] + ': ' : '') + String(l[1] || '') : '')).filter(Boolean) : []);
-const histPush = (g, out) => { const c = g.ttCur; if (!c || !out || !out.length) return; if (c.last && c.last.length) c.hist = (c.hist || []).concat([c.last]).slice(-10); c.last = out; c.direct = false; c.lie = null; };
+let MOOD_LBL = null; // подпись последнего действия в разговоре — для бересты
+const histPush = (g, out) => { const c = g.ttCur; if (!c || !out || !out.length) return; if (c.last && c.last.length) c.hist = (c.hist || []).concat([c.last]).slice(-10); c.last = out; c.direct = false; c.lie = null;
+  let P0 = null; try { P0 = personOf(g, c.who); } catch (e) {}
+  c.mood = (MOOD_LBL && MOOD_LBL[1] !== 'heart' && moodFromText(out, P0)) || (MOOD_LBL ? moodAct(MOOD_LBL[0], MOOD_LBL[1], (c.who && JSON.stringify(c.who)) + MOOD_LBL[0] + day(g)) : '') || moodFromText(out, P0); };
 const HERO_SAY = {'Что слышно?': '«Что слышно?»', 'Расспросить о новостях': '«Что нового на свете?»', 'Поболтать о жизни': '«Как живёшь-можешь?»', 'Потолковать': '«Как жизнь?»', 'О ремесле и учёбе': '', 'Сторговаться': '', 'О здешнем': '«Как тут у вас живут?»', 'Спросить, не нужно ли чего': '«Не нужно ли чего? Помогу, чем смогу».', 'Просить о помощи': '«Не выручишь ли?»'};
 /* что сказано после действия: новые строки сцены человека */
 const captureAfter = (g, before, lbl) => { const sc = personScene(g); const B = new Set(before || []); const fresh = lineTxt(sc).filter(t => !B.has(t) && !/^(У него к вам дело|У неё к вам просьба)\.$/.test(t));
   const P = g.ttCur && personOf(g, g.ttCur.who); fresh.forEach(t => { try { C.ttScan(g, t, P ? P.n : 'разговор'); } catch (e) {} });
-  const head = HERO_SAY[lbl]; const out = (head ? [head] : []).concat(fresh); if (!fresh.length && !head) return; histPush(g, out.length ? out : ['…']); };
+  const head = HERO_SAY[lbl]; const out = (head ? [head] : []).concat(fresh); if (!fresh.length && !head) return; if (lbl && (!MOOD_LBL || MOOD_LBL[0] !== lbl)) MOOD_LBL = [lbl, '']; histPush(g, out.length ? out : ['…']); };
 const after = (g, r, before, lbl) => { const c = g.ttCur; if (!c) return r;
   const sid = typeof r === 'string' ? r : r && typeof r === 'object' && r.scene && Object.keys(r).length === 1 ? r.scene : null;
   if (sid === c.back || sid === 'tt_ask') { captureAfter(g, before, lbl); c.ret = null; return 'tt_ask'; }
@@ -16853,6 +16877,7 @@ const after = (g, r, before, lbl) => { const c = g.ttCur; if (!c) return r;
 /* возврат из промежуточной сцены (торг, подарок, предложение дела) — в разговор */
 C.ttAllChoices = (g, sceneId) => { const sc = C.sceneOf(g, sceneId); if (!sc) return []; return (sc._tt ? sc._tt.moved.map(m => m.c) : []).concat(sc.choices); }; // перенесённые — первыми: по старой подписи («Поговорить») находится прежняя кнопка
 if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
+  if (sceneId === 'tt_ask') { MOOD_LBL = null; try { const sc0 = ttAskScene(g); const cc0 = sc0 && sc0.choices.find(x => x.i === idx); if (cc0) MOOD_LBL = [labOf(cc0), cc0.ttSelf || '']; } catch (e) {} }
   let res; IN_CHOOSE++; try { res = ch0.apply(this, arguments); } finally { IN_CHOOSE--; }
   try { const c = g && g.ttCur; if (c && c.ret && sceneId !== 'tt_ask') { if (sceneId !== c.ret.sc) { c.ret = null; return res; }
     const sid = res && res.scene; if (sid && (sid === c.back || sid === 'tt_ask')) { const R0 = c.ret; c.ret = null; if (R0.req) reqAfter(g, R0); else captureAfter(g, R0.before, R0.lbl); return {scene: 'tt_ask'}; }
@@ -16944,7 +16969,10 @@ if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
     if (OTHER.test(lbl) || !pre) return res;
     if (sid === sceneId || (!sid && g.scene === sceneId)) {
       const L0 = logOf(g, sceneId); L0.skip = 1; let sc2; try { sc2 = C.sceneOf(g, sceneId); } finally { L0.skip = 0; } const ans = (sc2.lines || []).filter(l => Array.isArray(l)).map(l => l.slice());
-      const L = logOf(g, sceneId); L.hist = L.hist.concat([[['n', pre.say && /^«/.test(pre.say) ? pre.say : sayOf(lbl)]].concat(ans)]).slice(-10);
+      const L = logOf(g, sceneId); const hs = (x => { let h = 0; for (const ch of x) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); })(sceneId + lbl);
+      const MD = /недоговариваешь|\((Мудрость|Харизма|Очарование)/.test(lbl) ? ['опускает глаза', 'молчит, потом решается', 'глядит в сторону'] : ['отвечает, подумав', 'говорит негромко', 'вспоминает', 'смотрит прямо, отвечает', 'хмурится, отвечает'];
+      L.mood = MD[hs % MD.length];
+      L.hist = L.hist.concat([[['n', pre.say && /^«/.test(pre.say) ? pre.say : sayOf(lbl)]].concat(ans)]).slice(-10);
       // сразу назад к вопросам — без лишнего «Спросить о другом»
       const back = (sc2.choices || []).find(x => OTHER.test(labOf(x)));
       if (back) { L.skip = 1; try { ch0.call(this, g, sceneId, back.i); } finally { L.skip = 0; } }
@@ -16955,6 +16983,7 @@ if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
 const wrap = f => function (g, id) { const sc = f.apply(this, arguments);
   try { if (sc && isHub(g, id) && Array.isArray(sc.choices) && !(g.askLog && g.askLog[id] && g.askLog[id].skip)) {
     const L = (g.askLog || {})[id];
+    sc.faceMood = (L && L.hist && L.hist.length && L.mood) || 'смотрит, ждёт вопроса';
     if (L && L.hist && L.hist.length) { const out = []; L.hist.forEach((H, k) => { if (k) out.push(['n', '· · ·']); H.forEach(l => out.push(l)); }); sc.lines = out; }
     const qs = sc.choices.filter(c => !QUIT.test(labOf(c)) && !OTHER.test(labOf(c)) && !/^Призвать удаль/.test(labOf(c)));
     const quit = sc.choices.find(c => QUIT.test(labOf(c)));
