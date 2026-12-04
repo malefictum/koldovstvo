@@ -7903,6 +7903,47 @@ if (C.register) { const reg0 = C.register; C.register = function (camp) { const 
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* bard_hand.js */
+/* Колдовство — инструмент в руке (Ник 4.12: «у барда музыкальный инструмент должен занимать слот второй руки; поэтому и двуручку
+   таскать не может, если инструменты использует»).
+   • Гусли, гудок, дудка надеваются в слот «Щит / вторая рука». Защиты не дают, вторым клинком не бьют.
+   • В бою мелодии (Боевой марш, Печальная мелодия, Колыбельная, Симфония) заводятся только с инструментом во второй руке.
+     Песни и танцы — голосом и ногами, им инструмент не нужен.
+   • Вне боя наигрыш (guslyar_art) и прибавка инструмента к искусству (tools: toolBonus 'music') — когда инструмент в руке или
+     рука свободна (берёт из сумы); с двуручным оружием или со щитом в руке — не сыграть, пока не переложишь.
+   • Гусляр-наёмник с гуслями в суме и свободной рукой сам держит их в руке.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B;
+if (!R || !C) return;
+const base = id => (R.baseId ? R.baseId(id) : String(id || '').split('~')[0].split('@')[0]);
+C.MUSIC_IDS = Object.keys(C.TOOL || {}).filter(k => C.TOOL[k] && C.TOOL[k].kind === 'music');
+if (!C.MUSIC_IDS.length) C.MUSIC_IDS = ['gusli', 'gusli_zvonchatye_masterskie', 'gudok_ili_dudka'];
+C.isInstr = x => !!x && C.MUSIC_IDS.includes(base(typeof x === 'string' ? x : x.id));
+C.instrInHand = h => !!(h && h.eq && h.eq.shield && C.isInstr(h.eq.shield));
+const twoH = h => { const w = h && h.eq && h.eq.weapon && R.item(h.eq.weapon); return !!(w && w.hands === 2); };
+/* свободна ли вторая рука, чтобы взять инструмент из сумы */
+C.handFree = h => !!h && !twoH(h) && !(h.eq && h.eq.shield && !C.isInstr(h.eq.shield));
+C.instrWhy = h => C.instrInHand(h) ? '' : twoH(h) ? 'руки заняты двуручным оружием' : (h && h.eq && h.eq.shield) ? 'вторая рука занята' : '';
+
+/* бой: мелодии — только с инструментом во второй руке */
+if (B && B.performWhy) { const pw0 = B.performWhy; B.performWhy = function (S, u, id) { const w = pw0.apply(this, arguments); if (w) return w;
+  try { const p = C.REPERT && C.REPERT[id]; const h = u && (u.ref || u); if (p && p.kind === 'мелодия' && h && h.eq && !C.instrInHand(h)) return 'мелодию не сыграть без гуслей или дудки во второй руке'; } catch (e) {}
+  return ''; }; }
+
+/* вне боя: наигрыш — инструмент в руке или рука свободна */
+if (C.gaInst) { const gi0 = C.gaInst; C.gaInst = function (g, h, inst) { const r = gi0.apply(this, arguments); if (!r || inst === 'buben' || !h || !h.eq) return r;
+  try { if (C.divoReady && C.divoReady(h, inst) && !(h.inv || []).some(C.isInstr)) return r; return C.instrInHand(h) || C.handFree(h); } catch (e) { return r; } }; }
+if (C.heroTool) { const ht0 = C.heroTool; C.heroTool = function (h, kind) { const t = ht0.apply(this, arguments);
+  try { if (t && kind === 'music' && h && h.eq && !C.instrInHand(h) && !C.handFree(h)) return null; } catch (e) {} return t; }; }
+
+/* гусляр-наёмник: свободная рука — гусли в руке */
+const mercHold = m => { try { if (!m || m.cls !== 'guslyar' || !m.eq || m.eq.shield || twoH(m)) return; const id = (m.inv || []).find(C.isInstr); if (id) m.eq.shield = id; } catch (e) {} };
+if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g) { try { (g && g.mercs || []).forEach(mercHold); } catch (e) {} return bs0.apply(this, arguments); }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* yaryi_life.js */
 /* Колдовство — жизнь ярого (Ник 29.11: «Ярые — это воины, которые на службе могут быть. Роста звания нет, но и проблем никаких с честью
    у них нет. Это именно воин обычный на деле. Очень простой в геймплее. Таким надо много женщин, красавицы жёны. Женщинам надо много
@@ -27219,7 +27260,7 @@ const mkNpc = (g, key, i, ppl, lv) => {
 const ST = {run: 'Разгон', even: 'Ровно', brace: 'Упереться', man: 'Маневр', trick: 'Хитрость'};
 const ST_W = {run: 'гонит коня во весь опор', even: 'идёт ровной рысью', brace: 'упирается в стремена, прикрывшись щитом', man: 'уводит коня в сторону в последний миг', trick: 'делает обманный замах'};
 const fighter = (g, h, run) => {
-  const npc = h.kind === 'npc', shield = npc ? true : !!(h.eq && h.eq.shield), m = C.tnyMods(h, shield);
+  const npc = h.kind === 'npc', shield = npc ? true : !!(h.eq && h.eq.shield && R.isArmor(R.item(h.eq.shield))), m = C.tnyMods(h, shield);
   const hz = npc ? {q: h.hq, sit: h.hq - 1, soak: 0, heavy: h.hq >= 3, w: ['ездовой конь', 'боевой конь', 'боевой конь', 'рыцарский конь'][h.hq] || 'боевой конь'} : C.tnyHorse(run && run.horse, h);
   const sup = (run && run.sup) || {};
   if (!npc) { m.def += (sup.fit ? 1 : 0) + (sup.shield ? 1 : 0); m.seat += (sup.tack ? 1 : 0) + (sup.bless ? 1 : 0); if (sup.calm && hz.sit < 0) hz.sit = 0; if (run && run.prep) hz.q += 1; }
