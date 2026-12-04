@@ -16533,7 +16533,7 @@ const MOOD_TY = {
 const moodOf = (ty, nrav, salt) => { const M = MOOD_TY[ty]; if (!M) return ''; const L = Array.isArray(M) ? M : (M[nrav] || M['']); return pickH(L, salt); };
 const MOOD_ACT = [[/^(Подарить|Сделать подарок|Принести гостинец)/, ['улыбается, принимает подарок', 'улыбается, бережно прячет подарок']], [/^(Сторговаться|Поторговаться)/, ['прищуривается, торгуется', 'считает в уме']],
   [/^Что слышно|^О здешнем|^Потолковать|^Поболтать|^Расспросить о новостях/, ['рассказывает', 'говорит охотно']], [/^О ремесле/, ['оживляется: о ремесле — охотно']],
-  [/^Просьба/, ['понижает голос', 'мнётся, просит']], [/^Взяться/, ['облегчённо выдыхает', 'крепко жмёт руку']], [/^Не сейчас/, ['поджимает губы', 'вздыхает']],
+  [/^(Просьба|Спросить, что на душе|Спросить, нет ли заботы|Ещё забота)/, ['понижает голос', 'вздыхает, рассказывает']], [/^Взяться/, ['облегчённо выдыхает', 'крепко жмёт руку']], [/^Не сейчас/, ['поджимает губы', 'вздыхает']],
   [/^Что за заказ/, ['загибает пальцы, перечисляет']], [/^Сдать заказ/, ['довольно кивает']]];
 const moodAct = (lbl, grp, salt) => { if (grp === 'heart') return pickH(['прячет улыбку', 'краснеет, отводит взгляд', 'улыбается краешком губ'], salt);
   const m = MOOD_ACT.find(([rx]) => rx.test(String(lbl || ''))); return m ? pickH(m[1], salt) : ''; };
@@ -16575,7 +16575,7 @@ const ttAskScene = g => {
   // облако для окна
   try { const G0 = {}; L.slice(0, K().CLOUD).forEach(t => { const gk = grpOf(t, D); (G0[gk] = G0[gk] || []).push({key: t.key, label: chipOf(t), tip: labelOf(g, P, t), st: !askable(g, P, t) ? 'asked' : !everAsked(g, t.key) ? 'new' : '', gk}); });
     LASTM = {title: `${P.n}, ${P.t}`, wordI, quitI, topicBtn: new Set(ch.map((x, i) => (x.ttKey || x.ttPage ? i : -1)).filter(i => i >= 0)), groups: GROUPS.filter(([k]) => G0[k]).map(([k, n]) => ({k, n, items: G0[k]})), words: wordsOf(g, L.slice(0, K().CLOUD).filter(t => askable(g, P, t))), all: wordsOf(g, L.slice(0, K().CLOUD)), topicKeys: L.map(t => t.key),
-      own: own.map(x => ({i: x.i, label: x.label, grp: x.ttSelf, dis: x.dis || (() => { try { if (typeof x.if === 'function' && !x.if(g)) return (typeof x.off === 'function' ? x.off(g) : x.off) || 'нельзя'; } catch (e) {} return ''; })()})), sex: P.sex}; } catch (e) { LASTM = null; }
+      own: own.map(x => ({i: x.i, label: x.label, grp: x.ttSelf, req: x.ttReq ? 1 : 0, dis: x.dis || (() => { try { if (typeof x.if === 'function' && !x.if(g)) return (typeof x.off === 'function' ? x.off(g) : x.off) || 'нельзя'; } catch (e) {} return ''; })()})), sex: P.sex}; } catch (e) { LASTM = null; }
   const wf = P.wife && P.wife !== 'kin' ? ' · ' + (P.sex === 'm' ? (P.wife === 'wed' ? 'муж' : 'милый') : (P.wife === 'wed' ? 'жена' : 'любимая')) : '';
   return {title: `${P.n}, ${P.t}`, bg: P.bg || 'village', art: P.art, face: P.face, faceName: P.n, faceSub: P.t + wf, faceMood: (c.last && c.last.length && c.mood) || moodIdle(P), lines, choices: ch, ttCloud: LASTM};
 };
@@ -16727,9 +16727,9 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
   const FOLD_OPEN = new Set(['req', 'order', 'self', 'heart', 'goal', 'deal', 'lead']);
   /* значки на фишках: сердце — сердечное, «!» — дело, монета — плата и торг, свиток — учёба, подарок — подарок */
   const ICO = {heart: '<span class="tti th">♥</span>', job: '<span class="tti tj">!</span>', coin: '<span class="tti tc"></span>', learn: '<span class="ui-i i-codex tti ti"></span>', gift: '<span class="ui-i i-ev_gift tti ti"></span>', craft: '<span class="ui-i i-sword tti ti"></span>'};
-  const chipIco = (grp, l) => { l = String(l || '');
+  const chipIco = (grp, l, x) => { l = String(l || '');
     if (grp === 'heart') return {h: ICO.heart};
-    if (grp === 'req' && /^Просьба/.test(l)) return {h: ICO.job, imp: 1};
+    if (x && x.req) return {h: ICO.job, imp: 1};
     if (/^(Поручение|Отчитаться)/.test(l)) return {h: ICO.job, imp: 1};
     if (/^(Взяться|Сдать заказ|Что за заказ|Поторговаться|Сторговаться|Помочь — )/.test(l)) return {h: ICO.coin, imp: /^(Взяться|Сдать заказ)/.test(l) ? 1 : 0};
     if (/^(О ремесле|Учиться)/.test(l)) return {h: ICO.learn};
@@ -16762,7 +16762,7 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
     /* свёрнуто по умолчанию всё, кроме своего блока, целей и дел (Ник 4.12: «не простынёй»); выбор игрока помнится */
     const isFold = k => (k in FOLD ? !!FOLD[k] : !FOLD_OPEN.has(k));
     cl.innerHTML = ['req', 'order', 'self', 'heart'].filter(k => (M.own || []).some(x => x.grp === k)).map(k => { const it = M.own.filter(x => x.grp === k);
-      return `<div class="ttg ttown${isFold(k) ? ' fold' : ''}" data-g="${k}"><div class="mgh" data-fold="${k}">${esc(OWN_N[k])}<small>${isFold(k) ? '· ' + it.length : ''}</small></div>${it.map(x => { const I = chipIco(k, x.label); return `<button class="ttchip g-own g-${k}${I.imp ? ' imp' : ''}" data-ttb="${x.i}"${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}>${I.h}${esc(x.label)}</button>`; }).join('')}</div>`; }).join('') + M.groups.map(G => { const lim = OPEN[G.k] ? 99 : 12, it = G.items.slice(0, lim);
+      return `<div class="ttg ttown${isFold(k) ? ' fold' : ''}" data-g="${k}"><div class="mgh" data-fold="${k}">${esc(OWN_N[k])}<small>${isFold(k) ? '· ' + it.length : ''}</small></div>${it.map(x => { const I = chipIco(k, x.label, x); return `<button class="ttchip g-own g-${k}${I.imp ? ' imp' : ''}" data-ttb="${x.i}"${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}>${I.h}${esc(x.label)}</button>`; }).join('')}</div>`; }).join('') + M.groups.map(G => { const lim = OPEN[G.k] ? 99 : 12, it = G.items.slice(0, lim);
       return `<div class="ttg${isFold(G.k) ? ' fold' : ''}" data-g="${G.k}"><div class="mgh" data-fold="${G.k}">${esc(G.n)}<small>${isFold(G.k) ? '· ' + G.items.length : ''}</small></div>${it.map(x => `<button class="ttchip g-${x.gk}${x.st ? ' ' + x.st : ''}" data-ttk="${esc(x.key)}" title="${esc(x.tip)}"${x.st === 'asked' ? ' disabled' : ''}>${esc(x.label)}</button>`).join('')}${G.items.length > lim ? '<button class="ttchip ttmore" data-ttmore="' + G.k + '">ещё…</button>' : ''}</div>`; }).join('');
     chs.insertBefore(cl, chs.firstChild);
     /* «Хватит расспросов» — сверху, над облаком (Ник 4.12: внизу её сплющивало) */
@@ -16922,18 +16922,33 @@ const reqChoices = (g) => { const c = g.ttCur; if (!c || !c.req) return []; cons
   return out; };
 /* перенесённые кнопки — в сцену разговора */
 const movedChoices = (g, c) => { const ps = personScene(g); const M = (ps && ps._tt && ps._tt.moved) || []; const before = lineTxt(ps), out = [];
-  M.forEach((x, k) => { const o = x.c, lbl = x.grp === 'req' ? (M.filter(y => y.grp === 'req').length > 1 ? 'Просьба: ' + low(String(x.lbl).replace(/^[^:]+:\s*/, '').replace(/\s+—\s+[^—]*$/, '')) : 'Просьба') : x.lbl;
-    const nc = Object.assign({}, o, {i: 6000 + k, t: lbl, label: lbl, ttSelf: x.grp});
+  /* Ник 4.12: дела не в лоб — «Спросить, что на душе»: в ответ или просто слово, или просьба (если она есть и уважение позволяет — как и прежде) */
+  const heartAsk = M.some(y => y.grp === 'heart' && /^Спросить, что на душе$/.test(y.lbl)), SOUL = heartAsk ? 'Спросить, нет ли заботы' : 'Спросить, что на душе';
+  let reqN = 0;
+  M.forEach((x, k) => { const o = x.c, lbl = x.grp === 'req' ? (reqN++ ? 'Ещё забота: ' + low(String(x.lbl).replace(/^[^:]+:\s*/, '').replace(/\s+—\s+[^—]*$/, '')) : SOUL) : x.lbl;
+    const nc = Object.assign({}, o, {i: 6000 + k, t: lbl, label: lbl, ttSelf: x.grp === 'req' ? 'self' : x.grp, ttReq: x.grp === 'req' ? 1 : 0}); if (x.grp === 'req') nc._dwq = false; // реплику героя пишем сами
     if (x.grp === 'order' && o.order) { const O = o.order, P = personOf(g, c.who);
       const nm = String((R.item(O.id) || {}).name || 'добро').toLowerCase(), cnt = C.numPhrase ? C.numPhrase(O.n, 'штука', 'штуки', 'штук', 'f') : String(O.n);
       out.push({i: 5900 + k, t: 'Что за заказ?', label: 'Что за заказ?', free: 1, ttSelf: 'order', do: g2 => { histPush(g2, ['«Чего тебе надобно, хозяин?»'.replace('хозяин', P && P.sex === 'f' ? 'хозяйка' : 'хозяин'),
         (P ? P.n + ': ' : '') + '«' + pickH(['Ищу вот что: ', 'Мне бы вот чего: ', 'Нужно мне: '], O.id + k) + nm + ', ' + cnt + '. ' + payWords({pay: O.pay}, O.id + 'ord') + '»'].concat(O.have >= O.n ? [] : [O.have ? 'Пока при вас не всё, что просят.' : 'При вас такого пока нет.'])); return 'tt_ask'; }});
       nc.t = nc.label = 'Сдать заказ — ' + R.priceText(O.pay); nc.off = O.have ? 'пока не всё собрано' : 'нечего сдать'; delete nc.dis; }
     if (x.grp === 'req') { delete nc.mark; nc.do = (g2, ctx) => { const r = o.do ? o.do(g2, ctx) : null; const cc = g2.ttCur; const j = C.Q && C.Q.offerJob(g2);
-      if (!cc || !j) return after(g2, r, before, lbl); cc.req = j.id; histPush(g2, ['«Говори, что у тебя за дело».'].concat(reqWords(g2, j, personOf(g2, cc.who)))); return 'tt_ask'; }; delete nc.go; }
+      if (!cc || !j) return after(g2, r, before, lbl); cc.req = j.id; histPush(g2, [/^Ещё забота/.test(lbl) ? '«А ещё что тревожит?»' : '«Что у тебя на душе?»'].concat(reqWords(g2, j, personOf(g2, cc.who)))); return 'tt_ask'; }; delete nc.go; }
     else nc.do = (g2, ctx) => { const r = o.do ? o.do(g2, ctx) : typeof o.go === 'function' ? o.go(g2, ctx) : o.go; return after(g2, r, before, lbl); };
     if (x.grp !== 'req' || !c.req) out.push(nc); });
+  /* дела нет (или уважения мало) — тот же вопрос, ответ просто словом */
+  if (!reqN && !c.req && !heartAsk) { const P = personOf(g, c.who);
+    if (P && P.age !== 'kid') out.push({i: 5990, t: SOUL, label: SOUL, free: 1, ttSelf: 'self', _dwq: false, do: g2 => { const cc = g2.ttCur; if (!cc) return 'tt_ask'; const P2 = personOf(g2, cc.who) || P;
+      histPush(g2, ['«Что у тебя на душе?»', P2.n + ': «' + soulWords(g2, P2) + '»']); return 'tt_ask'; }}); }
   return out; };
+/* что на душе, когда просьбы нет: житейское слово; у торговца с делом, но без уважения — намёк, что пока не скажет */
+const SOUL_W = {laska: ['Да что на душе — свои живы-здоровы, и ладно. Спасибо, что спросили.', 'Хорошо на душе, мил человек. Весна скоро.'],
+  shutnik: ['На душе-то? Пиво да блины — вот и вся душа!', 'Душа просит праздника, а кошель — работы. Так и живём.'],
+  tihiy: ['Ничего… Живём помаленьку.', 'Да так… Всякое. Не о чем рассказывать.'],
+  hozyain: ['Дела идут — и душа на месте. Работы много, вот и вся забота.', 'Некогда мне о душе думать: товар сам себя не продаст.'],
+  '': ['Живём помаленьку, не жалуюсь.', 'Зима, говорят, долгая будет. А так — ничего.']};
+const soulWords = (g, P) => { try { if (P.k === 'trd' && C.trdJob && C.trdTier && C.trdTier(g, P.key) < 3) { const j = C.trdJob(g, P.key); if (j) return pickH(['Есть одна забота, да не всякому её скажешь. Заходите почаще — тогда, может, и поговорим.', 'Есть кой-что… Да мы с вами мало знакомы. После как-нибудь.'], P.pid + day(g)); } } catch (e) {}
+  return pickH(SOUL_W[P.nrav] || SOUL_W[''], P.pid + day(g)); };
 C.ttMoved = g => { try { return movedChoices(g, g.ttCur || {}); } catch (e) { return []; } };
 
 G.C = C;
