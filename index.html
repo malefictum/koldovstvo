@@ -39423,15 +39423,25 @@ B.fromHero = function (h) { if (h && h.kind === 'merc') C.mercKit(h); return fh0
 C.MERC_CHECK_SKILLS = ['Ловкость рук', 'Медицина'];
 const val = (h, stat, skill) => R.mod(h.stats[stat]) + R.skill(h, skill);
 const bc0 = C.bestCheck;
+/* Ник 4.12: в пути (дорожные события, встречи, находки, места на карте, подземелья) проверку может взять и напарник —
+   кто лучше умеет, тот и берётся; в городе с людьми и в сюжете главы — по-прежнему герои (и снасть: «Ловкость рук», «Медицина») */
+const TRAVEL_SC = /^(ev_|[a-z]{2,3}_ev_|lev_|poi_|find_|q_site|q_meet|fm_road|pd_|dg_|enc|road|wb_road|w2_road|w2_wild)/;
+C.travelCheck = g => { try { if (!g || g.net) return false; if (g.dungeon) return true; const id = String(g.scene || ''); if (TRAVEL_SC.test(id)) return true;
+  const cp = C.CAMPS[g.camp]; return !!(cp && (cp.roadEvents || []).includes(id)); } catch (e) { return false; } };
 C.bestCheck = function (g, stat, skill, dc) {
-  if (!g || g.claimHero || !C.MERC_CHECK_SKILLS.includes(skill)) return bc0.apply(this, arguments);
-  const ms = (g.mercs || []).filter(m => !m.dead && m.hp > 0 && m.stats); const hs = C.alive(g);
+  if (!g || g.claimHero || !(C.MERC_CHECK_SKILLS.includes(skill) || C.travelCheck(g)) || (C.isGroupCheck && C.isGroupCheck(g, skill))) return bc0.apply(this, arguments);
+  const ms = (g.mercs || []).filter(m => !m.dead && m.hp > 0 && m.stats && !m.pet && !m.kid); const hs = C.alive(g);
   if (!ms.length || !hs.length) return bc0.apply(this, arguments);
   const bm = ms.slice().sort((a, b) => val(b, stat, skill) - val(a, stat, skill))[0];
   const bh = Math.max(...hs.map(h => val(h, stat, skill)));
   if (val(bm, stat, skill) <= bh) return bc0.apply(this, arguments);
   const r = R.check(bm, stat, skill, dc); r.hero = bm; return r;
 };
+/* кто возьмётся — то же правило и для подсказки «кто бросает» и для оценки шанса */
+if (C.checkHero) { const ch0 = C.checkHero; C.checkHero = function (g, stat, skill) { const h = ch0.apply(this, arguments);
+  try { if (!g || g.claimHero || !(C.MERC_CHECK_SKILLS.includes(skill) || C.travelCheck(g))) return h;
+    const ms = (g.mercs || []).filter(m => !m.dead && m.hp > 0 && m.stats && !m.pet && !m.kid); if (!ms.length) return h;
+    const bm = ms.slice().sort((a, b) => val(b, stat, skill) - val(a, stat, skill))[0]; return !h || val(bm, stat, skill) > val(h, stat, skill) ? bm : h; } catch (e) { return h; } }; }
 /* кухня: на время котла и копчения наёмники — в числе «живых»; время (C.pass) идёт как обычно */
 let inTeam = false;
 const withTeam = fn => function () {
@@ -52735,7 +52745,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612041922"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612041922"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612041922"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612041922"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612041956"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612041956"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612041956"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612041956"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

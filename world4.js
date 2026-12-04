@@ -3049,8 +3049,18 @@ C.stoldStart = function (g, id, at, pre, rid, hid, here) {
   const st0 = QT.settle; QT.settle = () => {}; let t; try { t = QT.start(g, T, at, pre); } finally { QT.settle = st0; }
   t.status = 'on'; t.offer = null; t.stRid = rid; t.stHid = hid; t.f.here = !!here; let j = null;
   try { j = QT.make(g, t, T.start); j.noDl = 1; j.noHaggle = 1; j.dl = day(g) + 100000; Q.accept(g, j); t.fresh = j.id; } catch (e) {}
+  try { if (j) siteNear(g, j, at); } catch (e) {}
   return j;
 };
+/* Ник 4.12 («где искать длинный язык?»): метка дела — у её села, а не там, где отряд получил бересту */
+const siteNear = (g, j, at) => { const W = C.W || G.W; if (!W || !W.world || !at) return false; const w = W.world(g), nc = w && w.nodeAt[at]; if (!nc) return false;
+  if (j.site && W.dist(j.site, nc) <= 3) return false;
+  const busy = x => (g.jobs || []).some(o => o !== j && o.site && o.site.c === x.c && o.site.r === x.r);
+  const cand = Object.values(w.cells).filter(x => !x.node && !x.poi && !x.shut && x.t !== 'water' && W.dist(x, nc) >= 1 && W.dist(x, nc) <= 2 && isFinite(W.cost(x)) && !busy(x)).sort((a, b) => W.dist(a, nc) - W.dist(b, nc) || (a.c - b.c) || (a.r - b.r));
+  if (!cand.length) return false; const x = cand[(String(j.id).length + cand.length) % Math.min(3, cand.length)];
+  j.site = {c: x.c, r: x.r}; delete j.route; return true; };
+C.stoldSiteFix = g => { let n = 0; try { (g.jobs || []).forEach(j => { if (!j || j.status !== 'open' || !j.thread || !j.thread.tid || !j.node) return; const T = QT.of ? QT.of(g, j) : null; if (T && T.stRid && siteNear(g, j, j.node)) n++; }); } catch (e) {} return n; };
+if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { if (g && g.jobs && !g.net) C.stoldSiteFix(g); } catch (e) {} return g; }; }
 /* исход любой — она отдаёт припрятанное; следующая ночь у жён — с пристрастием и наводкой */
 const reward = (g, t, c, ok) => { try { const h = heroById(g, t.stHid) || C.alive(g)[0]; if (!h) return; h.inv = h.inv || []; h.inv.push(K().JEWEL); h.stoldHot = (h.stoldHot || 0) + 1;
     const she = (t.cast || {}).she, n = she ? she.n : 'Она';
