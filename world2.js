@@ -22699,19 +22699,19 @@ FREE.scenes.w2_ppl = function (g) {
   if (asking) L.push([p.n, q(p.ask.t)]);
   if (asking) {
     const A = p.ask, c = askCost(p);
-    if (A.k === 'pay') ch.push({t: `${A.btn || 'Помочь'} — ${R.priceText(c)}`, if: g2 => (g2.purse || 0) >= c, off: 'не хватает серебра', do: g2 => doAsk(g2, p)});
-    else if (A.k === 'check') { const k = A.chk || ['cha', 'Дипломатия', 0]; ch.push({t: `${A.btn || 'Помочь'} (${C.STAT_NAME[k[0]] || k[0]}${k[1] ? ', ' + k[1] : ''})`, do: g2 => doAsk(g2, p)}); }
-    else ch.push({t: `${A.btn || 'Помочь'}${A.k === 'time' && C.hoursText ? ' (' + C.hoursText(A.v || 4) + ')' : ''}`, do: g2 => doAsk(g2, p)});
+    if (A.k === 'pay') ch.push({ttGrp: 'self', t: `${A.btn || 'Помочь'} — ${R.priceText(c)}`, if: g2 => (g2.purse || 0) >= c, off: 'не хватает серебра', do: g2 => doAsk(g2, p)});
+    else if (A.k === 'check') { const k = A.chk || ['cha', 'Дипломатия', 0]; ch.push({ttGrp: 'self', t: `${A.btn || 'Помочь'} (${C.STAT_NAME[k[0]] || k[0]}${k[1] ? ', ' + k[1] : ''})`, do: g2 => doAsk(g2, p)}); }
+    else ch.push({ttGrp: 'self', t: `${A.btn || 'Помочь'}${A.k === 'time' && C.hoursText ? ' (' + C.hoursText(A.v || 4) + ')' : ''}`, do: g2 => doAsk(g2, p)});
     ch.push({t: 'Не сейчас, в другой раз', free: 1, do: g2 => { const s2 = C.pplState(g2, p.id); s2.asking = null; s2.say = null; return 'w2_ppl'; }});
-    ch.push({t: 'Отмахнуться', free: 1, do: g2 => doRude(g2, p)});
+    ch.push({ttGrp: 'self', t: 'Отмахнуться', free: 1, do: g2 => doRude(g2, p)});
     return {title: p.n, bg: p.bg || 'village', lines: L, choices: ch};
   }
   if (arr(p.tell).length) ch.push({t: 'Расспросить о здешнем', free: 1, do: g2 => { const s2 = C.pplState(g2, p.id); s2.say = [[p.n, q(pick(p.tell, s2.ti || 0))]]; s2.ti = (s2.ti || 0) + 1; return 'w2_ppl'; }});
   const T = taleHere(g, p);
   if (T) ch.push({t: `Выслушать, о чём ${he(p)} просит`, tale: T.id, do: g2 => { const T2 = C.TALES[T.id]; if (!T2 || !C.taleOk(g2, T2)) return 'w2_ppl'; const j = C.taleJob(g2, T2); g2.jobPending = j; g2.jobOffer = j.id; g2.jobFrom = 'town'; return 'q_offer'; }});
-  if (['known', 'warm', 'close'].includes(mood) && s.hk !== key && p.help) ch.push({t: 'Попросить о помощи', do: g2 => doHelp(g2, p)});
-  if (mood !== 'hurt' && s.n >= 2 && s.ak !== key && p.ask) ch.push({t: 'Спросить, не нужно ли чего', free: 1, do: g2 => { const s2 = C.pplState(g2, p.id); s2.asking = sKey(g2); s2.say = null; return 'w2_ppl'; }});
-  if (mood === 'hurt' && s.pk !== key) ch.push({t: 'Повиниться (Очарование, Дипломатия)', do: g2 => doSorry(g2, p)});
+  if (['known', 'warm', 'close'].includes(mood) && s.hk !== key && p.help) ch.push({ttGrp: 'self', t: 'Просить о помощи', do: g2 => doHelp(g2, p)});
+  if (mood !== 'hurt' && s.n >= 2 && s.ak !== key && p.ask) ch.push({ttGrp: 'self', t: 'Спросить, не нужно ли чего', free: 1, do: g2 => { const s2 = C.pplState(g2, p.id); s2.asking = sKey(g2); s2.say = null; return 'w2_ppl'; }});
+  if (mood === 'hurt' && s.pk !== key) ch.push({ttGrp: 'self', t: 'Повиниться (Очарование, Дипломатия)', do: g2 => doSorry(g2, p)});
   ch.push({t: 'Распрощаться', free: 1, do: back});
   return {title: p.n, bg: p.bg || 'village', lines: L, choices: ch};
 };

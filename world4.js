@@ -15807,12 +15807,17 @@ const trdPerson = (g, key) => { if (!C.trdPerson) return null; const p = C.trdPe
   const D = (C.TRD || {})[p.role] || {}; const at = C.trdLocOf ? C.trdLocOf(p.at) : String(p.at || g.loc).replace(/^road:.*@/, '');
   return {pid: p.folk ? 'm:' + at + ':' + p.folk : 'trd:' + key, k: 'trd', key, n: p.n, t: p.t, sex: p.sex, age: 'adult', st: 'master', ppl: p.ppl || 'nolgrim', at, nrav: nrav4(p, key), face: p.face,
     tags: TRD_TAGS[p.role] || ['trade'], warm: tier >= 4, tier, bg: D.bg, art: D.art, where: WHERE_T[p.role] || 'на торгу', fsPid: p.folk ? 'm:' + p.folk : null}; };
+/* люди вольной главы (w2_people.js): Довмонт, Гостята… — тот же разговор */
+const w2Person = (g, id) => { const p = (C.W2_PPL || {})[id]; if (!p) return null; let mood = ''; try { mood = C.pplMood(g, id); } catch (e) {}
+  return {pid: 'w2:' + id, k: 'w2', id, n: p.n, t: p.t, sex: p.sex || 'm', age: 'adult', st: 'master', ppl: p.ppl || 'nolgrim', at: g.loc, nrav: nrav4(p, 'w2' + id), face: p.face,
+    tags: ['people', 'place', 'tale', 'road'], warm: ['warm', 'close'].includes(mood), bg: p.bg || 'village', art: p.art, where: 'у себя'}; };
 const personOf = (g, who) => { if (!who) return null; try {
   if (who.k === 'tf') return tfPerson(g, who.at, who.id);
   if (who.k === 'm') { const P = mPerson(g, who.at, who.role); if (P && who.kin) Object.assign(P, {wife: who.kin === 'wed' ? 'wed' : 'kin', warm: true, pid: P.pid + '#' + who.kin}); return P; }
   if (who.k === 'kv') return kvPerson(g, who.id);
   if (who.k === 'trd') return trdPerson(g, who.key);
-  if (who.k === 'inn') return innPerson(g, who.at); } catch (e) { if (C.BF_DEBUG) console.error(e); } return null; };
+  if (who.k === 'inn') return innPerson(g, who.at);
+  if (who.k === 'w2') return w2Person(g, who.id); } catch (e) { if (C.BF_DEBUG) console.error(e); } return null; };
 C.ttPerson = personOf;
 /* жена или любовница из села (vesely.js: g.kvLoc) — своя разновидность расспросов */
 const kvPerson = (g, id) => { const k = (g.kvLoc || {})[id]; if (!k || k.camp !== g.camp || !nodes(g)[k.at]) return null;
@@ -16154,9 +16159,9 @@ if (C.register) { const reg0 = C.register; C.register = function (cp) { const r 
 const BTN_I = 881;
 const addBtn = (sc, g, who, back, label) => { if (!sc || !Array.isArray(sc.choices) || sc.choices.some(c => c && c.ttBtn)) return;
   const P = personOf(g, who); if (!P) return;
-  const b = {i: BTN_I, t: label, label, free: 1, ttBtn: 1, do: g2 => { g2.ttCur = {who, back, page: 0, last: null}; return 'tt_ask'; }};
-  if (!visible(g, P).length) b.dis = 'пока не о чем спросить: ни имён, ни мест вы ещё не слышали'; // кнопка на месте всегда — список выборов не прыгает
-  const lv = sc.choices.findIndex(c => /^(Отойти|Назад|Уйти|К другим торговцам|Хватит)/.test(c.label || ''));
+  const b = {i: BTN_I, t: label, label, free: 1, ttBtn: 1, ttWho: who, do: g2 => { g2.ttCur = {who, back, page: 0, last: null, ctx: ctxSnap(g2)}; return 'tt_ask'; }};
+  if (!visible(g, P).length) b.ttNone = 'пока не о чем спросить: ни имён, ни мест вы ещё не слышали'; // кнопка на месте всегда — список выборов не прыгает; запрет ставит разбор сцены (часть третья), если и своих дел нет
+  const lv = sc.choices.findIndex(c => /^(Отойти|Назад|Уйти|К другим торговцам|Хватит|Распрощаться)/.test(c.label || (typeof c.t === 'string' ? c.t : '') || ''));
   sc.choices.splice(lv < 0 ? sc.choices.length : lv, 0, b); };
 if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (sc && g && !off(g)) { scanScene(g, id, sc);
@@ -16165,6 +16170,7 @@ if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc 
       else if (id === 'folk' && g.folkRole && C.FOLK && C.FOLK[g.folkRole]) { const at = g.folkAt || g.loc, kin = (g.folkRel || {})[g.folkRole + '@' + at];
         if (!(kin && (kin.bond === 'wed' || kin.bond === 'kin'))) addBtn(sc, g, {k: 'm', at, role: g.folkRole}, 'folk', 'Расспросить о слышанном…'); }
       else if (id === 'trd' && g.trdKey) { let tier = 3; try { tier = C.trdTier(g, g.trdKey); } catch (e) {} if (tier >= 1) addBtn(sc, g, {k: 'trd', key: g.trdKey}, 'trd', 'Расспросить о слышанном…'); }
+      else if (id === 'w2_ppl' && g.w2pplCur && (C.W2_PPL || {})[g.w2pplCur]) addBtn(sc, g, {k: 'w2', id: g.w2pplCur}, 'w2_ppl', 'Поговорить');
       else if (id === 'folk_tavern') addBtn(sc, g, {k: 'inn', at: g.loc}, 'folk_tavern', `Расспросить ${innPerson(g, g.loc).t === 'корчмарка' ? 'корчмарку' : 'корчмаря'} о слышанном…`);
     } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; }; }
@@ -16541,12 +16547,16 @@ const ttAskScene = g => {
     if (taskOk(g, P, lt) && !S(g).deal[k]) { if (!(c.last || []).some(x => /дело —|Помоги мне/.test(x))) lines.push(['n', fill(pickH(TASK_SAY, k), P, h, lt)]);
       ch.push({ttLie: 1, t: `Взяться за ${P.sex === 'f' ? 'её' : 'его'} дело — тогда скажет`, do: g2 => { const c2 = g2.ttCur, P2 = c2 && personOf(g2, c2.who), t2 = c2 && S(g2).t[c2.lie]; return (P2 && t2 && lieTask(g2, P2, t2)) || 'tt_ask'; }}); } }
   if (c.direct) ch.push({t: 'Спросить прямо — с глазу на глаз', do: leaveTo});
+  // Часть третья: просьба, «С ним самим», «Сердечное» — перенесённые из сцены человека кнопки
+  const own = (() => { try { return reqChoices(g).concat(movedChoices(g, c)); } catch (e) { if (C.BF_DEBUG) console.error(e); return []; } })(); own.forEach(x => ch.push(x));
+  if (!L.length && own.length) lines.pop();
   // слово из ответа или облака: прячется в окне, его нажимает облако
   const wordI = ch.length; ch.push({free: 1, ttWord: 1, _nopick: 1, t: 'Ещё — о слове из ответа', do: g2 => { const k = WANT; WANT = null; if (k && S(g2).t[k]) return C.ttAsk(g2, k); return 'tt_ask'; }});
   const quitI = ch.length; ch.push({t: 'Хватит расспросов', do: leaveTo});
   // облако для окна
   try { const G0 = {}; L.slice(0, K().CLOUD).forEach(t => { const gk = grpOf(t, D); (G0[gk] = G0[gk] || []).push({key: t.key, label: chipOf(t), tip: labelOf(g, P, t), st: !askable(g, P, t) ? 'asked' : !everAsked(g, t.key) ? 'new' : '', gk}); });
-    LASTM = {title: `${P.n}, ${P.t}`, wordI, quitI, topicBtn: new Set(ch.map((x, i) => (x.ttKey || x.ttPage ? i : -1)).filter(i => i >= 0)), groups: GROUPS.filter(([k]) => G0[k]).map(([k, n]) => ({k, n, items: G0[k]})), words: wordsOf(g, L.slice(0, K().CLOUD).filter(t => askable(g, P, t))), all: wordsOf(g, L.slice(0, K().CLOUD)), topicKeys: L.map(t => t.key)}; } catch (e) { LASTM = null; }
+    LASTM = {title: `${P.n}, ${P.t}`, wordI, quitI, topicBtn: new Set(ch.map((x, i) => (x.ttKey || x.ttPage ? i : -1)).filter(i => i >= 0)), groups: GROUPS.filter(([k]) => G0[k]).map(([k, n]) => ({k, n, items: G0[k]})), words: wordsOf(g, L.slice(0, K().CLOUD).filter(t => askable(g, P, t))), all: wordsOf(g, L.slice(0, K().CLOUD)), topicKeys: L.map(t => t.key),
+      own: own.map(x => ({i: x.i, label: x.label, grp: x.ttSelf, dis: x.dis || (() => { try { if (typeof x.if === 'function' && !x.if(g)) return (typeof x.off === 'function' ? x.off(g) : x.off) || 'нельзя'; } catch (e) {} return ''; })()})), sex: P.sex}; } catch (e) { LASTM = null; }
   const wf = P.wife && P.wife !== 'kin' ? ' · ' + (P.sex === 'm' ? (P.wife === 'wed' ? 'муж' : 'милый') : (P.wife === 'wed' ? 'жена' : 'любимая')) : '';
   return {title: `${P.n}, ${P.t}`, bg: P.bg || 'village', art: P.art, face: P.face, faceName: P.n, faceSub: P.t + wf, lines, choices: ch, ttCloud: LASTM};
 };
@@ -16677,6 +16687,16 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
 .ttchip.g-deal{border-color:#b9783a}
 .ttchip.g-goal{border-color:#5d86b0}
 .ttchip.ttmore{background:none;border-style:dashed;color:var(--paper-2)}
+.ttchip.g-own{background:linear-gradient(#54402a,#3a2c1c)}
+.ttchip.g-req,.ttchip.g-order{border-color:#c9a24a;color:var(--brass-2)}
+.ttchip.g-heart{border-color:#9a5a5a}
+.tti{display:inline-block;vertical-align:-2px;margin:0 6px 0 0;flex:none}
+.tti.th{color:#e0707a;font-size:15px;line-height:1;vertical-align:-1px;text-shadow:0 0 4px #7a2028}
+.tti.tj{width:15px;height:15px;border-radius:50%;background:#c9a24a;color:#1c140c;font:700 11px/15px var(--t-label);text-align:center;vertical-align:-2px}
+.tti.tc{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a0,#d9a83a 55%,#8a6418);box-shadow:0 0 0 1px #5e4410;vertical-align:-1px}
+.tti.ti{width:18px;height:18px;vertical-align:-4px}
+.ttchip.imp{box-shadow:0 0 0 1px #c9a24a,0 0 8px rgba(214,170,80,.45);color:var(--brass-2)}
+.ttchip.g-own:disabled{opacity:.45;cursor:default}
 .ttkw{color:var(--brass-2);border-bottom:1px dotted var(--brass);cursor:pointer;font-style:normal}
 .ttkw:hover{color:#fff3d0}
 #main .scene .lines .line:has(> .ttsep){opacity:.4}
@@ -16684,6 +16704,17 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
 @media (max-width:600px){.ttchip{font-size:13px;padding:4px 9px}.ttcloud{gap:5px}}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   const OPEN = {};
+  const FOLD_OPEN = new Set(['req', 'order', 'self', 'heart', 'goal', 'deal', 'lead']);
+  /* значки на фишках: сердце — сердечное, «!» — дело, монета — плата и торг, свиток — учёба, подарок — подарок */
+  const ICO = {heart: '<span class="tti th">♥</span>', job: '<span class="tti tj">!</span>', coin: '<span class="tti tc"></span>', learn: '<span class="ui-i i-codex tti ti"></span>', gift: '<span class="ui-i i-ev_gift tti ti"></span>', craft: '<span class="ui-i i-sword tti ti"></span>'};
+  const chipIco = (grp, l) => { l = String(l || '');
+    if (grp === 'heart') return {h: ICO.heart};
+    if (grp === 'req' && /^Просьба/.test(l)) return {h: ICO.job, imp: 1};
+    if (/^(Поручение|Отчитаться|Что за заказ)/.test(l)) return {h: ICO.job, imp: 1};
+    if (/^(Взяться|Сдать заказ|Поторговаться|Сторговаться|Помочь — )/.test(l)) return {h: ICO.coin, imp: /^(Взяться|Сдать заказ)/.test(l) ? 1 : 0};
+    if (/^(О ремесле|Учиться)/.test(l)) return {h: ICO.learn};
+    if (/^(Подарить|Сделать подарок|Принести гостинец)/.test(l)) return {h: ICO.gift};
+    return {h: ''}; };
   const btnOf = (root, i) => root.querySelector(`.choices [data-ch="${i}"]`);
   const ask = (root, M, key) => { const b = btnOf(root, M.wordI); if (!b) return; WANT = key; b.click(); };
   const decorateLines = (root, M) => { const box = root.querySelector('.lines'); if (!box || box.dataset.ttw) return; box.dataset.ttw = '1';
@@ -16702,21 +16733,26 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
     root.dataset.tt = '1'; const chs = root.querySelector('.choices');
     // спрятать кнопки тем, «Ещё…» и скрытую «о слове»
     chs.querySelectorAll('[data-ch]').forEach(b => { const lab = b.textContent.replace(/\s+/g, ' ').trim(); const i = +b.dataset.ch;
-      if (i === M.wordI || M.topicBtn.has(i)) b.style.display = 'none'; void lab; });
+      if (i === M.wordI || M.topicBtn.has(i) || (M.own || []).some(x => x.i === i)) b.style.display = 'none'; void lab; });
     chs.querySelectorAll('.mgrp, details.mgrp').forEach(gr => { if (![...gr.querySelectorAll('button')].some(b => b.style.display !== 'none')) gr.style.display = 'none'; });
     // облако
     const cl = document.createElement('div'); cl.className = 'ttcloud';
     const FOLD = (() => { try { return JSON.parse(localStorage.getItem('kldv-ttfold') || '{}'); } catch (e) { return {}; } })();
-    cl.innerHTML = M.groups.map(G => { const lim = OPEN[G.k] ? 99 : 12, it = G.items.slice(0, lim);
-      return `<div class="ttg${FOLD[G.k] ? ' fold' : ''}" data-g="${G.k}"><div class="mgh" data-fold="${G.k}">${esc(G.n)}<small>${FOLD[G.k] ? '· ' + G.items.length : ''}</small></div>${it.map(x => `<button class="ttchip g-${x.gk}${x.st ? ' ' + x.st : ''}" data-ttk="${esc(x.key)}" title="${esc(x.tip)}"${x.st === 'asked' ? ' disabled' : ''}>${esc(x.label)}</button>`).join('')}${G.items.length > lim ? '<button class="ttchip ttmore" data-ttmore="' + G.k + '">ещё…</button>' : ''}</div>`; }).join('');
+    const OWN_N = {req: 'Просьба', order: 'Заказ', self: M.sex === 'f' ? 'С ней самой' : 'С ним самим', heart: 'Сердечное'};
+    /* свёрнуто по умолчанию всё, кроме своего блока, целей и дел (Ник 4.12: «не простынёй»); выбор игрока помнится */
+    const isFold = k => (k in FOLD ? !!FOLD[k] : !FOLD_OPEN.has(k));
+    cl.innerHTML = ['req', 'order', 'self', 'heart'].filter(k => (M.own || []).some(x => x.grp === k)).map(k => { const it = M.own.filter(x => x.grp === k);
+      return `<div class="ttg ttown${isFold(k) ? ' fold' : ''}" data-g="${k}"><div class="mgh" data-fold="${k}">${esc(OWN_N[k])}<small>${isFold(k) ? '· ' + it.length : ''}</small></div>${it.map(x => { const I = chipIco(k, x.label); return `<button class="ttchip g-own g-${k}${I.imp ? ' imp' : ''}" data-ttb="${x.i}"${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}>${I.h}${esc(x.label)}</button>`; }).join('')}</div>`; }).join('') + M.groups.map(G => { const lim = OPEN[G.k] ? 99 : 12, it = G.items.slice(0, lim);
+      return `<div class="ttg${isFold(G.k) ? ' fold' : ''}" data-g="${G.k}"><div class="mgh" data-fold="${G.k}">${esc(G.n)}<small>${isFold(G.k) ? '· ' + G.items.length : ''}</small></div>${it.map(x => `<button class="ttchip g-${x.gk}${x.st ? ' ' + x.st : ''}" data-ttk="${esc(x.key)}" title="${esc(x.tip)}"${x.st === 'asked' ? ' disabled' : ''}>${esc(x.label)}</button>`).join('')}${G.items.length > lim ? '<button class="ttchip ttmore" data-ttmore="' + G.k + '">ещё…</button>' : ''}</div>`; }).join('');
     chs.insertBefore(cl, chs.firstChild);
     /* «Хватит расспросов» — сверху, над облаком (Ник 4.12: внизу её сплющивало) */
     try { quit.style.flex = 'none'; chs.insertBefore(quit, cl); } catch (e) {}
     cl.querySelectorAll('[data-ttk]').forEach(b => { b.onclick = () => ask(root, M, b.dataset.ttk); });
+    cl.querySelectorAll('[data-ttb]').forEach(b => { b.onclick = () => { const o = btnOf(root, b.dataset.ttb); if (o && !o.disabled) o.click(); }; });
     /* свернуть ненужное (Ник 4.12) — помнится в этом браузере */
     cl.querySelectorAll('[data-fold]').forEach(h => { h.onclick = () => { const k = h.dataset.fold, gr = h.parentNode; const on = !gr.classList.contains('fold'); gr.classList.toggle('fold', on);
-      try { const F = JSON.parse(localStorage.getItem('kldv-ttfold') || '{}'); if (on) F[k] = 1; else delete F[k]; localStorage.setItem('kldv-ttfold', JSON.stringify(F)); } catch (e) {}
-      const G = M.groups.find(x => x.k === k); const sm = h.querySelector('small'); if (sm) sm.textContent = on && G ? '· ' + G.items.length : ''; }; });
+      FOLD[k] = on ? 1 : 0; try { const F = JSON.parse(localStorage.getItem('kldv-ttfold') || '{}'); F[k] = on ? 1 : 0; localStorage.setItem('kldv-ttfold', JSON.stringify(F)); } catch (e) {}
+      const G = M.groups.find(x => x.k === k); const n0 = G ? G.items.length : (M.own || []).filter(x => x.grp === k).length; const sm = h.querySelector('small'); if (sm) sm.textContent = on ? '· ' + n0 : ''; }; });
     cl.querySelectorAll('[data-ttmore]').forEach(b => { b.onclick = () => { OPEN[b.dataset.ttmore] = 1; delete root.dataset.tt; cl.remove(); decorate(); }; });
     // слова в ответе: после печати строк
     const run = () => { try { decorateLines(root, M); } catch (e) {} try { const bx = root.querySelector('.lines'); if (bx) bx.scrollTop = bx.scrollHeight; } catch (e) {} };
@@ -16725,8 +16761,227 @@ C.ttMercLie = (g, h) => mercLieAnswer(g, h);
   const ready = () => { try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const hook = () => { const main = document.getElementById('main'); if (!main) return setTimeout(hook, 400); new MutationObserver(() => { try { decorate(); } catch (e) {} }).observe(main, {childList: true}); }; hook(); } catch (e) {} };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+  /* метка «!» на «Поговорить» в окне разговора (торговец): ui рисует его без меток кнопок */
+  const markTalk = () => { const M = LASTP; if (!M) return; document.querySelectorAll('.talk').forEach(w => { if (String(M.title || '').split(',')[0] && w.textContent.indexOf(String(M.title).split(',')[0]) < 0) return; w.querySelectorAll('.tk-opts .tk-o').forEach(b => { const t = b.querySelector('.t'); if (!t || t.textContent !== 'Поговорить' || b.querySelector('.qm')) return;
+    const sp = document.createElement('span'); sp.className = 'qm ' + (M.c === 'chain' ? 'chain' : 'job'); sp.title = M.k === '?' ? 'Сдать: дело' : 'Даёт дело'; sp.textContent = M.k; b.appendChild(sp); }); }); };
+  let mq = 0; const kick = () => { if (mq) return; mq = 1; setTimeout(() => { mq = 0; try { markTalk(); } catch (e) {} }, 30); };
+  const hook2 = () => { const m = document.getElementById('modal'); if (!m) return setTimeout(hook2, 500); new MutationObserver(kick).observe(m, {childList: true, subtree: true}); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook2); else hook2();
 })();
 
+/* ======================================================================================================================
+   Часть третья (Ник 4.12): один вид разговора с человеком.
+   • Снаружи, в сцене человека (торговец trd, мастер folk, житель tf_talk, корчма folk_tavern, жена и знакомая kv_local), остаётся суть:
+     окна лавки и ремесла, учёба, услуги места, сюжетные кнопки, «Ещё…», уход. Всё разговорное — внутрь одной кнопки «Поговорить»
+     (прежняя «Расспросить о слышанном…»).
+   • Внутри (tt_ask), над облаком тем: «С ним самим» (сторговаться, что слышно, подарок, о ремесле, поручения, тайны…),
+     «Сердечное» (заигрывать, остаться на ночь, поцеловать… — только то, что сами модули человеку предлагают), «Просьба» — дело словами.
+   • Механику не переписываем: кнопки переносятся со своими do; что человек сказал в ответ (новые строки его сцены) — в историю
+     разговора, и туда же возвращаемся (после торга, подарка, просьбы).
+   • Просьбы: снаружи ни суммы, ни «Просит о помощи…» — только метка «!» на «Поговорить» и строка «У него к вам дело».
+     Внутри человек рассказывает словами, плата — словами по размеру; цифры — лишь в кнопке «Взяться — 21 зм 4 см».
+   • Порядок: эта обработка — самым последним слоем над C.sceneOf (модули после этого файла тоже добавляют кнопки людям),
+     поэтому C.sceneOf — свойство с сеттером: кто бы ни обернул его потом, сверху ляжет тонкая обёртка, и разбор кнопок идёт
+     один раз — на выходе из самого внешнего вызова.
+   ====================================================================================================================== */
+const PERSON_SC = {trd: 1, folk: 1, tf_talk: 1, folk_tavern: 1, kv_local: 1, w2_ppl: 1};
+let LASTP = null; // метка дела последней разобранной сцены — для окна разговора торговца (ui talkWin меток не рисует)
+/* пока исполняется выбор (C.choose), сцены людей не разбираются: движок и модули (свадьба svatba.js и др.) ищут кнопки человека
+   в его сырой сцене — по прежним номерам и подписям; разбор нужен лишь для показа */
+let IN_CHOOSE = 0;
+const labOf = c => String((c && (c.label || (typeof c.t === 'string' ? c.t : ''))) || '');
+/* что переносится внутрь: [regex, блок, новая подпись] */
+const MOVE = [
+  [/^Сторговаться$/, 'self'], [/^Что слышно\?$/, 'self'], [/^Подарить что-нибудь$/, 'self'], [/^Сделать подарок$/, 'self'], [/^Принести гостинец$/, 'self'],
+  [/^Поговорить о ремесле и учёбе$/, 'self', 'О ремесле и учёбе'], [/^Поговорить$/, 'self', 'Потолковать'], [/^Поболтать о жизни$/, 'self'], [/^Расспросить о новостях$/, 'self'],
+  [/^Расспросить о старине/, 'self', 'О старине: песня или сказка'], [/^Попросить спеть песню круга/, 'self', 'Песню круга'], [/^Попросить спеть/, 'self', 'Старину: песню или сказку'], [/^Потолковать с кузнецом/, 'self'], [/^Вспомнить, что (она|он) рассказывал/, 'self'],
+  [/^Расспросить, что знают в /, 'self'], [/^Спросить .+, что за дело$/, 'self'], [/^Поручение: /, 'self'], [/^Отчитаться: /, 'self'],
+  [/^Говорят, /, 'self'], [/^Кто у тебя в погребе/, 'self'], [/^Что ты видел(а)? в ту ночь/, 'self'],
+  [/^Просит о помощи: /, 'req'], [/^Выслушать, о чём (он|она) просит$/, 'req'], [/^Расспросить о здешнем$/, 'self', 'О здешнем'], [/^Дело( по слуху)?: /, 'req'],
+  [/(^|: )[Зз]аигрывать$/, 'heart'], [/^Поцеловать на прощание$/, 'heart'], [/^Остаться на ночь$/, 'heart'], [/^Она тащит вас в снег/, 'heart'], [/^Он тащит вас в снег/, 'heart'],
+  [/^Пообещать посвататься$/, 'heart'], [/^Посвататься$/, 'heart'], [/^Позвать (её|его) уйти от/, 'heart'], [/^Поговорить по душам$/, 'heart'], [/^Спросить, что на душе$/, 'heart'],
+  [/^Побыть вместе с (ней|ним)/, 'heart'], [/^Посидеть с (ней|ним) у огня$/, 'heart'], [/^Поддаться соблазну$/, 'heart'], [/^Сделать вид, что не (заметил|понял)/, 'heart']];
+const moveOf = c => { if (!c || c.ttBtn || c.moreBtn || c.ttSelf || c.card) return null; if (c.tempt) return ['heart']; if (c.ttGrp) return [c.ttGrp];
+  if (c.order && /^Заказ: принести/.test(labOf(c))) return ['order', 'Сдать заказ']; // скупка мастера (mats.js): что нужно — словами, плата — на кнопке
+  try { if ((C.MORE_HIDE || []).some(rx => rx.test(labOf(c)))) return null; } catch (e) {}
+  const l = labOf(c); for (const m of MOVE) if (m[0].test(l)) return [m[1], m[2]]; return null; };
+const markOf = (L) => { if (L.some(x => x.grp === 'req')) return {k: '!', c: 'job'};
+  const m = L.map(x => x.c.mark).find(x => x && x.k); if (m) return Object.assign({}, m); return null; };
+const DEAL_W = {m: 'У него к вам дело.', f: 'У неё к вам просьба.'};
+/* разбор сцены человека: разговорное — в sc._tt (не перечисляется), снаружи — «Поговорить» */
+const postScene = (g, id, sc) => {
+  if (!sc || !PERSON_SC[id] || !Array.isArray(sc.choices) || !g || off(g) || g.dungeon) return sc;
+  if (sc._tt) return sc;
+  const bi = sc.choices.findIndex(c => c && c.ttBtn); if (bi < 0) return sc;
+  const tb = sc.choices[bi], moved = [];
+  sc.choices = sc.choices.filter(c => { const m = moveOf(c); if (!m) return true; moved.push({c, grp: m[0], lbl: m[1] || labOf(c)}); return false; });
+  Object.defineProperty(sc, '_tt', {value: {moved, id}, enumerable: false, configurable: true});
+  const who = tb.ttWho; const P = who ? personOf(g, who) : null;
+  const nl = id === 'folk_tavern' && P ? `Поговорить с ${P.sex === 'f' ? 'корчмаркой' : 'корчмарём'}` : 'Поговорить';
+  tb.t = tb.label = nl;
+  if (!moved.length && tb.ttNone && !tb.dis) tb.dis = tb.ttNone;
+  const mk = markOf(moved); LASTP = mk ? {title: sc.title, k: mk.k, c: mk.c} : null; if (mk) { tb.mark = mk; tb.ttMark = 1;
+    const w = DEAL_W[P && P.sex === 'f' ? 'f' : 'm'];
+    if (moved.some(x => x.grp === 'req' || /^Поручение: (выслушать|передать)/.test(x.lbl))) { if (sc.raw && sc.raw.talk && sc.raw.talk.who) { try { sc.raw.talk = Object.assign({}, sc.raw.talk, {who: Object.assign({}, sc.raw.talk.who, {sub: String(sc.raw.talk.who.sub || '') + ' ' + w})}); } catch (e) {} }
+      else if (Array.isArray(sc.lines)) sc.lines.push(['n', w]); sc.ttDeal = w; } }
+  return sc; };
+C.ttPost = postScene;
+/* самый внешний слой над C.sceneOf */
+(function topLayer() { let depth = 0;
+  const mkTop = f => { if (!f || f._ttTop) return f; const T = function (g, id) { depth++; let sc; try { sc = f.apply(this, arguments); } finally { depth--; }
+    if (!depth && !IN_CHOOSE) { try { postScene(g, id, sc); } catch (e) { if (C.BF_DEBUG) console.error(e); } } return sc; }; T._ttTop = 1; return T; };
+  let cur = mkTop(C.sceneOf);
+  try { Object.defineProperty(C, 'sceneOf', {configurable: true, enumerable: true, get: () => cur, set: f => { cur = mkTop(f); }}); } catch (e) { C.sceneOf = cur; } })();
+
+/* ---------- контекст человека: восстановить перед тем, как заглянуть в его сцену ---------- */
+const CTX_K = ['trdKey', 'trdSolo', 'folkRole', 'folkAt', 'tfCur', 'kvCur', 'w2pplCur'];
+const ctxSnap = g => { const o = {}; CTX_K.forEach(k => { o[k] = g[k] == null ? null : g[k]; }); return o; };
+const ctxPut = (g, c) => { if (c && c.ctx) CTX_K.forEach(k => { if (c.ctx[k] == null) delete g[k]; else g[k] = c.ctx[k]; }); };
+const personScene = g => { const c = g.ttCur; if (!c || !PERSON_SC[c.back]) return null; ctxPut(g, c); let sc = null; try { sc = C.sceneOf(g, c.back); postScene(g, c.back, sc); } catch (e) { if (C.BF_DEBUG) console.error(e); } return sc; };
+const lineTxt = sc => (sc && Array.isArray(sc.lines) ? sc.lines.map(l => (Array.isArray(l) ? (l[0] !== 'n' && C.SPEAKERS && C.SPEAKERS[l[0]] ? String(C.SPEAKERS[l[0]][0]).split(',')[0] + ': ' : l[0] !== 'n' && /^[А-ЯЁ]/.test(String(l[0] || '')) ? l[0] + ': ' : '') + String(l[1] || '') : '')).filter(Boolean) : []);
+const histPush = (g, out) => { const c = g.ttCur; if (!c || !out || !out.length) return; if (c.last && c.last.length) c.hist = (c.hist || []).concat([c.last]).slice(-10); c.last = out; c.direct = false; c.lie = null; };
+const HERO_SAY = {'Что слышно?': '«Что слышно?»', 'Расспросить о новостях': '«Что нового на свете?»', 'Поболтать о жизни': '«Как живёшь-можешь?»', 'Потолковать': '«Как жизнь?»', 'О ремесле и учёбе': '', 'Сторговаться': '', 'О здешнем': '«Как тут у вас живут?»', 'Спросить, не нужно ли чего': '«Не нужно ли чего? Помогу, чем смогу».', 'Просить о помощи': '«Не выручишь ли?»'};
+/* что сказано после действия: новые строки сцены человека */
+const captureAfter = (g, before, lbl) => { const sc = personScene(g); const B = new Set(before || []); const fresh = lineTxt(sc).filter(t => !B.has(t) && !/^(У него к вам дело|У неё к вам просьба)\.$/.test(t));
+  const P = g.ttCur && personOf(g, g.ttCur.who); fresh.forEach(t => { try { C.ttScan(g, t, P ? P.n : 'разговор'); } catch (e) {} });
+  const head = HERO_SAY[lbl]; const out = (head ? [head] : []).concat(fresh); if (!fresh.length && !head) return; histPush(g, out.length ? out : ['…']); };
+const after = (g, r, before, lbl) => { const c = g.ttCur; if (!c) return r;
+  const sid = typeof r === 'string' ? r : r && typeof r === 'object' && r.scene && Object.keys(r).length === 1 ? r.scene : null;
+  if (sid === c.back || sid === 'tt_ask') { captureAfter(g, before, lbl); c.ret = null; return 'tt_ask'; }
+  if (sid && sid !== 'map') { c.ret = {sc: sid, before, lbl, n: 0}; return r; }
+  c.ret = null; return r; };
+/* возврат из промежуточной сцены (торг, подарок, предложение дела) — в разговор */
+C.ttAllChoices = (g, sceneId) => { const sc = C.sceneOf(g, sceneId); if (!sc) return []; return (sc._tt ? sc._tt.moved.map(m => m.c) : []).concat(sc.choices); }; // перенесённые — первыми: по старой подписи («Поговорить») находится прежняя кнопка
+if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
+  let res; IN_CHOOSE++; try { res = ch0.apply(this, arguments); } finally { IN_CHOOSE--; }
+  try { const c = g && g.ttCur; if (c && c.ret && sceneId !== 'tt_ask') { if (sceneId !== c.ret.sc) { c.ret = null; return res; }
+    const sid = res && res.scene; if (sid && (sid === c.back || sid === 'tt_ask')) { const R0 = c.ret; c.ret = null; if (R0.req) reqAfter(g, R0); else captureAfter(g, R0.before, R0.lbl); return {scene: 'tt_ask'}; }
+    if (sid && sid !== sceneId && ++c.ret.n < 5) c.ret.sc = sid; else if (!sid) c.ret = null; } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return res; }; }
+
+/* ---------- просьба словами ---------- */
+const payWords = (j, salt) => { const p = +j.pay || 0;
+  if (!p) return pickH(['Платить мне нечем, не обессудь, — разве что добрым словом да благодарностью.', 'Серебра у меня на это нет. Отплачу, чем смогу.'], salt);
+  if (p < 300) return pickH(['Много не дам — чем богат, тем и рад. Но не обижу.', 'Заплачу немного — да от души.'], salt);
+  if (p < 1000) return pickH(['Не обижу — заплачу честно.', 'За труды заплачу, как водится, — не обижу.'], salt);
+  if (p < 2500) return pickH(['Серебра отсыплю как следует.', 'Заплачу хорошо — не пожалеете.'], salt);
+  if (p < 6000) return pickH(['Заплачу щедро — внакладе не останетесь.', 'Не поскуплюсь: серебра отсыплю полной горстью.'], salt);
+  return pickH(['Золотом заплачу — такое дело дёшево не стоит.', 'Плата будет княжеская, слово даю.'], salt); };
+const dlWords = (g, j) => { const d = j && j.dl != null ? j.dl - day(g) : null; if (d == null) return '';
+  return d <= 2 ? 'Только дело спешное — день-другой, не больше.' : d <= 5 ? 'Ждать оно не станет — до конца седмицы бы управиться.' : d <= 10 ? 'Время терпит, да недолго — седмица, от силы полторы.' : 'Не к спеху, а всё ж не тяни.'; };
+const noNum = s => (s && !/\d/.test(s) ? s : '');
+const reqWords = (g, j, P) => { const T = j.txt || {}, salt = j.id + '|req';
+  const intro = noNum(T.intro) || (P ? `${P.n} понижает голос.` : '');
+  const body = [noNum(T.hook), noNum(T.diff), payWords(j, salt), dlWords(g, j)].filter(Boolean).join(' ');
+  const nm = P ? P.n : ((j.v && j.v.giver && j.v.giver.n) || '');
+  return [intro, (nm ? nm + ': ' : '') + '«' + (body || 'Помогите мне в одном деле.') + '»'].filter(Boolean); };
+const reqAfter = (g, R0) => { const c = g.ttCur; const j = R0.jid && (C.Q.byId(g, R0.jid) || C.Q.offerJob(g));
+  if (j && j.status === 'open' && (g.jobs || []).includes(j)) { histPush(g, [pickH(['«Берёмся».', '«По рукам».', '«Сделаем».'], j.id), pickH(['{n} облегчённо выдыхает: «Вот и ладно. Век не забуду»', '{n} крепко жмёт руку: «Ну, с богами. Жду с вестями»'], j.id + 'ok').replace('{n}', (personOf(g, c.who) || {}).n || 'Заказчик')].concat((() => { try { const L = C.Q.offerLines(g, j); const r = L[L.length - 1]; return r && /дорог/.test(r[1]) ? [r[1]] : []; } catch (e) { return []; } })()));
+    if (c) c.req = null; return; }
+  if (j && j.note && c && c.req) { histPush(g, [j.note]); return; } };
+/* кнопки предложения дела (q_offer) — внутрь разговора: «Взяться — плата», «Поторговаться», «Не сейчас» */
+const reqChoices = (g) => { const c = g.ttCur; if (!c || !c.req) return []; const j = C.Q && C.Q.offerJob(g); if (!j || j.id !== c.req) { c.req = null; return []; }
+  let qs; try { qs = C.sceneOf(g, 'q_offer'); } catch (e) { return []; } if (!qs) return [];
+  const out = []; qs.choices.forEach(q => { const l = labOf(q); let nl = null;
+    if (/^(Взяться|Пойти туда)$/.test(l)) nl = l + (j.pay ? ' — ' + R.priceText(j.pay) : '');
+    else if (/^Поторговаться/.test(l)) nl = 'Поторговаться о плате (Очарование, Торговля)';
+    if (!nl) return; const q0 = q;
+    out.push(Object.assign({}, q0, {i: 6100 + out.length, t: nl, label: nl, ttSelf: 'req', do: (g2, ctx) => { const jid = (C.Q.offerJob(g2) || {}).id; const r = q0.do ? q0.do(g2, ctx) : null;
+      const cc = g2.ttCur; if (!cc) return r; const sid = typeof r === 'string' ? r : r && r.scene;
+      if (sid === 'q_site_go') { cc.req = null; return r; }
+      reqAfter(g2, {jid, req: 1}); return 'tt_ask'; }})); });
+  out.push({i: 6100 + out.length, t: 'Не сейчас', label: 'Не сейчас', free: 1, ttSelf: 'req', do: g2 => { const cc = g2.ttCur, j2 = C.Q.offerJob(g2); g2.jobOffer = null;
+    if (cc) { cc.req = null; const P = personOf(g2, cc.who); let V = null; try { V = j2 && C.Q.voice(j2); } catch (e) {} const rf = V && V.refuse && V.refuse.length ? pickH(V.refuse, (j2 || {}).id + 'rf') : '';
+      histPush(g2, ['«Не сейчас. Может, после».', (P ? P.n + ': ' : '') + (rf ? (/^«/.test(rf) ? rf : '«' + rf + '»') : '«Ну, как знаете. Надумаете — приходите»')]); }
+    return 'tt_ask'; }});
+  return out; };
+/* перенесённые кнопки — в сцену разговора */
+const movedChoices = (g, c) => { const ps = personScene(g); const M = (ps && ps._tt && ps._tt.moved) || []; const before = lineTxt(ps), out = [];
+  M.forEach((x, k) => { const o = x.c, lbl = x.grp === 'req' ? (M.filter(y => y.grp === 'req').length > 1 ? 'Просьба: ' + low(String(x.lbl).replace(/^[^:]+:\s*/, '').replace(/\s+—\s+[^—]*$/, '')) : 'Просьба') : x.lbl;
+    const nc = Object.assign({}, o, {i: 6000 + k, t: lbl, label: lbl, ttSelf: x.grp});
+    if (x.grp === 'order' && o.order) { const O = o.order, P = personOf(g, c.who);
+      const nm = String((R.item(O.id) || {}).name || 'добро').toLowerCase(), cnt = C.numPhrase ? C.numPhrase(O.n, 'штука', 'штуки', 'штук', 'f') : String(O.n);
+      out.push({i: 5900 + k, t: 'Что за заказ?', label: 'Что за заказ?', free: 1, ttSelf: 'order', do: g2 => { histPush(g2, ['«Чего тебе надобно, хозяин?»'.replace('хозяин', P && P.sex === 'f' ? 'хозяйка' : 'хозяин'),
+        (P ? P.n + ': ' : '') + '«' + pickH(['Ищу вот что: ', 'Мне бы вот чего: ', 'Нужно мне: '], O.id + k) + nm + ', ' + cnt + '. ' + payWords({pay: O.pay}, O.id + 'ord') + '»'].concat(O.have >= O.n ? [] : [O.have ? 'Пока при вас не всё, что просят.' : 'При вас такого пока нет.'])); return 'tt_ask'; }});
+      nc.t = nc.label = 'Сдать заказ — ' + R.priceText(O.pay); nc.off = O.have ? 'пока не всё собрано' : 'нечего сдать'; delete nc.dis; }
+    if (x.grp === 'req') { delete nc.mark; nc.do = (g2, ctx) => { const r = o.do ? o.do(g2, ctx) : null; const cc = g2.ttCur; const j = C.Q && C.Q.offerJob(g2);
+      if (!cc || !j) return after(g2, r, before, lbl); cc.req = j.id; histPush(g2, ['«Говори, что у тебя за дело».'].concat(reqWords(g2, j, personOf(g2, cc.who)))); return 'tt_ask'; }; delete nc.go; }
+    else nc.do = (g2, ctx) => { const r = o.do ? o.do(g2, ctx) : typeof o.go === 'function' ? o.go(g2, ctx) : o.go; return after(g2, r, before, lbl); };
+    if (x.grp !== 'req' || !c.req) out.push(nc); });
+  return out; };
+C.ttMoved = g => { try { return movedChoices(g, g.ttCur || {}); } catch (e) { return []; } };
+
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ask_hub.js */
+/* Колдовство — ask_hub: расспросы сюжетных людей глав (dw_ask, ashes_ask, edvin_ask, terak_ask, swamp_ask, sud_ask)
+   в том же виде, что и разговор с горожанином (Ник 4.12: «все НПС так работают с таким диалоговым окном?»).
+   • Вопросы и ответы — прежние, написанные под главу; меняется только вид: вопросы — фишками, «Хватит расспросов» — сверху,
+     ответы копятся в истории разговора (последние десять, через «· · ·»), промежуточный шаг «Спросить о другом» пропускается.
+   • Механика вопросов не трогается: выбор идёт обычным C.choose, проверки и флаги — в модулях глав.
+   • История — в g.askLog[id], чистится при входе в расспросы и по «Хватит». */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.CAMPS) return;
+const HUB = /^[a-z0-9]+_ask_[a-z0-9]+$/;
+const isHub = (g, id) => !!(g && id && HUB.test(id) && C.CAMPS[g.camp] && C.CAMPS[g.camp].scenes && C.CAMPS[g.camp].scenes[id]);
+const labOf = c => String((c && (c.label || (typeof c.t === 'string' ? c.t : ''))) || '');
+const OTHER = /^Спросить о другом/, QUIT = /^Хватит/;
+const sayOf = l => '«' + l.replace(/\s*\([^)]*\)\s*$/, '').replace(/[?.!…]*$/, m => m || '?') + '»';
+const logOf = (g, id) => { g.askLog = g.askLog || {}; return (g.askLog[id] = g.askLog[id] || {hist: []}); };
+let ASKM = null; // для окна: что за сцена расспросов на экране
+
+if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
+  let lbl = '', hub = false, pre = null;
+  try { hub = isHub(g, sceneId); if (hub) { const sc = C.sceneOf(g, sceneId); const c = sc && (sc.choices || []).find(x => x.i === idx); lbl = labOf(c); pre = c; } } catch (e) {}
+  const res = ch0.apply(this, arguments);
+  try {
+    const sid = typeof res === 'string' ? res : res && res.scene;
+    if (!hub) { if (sid && isHub(g, sid)) { g.askLog = g.askLog || {}; g.askLog[sid] = {hist: []}; } return res; }
+    if (QUIT.test(lbl)) { if (g.askLog) delete g.askLog[sceneId]; return res; }
+    if (OTHER.test(lbl) || !pre) return res;
+    if (sid === sceneId || (!sid && g.scene === sceneId)) {
+      const L0 = logOf(g, sceneId); L0.skip = 1; let sc2; try { sc2 = C.sceneOf(g, sceneId); } finally { L0.skip = 0; } const ans = (sc2.lines || []).filter(l => Array.isArray(l)).map(l => l.slice());
+      const L = logOf(g, sceneId); L.hist = L.hist.concat([[['n', pre.say && /^«/.test(pre.say) ? pre.say : sayOf(lbl)]].concat(ans)]).slice(-10);
+      // сразу назад к вопросам — без лишнего «Спросить о другом»
+      const back = (sc2.choices || []).find(x => OTHER.test(labOf(x)));
+      if (back) { L.skip = 1; try { ch0.call(this, g, sceneId, back.i); } finally { L.skip = 0; } }
+    }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return res; }; }
+
+const wrap = f => function (g, id) { const sc = f.apply(this, arguments);
+  try { if (sc && isHub(g, id) && Array.isArray(sc.choices) && !(g.askLog && g.askLog[id] && g.askLog[id].skip)) {
+    const L = (g.askLog || {})[id];
+    if (L && L.hist && L.hist.length) { const out = []; L.hist.forEach((H, k) => { if (k) out.push(['n', '· · ·']); H.forEach(l => out.push(l)); }); sc.lines = out; }
+    const qs = sc.choices.filter(c => !QUIT.test(labOf(c)) && !OTHER.test(labOf(c)) && !/^Призвать удаль/.test(labOf(c)));
+    const quit = sc.choices.find(c => QUIT.test(labOf(c)));
+    if (quit && qs.length) { quit.t = quit.label = 'Хватит расспросов';
+      ASKM = {title: sc.title, qs: qs.map(c => c.i), quitI: quit.i}; sc.askHub = 1; } else ASKM = null; } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+if (C.sceneOf) { const s0 = C.sceneOf; C.sceneOf = wrap(s0); }
+C.askHubOf = () => ASKM;
+
+/* ---------- окно ---------- */
+if (typeof document === 'undefined') { G.C = C; return; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+const decorate = () => { const root = document.querySelector('#main .scene'); const M = ASKM; if (!root || !M || root.dataset.ah) return;
+  const h2 = root.querySelector('h2'); if (!h2 || h2.textContent !== M.title) return;
+  const chs = root.querySelector('.choices'); if (!chs) return; const quit = chs.querySelector(`[data-ch="${M.quitI}"]`); if (!quit) return;
+  root.dataset.ah = '1';
+  const items = []; M.qs.forEach(i => { const b = chs.querySelector(`[data-ch="${i}"]`); if (!b) return; b.style.display = 'none';
+    const lab = (b.querySelector('.t') || b).textContent.replace(/\s+/g, ' ').trim().replace(/^\d+\.\s*/, ''); items.push({i, lab: lab.replace(/\s*\(уже спрашивали\)\s*$/, ''), dis: b.disabled, asked: /уже спрашивали/.test(lab + ' ' + (b.title || ''))}); });
+  chs.querySelectorAll('.mgrp, details.mgrp').forEach(gr => { if (![...gr.querySelectorAll('button')].some(b => b.style.display !== 'none')) gr.style.display = 'none'; });
+  const cl = document.createElement('div'); cl.className = 'ttcloud';
+  cl.innerHTML = `<div class="ttg ttown" data-g="q"><div class="mgh">Вопросы</div>${items.map(x => `<button class="ttchip g-own${x.asked ? ' asked' : ''}" data-ahb="${x.i}"${x.dis ? ' disabled' : ''}>${esc(x.lab)}</button>`).join('')}</div>`;
+  chs.insertBefore(cl, chs.firstChild); try { quit.style.flex = 'none'; chs.insertBefore(quit, cl); } catch (e) {}
+  cl.querySelectorAll('[data-ahb]').forEach(b => { b.onclick = () => { const o = chs.querySelector(`[data-ch="${b.dataset.ahb}"]`); if (o && !o.disabled) o.click(); }; });
+  const run = () => { try { const bx = root.querySelector('.lines'); if (bx) bx.scrollTop = bx.scrollHeight; } catch (e) {} };
+  if (chs.classList.contains('waiting')) { const mo = new MutationObserver(() => { if (!chs.classList.contains('waiting')) { mo.disconnect(); setTimeout(run, 0); } }); mo.observe(chs, {attributes: true, attributeFilter: ['class']}); } else run(); };
+const ready = () => { const hook = () => { const main = document.getElementById('main'); if (!main) return setTimeout(hook, 400); new MutationObserver(() => { try { decorate(); } catch (e) {} }).observe(main, {childList: true}); }; hook(); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 

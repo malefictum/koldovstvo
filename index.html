@@ -846,6 +846,7 @@ body.hastip #modal{padding-bottom:var(--tiph,16px)}body.hastip #modal .paper{max
 .tk-rq{margin:6px 0 0;font:700 12px var(--t-label);letter-spacing:.06em;color:#8b6a3a;border-bottom:1px solid rgba(107,85,55,.25)}
 .tk-opts{flex:none;list-style:none;margin:12px 0 0;padding:8px 0 0;border-top:1px solid rgba(107,85,55,.35);display:flex;flex-direction:column;gap:2px;max-height:40vh;overflow:auto}
 .tk-o{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;border-radius:0 6px 6px 0;padding:7px 12px 7px 9px;font:17px/1.4 var(--t-text);color:#2a1d10;cursor:pointer}
+.tk-o .tki{width:24px;height:24px;align-self:center;margin:-3px 0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .tk-o .n{flex:none;min-width:1.5em;font:700 15px var(--t-label);color:#8b6a3a}
 .tk-o:hover,.tk-o:focus-visible{background:rgba(120,90,50,.15);border-left-color:var(--brass);outline:none}.tk-o:hover .n{color:#6b4a22}
 .tk-o.nar .t{font-style:italic}.tk-o.end .t{color:#6a5640}.tk-o.end{margin-top:4px}
@@ -5073,7 +5074,7 @@ T.INTRO = {
 /* ---------- условия: плата, срок, трудность ---------- */
 T.DIFF = {
   easy: ['Дело, говорят, нехитрое, справитесь быстро.', 'Работы тут на день-два, не больше.', 'С этим и не самый лихой отряд справится, а вы, видать, лихие.'],
-  mid: ['Врать не стану: дело непростое.', 'Лёгким его не назовёшь, придётся попотеть.', 'Тут придётся потрудиться, зато и не зря.'],
+  mid: ['Врать не стану: дело непростое.', 'Лёгким его не назовёшь, придётся потрудиться.', 'Тут придётся потрудиться, зато и не зря.'],
   hard: ['Дело опасное: двоих, что туда ходили, мы уже не досчитались.', 'Охотников у нас не нашлось: все знают, чем это пахнет.', j => j && j.kind === 'peace' ? 'Там уже за топоры взялись, медлить нельзя.' : 'Скажу честно: можно и не вернуться.'],
 };
 T.PAY = {
@@ -52732,7 +52733,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612041543"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612041543"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612041543"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612041543"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612041750"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612041750"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612041750"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612041750"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54978,7 +54979,10 @@ let TALK = null; // {scene, who}: к кому подошли в сцене, гд
 const lineHTML = ([who, t], i, all) => who === 'writ' ? `<div class="line writ">${esc(t)}</div>` : who === 'n' || !C.SPEAKERS[who] ? `<div class="line n">${esc(t)}</div>` : all && i > 0 && all[i - 1][0] === who ? `<div class="line cont"><span class="fsp"></span><div><div>${esc(t)}</div></div></div>` : `<div class="line">${faceHTML(C.SPEAKERS[who][1])}<div><div class="who">${esc(C.SPEAKERS[who][0])}</div><div>${esc(t)}</div></div></div>`;
 const shortName = who => C.SPEAKERS[who] ? C.SPEAKERS[who][0].split(',')[0] : who;
 /* кнопка выбора: метка класса или народа ([Волхв]) и шанс проверки (~60%) */
-const KIND = [[/нового героя|за стол/i, 'recruit'], [/^(Нанять|Позвать|Взять с собой)/, 'merc'], [/Заночевать|Отдохнуть|Отлежаться|Привал|Ждать ночи|Переждать/, 'time'],
+const KIND = [ /* Ник 4.12: значки людям — разговор, учёба, ремесло, плата, подарок */
+  [/^Поговорить(?! о)/, 'chat'], [/^Лавк/, 'market'], [/^(Учиться|Поговорить о ремесле|О ремесле)/, 'codex'], [/^(Оружие доброй ковки|Заказать|Перековать|Выплавить|Вытесать|Ковать|Починить)/, 'sword'], [/^Сделать: /, 'write'],
+  [/^(Сдать заказ|Взяться —)/, 'gold'], [/^(Продать|Отдать .+ — за)/, 'sell'], [/^(Подарить|Сделать подарок|Принести гостинец)/, 'ev_gift'],
+  [/нового героя|за стол/i, 'recruit'], [/^(Нанять|Позвать|Взять с собой)/, 'merc'], [/Заночевать|Отдохнуть|Отлежаться|Привал|Ждать ночи|Переждать/, 'time'],
   [/лавк|по рядам|Купить у/, 'market'], [/Заплатить|Выкупить|Сунуть|Дать .*(медяк|монет)|\(\d+ зм\)|Сбить цену/, 'gold'],
   [/^(Ударить|Отбить|Сразиться|Бой|Ворваться|Прорваться|Встать на|Отстоять|Освободить|На штурм|В бой|Держать|На ворота|Через ход|Схватить|Взять его|Не дать)/, 'attack'],
   [/^(На дорогу|Уйти|Назад|На тропу|Выйти|Дальше|Отойти|Пройти мимо|Свернуть|Вернуться|Обойти стороной|Идти дальше|Не лезть|Поклониться и уйти|Проститься|Прощай|Вниз|В ставку|В Коровино|К Коровину|Наверх|Не сейчас|Денег не|Наёмников|Спутников|Больше двух)/, 'steps'],
@@ -55114,13 +55118,13 @@ function menuHTML(id, list) {
   return `<div class="mscroll">${placeTop ? placeSec : ''}${sec(twoNow ? 'Сейчас' : '', btns(G0.now))}
     ${own.length >= 2 ? fold('own', 'Свои дела героев', own, c => choiceBtn(id, c)) : ''}
     ${sec('У мастера', tiles(G0.master, masterKind))}
+    ${G0.talk.length ? `<div class="mgrp"><!-- разговор — сразу под мастером (Ник 4.12) --><div class="mtalk">${G0.talk.map(c => tileBtn(id, c, 'chat')).join('')}</div></div>` : ''}
     ${sec(G0.job.length > 1 ? 'Дела' : '', btns(G0.job))}
     ${sec('Заказы', G0.order.map(orderCard).join(''))}
     ${placeTop ? '' : placeSec}
     ${sec('Общее', btns(G0.gen))}
     ${fold('craft', 'Ремесло', G0.craft, c => choiceBtn(id, c))}
     ${fold('sell', 'Продать и сдать', G0.sell, c => choiceBtn(id, c))}
-    ${G0.talk.length ? `<div class="mgrp"><div class="mtalk">${G0.talk.map(c => tileBtn(id, c, 'chat')).join('')}</div></div>` : ''}
     ${off.length ? `<details class="mgrp mfold moff" data-fold="${esc(id)}|off"${FOLD[id + '|off'] ? ' open' : ''}><summary class="mgh"><span class="ui-i i-key"></span>Ещё недоступно <span class="mcnt">${off.length}</span></summary><div class="mfi">${btns(off)}</div></details>` : ''}
     </div>${G0.leave.length ? `<div class="mleave">${btns(G0.leave)}</div>` : ''}`;
 }
@@ -55322,7 +55326,7 @@ function talkWin(o) {
     <div class="tk-main">
       ${rc.length ? `<details class="tk-recall"><summary>Вспомнить разговор</summary><div class="tk-rc">${rc.map(r => `<p class="tk-rq">${esc(r.t)}</p>${r.lines.map((x, i) => ln(x, r.lines[i - 1])).join('')}`).join('')}</div></details>` : ''}
       <div class="tk-log" id="tk-log">${lines.map((x, i) => ln(x, lines[i - 1])).join('')}</div>
-      <ol class="tk-opts">${opts.map((x, i) => `<li><button type="button" class="tk-o${x.nar ? ' nar' : ''}${x.end ? ' end' : ''}" data-tk="${i}" ${x.attr || ''}${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}><span class="n">${i + 1}.</span><span class="t">${esc(x.t)}</span></button></li>`).join('')}</ol>
+      <ol class="tk-opts">${opts.map((x, i) => `<li><button type="button" class="tk-o${x.nar ? ' nar' : ''}${x.end ? ' end' : ''}" data-tk="${i}" ${x.attr || ''}${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}><span class="n">${i + 1}.</span>${(() => { const k = kindOf({label: String(x.t || '')}); return k && !['next', 'steps', 'keep', 'scales'].includes(k) ? `<span class="ui-i i-${k} tki"></span>` : ''; })()}<span class="t">${esc(x.t)}</span></button></li>`).join('')}</ol>
     </div></div>`, 'md', {sticky: true});
   const pp = $('#modal .paper'); pp.classList.add('tkp'); pp.classList.remove('scrolls');
   const lg = $('#tk-log'); if (lg) lg.scrollTop = lg.scrollHeight;
@@ -55583,11 +55587,11 @@ const isShopping = c => !!(c && c.do && /shop:\s*true/.test(String(c.do)));
 function verText() { try { const sc = document.querySelector('script[src*="world.js?v="]'), v = sc ? (sc.getAttribute('src').split('v=')[1] || '') : ''; const m = v.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
   return m ? `версия ${m[3]}.${m[2]}.${m[1]} · ${m[4]}:${m[5]}` : v ? `версия ${v}` : ''; } catch (e) { return ''; } }
 let FEED = null; // лента сцены: что было до выбора — остаётся выше, новое дописывается снизу (Ник 27.11: «кусками пишется, часть пропадает»)
-function feedKeep(id, i) { try { const box = $('#main .scene .lines'); if (!box || id === 'kv_local' || (C.LEARN_SET && C.LEARN_SET[id])) { FEED = null; return; } // у наставника лента не копится (Ник 30.11: текст наползал) if (TYPING) TYPING.finish();
+function feedKeep(id, i) { try { const box = $('#main .scene .lines'); if (!box || id === 'kv_local' || id === 'tt_ask' || /_ask_/.test(id) || (C.LEARN_SET && C.LEARN_SET[id])) { FEED = null; return; } // у наставника лента не копится (Ник 30.11: текст наползал) if (TYPING) TYPING.finish();
   const sc = C.sceneOf(g, id), c = sc && sc.choices.find(x => x.i === i), h2 = $('#main .scene h2');
   FEED = {id, title: h2 ? h2.textContent : '', label: c && !c._nopick ? String(c.label || c.t || '').replace(/\s+—\s+\d.*$/, '') : '', html: box.innerHTML, until: Date.now() + 180000}; } catch (e) { FEED = null; } }
 function feedShow(id, sc) { const F = FEED; FEED = null; try { const box = $('#main .scene .lines');
-  if (!F || !box || F.until < Date.now() || id === 'kv_local' || !(F.id === id || (F.title && F.title === sc.title))) return;
+  if (!F || !box || F.until < Date.now() || id === 'kv_local' || id === 'tt_ask' || /_ask_/.test(id) || !(F.id === id || (F.title && F.title === sc.title))) return;
   const d = document.createElement('div'); d.className = 'feed-old'; d.innerHTML = F.html;
   d.querySelectorAll('button, .people, .votebar, .split-bar, .splitbar, .news, .newsbox, details, canvas:not([data-face])').forEach(e => e.remove()); // лица оставляем и перерисовываем (Ник 30.11: без лица текст сжимался в узкий столбик)
   const now = new Set([...box.querySelectorAll('.line, .check')].map(e => e.textContent));
