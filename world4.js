@@ -15770,12 +15770,15 @@ const sync = g => { if (off(g)) return; const s = S(g), cid = g.camp, d = day(g)
   // сказания: взятые и сданные
   try { if (camp(g).free) { (g.jobs || []).filter(j => j && j.tale && C.TALES && C.TALES[j.tale]).forEach(j => C.ttAdd(g, 'tale', j.tale, C.TALES[j.tale].title, 'дело', {ref: j.tale})); } } catch (e) {}
 };
+/* про самого себя не спрашивают (Ник 4.12: «Не слыхала про Купаву Сороку?» — у самой Купавы) */
+const selfTopic = (t, P) => { if (!P || !P.n || !t || !t.n || t.kind === 'secret') return false; /* своя тайна — нарочно: человек бледнеет и врёт */ const nm = String(t.n).split(',')[0].trim(), full = String(P.n).trim(), first0 = full.split(' ')[0];
+  if (nm === full) return true; if (nm === first0 && (t.at == null || t.at === P.at)) return true; return false; };
 /* в главе — свои темы; знать и сказания — где угодно */
 const visible = (g, P) => { sync(g); const D = sync2(g); const s = S(g), cid = g.camp;
   const goals = (() => { try { const Gl = camp(g).goals && camp(g).goals(g); return new Set(((Gl && Gl.list) || []).filter(x => !x.done).map(x => x.name)); } catch (e) { return new Set(); } })();
   return Object.values(s.t).filter(t => (t.camp === cid || t.kind === 'noble' || (t.kind === 'tale' && camp(g).free))
     && !(t.kind === 'place' && t.at === g.loc) && !((t.kind === 'lead' || t.kind === 'folk') && P && (t.ref === P.pid || String(P.pid).split('#')[0] === t.ref)) && !(t.kind === 'goal' && !goals.has(t.ref))
-    && !(t.kind === 'folk' && s.t['lead:' + t.ref]))
+    && !(t.kind === 'folk' && s.t['lead:' + t.ref]) && !selfTopic(t, P))
     .map(t => ({t, r: tierOf(t, D), w: t.day + imp(g, t) * 6})).sort((a, b) => a.r - b.r || b.w - a.w || (a.t.key < b.t.key ? -1 : 1)).map(x => x.t); };
 const imp = (g, t) => { try {
   if (t.kind === 'goal') return 3;
