@@ -4477,6 +4477,107 @@ const lo0 = C.lodge; C.lodge = function (g) { const tid = (C._innTier && C._innT
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* fw_nights.js */
+/* Колдовство — ночи с лесными жёнами в походе и в корчме; венчанная жена-спутница в корчме (Ник 6.12: «надо починить лесных жён и
+   поход с ними. Сон с ними — взять наш генератор и настроить на ночь с одной, двумя и до пяти жён. Лес их родная земля, но генератор
+   работает норм на жену в доме. Проверь таверны и наёмников: лесные в таверне не спали — ни одна, ни пятеро»).
+   • Одна лесная — тот же генератор, что для жены дома (night_heat.js: C.nightGen), в лесном ключе: у костра — дикая или нежная,
+     в корчме — по разряду комнаты (общий угол — уводит на сеновал; горница; светлица).
+   • Две–пять — общая ночь: открытие по месту, каждая — своим телом (body_build.js: одна фигура на человека), общий жар, утро.
+     Только слова, уровень эротики — как у генератора: без названий того, что ниже пояса.
+   • Венчанная жена-спутница в корчме (inn_spouse.js) — к её строке добавляется ночь из генератора (в общем углу — нет).
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.fcNightAll) return; // C.nightGen (night_heat.js) грузится позже — зовём его в момент ночи
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const first = n => String(n || '').split(' ')[0];
+const pick = (L, s) => L[hsh(s) % L.length];
+const mercs = g => (g && g.mercs) || [];
+const heroById = (g, id) => (g.heroes || []).find(h => h.id === id);
+const FOREST_GAP = () => ((C.NHEAT || {}).FOREST || 14);
+const listN = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1] : a[0];
+const placeOf = (where, tier) => where === 'inn' ? (tier === 'poor' ? 'senoval' : tier === 'merchant' || tier === 'noble' ? 'svetlica' : 'korchma') : 'koster';
+const BIG = ['statnaya', 'pyshnaya', 'polnogr', 'figur'], MID = ['ladnaya', 'krepkaya'], SMALL = ['hudaya', 'stroynaya', 'izyash'];
+const bodyBits = (g, m) => { const b = C.buildOf ? C.buildOf(g, m) : null;
+  return BIG.includes(b) ? 'тяжёлую грудь и крутые бёдра' : MID.includes(b) ? 'упругую грудь и сильные бёдра' : SMALL.includes(b) ? 'маленькую острую грудь и тонкую талию' : b === 'podzhar' ? 'твёрдый живот и тугие бёдра' : 'горячую кожу'; };
+const looks = (g, m) => { try { const b = C.buildWords ? C.buildWords(g, m) : '', L = C.looksOf ? C.looksOf(g, m) : null; return {b, hair: L ? L.hair : '', mark: L ? L.mark : ''}; } catch (e) { return {b: '', hair: '', mark: ''}; } };
+/* ---------- общая ночь: 2–5 ---------- */
+const OPEN = {
+  koster: ['{all} уводят тебя от костра — туда, где лапник уже настелен широко, на всех. Отряд отворачивается и делает вид, что спит.',
+    'Ночь тёплая, и {all} не ждут, пока погаснет костёр: берут тебя за руки и ведут к ручью, за ивняк, где трава мягкая, как постель.',
+    'У дальнего огонька, который {all} развели себе отдельно, пахнет можжевельником. Они раздеваются без стыда, по-лесному, одна за другой, и смотрят на тебя.'],
+  korchma: ['{all} задвигают засов и сдвигают лавки в одну широкую постель. «Душно у вас», — смеётся {n1} и распахивает ставень; лунный свет ложится на них всех.',
+    'Горница тесная, но {all} это не смущает: «В землянке зимой и вдесятером спали». Лучину они не гасят — им нравится смотреть.'],
+  svetlica: ['В светлице одна перина на всех — им хватает. {all} снимают рубахи, не стесняясь ни тебя, ни друг друга: в лесу стыд другой.',
+    'Свечи, перина, мёд в кувшине. {all} пьют из одной чарки по кругу, а потом {n1} задувает свечи все, кроме одной: «Чтобы видеть, кто где»'],
+  senoval: ['В общей избе храп и чужие локти — {all} переглядываются и, не сговариваясь, уводят тебя на сеновал. Там колко, пахнет летом, и никого.',
+    '«Тут спят, как свиньи в хлеву», — морщится {n1}. Через минуту вы все уже на сеновале над конюшней: внизу фыркают кони, наверху — темно, тепло и только ваше.',
+    '{all} не ложатся в общем углу ни на миг. Сеновал на задворках, ночь звёздная — «вот это постель», — и плащи летят на сено один за другим.']};
+const COLD_OPEN = {koster: ['Холодно, и {all} не дают тебе мёрзнуть: складывают плащи в одну берлогу, а сами ложатся вокруг тебя, кожей к коже. Скоро становится жарко.']};
+const ROLE = [
+  '{n} — {b}, волосы {hair} — первой притягивает тебя к себе и целует долго, будто остальных нет вовсе.',
+  '{n} обнимает тебя со спины: ты чувствуешь её {bits} и горячее дыхание у самой шеи.',
+  '{n} смеётся тихо, по-лесному, и ведёт ладонями по твоей груди, по животу — не торопясь, пока ты занят другой.',
+  '{n} берёт твою руку и ведёт её по себе — через {bits}, — шепча на своём что-то, от чего пересыхает горло.',
+  '{n} ждёт, глядя из темноты блестящими глазами, а потом сама опрокидывает тебя на спину и садится сверху, откинув волосы.',
+  '{n} подставляет тебе для поцелуя то место, где у неё {mark}, — свою примету, о которой знаешь только ты.'];
+const PEAK = {
+  2: ['Ты берёшь одну, пока другая держит тебя за плечи и целует в висок, — потом они меняются, смеясь, и всё начинается снова, медленнее и жарче.',
+    'Они отдаются тебе по очереди и вместе, переплетаясь руками и волосами, и в какой-то миг ты перестаёшь понимать, чьи губы где.'],
+  n: ['Ты берёшь их по очереди и всех сразу — и они отдаются тебе так, как умеют только лесные: без стыда, со смехом и стоном, сливаясь с тобой и друг с другом в один жаркий клубок.',
+    'Ночь идёт кругом, как хоровод: одна принимает тебя, другие целуют, гладят, шепчут, — и ни одна не остаётся без тебя до рассвета.',
+    'Кто-то из них поёт вполголоса — старую лесную песню, — и под этот напев вы двигаетесь все вместе, как одно большое живое тело.']};
+const SAY = ['«В лесу мы делим всё — и тебя тоже», — шепчет {nx}.', '«Не считай нас, — смеётся {nx}. — Нас не считают. Нас любят»', '«Ты наш, — говорит {nx}. — Целиком. И никому не отдадим»'];
+const END = ['Под утро они спят вповалку вокруг тебя, как лисята в норе: {last} — на твоей руке, остальные — кто где. Не пошевелиться — и не хочется.',
+  'Рассвет застаёт вас всех под одним плащом. {n1} уже не спит — смотрит на тебя и улыбается: «Так правильно. Так у нас».',
+  'Когда светает, {last} первой выскальзывает из-под плаща, умывается росой и приносит тебе воды в ладонях. Остальные ещё спят, сплетясь, как корни.'];
+/* две Асгерд в одном отряде — зовём по прозвищу */
+const callNames = L => { const f = L.map(m => first(m.name)); return L.map((m, i) => f.filter(x => x === f[i]).length > 1 ? String(m.name).split(/\s+/).slice(0, 2).join(' ') : f[i]); };
+const dot = t => /»$/.test(t) ? t + '.' : t;
+const groupNight = (g, h, L, where, tier) => { const place = placeOf(where, tier), s = h.id + day(g) + place + L.length, names = callNames(L);
+  const cold = place === 'koster' && C.seasonCold ? C.seasonCold(g) : false;
+  const fillT = t => t.replace(/\{all\}/g, listN(names)).replace(/\{n1\}/g, names[0]).replace(/\{last\}/g, names[names.length - 1]).replace(/\{nx\}/g, names[hsh(s + 'x') % names.length]);
+  const parts = [fillT(pick((cold && COLD_OPEN[place]) || OPEN[place] || OPEN.koster, s + 'o'))];
+  const roles = ROLE.map((_, i) => i).sort((a, b) => hsh(s + a) - hsh(s + b)); if (roles[0] !== 0) { const k = roles.indexOf(0); roles.splice(k, 1); roles.unshift(0); }
+  L.slice(0, 5).forEach((m, i) => { const lk = looks(g, m); parts.push(ROLE[roles[i % roles.length]].replace(/\{n\}/g, names[i]).replace(/\{b\}/g, lk.b || 'лесная').replace(/\{hair\}/g, lk.hair || 'тёмные').replace(/\{bits\}/g, bodyBits(g, m)).replace(/\{mark\}/g, lk.mark || 'родинка')); });
+  parts.push(pick(L.length === 2 ? PEAK[2] : PEAK.n, s + 'p')); if (hsh(s + 's') % 2) parts.push(fillT(pick(SAY, s + 'sy'))); parts.push(fillT(pick(END, s + 'e')));
+  return parts.map(dot).join(' '); };
+/* ---------- одна: генератор в лесном ключе ---------- */
+const oneNight = (g, h, m, where, tier) => { const gap = m.nhLast ? day(g) - m.nhLast : FOREST_GAP() + 1, place = placeOf(where, tier);
+  const o = {p: {n: m.name, sex: 'f'}, ref: m, forest: true, place, gapP: gap, gapH: day(g) - (h.nhLast || 0), village: false};
+  const mode = gap > FOREST_GAP() || hsh(m.id + day(g) + 'w') % 3 === 0 ? 'wild' : 'forest';
+  let t = ''; try { t = (C.nightGen && C.nightGen(g, h, mode, o)) || ''; } catch (e) { t = ''; }
+  const lead = where === 'inn' && tier === 'poor' ? pick([`В общей избе ${first(m.name)} не остаётся ни минуты: «Здесь дышать нечем», — и уводит тебя на сеновал.`, `«Под одной крышей с храпунами? Нет», — шепчет ${first(m.name)} и тянет тебя за руку на сеновал.`, `${first(m.name)} морщит нос от духоты общей избы и молча кивает тебе на дверь: сеновал пустой, а ночь тёплая.`], m.id + day(g) + 'pl') : '';
+  return [lead, t].filter(Boolean).join(' '); };
+/* ---------- замена ночи со всеми ---------- */
+C.fcNightAll = function (g, where, tier) { const out = []; if (!g || g.net) return out;
+  tier = tier || (where === 'inn' ? ((C._innTier && C._innTier.id) || 'peasant') : null);
+  try { const by = {}; mercs(g).forEach(m => { if (!m || !m.fwComp || m.dead || m.hp <= 0 || m.fwComp.night === day(g)) return; (by[m.fwComp.hero] = by[m.fwComp.hero] || []).push(m); });
+    for (const hid in by) { const L = by[hid], h = heroById(g, hid); if (!h || h.dead) continue;
+      const t = L.length === 1 ? oneNight(g, h, L[0], where, tier) : groupNight(g, h, L, where, tier); if (!t) continue;
+      L.forEach(m => { m.fwComp.night = day(g); m.fwComp.nights = (m.fwComp.nights || 0) + 1; m.nhLast = day(g); try { C.spiritAdd && C.spiritAdd(g, 1, 'Ночь с мужем.', m); } catch (e) {} });
+      const lang = []; try { if (C.wifeNightLang) L.forEach(m => { const x = C.wifeNightLang(g, h, m.fwComp.ppl, first(m.name)); if (x) lang.push(x); }); } catch (e) {}
+      h.nhLast = day(g); try { C.spiritAdd && C.spiritAdd(g, L.length > 1 ? 2 : 1, L.length > 1 ? 'Ночь, о которой не рассказывают.' : 'Ночь вдвоём.', h); } catch (e) {}
+      C.note(g, t); out.push(t); lang.forEach(x => out.push(x)); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return out; };
+/* «Провести ночь с …» у костра — со всеми лесными сразу (лесные не делят мужа) */
+if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) {
+  if (arg === 'mw_fire' && m && m.fwComp && g && !g.net) { if (m.fwComp.night === day(g)) return {err: 'этой ночью вы уже вместе'}; const L = C.fcNightAll(g, 'camp'); return L.length ? {ok: true, text: L.join('\n')} : {err: 'нельзя'}; }
+  return ab0.apply(this, arguments); }; }
+/* ---------- венчанная жена-спутница в корчме: к строке — ночь из генератора ---------- */
+if (C.innSpouseNight) { const is0 = C.innSpouseNight; C.innSpouseNight = function (g, tierId) { const before = new Set(mercs(g).filter(m => m && m.mw && m.mw.fireDay === day(g)).map(m => m.id));
+  const out = is0.apply(this, arguments) || [];
+  try { const tid = tierId || 'peasant'; if (tid !== 'poor' && g && !g.net) mercs(g).filter(m => m && !m.fwComp && m.mw && m.mw.fireDay === day(g) && !before.has(m.id)).forEach(m => {
+      const h = heroById(g, m.mw.who); if (!h) return; const o = {p: {n: m.name, sex: m.sex}, ref: m, place: tid === 'merchant' || tid === 'noble' ? 'svetlica' : 'korchma', gapP: m.nhLast ? day(g) - m.nhLast : null, gapH: day(g) - (h.nhLast || 0)};
+      let t = ''; try { t = (tid === 'merchant' || tid === 'noble' ? C.nightGen(g, h, 'hot', o) : C.nightHeat(g, h, o)) || ''; } catch (e) {}
+      m.nhLast = day(g); h.nhLast = day(g); if (t) { C.note(g, t); out.push(t); } }); } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* rescue_net.js */
 /* Колдовство — тайная сеть спасённых (Ник 29.11: «сёла, где живут спасённые, складываются в тайную сеть»).
    • Кто в сети: спасённые из бань и весёлых домов, что живут в сёлах края (g.kvLoc с fromBansh — младшие жёны и те, с кем
@@ -29827,11 +29928,17 @@ C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.
 /* одна фигура на человека (Ник 6.12: «описание размеров груди часто скачет — а жена у меня должна быть просто полногрудой красоткой»):
    жена дома, она же в отряде, она же в постельном разговоре — разные ссылки на одного человека. Фигуру запоминаем по имени при первом
    описании и дальше берём оттуда; игрок может выбрать её сам в листе героя (C.buildSet). */
-const nameKey = x => { const n = String((x && (x.n || x.name)) || '').trim().split(/\s+/)[0]; return n ? n + '|' + (x.sex === 'm' ? 'm' : 'f') : ''; };
-{ const bo0 = C.buildOf; C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.build]) return x.build; const k = nameKey(x);
-  const M = g ? (g.buildBy = g.buildBy && typeof g.buildBy === 'object' ? g.buildBy : {}) : null; if (M && k && M[k] && C.BUILD_LBL[M[k]]) return M[k];
-  const b = bo0.apply(this, arguments); if (M && k && b) M[k] = b; return b; }; }
-C.buildSet = (g, x, b) => { if (!x || !C.BUILD_LBL[b]) return false; x.build = b; const k = nameKey(x); if (g && k) { g.buildBy = g.buildBy || {}; g.buildBy[k] = b; } return true; };
+const fullOf = x => String((x && (x.n || x.name)) || '').trim().replace(/\s+/g, ' '), sexOf = x => (x && x.sex === 'm' ? 'm' : 'f');
+const nameKey = x => { const n = fullOf(x).split(' ')[0]; return n ? n + '|' + sexOf(x) : ''; };
+/* память по имени: полное имя — своё; короткое (жена дома зовётся просто по имени) — к тому, кто описан последним с этим именем.
+   Две Асгерд в отряде (Румяная и Хохотушка) — разные женщины. */
+const memGet = (M, x) => { const full = fullOf(x), k = nameKey(x); if (!k) return null; if (full.includes(' ')) { if (M['F:' + full + '|' + sexOf(x)]) return M['F:' + full + '|' + sexOf(x)]; const s = M[k]; return s && s.v && (!s.full || s.full === full) ? s.v : null; }
+  const s = M[k]; return s && s.v ? s.v : (typeof s === 'string' ? s : null); };
+const memSet = (M, x, v) => { const full = fullOf(x), k = nameKey(x); if (!k) return; if (full.includes(' ')) M['F:' + full + '|' + sexOf(x)] = v; const s = M[k]; if (!s || !s.full || !full.includes(' ') || s.full === full || typeof s === 'string') M[k] = {v, full: full.includes(' ') ? full : (s && s.full) || ''}; };
+{ const bo0 = C.buildOf; C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.build]) return x.build;
+  const M = g ? (g.buildBy = g.buildBy && typeof g.buildBy === 'object' ? g.buildBy : {}) : null; const v = M ? memGet(M, x) : null; if (v && C.BUILD_LBL[v]) return v;
+  const b = bo0.apply(this, arguments); if (M && b) memSet(M, x, b); return b; }; }
+C.buildSet = (g, x, b) => { if (!x || !C.BUILD_LBL[b]) return false; x.build = b; if (g) { g.buildBy = g.buildBy || {}; const full = fullOf(x); if (full.includes(' ')) g.buildBy['F:' + full + '|' + sexOf(x)] = b; g.buildBy[nameKey(x)] = {v: b, full: full.includes(' ') ? full : ''}; } return true; };
 C.BUILD_F = F_B; C.BUILD_M = M_B;
 C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hsh(k + '|looks'), ppl = x.ppl || x.people || x.banshPpl || 'nolgrim';
   const hair = DARK.includes(ppl) ? ['чёрные, как смоль', 'чёрные с синим отливом', 'тёмно-каштановые'][h % 3] : FAIR.includes(ppl) ? ['льняные, почти белые', 'пшеничные', 'светло-русые'][h % 3] : ['русые', 'рыжие', 'каштановые', 'пшеничные', 'тёмно-русые'][h % 5];
@@ -29840,8 +29947,8 @@ C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hs
     ? ['синяя родовая метка на лопатке', 'наколотый узор на бедре', 'белый шрам от когтей на боку', 'родинка-звёздочка на плече']
     : ['родинка над губой', 'родинка на груди, у самого сердца', 'ямочки на щеках', 'веснушки на плечах', 'тонкий белый шрам на бедре', 'ямочки над поясницей'];
   return {hair, skin, mark: marks[(h >>> 8) % marks.length]}; };
-{ const lo0 = C.looksOf; C.looksOf = function (g, x) { if (!x) return null; const k = nameKey(x); const M = g ? (g.looksBy = g.looksBy && typeof g.looksBy === 'object' ? g.looksBy : {}) : null;
-  if (M && k && M[k] && M[k].hair) return M[k]; const L = lo0.apply(this, arguments); if (M && k && L) M[k] = L; return L; }; }
+{ const lo0 = C.looksOf; C.looksOf = function (g, x) { if (!x) return null; const M = g ? (g.looksBy = g.looksBy && typeof g.looksBy === 'object' ? g.looksBy : {}) : null;
+  const v = M ? memGet(M, x) : null; if (v && v.hair) return v; const L = lo0.apply(this, arguments); if (M && L) memSet(M, x, L); return L; }; }
 C.buildWords = (g, x) => { const b = C.buildOf(g, x); return b ? C.BUILD_LBL[b] : ''; };
 
 /* фигура для ночного описания: [м|ж] не нужны — пол уже выбран */
@@ -30265,7 +30372,7 @@ if (C.kvBedHome) { const bh0 = C.kvBedHome; C.kvBedHome = function (g, role, at,
 
 /* ---------- ночь у костра ---------- */
 if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) { let pre = null;
-  try { if (arg === 'mw_fire' && g && m) { const h = heroById(g, (m.mw && m.mw.who) || (m.fwComp && m.fwComp.hero) || (m.vcComp && m.vcComp.hero)); if (h) pre = {h, o: {p: {n: m.name, sex: m.sex}, ref: m, forest: !!m.fwComp, place: 'koster', gapP: m.nhLast ? day(g) - m.nhLast : null, gapH: day(g) - lastOf(g, h)}}; } } catch (e) {}
+  try { if (arg === 'mw_fire' && g && m && !m.fwComp) { /* лесные — своим генератором (fw_nights.js) */ const h = heroById(g, (m.mw && m.mw.who) || (m.fwComp && m.fwComp.hero) || (m.vcComp && m.vcComp.hero)); if (h) pre = {h, o: {p: {n: m.name, sex: m.sex}, ref: m, forest: !!m.fwComp, place: 'koster', gapP: m.nhLast ? day(g) - m.nhLast : null, gapH: day(g) - lastOf(g, h)}}; } } catch (e) {}
   const r = ab0.apply(this, arguments);
   try { if (pre && r && r.ok && typeof r.text === 'string') { m.nhLast = day(g); pre.h.nhLast = day(g); const x = C.nightHeat(g, pre.h, pre.o); if (x) { r.text += '\n' + x; C.note(g, x); } } } catch (e) {}
   return r; }; }
