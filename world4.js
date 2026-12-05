@@ -15024,9 +15024,13 @@ const heroById = (g, id) => (g.heroes || []).find(h => h.id === id) || null;
 const hideFor = h => !!(h && h.spouse && !h.spouse.forest && !(C.forestFirst && C.forestFirst(h)));
 C.hutPrice = (g, key) => { const [a, z] = K().PRICE; return a + (hsh(key || '') % (Math.floor((z - a) / 50) + 1)) * 50; };
 /* дальний угол: подальше от села жены — другой край лучше; из тихих мест (хутор, выселки, мельница, село) */
+/* скрытое место — не для избушки: не видно на карте, караван не знает дороги (Ник 6.12: «караван не знает, где Грибной лес»);
+   и не подземье — избушка в чаще стоит под небом */
+const hutHidden = (g, k) => { const n = nodes(g)[k]; if (!n) return true; if (n.reg === 'pod' || /podzem/.test(n.art || '')) return true;
+  try { return !!(typeof n.if === 'function' && !n.if(g, C.ctx ? C.ctx(g) : {})); } catch (e) { return false; } };
 const farFrom = (g, wifeAt, from) => { const N = nodes(g), W = C.W || G.W; let w = null; try { w = W && W.world ? W.world(g) : null; } catch (e) {}
   const regOf = id => (N[id] || {}).reg || null, dist = (a, b) => { try { const A = w && w.nodeAt[a], B = w && w.nodeAt[b]; return A && B ? W.dist(A, B) : 0; } catch (e) { return 0; } };
-  const hid = k => { if (!g || g.camp === 'free') return false; const n = N[k]; try { return !!(n && typeof n.if === 'function' && !n.if(g, C.ctx ? C.ctx(g) : {})); } catch (e) { return false; } };
+  const hid = k => hutHidden(g, k);
   const homes = (g.heroes || []).map(h => h && h.spouse && h.spouse.at).filter(Boolean); // и сёла всех жён, не только этой
   const cand = Object.keys(N).filter(k => k !== wifeAt && k !== from && !homes.includes(k) && !hid(k) && ['хутор', 'выселки', 'мельница', 'село', 'подворье', 'лес'].includes(N[k].kind)); // скрытое место «перетаскивалось» в ближайшее видимое — в село жены (Ник 5.12, Торхалла)
   if (!cand.length) return null;
@@ -15035,11 +15039,12 @@ C.hutFar = (g, r) => { const h = heroById(g, r && r.hid); return farFrom(g, h &&
 /* починка: избушка не может стоять в селе жены (старые сохранения) */
 C.hutFix = function (g) { if (!g || !g.kvLoc) return 0; let n = 0;
   Object.values(g.kvLoc).forEach(r => { if (!r || !r.hut || r.st === 'gone' || (r.camp && r.camp !== g.camp)) return; const h = heroById(g, r.hid), homes = (g.heroes || []).map(x => x && x.spouse && x.spouse.at).filter(Boolean);
-    if (!h || !homes.includes(r.at)) return; const to = farFrom(g, h.spouse && h.spouse.at, r.at); if (!to) return; r.at = to; r.t = `живёт одна в избушке в чаще, ${nearAt(g, to)}`; n++;
+    if (!h || !(homes.includes(r.at) || hutHidden(g, r.at))) return; const was = r.at, to = farFrom(g, h.spouse && h.spouse.at, r.at); if (!to) return; r.at = to; r.t = `живёт одна в избушке в чаще, ${nearAt(g, to)}`; n++;
+    try { const P = g.pb && g.pb.P && g.pb.P['kv:' + r.id]; if (P) { P.at = to; P.t = r.t; } } catch (e) {} void was;
     if (g.banshRun && g.banshRun[r.fromBansh]) g.banshRun[r.fromBansh].to = to;
     C.note(g, `${String(r.n || '').split(' ')[0]} живёт тайно — в избушке в чаще, ${nearAt(g, to)}. Подальше от чужих глаз.`); });
   return n; };
-{ const so9 = C.sceneOf; C.sceneOf = function (g) { try { if (g && g.kvLoc && g.hutChk !== day(g)) { g.hutChk = day(g); C.hutWedUndo(g); C.hutFix(g); } } catch (e) {} return so9.apply(this, arguments); }; }
+{ const so9 = C.sceneOf; C.sceneOf = function (g) { try { if (g && g.kvLoc && g.hutChk2 !== day(g)) { g.hutChk2 = day(g); C.hutWedUndo(g); C.hutFix(g); } } catch (e) {} return so9.apply(this, arguments); }; }
 const placeName = (g, at) => (nodes(g)[at] || {}).name || 'глухое место';
 const KG = {хутор: 'хутора', выселки: 'выселок', мельница: 'мельницы', село: 'села', подворье: 'подворья'};
 const nearAt = (g, at) => { const n = nodes(g)[at] || {}; if (KG[n.kind] && new RegExp('^' + n.kind.slice(0, 5), 'i').test(n.name || '')) return `недалеко от места, что зовут ${n.name}`; return KG[n.kind] ? `у ${KG[n.kind]} ${n.name}` : (C.placeAt ? C.placeAt('у', n.name || '') : 'у ' + (n.name || 'глухого места')) || 'в глуши'; };
