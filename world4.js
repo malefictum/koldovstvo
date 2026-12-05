@@ -4564,9 +4564,11 @@ const G_POSE = [
 const G_SWAP = ['Потом они меняются — без слова, будто сговорились заранее: теперь {b} принимает тебя, а {a}, раскрасневшаяся, ложится рядом и гладит тебя по спине.',
   '{a} уступает место {bD} со смехом: «Твоя очередь, а то лопнешь от зависти». И всё начинается снова, медленнее и жарче.',
   'Когда {a} затихает, обессиленная, {b} тянет тебя к себе: «Теперь я». Ей не нужно повторять дважды.'];
-const G_REST = ['{rest} не ждут в стороне: целуют твои плечи, гладят спину, шепчут на своём — и ни на миг не дают тебе забыть, что они здесь.',
-  '{rest} смотрят, лёжа рядом, и ждут своего — а пока касаются тебя то рукой, то губами, то волосами.',
-  'Чьи-то руки на твоих плечах, чьи-то губы на спине — {rest} не умеют ждать спокойно.'];
+const G_REST = {pl: ['{rest} не ждут в стороне: целуют твои плечи, гладят спину, шепчут на своём — и ни на миг не дают тебе забыть, что они здесь.',
+    '{rest} смотрят, лёжа рядом, и ждут своего — а пока касаются тебя то рукой, то губами, то волосами.',
+    'Чьи-то руки на твоих плечах, чьи-то губы на спине — {rest} не умеют ждать спокойно.'],
+  sg: ['{rest} не ждёт в стороне: целует твои плечи, гладит спину, шепчет на своём — и ни на миг не даёт тебе забыть, что она здесь.',
+    '{rest} смотрит, лёжа рядом, и ждёт своего — а пока касается тебя то рукой, то губами, то волосами.']};
 const G_RHYTHM = ['Огонь трещит, где-то кричит ночная птица, а вы двигаетесь все вместе, как одно большое живое тело.',
   'Кто-то из них запевает вполголоса старую лесную песню, и под этот напев вы движетесь, как в хороводе, — то медленно, то быстрее.',
   'Время перестаёт идти. Есть только жар, дыхание, их голоса, и то, как они по очереди зовут тебя по имени.'];
@@ -4590,9 +4592,9 @@ const GL = {
   pod: {front: ['Грудь у {nG} небольшая и твёрдая, живот в мышцах — она вся как натянутая тетива.', 'У {nG} плоский твёрдый живот лучницы; ты ведёшь по нему губами, и мышцы вздрагивают.'],
     back: ['Под гладкой кожей {nG} перекатываются мышцы — как у рыси перед прыжком, — а ягодицы тугие, как у бегуньи.', 'Плечи у {nG} сильные, спина сухая, жилистая, и она держит тебя крепче, чем иной мужик.'],
     whole: ['{n} поджарая, сильная, в ней нет ни капли лишнего — одна сила и жар.']}};
-const glimpse = (g, m, nm, zone, salt) => { const b = C.buildOf ? C.buildOf(g, m) : 'ladnaya', L = (GL[CLS(b)] || GL.mid)[zone] || GL.mid.whole;
+const glimpse = (g, m, nm, zone, salt, noMark) => { const b = C.buildOf ? C.buildOf(g, m) : 'ladnaya', L = (GL[CLS(b)] || GL.mid)[zone] || GL.mid.whole;
   let t = pick(L, salt + nm + zone).replace(/\{nG\}/g, decl(nm, 'g')).replace(/\{n\}/g, nm);
-  try { const lk = C.looksOf ? C.looksOf(g, m) : null; if (lk && lk.mark && hsh(salt + nm + 'mk') % 3 === 0) t += ` А вот и её примета — ${lk.mark}; ты целуешь её, как знакомую.`; } catch (e) {}
+  try { const lk = C.looksOf ? C.looksOf(g, m) : null; if (!noMark && lk && lk.mark && hsh(salt + nm + 'mk') % 3 === 0) t += ` А вот и её примета — ${lk.mark}; ты целуешь её, как знакомую.`; } catch (e) {}
   return t; };
 const decl = (n, c) => { try { return G.Q && G.Q.decl ? G.Q.decl(n, 'f')[c] : n; } catch (e) { return n; } };
 const groupNight = (g, h, L, where, tier) => { const place = placeOf(where, tier), s = h.id + day(g) + place + L.length, names = callNames(L).slice(0, 5); L = L.slice(0, 5);
@@ -4608,10 +4610,10 @@ const groupNight = (g, h, L, where, tier) => { const place = placeOf(where, tier
   P.push(f(pick((cold && COLD_OPEN[place]) || OPEN[place] || OPEN.koster, s + 'o'), 0, 1));
   P.push(f(pick(names.length === 2 ? G_UND[2] : G_UND.n, s + 'u'), 0, 1));
   /* тела — по позам: каждая показана, когда она в центре, и с той стороны, с какой её видно; у каждой — не больше двух ракурсов, и не одинаковых */
-  const shown = {}; const look = (i, zone) => { const k = R0[i % R0.length], nm = names[k], had = shown[k] || []; if (had.length >= 2) return; let z = zone; if (had.includes(z)) z = ['front', 'back', 'whole'].find(x => !had.includes(x)); shown[k] = had.concat(z); P.push(glimpse(g, L[k], nm, z, s)); };
+  const shown = {}; const look = (i, zone) => { const k = R0[i % R0.length], nm = names[k], had = shown[k] || []; if (had.length >= 2) return; let z = zone; if (had.includes(z)) z = ['front', 'back', 'whole'].find(x => !had.includes(x)); shown[k] = had.concat(z); P.push(glimpse(g, L[k], nm, z, s + z, had.length > 0)); };
   P.push(f(pick(G_TOUCH, s + 't1'), 0, 1));
   /* круг 1: а и б */
-  const p1 = hsh(s + 'p1') % G_POSE.length, Q1 = G_POSE[p1]; P.push(f(Q1.t, 0, 1)); look(0, Q1.za); if (names.length > 2) P.push(f(pick(G_REST, s + 'r1'), 0, 1).replace(/\{rest\}/g, listN(restOf(0, 1))));
+  const p1 = hsh(s + 'p1') % G_POSE.length, Q1 = G_POSE[p1]; P.push(f(Q1.t, 0, 1)); look(0, Q1.za); if (names.length > 2) { const RR = restOf(0, 1); P.push(f(pick(RR.length > 1 ? G_REST.pl : G_REST.sg, s + 'r1'), 0, 1).replace(/\{rest\}/g, listN(RR))); }
   P.push(f(pick(G_SWAP, s + 's1'), 0, 1)); look(1, Q1.zb === 'whole' ? 'back' : Q1.zb);
   /* круг 2: в и г (или г один) */
   if (names.length >= 3) { const two = names.length >= 4;
