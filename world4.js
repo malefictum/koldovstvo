@@ -29465,7 +29465,7 @@ const secretOf = (g, W) => { if (!C.fsecOf || !C.fsecPerson || !((W.role && W.at
 const SC = {};
 SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back = c.back || 'map';
   if (!W) return {title: 'Ночь', bg: 'tavern', lines: [['n', 'Утро. Говорить уже не о чем — день начался.']], choices: [{t: 'Встать', do: g2 => { g2.plCur = null; return back; }}]};
-  const P = C.pillowOn(g, c.key), T = temperOf(g, W), lines = [['n', W.sav ? fill('{n} лежит, отвернувшись к стене, и говорит не заученным голосом — своим, хриплым со сна: «Спрашивай. Сейчас можно. Днём я опять стану той, за кого платят».', W) : fill(OPEN[T] || OPEN.spok, W)]].concat(c.log || []), ch = [];
+  const P = C.pillowOn(g, c.key), T = temperOf(g, W), lines = (c.night ? [['n', c.night]] : []).concat([['n', W.sav ? fill('{n} лежит, отвернувшись к стене, и говорит не заученным голосом — своим, хриплым со сна: «Спрашивай. Сейчас можно. Днём я опять стану той, за кого платят».', W) : fill(OPEN[T] || OPEN.spok, W)]]).concat(c.log || []), ch = [];
   QS.forEach(q => { if (P.asked[q.id]) return; ch.push({t: q.t, do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2) return 'pillow'; P2.asked[q.id] = day(g2);
     const a = fill((W2.sav && SAV[q.id] ? SAV[q.id] : ANS[q.id])(g2, W2), W2); g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«' + q.t + '»'], [first(W2.n), '«' + a + '»']]).slice(-10)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }}); });
   if (W.sav && !P.asked.out) ch.push({t: 'Хочешь уйти отсюда?', do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2 || !W2.sav) return 'pillow'; P2.asked.out = day(g2); const a = fill(SAV.out(g2, W2), W2);
@@ -29646,10 +29646,11 @@ const night = (g, h, P) => {
   if (C.kvTooDrunk && C.kvTooDrunk(h)) { g.tcCur.last = `Наверху ${h.name} падает на лавку и засыпает, не сняв сапог. ${first(P.n)} хохочет, накрывает тебя своим платком — и уходит. Ночи не случилось.`; C.note(g, g.tcCur.last); return 'tc_table'; }
   const t = pickH([`Комната наверху тесная, лавка узкая, внизу гудит корчма. ${first(P.n)} задвигает засов — и до утра вам нет дела ни до кого.`,
     `${first(P.n)} тянет тебя по скрипучей лестнице, смеясь и шикая на самих себя. Дверь, засов, темнота — и хмель уходит куда-то, остаётся только ${sx(P, 'он', 'она')}.`], P.pid + day(g));
-  C.note(g, t); try { C.kvAfter(g, h, {kind: 'guest', p: {n: P.n, sex: P.sex, st: P.st}, spirit: 2}); } catch (e) {} relUp(g, P, 2); if (C.passH) try { C.passH(g, 3); } catch (e) {}
+  let more = []; try { more = C.kvAfter(g, h, {kind: 'guest', p: {n: P.n, sex: P.sex, st: P.st}, spirit: 2}) || []; } catch (e) {}
+  const t2 = more.length && more[0].length > 200 ? more[0] : t; C.note(g, t2); more.slice(more[0] === t2 ? 1 : 0).forEach(x => C.note(g, x)); relUp(g, P, 2); if (C.passH) try { C.passH(g, 3); } catch (e) {}
   const key = P.role ? 'm:' + P.role + '@' + P.at : 'tc:' + P.pid;
   if (C.pillowMark && C.pillowOpen) { C.pillowMark(g, key, h, P.role ? null : {gen: 1, n: P.n, sex: P.sex, face: P.face, t: P.t, ref: ref(P), tf: P.tf ? {at: P.at, id: P.tf} : null});
-    g.tcCur = null; g.plCur = {key, back: 'tavern_drink', bg: 'tavern', log: [['n', t]]}; return 'pillow'; }
+    g.tcCur = null; g.plCur = {key, back: 'tavern_drink', bg: 'tavern', night: t2, log: []}; return 'pillow'; }
   g.tcCur.last = t; return 'tc_table'; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
