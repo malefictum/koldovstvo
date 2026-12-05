@@ -30180,3 +30180,224 @@ if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) { let pre = null
   return r; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* battle_story.js */
+/* Колдовство — «Как было»: короткий рассказ о бое в окне итога (Ник 5.12: «генераторы — где ещё применить»).
+   • По ходу боя запоминается главное: кто первым пустил кровь, кто свалил самого страшного врага, кто бил лучше всех,
+     кто прикрыл товарища, кого вытащили из-под смерти перевязкой или зельем, кто пал, бежали ли враги.
+   • После боя — абзац из трёх-пяти фраз: зачин по исходу и тяжести, два-три самых ярких дела, концовка. Имена — только в
+     именительном падеже; глаголы по полу героя. Ни чисел, ни долей.
+   • Недавние фразы не повторяются и от боя к бою (g.bsUsed); память ударов рассказа боя (narr.js) тоже живёт через бои (g.btNarr).
+   • Наружу: res.story у C.battleEnd; окно итога показывает его. C.BS_GEN — запас фраз (для тестов). */
+(function (G) {
+'use strict';
+const C = G.C, B = G.B;
+if (!C || !B || !C.battleEnd) return;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const sx = u => (u && (u.sex || (u.ref && u.ref.sex))) === 'f' ? 'f' : 'm';
+const fillU = (t, o) => String(t).replace(/\{(\w+)\}/g, (m, k) => o[k] != null ? o[k] : m)
+  .replace(/\[([^\]|]*)\|([^\]]*)\]/g, (m, a, b) => sx(o._a) === 'f' ? b : a)   // [м|ж] — по полу того, кто делал (A)
+  .replace(/<([^>|]*)\|([^>]*)>/g, (m, a, b) => sx(o._t) === 'f' ? b : a);       // <м|ж> — по полу того, с кем случилось (T)
+const ours = u => u && u.side === 'party' && !u.phantom && u.summonLeft == null && (u.kind === 'hero' || u.kind === 'merc');
+const foe = u => u && u.side === 'foe';
+
+/* ---------- запас ---------- */
+const P = {
+  open: {
+    easy: ['Бой вышел коротким.', 'Враг не успел толком опомниться.', 'Всё решилось быстро, почти без крови для своих.', 'Схватка кончилась, едва начавшись.', 'Дело сделали споро, без лишней возни.'],
+    mid: ['Бой как бой: без чудес, но и без глупостей.', 'Пришлось повозиться, но отряд держал строй.', 'Враг упирался, да недолго.', 'Сшибка вышла крепкой, но справились.'],
+    hard: ['Бой выдался тяжёлым.', 'Этот бой дался дорого.', 'Долго никто не мог взять верх.', 'Рубились до хрипоты, и победа не раз качалась.', 'Победили, но едва держась на ногах.'],
+    grim: ['Победа есть, но радоваться ей не хочется.', 'Поле осталось за вами — и не все с него поднялись.', 'Бой выигран дорогой ценой.'],
+    lost: ['Бой проигран.', 'Враг оказался сильнее.', 'В этот раз удача отвернулась.', 'Не устояли.'],
+    fled: ['Пришлось отступить.', 'Отряд ушёл с поля — не до победы, живыми бы выбраться.', 'Отступили, пока было кому отступать.'],
+  },
+  first: ['Первым кровь пустил[|а] {A}.', 'Первый удар, что достал врага, [нанёс|нанесла] {A}.', '{A} [начал|начала] этот бой — и сразу удачно.'],
+  boss: ['Тяжелее всего пришлось с главным врагом — {T}; последний удар [нанёс|нанесла] {A}.', 'Страшнее всех на том поле — {T}; верх и тут [взял|взяла] {A}.', '{A} [вышел|вышла] против самого страшного — {T} — и [устоял|устояла].', 'Самого грозного добил[|а] {A}: {T} больше не встанет.'],
+  mvp: ['Больше всех врагов положил[|а] {A}.', '{A} в тот день [бился|билась] за троих.', 'Где был[|а] {A}, там враги и ложились.', 'Лучше всех в этом бою [показал|показала] себя {A}.'],
+  crit: ['Лучший удар того боя [нанёс|нанесла] {A}.', '{A} [нанёс|нанесла] удар, который запомнят надолго.', '{A} однажды [нашёл|нашла] ровно ту щель, что надо, — и не [промахнулся|промахнулась].'],
+  guard: ['Если бы не {A}, {T} мог<|ла> бы и не встать: щит принял удар на себя.', '{A} [заслонил|заслонила] собой товарища — {T} уцелел<|а>.', '{T} цел<|а> благодаря щиту: {A} [стоял|стояла] рядом.'],
+  saved: ['{T} упал<|а> при смерти, но {A} [успел|успела] вовремя.', '{T} уже лежал<|а> в крови, когда {A} [дотянулся|дотянулась] и [перевязал|перевязала] раны.', 'Ещё немного — и {T} <истёк|истекла> бы кровью; {A} не [дал|дала].'],
+  selfsave: ['{T} упал<|а>, но поднял<ся|ась> — зелье вернуло силы.', '{T} был<|а> на краю, да выкарабкал<ся|ась>.'],
+  fallen: ['Не все вернулись: {T} остал<ся|ась> на том поле.', '{T} пал<|а> в этом бою.', '{T} больше не поднимется — этот бой стал <его|её> последним.'],
+  fled: ['Под конец враги не выдержали и бежали.', 'Последние враги дрогнули и кинулись наутёк.', 'Уцелевшие враги бросились врассыпную.'],
+  close: {
+    won: ['Кто-то садится прямо на землю и долго смотрит в одну точку.', 'Оружие обтирают пучком травы, молча, не глядя друг на друга.', 'Где-то каркает ворона — первая, кто решился подать голос.', 'Сердце ещё колотится, а ноги уже ватные.', 'Перевязали, что надо, подобрали, что годится, — пора уходить.', 'Теперь можно перевести дух.', 'Отдышались, перевязали царапины — и дальше.', 'Тишина после боя звенит в ушах.', 'Руки ещё дрожат, но дело сделано.', 'Кто-то смеётся — громко, нервно, от облегчения.'],
+    grim: ['Над павшими стоят, сняв шапки.', 'Победа горчит, как полынь.', 'Павших надо проводить по-людски.', 'Над полем долго стоит тишина.', 'Никто не говорит ни слова.'],
+    lost: ['Уходят, не оглядываясь, — оглядываться стыдно.', 'Зализывать раны придётся долго.', 'Живы — и то ладно.', 'Раны заживут, а урок останется.', 'Злость останется — и пригодится.'],
+  },
+};
+C.BS_GEN = P;
+const ORD = [P.first, P.crit, P.mvp, P.boss, P.guard, P.saved, P.selfsave, P.fled, P.fallen]; // рассказ идёт по ходу боя
+const pickU = (g, L, tag, salt) => { if (!L || !L.length) return ''; const U = (g.bsUsed = Array.isArray(g.bsUsed) ? g.bsUsed : []);
+  const ids = L.map(x => hsh(x)), free = ids.filter(i => !U.includes(i)), last = i => U.lastIndexOf(i);
+  const id = free.length ? free[hsh(salt + tag) % free.length] : ids.slice().sort((a, b) => last(a) - last(b))[0]; // всё звучало — то, что звучало давнее всех
+  U.push(id); while (U.length > 80) U.shift(); return L[ids.indexOf(id)]; };
+
+/* ---------- ход боя: что запомнить ---------- */
+const st = S => (S.bstory = S.bstory || {first: null, kills: {}, crit: {}, boss: null, guard: null, saved: [], fallen: [], fled: 0});
+{ const d0 = B.damage; B.damage = function (S, t, d, src, by) { const was = t && {down: t.down, dead: t.dead}; const r = d0.apply(this, arguments);
+  try { if (S && t && by) { const s = st(S);
+    if (foe(t) && ours(by) && d > 0 && !s.first) s.first = by.id;
+    if (foe(t) && ours(by) && !was.dead && (t.dead || t.down)) { s.kills[by.id] = (s.kills[by.id] || 0) + 1; if (!s.bossBy && t.id === bossOf(S)) s.bossBy = by.id; } } } catch (e) {}
+  return r; }; }
+{ const e0 = B.ev; B.ev = function (S, o) { try { if (S && o) { const s = st(S);
+    if (o.kind === 'hit' && o.crit && ours(B.U(S, o.by))) s.crit[o.by] = (s.crit[o.by] || 0) + 1;
+    if (o.kind === 'block' && !s.guard && ours(B.U(S, o.tid))) { const v = (S.units || []).find(x => x.guardedBy === o.tid && ours(x)); if (v) s.guard = {a: o.tid, t: v.id}; } } } catch (e) {}
+  return e0.apply(this, arguments); }; }
+['bandage', 'potion', 'layHands'].forEach(k => { const f0 = B[k]; if (!f0) return; B[k] = function (S, u, t) { const was = t && t.down && !t.dead; const r = f0.apply(this, arguments);
+  try { if (S && was && ours(t) && (t.stable || !t.down)) st(S).saved.push({a: u && u.id, t: t.id}); } catch (e) {} return r; }; });
+const bossOf = S => { const F = (S.units || []).filter(x => foe(x) && x.summonLeft == null); if (F.length < 2) return F[0] && (F[0].hpMax >= 25 ? F[0].id : null);
+  const s = F.slice().sort((a, b) => (b.hpMax || 0) - (a.hpMax || 0)); return (s[0].hpMax || 0) >= 1.5 * (s[1].hpMax || 1) && s[0].name !== s[1].name ? s[0].id : null; };
+
+/* ---------- рассказ ---------- */
+C.battleStory = function (g, S) { if (!g || !S) return '';
+  const s = st(S), U = id => B.U(S, id), salt = (S.title || '') + '|' + (g.day || 1) + '|' + (g.battles || 0), party = (S.units || []).filter(ours);
+  const fallen = party.filter(u => u.dead), downs = party.filter(u => u.down && !u.dead), won = S.over === 'win', fled = S.over === 'fled' || S.over === 'flee';
+  const hard = fallen.length || downs.length || s.saved.length || (S.round || 1) > 6;
+  const out = [], tag = k => k + '|' + out.length, nm = u => u && u.name;
+  out.push(pickU(g, won ? (fallen.length ? P.open.grim : hard ? P.open.hard : (S.round || 1) <= 3 ? P.open.easy : P.open.mid) : fled ? P.open.fled : P.open.lost, 'open', salt));
+  const mid = [];
+  fallen.forEach(u => mid.push({w: 10, t: P.fallen, o: {T: nm(u), _t: u}}));
+  s.saved.forEach(x => { const a = U(x.a), t = U(x.t); if (!t || t.dead) return; mid.push(a && a !== t ? {w: 7, t: P.saved, o: {A: nm(a), T: nm(t), _a: a, _t: t}} : {w: 5, t: P.selfsave, o: {T: nm(t), _t: t}}); });
+  if (s.bossBy && won) { const a = U(s.bossBy), b = U(bossOf(S)); if (a && b) mid.push({w: 8, t: P.boss, o: {A: nm(a), T: nm(b), _a: a, _t: b}}); }
+  if (s.guard) { const a = U(s.guard.a), t = U(s.guard.t); if (a && t && !t.dead) mid.push({w: 6, t: P.guard, o: {A: nm(a), T: nm(t), _a: a, _t: t}}); }
+  const kv = Object.entries(s.kills).sort((a, b) => b[1] - a[1]); if (kv.length && kv[0][1] >= 2 && (!kv[1] || kv[0][1] > kv[1][1])) { const a = U(kv[0][0]); if (a && String(a.id) !== String(s.bossBy)) mid.push({w: 5, t: P.mvp, o: {A: nm(a), _a: a}}); }
+  const cv = Object.keys(s.crit); if (cv.length) { const a = U(cv[hsh(salt + 'c') % cv.length]); if (a) mid.push({w: 3, t: P.crit, o: {A: nm(a), _a: a}}); }
+  if (s.first && won && !(S.round > 1 && hsh(salt + 'f') % 2)) { const a = U(s.first); if (a) mid.push({w: 2, t: P.first, o: {A: nm(a), _a: a}}); }
+  if (won && (S.units || []).some(x => foe(x) && x.fled)) mid.push({w: 4, t: P.fled, o: {}});
+  const usedA = new Set(), pick3 = mid.sort((a, b) => b.w - a.w).filter(m => { const solo = [P.first, P.crit, P.mvp, P.boss].includes(m.t); if (solo && m.o._a && usedA.has(m.o._a)) return false; if (m.o._a) usedA.add(m.o._a); return true; });
+  pick3.slice(0, 3).sort((a, b) => ORD.indexOf(a.t) - ORD.indexOf(b.t)).forEach(m => out.push(fillU(pickU(g, m.t, tag('m'), salt), m.o)));
+  out.push(pickU(g, fallen.length ? P.close.grim : won ? P.close.won : P.close.lost, 'close', salt));
+  return out.filter(Boolean).join(' ');
+};
+
+/* память рассказа ударов — через бои */
+if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g) { const S = bs0.apply(this, arguments);
+  try { if (S && g && !g.net) { g.btNarr = g.btNarr && typeof g.btNarr === 'object' ? g.btNarr : {}; S.narr = g.btNarr; } } catch (e) {} return S; }; }
+{ const be0 = C.battleEnd; C.battleEnd = function (g, S) { let story = ''; try { story = C.battleStory(g, S); } catch (e) {} const res = be0.apply(this, arguments);
+  try { if (res && story && !(S && S.walk && !S.walk.fight)) res.story = story; } catch (e) {} return res; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* saga.js */
+/* Колдовство — сказание о вас и хвосты молвы (Ник 5.12: генераторы — «слухи из настоящих событий» и «летопись похода»).
+   А. МОЛВА (w2_fame, «О вас говорят»): у пересказа теперь бывает хвост — что рассказчик думает сам, своим голосом
+      (народ, люди Ока, старая вера, тихие люди; доброе или худое). Хвосты не повторяются подряд (g.sgUsed).
+   Б. СКАЗАНИЕ: у стойки в корчме — «Попросить сказителя сложить сказание о вас» (за небольшую плату, раз в несколько дней
+      в одном месте). Старый сказитель складывает рассказ из того, что с вами было на самом деле: кто вы и откуда, сколько
+      дорог позади, сколько битв (словами), кто пал и где, кого взяли в жёны (мужья), дети, памятные дела героев, слава в крае.
+      Голос — сказительский, по-старому. Без чисел. Работает в любой главе и в Вечном мире.
+   Наружу: C.sagaText(g) → массив абзацев; C.SAGA_GEN — запас (для тестов); C.SAGA = числа (тайна мастера). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf) return;
+C.SAGA = Object.assign({PRICE: 60, AGAIN: 5, TAIL: 0.55}, C.SAGA || {});
+const K = () => C.SAGA;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const day = g => (g && g.day) || 1;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const pickU = (g, L, tag) => { if (!L || !L.length) return ''; const U = (g.sgUsed = Array.isArray(g.sgUsed) ? g.sgUsed : []);
+  const ids = L.map(x => hsh(x)), free = ids.filter(i => !U.includes(i)), last = i => U.lastIndexOf(i);
+  const id = free.length ? free[hsh(tag + '|' + day(g) + '|' + U.length) % free.length] : ids.slice().sort((a, b) => last(a) - last(b))[0];
+  U.push(id); while (U.length > 120) U.shift(); return L[ids.indexOf(id)]; };
+const sx = (t, sex) => String(t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (m, a, b) => sex === 'f' ? b : a);
+
+/* ================= А. хвосты молвы ================= */
+const TAIL = {
+  folk: {good: ['Вот бы и мне так — да куда мне.', 'Здоровья им — и подольше.', 'Таких бы побольше — глядишь, и жить стало бы легче.', 'Я им первый налью, коли зайдут.', 'Детям своим рассказываю — пусть знают, что так бывает.', 'Брешут, поди, наполовину. Но и половины хватит.'],
+    bad: ['Держался бы ты от таких подальше, вот что скажу.', 'Худое дело худом и аукнется.', 'Мне до них дела нет — лишь бы к нам не совались.', 'Люди всякое болтают, да дыма без огня не бывает.', 'Встретишь — улыбайся и молчи.']},
+  oko: {good: ['Око видит усердных и не забывает.', 'Порядку от них прибыток — и то ладно.', 'Пусть служат дальше, пока служат верно.'],
+    bad: ['Помяни моё слово — доиграются.', 'Имена записаны. Остальное — дело времени.', 'Око терпеливо. Но не бесконечно.', 'Таких рано или поздно приводят к ответу.']},
+  kap: {good: ['Деды бы ими гордились.', 'Лес таких помнит и бережёт.', 'Старые боги не слепы — им зачтётся.'],
+    bad: ['Лес обиды не забывает. Лес подождёт.', 'Чужаки — они чужаки и есть.', 'Велес видит всё. И с этим разберётся сам.']},
+  nav: {good: ['Полезные люди. Таких не трогают — до поры.', 'Запомни лица. Пригодятся.'], bad: ['Долг платежом красен. А у них долгов — как у собаки блох.', 'Ночь длинная. Всякое случается.']},
+};
+if (C.fameTell) { const ft0 = C.fameTell; C.fameTell = function (g, d, reg, salt) { const T = ft0.apply(this, arguments);
+  try { if (T && g && !g.net && hsh((d && d.id) + '|' + (salt || '') + '|tl') % 100 < K().TAIL * 100) { const L = ((TAIL[T.voice] || TAIL.folk)[T.tone] || TAIL.folk.good);
+    T.text = T.text.replace(/\s*$/, '') + ' ' + pickU(g, L, 'tail' + T.voice + T.tone); } } catch (e) {}
+  return T; }; }
+
+/* ================= Б. сказание ================= */
+const P = {
+  open: ['Сядьте ближе, люди добрые, — сказитель отставляет кружку, — да слушайте, пока говорю.', 'Старый сказитель долго молчит, глядя в огонь, а потом начинает — тихо, нараспев:', 'Сказитель трогает седую бороду и говорит так, будто читает по невидимой книге:', 'Не сказка то и не байка, — начинает сказитель, — а быль, хоть и чуть прибавлена.'],
+  when: ['Сказ этот зовут {camp}, и было то не при дедах, а почти при нас.', 'Зовут этот сказ {camp}; случилось всё в Порубежье, в недавние годы, когда дороги ещё помнили старых богов.', 'Было то в Порубежье, а сказ про то зовут {camp} — кто там бывал, тот знает, какие там ночи.'],
+  whenFree: ['Было то в Порубежье, там, где {camp}, в недавние годы, когда дороги ещё помнили старых богов.', 'Случилось то — {camp} не даст соврать — не при дедах, а почти при нас.', 'Кто бывал там, где {camp}, тот знает, какие там ночи. Там это и было.'],
+  who: ['Звали [его|её] {name}; родом [он|она] {ppl}, ремеслом — {cls}.', 'Был[|а] среди них {name} — {ppl} родом, а по ремеслу {cls}.', '{name} [вёл|вела] их — {ppl} по крови, {cls} по ремеслу.'],
+  party: ['А рядом шли: {list}.', 'И не [один|одна] [шёл|шла] — с [ним|ней] были {list}.', 'Плечом к плечу с [ним|ней] стояли {list}.'],
+  party1: ['А рядом <шёл|шла> {list}.', 'И не [один|одна] [шёл|шла] — <верный товарищ|верная подруга> {list} всегда был<|а> рядом.', 'Плечом к плечу с [ним|ней] <стоял|стояла> {list}.'],
+  alone: ['И [шёл|шла] [он|она] один[|а], без товарищей, — так тоже бывает.', '[Шёл|Шла] [он|она] в одиночку, и дорога [ему|ей] была за товарища.'],
+  road: {
+    short: ['Дорога у них ещё только начиналась.', 'Немного ещё прошли они — да уже было что рассказать.'],
+    mid: ['Немало дорог они исходили, немало переправ перешли.', 'Сапоги у них стёрлись не раз и не два.'],
+    long: ['Долгие месяцы ходили они по тем краям, и края их запомнили.', 'Не одну луну сменили они в пути — весной выходили, а уже и снег не раз ложился.'],
+    year: ['Не один год прошёл с тех пор, как они вышли в дорогу; иные из тех, кто встречал их молодыми, уже седые.', 'Годы ушли на ту дорогу, и годы её не закончили.'],
+  },
+  war: {
+    none: ['Меча они ещё почти не обнажали — и то к лучшему.', 'Крови на них пока немного — дорога была к ним милостива.'],
+    few: ['Бились они не часто, но когда бились — без страха.', 'Было и сражений несколько, и каждое помнят.'],
+    many: ['Сражений за ними — не сосчитать, и врагов полегло без счёта.', 'Где они проходили, там после долго находили кости да ржавое железо.', 'Бились они так часто, что гусляры сбились со счёта.'],
+  },
+  fallen: ['Но не все дошли: {name} пал[|а] — там, где зовут {place}.', 'Не вернулся с дороги {name} — земля у места, что зовут {place}, приняла [его|её].', 'Там, где {place}, остался лежать {name}. Помнят [его|её] свои — и сказ помнит.'],
+  fallenMany: ['Многих они потеряли в пути: {list}. Пусть земля им будет пухом.', 'Дорога взяла своё: {list} — не дошли. Их имена произносят вполголоса.'],
+  love: {
+    forest: ['А сердце [его|её] взяла лесная дева — {sp}; повенчались они по лесному закону, у огня, без чужих глаз.', 'Взял [он|она] в жёны лесную — {sp}, ведьмину кровь; говорят, с тех пор волки обходят их стороной.'],
+    wed: ['И нашлась [ему|ей] пара — {sp}; повенчались они честь по чести.', 'А дома [его|её] ждали — {sp}, [жена|муж] верн[ая|ый] и терпелив[ая|ый].'],
+    left: ['Была у [него|неё] и [жена|муж] — {sp}; да дорога развела.'],
+  },
+  kids: ['И дети у [него|неё] пошли — {list}; растут, говорят, бойкими.', 'А в доме [его|её] уже бегают дети — {list}, — и спрашивают, скоро ли вернётся.'],
+  deeds: ['И ещё о [нём|ней] помнят: {list}.', 'Люди запомнили и такое: {list}.', 'А по сёлам до сих пор пересказывают: {list}.'],
+  fame: ['А что о них говорят ныне — так: {w}', 'Молва о них такая: {w}'],
+  close: ['Тут сказу конец — а им ещё нет: дорога у них долгая.', 'На этом сказитель умолкает и протягивает руку за кружкой: дальше, мол, сами допишете.', 'Вот и весь сказ. А что дальше будет — то им самим складывать.', 'Сказитель умолкает. В корчме долго никто не говорит ни слова.'],
+};
+C.SAGA_GEN = P;
+const heroesAll = g => (C.alive ? C.alive(g) : g.heroes || []).filter(h => h && h.kind !== 'merc');
+const lead = g => heroesAll(g).slice().sort((a, b) => (b.level || 0) - (a.level || 0) || (b.kills || 0) - (a.kills || 0))[0] || null;
+const pplOf = h => { const p = (R.PEOPLES || {})[h.people]; return p ? (h.sex === 'f' ? p.f : p.name).toLowerCase() : 'из дальних краёв'; };
+const clsOf = h => { try { return (C.clsNm(h) || '').toLowerCase(); } catch (e) { return 'странник'; } };
+const andList = L => L.length <= 1 ? (L[0] || '') : L.slice(0, -1).join(', ') + ' и ' + L[L.length - 1];
+const regNow = g => { try { const n = (C.CAMPS.free.map.nodes || {})[g.loc]; if (n && n.reg) return n.reg; const z = C.zoneOf ? C.zoneOf(g) : null; return z ? z.id : null; } catch (e) { return null; } };
+const campName = g => { const c = C.CAMPS && C.CAMPS[g.camp]; if (!c) return '«Порубежье»'; if (g.camp === 'free') { try { const id = regNow(g), r = C.FREE_REGIONS && id ? C.FREE_REGIONS.find(x => x.id === id) : null; if (r) return r.name; } catch (e) {} return 'Порубежье'; } return '«' + c.name + '»'; };
+const LOVE_D = /повенчал|обвенчал|сердце отдано|брошен|бросил жену|увёз|увезла/;
+const deedsOf = (g, h) => (h.deeds || []).filter(d => typeof d === 'string' && !LOVE_D.test(d)).slice(-6);
+const kidsOf = g => { try { return (C.kidsFams ? C.kidsFams(g) : []).flatMap(F => F.kids || []).filter(k => k && !k.dead && !k.gone && k.n); } catch (e) { return []; } };
+C.sagaText = function (g) { if (!g) return []; const h = lead(g); if (!h) return []; const f = h.sex === 'f' ? 'f' : 'm', S = t => sx(t, f);
+  const out = [], para = [];
+  out.push(pickU(g, P.open, 'open'));
+  para.push(pickU(g, g.camp === 'free' ? P.whenFree : P.when, 'when').replace('{camp}', campName(g)));
+  para.push(S(pickU(g, P.who, 'who')).replace('{name}', h.name).replace('{ppl}', pplOf(h)).replace('{cls}', clsOf(h)));
+  const others = heroesAll(g).filter(x => x !== h).map(x => x.name).concat((g.mercs || []).filter(m => m && !m.fwComp && !m.vcComp).slice(0, 3).map(m => m.name));
+  const o1 = heroesAll(g).filter(x => x !== h).concat((g.mercs || []).filter(m => m && !m.fwComp && !m.vcComp).slice(0, 3))[0];
+  para.push(S(others.length > 1 ? pickU(g, P.party, 'party').replace('{list}', andList(others.slice(0, 5))) : others.length ? pickU(g, P.party1, 'party1').replace(/<([^>|]*)\|([^>]*)>/g, (m, a, b) => o1 && o1.sex === 'f' ? b : a).replace('{list}', others[0]) : pickU(g, P.alone, 'alone')));
+  const d = day(g); para.push(pickU(g, P.road[d < 15 ? 'short' : d < 60 ? 'mid' : d < 240 ? 'long' : 'year'], 'road'));
+  const b = g.battles || 0; para.push(pickU(g, P.war[b < 2 ? 'none' : b < 10 ? 'few' : 'many'], 'war'));
+  out.push(para.join(' ')); const p2 = [];
+  const fl = (g.fallen || []).filter(x => x && x.name);
+  if (fl.length === 1) p2.push(sx(pickU(g, P.fallen, 'fallen'), fl[0].sex === 'f' ? 'f' : 'm').replace('{name}', fl[0].name).replace('{place}', fl[0].place || 'чистое поле'));
+  else if (fl.length > 1) p2.push(pickU(g, P.fallenMany, 'fallenM').replace('{list}', andList(fl.slice(-5).map(x => x.name))));
+  const sp = h.spouse && h.spouse.n; if (sp) { let forest = !!(h.spouse.forest); try { if (!forest && C.wifeKind && h.spouse.role) forest = C.wifeKind(g, h.spouse.role + '@' + h.spouse.at) === 'forest'; } catch (e) {}
+    const left = (h.deeds || []).some(x => /брошен|бросил жену/.test(x) && x.includes(sp)); p2.push(S(pickU(g, P.love[left ? 'left' : forest ? 'forest' : 'wed'], 'love')).replace('{sp}', sp)); }
+  const ks = kidsOf(g); if (ks.length) p2.push(S(pickU(g, P.kids, 'kids')).replace('{list}', andList(ks.slice(0, 4).map(k => k.n))));
+  const dd = deedsOf(g, h); if (dd.length) { const pick = dd.filter((x, i) => hsh(x + day(g)) % 2 === 0 || i === dd.length - 1).slice(-4); const grp = []; pick.forEach(x => { const m = x.match(/^(.*?): (.*)$/), v = m ? m[1] : x, o = m ? m[2] : ''; const G0 = grp.find(y => y.v === v); if (G0 && o) G0.o.push(o); else grp.push({v, o: o ? [o] : []}); });
+    p2.push(S(pickU(g, P.deeds, 'deeds')).replace('{list}', grp.map(y => y.v.replace(/^./, c => c.toLowerCase()) + (y.o.length ? ' — ' + andList(y.o) : '')).join('; '))); }
+  try { if (g.camp === 'free' && C.fameWord && regNow(g)) { const w = C.fameWord(g, regNow(g)); if (w) p2.push(pickU(g, P.fame, 'fame').replace('{w}', (w[0].toLowerCase() + w.slice(1)).replace(/(^|[^а-яё])о вас/gi, '$1о них').replace(/(^|[^а-яё])ваш(их|и|е|ей)/gi, '$1их').replace(/(^|[^а-яё])вам(?![а-яё])/gi, '$1им').replace(/(^|[^а-яё])вас(?![а-яё])/gi, '$1их'))); } } catch (e) {}
+  if (p2.length) out.push(p2.join(' '));
+  out.push(pickU(g, P.close, 'close'));
+  return out.filter(Boolean); };
+
+/* ---------- у стойки ---------- */
+const SC = {};
+SC.saga = g => { const T = g.sagaLast || []; return {title: 'Сказание о вас', bg: 'tavern', art: 'tavern', lines: T.map(t => ['n', t]), choices: [{t: 'Вернуться к стойке', free: 1, go: 'tavern_drink'}]}; };
+Object.values(C.CAMPS || {}).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || id !== 'tavern_drink' || !g || g.net || !Array.isArray(sc.choices) || !lead(g)) return sc;
+    const S0 = (g.sagaAt = g.sagaAt || {}), was = S0[g.loc], fresh = was != null && day(g) - was < K().AGAIN;
+    let i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0; const back = sc.choices.findIndex(c => /^Назад/.test(c.label || c.t || ''));
+    const c = {i, label: `Попросить сказителя сложить сказание о вас — ${R.priceText(K().PRICE)}`, t: '',
+      do: g2 => { if (g2.purse < K().PRICE) return 'tavern_drink'; g2.purse -= K().PRICE; (g2.sagaAt = g2.sagaAt || {})[g2.loc] = day(g2); g2.sagaLast = C.sagaText(g2); if (C.note) C.note(g2, 'Сказитель сложил о вас сказание.'); return 'saga'; }};
+    if (fresh) c.dis = 'сказитель своё уже сказал — приходите позже'; else if (g.purse < K().PRICE) c.dis = 'не хватает серебра';
+    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, c); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
