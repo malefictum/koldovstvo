@@ -29716,7 +29716,7 @@ C.FIG_BUILD = FIG;
 C.figureOf = function (g, x, salt) { const b = C.buildOf(g, x); if (!b || !FIG[b]) return null; const L = C.looksOf(g, x), f = x.sex !== 'm', s = String(salt || '');
   const base = FIG[b][hsh(s + b) % FIG[b].length];
   const extra = f ? `Волосы у неё ${L.hair}, кожа ${L.skin}, а ${L.mark} — то, что ты узнал бы из тысячи.` : `Волосы у него ${L.hair}, а ${L.mark} белеет в полутьме.`;
-  return hsh(s + 'mk') % 2 ? base + ' ' + extra : base; };
+  return (x.forest || x.fromBansh || x.fwComp || hsh(s + 'mk') % 2) ? base + ' ' + extra : base; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -29798,7 +29798,7 @@ const SAY = {
 const END = {
   hungry: ['Потом {n} садится на краю, растрёпанная, злая на себя, и долго пьёт воду из ковша, проливая на подбородок.', 'Под утро она отворачивается к стене: «Не гляди так. Я не гулящая. Я просто живая».', 'К утру у тебя расцарапана спина, а у неё на губе кровь — своя.', 'Она лежит, глядя в потолок пустыми глазами: «Никто до меня не дотрагивался. Только кулаком».'],
   hot: ['К рассвету вы лежите мокрые и без сил, сплетённые руками и ногами, и смеётесь неизвестно чему.', 'Под утро на твоей шее — тёмные следы [его|её] губ.', 'Засыпаете вы уже на рассвете, когда петухи давно откричали.'],
-  wild: ['Под утро она плачет у тебя на груди без слов и целует каждый синяк, что сама оставила.', 'Утром она спит поперёк тебя, как кошка, закинув тяжёлое загорелое бедро.', 'На рассвете она долго водит пальцами по твоим бровям, губам, ключицам, словно проверяя, что ты настоящ<ий|ая>.'],
+  wild: ['Под утро она плачет у тебя на груди без слов и целует каждый синяк, что сама оставила.', 'Утром она спит поперёк тебя, как кошка, закинув на тебя тяжёлое тёплое бедро.', 'На рассвете она долго водит пальцами по твоим бровям, губам, ключицам, словно проверяя, что ты настоящ<ий|ая>.'],
   forest: ['Под утро она спит, свернувшись у тебя на груди, и во сне держит тебя за палец.', 'На рассвете она уходит к воде, не одеваясь, и возвращается вся в каплях, холодная и смеющаяся.'],
   usual: ['Засыпаете вы, не размыкая рук.', 'Утром {n} долго не отпускает тебя: «Ещё чуть-чуть».', '{n} засыпает [первым|первой], уткнувшись тебе в плечо.'],
   cold: ['Утром {n} встаёт раньше тебя и уходит, не оглянувшись.', 'Ты долго лежишь без сна и смотришь в потолок.']};
@@ -29895,18 +29895,20 @@ C.NHEAT_GEN = {PLACE, OPEN, UNDRESS, FIGURE, TOUCH, BODY, MOVE, POSE, PEAK, SAY,
 
 /* ================= сборка без повторов ================= */
 const USED = g => (g.nhUsed = Array.isArray(g.nhUsed) ? g.nhUsed : []);
-const pickU = (g, L, tag, salt) => { if (!L || !L.length) return null; const U = USED(g), ids = L.map((_, i) => tag + '#' + i), free = ids.filter(id => !U.includes(id));
+let BAN_PL = null; // слова, которых не бывает в этом месте (у костра нет печи и подушки)
+const pickU = (g, L, tag, salt) => { if (!L || !L.length) return null; if (BAN_PL) { const L2 = L.filter(x => !BAN_PL.test(x)); if (L2.length) { if (L2.length !== L.length) tag += '~' + L2.length; L = L2; } } const U = USED(g), ids = L.map((_, i) => tag + '#' + i), free = ids.filter(id => !U.includes(id));
   const last = U.slice().reverse().find(x => x.indexOf(tag + '#') === 0), pool = free.length ? free : ids.filter(x => x !== last).length ? ids.filter(x => x !== last) : ids, id = pool[hsh(salt + tag) % pool.length]; U.push(id); while (U.length > K().USED) U.shift(); return L[+id.split('#').pop()]; };
 const seasonCold = g => { try { return (C.seasonOf ? C.seasonOf(g) : 'summer') === 'winter'; } catch (e) { return false; } };
 C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '') + '|' + mode, sx = p.sex === 'm' ? 'm' : 'f';
   let place = o.place || 'izba'; if (place === 'izba' && !seasonCold(g) && o.village && hsh(salt + 'sv') % 100 < K().SENOVAL * 100) place = 'senoval';
+  BAN_PL = ({koster: /порог|постел|печ|лавк|подушк|свеч|лучин|одеял|сен[иях]|стен[уеыа]|изб|на полу/i, senoval: /печ|лавк|подушк|свеч|лучин|сен[иях]|постел|одеял|на полу/i, lesnaya: /лавк|печ|сен[иях]|подушк|свеч/i, korchma: /печ|шкур|сен[иях]|сено/i, svetlica: /шкур|сен[иях]|сено|лучин/i, banya: /печ|подушк|шкур|постел|лучин/i})[place] || null;
   const PL = PLACE[place] || PLACE.izba, cold = seasonCold(g) && PL.cold, pl = cold ? PL.cold : PL.warm;
   const bodyM = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode, BM = BODY[bodyM] || BODY.usual;
   const tk = mode === 'usual' ? (o.temper || 'spok') : mode, sub = (T, k) => { const X = T[k] || (sx === 'm' ? null : null); return X && (X[sx] || (sx === 'f' ? X.f : null)); };
   const und = sub(UNDRESS, tk) || sub(UNDRESS, mode === 'usual' || mode === 'hot' ? 'hot' : tk) || (sx === 'm' ? UNDRESS.spok.m : UNDRESS.hot.f);
   const who = Object.assign({}, o.ref || {}, {n: p.n, sex: p.sex || 'f'}), bld = C.buildOf ? C.buildOf(g, who) : null;
   const own = C.figureOf && bld ? C.figureOf(g, who, salt) : null; // фигура прибита к человеку (body_build.js)
-  const special = sx === 'f' && FIGURE[mode] && FIGURE[mode].f && ((mode === 'wild' || mode === 'forest') ? hsh(salt + 'fg') % 2 === 0 : mode === 'hungry' ? ['statnaya', 'pyshnaya', 'krepkaya', 'ladnaya', 'polnogr', 'figur'].includes(bld) && hsh(salt + 'fg') % 2 === 0 : false);
+  const special = sx === 'f' && FIGURE[mode] && FIGURE[mode].f && ((mode === 'wild' || mode === 'forest') ? !own : mode === 'hungry' ? ['statnaya', 'pyshnaya', 'krepkaya', 'ladnaya', 'polnogr', 'figur'].includes(bld) && hsh(salt + 'fg') % 2 === 0 : false);
   const fig = special ? (mode === 'wild' || mode === 'forest' ? FIGURE.wild.f.concat(FIGURE.forest.f) : FIGURE[mode].f) : own ? [own] : FIGURE.any[sx];
   const tch = sub(TOUCH, tk) || (sx === 'm' ? TOUCH.spok.m : TOUCH.hot.f);
   const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, OPEN[mode], 'O' + mode, salt), pickU(g, und, 'U' + tk + sx, salt), (fig.length === 1 ? fig[0] : pickU(g, fig, 'F' + mode + sx, salt)), pickU(g, tch, 'T' + tk + sx, salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
@@ -29933,7 +29935,7 @@ C.nightHeatMode = function (g, h, o) { o = o || {}; const p = o.p || {}, salt = 
   return hsh(salt + 'tp') % 100 < K().USUAL * 100 ? 'usual' : null; };
 C.nightHeat = function (g, h, o) { if (!g || !h || g.net) return null; o = o || {};
   try { if (!o.temper && C.temperOf) o.temper = C.temperOf(g, o.ref || o.p || {}); } catch (e) {}
-  const mode = C.nightHeatMode(g, h, o); return mode ? C.nightGen(g, h, mode, o) : null; };
+  let mode = C.nightHeatMode(g, h, o); if (mode === 'hot' && o.forest) mode = 'wild'; return mode ? C.nightGen(g, h, mode, o) : null; };
 
 /* холодная: обижена, остыла, знает про измену */
 const coldOf = (g, h, r) => { try { if (r && (r.cold || r.st === 'gone')) return true; const s = h && h.spouse; if (r && s && r.n && first(r.n) === first(s.n)) { const fr = (g.folkRel || {})[s.role + '@' + s.at]; if (fr && fr.kvBetray && day(g) - fr.kvBetray <= K().COLD_BETRAY) return true; } } catch (e) {} return false; };
