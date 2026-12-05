@@ -21003,6 +21003,7 @@ C.kvLocalWed = function (g, r) {
   g.folkRel[role + '@' + at] = {rep: 100, bond: 'wed', who: h.id, camp: g.camp, bondDay: d, giftAt: d};
   h.spouse = {n: r.n, role, at, camp: g.camp, sex: r.sex, face: r.face, t, ppl: r.ppl};
   r.st = 'wed'; r.role = role; r.wedDay = d;
+  try { if (r.tf) { const i = r.tf.indexOf('|'), L = (g.tfPpl || {})[g.camp + '|' + r.tf.slice(0, i)] || [], p = L.find(x => x && x.id === r.tf.slice(i + 1)); if (p) { p.st = 'wife'; p.husb = h.name; } } } catch (e) {} // и в селе она теперь — жена героя
   try { if (C.relSettle) C.relSettle(g); } catch (e) {}
   if (C.spiritAdd) C.spiritAdd(g, 2, 'Свадьба! Гуляли до утра.');
   if (C.passH) C.passH(g, 6);
@@ -29755,9 +29756,10 @@ let ITEMS = null; const items = () => ITEMS || (ITEMS = Object.values((G.DATA &&
 
 /* ---------- события ---------- */
 const GEN = {
-  wed: (g, at, S) => { const P = alive(g, at).filter(p => p.sex === 'f' && (p.st === 'maid' || p.st === 'widow') && p.age !== 'kid'); const p = pick(P); if (!p) return null;
+  wed: (g, at, S) => { const mine = new Set(Object.values(g.kvLoc || {}).filter(k => k && (k.st === 'wed' || k.role || k.bond)).map(k => k.tf)); // жён и любимых героя не выдаём замуж (Ник 5.12: Влада)
+    const P = alive(g, at).filter(p => p.sex === 'f' && (p.st === 'maid' || p.st === 'widow') && p.age !== 'kid' && !mine.has(at + '|' + p.id)); const p = pick(P); if (!p) return null;
     let groom = null; try { groom = Q.person(g, 'm', p.ppl); } catch (e) {} const gn = (groom && groom.n) || 'Ждан', was = p.st; p.st = 'wife'; p.rank = p.rank || 'muzhik'; p.husb = gn;
-    let lost = null; try { const rec = Object.values(g.kvLoc || {}).find(k => k.tf === at + '|' + p.id && k.st !== 'wife' && k.st !== 'freed' && !k.bond); if (rec) { rec.st = 'wife'; rec.rank = rec.rank || 'muzhik'; rec.husbN = gn; lost = rec; } } catch (e) {}
+    let lost = null; try { const rec = Object.values(g.kvLoc || {}).find(k => k.tf === at + '|' + p.id && k.st !== 'wife' && k.st !== 'freed' && k.st !== 'wed' && !k.role && !k.bond); if (rec) { rec.st = 'wife'; rec.rank = rec.rank || 'muzhik'; rec.husbN = gn; lost = rec; } } catch (e) {}
     const G0 = decl(gn, 'm'), W0 = was === 'widow';
     const text = `${placeName(g, at)}: ` + vary(g, at, 'wed', [
       `свадьба — ${p.n}, ${p.t}, ${W0 ? 'снова ' : ''}выходит за ${G0.a}.`,
