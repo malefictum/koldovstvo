@@ -2233,7 +2233,9 @@ C.nearVisible = function (g, from, avoid) { const N = nodes(g), f = N[from] || {
 const revealOwn = g => { try {
   if (g.revealNodes) { Object.keys(g.revealNodes).forEach(k => { if (k !== g.loc) delete g.revealNodes[k]; }); if (!Object.keys(g.revealNodes).length) delete g.revealNodes; } // прежняя починка — откат
   Object.values(g.kvLoc || {}).forEach(r => { if (!r || r.camp !== g.camp || !(r.forest || r.fromBansh) || r.st === 'gone' || !hiddenAt(g, r.at)) return;
-    const b = (g.bansh || {})[r.fromBansh], to = C.nearVisible(g, r.at, [b && b.at]); if (!to) return; const was = r.at; r.at = to; if ((g.banshRun || {})[r.fromBansh]) g.banshRun[r.fromBansh].to = to;
+    const b = (g.bansh || {})[r.fromBansh], homes = (g.heroes || []).map(h => h && h.spouse && h.spouse.at).filter(Boolean);
+    const to = r.hut && C.hutFar ? C.hutFar(g, r) : C.nearVisible(g, r.at, [b && b.at].concat(r.hid ? homes : [])); if (!to) return; const was = r.at; r.at = to; // тайная — не в село жены
+    if (r.hut) r.t = 'живёт одна в избушке в чаще, недалеко от ' + ((nodes(g)[to] || {}).name || 'глухого места'); if ((g.banshRun || {})[r.fromBansh]) g.banshRun[r.fromBansh].to = to;
     C.note(g, `${String(r.n || '').split(' ')[0]} перебралась: ${(nodes(g)[to] || {}).name || ''} — там её никто не знает. Ищите её там.`); });
   (g.heroes || []).forEach(h => { const s = h.spouse; if (!s || !s.forest || (s.camp && s.camp !== g.camp) || !hiddenAt(g, s.at)) return; const to = C.nearVisible(g, s.at, []); if (!to) return; const was = s.at, key = s.role + '@' + s.at, rr = (g.folkRel || {})[key];
     let ok = false; if (C.moveFamily) { const md = rr && rr.w2moveDay, q0 = C.moveQuote; if (rr) delete rr.w2moveDay; C.moveQuote = () => ({price: 0, sale: 0, debt: 0, pay: 0, rest: 0, left: 0, need: 0, ok: true});
@@ -15024,12 +15026,23 @@ C.hutPrice = (g, key) => { const [a, z] = K().PRICE; return a + (hsh(key || '') 
 /* дальний угол: подальше от села жены — другой край лучше; из тихих мест (хутор, выселки, мельница, село) */
 const farFrom = (g, wifeAt, from) => { const N = nodes(g), W = C.W || G.W; let w = null; try { w = W && W.world ? W.world(g) : null; } catch (e) {}
   const regOf = id => (N[id] || {}).reg || null, dist = (a, b) => { try { const A = w && w.nodeAt[a], B = w && w.nodeAt[b]; return A && B ? W.dist(A, B) : 0; } catch (e) { return 0; } };
-  const cand = Object.keys(N).filter(k => k !== wifeAt && k !== from && ['хутор', 'выселки', 'мельница', 'село', 'подворье'].includes(N[k].kind));
+  const hid = k => { if (!g || g.camp === 'free') return false; const n = N[k]; try { return !!(n && typeof n.if === 'function' && !n.if(g, C.ctx ? C.ctx(g) : {})); } catch (e) { return false; } };
+  const homes = (g.heroes || []).map(h => h && h.spouse && h.spouse.at).filter(Boolean); // и сёла всех жён, не только этой
+  const cand = Object.keys(N).filter(k => k !== wifeAt && k !== from && !homes.includes(k) && !hid(k) && ['хутор', 'выселки', 'мельница', 'село', 'подворье', 'лес'].includes(N[k].kind)); // скрытое место «перетаскивалось» в ближайшее видимое — в село жены (Ник 5.12, Торхалла)
   if (!cand.length) return null;
-  return cand.map(k => ({k, s: dist(k, wifeAt) + (regOf(k) && regOf(k) !== regOf(wifeAt) ? 20 : 0) + (N[k].kind === 'хутор' || N[k].kind === 'выселки' ? 4 : 0)})).sort((a, b) => b.s - a.s)[0].k; };
+  return cand.map(k => ({k, s: dist(k, wifeAt) + (regOf(k) && regOf(k) !== regOf(wifeAt) ? 20 : 0) + (N[k].kind === 'хутор' || N[k].kind === 'выселки' ? 4 : N[k].kind === 'лес' ? 6 : 0)})).sort((a, b) => b.s - a.s)[0].k; };
+C.hutFar = (g, r) => { const h = heroById(g, r && r.hid); return farFrom(g, h && h.spouse && h.spouse.at, r && r.at); };
+/* починка: избушка не может стоять в селе жены (старые сохранения) */
+C.hutFix = function (g) { if (!g || !g.kvLoc) return 0; let n = 0;
+  Object.values(g.kvLoc).forEach(r => { if (!r || !r.hut || r.st === 'gone' || (r.camp && r.camp !== g.camp)) return; const h = heroById(g, r.hid), homes = (g.heroes || []).map(x => x && x.spouse && x.spouse.at).filter(Boolean);
+    if (!h || !homes.includes(r.at)) return; const to = farFrom(g, h.spouse && h.spouse.at, r.at); if (!to) return; r.at = to; r.t = `живёт одна в избушке в чаще, ${nearAt(g, to)}`; n++;
+    if (g.banshRun && g.banshRun[r.fromBansh]) g.banshRun[r.fromBansh].to = to;
+    C.note(g, `${String(r.n || '').split(' ')[0]} живёт тайно — в избушке в чаще, ${nearAt(g, to)}. Подальше от чужих глаз.`); });
+  return n; };
+{ const so9 = C.sceneOf; C.sceneOf = function (g) { try { if (g && g.kvLoc && g.hutChk !== day(g)) { g.hutChk = day(g); C.hutFix(g); } } catch (e) {} return so9.apply(this, arguments); }; }
 const placeName = (g, at) => (nodes(g)[at] || {}).name || 'глухое место';
 const KG = {хутор: 'хутора', выселки: 'выселок', мельница: 'мельницы', село: 'села', подворье: 'подворья'};
-const nearAt = (g, at) => { const n = nodes(g)[at] || {}; return KG[n.kind] ? `у ${KG[n.kind]} ${n.name}` : (C.placeAt ? C.placeAt('у', n.name || '') : 'у ' + (n.name || 'глухого места')) || 'в глуши'; };
+const nearAt = (g, at) => { const n = nodes(g)[at] || {}; if (KG[n.kind] && new RegExp('^' + n.kind.slice(0, 5), 'i').test(n.name || '')) return `недалеко от места, что зовут ${n.name}`; return KG[n.kind] ? `у ${KG[n.kind]} ${n.name}` : (C.placeAt ? C.placeAt('у', n.name || '') : 'у ' + (n.name || 'глухого места')) || 'в глуши'; };
 
 /* 1. увезти тайно: банщица и весёлый дом */
 const run0 = C.banshRun;
@@ -15040,6 +15053,7 @@ C.banshRun = function (g, h, b) {
     if (r) { r.at = at; r.hut = 1; r.t = `живёт одна в избушке в чаще, ${nearAt(g, at)}`; }
     if (g.banshRun && g.banshRun[b.key]) { g.banshRun[b.key].to = at; g.banshRun[b.key].hut = 1; }
     if (C.kvRevealAt) try { C.kvRevealAt(g, at); } catch (e) {}
+    try { const J = g.journal || []; for (let i = J.length - 1; i >= 0 && i >= J.length - 6; i--) if (J[i] && J[i].day === day(g) && /будет ждать в/.test(J[i].t) && J[i].t.includes(String(b.n).split(' ')[0])) { J.splice(i, 1); break; } } catch (e) {} // не «ждёт в селе X», когда она в избушке
     const t = `${h.name} отсчитывает серебро на сруб, печь и корову — и ${b.n} уходит одна, на рассвете, по лесной тропе. Избушку ей ставят в чаще, ${nearAt(g, at)}: от села жены — дальше некуда. «Там меня никто не знает, — говорит ${v(b, 'он', 'она')}. — И тебя со мной — тоже».`;
     C.note(g, t); H.done = 1; H.t = t; return Object.assign({}, x, {at, name: nm, hutText: t}); } catch (e) { return x; } };
 
