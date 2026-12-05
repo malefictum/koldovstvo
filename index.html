@@ -52781,7 +52781,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612052305"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612052305"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612052305"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612052305"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060013"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060013"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060013"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060013"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53769,6 +53769,8 @@ document.addEventListener('keydown', e => {
 });
 C.faceHas = id => !!(ATLAS.portraits && ATLAS.portraits[id]);
 /* облик постарше (faces_years.js): лица следующей ступени, похожие волосами и бородой */
+document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('[data-build]'); if (!t || !g) return; const h = C.alive(g).concat(g.mercs || []).find(x => x && x.id === t.dataset.build); if (!h) return;
+  C.buildSet(g, h, t.value); try { save(); } catch (er) {} toast(`${h.name}: ${C.BUILD_LBL[t.value]}. Так и будет в описаниях.`); });
 document.addEventListener('click', e => { const t = e.target.closest('[data-faceage]'); if (!t || !g) return; e.stopPropagation();
   const h = C.alive(g).find(x => x.id === t.dataset.faceage); if (!h) return; const L = C.facesOlder(h, 6);
   openModal(`<h3 class="ttl"><span class="ui-i i-people"></span>${esc(h.name)}: облик</h3><p class="note">Годы берут своё. Выберите, каким ${h.sex === 'f' ? 'её' : 'его'} видят теперь, — или оставьте прежнее лицо.</p>
@@ -54013,6 +54015,7 @@ function heroSheet(h) {
     <div class="note">${esc(cls.note)}${h.motive ? ' Мотив: ' + esc(h.motive) : ''}</div>${C.originLine && C.originLine(h) ? `<div class="note">${esc(C.originLine(h))}</div>` : ''}${C.heroLoreLines && h.kind !== 'merc' ? C.heroLoreLines(g, h).filter(t => !/^Дети( вне брака)?:/.test(t)).map(t => `<div class="note">${esc(t)}</div>`).join('') : ''}${C.ageLine ? `<div class="note">${esc(C.ageLine(h))}</div>` : ''}${C.nravLine && h.kind !== 'merc' && C.nravLine(h) ? `<div class="note">${esc(C.nravLine(h))}</div>` : ''}</div></div>
     ${h.faceAsk && mineH(h) && C.facesOlder ? `<div class="note" style="margin:4px 0">Годы берут своё. <button class="btn small" data-faceage="${h.id}">Облик постарше…</button></div>` : ''}
     ${C.heroStatus ? (() => { const st = C.heroStatus(g, h); return `<div class="hstate"><b>Состояние:</b> ${st.length ? st.map(x => `<span class="hs ${x.cls}" title="${esc(x.why)}">${esc(x.t)}</span>`).join(' ') + `<div class="note">${esc(st.map(x => x.why).join(' '))}</div>` : '<span class="hs up">бодр и здоров</span>'}</div>`; })() : ''}
+    ${C.buildSet && C.BUILD_LBL && mineH(h) ? (() => { const cur = C.buildOf(g, h), L = h.sex === 'm' ? C.BUILD_M : C.BUILD_F; return `<div class="note">Телосложение: <select data-build="${h.id}">${L.map(b => `<option value="${b}"${b === cur ? ' selected' : ''}>${esc(C.BUILD_LBL[b])}</option>`).join('')}</select></div>`; })() : ''}
     <div class="doll"><div class="dcol">${slot('head', 'Шлем', x => R.isArmor(x) && x.slot === 'голова')}${slot('body', 'Доспех', x => R.isArmor(x) && x.slot === 'тело')}${slot('shield', 'Щит / вторая рука', x => (R.isArmor(x) && x.slot === 'щит') || (C.isInstr && C.isInstr(x)) || (R.offhandOk(x) && (x.id !== h.eq.weapon || h.inv.filter(y => y === x.id).length > 1)))}</div>
       <canvas class="dfig" data-doll="${h.id}" width="400" height="520"></canvas>
       <div class="dcol">${slot('weapon', 'Оружие', x => R.isWeapon(x) && !['лук', 'самострел', 'праща'].includes(x.group))}${slot('ranged', 'Стрелковое', x => R.isWeapon(x) && ['лук', 'самострел', 'праща', 'метательное'].includes(x.group))}</div>    ${C.WEAR_SLOTS ? `<div class="dwear">${C.WEAR_SLOTS.map(([k, lab]) => slot(k, lab, x => { const w = C.wearSlotOf(x); if (C.wearFits && !C.wearFits(h, x)) return false; return k.startsWith('ring') ? w === 'ring' && (x.id !== h.eq[k === 'ring1' ? 'ring2' : 'ring1'] || h.inv.filter(y => y === x.id).length > 1) : w === k; })).join('')}${C.horseOf ? slot('mount', 'Конь', x => /^kon_/.test(x.id)) : ''}</div>` : ''}</div>

@@ -29813,12 +29813,21 @@ const statsOf = x => x && x.stats ? x.stats : null;
 C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.build]) return x.build;
   const k = keyOf(g, x), h = hsh(k + '|build'), f = x.sex !== 'm', S = statsOf(x), forest = !!(x.forest || x.fromBansh || x.fwComp || x.banshPpl);
   if (S) { const str = S.str || 10, con = S.con || 10, cha = S.cha || 10, dex = S.dex || 10;
-    if (f) return str >= 15 ? 'podzhar' : con >= 15 || str >= 14 ? 'krepkaya' : cha >= 16 ? ['figur', 'statnaya', 'polnogr'][h % 3] : dex >= 15 ? ['stroynaya', 'izyash', 'podzhar'][h % 3] : forest ? ['hudaya', 'stroynaya', 'podzhar', 'krepkaya'][h % 4] : F_B[h % 10];
+    if (f) return str >= 15 ? 'podzhar' : cha >= 16 ? ['figur', 'statnaya', 'polnogr'][h % 3] : cha >= 14 ? ['figur', 'statnaya', 'polnogr', 'ladnaya'][h % 4] : con >= 15 || str >= 14 ? 'krepkaya' : dex >= 15 ? ['stroynaya', 'izyash', 'podzhar'][h % 3] : forest ? ['hudaya', 'stroynaya', 'podzhar', 'krepkaya'][h % 4] : F_B[h % 10];
     return str >= 15 ? 'krepky' : cha >= 15 ? 'statny' : dex >= 14 ? 'zhil' : M_B[h % 4]; }
   if (!f) return M_B[h % 4];
   if (forest) return ['hudaya', 'stroynaya', 'podzhar', 'krepkaya', 'izyash'][h % 5];
   if (['widow', 'wife', 'left'].includes(x.st)) return ['krepkaya', 'ladnaya', 'polnogr', 'statnaya', 'pyshnaya', 'figur'][h % 6];
   return F_B[h % 10]; };
+/* одна фигура на человека (Ник 6.12: «описание размеров груди часто скачет — а жена у меня должна быть просто полногрудой красоткой»):
+   жена дома, она же в отряде, она же в постельном разговоре — разные ссылки на одного человека. Фигуру запоминаем по имени при первом
+   описании и дальше берём оттуда; игрок может выбрать её сам в листе героя (C.buildSet). */
+const nameKey = x => { const n = String((x && (x.n || x.name)) || '').trim().split(/\s+/)[0]; return n ? n + '|' + (x.sex === 'm' ? 'm' : 'f') : ''; };
+{ const bo0 = C.buildOf; C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.build]) return x.build; const k = nameKey(x);
+  const M = g ? (g.buildBy = g.buildBy && typeof g.buildBy === 'object' ? g.buildBy : {}) : null; if (M && k && M[k] && C.BUILD_LBL[M[k]]) return M[k];
+  const b = bo0.apply(this, arguments); if (M && k && b) M[k] = b; return b; }; }
+C.buildSet = (g, x, b) => { if (!x || !C.BUILD_LBL[b]) return false; x.build = b; const k = nameKey(x); if (g && k) { g.buildBy = g.buildBy || {}; g.buildBy[k] = b; } return true; };
+C.BUILD_F = F_B; C.BUILD_M = M_B;
 C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hsh(k + '|looks'), ppl = x.ppl || x.people || x.banshPpl || 'nolgrim';
   const hair = DARK.includes(ppl) ? ['чёрные, как смоль', 'чёрные с синим отливом', 'тёмно-каштановые'][h % 3] : FAIR.includes(ppl) ? ['льняные, почти белые', 'пшеничные', 'светло-русые'][h % 3] : ['русые', 'рыжие', 'каштановые', 'пшеничные', 'тёмно-русые'][h % 5];
   const skin = DARK.includes(ppl) ? 'смуглая' : /рыж/.test(hair) ? 'веснушчатая' : ['молочная', 'белая', 'загорелая'][(h >>> 4) % 3];
@@ -29826,6 +29835,8 @@ C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hs
     ? ['синяя родовая метка на лопатке', 'наколотый узор на бедре', 'белый шрам от когтей на боку', 'родинка-звёздочка на плече']
     : ['родинка над губой', 'родинка на груди, у самого сердца', 'ямочки на щеках', 'веснушки на плечах', 'тонкий белый шрам на бедре', 'ямочки над поясницей'];
   return {hair, skin, mark: marks[(h >>> 8) % marks.length]}; };
+{ const lo0 = C.looksOf; C.looksOf = function (g, x) { if (!x) return null; const k = nameKey(x); const M = g ? (g.looksBy = g.looksBy && typeof g.looksBy === 'object' ? g.looksBy : {}) : null;
+  if (M && k && M[k] && M[k].hair) return M[k]; const L = lo0.apply(this, arguments); if (M && k && L) M[k] = L; return L; }; }
 C.buildWords = (g, x) => { const b = C.buildOf(g, x); return b ? C.BUILD_LBL[b] : ''; };
 
 /* фигура для ночного описания: [м|ж] не нужны — пол уже выбран */
@@ -30188,7 +30199,10 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt =
   const who = Object.assign({}, o.ref || {}, {n: p.n, sex: p.sex || 'f'}), bld = C.buildOf ? C.buildOf(g, who) : null;
   const own = C.figureOf && bld ? C.figureOf(g, who, salt) : null; // фигура прибита к человеку (body_build.js)
   const special = sx === 'f' && FIGURE[mode] && FIGURE[mode].f && ((mode === 'wild' || mode === 'forest') ? !own : mode === 'hungry' ? ['statnaya', 'pyshnaya', 'krepkaya', 'ladnaya', 'polnogr', 'figur'].includes(bld) && hsh(salt + 'fg') % 2 === 0 : false);
-  const fig = special ? (mode === 'wild' || mode === 'forest' ? FIGURE.wild.f.concat(FIGURE.forest.f) : FIGURE[mode].f) : own ? [own] : FIGURE.any[sx];
+  const THIN = /худ|впал|жилист|острые лопатки|маленьк|небольш|тонкокост|как стрела|ивов/i, FULL = /тяжёл|полн|налит|пышн|больш/i, FULLB = ['statnaya', 'pyshnaya', 'polnogr', 'figur', 'ladnaya'];
+  /* общие наборы — только те строки, что не спорят с её телом */
+  const fit = L => { const Lf = (L || []).filter(t => !bld ? true : FULLB.includes(bld) ? !THIN.test(t) : ['hudaya', 'stroynaya', 'izyash', 'podzhar'].includes(bld) ? !FULL.test(t) : true); return Lf.length ? Lf : (own ? [own] : L); };
+  const fig = special ? fit(mode === 'wild' || mode === 'forest' ? FIGURE.wild.f.concat(FIGURE.forest.f) : FIGURE[mode].f) : own ? [own] : FIGURE.any[sx];
   const lead = leadOf(g, h, mode, o, sx, salt);
   const tch = lead ? LEAD.touch : sub(TOUCH, tk) || (sx === 'm' ? TOUCH.spok.m : TOUCH.hot.f), und2 = lead ? (mode === 'hot' && hsh(salt + 'uh') % 2 ? LEAD.undressHot : LEAD.undress) : und, open2 = lead && hsh(salt + 'lo') % 2 ? LEAD.open : OPEN[mode];
   const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, open2, 'O' + mode + (lead ? 'L' : ''), salt), pickU(g, und2, 'U' + tk + sx + (lead ? 'L' : ''), salt), (fig.length === 1 ? fig[0] : pickU(g, fig, 'F' + mode + sx, salt)), pickU(g, tch, 'T' + tk + sx + (lead ? 'L' : ''), salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
