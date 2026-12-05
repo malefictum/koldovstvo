@@ -29132,6 +29132,7 @@ const refOf = (g, x) => { if (!x) return null;
   if (x.role && x.at) return {key: 'm:' + x.at + ':' + x.role, n4: NRAV4[hsh(g.camp + x.at + x.role + 'nr') % 4]};
   if (x.nrav) return {key: 'p:' + (x.pid || x.n || ''), n4: NRAV4.includes(x.nrav) ? x.nrav : OTHER4[x.nrav] || NRAV4[hsh((x.n || '') + 'nr') % 4]};
   return {key: 'p:' + (x.n || x.name || ''), n4: NRAV4[hsh((x.n || x.name || '') + 'nr') % 4]}; };
+C.personKey = (g, x) => { const r = refOf(g, x); return r ? r.key : null; };
 C.nrav4Of = (g, x) => { const r = refOf(g, x); return r && r.n4 || 'hozyain'; };
 C.temperOf = function (g, x) { const r = refOf(g, x); if (!r) return 'spok'; if (r.merc && MERCT[r.merc]) return MERCT[r.merc];
   const k = hsh(r.key + '|temper'); switch (r.n4) {
@@ -29473,7 +29474,7 @@ SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back =
   if (x) ch.push({t: 'А тайна у тебя есть?', do: g2 => { const P2 = C.pillowOn(g2, c.key); if (P2) P2.asked.secret = day(g2); try { if (C.fsecHear) C.fsecHear(g2, x.key, 'Сам' + (W.sex === 'f' ? 'а' : '') + ' рассказал' + (W.sex === 'f' ? 'а' : '') + ' ночью.', true); } catch (e) {}
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
   ch.push({t: ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { g2.plCur = null; return back; }});
-  return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', lines, choices: ch}; };
+  return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', C.buildWords ? C.buildWords(g, Object.assign({}, W.ref || {}, {n: W.n, sex: W.sex})) : ''].filter(Boolean).join(', '), lines, choices: ch}; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
 C.pillowOpen = (g, key, back, bg) => { g.plCur = {key, back, bg, log: []}; return 'pillow'; };
@@ -29638,7 +29639,7 @@ SC.tc_table = g => { const c = g.tcCur || {}, P = C.tcHere(g).find(x => x.pid ==
     try { if (C.fsecHear) C.fsecHear(g2, x.key, sx(P, 'Сам', 'Сама') + ' проболтал' + sx(P, 'ся', 'ась') + ' за чаркой.', true); } catch (e) {}
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'tc_table'}; return 'fs_talk'; }});
   ch.push({t: 'Вернуться к стойке', free: 1, do: g2 => { g2.tcCur = null; return 'tavern_drink'; }});
-  return {title: `${P.n}, ${P.t}`, bg: 'tavern', art: 'tavern', face: P.face, faceName: P.n, faceSub: (C.TEMPER_LBL ? C.TEMPER_LBL[temper(g, P)] + ' · ' : '') + 'за чаркой', lines, choices: ch}; };
+  return {title: `${P.n}, ${P.t}`, bg: 'tavern', art: 'tavern', face: P.face, faceName: P.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[temper(g, P)] : '', C.buildWords ? C.buildWords(g, Object.assign({}, ref(P), {n: P.n, sex: P.sex, st: P.st})) : '', 'за чаркой'].filter(Boolean).join(', '), lines, choices: ch}; };
 
 /* ночь после корчмы — и сразу постельный разговор */
 const night = (g, h, P) => {
@@ -29652,6 +29653,63 @@ const night = (g, h, P) => {
   g.tcCur.last = t; return 'tc_table'; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* body_build.js */
+/* Колдовство — телосложение и приметы (Ник 5.12: «описания фигур можно прибить к телосложению героинь»).
+   • У каждого человека — одно телосложение и свои приметы, прибитые к нему, как нрав (temper.js: C.personKey):
+     женщины — худая, стройная, статная, пышная, крепкая; мужчины — жилистый, статный, дородный, крепкий.
+     Приметы: волосы (по народу: у степняков и горцев — чёрные, у лоссов и теракцев — светлые, у прочих — русые, рыжие, каштановые),
+     кожа (смуглая, молочная, веснушчатая), одна особая примета (родинка, шрам, ямочки, веснушки на плечах, родовая метка у лесных).
+   • У героев и наёмников телосложение идёт от тела: сильные и выносливые — крепкие, обаятельные — статные, ловкие — стройные.
+     Лесные — поджарые: худые, стройные или крепкие, пышных среди них нет. Вдовы и мужние жёны чаще статные, пышные, крепкие.
+   • Где видно: в ночных описаниях (night_heat.js — фигура и примета берутся отсюда, одна и та же женщина узнаётся от ночи
+     к ночи), в подписи постельного разговора и стола в корчме. Только слова. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const F_B = ['hudaya', 'stroynaya', 'statnaya', 'pyshnaya', 'krepkaya'], M_B = ['zhil', 'statny', 'dorodny', 'krepky'];
+C.BUILD_LBL = {hudaya: 'худая', stroynaya: 'стройная', statnaya: 'статная', pyshnaya: 'пышная', krepkaya: 'крепкая', zhil: 'жилистый', statny: 'статный', dorodny: 'дородный', krepky: 'крепкий'};
+const DARK = ['stepnyak', 'gorets', 'yuzhnober'], FAIR = ['loss', 'terak'];
+const keyOf = (g, x) => (C.personKey ? C.personKey(g, x) : null) || ('p:' + ((x && (x.n || x.name)) || ''));
+const statsOf = x => x && x.stats ? x.stats : null;
+C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.build]) return x.build;
+  const k = keyOf(g, x), h = hsh(k + '|build'), f = x.sex !== 'm', S = statsOf(x), forest = !!(x.forest || x.fromBansh || x.fwComp || x.banshPpl);
+  if (S) { const str = S.str || 10, con = S.con || 10, cha = S.cha || 10, dex = S.dex || 10;
+    if (f) return str >= 14 || con >= 15 ? 'krepkaya' : cha >= 15 ? 'statnaya' : dex >= 14 ? 'stroynaya' : forest ? ['hudaya', 'stroynaya'][h % 2] : F_B[h % 5];
+    return str >= 15 ? 'krepky' : cha >= 15 ? 'statny' : dex >= 14 ? 'zhil' : M_B[h % 4]; }
+  if (!f) return M_B[h % 4];
+  if (forest) return ['hudaya', 'stroynaya', 'krepkaya'][h % 3];
+  if (['widow', 'wife', 'left'].includes(x.st)) return ['statnaya', 'pyshnaya', 'krepkaya', 'stroynaya'][h % 4];
+  return F_B[h % 5]; };
+C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hsh(k + '|looks'), ppl = x.ppl || x.people || x.banshPpl || 'nolgrim';
+  const hair = DARK.includes(ppl) ? ['чёрные, как смоль', 'чёрные с синим отливом', 'тёмно-каштановые'][h % 3] : FAIR.includes(ppl) ? ['льняные, почти белые', 'пшеничные', 'светло-русые'][h % 3] : ['русые', 'рыжие', 'каштановые', 'пшеничные', 'тёмно-русые'][h % 5];
+  const skin = DARK.includes(ppl) ? 'смуглая' : /рыж/.test(hair) ? 'веснушчатая' : ['молочная', 'белая', 'загорелая'][(h >>> 4) % 3];
+  const marks = x.sex === 'm' ? ['старый шрам через бровь', 'рубец от стрелы под ключицей', 'родинка на шее', 'выжженное клеймо на плече'] : (x.forest || x.fromBansh || x.fwComp)
+    ? ['синяя родовая метка на лопатке', 'тонкий узор, наколотый на бедре', 'белый шрам от когтей на боку', 'родинка, похожая на звезду, на плече']
+    : ['родинка над губой', 'родинка на груди, у самого сердца', 'ямочки на щеках', 'веснушки на плечах', 'тонкий белый шрам на бедре', 'ямочки над поясницей'];
+  return {hair, skin, mark: marks[(h >>> 8) % marks.length]}; };
+C.buildWords = (g, x) => { const b = C.buildOf(g, x); return b ? C.BUILD_LBL[b] : ''; };
+
+/* фигура для ночного описания: [м|ж] не нужны — пол уже выбран */
+const FIG = {
+  hudaya: ['Она худенькая, вся из углов: острые ключицы, маленькая грудь, тонкие запястья — кажется, сожми покрепче, и сломается.', 'Тонкая, как ивовый прут: выступающие лопатки, впалый живот, длинные ноги — и неожиданно сильные руки.', 'В ней почти ничего нет — хрупкие плечи, узкие бёдра, грудь, что умещается в ладони, — а глаза в пол-лица.'],
+  stroynaya: ['Она стройная и гибкая: высокая грудь, тонкая талия, длинная спина с ложбинкой, по которой так и тянет провести пальцем.', 'У неё лёгкое, ладное тело — узкие плечи, упругая грудь, крутая линия бедра, — и двигается она, как вода.', 'Длинные ноги, тонкий стан, маленькая высокая грудь — она будто вырезана из светлого дерева умелым резчиком.'],
+  statnaya: ['Она статная, как княжна: прямая спина, полная высокая грудь, широкие округлые бёдра — и гордая посадка головы.', 'Высокая, налитая: тяжёлая грудь, тонкая для такого тела талия и бёдра, от которых трудно отвести глаза.', 'В ней всё в меру и всё с избытком: плечи, грудь, бёдра — такую в селе провожают взглядом и мужики, и бабы.'],
+  pyshnaya: ['Она пышная и мягкая, как свежий хлеб: тяжёлая грудь, круглый живот, полные руки — в неё хочется утонуть.', 'Широкие бёдра, мягкие бока, грудь, которая едва умещается в ладонях, — тело тёплое и щедрое, как печь зимой.', 'Она полная и белая, с ямочками на локтях и коленях, и вся колышется, когда смеётся.'],
+  krepkaya: ['Тело у неё крепкое, рабочее: широкие плечи, сильные руки, тугая грудь и бёдра, привычные к долгой ходьбе.', 'Она сбитая и ладная, как молодая кобылица: под мягкой кожей — твёрдые мышцы, плоский живот, сильная спина.', 'У неё плечи косаря и талия девицы, тяжёлая грудь и крепкие ноги — сильное, здоровое тело.'],
+  zhil: ['Он жилистый и сухой, как ремень: каждая мышца видна, рёбра под рукой, руки — в узловатых жилах.', 'Худой, но не слабый: плоский живот, острые плечи, на руках — вздутые жилы, как верёвки.'],
+  statny: ['Он широк в плечах и узок в поясе, грудь в жёстких волосах, спина — как стена.', 'Высокий и статный, кожа белая там, где не достаёт солнце, и бронзовая — где достаёт.'],
+  dorodny: ['Он большой и тяжёлый, как медведь: широкая грудь, мягкий живот, огромные тёплые руки.', 'Дородный, кряжистый — под ним скрипит лавка, а обнимает он так, что не вздохнуть.'],
+  krepky: ['У него тяжёлые плечи кузнеца, твёрдый, как доска, живот и руки, которыми он может согнуть подкову.', 'Сбитый, коренастый, весь из мышц — и неожиданно осторожный с тобой.']};
+C.FIG_BUILD = FIG;
+C.figureOf = function (g, x, salt) { const b = C.buildOf(g, x); if (!b || !FIG[b]) return null; const L = C.looksOf(g, x), f = x.sex !== 'm', s = String(salt || '');
+  const base = FIG[b][hsh(s + b) % FIG[b].length];
+  const extra = f ? `Волосы у неё ${L.hair}, кожа ${L.skin}, а ${L.mark} — то, что ты узнал бы из тысячи.` : `Волосы у него ${L.hair}, а ${L.mark} белеет в полутьме.`;
+  return hsh(s + 'mk') % 2 ? base + ' ' + extra : base; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -29839,9 +29897,12 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt =
   const bodyM = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode, BM = BODY[bodyM] || BODY.usual;
   const tk = mode === 'usual' ? (o.temper || 'spok') : mode, sub = (T, k) => { const X = T[k] || (sx === 'm' ? null : null); return X && (X[sx] || (sx === 'f' ? X.f : null)); };
   const und = sub(UNDRESS, tk) || sub(UNDRESS, mode === 'usual' || mode === 'hot' ? 'hot' : tk) || (sx === 'm' ? UNDRESS.spok.m : UNDRESS.hot.f);
-  const fig = (sx === 'f' && FIGURE[mode] && FIGURE[mode].f && (mode === 'wild' || mode === 'forest' || hsh(salt + 'fg') % 2 === 0)) ? (mode === 'wild' || mode === 'forest' ? FIGURE.wild.f.concat(FIGURE.forest.f) : FIGURE[mode].f) : FIGURE.any[sx];
+  const who = Object.assign({}, o.ref || {}, {n: p.n, sex: p.sex || 'f'}), bld = C.buildOf ? C.buildOf(g, who) : null;
+  const own = C.figureOf && bld ? C.figureOf(g, who, salt) : null; // фигура прибита к человеку (body_build.js)
+  const special = sx === 'f' && FIGURE[mode] && FIGURE[mode].f && ((mode === 'wild' || mode === 'forest') ? hsh(salt + 'fg') % 2 === 0 : mode === 'hungry' ? ['statnaya', 'pyshnaya', 'krepkaya'].includes(bld) && hsh(salt + 'fg') % 2 === 0 : false);
+  const fig = special ? (mode === 'wild' || mode === 'forest' ? FIGURE.wild.f.concat(FIGURE.forest.f) : FIGURE[mode].f) : own ? [own] : FIGURE.any[sx];
   const tch = sub(TOUCH, tk) || (sx === 'm' ? TOUCH.spok.m : TOUCH.hot.f);
-  const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, OPEN[mode], 'O' + mode, salt), pickU(g, und, 'U' + tk + sx, salt), pickU(g, fig, 'F' + mode + sx, salt), pickU(g, tch, 'T' + tk + sx, salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
+  const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, OPEN[mode], 'O' + mode, salt), pickU(g, und, 'U' + tk + sx, salt), (fig.length === 1 ? fig[0] : pickU(g, fig, 'F' + mode + sx, salt)), pickU(g, tch, 'T' + tk + sx, salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
   const pm = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode;
   const said = parts.filter(Boolean).join(' '), KW = ['сверху', 'спиной', 'стен', 'на боку', 'на колени'], PL0 = POSE[pm][sx] || POSE[pm].f, PL1 = PL0.filter(x => !KW.some(k => x.includes(k) && said.includes(k)));
   parts.push(pickU(g, PL1.length ? PL1 : PL0, 'X' + pm + sx, salt), pickU(g, PEAK[pm][sx] || PEAK[pm].f, 'K' + pm + sx, salt));
@@ -29888,7 +29949,7 @@ const village = g => { try { const n = (C.CAMPS[g.camp].map.nodes || {})[g.loc];
 if (C.kvBedHome) { const bh0 = C.kvBedHome; C.kvBedHome = function (g, role, at, h) { const key = role + '@' + at, gapH = g && h ? day(g) - lastOf(g, h) : 0; const S = (g.nhSeen = g.nhSeen || {}), lastP = S[key];
   const t = bh0.apply(this, arguments);
   try { if (t && g && h) { const forest = C.wifeKind ? C.wifeKind(g, key) === 'forest' : false, s = (g.homeSp || {})[role] || {}, fr = (g.folkRel || {})[key] || {}; S[key] = day(g); h.nhLast = day(g);
-    const x = C.nightHeat(g, h, {p: {n: s.n, sex: s.sex}, ref: {role, at}, forest, place: forest ? 'lesnaya' : 'izba', village: village(g), cold: !!(fr.kvBetray && day(g) - fr.kvBetray <= K().COLD_BETRAY),
+    const x = C.nightHeat(g, h, {p: {n: s.n, sex: s.sex}, ref: {role, at, sex: s.sex, ppl: s.ppl, forest: forest ? 1 : 0}, forest, place: forest ? 'lesnaya' : 'izba', village: village(g), cold: !!(fr.kvBetray && day(g) - fr.kvBetray <= K().COLD_BETRAY),
       gapP: lastP ? day(g) - lastP : (forest ? K().FOREST + 1 : null), gapH}); if (x) return t + '\n' + x; } } catch (e) {}
   return t; }; }
 
