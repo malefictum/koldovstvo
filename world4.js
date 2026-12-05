@@ -30560,8 +30560,8 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   /* её наслаждение: быстрый — мимо (иногда, если она голодна, успевает); ровный и грубоватый — чаще да; ласковый и неутомимый — да, а неутомимый — дважды */
   const hit = t === 'quick' ? (md === 'hungry' && hsh(s + 'q') % 3 === 0) : t === 'steady' || t === 'rough' ? hsh(s + 'q') % 5 !== 0 : true;
   if (hit) { P.push(pick(PEAK.her, s + 'k')); if (t === 'tireless') P.push(pick(PEAK.again, s + 'a')); else if (hsh(s + 'tg') % 2) P.push(pick(PEAK.together, s + 'tg')); }
-  else P.push(pick(PEAK.none, s + 'n'));
-  P.push(fl(pick(SAY[t], s + 'y'))); if (hsh(h.id + who.n + 'v' + day(g)) % 3 === 0 || !(h.manKnow0 || {})[first(p.n)]) P.push(pick(VERDICT[t], s + 'v')); (h.manKnow0 = h.manKnow0 || {})[first(p.n)] = 1; P.push(pick(hit ? END.good : END.meh, s + 'e'));
+  else { P.push(fl(pick(SAY[t], s + 'y'))); P.push(pick(PEAK.none, s + 'n')); }
+  if (hit) P.push(fl(pick(SAY[t], s + 'y'))); if (hsh(h.id + who.n + 'v' + day(g)) % 3 === 0 || !(h.manKnow0 || {})[first(p.n)]) P.push(pick(VERDICT[t], s + 'v')); (h.manKnow0 = h.manKnow0 || {})[first(p.n)] = 1; P.push(pick(hit ? END.good : END.meh, s + 'e'));
   return {text: P.filter(Boolean).join(' '), t, ok: hit}; };
 const ng0 = C.nightGen;
 C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {};
