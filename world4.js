@@ -29578,7 +29578,7 @@ C.tcHere = function (g) { const out = []; if (!g || g.net || !evening(g)) return
   try { (C.folkHere ? C.folkHere(g) : []).forEach(role => { if (/^sp_/.test(role) || out.some(x => x.role === role)) return; if (!C.nsFolkWhere || C.nsFolkWhere(g, role) !== 'korchma') return;
     const fr = (g.folkRel || {})[role + '@' + at]; if (fr && fr.bond) return; const p = C.folkPerson(g, role, at); if (p) out.push({pid: 'm:' + role, n: p.n, t: p.t, sex: p.sex || 'm', face: p.face, age: 'adult', role, at}); }); } catch (e) {}
   try { (C.tfPeople ? C.tfPeople(g, at) : []).filter(p => p && (p.age === 'adult' || p.age === 'old') && p.st !== 'kid' && hsh(p.id + '|tc|' + day(g)) % K().TF_EVERY === 0).slice(0, K().TF_MAX)
-    .forEach(p => out.push({pid: 'tf:' + p.id, n: p.n, t: p.t, sex: p.sex, face: p.face, age: p.age, at, tf: p.id, nrav: p.nrav})); } catch (e) {}
+    .forEach(p => out.push({pid: 'tf:' + p.id, n: p.n, t: p.t, sex: p.sex, face: p.face, age: p.age, at, tf: p.id, nrav: p.nrav, st: p.st})); } catch (e) {}
   return out.slice(0, K().MAX); };
 const T = g => { g.tc = g.tc && g.tc.d === day(g) && g.tc.at === g.loc ? g.tc : {d: day(g), at: g.loc, p: {}}; return g.tc; };
 const stOf = (g, pid) => { const S = T(g); return (S.p[pid] = S.p[pid] || {cups: 0}); };
@@ -29645,12 +29645,96 @@ const night = (g, h, P) => {
   if (C.kvTooDrunk && C.kvTooDrunk(h)) { g.tcCur.last = `Наверху ${h.name} падает на лавку и засыпает, не сняв сапог. ${first(P.n)} хохочет, накрывает тебя своим платком — и уходит. Ночи не случилось.`; C.note(g, g.tcCur.last); return 'tc_table'; }
   const t = pickH([`Комната наверху тесная, лавка узкая, внизу гудит корчма. ${first(P.n)} задвигает засов — и до утра вам нет дела ни до кого.`,
     `${first(P.n)} тянет тебя по скрипучей лестнице, смеясь и шикая на самих себя. Дверь, засов, темнота — и хмель уходит куда-то, остаётся только ${sx(P, 'он', 'она')}.`], P.pid + day(g));
-  C.note(g, t); try { C.kvAfter(g, h, {kind: 'guest', p: {n: P.n, sex: P.sex}, spirit: 2}); } catch (e) {} relUp(g, P, 2); if (C.passH) try { C.passH(g, 3); } catch (e) {}
+  C.note(g, t); try { C.kvAfter(g, h, {kind: 'guest', p: {n: P.n, sex: P.sex, st: P.st}, spirit: 2}); } catch (e) {} relUp(g, P, 2); if (C.passH) try { C.passH(g, 3); } catch (e) {}
   const key = P.role ? 'm:' + P.role + '@' + P.at : 'tc:' + P.pid;
   if (C.pillowMark && C.pillowOpen) { C.pillowMark(g, key, h, P.role ? null : {gen: 1, n: P.n, sex: P.sex, face: P.face, t: P.t, ref: ref(P), tf: P.tf ? {at: P.at, id: P.tf} : null});
     g.tcCur = null; g.plCur = {key, back: 'tavern_drink', bg: 'tavern', log: [['n', t]]}; return 'pillow'; }
   g.tcCur.last = t; return 'tc_table'; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* night_heat.js */
+/* Колдовство — голод тела в ночных описаниях (Ник 5.12: «с лесными — дикий, но очень нежный. С голодными на ласку сельскими
+   женщинами — от плохих мужей или вдовами — местами максимально грубо, без прикрас; игрок должен понимать разницу. И наоборот:
+   если мужчина долго воздерживался, более семи дней, — он проводит ночь с огоньком. Это касается литературных описаний:
+   эротика, а не порно. И если лесную долго не проведывал — более четырнадцати дней, — первая ночь с такими же описаниями»).
+   • Это только слова — строка к ночи, после основного описания (C.kvAfter: знакомые, гости, баня, весёлый дом, спутники у костра;
+     лесная жена дома — C.kvBedHome; ночь у костра — C.abil 'mw_fire'). Никаких чисел и новых последствий.
+   • Что звучит (первое подходящее):
+     1) лесная, которую не проведывал больше двух седмиц, — дико и жадно, а под утро нежно: целует синяки, что сама оставила;
+     2) голодная селянка — вдова, мужняя жена при плохом муже, ушедшая от мужа, — когда у неё давно никого не было (или с тобой —
+        впервые): грубо, торопливо, некрасиво, без ласковых слов; голод тела, а не любовь. С тобой регулярно — голод уходит;
+     3) герой без ночи больше седмицы — с огоньком (у героини — так же);
+     4) лесная в обычную ночь — через раз: по-звериному, но очень бережно.
+   • Только взрослые и разнополые (так устроены и сами ночи). Без анатомии — литература, не похабщина. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.kvAfter) return;
+C.NHEAT = Object.assign({ABST: 7, FOREST: 14, HUNGRY: 30, TENDER: 0.5}, C.NHEAT || {}); // тайна мастера
+const K = () => C.NHEAT;
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const pickH = (L, s) => L[hsh(s) % L.length];
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h.id === id) || null;
+/* [м|ж] — по её (его) полу; <м|ж> — по полу героя */
+const fill = (t, h, p) => String(t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, a, b) => p && p.sex === 'f' ? b : a).replace(/<([^>|]*)\|([^>]*)>/g, (_, a, b) => h && h.sex === 'f' ? b : a).replace(/\{n\}/g, first(p && p.n));
+
+const TX = {
+  forestLong: ['Она ждала слишком долго. {n} бросается на тебя ещё на пороге — молча, с глухим рыком, впиваясь пальцами в плечи, как рысь в добычу. Рубаха трещит по шву. Ночь выходит долгой, жаркой и дикой, с укусами и сбитым дыханием, а под утро {n} вдруг плачет у тебя на груди — тихо, без слов — и целует каждый синяк, что сама оставила.',
+    '«Я считала ночи», — шепчет {n} и больше не говорит ни слова до самого рассвета. Она жадная, как пламя в сухой траве: то обжигает, то ластится, то снова кусает. Утром на шкурах — клочья твоей рубахи, а она спит поперёк тебя, как кошка, и улыбается во сне.',
+    'Две седмицы без тебя сделали из неё зверя. Она не даёт тебе и слова сказать — валит на шкуры, дышит в шею горячо и часто, и ты чувствуешь, как она дрожит — не от холода. А потом, когда схлынет, долго гладит тебя по лицу кончиками пальцев, словно проверяя, что ты настоящ<ий|ая>.'],
+  hungry: ['Тут нет нежности — один голод. {n} сама тянет тебя на лавку, грубо, торопливо, без единого ласкового слова. Скрипит лавка, съезжают половики, она закусывает губу, чтобы не закричать, — и всё равно кричит. Потом лежит, тяжело дыша, мокрая от пота, и смотрит в потолок пустыми глазами: «Год. Целый год до меня никто не дотрагивался. Только кулаком».',
+    'Она берёт своё, как берут хлеб после долгого голода, — жадно, некрасиво, давясь. Ни поцелуев, ни шёпота: пальцы в волосы, ногти в спину, ладонью — тебе рот, чтоб соседи не слышали. Всё кончается быстро и начинается снова. Под утро {n} отворачивается к стене: «Не гляди так. Я не гулящая. Я просто живая».',
+    'Вдовья постель холодная, и {n} греет её с яростью, как печь в мороз. Она хватает, тянет, требует, плачет и смеётся разом; в этом нет ни капли стыда и ни капли красоты — только тело, которое слишком долго было никому не нужно. К утру у тебя расцарапана спина, а у неё на губе — кровь, своя.',
+    'Никаких свечей и никаких слов. {n} задувает лучину, рвёт завязки — твои и свои — и дальше всё как в драке: локти, колени, сбитое дыхание, глухой стук лавки о стену. Когда кончается, она не обнимает — садится на краю, растрёпанная, злая на саму себя, и долго пьёт воду из ковша.'],
+  abst: ['Ты слишком долго <был|была> <один|одна> — и это видно. Ты не ждёшь и не уговариваешь: целуешь так, будто пьёшь после перехода по степи, и {n} сначала ахает, а потом смеётся и отвечает тем же. Ночь горит, как смола, и к рассвету вы оба без сил.',
+    'Седмица в дороге без ласки берёт своё: огонь в тебе такой, что {n} шепчет: «Тише, тише, ты меня спалишь», — и [сам|сама] не даёт тебе остановиться.',
+    'Ты <изголодался|изголодалась> по теплу — и не прячешь этого. {n} смеётся тебе в губы: «Да ты как с цепи», — и это последнее, что [он|она] успевает сказать связно до самого утра.'],
+  forest: ['{n} любит, как любит зверь: обнюхивает, прикусывает за плечо, рычит в шею — и тут же гладит так бережно, будто ты из тонкого льда. Под утро она спит, свернувшись у тебя на груди, и во сне держит тебя за палец.',
+    'В ней нет ни стыда, ни спешки. Она изучает тебя губами, как тропу, — медленно, внимательно, по-звериному чутко, — и от этой дикой нежности перехватывает дыхание.',
+    'Она дикая — и бережная разом: то вцепится, как рысь, то замрёт и слушает твоё сердце, прижав ухо к груди, будто там бьётся что-то, что нужно беречь.']};
+C.NHEAT_TX = TX;
+
+/* когда у героя была последняя ночь (по следу постельного разговора, pillow.js) */
+const lastOf = (g, h) => { let L = h.nhLast || 0; Object.values(g.pillow || {}).forEach(P => { if (P && P.hid === h.id && P.d > L) L = P.d; }); return L; };
+const HUNGRY_ST = ['widow', 'wife', 'left', 'freed'];
+C.nightHeat = function (g, h, o) { if (!g || !h || g.net) return null; o = o || {}; const p = o.p || {}, salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '');
+  if (p.sex && h.sex === p.sex) return null;
+  const gapH = o.gapH != null ? o.gapH : day(g) - lastOf(g, h);
+  if (o.forest && o.gapP != null && o.gapP > K().FOREST) return fill(pickH(TX.forestLong, salt), h, p);
+  if (!o.forest && HUNGRY_ST.includes(o.st) && p.sex === 'f' && (o.gapP == null || o.gapP > K().HUNGRY)) return fill(pickH(TX.hungry, salt), h, p);
+  if (gapH > K().ABST) return fill(pickH(TX.abst, salt), h, p);
+  if (o.forest && hsh(salt + 'ft') % 100 < K().TENDER * 100) return fill(pickH(TX.forest, salt), h, p);
+  return null; };
+
+/* ---------- знакомые, гости, баня, весёлый дом, спутники ---------- */
+{ const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { let pre = null;
+  try { if (g && h && o && !(C.kvTooDrunk && C.kvTooDrunk(h))) { const r = o.loc && C.kvLocOf ? C.kvLocOf(g, o.loc) : null, X = o.guest || null, m = o.m || null;
+    const forest = !!((r && (r.forest || r.fromBansh)) || (m && m.fwComp));
+    const st = (r && r.st) || (X && X.st) || (o.p && o.p.st) || null;
+    const lastP = r ? r.nhLast : m ? m.nhLast : null;
+    pre = {p: {n: (o.p && o.p.n) || (r && r.n) || (m && m.name), sex: (o.p && o.p.sex) || (r && r.sex) || (m && m.sex)}, forest, st, gapP: lastP ? day(g) - lastP : (forest ? null : null), gapH: day(g) - lastOf(g, h)};
+    if (r) r.nhLast = day(g); if (m) m.nhLast = day(g); } } catch (e) { pre = null; }
+  const out = ka0.apply(this, arguments);
+  try { if (pre && Array.isArray(out) && !out.some(t => /Ночи не случилось/.test(t))) { h.nhLast = day(g); const t = C.nightHeat(g, h, pre); if (t) out.unshift(t); } } catch (e) {}
+  return out; }; }
+
+/* ---------- лесная жена дома ---------- */
+if (C.kvBedHome) { const bh0 = C.kvBedHome; C.kvBedHome = function (g, role, at, h) { const key = role + '@' + at, gapH = g && h ? day(g) - lastOf(g, h) : 0; const S = (g.nhSeen = g.nhSeen || {}), lastP = S[key];
+  const t = bh0.apply(this, arguments);
+  try { if (t && g && h) { const forest = C.wifeKind ? C.wifeKind(g, key) === 'forest' : false, s = (g.homeSp || {})[role] || {}; S[key] = day(g); h.nhLast = day(g);
+    const x = C.nightHeat(g, h, {p: {n: s.n, sex: s.sex}, forest, gapP: lastP ? day(g) - lastP : (forest ? K().FOREST + 1 : null), gapH}); if (x) return t + '\n' + x; } } catch (e) {}
+  return t; }; }
+
+/* ---------- ночь у костра ---------- */
+if (C.abil) { const ab0 = C.abil; C.abil = function (g, m, arg) { let pre = null;
+  try { if (arg === 'mw_fire' && g && m) { const h = heroById(g, (m.mw && m.mw.who) || (m.fwComp && m.fwComp.hero) || (m.vcComp && m.vcComp.hero)); if (h) pre = {h, o: {p: {n: m.name, sex: m.sex}, forest: !!m.fwComp, gapP: m.nhLast ? day(g) - m.nhLast : null, gapH: day(g) - lastOf(g, h)}}; } } catch (e) {}
+  const r = ab0.apply(this, arguments);
+  try { if (pre && r && r.ok && typeof r.text === 'string') { m.nhLast = day(g); pre.h.nhLast = day(g); const x = C.nightHeat(g, pre.h, pre.o); if (x) { r.text += '\n' + x; C.note(g, x); } } } catch (e) {}
+  return r; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
