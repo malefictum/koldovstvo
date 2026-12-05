@@ -29992,7 +29992,7 @@ const pickU = (g, L, tag, salt) => { if (!L || !L.length) return null; if (BAN_P
 const seasonCold = g => { try { return (C.seasonOf ? C.seasonOf(g) : 'summer') === 'winter'; } catch (e) { return false; } };
 C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '') + '|' + mode, sx = p.sex === 'm' ? 'm' : 'f';
   let place = o.place || 'izba'; if (place === 'izba' && !seasonCold(g) && o.village && hsh(salt + 'sv') % 100 < K().SENOVAL * 100) place = 'senoval';
-  BAN_PL = ({koster: /порог|постел|печ|лавк|подушк|свеч|лучин|одеял|сен[иях]|стен[уеыа]|изб|на полу/i, senoval: /печ|лавк|подушк|свеч|лучин|сен[иях]|постел|одеял|на полу/i, lesnaya: /лавк|печ|сен[иях]|подушк|свеч/i, korchma: /печ|шкур|сен[иях]|сено/i, svetlica: /шкур|сен[иях]|сено|лучин/i, banya: /печ|подушк|шкур|постел|лучин/i})[place] || null;
+  BAN_PL = ({koster: /порог|очаг|постел|печ|лавк|подушк|свеч|лучин|одеял|сен[иях]|стен[уеыа]|изб|на полу/i, senoval: /печ|лавк|подушк|свеч|лучин|сен[иях]|постел|одеял|на полу/i, lesnaya: /лавк|печ|сен[иях]|подушк|свеч/i, korchma: /печ|шкур|сен[иях]|сено/i, svetlica: /шкур|сен[иях]|сено|лучин/i, banya: /печ|подушк|шкур|постел|лучин/i})[place] || null;
   const PL = PLACE[place] || PLACE.izba, cold = seasonCold(g) && PL.cold, pl = cold ? PL.cold : PL.warm;
   const bodyM = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode, BM = BODY[bodyM] || BODY.usual;
   const tk = mode === 'usual' ? (o.temper || 'spok') : mode, sub = (T, k) => { const X = T[k] || (sx === 'm' ? null : null); return X && (X[sx] || (sx === 'f' ? X.f : null)); };
