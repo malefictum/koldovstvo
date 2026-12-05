@@ -29733,8 +29733,8 @@ const MORE = {
 Object.keys(MORE).forEach(k => { FIG[k] = (FIG[k] || []).concat(MORE[k]); });
 const MARK_T = [(h, s, m) => `Волосы у неё ${h}, кожа ${s}, а ${m} — то, что ты узнал бы из тысячи.`,
   (h, s, m) => `Её ${h} волосы рассыпаны по плечам; ${m} — твоя тайная примета, о которой знаешь только ты.`,
-  (h, s, m) => `Кожа у неё ${s}, волосы ${h}, и ещё — ${m}: ты помнишь это с первой ночи.`,
-  (h, s, m) => `Ты снова находишь губами то, что запомнил с первой ночи: ${m}.`];
+  (h, s, m) => `Кожа у неё ${s}, волосы ${h}, и ещё — ${m}: от этого не отвести глаз.`,
+  (h, s, m) => `Ты находишь губами её тайную примету: ${m}.`];
 const fl0 = C.figureOf;
 C.figureOf = function (g, x, salt) { const b = C.buildOf(g, x); if (!b || !FIG[b]) return fl0 ? fl0.apply(this, arguments) : null; const L = C.looksOf(g, x), f = x.sex !== 'm', key = (C.personKey ? C.personKey(g, x) : '') || (x.n || '');
   const M = (g.figLast = g.figLast || {}), last = M[key] || {}, s = String(salt || '');
