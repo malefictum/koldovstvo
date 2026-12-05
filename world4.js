@@ -29691,7 +29691,7 @@ C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hs
   const hair = DARK.includes(ppl) ? ['чёрные, как смоль', 'чёрные с синим отливом', 'тёмно-каштановые'][h % 3] : FAIR.includes(ppl) ? ['льняные, почти белые', 'пшеничные', 'светло-русые'][h % 3] : ['русые', 'рыжие', 'каштановые', 'пшеничные', 'тёмно-русые'][h % 5];
   const skin = DARK.includes(ppl) ? 'смуглая' : /рыж/.test(hair) ? 'веснушчатая' : ['молочная', 'белая', 'загорелая'][(h >>> 4) % 3];
   const marks = x.sex === 'm' ? ['старый шрам через бровь', 'рубец от стрелы под ключицей', 'родинка на шее', 'выжженное клеймо на плече'] : (x.forest || x.fromBansh || x.fwComp)
-    ? ['синяя родовая метка на лопатке', 'тонкий узор, наколотый на бедре', 'белый шрам от когтей на боку', 'родинка, похожая на звезду, на плече']
+    ? ['синяя родовая метка на лопатке', 'наколотый узор на бедре', 'белый шрам от когтей на боку', 'родинка-звёздочка на плече']
     : ['родинка над губой', 'родинка на груди, у самого сердца', 'ямочки на щеках', 'веснушки на плечах', 'тонкий белый шрам на бедре', 'ямочки над поясницей'];
   return {hair, skin, mark: marks[(h >>> 8) % marks.length]}; };
 C.buildWords = (g, x) => { const b = C.buildOf(g, x); return b ? C.BUILD_LBL[b] : ''; };
@@ -30004,7 +30004,7 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt =
   const tch = sub(TOUCH, tk) || (sx === 'm' ? TOUCH.spok.m : TOUCH.hot.f);
   const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, OPEN[mode], 'O' + mode, salt), pickU(g, und, 'U' + tk + sx, salt), (fig.length === 1 ? fig[0] : pickU(g, fig, 'F' + mode + sx, salt)), pickU(g, tch, 'T' + tk + sx, salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
   const pm = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode;
-  const said = parts.filter(Boolean).join(' '), KW = ['сверху', 'спиной', 'стен', 'на боку', 'на колени'], PL0 = POSE[pm][sx] || POSE[pm].f, PL1 = PL0.filter(x => !KW.some(k => x.includes(k) && said.includes(k)));
+  const said = parts.filter(Boolean).join(' '), KW = ['сверху', 'спиной', 'стен', 'на боку', 'на колени', 'ногами'], PL0 = POSE[pm][sx] || POSE[pm].f, PL1 = PL0.filter(x => !KW.some(k => x.includes(k) && said.includes(k)));
   parts.push(pickU(g, PL1.length ? PL1 : PL0, 'X' + pm + sx, salt), pickU(g, PEAK[pm][sx] || PEAK[pm].f, 'K' + pm + sx, salt));
   const blood = /кров/.test(parts.filter(Boolean).join(' ')), PB = BAN_PL; if (!blood) BAN_PL = PB ? new RegExp(PB.source + '|кров|оберег|знак', 'i') : /кров|оберег|знак/i;
   if (hsh(salt + 'say') % 100 < K().SAY * 100) { const sk = mode === 'usual' ? (o.temper || 'spok') : mode; parts.push(pickU(g, SAY[sk] || SAY.spok, 'S' + sk, salt)); }
