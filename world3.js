@@ -20435,7 +20435,7 @@ G.C = C;
      к Обаянию во всех проверках вне боя (разговоры, торг, встречные), и в таком виде не сватаются к местной. Ночлег в корчме — умыться
      из кадки (горница немного, светлица больше, палаты — начисто). Лист героя — одна строка (C.heroStatus).
    • БАНЯ (сцена «Баня», в Империи — «Мыльня») в селе, городе, на подворье и в степном стане: помыться — медь с каждого;
-     попариться с веником — дороже, снимает и усталость; летом и в тёплое время — даром на реке (у воды). На привале у воды
+     попариться с веником — дороже, снимает усталость и до завтра +1 к Обаянию; банщица — дух выше нормы (потолок сытости +1) до завтра; летом и в тёплое время — даром на реке (у воды). На привале у воды
      в тёплое время — дело «Искупаться в реке».
    • БАНЩИЦА — герою, БАНЩИК-МОЛОДЕЦ — героине; ВЕСЁЛЫЙ ДОМ в городе: девицы — герою, молодцы и знатные гуляки — героине.
      Дорого. Однополых услуг нет. Итог — затемнение сцены и последствия (C.kvAfter):
@@ -20658,6 +20658,11 @@ const SC = {};
 const BATH_KINDS = ['село', 'город', 'подворье', 'стан', 'торг'];
 const CITY = ['город', 'торг'];
 const heroById = (g, id) => heroes(g).find(x => x.id === id);
+/* Ник 5.12: смысл бани — помыться; с веником — к Обаянию; с банщицей — дух выше нормы */
+{ let GD = 0; const so9 = C.sceneOf; C.sceneOf = function (g) { if (g && g.day) GD = g.day; return so9.apply(this, arguments); };
+  const ps9 = C.pass; if (ps9) C.pass = function (g) { const r = ps9.apply(this, arguments); if (g && g.day) GD = g.day; return r; };
+  const cap9 = C.spiritCap; if (cap9) C.spiritCap = function (h) { const c = cap9.apply(this, arguments); return h && h.bathOver != null && GD && GD <= h.bathOver && (h.hunger || 0) <= 0 ? Math.min(3, c + 1) : c; };
+  const ck9 = R.check; R.check = function (h, stat, skill, dc) { const r = ck9.apply(this, arguments); if (h && stat === 'cha' && h.bathCha != null && GD && GD <= h.bathCha && r && r.roll !== 1) { r.total += 1; r.ok = r.roll === 20 || r.total >= dc; } return r; }; }
 SC.kv_banya = g => {
   const L = C.kvLand(g), n = nodeOf(g) || {}, mul = priceMult(g), city = CITY.includes(n.kind);
   const lines = [['n', pickS(T.banya[L] || T.banya.folk, day(g) + '|' + g.loc)]];
@@ -20671,7 +20676,7 @@ SC.kv_banya = g => {
     if (!pay(g2, pS * team(g2).length)) return 'kv_banya'; washAll(g2); if (C.passH) C.passH(g2, 2);
     g2.awake = Math.max(0, (g2.awake || 0) - K().STEAM_AWAKE);
     g2.kvLast = pick(T.steam); g2.kvArt = C.kvVar(g2, 'banya_steam'); C.note(g2, g2.kvLast);
-    if (g2.kvSteam !== day(g2) && C.spiritAdd) { g2.kvSteam = day(g2); C.spiritAdd(g2, 1, 'После бани — как заново родились.'); }
+    if (g2.kvSteam !== day(g2)) { g2.kvSteam = day(g2); team(g2).forEach(x => { x.bathCha = day(g2) + 1; }); C.note(g2, 'После веника кожа горит, глаза блестят — до завтра на вас и смотрят иначе (+1 к Обаянию).'); } // Ник 5.12: веник — к Обаянию
     return 'kv_banya'; }});
   if (C.kvWater(g)) ch.push({t: 'Сходить на реку — даром', if: g2 => C.kvWarm(g2), off: T.riverCold, do: g2 => { washAll(g2); if (C.passH) C.passH(g2, 1); g2.kvLast = pick(T.river); g2.kvArt = 'river_bath'; C.note(g2, g2.kvLast); return 'kv_banya'; }});
   /* банщица (Ник 25.11): за плату — пар, веник, растирание и малый прилив сил; а дальше — как сложится: тайный бросок
@@ -20682,7 +20687,7 @@ SC.kv_banya = g => {
       const hh = heroById(g2, h.id); if (!hh || !pay(g2, price)) return 'kv_banya';
       hh.kvSvc = day(g2); hh.kvFresh = day(g2); C.grimeWash(hh); if (C.passH) C.passH(g2, 2);
       if (hh.hpMax) hh.hp = Math.min(hh.hpMax, (hh.hp || 0) + Math.ceil(hh.hpMax / 4));
-      if (C.spiritAdd && hh.kvSteamSp !== day(g2)) { hh.kvSteamSp = day(g2); C.spiritAdd(g2, 1, '', hh); }
+      if (hh.kvSteamSp !== day(g2)) { hh.kvSteamSp = day(g2); hh.bathOver = day(g2) + 1; if (C.spiritAdd) C.spiritAdd(g2, 1, '', hh); } // Ник 5.12: банщица — дух выше нормы (потолок сытости +1 до завтра)
       g2.kvLast = fill(pick(f ? BS.svcF : BS.svcM), {h: hh, p}); g2.kvArt = C.kvVar(g2, 'banya_steam');
       C.note(g2, `${hh.name}: банный пар — тело лёгкое, голова ясная.`);
       return 'kv_banya'; }});

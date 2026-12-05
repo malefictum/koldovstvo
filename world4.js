@@ -30884,3 +30884,85 @@ if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S0) { con
 C.charmActs = (g, P, id) => actsFor(g, P, id || 'tf_talk');
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* forest_lure.js */
+/* Колдовство — лесная банщица ворожит сама (Ник 5.12: «лесная может понять, что ты отказываешься часто, и решить за тебя сама — охмурив.
+   Герой сам пусть решает, что делать с такой»).
+   • Позвать банщицу — это пар и веник, не близость. Близость — только «заиграть», по согласию.
+   • Лесная из бани, что тебе уже доверяет, замечает: зовёшь попариться раз за разом, а дальше — ни шагу. Терпение у ведьмы короткое:
+     в какой-то день пар густеет, она шепчет над веником — и героя тянет к ней так, что не продохнуть. Герой ЧУЕТ, что это не его, а её ворожба.
+   • Дальше решает игрок, в ясном уме: поддаться (тогда ночь — как обычно, своим генератором), стряхнуть морок (Мудрость), или перехватить
+     её руку — и тогда разговор: простить, сказать «в другой раз — спроси», больше её не звать, пожаловаться хозяину.
+   • Знак Ока на шее у верующего в Око героя — ворожба соскальзывает сама.
+   Без DOM. Числа — C.LURE. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = G.Q || {};
+if (!R || !C || !C.sceneOf) return;
+C.LURE = Object.assign({SNUB: 3, CH: 0.4, AGAIN: 14, DC: 14}, C.LURE || {});
+const K = () => C.LURE;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const first = n => String(n || '').split(' ')[0];
+const pick = (L, s) => L[hsh(s) % L.length];
+const heroBy = (g, id) => (g.heroes || []).find(h => h.id === id);
+const okoSign = h => { try { return !!(h && h.eq && h.eq.neck && C.signFaith && C.signFaith(h.eq.neck) === 'oko' && C.faithOf && C.faithOf(h) === 'oko'); } catch (e) { return false; } };
+const girlOf = (g, h) => { const b = (g.bansh || {})[g.camp + '|' + g.loc + '|f']; return b && !b.gone && !b.closed && !(g.banshRun || {})[b.key] && h && h.sex !== 'f' ? b : null; };
+const L0 = b => (b.lure = b.lure && typeof b.lure === 'object' ? b.lure : {snub: {}, last: {}, no: {}});
+const TXT = {
+  lure: ['Пар сегодня густой, тягучий, как мёд. {n} хлещет веником медленнее обычного и что-то шепчет — не тебе, а пару. И вдруг голову ведёт: тянет к ней так, что не продохнуть, руки сами ищут её плечи. И где-то глубоко, под этим жаром, ты понимаешь ясно: это не твоё. Это её.',
+    '{n} плещет на камни не воду — отвар, пахнущий полынью и чем-то сладким. Пар идёт зеленоватый. Её пальцы на твоей спине горячие, и с каждым её шёпотом всё труднее помнить, зачем ты сюда пришёл, — только её. И всё же ты чуешь: тебя ведут, как телка на верёвке. Это ворожба.',
+    'Она долго смотрит на тебя сквозь пар, не мигая, — и ты чувствуешь, как что-то чужое мягко входит в голову, тёплое и вязкое. «Тише, — шепчет {n}, — не думай». Тело уже не слушается разума. Но разум ещё на месте — и он видит: это её чары.'],
+  give: ['Ты не отталкиваешь её. Ты знаешь, что это ворожба, — и всё равно выбираешь остаться. {n} улыбается, как кошка, и шепчет: «Вот видишь. Не страшно».',
+    'Ты перестаёшь сопротивляться — сам, зная, что делаешь. {n} смеётся тихо, победно и тянет тебя за собой в пар.'],
+  shake: ['Ты рывком выходишь в предбанник и выливаешь на себя ведро ледяной воды. Морок слетает, как шелуха. Когда возвращаешься, {n} сидит, обхватив колени, и не смотрит на тебя.',
+    'Ты закусываешь губу до крови — и туман в голове рвётся. {n} отшатывается, будто её ударили: «Ты… ты сильный. Прости»'],
+  fail: ['Ты пытаешься стряхнуть морок, но голова только сильнее плывёт. Ты выбираешься на холод почти ползком, и долго сидишь на крыльце, хватая воздух. Внутри пусто и стыдно — не за себя.'],
+  oko: ['{n} шепчет над паром, тянется к тебе — и вдруг отдёргивает руку, будто обожглась: знак Ока у тебя на груди холодно вспыхивает. Ворожба соскальзывает. {n} бледнеет и молча выходит.'],
+  catch: ['Ты перехватываешь её руку на полуслове. «Что ты творишь?» {n} замирает, потом опускает глаза: «Ты ходишь и ходишь. Смотришь — и ничего. Я устала ждать. Я хотела… чтобы ты захотел».',
+    'Ты сжимаешь её запястье: «Хватит». {n} дёргается, потом сникает: «Я думала, ты сам не решаешься. Я помочь хотела. По-нашему — так можно».'],
+  forgive: ['«Не делай так больше», — говоришь ты. {n} кивает, и в глазах у неё — облегчение и что-то ещё, тёплое.'],
+  ask: ['«В другой раз — спроси. Словами». {n} долго молчит, потом смеётся сквозь слёзы: «Словами… Ладно. Попробую по-вашему». Больше она так не сделает.'],
+  leave: ['Ты одеваешься молча. {n} не просит остаться. Звать её ты больше не станешь.'],
+  tell: ['Ты говоришь хозяину, что его банщица ворожит. Тот бледнеет и хватает её за косу. {n} смотрит на тебя так, что лучше бы ударила. Лесные в банях такого не прощают.'],
+};
+const fill = (t, b) => String(t).replace(/\{n\}/g, first(b.n));
+const SC = {};
+SC.lure = g => { const c = g.lureCur || {}, h = heroBy(g, c.hid), b = c.key && (g.bansh || {})[c.key]; if (!h || !b) return {title: 'Баня', bg: 'banya', lines: [['n', 'Пар оседает.']], choices: [{t: 'Назад', free: 1, go: 'kv_banya'}]};
+  const lines = [['n', c.text]]; const ch = [], L = L0(b), done = t => { g.lureCur = null; C.note(g, t); g.kvLast = t; return 'kv_banya'; };
+  if (c.stage === 'lure') {
+    ch.push({t: 'Поддаться — знать, что это её чары, и всё равно остаться', own: h.id, do: g2 => { const t = fill(pick(TXT.give, b.key + day(g2)), b); let more = [];
+      try { more = C.kvAfter(g2, h, {kind: 'bansh', p: {n: b.n, sex: 'f'}, spirit: 2, forest: true}) || []; } catch (e) {}
+      L.got = (L.got || 0) + 1; L.snub[h.id] = 0; return done([t].concat(more).join('\n')); }});
+    ch.push({t: 'Стряхнуть морок (Мудрость)', own: h.id, do: g2 => { const r = R.check(h, 'wis', 'Воля', K().DC); g2.lastCheck = r; L.snub[h.id] = 0;
+      if (r.ok) return done(fill(pick(TXT.shake, b.key + day(g2)), b));
+      if (C.spiritAdd) try { C.spiritAdd(g2, -1, 'Чужая ворожба.', h); } catch (e) {} return done(fill(TXT.fail[0], b)); }});
+    ch.push({t: 'Перехватить её руку: «Что ты творишь?»', own: h.id, do: g2 => { g2.lureCur = Object.assign({}, c, {stage: 'talk', text: fill(pick(TXT.catch, b.key + day(g2)), b)}); return 'lure'; }});
+  } else {
+    ch.push({t: 'Простить: «Не делай так больше»', own: h.id, do: g2 => { L.snub[h.id] = 0; return done(fill(TXT.forgive[0], b)); }});
+    ch.push({t: 'Сказать: «В другой раз — спроси словами»', own: h.id, do: g2 => { L.no[h.id] = 1; L.snub[h.id] = 0; return done(fill(TXT.ask[0], b)); }});
+    ch.push({t: 'Одеться и больше её не звать', own: h.id, do: g2 => { L.no[h.id] = 1; L.cold = day(g2); return done(fill(TXT.leave[0], b)); }});
+    ch.push({t: 'Пожаловаться хозяину: банщица ворожит', own: h.id, do: g2 => { L.no[h.id] = 1; L.told = day(g2); b.hurt = day(g2); try { if (C.trust && g2.chron) C.trust(g2, 'kap', -1); } catch (e) {} return done(fill(TXT.tell[0], b)); }});
+  }
+  return {title: first(b.n), bg: 'banya', face: b.face, faceName: b.n, lines, choices: ch}; };
+const putScenes = camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); };
+Object.values(C.CAMPS || {}).forEach(putScenes);
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
+/* счёт «позвал попариться — и ни шагу дальше»: на следующий день считается */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || id !== 'kv_banya' || !g || g.net || !Array.isArray(sc.choices) || g.lureCur) return sc;
+    (C.alive(g) || []).filter(h => h.kind !== 'merc').forEach(h => { const b = girlOf(g, h); if (!b) return; const L = L0(b);
+      L.cnt = L.cnt || {}; // прошлый пар без «заиграть» — в счёт (видно на следующий заход, пока новый пар не перезаписал)
+      if (h.kvSvc != null && h.kvSvc !== day(g) && L.cnt[h.id] !== h.kvSvc) { L.cnt[h.id] = h.kvSvc; if (h.kvBanshTry !== h.kvSvc) L.snub[h.id] = (L.snub[h.id] || 0) + 1; }
+      const steamed = h.kvSvc === day(g) && h.kvBanshTry !== day(g);
+      if (!steamed || L.no[h.id] || L.cold || L.told || (L.snub[h.id] || 0) < K().SNUB || (L.last[h.id] != null && day(g) - L.last[h.id] < K().AGAIN)) return;
+      if (hsh(b.key + h.id + day(g) + 'lure') % 100 >= K().CH * 100) return;
+      L.last[h.id] = day(g);
+      if (okoSign(h)) { const t = fill(TXT.oko[0], b); sc.lines = (sc.lines || []).concat([['n', t]]); C.note(g, t); L.snub[h.id] = 0; return; }
+      g.lureCur = {hid: h.id, key: b.key, stage: 'lure', text: fill(pick(TXT.lure, b.key + day(g)), b)};
+      sc.choices.unshift({i: 97, t: '', label: `${first(b.n)}: пар густеет…`, free: 1, do: () => 'lure'}); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
