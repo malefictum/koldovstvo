@@ -1283,7 +1283,7 @@ const nearVillage = (g, from) => { const N = nodes(g); const vil = Object.keys(N
 C.banshRun = function (g, h, b) {
   const at = nearVillage(g, b.at) || b.at, N = nodes(g), name = (N[at] || {}).name || 'соседнее село';
   const wife = h.spouse && !h.spouse.forest ? h.spouse : (h.spouse || null);
-  if (wife && C.ROY && C.ROY.abandon) C.ROY.abandon(g, h, `${v(h, 'сбежал', 'сбежала')} ${b.ves ? 'из весёлого дома' : v(b, 'с банщиком', 'с банщицей')}`, (s, hh) => s.sex === 'f'
+  if (wife && h.sex !== b.sex && C.ROY && C.ROY.abandon) C.ROY.abandon(g, h, `${v(h, 'сбежал', 'сбежала')} ${b.ves ? 'из весёлого дома' : v(b, 'с банщиком', 'с банщицей')}`, (s, hh) => s.sex === 'f'
     ? `«Люди говорят — ты сбежал ${b.ves ? 'с девкой из весёлого дома' : 'с банщицей из чужого села'}. Не венчанный, не по-людски. Дети спрашивают, где отец. Я говорю — уехал далеко. Не приходи. ${s.n}»`
     : `«Люди говорят — ты сбежала ${b.ves ? 'с девкой из весёлого дома' : 'с банщиком из чужого села'}. Без венца, без стыда. Я ждал. Больше не жду. ${s.n}»`);
   const r = C.kvMakeLoc(g, {at, hid: h.id, n: b.n, sex: b.sex, face: b.face, ppl: b.ppl, st: 'maid', t: v(b, 'ушёл', 'ушла') + (b.ves ? ' из весёлого дома' : ' из бани') + ` за ${Q.decl(h.name, h.sex).i}`}, 70);
@@ -1307,14 +1307,24 @@ C.sceneOf = function (g, id) {
       const runLbl = (h, b, pre) => helpP(h, b) ? `${h.name}: дать ${Q.decl(b.n, b.sex).d} на дом и огород — ${R.priceText(helpP(h, b))}` : `${h.name}: ${pre} ${Q.decl(b.n, b.sex).a} с собой${h.spouse && !(C.forestFirst && C.forestFirst(h)) ? (h.sex === 'f' ? ' — мужа придётся бросить' : ' — жену придётся бросить') : ''}`;
       const runDis = (h, b) => helpP(h, b) && (g.purse || 0) < helpP(h, b) ? 'не хватает серебра' : undefined;
       const runDo = (h, b) => g2 => { const hh = heroById(g2, h.id); if (!hh) return SID; const pr = helpP(hh, b); if (pr) { if ((g2.purse || 0) < pr) return SID; g2.purse -= pr; } const x = C.banshRun(g2, hh, b); const kept = C.pledgeKept ? C.pledgeKept(g2, hh, b, bondOf(g2, b, hh)) : ''; if (x && x.junior) { g2.kvLast = x.text + kept; return SID; }
-        g2.kvLast = `Ночью, пока ${b.ves ? 'хозяйка дома считает выручку' : 'хозяин бани спит'}, ${b.n} выходит к коновязи с узелком — всё ${v(b, 'его', 'её')} добро. ${v(b, 'Он', 'Она')} не плачет и не оглядывается. «Куда? — В ${(nodes(g2)[x.at] || {}).name || 'соседнее село'}. Там тебя никто не знает». Утром ${b.ves ? 'хозяйка дома' : 'хозяин бани'} будет кричать на всю улицу. Пусть кричит.` + kept; return SID; };
-      hs.forEach(h => { if (!VES && (h.sex === 'f' || !C.banshSpecial(g, g.loc))) return; const b = banshOf(g, g.loc, VES ? 'f' : h.sex === 'f' ? 'm' : 'f', VES ? 'ves' : 'bansh'); if ((g.banshRun || {})[b.key] || b.closed) return; const B = bondOf(g, b, h); if (C.saviorMeet) { const L = C.saviorMeet(g, h, b, B, VES); if (L) sc.lines = (sc.lines || []).concat([['n', L]]); } if (C.saviorTip) { const c = C.saviorTip(g, h, b, B, VES, SID); if (c) add.push(Object.assign({i: i++, own: h.id, t: ''}, c)); }
+        g2.kvLast = `Ночью, пока ${b.ves ? 'хозяйка дома считает выручку' : 'хозяин бани спит'}, ${b.n} выходит к коновязи с узелком — всё ${v(b, 'его', 'её')} добро. ${v(b, 'Он', 'Она')} не плачет и не оглядывается. «Куда? — ${(() => { const n0 = (nodes(g2)[x.at] || {}).name || ''; return !n0 ? 'В соседнее село' : /\s/.test(n0) ? 'В «' + n0 + '»' : 'В ' + n0; })()}. Там тебя никто не знает». Утром ${b.ves ? 'хозяйка дома' : 'хозяин бани'} будет кричать на всю улицу. Пусть кричит.` + kept; return SID; };
+      hs.forEach(h => { if (!VES && !C.banshSpecial(g, g.loc)) return; const b = banshOf(g, g.loc, 'f', VES ? 'ves' : 'bansh'); /* Ник 6.12: и героиня может вывести «нашу» из бани — та у банщика на дровах */ if ((g.banshRun || {})[b.key] || b.closed) return; const B = bondOf(g, b, h); if (C.saviorMeet) { const L = C.saviorMeet(g, h, b, B, VES); if (L) sc.lines = (sc.lines || []).concat([['n', L]]); } if (C.saviorTip) { const c = C.saviorTip(g, h, b, B, VES, SID); if (c) add.push(Object.assign({i: i++, own: h.id, t: ''}, c)); }
         if (VES) { /* весёлый дом: план выкупа после постельных разговоров */
           if (!B.plan) return; const price = C.vesBuyPrice(g);
           add.push({i: i++, own: h.id, label: `${h.name}: выкупить ${Q.decl(b.n, b.sex).a} у хозяйки — ${R.priceText(price)}`, t: '', dis: (g.purse || 0) < price ? 'не хватает серебра' : undefined, do: g2 => { const hh = heroById(g2, h.id); if (!hh || (g2.purse || 0) < price) return SID; g2.purse -= price; const x = C.banshRun(g2, hh, b);
             g2.kvLast = `Хозяйка долго листает книгу долгов, вычёркивает строку и пересчитывает серебро дважды. «Забирай. Всё равно через седмицу за дверь». ${b.n} выходит на крыльцо — впервые днём — и щурится на солнце, как будто видит его в первый раз.`; return SID; }});
           if (C.pledgeChoice && !B.promise) { const pc = C.pledgeChoice(g, h, b, B, true, SID); if (pc) add.push(Object.assign({i: i++, own: h.id, t: ''}, pc)); }
           add.push({i: i++, own: h.id, label: `${h.name}: увезти ${Q.decl(b.n, b.sex).a} по её плану — в ночь торга, через заднюю калитку (Ловкость, Скрытность)`, t: '', do: g2 => { const hh = heroById(g2, h.id); if (!hh) return SID; g2.kvLast = C.vesEscape(g2, hh, b); return SID; }});
+          return; }
+        if (h.sex === 'f') { /* героиня: «наша» — не банщица для гостей, а девушка на дровах у банщика; разговор — с глазу на глаз, пока он в парной */
+          if (!B.plea && B.talkDay !== day(g) && (B.trust || 0) < 3) add.push({i: i++, own: h.id, label: `${h.name}: поговорить с ${B.known ? Q.decl(b.n, b.sex).i : 'девушкой, что носит дрова и воду'}, пока банщик в парной — ${R.priceText(BL.TALK)}`, t: '', dis: (g.purse || 0) < BL.TALK ? 'не хватает серебра' : undefined,
+            do: g2 => { if ((g2.purse || 0) < BL.TALK) return SID; g2.purse -= BL.TALK; const hh = heroById(g2, h.id) || h; g2.kvLast = 'Монета банщику — «пусть передохнёт», — и он машет рукой: болтайте. ' + C.banshTalkH(g2, hh, b); return SID; }});
+          else if (!B.plea && (B.trust || 0) >= 3 && B.talkDay !== day(g)) { B.plea = day(g); B.talkDay = day(g); const pl = C.banshPleaH(g, h, b); g.kvLast = pl; sc.lines = (sc.lines || []).concat([['n', pl]]); }
+          if (B.plea && !B.refused) {
+            add.push({i: i++, own: h.id, label: `${h.name}: вывести ${Q.decl(b.n, b.sex).a} ночью — «служанка моя»`, t: '', do: runDo(h, b)});
+            add.push({i: i++, own: h.id, label: `${h.name}: отказать ${Q.decl(b.n, b.sex).d}`, t: '', do: g2 => { const BB = bondOf(g2, b, heroById(g2, h.id) || h); BB.refused = day(g2); if (!b.expel) b.expel = day(g2) + K().YEAR;
+              g2.kvLast = `${b.n} отпускает ваш рукав и подхватывает охапку дров. «Ладно. Я подожду. Мне ещё есть год»`; return SID; }});
+          } else if (B.refused) add.push({i: i++, own: h.id, label: `${h.name}: вернуться за ${Q.decl(b.n, b.sex).i}`, t: '', do: runDo(h, b)});
           return; }
         /* баня: разговор — когда позвал попарить, а большего не просил (Ник 28.11) */
         const steamed = h.kvSvc === day(g) && h.kvBanshTry !== day(g);
@@ -1385,6 +1395,22 @@ C.banshPlea = function (g, h, b) {
     : [`${b.n} отбрасывает веник и вдруг хватает вас за плечи: «Уведи меня. Я сильный, я буду работать, я буду твой — по-лесному, без звезды. Только не оставляй меня тут до двадцати»`];
   return L[hsh(b.key + h.id) % L.length];
 };
+/* героиня и «наша» из бани (Ник 6.12): женщина с женщиной — не «пришёл, ушёл», а «гостьи со мной не говорят» */
+const TALK_H = {
+  s1: [p => `Девушка с охапкой дров косится на вас: гостьи с ней не заговаривают. «Чего тебе? Пар — у него», — кивает она на парную. Потом, тише: «${p.n}. Так меня. ${p.age === 19 ? 'Девятнадцать' : 'Восемнадцать'} зим»`,
+    p => `«Ты — баба, — удивляется она, будто впервые видит. — С бабами тут не говорят. Бабы на меня не смотрят». Но имя называет: ${p.n}.`],
+  s2: [p => `Сегодня ${p.n} сама садится рядом на лавку в предбаннике. Она ${p.og}. Оберег на шее — ${p.ob}. «Ты на меня не как на ушат смотришь. Мне это странно»`,
+    p => `${p.n} рассказывает, откуда: ${p.og}. Тронет оберег — ${p.ob}. «Звезду давали. Не взяла. Звезда не кормит. А ты — чья?»`],
+  s3: [p => `${p.n} говорит тихо, пока банщик плещет в парной. ${p.story} «Он меня держит на дровах и на полке. Гости — его, а я — кому он скажет. Мне ещё две зимы — потом за дверь»`,
+    p => `${p.n} показывает запястье — синяки, жёлтые и свежие. ${p.story} «Бьёт, когда пьян. Когда трезв — тоже». Говорит ровно, как о погоде.`],
+  plea: [p => `${p.n} хватает вас за рукав, когда вы уже уходите: «Я знаю — ты нашу вывела. У нас слышно. Выведи и меня. Я не в жёны прошусь — в люди. Буду при тебе, буду что скажешь. Только отсюда»`,
+    p => `«Тебе поверят, — шепчет ${p.n}. — Скажешь: служанка моя, сбежала, забираю. Ты женщина — на тебя не подумают. Ночью он пьян. Забери меня»`],
+};
+const pH = (g, b) => ({n: b.n, sex: b.sex, age: b.age, og: (ORIGIN[b.ppl] || ORIGIN.nolgrim)[0], ob: OBEREG[b.ppl] || 'из конского волоса',
+  story: STORY.f[b.story % STORY.f.length]({n: 'Она', sex: 'f'}).replace(/^Она — /, '').replace(/^./, ch => ch.toUpperCase()).replace(/^Из лесного рода\./, 'Она из лесного рода.')});
+C.banshTalkH = function (g, h, b) { const B = bondOf(g, b, h); B.talkDay = day(g); const st = Math.min(3, (B.trust || 0) + 1); B.trust = Math.max(B.trust || 0, st); B.known = 1;
+  const L = TALK_H['s' + st]; return L[hsh(b.key + h.id + st + day(g)) % L.length](pH(g, b)); };
+C.banshPleaH = (g, h, b) => TALK_H.plea[hsh(b.key + h.id) % TALK_H.plea.length](pH(g, b));
 C.banshTalk = function (g, h, b) {
   const B = bondOf(g, b, h); B.talkDay = day(g);
   const tr = C.interpreter ? C.interpreter(g, b.ppl) : null, ST = b.ves ? STORY_V : STORY;
