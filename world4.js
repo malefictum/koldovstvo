@@ -34197,7 +34197,7 @@ const TASTE = {you: {m: ['Тебя занимает не своё, а её: ты
 const MERGE = /входишь|входит|вошёл|вошла|внутр[иь]|толчк|толкаешься|толкается|двигаешься в ней|двигается в тебе|наполня|излива|изольёшь|до последней капли|В меня|принимаешь его|принимает тебя|насажива|оседлыва|садишься (на него|сверху|к нему)|верхом|сверху|подаётся навстречу|бёдрами навстречу|сливаетесь|слиться|глубже|глубоко|ритм|стоя у стены|берёшь её|берёт тебя|берёшь его|отстраняется в последний|не успевает/i;
 const split = t => { const out = []; let cur = '', q = 0; for (let i = 0; i < t.length; i++) { const ch = t[i]; cur += ch; if (ch === '«') q++; else if (ch === '»') q = Math.max(0, q - 1);
     if (!q && /[.!?…»]/.test(ch) && t[i + 1] === ' ' && /[А-ЯЁ«]/.test(t[i + 2] || '')) { out.push(cur.trim()); cur = ''; i++; } } if (cur.trim()) out.push(cur.trim()); return out; };
-C.nnIs = (g, h, o) => { o = o || {}; const p = o.p || {}, r = o.ref || {}; const you = !!(C.nkIs && C.nkIs(h)); const pl = !!(p.necro || r.necro || (r.cls && C.nkIs && C.nkIs(r))); const plCls = p.necroCls || r.necroCls || r.cls || 'charovnik'; return {you, pl, youCls: h && h.cls, plCls}; };
+C.nnIs = (g, h, o) => { o = o || {}; const p = o.p || {}, r = o.ref || {}; const you = !!(C.nkIs && C.nkIs(h)); const pl = !!(p.necro || r.necro || r.nk || (r.cls && C.nkIs && C.nkIs(r))); const plCls = p.necroCls || r.necroCls || r.cls || 'charovnik'; return {you, pl, youCls: h && h.cls, plCls}; };
 const ng0 = C.nightGen;
 C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
   try { o = o || {}; const p = o.p || {}; if (!out || typeof out !== 'string' || !g || !h || !p.n || mode === 'cold') return out; if (p.sex && h.sex === p.sex) return out;
@@ -34234,8 +34234,35 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       sc.lines = (sc.lines || []).concat([['n', r.sex === 'm' ? `${first(r.n)} смотрит на тебя так, будто вчерашняя ночь ещё не кончилась. «Ну?..»` : `${first(r.n)} смотрит на тебя так, будто вчерашняя ночь ещё не кончилась, и облизывает губы. «Ну?..»`]]); } } } catch (e) {}
   return sc; };
 /* колдун Нави детей не плодит (Ник 6.12) */
-if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { if (h && h.cls === 'charovnik' && C.nkIs && C.nkIs(h)) return null; return mk0.apply(this, arguments); }; }
+if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h, o) { if (h && h.cls === 'charovnik' && C.nkIs && C.nkIs(h)) return null; try { const r = o && o.loc && C.kvLocOf ? C.kvLocOf(g, o.loc) : null; if (r && r.nk) return null; } catch (e) {} return mk0.apply(this, arguments); }; }
 if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { try { const r = (g.folkRel || {})[key], h = r && (g.heroes || []).find(x => x.id === r.who); if (h && h.cls === 'charovnik' && C.nkIs && C.nkIs(h)) return null; } catch (e) {} return kn0.apply(this, arguments); }; }
+
+/* ---------- редкие навьи колдуньи и колдуны среди живых (Ник 6.12: «можно оба. Но шанс найти куда ниже — редкие персонажи») ---------- */
+C.NNECRO.KV = C.NNECRO.KV == null ? 2 : C.NNECRO.KV; C.NNECRO.MERC = C.NNECRO.MERC == null ? 1.5 : C.NNECRO.MERC;
+const COV = {f: ['плакальщица', 'повитуха', 'обмывальщица'], m: ['могильщик', 'лекарь', 'переписчик']};
+/* 1. тайная — среди знакомых в селе: для людей плакальщица, повитуха, обмывальщица (у мужчин — могильщик, лекарь, переписчик) */
+if (C.kvMakeLoc) { const ml0 = C.kvMakeLoc; C.kvMakeLoc = function (g, G0) { const r = ml0.apply(this, arguments);
+  try { if (r && !r.forest && !(G0 && G0.forest) && !r.fromBansh && !r.nk && hsh('nk|' + r.id + '|' + r.n + '|' + (r.at || '')) % 1000 < K().KV * 10) { r.nk = 1; r.nkCover = pk(COV[r.sex === 'm' ? 'm' : 'f'], r.id + 'cov'); } } catch (e) {}
+  return r; }; }
+const HINT = {f: ['У {n:g} холодные руки — всегда, даже у печи. И она слишком спокойно говорит о мёртвых: будто о соседях.', 'Вороны на плетне у {n:g} не взлетают, когда она выходит во двор. Сидят и смотрят.', 'На столе у {n:g} — горсть земли в чистой тряпице. Ты не спрашиваешь, с какой могилы.'],
+  m: ['У {n:g} холодные руки — всегда, даже у печи. И он слишком спокойно говорит о мёртвых: будто о соседях.', 'Собаки у {n:g} во дворе не лают — ложатся и смотрят на хозяина, не мигая.', 'На полке у {n:g} — тетрадь, которую он прячет, едва ты входишь.']};
+const TELL = {f: '{n} смотрит на тебя долго, потом говорит тихо: «Ты всё равно догадаешься. Я не только {c}. Я из тех, кто знает дорогу в Навь. Живым это знать не надо — а тебе можно». Больше она к этому не возвращается.',
+  m: '{n} смотрит на тебя долго, потом говорит тихо: «Ты всё равно догадаешься. Я не только {c}. Я из тех, кто знает дорогу в Навь. Живым это знать не надо — а тебе можно». Больше он к этому не возвращается.'};
+const so1 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (sc && g && !g.net && id === 'kv_local' && g.kvCur && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur); if (r && r.nk) { const sx = r.sex === 'm' ? 'm' : 'f', dg = decl(r.n, sx).g || first(r.n);
+      if (!r.nkTold && (r.rel || 0) >= 85) { r.nkTold = day(g); sc.lines = (sc.lines || []).concat([['n', TELL[sx].replace('{n}', first(r.n)).replace('{c}', r.nkCover || COV[sx][0])]]); }
+      else if (!r.nkTold && (r.rel || 0) >= 60 && hsh(r.id + day(g) + 'nkh') % 3 === 0) sc.lines = (sc.lines || []).concat([['n', pk(HINT[sx], r.id + day(g)).replace('{n:g}', dg)]]); } } } catch (e) {}
+  return sc; };
+/* 2. спутница (спутник) из корчмы: колдунья Нави — редкость */
+const NK_SAY = {f: ['Для людей я {c}. Для тебя — та, кто знает дорогу туда, куда живые не ходят. Возьмёшь — не пожалеешь. Испугаешься — я пойму.', 'Я провожаю мёртвых. Иногда — дальше, чем принято. Плати исправно, и я не спрошу, кого ты уже проводил.'],
+  m: ['Для людей я {c}. Для тебя — тот, кто знает дорогу туда, куда живые не ходят. Возьмёшь — не пожалеешь.', 'Мёртвые со мной разговорчивее живых. Плати исправно — и я разговорю и твоих врагов.']};
+if (C.makeRoadMerc) { const rm0 = C.makeRoadMerc; C.makeRoadMerc = function (g) { const m = rm0.apply(this, arguments);
+  try { if (m && m.hero && R.rand() * 100 < K().MERC) { const sx = m.sex === 'f' ? 'f' : 'm', c = pk(COV[sx], m.id + 'cov'); m.hero.cls = 'charovnik'; m.hero.school = 'necro'; m.nk = 1; m.nkCover = c;
+      const st = m.hero.stats || {}; if ((st.cha || 0) < 14) { const k = Object.keys(st).sort((a, b) => st[b] - st[a])[0]; const v = st.cha; st.cha = st[k]; st[k] = v; } if ((st.cha || 0) < 9) st.cha = 9;
+      m.say = pk(NK_SAY[sx], m.id).replace('{c}', c); } } catch (e) {}
+  return m; }; }
+if (C.hireRoad) { const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const ok = hr0.apply(this, arguments); try { if (ok && m && m.nk) { const h = (g.mercs || []).find(x => x.mercId === m.id); if (h) { h.nk = 1; h.nkCover = m.nkCover; } } } catch (e) {} return ok; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
