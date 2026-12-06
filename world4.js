@@ -33051,3 +33051,232 @@ if (C.ttAnswer) { const ta0 = C.ttAnswer; C.ttAnswer = function (g, P, t) { cons
   return A; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* vengeance.js */
+/* Колдовство — «Твари»: жертвы насилия просят поквитаться (Ник 6.12: «насилие может совершить любой, неважно от веры. Герою мы
+   это не позволим. А жертвы опишут герою и попросят отомстить за страшное преступление… просит только жертва и тайно; такие
+   квесты чаще всего ведут на властных или очень опасных; квест не берётся просто — лишь при высоком доверии; она не знала, кому
+   сказать… и точно не отпускать ради молвы»).
+   • Кто: знакомая героя (kvLoc), взрослая, не со всеми такое было — у иных. Пока доверие среднее — только намёки (вздрагивает,
+     когда хлопает дверь). Доверие высокое — в разговоре наедине кнопка «Спросить, что её гнетёт»: она рассказывает сама, её словами —
+     обрывками, со слезами; показывает следы. Сам акт не описан: «сделал то, о чём я плачу ночами». Без единого слова из ночей.
+   • Кто он: боярский сын, тиун, десятник дружины, служитель Ока, атаман, купец с охраной. Властных суд не берёт — только убить,
+     тайно; за это — розыск, мстители. Купца и десятника можно сдать суду — суд может и откупиться.
+   • Отказать — она замыкается навсегда. Взять у него выкуп — самое тяжёлое падение: она узнаёт, и её больше нет; молва, дух.
+   • Сделано — сказать ей: она плачет, впервые без страха; доверие — до конца, дух героя растёт. Ночи в уплату нет и не будет.
+   Числа — C.VENG. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = G.Q || {};
+if (!R || !C || !C.sceneOf || !C.kvLocOf) return;
+C.VENG = Object.assign({P: 18, TRUST: 75, HINT: 50, MAX: 2, COURT: {kupec: 50, desyat: 40}, BUY_KNOW: [1, 3], HEAT: 3, FIELD_SEEN: 0.25, AMB_IN: [2, 4], AMB_AGAIN: [6, 10]}, C.VENG || {});
+const K = () => C.VENG;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const heroes = g => (C.alive(g) || []).filter(h => h.kind !== 'merc');
+const lvl = g => Math.max(1, ...heroes(g).map(h => h.level || 1));
+const nameAt = (g, at) => (nodes(g)[at] || {}).name || 'где-то в округе';
+const S = g => (g.veng = g.veng && typeof g.veng === 'object' ? g.veng : {q: {}});
+const sx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const ageOk = (g, r) => { let a = null; try { a = C.kvAge ? C.kvAge(g, r) : null; } catch (e) {} return !(typeof a === 'number' && a < 18); };
+/* у кого было: не у всякой; решено раз и навсегда по человеку */
+C.vengIs = (g, r) => !!r && r.sex === 'f' && !['gone', 'dead', 'wed'].includes(r.st) && ageOk(g, r) && hsh((r.id || '') + '|veng|' + (g.seed || 0)) % 100 < K().P;
+
+/* ---------- кто он ---------- */
+const KIND = {
+  boyar: {t: 'боярский сын', where: 'town', court: 0, foes: L => ['rv_boss_boyar', 'griden'].concat(L >= 5 ? ['griden'] : []).concat(L >= 8 ? ['naemnik'] : []),
+    lure: 'Он позвал меня в усадьбу — мол, на поварне работа, хорошо заплатят. Мать отпустила: боярский дом, чего бояться.',
+    see: '{n}, боярский сын, живёт в отцовской усадьбе за высоким тыном. При нём всегда гридни — двое, а то и трое. Его никто не тронет: отец сидит в боярской думе.'},
+  tiun: {t: 'тиун', where: 'town', court: 0, foes: L => ['rv_boss_tiun', 'strazhnik'].concat(L >= 5 ? ['strazhnik'] : []).concat(L >= 8 ? ['griden'] : []),
+    lure: 'Он пришёл за податью, а нам нечем было платить. Он сказал отцу: «Пусть дочь отработает». И увёл.',
+    see: '{n}, княжий тиун, ходит по торгу со стражей и записывает, кто сколько должен. Его боятся все: одно его слово — и двор пойдёт с молотка.'},
+  desyat: {t: 'десятник дружины', where: 'town', court: 1, foes: L => ['rv_boss_desyat', 'chuzhoy_druzhinnik'].concat(L >= 5 ? ['chuzhoy_druzhinnik'] : []).concat(L >= 8 ? ['griden'] : []),
+    lure: 'Десятник со своими встал у нас на постой. Вечером он велел мне принести ему воды в клеть.',
+    see: '{n}, десятник, пьёт в гриднице со своим десятком. Боец он справный — и свои за него встанут горой.'},
+  oko: {t: 'служитель Ока', where: 'town', court: 0, foes: L => ['rv_boss_oko', 'strazh_oka'].concat(L >= 5 ? ['strazh_oka'] : []),
+    lure: 'Служитель Ока позвал меня в храмовые сени — «очиститься перед Оком за грехи рода». Я пошла. Как не пойти, когда служитель зовёт.',
+    see: '{n}, служитель Ока, говорит людям о чистоте и каре. Люди целуют ему руку. При нём — храмовая стража.'},
+  ataman: {t: 'атаман', where: 'any', court: 0, foes: L => ['rv_boss_ataman', 'razboynik', 'razboynik'].concat(L >= 5 ? ['razboynik'] : []).concat(L >= 8 ? ['naemnik'] : []),
+    lure: 'Его люди перехватили меня на дороге, когда я шла с торга. Отвели к нему — в лес, к костру.',
+    see: '{n}, атаман, гуляет со своей ватагой в корчме у тракта. Ватага его — человек пять, все с ножами, все пьяные и все злые.'},
+  kupec: {t: 'купец', where: 'town', court: 1, foes: L => ['rv_boss_kupec', 'naemnik'].concat(L >= 5 ? ['naemnik'] : []).concat(L >= 8 ? ['naemnyy_ubiytsa'] : []),
+    lure: 'Купец нанял меня прибирать в доме, пока жена его в отъезде. Платил хорошо. Я думала — повезло.',
+    see: '{n}, богатый купец, сидит в своей лавке, а у дверей — наёмная охрана. Серебра у него столько, что он купит любой суд.'}};
+const base = id => (C.MON && C.MON[id]) || ((DATA.beast || {})[id]);
+const mon = (id, from, name) => { if (C.MON && !C.MON[id]) { const b = base(from) || base('naemnik'); if (b) C.MON[id] = Object.assign({}, b, {id, name, extra: Object.assign({}, b.extra || {}, {leader: true, scale: 1.1})}); } };
+mon('rv_boss_boyar', 'griden', 'Боярский сын'); mon('rv_boss_tiun', 'strazhnik', 'Тиун'); mon('rv_boss_desyat', 'chuzhoy_druzhinnik', 'Десятник');
+mon('rv_boss_oko', 'chernets_edinogo', 'Служитель Ока'); mon('rv_boss_ataman', 'konny_ataman', 'Атаман'); mon('rv_boss_kupec', 'naemnik', 'Купец');
+if (C.MON && C.MON.rv_boss_oko) C.MON.rv_boss_oko.extra = Object.assign({}, C.MON.rv_boss_oko.extra, {sprite: 'priest'});
+
+/* ---------- её рассказ ---------- */
+const T = {
+  when: ['Это было на Купалу.', 'Это было осенью, на дожинках.', 'Это было зимой, на колядках.', 'Это было весной, по первой траве.', 'Это было в прошлом году, в торговый день.'],
+  lock: ['Он запер дверь на засов.', 'Его человек встал за дверью — сторожить.', 'Кругом никого не было.', 'Он задвинул засов и сказал: «Не бойся». И засмеялся.'],
+  cry: ['Я кричала. Так кричала, что голос сорвала, — а никто не пришёл.', 'Я кричала, звала мать — никто не пришёл. А если и слышали — побоялись.', 'Я кричала, пока он не зажал мне рот ладонью.'],
+  fight: ['Я вырывалась, кусалась, царапала ему лицо…', 'Я билась, как птица в силке, — а он только смеялся.', 'Я цеплялась за дверной косяк, пока ногти не сорвала.'],
+  act: ['Он сорвал с меня рубаху, ударил — раз, другой, — и бросил на колени, как скотину. Держал за косу. И сделал… то, о чём я до сих пор плачу ночами.',
+    'Он разорвал на мне одежду, повалил на стол и придавил рукой меж лопаток — так, что я не могла вздохнуть. И сделал со мной то, о чём я плачу ночами.',
+    'Он сорвал с меня всё, повалил на пол и придавил коленом. И сделал то, о чём я плачу ночами. А я смотрела в потолок и считала брёвна, чтобы не сойти с ума.',
+    'Он скрутил мне руки поясом, сорвал рубаху и поставил на колени. Говорил: «Не дёргайся — хуже будет». А потом… сделал то, о чём я не могу сказать вслух.'],
+  chest: ['Она молча распускает ворот и отводит его в сторону: над грудью, у самой ключицы, — белый рваный рубец. «Его перстень. Он бил меня рукой с перстнем». И сразу запахивает ворот, будто обожглась.',
+    'Она расстёгивает ворот и показывает: на груди, ниже ключицы, — след зубов, побелевший, но не сошедший. Запахивается и долго не может поднять глаза.'],
+  back: ['«А сзади, ниже пояса, — где сказать стыдно, — до сих пор синие следы от его пряжки. Он бил ремнём. Не сходят. Я в бане сажусь в угол, чтобы бабы не видели».',
+    '«И сзади, ниже пояса, — следы от его пальцев и ремня. Мать спросила в бане — я сказала, что упала с сеновала».'],
+  wrist: ['Она поднимает рукав: на запястьях — жёлтые пятна старых синяков.', 'На запястьях у неё — белые полосы, как от верёвки. Она прячет руки под передник.'],
+  pain: ['«У меня до сих пор всё болит. Внутри — будто сломано что-то».', '«Болит до сих пор. А ночами — его руки. Я просыпаюсь и кричу».', '«Болит. Каждый день болит. И я каждый день его вижу».'],
+  after: ['«Жених ушёл. Сказал — порченая».', '«Я в баню хожу одна, ночью. На свет — не могу».', '«Я теперь не могу, когда мужчина подходит сзади. Даже отец».', '«Мать думает, я сохну по кому-то. Пусть думает».'],
+  afterW: ['«Муж на меня не смотрит. Думает — сама. Я ему не сказала… а он и не спрашивал».', '«Муж спит на лавке. Говорит — от меня чужим пахнет. А я мылась, мылась…»'],
+  threat: ['«А он ходит и смеётся. Сказал: кто тебе поверит — мне или девке, что сама пришла?»', '«Он сказал: скажешь кому — сожгу ваш двор. С отцом вместе».', '«Он сказал: скажешь — тебя же и осудят. За блуд. Сама знаешь, что за это бывает».', '«Он потом встретил меня на торгу — и подмигнул. Как будто мы с ним… как будто ничего».'],
+  none: ['«Я никому не говорила. Ни матери, ни подругам. Не знала кому. Кому тут скажешь — все под ним ходят».', '«Ты первый, кому я говорю. Год молчала. Не знала, кому можно».', '«Никто не знает. Я не знала, кому сказать. А ты… тебе я верю».']};
+const ASK = {power: '«Его не судят — он сам судит. Я прошу тебя: убей его. Тихо. Чтоб он знал, за что. Только не отпускай — ни за серебро, ни за слово. Слышишь? Не отпускай».',
+  court: '«Убей его. Или приведи на суд — если суд его возьмёт. Только не отпускай — ни за серебро, ни за слово. Слышишь? Не отпускай».'};
+const lineF = (s, h) => s.replace(/«Ты первый,/g, sx(h, '«Ты первый,', '«Ты первая,'));
+C.vengTell = function (g, r, q, h) { const s = r.id + '|' + (q.kind || ''), K0 = KIND[q.kind];
+  const L = [`${first(r.n)} долго молчит, крутит в пальцах край платка. Потом говорит — тихо, глядя в пол, и голос у неё срывается:`,
+    `«${pk(T.when, s + 'w').replace(/^«|»$/g, '')} ${K0.lure} ${pk(T.lock, s + 'l')} ${pk(T.cry, s + 'c')} ${pk(T.fight, s + 'f')} ${pk(T.act, s + 'a')}»`,
+    pk(T.wrist, s + 'wr'), pk(T.chest, s + 'ch'), pk(T.back, s + 'bk'),
+    pk(T.pain, s + 'p') + ' ' + pk(r.st === 'wife' ? T.afterW : T.after, s + 'af'),
+    `«Это ${K0.t} — ${q.n}». ` + pk(T.threat, s + 'th') + ` Где искать: ${nameAt(g, q.at)}.`,
+    lineF(pk(T.none, s + 'n'), h),
+    `И впервые смотрит тебе в глаза: «Ты ${sx(h, 'сильный', 'сильная')}. Ты ему не ${sx(h, 'служишь', 'служишь')}. Я прошу». ` + (K0.court ? ASK.court : ASK.power)];
+  return L; };
+
+/* ---------- кто, где ---------- */
+const pickAt = (g, r, kind) => { const N = nodes(g), w = KIND[kind].where, all = Object.keys(N).filter(k => N[k] && !N[k].hidden && (w === 'town' ? N[k].kind === 'город' : ['город', 'село', 'хутор', 'подворье'].includes(N[k].kind)));
+  if (w !== 'town' && N[r.at] && ['село', 'хутор', 'подворье'].includes(N[r.at].kind) && hsh(r.id + 'here') % 2) return r.at;
+  return all.length ? all[hsh(r.id + kind + 'at') % all.length] : r.at; };
+const newQ = (g, r, h) => { const kinds = Object.keys(KIND), kind = kinds[hsh(r.id + '|kind|' + (g.seed || 0)) % kinds.length];
+  let n = null; try { const p = Q.person ? Q.person(g, 'm', r.ppl || 'nolgrim') : null; n = p && p.n; } catch (e) {} n = n || pk(['Ратша Злобин', 'Горяй Тучин', 'Будимир Крутов', 'Ждан Сухой', 'Вышата Медведев'], r.id + 'n');
+  const face = pk((C.PORTRAITS_M || ['p02']).filter(f => !C.faceOf || !C.faceOf(f) || (C.faceOf(f).a >= 2 && C.faceOf(f).a <= 3)), r.id + 'face');
+  return {id: r.id, kv: r.id, vn: r.n, hid: h.id, kind, t: KIND[kind].t, n, face, at: pickAt(g, r, kind), st: 'ask', day: day(g)}; };
+const qOf = (g, r) => S(g).q[r.id] || null;
+const active = g => Object.values(S(g).q).filter(q => q.st === 'go');
+
+/* ---------- сцены ---------- */
+const SC = {};
+const back = () => 'kv_local';
+SC.rv_tell = g => { const r = C.kvLocOf(g, g.kvCur), q = r && qOf(g, r), h = q && heroes(g).find(x => x.id === q.hid);
+  if (!r || !q || !h) return {title: 'Пусто', bg: 'village', lines: [['n', 'Она ушла.']], choices: [{t: 'Уйти', free: 1, go: 'kv_local'}]};
+  const lines = C.vengTell(g, r, q, h).map(t => ['n', t]), ch = [];
+  ch.push({t: 'Пообещать: «Он ответит»', own: h.id, do: g2 => { const q2 = S(g2).q[r.id]; q2.st = 'go'; q2.took = day(g2);
+    const am = C.vengAmb(g2, q2, false);
+    const t = `${first(r.n)} закрывает лицо руками и плачет — беззвучно, плечами. Потом шепчет: «Я буду ждать. Сколько надо — буду». Дело за тобой: ${q2.t} ${q2.n}, ${nameAt(g2, q2.at)}.` + (am ? ' ' + am : '');
+    C.note(g2, t); g2.kvLast = t; return 'kv_local'; }});
+  ch.push({t: 'Отказать: «Я не могу»', own: h.id, do: g2 => { const q2 = S(g2).q[r.id], r2 = C.kvLocOf(g2, r.id); q2.st = 'refused'; q2.end = day(g2);
+    if (r2) { r2.rel = Math.min(r2.rel || 0, 20); r2.cold = 1; }
+    try { if (C.spiritAdd) C.spiritAdd(g2, -1, 'Отказал той, кто доверилась.', h); } catch (e) {}
+    const t = `${first(r.n)} кивает, будто так и знала. «Да. Конечно. Кто я тебе». Она больше не смотрит на тебя — и больше никогда не заговорит об этом. Ни с кем.`;
+    C.note(g2, t); g2.kvLast = t; return 'kv_local'; }});
+  return {title: first(r.n), bg: 'village', face: r.face, faceName: r.n, lines, choices: ch}; };
+
+const qHere = g => (g.rvCur && S(g).q[g.rvCur] && S(g).q[g.rvCur].st === 'go' ? S(g).q[g.rvCur] : null) || active(g).find(q => q.at === g.loc) || null;
+SC.rv_hunt = g => { const q = active(g).find(x => x.at === g.loc) || null; if (q) g.rvCur = q.id; if (!q) return {title: 'Пусто', bg: 'town', lines: [['n', 'Его здесь нет.']], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
+  const K0 = KIND[q.kind], L = lvl(g), lines = [['n', K0.see.replace('{n}', q.n)], ['n', `Ты помнишь каждое слово ${first(q.vn)}. И её запястья.`]];
+  if (g.rvSay) { lines.push(['n', g.rvSay]); delete g.rvSay; }
+  const ch = [{t: 'Убить', do: () => ({battle: {title: `${q.t}: ${q.n}`, foes: K0.foes(L), field: C.fieldFor ? C.fieldFor(q.kind === 'ataman' ? 'village' : 'town', true) : {}, win: 'rv_done', lose: 'map'}})}];
+  if (K0.court && !q.courtFail) ch.push({t: 'Сдать его суду', do: g2 => { const q2 = qHere(g2), ok = R.rand() * 100 >= (K().COURT[q2.kind] || 50);
+    if (ok) { q2.st = 'judged'; q2.end = day(g2); try { if (C.repAdd) C.repAdd(g2, q2.at, 1, 'суд над насильником'); } catch (e) {}
+      const t = `Суд долгий и грязный: ${q2.n} кричит, что девка сама пришла, сулит серебро. Но ты стоишь до конца, и свидетели находятся — не одна она такая. ${q2.n} бит кнутом на торгу и изгнан из земли — без имени, без двора. Теперь — сказать ${first(q2.vn)}.`;
+      C.note(g2, t); g2.rvSay = t; return {text: t, go: 'map'}; }
+    q2.courtFail = 1; try { if (C.djHeatAdd) C.djHeatAdd(g2, q2.at, 1, heroes(g2)[0], 'charm'); } catch (e) {}
+    const t = `Суд выслушал — и отпустил. ${q2.n} вышел, отряхнув кафтан, а у судьи в тот вечер новая шуба. На тебя он посмотрел и улыбнулся. Суда больше не будет. Будет только то, о чём она просила.`;
+    C.note(g2, t); g2.rvSay = t; return 'rv_hunt'; }});
+  ch.push({t: 'Выслушать, что он предлагает', free: 1, do: g2 => { const q2 = qHere(g2); q2.offer = Math.round(lvl(g2) * 250 * (q2.kind === 'kupec' || q2.kind === 'boyar' ? 2 : 1));
+    g2.rvSay = `${q2.n} не боится — он уже понял, зачем ты пришёл. «Из-за девки? — смеётся он. — Брось. Вот тебе ${R.priceText(q2.offer)} — и забудь. Таких девок — на каждом дворе».`; return 'rv_hunt'; }});
+  if (q.offer) ch.push({t: `Взять ${R.priceText(q.offer)} и уйти`, do: g2 => { const q2 = qHere(g2); g2.purse = (g2.purse || 0) + q2.offer; q2.st = 'bought'; q2.end = day(g2);
+    q2.know = day(g2) + K().BUY_KNOW[0] + R.d(K().BUY_KNOW[1] - K().BUY_KNOW[0] + 1) - 1;
+    const t = `Ты берёшь серебро. ${q2.n} хлопает тебя по плечу: «Умный». Кошель тяжёлый. Тяжелее, чем должен быть.`; C.note(g2, t); return {text: t, go: 'map'}; }});
+  ch.push({t: 'Не сейчас', free: 1, go: 'map'});
+  return {title: `${q.t}: ${q.n}`, bg: q.kind === 'ataman' ? 'village' : 'town', face: q.face, faceName: q.n, lines, choices: ch}; };
+/* ---------- подкараулить в поле (Ник 6.12: «она подскажет, когда он будет в поле, — точка на карте, чтобы его застигнуть там») ---------- */
+const WHAT = {boyar: 'на соколиную охоту', tiun: 'по сёлам за податью', desyat: 'в дозор по рубежу', oko: 'в дальнее село — судить', ataman: 'встречать обоз на тракте', kupec: 'с обозом на торг'};
+const WITH = {boyar: 'С ним — один-два гридня да сокольник.', tiun: 'С ним — писарь и один стражник.', desyat: 'С ним — двое своих.', oko: 'С ним — один храмовый страж.', ataman: 'С ним — двое из ватаги, остальные ждут у тракта.', kupec: 'С ним — возница и один наёмник.'};
+const whenW = d => d <= 0 ? 'сегодня' : d === 1 ? 'завтра' : d === 2 ? 'послезавтра' : d === 3 ? 'через три дня' : d === 4 ? 'через четыре дня' : d <= 8 ? 'через неделю' : 'дней через десять';
+const sideW = (a, b) => { const dc = b.c - a.c, dr = b.r - a.r; return Math.abs(dr) > Math.abs(dc) * 1.4 ? (dr < 0 ? 'к северу' : 'к югу') : Math.abs(dc) > Math.abs(dr) * 1.4 ? (dc < 0 ? 'к западу' : 'к востоку') : (dr < 0 ? (dc < 0 ? 'к северо-западу' : 'к северо-востоку') : (dc < 0 ? 'к юго-западу' : 'к юго-востоку')); };
+const Wd = () => G.W;
+const ambPlace = (g, q) => { const W = Wd(); if (!W || !W.isHex || !W.isHex(g)) return null; const w = W.world(g), home = w && w.nodeAt[q.at]; if (!home) return null;
+  const cand = Object.values(w.cells).filter(x => { const d = W.dist(x, home); return d >= 2 && d <= 4 && !x.node && !x.poi && x.t !== 'water' && x.t !== 'town' && isFinite(W.cost(x)) && !Object.values(w.nodeAt).some(n => W.dist(n, x) <= 1); });
+  if (!cand.length) return null; const x = cand[hsh(q.id + '|amb|' + (q.ambN || 0)) % cand.length]; return {c: x.c, r: x.r, t: x.t, side: sideW(home, x)}; };
+C.vengAmb = function (g, q, again) { const W = Wd(); const p = ambPlace(g, q); if (!p) return ''; q.ambN = (q.ambN || 0) + 1;
+  const A = again ? K().AMB_AGAIN : K().AMB_IN, inD = A[0] + (hsh(q.id + q.ambN + 'in') % (A[1] - A[0] + 1));
+  q.amb = {c: p.c, r: p.r, from: day(g) + inD, to: day(g) + inD + 1}; try { if (W && W.reveal) W.reveal(g, {c: p.c, r: p.r}, 0); } catch (e) {}
+  const word = ((W && W.T[p.t]) || {}).word || 'в поле';
+  return `«Я знаю, когда он бывает почти один. ${cap1(whenW(inD))} он поедет ${WHAT[q.kind]}. Знаешь, где ${nameAt(g, q.at)}? Оттуда — ${p.side}, ${word}. Целый день там будет и назавтра ещё. ${WITH[q.kind]}» Место на карте отмечено.`; };
+const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+C.mapPins = function (g) { const out = (C.mapPins0 ? C.mapPins0(g) : []);
+  try { active(g).forEach(q => { if (q.amb && day(g) <= q.amb.to) out.push({c: q.amb.c, r: q.amb.r, glyph: '✕', col: day(g) >= q.amb.from ? '#7a1010' : '#4a2a2a', tip: `${q.t} ${q.n}: ${day(g) >= q.amb.from ? 'он здесь' : whenW(q.amb.from - day(g)) + ' будет здесь'}`}); }); } catch (e) {}
+  return out; };
+SC.rv_amb = g => { const q = g.rvCur && S(g).q[g.rvCur]; if (!q || q.st !== 'go') return {title: 'Пусто', bg: 'forest', lines: [['n', 'Здесь никого.']], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
+  const K0 = KIND[q.kind], L = lvl(g), foes = [K0.foes(L)[0], K0.foes(L)[1]].concat(L >= 7 ? [K0.foes(L)[1]] : []).filter(Boolean);
+  const lines = [['n', `Вот он — ${q.n}, ${q.t}. Едет ${WHAT[q.kind]}, не таясь: смеётся, что-то рассказывает своим. ${WITH[q.kind]} Он вас не видит.`], ['n', `Ты помнишь каждое слово ${first(q.vn)}.`]];
+  return {title: `${q.t}: ${q.n}`, bg: 'forest', face: q.face, faceName: q.n, lines, choices: [
+    {t: 'Ударить из засады', do: g2 => { g2.rvField = q.id; return {battle: {title: `${q.t}: ${q.n}`, foes, ambush: 'party', field: C.fieldFor ? C.fieldFor('plains', false) : {}, win: 'rv_done', lose: 'map'}}; }},
+    {t: 'Пропустить', free: 1, go: 'map'}]}; };
+if (G.W && G.W.step) { const W = G.W, st0 = W.step; W.step = function (g, cell, isLast) {
+  try { if (g && cell && g.veng) { const q = active(g).find(x => x.amb && x.amb.c === cell.c && x.amb.r === cell.r);
+    if (q) { if (day(g) >= q.amb.from && day(g) <= q.amb.to) { g.rvCur = q.id; return {poi: 'rv_amb'}; }
+      if (day(g) < q.amb.from && !q.amb.toldEmpty) { q.amb.toldEmpty = 1; C.note(g, `Здесь пусто — только ветер. ${q.n} будет ${whenW(q.amb.from - day(g))}.`); } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return st0.apply(this, arguments); }; }
+SC.rv_done = g => { const q = qHere(g); if (!q) return {title: 'Кончено', bg: 'town', lines: [], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
+  q.st = 'dead'; q.end = day(g); const h = heroes(g).find(x => x.id === q.hid) || heroes(g)[0], field = g.rvField === q.id; delete g.rvField; delete g.rvCur; delete q.amb;
+  const seen = !field || R.rand() < K().FIELD_SEEN; q.seen = seen ? 1 : 0;
+  try { if (C.djHeatAdd) C.djHeatAdd(g, q.at, field ? (seen ? 2 : 1) : K().HEAT + (q.kind === 'oko' || q.kind === 'boyar' ? 2 : 0), h, 'murder'); } catch (e) {}
+  try { if (C.crimeAdd && h && seen) C.crimeAdd(g, h, q.kind === 'oko' ? 'sacrilege' : 'murder', {why: q.t + ' ' + q.n}); } catch (e) {}
+  try { if (q.kind === 'oko' && C.trust && g.chron) C.trust(g, 'oko', -1); } catch (e) {}
+  try { if (C.avAdd && q.kind !== 'ataman' && seen) C.avAdd(g, {why: 'veng', n: q.n, at: q.at, kin: q.kind === 'boyar' ? 'отец' : q.kind === 'oko' ? 'брат по служению' : hsh(q.n) % 2 ? 'брат' : 'сын'}); } catch (e) {}
+  if (field) { const t = `${q.n} лежит в траве у дороги. Перед концом он успел понять, за что, — ты сказал${sx(h, '', 'а')} ему имя. ` + (seen ? 'Но кто-то видел — с опушки бежал пастушонок. Пойдёт молва.' : 'Свидетелей нет. Найдут его не скоро — и решат, что лихие люди.') + ` Теперь — сказать ${first(q.vn)}.`;
+    C.note(g, t); return {title: 'Сделано', bg: 'forest', lines: [['n', t]], choices: [{t: 'Уйти', free: 1, go: 'map'}]}; }
+  const t = `${q.n} лежит лицом в пол. Перед концом он успел понять, за что, — ты сказал${sx(h, '', 'а')} ему имя. Теперь — сказать ${first(q.vn)}.`; C.note(g, t);
+  return {title: 'Сделано', bg: q.kind === 'ataman' ? 'village' : 'town', lines: [['n', t], ['n', q.kind === 'oko' || q.kind === 'boyar' || q.kind === 'tiun' ? 'За такого будут искать. Пора уходить.' : 'Пора уходить, пока не набежали.']], choices: [{t: 'Уйти', free: 1, go: 'map'}]}; };
+
+/* ---------- её дар (Ник 6.12: «может отдаст какую-то крутую экипировку из одежды») — зачарованная одёжа: стёганка, сапоги, рукавицы, капюшон ---------- */
+const GIFT_BASE = ['steganka', 'sapogi_myagk', 'perchatki_kozh', 'kapyushon', 'ponozhi_kozh', 'kozhanyi'];
+const GIFT_T = {steganka: 'стёганку, что отец шил себе в поход и не успел надеть', sapogi_myagk: 'сапоги, что бабка шила к её свадьбе', perchatki_kozh: 'рукавицы, расшитые её рукой', kapyushon: 'тёмный капюшон, что носила её бабка-ведунья', ponozhi_kozh: 'поножи, что остались от деда-ратника', kozhanyi: 'кожаный доспех — отцов, с войны'};
+const vengGift = (g, r, h) => { if (!h || !C.magicId) return ''; const L = lvl(g), base = GIFT_BASE[hsh((r.id || '') + 'gift') % GIFT_BASE.length];
+  let o = null; for (let k = 0; k < 25 && !o; k++) { try { const x = C.magicParse(C.rollMagic(L + 3, {noCurse: true, jewel: false})); if (x && R.item(x.base) && R.item(x.base)._t === 'a') o = x; } catch (e) { break; } }
+  o = o || {props: []}; const id = C.magicId({unknown: false, base, bonus: Math.max(2, Math.min(3, o.bonus || 0) + (L >= 8 ? 1 : 0)), props: (o.props || []).slice(0, 2), special: '', curse: ''});
+  (h.inv = h.inv || []).push(id); const it = R.item(id);
+  return `Потом она уходит в клеть и возвращается со свёртком: ${GIFT_T[base] || 'одёжу из сундука'}. «Я каждый стежок заговаривала, пока ждала. Носи. Пусть тебя бережёт — как ты меня». ${h.name.split(' ')[0]} получает: ${it ? it.name : 'зачарованную одёжу'}.`; };
+
+/* ---------- ход времени: выкуп всплывает ---------- */
+const tick = g => { const s = S(g); if (s.tickD === day(g)) return; s.tickD = day(g);
+  Object.values(s.q).forEach(q => { if (q.st !== 'bought' || !q.know || day(g) < q.know) return; delete q.know; q.st = 'fallen';
+    const r = C.kvLocOf(g, q.kv); if (r && r.st !== 'gone') { r.st = 'gone'; r.goneWhy = 'veng'; r.rel = 0; }
+    try { if (C.repAdd) C.repAdd(g, r ? r.at : q.at, -5, 'взял выкуп у насильника'); } catch (e) {}
+    try { if (C.spiritAdd) heroes(g).forEach(h => C.spiritAdd(g, -3, 'Взял серебро за её беду.', h)); } catch (e) {}
+    C.note(g, `${first(q.vn)} узнала — по селу такое не утаишь: ${q.n} сам хвастал, за сколько тебя купил. Её больше нет. Она ушла сама — в ту же ночь. По селу говорят твоё имя рядом с его — и плюют.`); }); };
+
+/* ---------- в сценах ---------- */
+const HINT = ['{n} вздрагивает, когда за спиной хлопает дверь, — и долго не может унять руки.', '{n} садится так, чтобы видеть дверь. Всегда так садится.',
+  'Когда ты протягиваешь руку, {n} на миг сжимается — будто ждёт удара. Потом смеётся, неловко: «Это я так…»', 'У {n:g} под глазами тени — будто не спит ночами.'];
+const putScenes = camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); };
+Object.values(C.CAMPS || {}).forEach(putScenes);
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; tick(g); let i = Math.max(920000, sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0);
+    if (id === 'kv_local' && g.kvCur) { const r = C.kvLocOf(g, g.kvCur); const here = sc.choices.some(c => c && c.ttBtn);
+      if (r && here && C.vengIs(g, r)) { const q = qOf(g, r), rel = r.rel || 0, h = heroes(g).find(x => x.id === r.hid);
+        if (!q && h && rel >= K().HINT && rel < K().TRUST && hsh(r.id + day(g) + 'hint') % 3 === 0) { const t = pk(HINT, r.id + day(g)).replace('{n:g}', (C.Q && C.Q.decl ? C.Q.decl(first(r.n), 'f').g : first(r.n))).replace('{n}', first(r.n)); sc.lines = (sc.lines || []).concat([['n', t]]); }
+        if (!q && h && rel >= K().TRUST && !r.cold && active(g).length < K().MAX) sc.choices.unshift({i: i++, t: '', label: `Спросить ${first(C.Q && C.Q.decl ? C.Q.decl(first(r.n), 'f').a : r.n)}, что её гнетёт`, free: 1, own: h.id, do: g2 => { const r2 = C.kvLocOf(g2, r.id); S(g2).q[r.id] = newQ(g2, r2, h); return 'rv_tell'; }});
+        if (q && q.st === 'go' && (!q.amb || day(g) > q.amb.to)) sc.choices.unshift({i: i++, t: '', label: `Спросить ${first(C.Q && C.Q.decl ? C.Q.decl(first(r.n), 'f').a : r.n)}, когда он снова выедет`, free: 1, do: g2 => { const q2 = S(g2).q[r.id]; const am = C.vengAmb(g2, q2, true);
+          const t = am ? `${first(r.n)} кивает: она следит за ним каждый день. ` + am : `${first(r.n)} качает головой: «Он теперь сидит за тыном. Только к нему самому».`; C.note(g2, t); g2.kvLast = t; return 'kv_local'; }});
+        if (q && q.st === 'ask') sc.choices.unshift({i: i++, t: '', label: `${first(r.n)} ждёт ответа`, free: 1, go: 'rv_tell'});
+        if (q && (q.st === 'dead' || q.st === 'judged') && !q.told) sc.choices.unshift({i: i++, t: '', label: `Сказать ${first(C.Q && C.Q.decl ? C.Q.decl(first(r.n), 'f').d : r.n)}, что всё кончено`, free: 1, do: g2 => { const q2 = S(g2).q[r.id], r2 = C.kvLocOf(g2, r.id); q2.told = day(g2);
+          if (r2) { r2.rel = 100; delete r2.cold; r2.healed = day(g2); }
+          const hh = heroes(g2).find(x => x.id === q2.hid); try { if (C.spiritAdd) C.spiritAdd(g2, 2, 'Покарал тварь.', hh); } catch (e) {}
+          const t = q2.st === 'dead' ? `${first(r.n)} слушает, не дыша. Потом садится прямо на пол и плачет — долго, навзрыд, впервые не пряча лица. «Его нет. Его правда нет». Когда она поднимает голову, в глазах у неё что-то новое — будто окно отворили. «Я теперь смогу спать. Слышишь? Я смогу спать».`
+            : `${first(r.n)} слушает про кнут и изгнание — и закрывает глаза. «При всех. Чтоб все видели». Она плачет, но это другие слёзы. «Спасибо. Ты не знаешь, что ты для меня сделал${sx(hh, '', 'а')}».`;
+          const gift = vengGift(g2, r2 || r, hh); C.note(g2, t + (gift ? ' ' + gift : '')); g2.kvLast = t + (gift ? '\n' + gift : ''); return 'kv_local'; }}); } }
+    const N = nodes(g)[g.loc], q = qHere(g); if (q && N && N.scene === id) sc.choices.unshift({i: i++, t: '', label: `Найти: ${q.t} ${q.n}`, free: 1, go: 'rv_hunt'});
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+/* в «Состоянии» героя — его обещание */
+if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && g) active(g).filter(q => q.hid === h.id).forEach(q => out.push({t: `обещано ${first(q.vn)}: ${q.t} ${q.n}`, cls: '', why: `${nameAt(g, q.at)}. Она ждёт.` + (q.amb && day(g) <= q.amb.to ? ` Подкараулить в поле: ${day(g) >= q.amb.from ? 'он там сейчас' : whenW(q.amb.from - day(g))} — место отмечено на карте.` : '')})); } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);

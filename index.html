@@ -52794,7 +52794,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060457"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060457"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060457"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060457"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060514"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060514"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060514"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060514"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56436,7 +56436,7 @@ function drawWorld() {
   const SK = (() => { try { const hs = (g.heroes || []).map(h => h.spouse ? h.spouse.at : '').join(','), mk = W.marks ? W.marks(g) : [], fh = finalHint();
     return [WM.ox.toFixed(1), WM.oy.toFixed(1), s.toFixed(3), WM.bcv.width, WM.bcv.height, SEASON(), C.isNight(g) ? 1 : 0, g.day, g.time, g.camp, Object.keys(g.seen || {}).length, Object.keys(g.flags || {}).length,
       (g.jobs || []).filter(j => j.status === 'open' && j.site).map(j => j.id).join(','), mk.length + (mk[0] ? mk[0].c + ':' + mk[0].r : ''), g.hunt ? g.hunt.c + ':' + g.hunt.r : '', C.huntSeen && C.huntSeen(g) ? 1 : 0,
-      (C.escorts ? C.escorts(g).length : 0), g.necro ? g.necro.c + ':' + g.necro.r : '', (g.estate || []).length, hs, fh ? fh.id : '', Object.keys(C.savedHomes ? C.savedHomes(g) : {}).join(','),
+      (C.escorts ? C.escorts(g).length : 0), (C.mapPins ? C.mapPins(g).map(m => m.c + ':' + m.r + (m.col || '')).join(',') : ''), g.necro ? g.necro.c + ':' + g.necro.r : '', (g.estate || []).length, hs, fh ? fh.id : '', Object.keys(C.savedHomes ? C.savedHomes(g) : {}).join(','),
       (C.heErrands ? C.heErrands(g).length : 0) + (C.homeCalls ? C.homeCalls(g).length : 0), C.homeNodes ? C.homeNodes(g).join(',') : '', IMG.world ? 1 : 0, IMG.world2 ? 1 : 0, IMG.props ? 1 : 0, C.exSeenN ? C.exSeenN(g) : 0, IMG['g_meadow_' + SEASON()] ? 1 : 0].join('|'); } catch (e) { return Math.random(); } })();
   if (!WM.scv || WM.scv.width !== WM.bcv.width || WM.scv.height !== WM.bcv.height) { WM.scv = WM.scv || document.createElement('canvas'); WM.scv.width = WM.bcv.width; WM.scv.height = WM.bcv.height; WM.sKey = null; }
   const statHit = WM.sKey === SK;
@@ -56496,6 +56496,10 @@ function drawWorld() {
     x2.beginPath(); x2.arc(p.x, p.y - s * 0.15, rr + 3, 0, Math.PI * 2); x2.fillStyle = 'rgba(30,20,10,.55)'; x2.fill();
     x2.beginPath(); x2.arc(p.x, p.y - s * 0.15, rr, 0, Math.PI * 2); x2.fillStyle = m.heavy ? '#a4503c' : '#e7c983'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#6b3b12'; x2.stroke();
     x2.fillStyle = m.heavy ? '#f3e3bd' : '#3a2410'; x2.font = `700 ${Math.round(s * 0.66)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText('?', p.x, p.y - s * 0.15 + s * 0.23); });
+  // метки своих дел (C.mapPins: подкараулить в поле — vengeance.js, Ник 6.12)
+  try { (C.mapPins ? C.mapPins(g) : []).forEach(m => { const p = wxy(m.c, m.r);
+    x2.beginPath(); x2.arc(p.x, p.y - s * 0.2, s * 0.44, 0, Math.PI * 2); x2.fillStyle = m.col || '#5a1414'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#f3e3bd'; x2.stroke();
+    x2.fillStyle = '#f3e3bd'; x2.font = `700 ${Math.round(s * 0.58)}px Alegreya, serif`; x2.textAlign = 'center'; x2.fillText(m.glyph || '!', p.x, p.y - s * 0.2 + s * 0.2); }); } catch (e) {}
   // места дел
   (g.jobs || []).filter(j => j.status === 'open' && j.site && MKON(j.site)).forEach(j => { const p = wxy(j.site.c, j.site.r);
     x2.beginPath(); x2.arc(p.x, p.y - s * 0.2, s * 0.42, 0, Math.PI * 2); x2.fillStyle = '#9b3226'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#f3e3bd'; x2.stroke();
