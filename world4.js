@@ -27679,7 +27679,7 @@ const nodeAt = (g, at) => { try { const cp = C.CAMPS[g.camp]; return cp && cp.ma
 const ro0 = C.trdRoster;
 C.trdRoster = function (g, at, any) { const out = ro0.apply(this, arguments);
   try { if (!out.length || /^road:/.test(String(at || g.trdAt || g.loc))) return out; const n = nodeAt(g, at || g.trdAt || g.loc); if (!n || !C.FOLK) return out;
-    Object.keys(FOLK2TRD).forEach(f => { const F = C.FOLK[f], r = FOLK2TRD[f]; if (F && (F.kinds || []).includes(n.kind) && !out.includes(r) && ['herb', 'forge', 'weave', 'hunt'].includes(f)) out.push(r); }); } catch (e) {}
+    Object.keys(FOLK2TRD).forEach(f => { const F = C.FOLK[f], r = FOLK2TRD[f]; if (F && (F.kinds || []).includes(n.kind) && !out.includes(r) && ['herb', 'forge', 'weave', 'hunt', 'book'].includes(f)) out.push(r); /* Ник 6.12: книжник в городе — и лавка его: пергамент, чернила, писало */ }); } catch (e) {}
   return out; };
 /* заготовки посоха — у плотника */
 const ZAG = /^zag_(dub|osina|yasen|cheremuha|oreh|klen|iva)$/;

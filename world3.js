@@ -9430,7 +9430,7 @@ const placeOk = (g, role, x, ctx) => {
   return true;
 };
 /* основа, что не исчезает: дорожное, лечебное, еда, стрелы, корм */
-const STAPLE = x => (C.SHOP_KEEP || []).includes(x.id) || !!(C.BELTS && C.BELTS[x.id]) || ['protivoyadie', 'zelye_protivoyadie', 'yad_prostoy', 'volchya_yagoda', 'bolegolov', 'durman'].includes(x.id) || isFood(x) || !!(C.AMMO_PACK && C.AMMO_PACK[x.id]) || x.category === 'корм' || x.category === 'услуги' || x.category === 'ночлег' || FARM.has(x.id);
+const STAPLE = x => ['pergament_list', 'chernila_puzyrek', 'pisalo_i_beresta_10_listov'].includes(x.id) || (C.SHOP_KEEP || []).includes(x.id) || !!(C.BELTS && C.BELTS[x.id]) || ['protivoyadie', 'zelye_protivoyadie', 'yad_prostoy', 'volchya_yagoda', 'bolegolov', 'durman'].includes(x.id) || isFood(x) || !!(C.AMMO_PACK && C.AMMO_PACK[x.id]) || x.category === 'корм' || x.category === 'услуги' || x.category === 'ночлег' || FARM.has(x.id);
 const SHARE = {market: 0.6, road: 0.5, village: 0.75};
 const kindOf = (g, at) => { if (/^road:/.test(at)) return 'road'; const n = nodeAt(g, at); if (!n) return 'village';
   return ['город', 'крепость', 'торг', 'площадь'].includes(n.kind) ? 'market' : ['стан', 'лагерь', 'застава'].includes(n.kind) ? 'road' : 'village'; };
@@ -20657,6 +20657,10 @@ const svcDone = (g, h) => h.kvSvc === day(g);
 C.kvVar = (g, key) => key + ['', '_v2', '_v3'][hsh((g.loc || '') + '|' + day(g)) % 3];
 
 /* ---------- банщица: услуга и что потом ---------- */
+/* Ник 6.12: «у нас же были уже прекрасные описания» — жаркие сцены берём из генератора ночей (C.nightGen); визит вечерний — утро вырезаем */
+const VISIT_CUT = /(Под утро|Утром|утром|до утра|до рассвета|рассвет|Наутро|наутро|просыпаешься|просыпаетесь)/;
+C.kvVisitGen = function (g, h, p, place) { try { if (!C.nightGen || !(C.adultOn && C.adultOn())) return ''; let t = C.nightGen(g, h, 'hot', {p, place, paid: 1}) || '';
+  t = t.split(/(?<=[.!?…»])\s+(?=[«А-ЯЁ])/).filter(x => !VISIT_CUT.test(x)).join(' ').replace(/(^|[.!?…]\s+)([а-яё])/g, (m, a, b) => a + b.toUpperCase()); return t.trim(); } catch (e) { return ''; } };
 const BS = {
   svcF: ['Банщица поддаёт на камни, хлещет {h_a} можжевеловым веником, мнёт плечи крепкими руками. Из бани {h} выходит, будто десять лет с плеч сбросив.', 'Банщица молча делает своё дело: пар, веник, холодная вода из ушата, снова пар. Кости ноют сладко, как после доброго сна.', 'Банщица растирает {h_d} спину солью с мёдом и смеётся: «Ишь, сколько дорог на тебе. Ну ничего, отпарим»'],
   svcM: ['Банщик — плечистый, мокрые кудри прилипли ко лбу — плещет на каменку квасу и щурится сквозь пар: «Ложись, хозяйка, на полок, да не робей. Я дорожных людей знаю: спина колом, ноги гудят». Два веника, берёзовый и дубовый, ходят по {h_d} сперва легко, едва касаясь, потом всё жарче и чаще. «Терпи, терпи… вот так». Ушат ледяной воды — и снова пар. Под конец он мнёт плечи так, что хрустит каждый позвонок, и подаёт ковш брусничного морса: «Вот теперь — живая. А то пришла, будто тебя три дня по ухабам везли»',
@@ -20725,7 +20729,7 @@ SC.kv_banya = g => {
       const att = C.kvAttract ? C.kvAttract(g2, hh, 22, {rank: 'peasant'}) : 1;
       const c = R.check(hh, 'cha', 'Убеждение', K().BANSH_DC - Math.round((att - 1) * 4) - (!f && hh.kvBanshEye === day(g2) ? 5 : 0)); // тайный: в g.lastCheck не кладём; приметил красавицу — сам не прочь
       if (c && c.ok) {
-        const hot = !f && C.adultOn && C.adultOn() ? fill(BS.hotM[((hh.kvBanshHot = (hh.kvBanshHot || 0) + 1) - 1 + day(g2)) % BS.hotM.length], {h: hh, p}) : '';
+        const hot = !f && C.adultOn && C.adultOn() ? (C.kvVisitGen(g2, hh, {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || 'банщик', sex: 'm'}, 'banya') || fill(BS.hotM[((hh.kvBanshHot = (hh.kvBanshHot || 0) + 1) - 1 + day(g2)) % BS.hotM.length], {h: hh, p})) : '';
         g2.kvLast = [fill(pick(f ? BS.yesF : BS.yesM), {h: hh, p}), hot || pick(T.banshFade), fill(pick(T.banshAfter), {h: hh, p})].join(' '); g2.kvArt = C.kvVar(g2, 'banya_maid');
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'задержалась' : 'задержался'} в бане.`);
         const more = C.kvAfter(g2, hh, {kind: 'bansh', p, spirit: 2}); if (more.length) g2.kvLast += '\n' + more.join('\n');
@@ -20751,7 +20755,7 @@ SC.kv_vesely = g => {
         const guard = psx === 'm', rg = sp === 1 && !guard && C.kvRegOf ? C.kvRegOf(g2, hh, 'vesely') : null; // постоянная — по имени (QA 29.11: «Веселина встречает… мурлычет девица»)
         const p = guard ? {n: T.guardName, sex: 'm'} : {n: rg ? String(rg.n).split(' ')[0] : 'девица', sex: 'f'};
         hh.kvSvc = day(g2); if (C.passH) C.passH(g2, 3);
-        const ff = !f && !guard, ad = C.adultOn && C.adultOn(); g2.kvLast = [fill(pick(pool), {h: hh, p}), pick(T.veselyFade), ad ? fill(pick(guard ? T.guardAdult : ff ? T.ffAdult : ['']), {h: hh, p}) : '', fill(pick(T.veselyAfter), {h: hh, p})].filter(Boolean).join(' '); g2.kvArt = C.kvVar(g2, 'pleasure_room');
+        const ff = !f && !guard, ad = C.adultOn && C.adultOn(); g2.kvLast = [fill(pick(pool), {h: hh, p}), pick(T.veselyFade), ad ? ((guard ? C.kvVisitGen(g2, hh, {n: 'вышибала', sex: 'm'}, 'korchma') : '') || fill(pick(guard ? T.guardAdult : ff ? T.ffAdult : ['']), {h: hh, p})) : '', fill(pick(T.veselyAfter), {h: hh, p})].filter(Boolean).join(' '); g2.kvArt = C.kvVar(g2, 'pleasure_room');
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'провела' : 'провёл'} вечер в весёлом доме.`);
         try { if (C.repAdd && R.rand() < K().VES_REP && ((g2.rep || {})[g2.loc] || 0) > -1) C.repAdd(g2, g2.loc, -1, 'ходят в весёлый дом'); } catch (e) {} // молва: весёлый дом не скроешь
         const more = C.kvAfter(g2, hh, {kind: 'vesely', p, spirit: sp, paid: 1, guard, ff}); if (more.length) g2.kvLast += '\n' + more.join('\n');
@@ -32522,7 +32526,7 @@ const PRO = {ev: ['Хозяйка за стенкой считает медяк�
   say: ['«За такие деньги я ещё и песню спою. Хочешь?»', '«Первый раз у нас? Видно. Не робей, я ласковая»', '«Ты не как те, пьяные. С тобой — не работа»', '«Хозяйке скажу — ты мало заплатил. А сама приходи, говорю, ещё»', '«Руки мой, а потом хоть до утра»', '«Ох, и бойкий… Таких бы побольше — я бы разбогатела»', '«Только не влюбляйся. А то бывали — плакали»']};
 const proSeen = (g, k) => { g.kvBedX = g.kvBedX || {}; return (g.kvBedX[k] = g.kvBedX[k] || {}); };
 if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
-  try { const k = o && o.kind, P = k === 'bansh' ? BANSH : k === 'vesely' ? PRO : null; if (P && Array.isArray(out) && h) { const rec = proSeen(g, k + '|' + ((o.p && o.p.n) || '')), nm = String((o.p && o.p.n) || (k === 'bansh' ? 'Банщица' : 'Девица')).split(' ')[0];
+  try { const k = o && o.kind, P = k === 'bansh' ? BANSH : k === 'vesely' ? PRO : null; if (P && Array.isArray(out) && h && h.sex !== 'f') { /* Ник 6.12: строки писаны про банщицу и девицу для гостя; героине — генератор и свои строки (banya.js) */ const rec = proSeen(g, k + '|' + ((o.p && o.p.n) || '')), nm = String((o.p && o.p.n) || (k === 'bansh' ? 'Банщица' : 'Девица')).split(' ')[0];
       const t = fill(`${pickU(rec, 'ev', P.ev)} ${dress(rec, pickU(rec, 'say', P.say), true, k === 'bansh' ? TAIL_B : TAIL_P)} ${pickU(rec, 'mo', MORN)}`, {h, p: {n: nm, sex: 'f'}}); out.push(t); } } catch (e) {}
   return out; }; }
 C.KV_BED = {BANSH, PRO, EV, LIKE, LIKE_M, ST, RANK, MORN, HOME};
