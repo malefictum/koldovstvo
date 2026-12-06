@@ -4664,6 +4664,7 @@ const groupNight = (g, h, L, where, tier) => { let place = placeOf(where, tier);
     if (names.length >= 5) { P.push(f('А {a} ждёт последней, лёжа рядом, — и когда приходит её черёд, она целует тебя так, будто ждала всю жизнь.', 4, 4)); look(4, 'whole'); } }
   /* второй ракурс первой — в ритме, если ещё не со всех сторон */
   look(0, 'back');
+  try { if (C.nfGroup) C.nfGroup(g, h, L, names, s, lead).forEach(x => P.push(x)); } catch (e) {} /* повадки каждой по её богу (night_faith.js) */
   P.push(f(pick(G_RHYTHM, s + 'm'), 0, 1));
   P.push(f(pick(lead ? H_PEAK : G_PEAK, s + 'k'), 0, 1));
   P.push(f(pick(lead ? H_FIN : G_FIN, s + 'fin'), 0, 1));
@@ -33297,7 +33298,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.nightGen) return;
-C.NFAITH = Object.assign({OPEN: 60, ACT: 85, PEAK: 50, HERO: 50, HERO_LEAD: 100, CLASH: 75}, C.NFAITH || {});
+C.NFAITH = Object.assign({VARY: 30, GROUP: 45, OPEN: 60, ACT: 85, PEAK: 50, HERO: 50, HERO_LEAD: 100, CLASH: 75}, C.NFAITH || {});
 const K = () => C.NFAITH;
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
@@ -33372,10 +33373,25 @@ const SAME = {f: ['Вы одной веры — и это чувствуется
 /* ---------- чья вера ---------- */
 C.nightFaithOf = function (g, p, ref) { ref = ref || {}; if (!p || !p.n) return null; if (p.faith && KNOWN.includes(p.faith)) return p.faith;
   const nm = first(p.n), forest = ref.forest || p.forest || ref.fwComp || ref.fromBansh;
-  if (forest) { const tot = OLD_W.reduce((a, b) => a + b, 0); let x = hsh('nf|forest|' + (ref.id || nm) + '|' + day(g) + '|' + (g.time || 0)) % tot; /* лесные — всех старых богов, каждую ночь по-разному (Ник 6.12) */ for (let i = 0; i < OLD.length; i++) { x -= OLD_W[i]; if (x < 0) return OLD[i]; } return 'veles'; }
+  if (forest) { const tot = OLD_W.reduce((a, b) => a + b, 0); let x = hsh('nf|forest|' + (ref.id || nm)) % tot; /* лесные — у каждой свой старый бог, раз и навсегда (Ник 6.12) */ for (let i = 0; i < OLD.length; i++) { x -= OLD_W[i]; if (x < 0) return OLD[i]; } return 'veles'; }
   let f = null; try { const role = ref.role || (ref.id ? 'kv:' + ref.id : 'n:' + nm); f = C.personFaith ? C.personFaith(g, role, ref.at || g.loc, p.n) : null; } catch (e) {}
   return KNOWN.includes(f) ? f : null; };
 C.heroNightFaith = h => { if (!h) return null; const f = (h.fp && h.fp.f) || (C.faithOf ? C.faithOf(h) : null); return KNOWN.includes(f) ? f : null; };
+
+/* ---------- в общей ночи лесных жён: мелькают повадки каждой ---------- */
+const GRP = {chernobog: ['{n} протягивает тебе свой пояс и запястья: «Свяжи. Скажу "ночь" — отпустишь». У неё свой бог, и он любит узлы.', '{n} кусает тебя в плечо до отметины — и смеётся, когда ты отвечаешь ей звонким шлепком по ягодице.'],
+  veles: ['{n} рычит по-звериному, когда ты прихватываешь её зубами за загривок, — Велесова, она любит так.', '{n} обнюхивает тебя, как волчица, и лижет солёную от пота шею.'],
+  mokosh: ['{n} не спешит, как другие: садится сверху и движется медленно, долгой нитью, положив твою ладонь себе на живот.', '{n} шепчет Мокоши — просит у неё дитя от этой ночи — и прижимается к тебе всем телом.'],
+  perun: ['{n} налетает на тебя, как гроза, — бурно, громко, — и тут же тянется снова: «Ещё».', '{n} кричит в голос, не таясь, будто зовёт гром, — и остальные смеются.'],
+  svarog: ['{n} горячая, как горн: пот течёт по её спине, а она всё не унимается.', '{n} не устаёт — когда другие уже лежат без сил, она снова тянет тебя к себе.'],
+  stribog: ['{n} смеётся, ускользает и возвращается, дразня тебя, как ветер, — и ловит, когда ты ловишь другую.', '{n} всё время по-новому — то так, то этак, — и хохочет, задыхаясь.']};
+const GYOU = {chernobog: ['Ты велишь им молчать — и они молчат, кусая губы, пока ты берёшь каждую так, как хочешь ты.'], oko: ['Ты по старой привычке просишь погасить огонь — и они смеются над тобой в темноте, но не отпускают.'],
+  veles: ['Ты рычишь, как зверь, и они отвечают тебе, как стая.'], mokosh: ['Ты не торопишь ни одну — каждой своё время, долгой нитью.'], perun: ['Ты берёшь их, как гроза, — одну за другой, без передышки.'],
+  svarog: ['Ты не устаёшь — и они начинают бояться, что утро не наступит.'], stribog: ['Ты смеёшься и вертишь их, как ветер, — то одну, то другую.']};
+C.nfGroup = function (g, h, L, names, salt, lead) { const out = []; try { (L || []).slice(0, 5).forEach((m, i) => { if (out.length >= 2) return; if (hsh(salt + i + 'g') % 100 >= K().GROUP) return;
+    let f = C.nightFaithOf(g, {n: m.name, sex: 'f'}, m); if (f && hsh(m.name + day(g) + 'var') % 100 < K().VARY) { const alt = OLD.filter(x => x !== f); f = alt[hsh(m.name + day(g) + 'alt') % alt.length]; }
+    const P = GRP[f]; if (P) out.push(pk0(P, salt + i + 'gp').replace(/\{n\}/g, names[i] || first(m.name))); });
+  const hf = C.heroNightFaith(h); if (hf && GYOU[hf] && hsh(salt + 'gy') % 100 < (lead ? 80 : 35)) out.push(pk0(GYOU[hf], salt + 'gy2')); } catch (e) {} return out; };
 
 /* ---------- вплести ---------- */
 /* на предложения — не разрывая реплик в «…» */
@@ -33385,7 +33401,8 @@ const ng0 = C.nightGen;
 C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
   try { o = o || {}; const p = o.p || {}; if (!out || typeof out !== 'string' || !g || !h || !p.n || (p.sex && h.sex === p.sex)) return out;
     const psx = p.sex === 'm' ? 'm' : 'f', hsx = h.sex === 'f' ? 'f' : 'm'; if (psx === hsx) return out;
-    const pf = C.nightFaithOf(g, p, o.ref), hf = C.heroNightFaith(h), salt = [p.n, day(g), h.id, mode, 'nf'].join('|'), lead = o.lead === true;
+    let pf = C.nightFaithOf(g, p, o.ref); const fr = o.ref || {}; if (pf && (fr.forest || fr.fwComp || fr.fromBansh || o.forest) && hsh([p.n, day(g), 'var'].join('|')) % 100 < K().VARY) { const alt = OLD.filter(x => x !== pf); pf = alt[hsh(p.n + day(g) + 'alt') % alt.length]; } /* повадки иногда другие */
+    const hf = C.heroNightFaith(h), salt = [p.n, day(g), h.id, mode, 'nf'].join('|'), lead = o.lead === true;
     if (!pf && !hf) return out;
     let S = split(out); if (S.length < 4) return out;
     const PREV = new Set(h._nfPrev || []), NOW = [], pk = (L, sl) => { const L2 = L.filter(x => !PREV.has(x)); return pk0(L2.length ? L2 : L, sl); };
