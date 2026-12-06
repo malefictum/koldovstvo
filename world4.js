@@ -30665,6 +30665,26 @@ const HER_LEAD = ['Ты чувствуешь: сегодня он не убеж�
   'Ты не даёшь ему торопиться: «Тише. Лежи». Садишься на него верхом и ведёшь сама, останавливаясь, когда он начинает задыхаться, и снова начиная, — и так раз за разом, пока не добираешься до своего.',
   'Сегодня ты ведёшь, а он подчиняется — и, кажется, впервые ему от этого не стыдно, а сладко. Ты держишь его запястья, как он держал бы твои, и смеёшься тихо, когда он стонет.'];
 const VERDICT_LUCK = ['Сегодня он смог — а может, это ты смогла за двоих. Ты улыбаешься в темноте: кто знает, что из него ещё выйдет.', 'Вот тебе и быстрый. Видно, всё дело в том, кто ведёт.'];
+/* куда она смотрит, что предвкушает, как представляет его в себе (Ник 6.12: «не прямо — но куда смотрит, что предвкушает, как представляет
+   его внутри»). Без анатомии: взгляд, ожидание, наполненность. Его «стать» — одна на человека, от телосложения и случая. */
+const LOOK = ['Твой взгляд сам собой скользит вниз — по его груди, по твёрдому животу, по дорожке тёмных волос, — и ты краснеешь до ушей, но не отводишь глаз.',
+  'Ты смотришь на него, когда он стягивает порты, — и не можешь не смотреть; щёки горят, а внутри всё сжимается от ожидания.',
+  'Ты нарочно не смотришь вниз — смотришь ему в глаза, — но знаешь, что он видит, куда тебе хочется смотреть, и он улыбается.',
+  'Ты кладёшь ладонь ему на живот и ведёшь ниже — медленно, глядя ему в лицо, — и чувствуешь, как он вздрагивает и перестаёт дышать.'];
+const WANT = ['Ты представляешь, как он войдёт в тебя — медленно, тяжело, заполняя всю, — и от одной этой мысли колени слабеют.',
+  'Ты уже чувствуешь его в себе — ещё до того, как он коснулся: воображение рисует так ярко, что ты стонешь вслух и прячешь лицо у него на плече.',
+  'Ожидание тянется сладко и невыносимо; ты думаешь только о том, каким он будет внутри — горячим, тяжёлым, твоим, — и сама тянешь его к себе, не в силах ждать.',
+  'Ты закрываешь глаза и представляешь его в себе — глубоко, до самого сердца, — и от этого внутри разливается такой жар, что трудно дышать.'];
+const FILL = {big: ['Ты ахаешь, когда он входит, — так много его, так глубоко, что на миг перехватывает дыхание; ты замираешь, привыкая, и только потом начинаешь дышать снова.',
+    'Он заполняет тебя всю, до самого сердца, — тебе кажется, что внутри не осталось места ни для чего, кроме него, — и от этого хочется плакать и смеяться сразу.',
+    'Ты чувствуешь его в себе так полно, так тяжело, что каждое его движение отдаётся во всём теле — в груди, в горле, в кончиках пальцев.'],
+  mid: ['Он входит медленно, и ты чувствуешь, как он заполняет тебя — ровно так, как надо, будто вы были сделаны друг для друга.',
+    'Ты принимаешь его глубоко, и тебе хорошо — тепло, полно, правильно, — и ты обнимаешь его крепче, чтобы был ещё ближе.'],
+  small: ['Ты едва чувствуешь его в себе — и злишься на себя за эту мысль; приходится помогать бёдрами, сжиматься, ловить его, — и всё равно чего-то не хватает.',
+    'Ты ждала большего — и стыдишься этого ожидания; он старается, горячий и нежный, а ты прислушиваешься к себе и ловишь каждое движение, чтобы не потерять.']};
+const statOf = (g, who) => { try { const b = C.buildOf ? C.buildOf(g, who) : 'statny'; const h0 = hsh(first(who.n) + '|stat') % 100;
+  const base = b === 'dorodny' || b === 'krepky' ? 55 : b === 'statny' ? 40 : 25; return h0 < base ? 'big' : h0 < base + 45 ? 'mid' : 'small'; } catch (e) { return 'mid'; } };
+C.manStat = statOf;
 const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (p.n || '') + '|' + day(g) + '|' + h.id + '|' + mode;
   const who = Object.assign({}, o.ref || {}, {n: p.n, sex: 'm'}), t = C.manLove(g, who); learn(g, h, p, t);
   const md = mode === 'wild' || mode === 'forest' ? 'hot' : OPEN[mode] ? mode : 'usual', cold = md === 'cold' || !!o.cold;
@@ -30672,6 +30692,7 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   const P = [placeLine(g, o.place || 'izba', s), fl(pick(OPEN[cold ? 'cold' : md], s + 'o'))];
   if (!cold) P.push(pick(md === 'hot' || md === 'hungry' ? UND_HOT : UND, s + 'u'));
   try { const fig = C.figureOf ? C.figureOf(g, who, s) : ''; if (fig) P.push(fig); } catch (e) {}
+  if (!cold && !o.cold && md !== 'cold') P.push(pick(LOOK, s + 'lk'));
   if (cold) { P.push(pick(PEAK.cold, s + 'k'), fl(pick(SAY.cold, s + 'y')), pick(END.cold, s + 'e')); return {text: P.filter(Boolean).join(' '), t, n: 0, ok: false}; }
   /* без повторов в одной ночи */
   const used = new Set(), pk = (L, salt) => { const A = L.filter(x => !used.has(x)); const r = pick(A.length ? A : L, salt); used.add(r); return r; }, mot = (zone, salt) => { for (let k = 0; k < 4; k++) { const x = C.motionLine ? C.motionLine(g, h, zone, 'you', salt + k) : ''; if (x && !used.has(x)) { used.add(x); return x; } } return ''; };
@@ -30679,15 +30700,16 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   try { const b = C.buildOf ? C.buildOf(g, h) : 'ladnaya', cl = ['statnaya', 'pyshnaya', 'polnogr', 'figur'].includes(b) ? 'big' : ['hudaya', 'stroynaya', 'izyash'].includes(b) ? 'small' : b === 'podzhar' ? 'pod' : 'mid'; P.push(pick(SELF[cl], s + 'self')); } catch (e) {}
   P.push(pk(TOUCH, s + 't1')); P.push(pk(SENSE, s + 'se1'));
   if (t === 'tender' || t === 'tireless') P.push(pk(TOUCH, s + 't2'));
-  P.push(pick(RISE, s + 'r'));
+  P.push(pick(RISE, s + 'r')); P.push(pick(WANT, s + 'wa'));
   const n = waves(t, s, md === 'hungry'), luck = (t === 'quick' || t === 'steady') && n >= 2, herLead = luck && hsh(s + 'hl') % 10 < 7;
   if (herLead) P.push(fl(pick(HER_LEAD, s + 'hl2'))); else if (t === 'quick' && n >= 1) P.push(fl(pick(MOVE.steady, s + 'm'))); else P.push(pick(MOVE[t], s + 'm'));
   /* позы (poses_more.js) и как движется её тело */
   try { const FP = C.FEM_POSE || {}, no = (C.FEM_POSE_NO || {})[o.place || 'izba'] || [], L0 = ((C.FEM_POSE_BY || {})[t] || Object.keys(FP)).concat(((C.FEM_POSE_AT || {})[o.place] || [])).filter((k, i, A) => FP[k] && !no.includes(k) && A.indexOf(k) === i);
     const np = herLead ? 1 : n === 0 ? (t === 'quick' ? 0 : 1) : Math.min(3, n), AT = ((C.FEM_POSE_AT || {})[o.place] || []).filter(k => L0.includes(k));
     const ord = herLead ? ['sverhu'] : (AT.length ? [AT[hsh(s + 'at') % AT.length]] : []).concat(L0.filter(k => !AT.includes(k)).sort((a, b) => hsh(s + a) - hsh(s + b))).slice(0, np);
-    ord.forEach((k, i) => { if (!FP[k]) return; if (!(herLead && k === 'sverhu')) P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k])); P.push(mot(herLead ? 'hips' : C.motionZone(FP[k]), s + k)); if (i < ord.length - 1) P.push(pk(SENSE, s + 'se' + i)); });
-    if (!ord.length) P.push(mot('chest', s + 'mq')); } catch (e) {}
+    let filled = false; const fillAfter = () => { if (!filled) { filled = true; P.push(pick(FILL[statOf(g, who)], s + 'fl')); } };
+    ord.forEach((k, i) => { if (!FP[k]) return; if (i === 1) fillAfter(); if (!(herLead && k === 'sverhu')) P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k])); P.push(mot(herLead ? 'hips' : C.motionZone(FP[k]), s + k)); if (i < ord.length - 1) P.push(pk(SENSE, s + 'se' + i)); });
+    fillAfter(); if (!ord.length) P.push(mot('chest', s + 'mq')); } catch (e) {}
   /* волны: сколько выпало */
   if (n === 0) { P.push(fl(pick(SAY.quick && t === 'quick' ? SAY.quick : SAY[t], s + 'y'))); P.push(pick(t === 'quick' ? PEAK.none : PEAK.none, s + 'n')); P.push(pick(AFTER0, s + 'a0')); }
   else { for (let i = 0; i < n; i++) { let w = pk(WAVE[Math.min(2, i)], s + 'w' + i); if (herLead) w = w.replace('но он не останавливается', 'но ты не останавливаешься').replace('а он целует тебя в шею и не отпускает', 'а он гладит тебя по спине, не смея торопить'); P.push(w); if (i < n - 1) P.push(pk(BETWEEN, s + 'b' + i).replace(herLead ? 'а он целует тебя в шею и не отпускает' : '@@', 'а он гладит тебя по бёдрам, не смея торопить')); }
