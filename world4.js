@@ -1239,7 +1239,7 @@ C.kvAfter = function (g, h, o) {
   const p = !s ? was : s.at === g.loc && s.camp === g.camp ? K().HOME : regOf(g, s.at) && regOf(g, s.at) === regOf(g, g.loc) && s.camp === g.camp ? K().LAND : K().FAR;
   if (!ves && !C.banshSpecial(g, g.loc)) { KV.SPOUSE[sk] = p; try { return ka0.apply(this, arguments); } finally { KV.SPOUSE[sk] = was; } } // в городе — городская банщица, без судьбы
   if (ves && (o.spirit || 1) < 2) { KV.SPOUSE[sk] = Math.max(p, 0.1); try { return ka0.apply(this, arguments); } finally { KV.SPOUSE[sk] = was; } } // простые девицы — без судьбы; судьба — у лучшей в доме
-  const b = banshOf(g, g.loc, h.sex === 'f' ? 'm' : 'f', ves ? 'ves' : 'bansh');
+  const b = banshOf(g, g.loc, ves ? 'f' : h.sex === 'f' ? 'm' : 'f', ves ? 'ves' : 'bansh');
   if (b.closed) { KV.SPOUSE[sk] = ves ? Math.max(p, 0.1) : p; try { return ka0.apply(this, arguments); } finally { KV.SPOUSE[sk] = was; } } // наших там больше нет — обычная работница
   const B = bondOf(g, b, h);
   KV.SPOUSE[sk] = ves ? Math.max(p, 0.1) : p; let out;
@@ -1252,14 +1252,14 @@ C.kvAfter = function (g, h, o) {
 /* ---------- лучшая в весёлом доме: постельные разговоры каждый день — и план выкупа (Ник 28.11) ---------- */
 const PILLOW = {
   no: [p => `Потом ${p.n} лежит рядом и улыбается — так, как её научили. Слова у неё гладкие, как речные камни. Ни одного своего.`, p => `${p.n} шепчет что-то ласковое — то же, что шепчет всем. Вы это слышите.`],
-  gap: [p => `«Ты пропал», — говорит ${p.n} и снова смотрит на вас как на гостя. Здесь пропадают все.`],
+  gap: [p => `«Ты ${p.f ? 'пропала' : 'пропал'}», — говорит ${p.n} и снова смотрит на вас как на гостя. Здесь пропадают все.`],
   t1: [p => `В темноте ${p.n} вдруг говорит не по-заученному: «Ты не торопишься. Здесь все торопятся». И замолкает, будто сказала лишнее.`, p => `${p.n} спрашивает, откуда вы. Сама — молчит. Но слушает так, как не слушают за деньги.`],
   t2: [p => `«Мне скоро девятнадцать, — говорит ${p.n} в потолок. — Хозяйка держит только до девятнадцати. Потом — за дверь. Я видела, как уходят. Зимой, в одной рубахе»`, p => `${p.n} показывает вам шрам на запястье — от верёвки. «Когда привели. Отец продал. За мешок овса». Голос ровный. Руки — нет.`],
   t3: [p => `«Я тут самая дорогая, — смеётся ${p.n}, и смех ломается. — Знаешь почему? Потому что мне скоро уходить. Хозяйка выжимает последнее»`, p => `${p.n} считает на пальцах: «Ещё вот столько дней. Потом — лес. Или мост». Она говорит это вам. Не потолку — вам.`],
-  t4: [p => `${p.n} садится в постели. Глаза сухие, голос тихий и быстрый: «Слушай. У хозяйки есть книга долгов. Мой долг — в ней. Заплатишь — и я твоя, по закону, хоть к Оку неси. Не хватит серебра — есть второй путь: в ночь торга сторож пьян, задняя калитка на щеколде. Я выйду. Ты — жди с конём. Решай. Только не тяни: мне скоро девятнадцать»`],
+  t4: [p => `${p.n} садится в постели. Глаза сухие, голос тихий и быстрый: «Слушай. У хозяйки есть книга долгов. Мой долг — в ней. ${p.f ? 'Заплатишь — и я вольная, пойду за тобой куда скажешь.' : 'Заплатишь — и я твоя, по закону, хоть к Оку неси.'} Не хватит серебра — есть второй путь: в ночь торга сторож пьян, задняя калитка на щеколде. Я выйду. Ты — жди с конём. Решай. Только не тяни: мне скоро девятнадцать»`],
 };
 C.vesPillow = function (g, h, b, B, gap) {
-  const P = {n: b.n}, pk = (L, s2) => L[hsh(b.key + h.id + day(g) + (s2 || '')) % L.length](P);
+  const P = {n: b.n, f: h.sex === b.sex}, pk = (L, s2) => L[hsh(b.key + h.id + day(g) + (s2 || '')) % L.length](P);
   if (gap > K().VES_GAP && (B.trust || 0) > 0 && !B.plan) { B.trust = Math.max(0, B.trust - 1); return pk(PILLOW.gap); }
   if (B.plan) return pk(PILLOW.t3, 'p');
   if (C.banshOpen && !C.banshOpen(g, h)) return `${b.n} делает всё, за что заплачено, — умело, равнодушно, глядя в потолок. Ни слова о себе.` + (C.banshWhy ? ' ' + C.banshWhy(g, h, b) : ''); /* Ник 4.12: почему холодна — словами, как в бане */
@@ -1285,7 +1285,7 @@ C.banshRun = function (g, h, b) {
   const wife = h.spouse && !h.spouse.forest ? h.spouse : (h.spouse || null);
   if (wife && C.ROY && C.ROY.abandon) C.ROY.abandon(g, h, `${v(h, 'сбежал', 'сбежала')} ${b.ves ? 'из весёлого дома' : v(b, 'с банщиком', 'с банщицей')}`, (s, hh) => s.sex === 'f'
     ? `«Люди говорят — ты сбежал ${b.ves ? 'с девкой из весёлого дома' : 'с банщицей из чужого села'}. Не венчанный, не по-людски. Дети спрашивают, где отец. Я говорю — уехал далеко. Не приходи. ${s.n}»`
-    : `«Люди говорят — ты сбежала ${b.ves ? 'с гулякой из весёлого дома' : 'с банщиком из чужого села'}. Без венца, без стыда. Я ждал. Больше не жду. ${s.n}»`);
+    : `«Люди говорят — ты сбежала ${b.ves ? 'с девкой из весёлого дома' : 'с банщиком из чужого села'}. Без венца, без стыда. Я ждал. Больше не жду. ${s.n}»`);
   const r = C.kvMakeLoc(g, {at, hid: h.id, n: b.n, sex: b.sex, face: b.face, ppl: b.ppl, st: 'maid', t: v(b, 'ушёл', 'ушла') + (b.ves ? ' из весёлого дома' : ' из бани') + ` за ${Q.decl(h.name, h.sex).i}`}, 70);
   if (r) { r.fromBansh = b.key; r.forest = 1; r.banshPpl = b.ppl; }
   g.banshRun = (g.banshRun || {}); g.banshRun[b.key] = {hero: h.id, day: day(g), to: at, gen: b.gen || 0};
@@ -1301,14 +1301,14 @@ C.sceneOf = function (g, id) {
   const sc = so0.apply(this, arguments);
   try {
     if (sc && (id === 'kv_banya' || id === 'kv_vesely') && g.banshSay) { const S = g.banshSay; delete g.banshSay; if (S.d === day(g)) { g.kvLast = (g.kvLast ? g.kvLast + '\n' : '') + S.t; const i = (sc.lines || []).findIndex(l => l && l[0] === 'n' && g.kvLast.indexOf(l[1]) === 0); if (i >= 0) sc.lines[i] = ['n', g.kvLast]; else sc.lines.push(['n', S.t]); } }
-    if (sc && id === 'kv_vesely') C.alive(g).filter(h => h.kind !== 'merc').forEach(h => { if (C.banshShut(g, g.loc, h.sex === 'f' ? 'm' : 'f', true)) sc.choices = sc.choices.filter(c => !(c.own === h.id && /: (к лучшей в доме|к знатным гулякам)/.test(c.label || ''))); });
+    if (sc && id === 'kv_vesely') C.alive(g).filter(h => h.kind !== 'merc').forEach(h => { if (C.banshShut(g, g.loc, 'f', true)) sc.choices = sc.choices.filter(c => !(c.own === h.id && /: (к лучшей в доме|к знатным гулякам)/.test(c.label || ''))); });
     if (sc && (id === 'kv_banya' || id === 'kv_vesely')) { const SID = id, VES = id === 'kv_vesely'; const hs = C.alive(g).filter(h => h.kind !== 'merc'), back = sc.choices.length - 1; let i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0; const add = [];
       const helpP = (h, b) => (!VES && C.forestFirst && C.forestFirst(h)) ? C.juniorPrice(g, b) : 0; // есть первая лесная жена: младшую не увозят — ей дают на дом и огород
       const runLbl = (h, b, pre) => helpP(h, b) ? `${h.name}: дать ${Q.decl(b.n, b.sex).d} на дом и огород — ${R.priceText(helpP(h, b))}` : `${h.name}: ${pre} ${Q.decl(b.n, b.sex).a} с собой${h.spouse && !(C.forestFirst && C.forestFirst(h)) ? (h.sex === 'f' ? ' — мужа придётся бросить' : ' — жену придётся бросить') : ''}`;
       const runDis = (h, b) => helpP(h, b) && (g.purse || 0) < helpP(h, b) ? 'не хватает серебра' : undefined;
       const runDo = (h, b) => g2 => { const hh = heroById(g2, h.id); if (!hh) return SID; const pr = helpP(hh, b); if (pr) { if ((g2.purse || 0) < pr) return SID; g2.purse -= pr; } const x = C.banshRun(g2, hh, b); const kept = C.pledgeKept ? C.pledgeKept(g2, hh, b, bondOf(g2, b, hh)) : ''; if (x && x.junior) { g2.kvLast = x.text + kept; return SID; }
         g2.kvLast = `Ночью, пока ${b.ves ? 'хозяйка дома считает выручку' : 'хозяин бани спит'}, ${b.n} выходит к коновязи с узелком — всё ${v(b, 'его', 'её')} добро. ${v(b, 'Он', 'Она')} не плачет и не оглядывается. «Куда? — В ${(nodes(g2)[x.at] || {}).name || 'соседнее село'}. Там тебя никто не знает». Утром ${b.ves ? 'хозяйка дома' : 'хозяин бани'} будет кричать на всю улицу. Пусть кричит.` + kept; return SID; };
-      hs.forEach(h => { if (!VES && !C.banshSpecial(g, g.loc)) return; const b = banshOf(g, g.loc, h.sex === 'f' ? 'm' : 'f', VES ? 'ves' : 'bansh'); if ((g.banshRun || {})[b.key] || b.closed) return; const B = bondOf(g, b, h); if (C.saviorMeet) { const L = C.saviorMeet(g, h, b, B, VES); if (L) sc.lines = (sc.lines || []).concat([['n', L]]); } if (C.saviorTip) { const c = C.saviorTip(g, h, b, B, VES, SID); if (c) add.push(Object.assign({i: i++, own: h.id, t: ''}, c)); }
+      hs.forEach(h => { if (!VES && !C.banshSpecial(g, g.loc)) return; const b = banshOf(g, g.loc, VES ? 'f' : h.sex === 'f' ? 'm' : 'f', VES ? 'ves' : 'bansh'); if ((g.banshRun || {})[b.key] || b.closed) return; const B = bondOf(g, b, h); if (C.saviorMeet) { const L = C.saviorMeet(g, h, b, B, VES); if (L) sc.lines = (sc.lines || []).concat([['n', L]]); } if (C.saviorTip) { const c = C.saviorTip(g, h, b, B, VES, SID); if (c) add.push(Object.assign({i: i++, own: h.id, t: ''}, c)); }
         if (VES) { /* весёлый дом: план выкупа после постельных разговоров */
           if (!B.plan) return; const price = C.vesBuyPrice(g);
           add.push({i: i++, own: h.id, label: `${h.name}: выкупить ${Q.decl(b.n, b.sex).a} у хозяйки — ${R.priceText(price)}`, t: '', dis: (g.purse || 0) < price ? 'не хватает серебра' : undefined, do: g2 => { const hh = heroById(g2, h.id); if (!hh || (g2.purse || 0) < price) return SID; g2.purse -= price; const x = C.banshRun(g2, hh, b);
@@ -1332,7 +1332,8 @@ C.sceneOf = function (g, id) {
     }
     if (sc && id === 'kv_local') { const r = C.kvLocOf && C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid);
       if (r && r.fromBansh) sc.choices = sc.choices.map(c => (/^Посвататься|^Сватать|свадьб/i.test(c.label || '') && !/лесному/.test(c.label || '')) ? Object.assign({}, c, {dis: 'Оку она не кланяется — под звездой не пойдёт'}) : c);
-      if (r && h && r.forest && r.st !== 'wed' && r.st !== 'gone') { const i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0;
+      if (r && h && r.fromBansh && r.sex === h.sex) sc.choices = sc.choices.filter(c => !/^Посвататься|^Сватать|свадьб|Повенчаться/i.test(c.label || c.t || '')); /* Ник 6.12: из весёлого дома подруги — не жёны, но спасти можно */
+      if (r && h && r.forest && r.st !== 'wed' && r.st !== 'gone' && r.sex !== h.sex) { const i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0;
         sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {i, own: h.id, label: `Повенчаться по лесному закону — у капища, без Ока${h.spouse ? ' (прежний брак тут не в счёт)' : ''}`, t: '', do: g2 => { const t = C.forestWed(g2, r.id); g2.kvLast = t || 'Не вышло.'; return t ? 'kv_local' : 'kv_local'; }}); } }
   } catch (e) {}
   return sc;
@@ -29876,7 +29877,7 @@ SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back =
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
 /* ---------- «Уснуть»? Не сейчас (Ник 6.12): ночь была с огоньком — кто-то против конца; губами будит другого — и второй заход, уже до сна ---------- */
-C.PILLOW2 = Object.assign({HOT: 65, USUAL: 20, PAID: 30}, C.PILLOW2 || {});
+C.PILLOW2 = Object.assign({HOT: 65, USUAL: 20, PAID: 0}, C.PILLOW2 || {});
 const HOTM = ['hot', 'wild', 'hungry', 'forest'];
 const P2 = {her: ['«Спать? Ещё чего», — {n} тормошит тебя за плечо. — «А если завтра тебя убьют? Нет уж. Не отпущу».', '{n} приподнимается на локте: «Уснуть? Сейчас? Может, это последняя наша ночь — кто знает, что там, на дороге».', 'Ты уже закрываешь глаза, когда {n} шепчет: «Не смей». И садится сверху, глядя на тебя сверху вниз, — сна в её глазах нет ни капли.'],
   herLips: ['Её губы начинают свой путь — по твоей шее, груди, животу, всё ниже, медленно, не торопясь, — и не останавливаются, пока сон не слетает с тебя совсем и ты снова не готов.', 'Она целует тебя всего — медленно, жадно, — и спускается губами всё ниже, пока ты не застонешь и не перестанешь думать о сне.'],
