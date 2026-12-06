@@ -29796,7 +29796,7 @@ const closeness = (g, W) => { if (W.paid) return 0; if (W.wife) return 3; if (W.
 const ANS = {
   me: (g, W) => { const F = ME_FACT(g, W), T = temperOf(g, W); GG = g; const pick = F.length ? [F[hsh(W.key + day(g)) % F.length]].concat(F.length > 1 ? [F[(hsh(W.key + day(g)) + 1) % F.length]] : []) : [pickW(W, ME_T[T] || ME_T.spok, 'me')];
     const cl = pickW(W, ME_CL[W.paid ? 0 : Math.min(3, closeness(g, W))], 'mecl');
-    return pick.concat(cl).join(' '); },
+    const mv = C.molvaPillow ? C.molvaPillow(g, W, 'me') : ''; return pick.concat(mv ? [mv] : []).concat(cl).join(' '); },
   love: (g, W) => { GG = g; const c = closeness(g, W), T = temperOf(g, W);
     if (W.paid) return pickW(W, ['Нет. Мне платят. Но сегодня… сегодня я бы и даром. Только хозяйке не говори.', 'Любить тут нельзя — хозяйка выгонит. Ты мне нравишься. Это всё, что у меня есть.', 'Не спрашивай такого здесь. Здесь любят за серебро. А я… я тебя жду. Это хуже любви.', 'Я разучил[ся|ась]. Но если бы умел[|а] — то тебя.'], 'love0');
     if (c >= 3) return pickW(W, ({krot: ['Люблю. Сам[|а] боюсь, как сильно. Не смотри — я сейчас заплачу.', 'Люблю. Я каждую ночь, когда тебя нет, говорю это в подушку. Теперь сказал[|а] тебе.', 'Люблю. Не спрашивай больше — у меня сердце выскочит.'],
@@ -29816,8 +29816,8 @@ const ANS = {
       vesel: ['Я смеюсь, когда страшно. Ты думал<|а>, мне всегда весело? Нет. Просто я так прячусь.', 'Я гадал[|а] на тебя у бабки. Она сказала — дальняя дорога и много слёз. Я заплатил[|а] ей, чтобы она соврала по-другому.', 'Я плачу, когда ты уезжаешь. Потом умываюсь — и смеюсь. Ты видишь только второе.', 'Я однажды надел[|а] твою рубаху и ходил[|а] в ней весь день. Никто не заметил. Я — заметил[|а].', 'Я пою про тебя. Тихо, когда стираю. Плохо пою.'],
       bespok: ['Я ревную тебя ко всем. К [каждому|каждой] у колодца. Молчу — а внутри всё горит.', 'Я однажды чуть не [ушёл|ушла] насовсем. Узел собрал[|а]. Потом разобрал[|а] — и никто не узнал.', 'Я однажды подрал[ся|ась] из-за тебя. С [тем|той], кто сказал про тебя дурное. Я победил[|а].', 'Я злюсь, когда ты добр<ый|ая> к другим. Даже к собакам. Глупо? Глупо.', 'Я следил[|а] за тобой однажды. До самой корчмы. Ничего не нашёл[|ла] — и разозлил[ся|ась] ещё больше.']})[T] || ['Ничего. Правда.'], 'hide'); },
   talk: (g, W) => { const d = (W.h.deeds || []).slice(-3), gos = (g.kvGossip || []).some(x => x.hid === W.h.id);
-    const out = []; if (gos) out.push('Болтают, что ты по баням да по чужим постелям ходишь. Я не верю. Ну… почти не верю.');
-    if (d.length) out.push(`Слышал[|а] у колодца про тебя: «${d[hsh(W.key + day(g)) % d.length]}». Это правда?`);
+    const out = []; const mv = C.molvaPillow ? C.molvaPillow(g, W, 'talk') : ''; if (mv) out.push(mv); if (gos) out.push('Болтают, что ты по баням да по чужим постелям ходишь. Я не верю. Ну… почти не верю.');
+    if (d.length && !mv) out.push(`Слышал[|а] у колодца про тебя: «${d[hsh(W.key + day(g)) % d.length]}». Это правда?`);
     GG = g; if (!out.length) out.push(pickW(W, ['Ничего. Ты для них — прохож<ий|ая>. Мне это даже нравится: ты только <мой|моя>.', 'Говорят, ты нелюдим<|а>. Кто ж знает, какой ты ночью. Я знаю.', 'Бабы у колодца гадают, откуда у тебя рубцы. Я не говорю. Пусть гадают.', 'Говорят, ты при деньгах. А я говорю — при руках. Руки дороже.', 'Детвора тебя боится. А потом бегает смотреть, как ты коня чистишь.'], 'talk'));
     return out.join(' '); },
   /* как тебе со мной (Ник 6.12): честно — по её нраву в постели, по твоей опытности, по её вере */
@@ -32687,7 +32687,7 @@ SC.bw_hunt = g => { const Wf = S(g).wife, q = Wf && Wf.q; if (!q || q.st !== 'go
     {t: 'Не сейчас', free: 1, go: 'map'}];
   return {title: `${q.t}: ${q.n}`, bg: 'town', face: q.face, faceName: q.n, lines, choices: ch}; };
 SC.bw_hunted = g => { const Wf = S(g).wife, q = Wf && Wf.q; if (!q) return {title: 'Кончено', bg: 'town', lines: [], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
-  if (q.st === 'go') { q.st = 'dead'; q.end = day(g); const h = heroes(g)[0];
+  if (q.st === 'go') { q.st = 'dead'; q.end = day(g); const h = heroes(g)[0]; try { if (C.molvaAdd) C.molvaAdd(g, {txt: q.kind === 'oko' ? `убил<|а> жреца Ока ${q.n}` : `убил<|а> чародея ${q.n}`, at: q.at, hid: h && h.id, tone: q.kind === 'oko' ? 'dark_big' : 'dark', seen: true, src: 'bw'}); } catch (e) {}
     try { if (C.djHeatAdd) C.djHeatAdd(g, q.at, K().HEAT + (q.kind === 'oko' ? 2 : 0), h, 'murder'); } catch (e) {}
     try { if (C.trust && g.chron) C.trust(g, 'oko', q.kind === 'oko' ? -2 : -1); } catch (e) {}
     try { if (C.crimeAdd && h) C.crimeAdd(g, h, q.kind === 'oko' ? 'sacrilege' : 'murder', {why: q.t + ' ' + q.n}); } catch (e) {}
@@ -33012,7 +33012,8 @@ const witness = (g, how) => { const out = [];
     if (how === 'torch' || how === 'wife') { m.bond = Math.max(-3, (m.bond || 0) - (how === 'wife' ? 3 : 1)); out.push(`${m.name} отворачивается и до вечера с тобой не говорит.`); } });
   return out; };
 const smoke = (g, n) => { heroes(g).forEach(h => { h.ozSmoke = {until: day(g) + K().SMOKE, n}; }); };
-const deed = (g, d, what) => { const s = S(g); s.deeds = (s.deeds || 0) + d; s.log = (s.log || []).concat([{d: day(g), what}]).slice(-12); try { if (C.trust && g.chron) C.trust(g, 'oko', 1); } catch (e) {} try { if (C.trust && g.chron) C.trust(g, 'kap', -1); } catch (e) {} };
+const MV = {'донос': 'донёс<|ла> людям Ока на ворожею', 'факел': 'сам<|а> поднёс<|ла> факел к костру ведьмы', 'смотрел': 'стоял<|а> в толпе, когда жгли ведьму', 'капище': 'сжёг<|ла> капище старых богов', 'жена': 'отдал<|а> на костёр свою лесную жену'};
+const deed = (g, d, what) => { try { if (C.molvaAdd && MV[what]) C.molvaAdd(g, {txt: MV[what], hid: ((C.alive(g) || []).find(h => h.kind !== 'merc') || {}).id, tone: what === 'донос' ? 'oko' : 'oko', seen: true, src: 'oko'}); } catch (e) {} const s = S(g); s.deeds = (s.deeds || 0) + d; s.log = (s.log || []).concat([{d: day(g), what}]).slice(-12); try { if (C.trust && g.chron) C.trust(g, 'oko', 1); } catch (e) {} try { if (C.trust && g.chron) C.trust(g, 'kap', -1); } catch (e) {} };
 /* у каждой стороны своя правда (Ник 5.12): иная и правда ворожила — иная просто травница */
 const guilty = T => hsh(String(T && T.n) + '|truth') % 100 < 50;
 const TRUTH = {no: ['В её избе нашли только травы: сушёный зверобой, ромашку, полынь — и детские рубашки, вышитые на продажу.', 'В её избе нашли пучки трав, ступку и пряжу. Больше ничего. Соседка, что донесла первой, к вечеру уже делит её огород.'],
@@ -33285,7 +33286,7 @@ if (G.W && G.W.step) { const W = G.W, st0 = W.step; W.step = function (g, cell, 
       if (day(g) < q.amb.from && !q.amb.toldEmpty) { q.amb.toldEmpty = 1; C.note(g, `Здесь пусто — только ветер. ${q.n} будет ${whenW(q.amb.from - day(g))}.`); } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return st0.apply(this, arguments); }; }
 SC.rv_done = g => { const q = qHere(g); if (!q) return {title: 'Кончено', bg: 'town', lines: [], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
-  q.st = 'dead'; q.end = day(g); const h = heroes(g).find(x => x.id === q.hid) || heroes(g)[0], field = g.rvField === q.id; delete g.rvField; delete g.rvCur; delete q.amb;
+  q.st = 'dead'; q.end = day(g); const h = heroes(g).find(x => x.id === q.hid) || heroes(g)[0], field = g.rvField === q.id; try { if (C.molvaAdd) C.molvaAdd(g, {txt: `убил<|а> ${q.t === 'служитель Ока' ? 'служителя Ока' : q.t === 'боярский сын' ? 'боярского сына' : q.t === 'тиун' ? 'тиуна' : q.t === 'атаман' ? 'атамана' : q.t === 'купец' ? 'купца' : 'десятника'} ${q.n}`, at: q.at, hid: h && h.id, tone: q.kind === 'oko' ? 'dark_big' : 'dark', seen: !field, src: 'veng'}); } catch (e) {} delete g.rvField; delete g.rvCur; delete q.amb;
   const seen = !field || R.rand() < K().FIELD_SEEN; q.seen = seen ? 1 : 0;
   try { if (C.djHeatAdd) C.djHeatAdd(g, q.at, field ? (seen ? 2 : 1) : K().HEAT + (q.kind === 'oko' || q.kind === 'boyar' ? 2 : 0), h, 'murder'); } catch (e) {}
   try { if (C.crimeAdd && h && seen) C.crimeAdd(g, h, q.kind === 'oko' ? 'sacrilege' : 'murder', {why: q.t + ' ' + q.n}); } catch (e) {}
@@ -33508,5 +33509,140 @@ C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments); 
     h.nfLast = {d: day(g), pf, hf}; h._nfPrev = NOW;
     return S.join(' '); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return out; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* molva.js */
+/* Колдовство — молва: люди помнят дела героя (Ник 6.12: «как женщины запоминают своего ухажёра — по делам, утехам, поступкам.
+   Как это сказывается на их репликах? Выполненные задания и другие эффекты — это же мы храним. Пусть все помнят, со всеми нпс»).
+   • Летопись (g.molva): каждое заметное дело — что, где, когда, кто, какого оно цвета (доброе, тёмное, Оково, против старых богов,
+     милость, сердечное, серебро) и видел ли кто. Берётся из дел героя (h.deeds — их пишут многие части игры), из выполненных
+     заданий (Q.finish), из преступлений (C.crimeAdd), из пути рвения Ока, из «Тварей», из охоты чёрной жены.
+   • Кто знает: спутник — то, что было при нём; человек места — то, что сделано здесь или рядом, и то, что дошло молвой: молва
+     идёт по дорогам, несколько дней на переход; громкое (костры, убитый жрец) — по всему краю. Тайное (никто не видел) — никто.
+   • Что скажет: по цвету дела, своей вере и нраву. Каждая сторона права по-своему: костёр ведьм — верная Оку гордится, лесная
+     видит убийцу сестёр; убитый жрец — чернобожница смеётся, верная Оку плачет; отпустил врага — тихий скажет «по-людски»,
+     горячий — «трус»; спас девиц из бани — женщины смотрят иначе.
+   • Где: при встрече (знакомые, мастера, жители, торговцы, корчмари) — строкой, раз на дело; у костра — спутники; в постельном
+     разговоре — «Что обо мне говорят» и «Что ты обо мне думаешь». Сказанное двигает чувство: доброе — теплее, страшное — холоднее.
+   Только слова. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, W = G.W, Q = C && C.Q;
+if (!R || !C || !C.sceneOf) return;
+C.MOLVA = Object.assign({MAX: 200, SPEED: 4, RANGE: 14, P: 60, FRESH: 90, REL: {good: 3, mercy: 2, gold: 1, oko: 4, dark: 3, horror: -6, fear: -3, scorn: -2, jeal: -3}}, C.MOLVA || {});
+const K = () => C.MOLVA;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const heroes = g => ((g && g.heroes) || []).filter(h => h && h.kind !== 'merc');
+const L0 = g => (g.molva = Array.isArray(g.molva) ? g.molva : []);
+
+/* ---------- цвет дела ---------- */
+const TONE = [[/костёр|костр|сжёг ведьм|донёс|донос|очистил капищ|разогнал капищ|отрёкся от лесной/i, 'oko'], [/убил жреца|служителя Ока|святотат/i, 'dark_big'],
+  [/спас|помог|защитил|вылечил|отомстил|освободил|вывел|похоронил|отбил|выручил|довёл|проводил|нашёл пропа/i, 'good'], [/отпустил/i, 'mercy'],
+  [/тихих людей|убил|зарезал|отравил|проклял|навёл|сжёг|ограбил|украл|поджёг|чёрн/i, 'dark'], [/женил|замуж|венчал|сосватал|бросил жену|бросила мужа|брошен|брошена/i, 'love'],
+  [/выкуп|торг|разбогател|продал/i, 'gold']];
+const toneOf = t => { for (const [re, k] of TONE) if (re.test(t)) return k; return 'good'; };
+const secretOf = t => /тихих людей|тайно|никто не видел/i.test(t);
+/* «спас из бани: Толкын» → «спас из бани Толкын» */
+const say = t => String(t || '').replace(/,?:\s*/, ' — ').replace(/\s+/g, ' ').trim();
+
+C.molvaAdd = function (g, e) { if (!g || !e || !e.txt) return null; const M = L0(g);
+  const x = Object.assign({id: 'mv' + day(g) + '_' + (M.length + 1) + '_' + (hsh(e.txt) % 1000), d: day(g), at: g.loc, hid: '', tone: toneOf(e.txt), seen: !secretOf(e.txt)}, e);
+  if (M.some(y => y.txt === x.txt && y.hid === x.hid && Math.abs(y.d - x.d) <= 1)) return null; M.push(x); if (M.length > K().MAX) M.splice(0, M.length - K().MAX); return x; };
+
+/* ---------- откуда берётся ---------- */
+/* дела героев — сверяем при каждом шаге */
+const syncDeeds = g => { if (!g || g.net) return; const S = (g.molvaDeeds = g.molvaDeeds && typeof g.molvaDeeds === 'object' ? g.molvaDeeds : {});
+  heroes(g).forEach(h => { const D = h.deeds || [], had = S[h.id]; if (!had) { D.forEach((t, i) => C.molvaAdd(g, {txt: say(t), hid: h.id, src: 'deed', old: 1, at: null, d: Math.max(1, day(g) - 20 - (D.length - i))})); S[h.id] = D.slice(-40); return; } /* старые — без места: молва о них давно разошлась по краю */
+    D.forEach(t => { if (!had.includes(t)) { C.molvaAdd(g, {txt: say(t), hid: h.id, src: 'deed'}); had.push(t); } }); S[h.id] = had.slice(-40); }); };
+if (Q && Q.finish) { const fi0 = Q.finish; Q.finish = function (g, j, text, mul, ex) { const r = fi0.apply(this, arguments);
+  try { if (g && j && !(ex && ex.how === 'other')) { const t = Q.title ? Q.title(j) : ''; const dark = !!(j.dark || j.kvm || /тих/i.test(String(j.giverId || '')));
+    if (t) C.molvaAdd(g, {txt: `${dark ? 'сделал<|а> тихое дело' : 'взял<ся|ась> за дело и довёл<|а> до конца'}: «${t}»`, at: j.node || g.loc, hid: (heroes(g)[0] || {}).id, tone: dark ? 'dark' : 'good', seen: !dark, src: 'job', job: j.kind}); } } catch (e) {}
+  return r; }; }
+if (C.crimeAdd) { const ca0 = C.crimeAdd; C.crimeAdd = function (g, h, kind, ctx) { const r = ca0.apply(this, arguments);
+  try { const W0 = {murder: 'убил<|а> человека', sacrilege: 'поднял<|а> руку на служителя Ока', arson: 'пустил<|а> красного петуха', theft: 'украл<|а>', rob: 'ограбил<|а>'};
+    if (g && h && W0[kind]) C.molvaAdd(g, {txt: W0[kind] + (ctx && ctx.why ? ': ' + ctx.why : ''), hid: h.id, tone: kind === 'sacrilege' ? 'dark_big' : 'dark', seen: !!(ctx && ctx.seen !== false), src: 'crime'}); } catch (e) {}
+  return r; }; }
+
+/* ---------- кто знает ---------- */
+const cellOf = (g, at) => { try { return W && W.world && W.world(g).nodeAt[at]; } catch (e) { return null; } };
+const distAt = (g, a, b) => { if (!a || !b) return 99; if (a === b) return 0; const x = cellOf(g, a), y = cellOf(g, b); return x && y && W.dist ? W.dist(x, y) : 6; };
+C.molvaKnows = function (g, P, e) { if (!e) return false;
+  if (P && P.merc) { const since = P.merc.since || 0; return e.d >= since && (!P.merc.dead); } /* спутник — был при нём */
+  if (!e.seen) return false;
+  if (e.old) return true;
+  const d = distAt(g, P && P.at, e.at), big = e.tone === 'oko' || e.tone === 'dark_big';
+  if (!big && d > K().RANGE) return false;
+  return day(g) - e.d >= Math.floor(Math.min(d, 30) / K().SPEED); };
+const known = (g, P) => L0(g).filter(e => day(g) - e.d <= K().FRESH && C.molvaKnows(g, P, e));
+
+/* ---------- как отнесётся ---------- */
+const OLD = ['perun', 'veles', 'mokosh', 'svarog', 'stribog', 'chernobog'];
+const faithOf = (g, P) => { try { if (P.merc && P.merc.fwComp) return 'veles'; if (C.nightFaithOf) return C.nightFaithOf(g, {n: P.n, sex: P.sex}, P.ref || {id: P.id, at: P.at, role: P.role, forest: P.forest}); } catch (e) {} return null; };
+const hot = P => ['bespok', 'lihoy', 'zhadny'].includes(P.temper || P.nrav) || /горяч|лих/.test(P.nrav || '');
+C.molvaView = function (g, P, e) { const f = faithOf(g, P), forest = !!(P.forest || (P.merc && P.merc.fwComp));
+  switch (e.tone) {
+    case 'oko': return f === 'oko' && !forest ? 'proud' : (forest || OLD.includes(f)) ? 'horror' : 'fear';
+    case 'dark_big': return f === 'chernobog' ? 'dark' : f === 'oko' ? 'horror' : 'fear';
+    case 'dark': return f === 'chernobog' ? 'dark' : hot(P) ? 'dark' : 'fear';
+    case 'mercy': return hot(P) ? 'scorn' : 'mercy';
+    case 'love': return P.sex !== (heroes(g).find(h => h.id === e.hid) || {}).sex && (P.love || 0) >= 2 ? 'jeal' : 'gossip';
+    case 'gold': return 'gold';
+    default: return /спас из бани|спас из весёлого|освободил/i.test(e.txt) && P.sex === 'f' ? 'savior' : 'good'; } };
+
+/* ---------- слова ---------- */
+const HEARD = ['Слышал[|а], ты {d}.', 'Говорят, ты {d}.', 'У колодца болтают: ты {d}.', 'Мне рассказали: ты {d}.'], HEARD_BIG = ['Весь край знает: ты {d}.', 'Об этом говорят от реки до гор: ты {d}.', 'Даже до нас дошло: ты {d}.'];
+const SAW = ['Я помню, как ты {d}.', 'Я был[|а] рядом, когда ты {d}.', 'Я не забыл[|а], как ты {d}.'];
+const VIEW = {
+  good: ['Хорошее дело. Не всякий бы взялся.', 'Вот за это тебя и уважают.', 'Люди тебя теперь добром поминают.', 'Я горжусь, что тебя знаю.'],
+  savior: ['Я как услышала — у меня сердце зашлось. Не каждый за таких вступится.', 'Мы, бабы, такое помним. Долго помним.', 'Ты знаешь, что это для них значит? Жизнь. Новая жизнь.'],
+  mercy: ['Отпустил — и правильно. По-людски.', 'Пощадить труднее, чем убить. Ты смог.'],
+  scorn: ['Отпустил? Ну и дурак. Он тебе это ещё припомнит.', 'Пожалел? Враг жалости не помнит. Помнит слабость.'],
+  gold: ['Серебро к тебе липнет. Смотри, чтоб не прилипло лишнее.', 'Говорят, ты при деньгах теперь. Это хорошо — если честные.'],
+  oko: [], proud: ['Око видит, кто ему служит. Я за тебя молюсь.', 'Так и надо. Скверну — огнём.', 'Ты делаешь то, на что у других духу нет. Око тебе воздаст.'],
+  horror: ['Как ты мог<|ла>… Там же наши. Сёстры.', 'Не подходи. Я не знаю, кто ты теперь.', 'От тебя пахнет дымом. Тем самым.', 'Ты убийца. Ты понимаешь это? Убийца.'],
+  fear: ['Мне страшно, когда я про это думаю. Не рассказывай больше.', 'Я не верю. Не хочу верить. Скажи, что врут.', 'Люди творят знак Ока, когда ты проходишь мимо.'],
+  dark: ['Жёстко. Мне нравится.', 'Так им и надо. Кто-то должен был.', 'Я бы и сам[|а] так. Только духу бы не хватило.'],
+  jeal: ['Поздравлять не стану. Сам<|а> знаешь почему.', 'Ну и живи <с ней|с ним>. А ко мне зачем ходишь?', 'Значит, так. Ладно. Я переживу. Наверное.'],
+  gossip: ['Бабы только об этом и судачат.', 'Ну, дело твоё. Люди поговорят и забудут.']};
+const fillP = (t, P, h) => String(t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, a, b) => P.sex === 'f' ? b : a).replace(/<([^>|]*)\|([^>]*)>/g, (_, a, b) => h && h.sex === 'f' ? b : a);
+C.molvaLine = function (g, P, e, salt) { const h = heroes(g).find(x => x.id === e.hid) || heroes(g)[0], v = C.molvaView(g, P, e), sw = !!P.merc, s = (salt || '') + e.id + (P.pid || P.n);
+  const d = fillP(e.txt, P, h); const a = pk(sw ? SAW : (e.tone === 'oko' || e.tone === 'dark_big') ? HEARD_BIG : HEARD, s + 'h').replace('{d}', d.replace(/«(.+)»$/, '«$1»'));
+  return {t: fillP(a + ' ' + pk(VIEW[v] && VIEW[v].length ? VIEW[v] : VIEW.good, s + 'v'), P, h), v}; };
+const relD = v => ({good: K().REL.good, savior: K().REL.good + 2, mercy: K().REL.mercy, scorn: K().REL.scorn, gold: K().REL.gold, proud: K().REL.oko, horror: K().REL.horror, fear: K().REL.fear, dark: K().REL.dark, jeal: K().REL.jeal, gossip: 0})[v] || 0;
+const applyRel = (g, P, v) => { const d = relD(v); if (!d) return; try {
+  if (P.k === 'kv') { const r = (g.kvLoc || {})[P.id]; if (r) r.rel = Math.max(0, Math.min(100, (r.rel || 0) + d)); }
+  else if (P.k === 'm' && C.relAdd) C.relAdd(g, P.role, P.at, d, 'молва');
+  else if (P.k === 'tf') { const t = ((g.tf || {})[g.camp + '|' + P.at] || {})[P.id]; if (t) t.rel = Math.max(-100, Math.min(100, (t.rel || 0) + d)); } } catch (e) {} };
+/* одно ещё не сказанное дело — новое вперёд */
+C.molvaNext = function (g, P) { const S = (g.molvaSaid = g.molvaSaid && typeof g.molvaSaid === 'object' ? g.molvaSaid : {}), key = P.pid || ('n:' + P.n), said = S[key] || [];
+  const L = known(g, P).filter(e => !said.includes(e.id)).sort((a, b) => b.d - a.d); if (!L.length) return null; return L[hsh(key + '|' + day(g)) % Math.min(4, L.length)]; };
+const markSaid = (g, P, e) => { const S = g.molvaSaid, key = P.pid || ('n:' + P.n); S[key] = (S[key] || []).concat(e.id).slice(-60); };
+C.molvaSay = function (g, P, o) { o = o || {}; const e = C.molvaNext(g, P); if (!e) return null; const L = C.molvaLine(g, P, e, o.salt); markSaid(g, P, e); if (!o.dry) applyRel(g, P, L.v); return L.t; };
+
+/* ---------- при встрече ---------- */
+const PERSON_SC = {trd: 1, folk: 1, tf_talk: 1, folk_tavern: 1, kv_local: 1, w2_ppl: 1};
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net) return sc; syncDeeds(g);
+    if (PERSON_SC[id] && Array.isArray(sc.choices) && Array.isArray(sc.lines) && sc.lines.length) { const tb = sc.choices.find(c => c && c.ttBtn); const P = tb && tb.ttWho && C.ttPerson ? C.ttPerson(g, tb.ttWho) : null;
+      if (P && P.n && P.age !== 'kid') { const k = (g.molvaMet = g.molvaMet && typeof g.molvaMet === 'object' ? g.molvaMet : {}), mk = (P.pid || P.n) + '|' + day(g);
+        if (k[mk] == null) { k[mk] = hsh(mk + 'mv') % 100 < K().P ? (C.molvaSay(g, Object.assign({}, P, {love: P.k === 'kv' ? (((g.kvLoc || {})[P.id] || {}).rel || 0) >= 55 ? 2 : 1 : 0}), {salt: id}) || '') : ''; }
+        const t = k[mk]; if (t) { const nm = first(P.n); const line = `${nm}: «${t}»`; if (!sc.lines.some(l => l && l[1] === line)) sc.lines.splice(Math.min(1, sc.lines.length), 0, ['n', line]); } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+/* у костра — спутники о том, что видели сами */
+if (C.compLine) { const cl0 = C.compLine; C.compLine = function (g, m, where) {
+  try { if (g && m && m.kind === 'merc' && !m.dead && hsh([g.seed || 0, day(g), m.id, 'mvc'].join('|')) % 100 < 20) { const P = {pid: 'merc:' + m.id, n: m.name, sex: m.sex, merc: m, nrav: m.nrav, ref: m};
+      const t = C.molvaSay(g, P, {salt: 'camp'}); if (t) return `${m.name}: «${t}»`; } } catch (e) {}
+  return cl0.apply(this, arguments); }; }
+if (C.hireRoad) { const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const n0 = ((g && g.mercs) || []).length, r = hr0.apply(this, arguments); try { ((g && g.mercs) || []).slice(n0).forEach(x => { if (x && x.since == null) x.since = day(g); }); } catch (e) {} return r; }; }
+
+/* ---------- в постели ---------- */
+C.molvaPillow = function (g, W, q) { try { const P = {pid: W.key, n: W.n, sex: W.sex, at: (W.kv && W.kv.at) || W.at || g.loc, k: W.kv ? 'kv' : W.role ? 'm' : '', id: W.kv && W.kv.id, role: W.role, merc: W.m || null, ref: W.ref, love: 2};
+    if (q === 'talk') { const a = C.molvaSay(g, P, {salt: 'pl1'}), b = a && C.molvaSay(g, P, {salt: 'pl2'}); return [a, b].filter(Boolean).join(' '); }
+    if (q === 'me') return C.molvaSay(g, P, {salt: 'plme'}) || ''; } catch (e) {} return ''; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
