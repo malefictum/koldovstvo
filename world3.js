@@ -15803,7 +15803,7 @@ if (Q.ways) { const qw0 = Q.ways; Q.ways = function (g, j) { const out = qw0.app
 const BARD = {steganyy_konskiy_dospeh: 4, kozhanyy_konskiy_dospeh: 6, kolchuzhnaya_popona: 10, cheshuychatyy_konskiy_dospeh_nepolnyy: 10, cheshuychatyy_konskiy_dospeh: 14};
 C.TRD_BARD = BARD;
 if (B && B.mountUp) { const mu0 = B.mountUp; B.mountUp = function (S2, u) { const r = mu0.apply(this, arguments);
-  try { if (u && u.mount && u.ref && u.ref.inv) { const best = Math.max(0, ...u.ref.inv.map(id => BARD[id] || 0)); if (best) { u.mount.hp += best; u.mount.hpMax += best; u.mount.bard = best; } } } catch (e) {}
+  try { if (u && u.mount && u.ref && u.ref.inv) { const bid = u.ref.inv.filter(id => BARD[id]).sort((a, b) => BARD[b] - BARD[a])[0], best = bid ? Math.max(1, Math.round(BARD[bid] * (C.ipEff ? C.ipEff(u.ref, bid) : 1))) : 0; if (best) { u.mount.hp += best; u.mount.hpMax += best; u.mount.bard = best; } } } catch (e) {}
   return r; }; }
 
 /* ---------- подписи к вещам ---------- */
@@ -28999,7 +28999,7 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
       const auto = ['volhv', 'zhrets', 'vedmak'].includes(ref.cls) || T(ref, 'travy'); const ok = auto || (R.d(20) + (R.mod ? R.mod((ref.stats || {}).wis || 10) : 0) + (R.skill ? R.skill(ref, 'Знахарство') : 0)) >= K.HERB_DC;
       x.wf.seen = ok ? 1 : -1; if (ok) lg(S, `${nameOf(h)} замечает в траве знакомые листья — тут растёт что-то целебное.`, 'buff'); });
     // рыбалка
-    hs.forEach(h => { const f = h.fishing; if (!f) return; f.n--; const ref = h.ref || {}, t = T(ref, 'rybalka'), rod = (ref.inv || []).some(id => /^udochka|^set_rybolov/.test(id)); const p = ([0.12, 0.25, 0.38, 0.5, 0.6][t] || 0.6) + (rod ? 0.12 : 0);
+    hs.forEach(h => { const f = h.fishing; if (!f) return; f.n--; const ref = h.ref || {}, t = T(ref, 'rybalka'), rodId = (ref.inv || []).find(id => /^udochka|^set_rybolov/.test(id)), rod = !!rodId; const p = ([0.12, 0.25, 0.38, 0.5, 0.6][t] || 0.6) + (rod ? 0.12 * (C.ipEff ? C.ipEff(ref, rodId) : 1) : 0);
       if (R.rand() < p) { const n = 1 + (t >= 2 ? 1 : 0); give(h, 'ryba_svezhaya_1_funt', n); f.got = (f.got || 0) + n; lg(S, pick([`У ${nameOf(h)} клюёт! Рыбина бьётся на траве.`, `Поплавок ныряет — ${nameOf(h)} подсекает: есть!`]), 'buff'); }
       if (f.n <= 0) { lg(S, f.got ? `${nameOf(h)} сматывает снасть: рыбы на ${f.got} ф.` : `${nameOf(h)} сматывает снасть — не клюёт сегодня.`, ''); delete h.fishing; } });
   } catch (e) { if (C.BF_DEBUG) console.error(e); }

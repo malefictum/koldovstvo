@@ -21640,15 +21640,16 @@ const mkDo = (orig, a, info, ctx0) => function (g2) {
   const keepBC = C.bestCheck, keepRC = R.check; let used = null, inBC = 0;
   const by = a.need && a.need.cls ? alive(g2).find(h => a.need.cls.includes(h.cls)) : a.need && a.need.item ? holder(g2, a.need.item) : null;
   const match = (stat, skill) => stat === info.stat && (!info.skill || skill === info.skill);
+  const dd = a.need && a.need.item && by && C.ipEff ? Math.round(a.d * C.ipEff(by, (by.inv || []).find(x => a.need.item.includes(R.baseId ? R.baseId(x) : x)) || a.need.item[0])) : a.d; /* item_prof.js: вещь без науки — четверть пользы */
   C.bestCheck = function (gg, stat, skill, dc) {
     if (used || gg !== g2 || !match(stat, skill)) return keepBC.apply(this, arguments);
     used = {dc0: dc}; inBC++;
     const cl0 = gg.claimHero; if (by && !cl0) gg.claimHero = by.id;
-    try { const r = keepBC.call(this, gg, a.st, a.sk, (+dc || 10) + a.d); if (r) r._apv = 1; used.r = r; return r; } finally { inBC--; if (by && !cl0 && gg.claimHero === by.id) gg.claimHero = cl0 || null; }
+    try { const r = keepBC.call(this, gg, a.st, a.sk, (+dc || 10) + dd); if (r) r._apv = 1; used.r = r; return r; } finally { inBC--; if (by && !cl0 && gg.claimHero === by.id) gg.claimHero = cl0 || null; }
   };
   if (info.direct) R.check = function (h, stat, skill, dc) {
     if (used || inBC || !match(stat, skill) || !alive(g2).concat(g2.mercs || []).includes(h)) return keepRC.apply(this, arguments);
-    used = {dc0: dc}; const r = keepRC.call(this, h, a.st, a.sk, (+dc || 10) + a.d); if (r) { r._apv = 1; if (!r.hero) r.hero = h; } used.r = r; return r;
+    used = {dc0: dc}; const r = keepRC.call(this, h, a.st, a.sk, (+dc || 10) + dd); if (r) { r._apv = 1; if (!r.hero) r.hero = h; } used.r = r; return r;
   };
   let res;
   try { res = runOrig(orig, self, args); }
@@ -34340,6 +34341,65 @@ if (C.spiritAdd) { const sa0 = C.spiritAdd; C.spiritAdd = function (g, d, why, w
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* item_prof.js */
+/* Колдовство — вещь в умелых руках (Ник 6.12: «у нас куча предметов и куча профессий. Распредели, какие предметы ты можешь
+   использовать от какого уровня профессии. А без них они эффективны на 25%»).
+   • У вещи — своя наука (C.IP). Нужная ступень — по выделке: простая и добротная — «обучен», мастерская — «профессионал»,
+     дивная — «мастер», чудесная — «эксперт». Ниже ступени — вещь даёт четверть своей пользы.
+   • Где сказывается: снасти (воровской набор, инструменты, знак веры, набор лекаря — tools.js), подходы с вещью (approach_vars.js),
+     седло и конская броня (profs.js, mounted.js, traders_more.js), котелок и пряности (items_alive.js), удочка и сеть (wild_walk.js),
+     точильный камень и меняльные весы (raw_a.js), печатка (wear.js), тетрадь (notebook.js — пергамент и чернила).
+   • Оружие и броня — по-старому: ими владеют по классу и науке оружия (Ник 6.12 согласился на раскладку без них). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+C.IP_LOW = C.IP_LOW || 0.25;
+/* вещь → наука */
+const IP = C.IP = Object.assign({
+  vorovskoy_nabor: 'vzlom', zamok_grubyy: 'zamki', zamok_dobryy: 'zamki', larets_s_zamkom: 'zamki',
+  gusli: 'muzyka', gudok_ili_dudka: 'muzyka', gusli_zvonchatye_masterskie: 'muzyka',
+  obereg_znak_boga: 'vera', znak_zvezdy: 'vera', svyatynya_idol_reznoy_znak: 'vera', svyataya_voda_flyaga: 'vera',
+  nabor_lekarya: 'medicina', tselebnyy_sbor_20_zavarok: 'medicina', bodryashchiy_sbor_20_zavarok: 'medicina',
+  verevka_penkovaya_15_m: 'alpinist', verevka_shelkovaya_15_m: 'alpinist', koshka_kryuk: 'alpinist', kryuk_skalnyy: 'alpinist', lestnitsa_verevochnaya_3_m: 'alpinist', blok_s_verevkami: 'alpinist',
+  udochka_s_kryuchkami: 'rybalka', set_rybolovnaya_3_3_m: 'rybalka',
+  kotelok_zheleznyy: 'povar', pryanosti_prostye: 'povar', pryanosti_zhguchie: 'povar', pryanosti_zamorskie_perets_shafran: 'povar', perets_chernyy: 'povar', izyum: 'povar',
+  sedlo_verhovoe: 'ezda', shpory: 'ezda', steganyy_konskiy_dospeh: 'ezda', kozhanyy_konskiy_dospeh: 'ezda', kolchuzhnaya_popona: 'ezda', cheshuychatyy_konskiy_dospeh_nepolnyy: 'ezda', cheshuychatyy_konskiy_dospeh: 'ezda', plastinchatyy_konskiy_dospeh: 'ezda',
+  tochilnyy_kamen: 'kuzn', vesy_menyalnye: 'torgovlya', persten_pechatka: 'diplomat',
+  pergament_list: 'rech', chernila_puzyrek: 'rech', pisalo_i_beresta_10_listov: 'rech',
+  sklyanka_steklyannaya: 'zelya', korchazhka_glinyanaya_pod_zele: 'zelya', kniga_char_pustaya_pergament: 'svitki',
+  maslo_goryuchee_grecheskiy_ogon: 'w_met'}, C.IP || {});
+const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const bonusOf = id => { try { if (C.isMagic && C.isMagic(id)) { const o = C.magicParse(id); return (o && o.bonus) || 0; } } catch (e) {} const b = base(id); return C.TOOL && C.TOOL[b] && C.TOOL[b].base ? C.TOOL[b].base : 0; };
+/* нужная ступень по выделке */
+C.ipNeed = id => { const b = bonusOf(id); return b >= 4 ? 4 : b >= 3 ? 3 : b >= 2 ? 2 : 1; };
+C.ipProf = id => IP[base(id)] || null;
+/* польза вещи в руках героя: 1 — в полную силу, C.IP_LOW — без науки */
+C.ipEff = function (h, id) { const p = C.ipProf(id); if (!p || !h) return 1; const t = C.profTier ? C.profTier(h, p) : 0; return t >= C.ipNeed(id) ? 1 : C.IP_LOW; };
+/* у отряда: лучшая рука из тех, у кого вещь есть (или у всех, если вещь общая) */
+C.ipEffG = function (g, id, any) { const L = (C.alive(g) || []).concat(g.mercs || []).filter(h => h && Array.isArray(h.inv)); const b = base(id);
+  const hold = L.filter(h => h.inv.some(x => base(x) === b)); const who = any || !hold.length ? L : hold; return who.reduce((m, h) => Math.max(m, C.ipEff(h, (h.inv.find(x => base(x) === b)) || id)), C.ipProf(id) ? C.IP_LOW : 1); };
+/* шанс, что вещь в неумелых руках сработала (для пользы «да или нет») */
+C.ipRoll = (eff) => eff >= 1 || R.rand() < eff;
+
+/* ---------- снасти: прибавка — по руке ---------- */
+const PK = {thief: 'vzlom', music: 'muzyka', holy: 'vera', heal: 'medicina'};
+if (C.heroTool) { const ht0 = C.heroTool; C.heroTool = function (h, kind) { const t = ht0.apply(this, arguments); if (!t || !h || !PK[kind]) return t;
+  const need = t.bonus >= 4 ? 4 : t.bonus >= 3 ? 3 : t.bonus >= 2 ? 2 : 1, tier = C.profTier ? C.profTier(h, PK[kind]) : 0; if (tier >= need) return t;
+  return Object.assign({}, t, {bonus: Math.floor(t.bonus * C.IP_LOW), props: C.IP_LOW >= 1 ? t.props : [], weak: 1}); }; }
+
+/* ---------- подписи к вещам: какая наука нужна ---------- */
+const NAME = id => (C.PROF && C.PROF[id] && C.PROF[id].name) || id;
+Object.keys(IP).forEach(id => { const x = DATA.items[id]; if (!x || x._ipNote) return; x._ipNote = 1; const nt = String(x.notes || '').trim();
+  x.notes = (nt ? nt + (/[.!?»]$/.test(nt) ? ' ' : '. ') : '') + `В руках без науки «${NAME(IP[id])}» — лишь малая доля пользы.`; });
+/* в «Состоянии» — что носит впустую */
+if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && Array.isArray(h.inv)) { const weak = [...new Set(h.inv.filter(id => C.ipProf(id) && C.ipEff(h, id) < 1).map(id => ((R.item(id) || {}).name || '').replace(/\s*\(.*\)/, '').replace(/,.*$/, '').replace(/\s*\d.*$/, '').toLowerCase()).filter(Boolean))].slice(0, 4);
+      if (weak.length) out.push({t: 'не по руке: ' + weak.join(', '), cls: '', why: 'Без нужной науки эти вещи дают лишь малую долю пользы. Учиться — у наставников.'}); } } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* notebook.js */
 /* Колдовство — тетрадь: что не записал, то забыл (Ник 6.12: «Если твой герой не носит бумагу, он не может записать, где что видел.
    Подземелья и прочее станут видны, когда герой случайно зайдёт на эту клетку. Если ему говорили, что это, — видит название,
@@ -34375,7 +34435,7 @@ C.nbPlain = n => { const s = (n && n.name) || ''; return /склеп|могил�
 /* ---------- кто пишет и сколько влезет ---------- */
 const lit = h => { try { return C.readsLang ? C.readsLang(h, 'nolgrim') || (h.langs || []).length > 0 && C.readsLang(h, (h.langs || [])[0]) : true; } catch (e) { return false; } };
 C.nbWriter = g => (C.alive(g) || []).slice().sort((a, b) => ((lit(b) ? 10 : 0) + R.skill(b, 'Грамота') + R.mod(b.stats.int)) - ((lit(a) ? 10 : 0) + R.skill(a, 'Грамота') + R.mod(a.stats.int)))[0] || null;
-C.nbPerSheet = h => { if (!h) return K().MIN; if (!lit(h)) return K().MIN; return Math.max(K().MIN, Math.min(K().MAX, 8 + Math.round(R.skill(h, 'Грамота') * 1.5) + R.mod(h.stats.int) * 2)); };
+C.nbPerSheet = h => { if (!h) return K().MIN; if (!lit(h)) return K().MIN; return Math.max(K().MIN, Math.min(K().MAX, 6 + Math.round(R.skill(h, 'Грамота') * 1.5) + R.mod(h.stats.int) * 2 + (C.profTier ? C.profTier(h, 'rech') * 2 : 0))); };
 C.nbCan = g => { const s = S(g); return (s.sheet > 0 || cnt(g, 'pergament_list') > 0) && (s.ink > 0 || cnt(g, 'chernila_puzyrek') > 0); };
 C.nbWhy = g => { const s = S(g); if (!(s.sheet > 0 || cnt(g, 'pergament_list') > 0)) return 'нет пергамента'; if (!(s.ink > 0 || cnt(g, 'chernila_puzyrek') > 0)) return 'нет чернил'; return ''; };
 C.nbSupply = g => { const s = S(g), h = C.nbWriter(g); return {sheet: s.sheet, ink: s.ink, sheets: cnt(g, 'pergament_list'), inks: cnt(g, 'chernila_puzyrek'), writer: h, per: C.nbPerSheet(h), lit: !!(h && lit(h))}; };

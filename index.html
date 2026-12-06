@@ -29364,7 +29364,7 @@ C.profTravel = function (g) {
   PM.alp = best(g, 'alpinist'); PM.plav = best(g, 'plavanie'); PM.mest = best(g, 'mestnost');
   const hs = C.alive(g); const mounted = C.packAnimals ? C.packAnimals(g).mounted : hs.length && hs.every(h => h.inv.some(id => /^kon_/.test(id)));
   PM.ride = mounted ? 1 + Math.min(...hs.map(h => T(h, 'ezda'))) : 0;
-  PM.saddled = mounted && hs.every(h => h.inv.includes('sedlo_verhovoe'));
+  PM.saddled = mounted && hs.every(h => h.inv.includes('sedlo_verhovoe') && (!C.ipEff || C.ipEff(h, 'sedlo_verhovoe') >= 1)); /* item_prof.js: седло без езды — как без седла */
   PM.bridled = mounted && hs.every(h => h.inv.includes('uzda_s_udilami'));
   { const pa = C.packAnimals ? C.packAnimals(g) : null; PM.unshod = pa ? pa.unshod : 0; }
   PM.path = best(g, 'poisk_puti');
@@ -29605,7 +29605,7 @@ const worn = h => ['dress', 'ubor', 'hands', 'legs', 'feet', 'cloak', 'neck', 'r
 C.worn = worn;
 const DIVINE = ['chernets', 'obetnik', 'volhv', 'zhrets', 'vedmak', 'lovchiy'];
 const sk0 = R.skill;
-R.skill = function (h, skill) { let v = sk0(h, skill); if (!skill || !h || !h.eq) return v; worn(h).forEach(id => { const w = C.WEAR[R.baseId(id)]; if (w && w.sk && w.sk[skill]) v += w.sk[skill]; }); return v; };
+R.skill = function (h, skill) { let v = sk0(h, skill); if (!skill || !h || !h.eq) return v; worn(h).forEach(id => { const w = C.WEAR[R.baseId(id)]; if (w && w.sk && w.sk[skill]) v += C.ipEff && C.ipProf && C.ipProf(id) ? Math.floor(w.sk[skill] * C.ipEff(h, id)) : w.sk[skill]; }); return v; };
 const dv0 = R.derive;
 R.derive = function (h) {
   const D = dv0(h); if (!h.eq) return D;
@@ -39837,7 +39837,7 @@ if (!B || !C || !C.horseOf) return;
 /* лучший ездовой конь героя: резвее, потом крепче */
 C.bestMount = h => (h && h.eq && h.eq.mount && C.isRiding(h.eq.mount) && h.inv.includes(h.eq.mount) ? {id: h.eq.mount, o: C.horseOf(h.eq.mount)} : null) || (h && h.inv || []).filter(C.isRiding).map(id => ({id, o: C.horseOf(id)})).sort((a, b) => (b.o.spd - a.o.spd) || (b.o.hp - a.o.hp))[0] || null;
 B.mountUp = function (S, u, id) {
-  const o = C.horseOf(id), T = C.TEMPER[o.temper] || {}, saddle = !!(u.ref && (u.ref.inv || []).includes('sedlo_verhovoe'));
+  const o = C.horseOf(id), T = C.TEMPER[o.temper] || {}, saddle = !!(u.ref && (u.ref.inv || []).includes('sedlo_verhovoe') && (!C.ipEff || C.ipEff(u.ref, 'sedlo_verhovoe') >= 1));
   u.mount = {id, name: o.name || '', coat: o.coat, hp: o.hp, hpMax: o.hp, sit: (T.sit || 0) + (saddle ? 0 : -2), bonus: o.spd + (T.step || 0), temper: o.temper};
   u.footSteps = u.steps; u.steps = Math.max(4, u.steps * 2 + u.mount.bonus);
 };
@@ -44787,15 +44787,15 @@ const sk0 = R.skill; R.skill = function (h, skill) { let v = sk0.apply(this, arg
 
 /* ---------- варка и письмо: склянка, корчажка, книга ---------- */
 const withStat = (h, st, add, fn) => { if (!h || !h.stats || !add) return fn(); h.stats[st] += add; try { return fn(); } finally { h.stats[st] -= add; } };
-const brewAdd = h => (h.inv || []).includes('sklyanka_steklyannaya') ? 4 : (h.inv || []).includes('korchazhka_glinyanaya_pod_zele') ? 2 : 0; /* +2 / +1 к броску */
+const brewAdd = h => { const id = (h.inv || []).includes('sklyanka_steklyannaya') ? 'sklyanka_steklyannaya' : (h.inv || []).includes('korchazhka_glinyanaya_pod_zele') ? 'korchazhka_glinyanaya_pod_zele' : null; if (!id) return 0; const v = id === 'sklyanka_steklyannaya' ? 4 : 2; return C.ipEff ? Math.floor(v * C.ipEff(h, id)) : v; }; /* +2 / +1 к броску */
 ['brew', 'brewRecipe'].forEach(k => { const f0 = C[k]; if (f0) C[k] = function (g, h) { return withStat(h, 'wis', brewAdd(h), () => f0.apply(this, arguments)); }; });
-const scr0 = C.scribe; if (scr0) C.scribe = function (g, h) { return withStat(h, 'int', (h && (h.inv || []).includes('kniga_char_pustaya_pergament')) ? 4 : 0, () => scr0.apply(this, arguments)); };
+const scr0 = C.scribe; if (scr0) C.scribe = function (g, h) { return withStat(h, 'int', (h && (h.inv || []).includes('kniga_char_pustaya_pergament')) ? (C.ipEff ? Math.floor(4 * C.ipEff(h, 'kniga_char_pustaya_pergament')) : 4) : 0, () => scr0.apply(this, arguments)); };
 
 /* ---------- рыбалка и охота ---------- */
 if (W && W.fish) { const f0 = W.fish; W.fish = function (g) { const rod = anyInv(g, /^udochka/); if (!rod) return f0.apply(this, arguments); const r0 = R.rand; R.rand = () => Math.max(0, r0() - 0.15); try { return f0.apply(this, arguments); } finally { R.rand = r0; } }; }
 C.huntDog = g => anyInv(g, /^pes_ohotnichiy/) ? 2 : 0;
 C.campDog = g => anyInv(g, /^pes_storozhevoy/);
-C.ropeBonus = g => anyInv(g, /^verevka/) ? (anyInv(g, /^koshka/) ? 4 : 2) : 0;
+C.ropeBonus = g => { const b = anyInv(g, /^verevka/) ? (anyInv(g, /^koshka/) ? 4 : 2) : 0; if (!b || !C.ipEffG) return b; const e = C.ipEffG(g, 'verevka_penkovaya_15_m', true); return e >= 1 ? b : Math.max(0, Math.floor(b * e)); }; /* item_prof.js: верёвка без «Альпиниста» — малая польза */
 
 /* ---------- бой: пояс ---------- */
 if (B) {
@@ -48646,11 +48646,11 @@ rawChron('late_olsha', (g, ch, F) => { if (F.oko_listed) ch.npc.oko_listed = 1; 
 /* ================= 2. народные навыки ================= */
 C.RAW_SKILLS = {kuzn: 'Кузнечное дело', kon: 'Верховая езда', zem: 'Земледелие'};
 /* заточка отряда к следующему бою: кузнец, горн, точильный камень на привале */
-C.rawWhet = function (g) { C.alive(g).concat(g.mercs || []).forEach(h => { if (h) h.rawWhet = g.day || 1; }); };
+C.rawWhet = function (g) { const low = C.ipEffG ? C.ipEffG(g, 'tochilnyy_kamen') < 1 : false; C.alive(g).concat(g.mercs || []).forEach(h => { if (h) { h.rawWhet = g.day || 1; h.rawWhetLow = low ? 1 : 0; } }); };
 if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g) {
   const S = bs0.apply(this, arguments);
   try { if (S && S.units && g) { let n = 0; S.units.forEach(u => { const h = u && u.side === 'party' && u.ref; if (!h || h.rawWhet == null) return;
-    if ((g.day || 1) - h.rawWhet <= 1) { u.fx = u.fx || {}; if (!u.fx.sharp) { u.fx.sharp = {n: 30, dmgDice: '1d4'}; n++; } } delete h.rawWhet; });
+    if ((g.day || 1) - h.rawWhet <= 1) { u.fx = u.fx || {}; if (!u.fx.sharp) { u.fx.sharp = {n: h.rawWhetLow ? 8 : 30, dmgDice: '1d4'}; n++; } } delete h.rawWhet; delete h.rawWhetLow; });
     if (n && G.B && G.B.log) G.B.log(S, 'Клинки наточены загодя: +1d4 к урону вплотную до конца боя.', 'buff'); } } catch (e) {}
   return S; }; }
 
@@ -48819,11 +48819,11 @@ C.rawChoice('late2_zakat', 'ev_polevik', g => once(g, 'z_pol:' + g.day) ? {t: '�
 /* меняльные весы: камни, металл и украшения продают не по чужому безмену */
 const WEIGHED = x => !!x && (x.category === 'самоцветы' || x.category === 'материалы' || x._t === 'j' || /^(zoloto|serebro|med|zhelezo|stal)/.test(x.id || ''));
 if (C.sellPrice) { const sp0 = C.sellPrice; C.sellPrice = function (g, h, x) { const p = sp0.apply(this, arguments);
-  try { if (!p || !g || !WEIGHED(x) || !hasInv(g, 'vesy_menyalnye')) return p; const buy = C.buyPrice ? C.buyPrice(g, h, x) : x.price;
+  try { if (!p || !g || !WEIGHED(x) || !(hasInv(g, 'vesy_menyalnye') && (!C.ipEffG || C.ipEffG(g, 'vesy_menyalnye') >= 1 || ((g.day || 1) + (g.purse || 0)) % 4 === 0))) return p; const buy = C.buyPrice ? C.buyPrice(g, h, x) : x.price;
     return Math.max(p, Math.min(Math.round(p * 1.1), buy ? Math.floor(buy * 0.9) : Math.round(p * 1.1))); } catch (e) { return p; } }; }
 /* плата за дело: заказчик отсчитывает, а весы перевешивают */
 if (Q && Q.report) { const rp0 = Q.report; Q.report = function (g, j) { const p0 = g ? g.purse : 0; const res = rp0.apply(this, arguments);
-  try { const got = (g.purse || 0) - p0; if (got > 0 && hasInv(g, 'vesy_menyalnye')) { const r = C.bestCheck(g, 'int', 'Торговля', 12);
+  try { const got = (g.purse || 0) - p0; if (got > 0 && (hasInv(g, 'vesy_menyalnye') && (!C.ipEffG || C.ipEffG(g, 'vesy_menyalnye') >= 1 || ((g.day || 1) + (g.purse || 0)) % 4 === 0))) { const r = C.bestCheck(g, 'int', 'Торговля', 12);
     if (r.ok) { const add = Math.max(10, Math.round(got * 0.1 / 10) * 10); g.purse += add; if (j) j.paid = (j.paid || 0) + add;
       C.note(g, `${r.hero.name} кладёт плату на меняльные весы при заказчике. Серебро лёгкое, обрезанное по краю, и заказчик, покраснев, досыпает ещё ${R.priceText(add)}.`); } } } catch (e) {}
   return res; }; }
@@ -52557,12 +52557,12 @@ if (C.heroCap) { const hc0 = C.heroCap; C.heroCap = function (h) { return hc0.ap
 
 /* ---------- стряпня: котелок, пряности ---------- */
 if (C.cook && C.RECIPES) { const ck0 = C.cook; C.cook = function (g, h, rid) {
-  const r = C.RECIPES[rid]; const pot = r && K().BOILED.includes(rid) && has(g, 'kotelok_zheleznyy');
+  const r = C.RECIPES[rid]; const pot = r && K().BOILED.includes(rid) && has(g, 'kotelok_zheleznyy') && (!C.ipEff || C.ipRoll(C.ipEff(h, 'kotelok_zheleznyy')));
   const sp = r && (r.hp || 0) > 0 && h && h.inv ? Object.keys(K().SPICE).find(id => h.inv.includes(id) && (!K().SPICE_ONLY[id] || K().SPICE_ONLY[id].includes(rid))) : null;
   const res = ck0.apply(this, arguments);
   try { if (res && res.ok && (pot || sp)) { let n = 0, bits = [];
     if (pot) { n += 1; bits.push('в котелке варево гуще — порцией больше'); }
-    if (sp) { n += K().SPICE[sp]; h.inv.splice(h.inv.indexOf(sp), 1); bits.push(`${(R.item(sp) || {name: 'пряность'}).name.toLowerCase().replace(/\s*\(.*\)/, '')} — сытнее, хватает на лишнюю порцию`); }
+    if (sp) { n += C.ipEff && C.ipEff(h, sp) < 1 ? (R.rand() < C.ipEff(h, sp) * K().SPICE[sp] ? 1 : 0) : K().SPICE[sp]; h.inv.splice(h.inv.indexOf(sp), 1); bits.push(`${(R.item(sp) || {name: 'пряность'}).name.toLowerCase().replace(/\s*\(.*\)/, '')} — сытнее, хватает на лишнюю порцию`); }
     for (let i = 0; i < n; i++) h.inv.push(r.item);
     const t = `${h.name}: ${bits.join('; ')}.`; C.note(g, t); res.text = (res.text ? res.text + ' ' : '') + t; } } catch (e) {}
   return res; }; }
@@ -52817,7 +52817,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060932"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060932"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060932"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060932"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612061006"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612061006"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612061006"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612061006"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
