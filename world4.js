@@ -33839,5 +33839,17 @@ if (C.OUTCAST && C.outCastOpts && C.outCast) {
 if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
   try { const L = C.heroCurses(g, h); if (Array.isArray(out) && L.length) out.push({t: 'держит кровью: ' + L.map(labelOf).join('; '), cls: 'bad', why: 'Раз в седмицу каждое берёт немного жизни. Отпустить — в книге заклинаний, когда угодно.'}); } catch (e) {}
   return out; }; }
+/* ---------- кто может знать (Ник 6.12: «проклятие рода в лавке не продаётся; такие вещи никто в здравом уме просто так делать не будет») ----------
+   Свитка нет; с уровнем не приходит — только тем, кто на пути Чернобога. Ещё научит чёрная жена своего мужа, если он чёрный маг. */
+try { delete DATA.items.sv_black_proklyatie_roda; } catch (e) {}
+const chernPath = h => !!h && ((h.fp && h.fp.f === 'chernobog') || (C.faithOf && C.faithOf(h) === 'chernobog'));
+if (R.spellPool) { const sp0 = R.spellPool; R.spellPool = function (h) { const L = sp0.apply(this, arguments); return Array.isArray(L) && !chernPath(h) ? L.filter(x => x && x.id !== 'black_proklyatie_roda') : L; }; }
+{ const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (id === 'bw_home' && sc && Array.isArray(sc.choices) && g.bwitch && g.bwitch.wife) { const W = g.bwitch.wife, h = (C.alive(g) || []).find(x => x.id === W.hid);
+      if (h && !(h.spells || []).includes('black_proklyatie_roda') && R.schoolsOf && R.schoolsOf(h).includes('black') && (R.maxCircle ? R.maxCircle(h) : 0) >= 3 && (W.done || 0) >= 2)
+        sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: 'Попросить научить проклятию рода', own: h.id, do: g2 => { const hh = (C.alive(g2) || []).find(x => x.id === h.id); if (hh && !hh.spells.includes('black_proklyatie_roda')) hh.spells.push('black_proklyatie_roda');
+          const t = `${first(W.n)} долго смотрит на тебя, потом берёт твою ладонь и режет её — неглубоко, ровно. «Это не порча и не сглаз. Это род. Ляжет — будешь кормить его кровью каждую седмицу, пока не отпустишь. Не жалей их — и себя не жалей». И шепчет тебе слова — задом наперёд, по одному, пока ты не повторишь без запинки.`;
+          C.note(g2, t); g2.bwSay = t; return 'bw_home'; }}); } } catch (e) {}
+  return sc; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
