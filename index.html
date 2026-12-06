@@ -52874,7 +52874,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612062148"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612062148"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612062148"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612062148"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612062148"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612062213"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612062213"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612062213"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612062213"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612062213"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53547,6 +53547,13 @@ function saveDrop(key) { try { localStorage.removeItem(key); SAVE_PARTS.forEach(
 Object.defineProperty(window, '__sagaKeys', {configurable: true, get: () => [SAVE_KEY, CHRON_KEY]});
 const CAMP_OF = () => C.CAMPS[g && g.camp ? g.camp : C.SAGA[0]];
 const startScene = () => { const c = CAMP_OF(), n = g && c.map.nodes[g.loc]; return n ? n.scene : c.start; };
+/* Ник 6.12: «если игрок хоть раз прошёл кем-то из героев Мёртвую воду — взрослый режим доступен всем героям в любом мире».
+   Смотрим во все летописи всех саг (и в части сохранений): где «Мёртвая вода» закрыта или поход ушёл дальше — помечаем навсегда. */
+function dwScan() { try { if (localStorage.getItem('kldv-dwdone') === '1') return true; const later = (C.SAGA || []).slice(1);
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = localStorage.getItem(k); if (!v || v.length < 10) continue;
+    if (/"dead_water"/.test(v) && /"done"\s*:\s*\[[^\]]*"dead_water"/.test(v)) { localStorage.setItem('kldv-dwdone', '1'); return true; }
+    const m = v.match(/"camp"\s*:\s*"([a-z_0-9]+)"/); if (m && later.includes(m[1])) { localStorage.setItem('kldv-dwdone', '1'); return true; } } } catch (e) {} return false; }
+try { dwScan(); } catch (e) {}
 function loadChron() { try { const s = localStorage.getItem(CHRON_KEY); return s ? (C.migrateChronXP ? C.migrateChronXP(JSON.parse(s)) : JSON.parse(s)) : null; } catch (e) { return null; } }
 function saveChron(ch) { try { localStorage.setItem(CHRON_KEY, JSON.stringify(ch)); } catch (e) {} }
 
@@ -53951,7 +53958,7 @@ function showMenu() {
    ${perfOn() ? `<div class="mset"><span>Журнал медленных кадров</span><span class="seg"><button id="m-plog">выгрузить файлом</button><button id="m-plogc">скопировать</button></span></div>` : ''}
    <div class="mset"><span>Дождь и снег на экране</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(wfxOff() ? 'off' : 'on') === k ? 'on' : ''}" data-wfx="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Обозный шепчет (еда, жалованье, раны)</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-helper') === 'off'; } catch (e) { return false; } })() ? 'off' : 'on') === k ? 'on' : ''}" data-helper="${k}">${t}</button>`).join('')}</span></div>
-   ${C.adultUnlocked && C.adultUnlocked() ? `<div class="mset"><span title="Ночи, ласки, взгляды и вольные речи — подробно. Без этого: короткое «ночь прошла»">Взрослый режим</span><span class="seg">${[['on', 'включён'], ['off', 'выключен']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-adult') === 'on'; } catch (e) { return false; } })() ? 'on' : 'off') === k ? 'on' : ''}" data-adult="${k}">${t}</button>`).join('')}</span></div>` : ''}
+   ${(dwScan(), C.adultUnlocked && C.adultUnlocked()) ? `<div class="mset"><span title="Ночи, ласки, взгляды и вольные речи — подробно. Без этого: короткое «ночь прошла»">Взрослый режим</span><span class="seg">${[['on', 'включён'], ['off', 'выключен']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-adult') === 'on'; } catch (e) { return false; } })() ? 'on' : 'off') === k ? 'on' : ''}" data-adult="${k}">${t}</button>`).join('')}</span></div>` : ''}
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span class="note">Игра сохраняется сама после каждой сцены, дороги и боя.${trialLevel() ? ` Новые герои садятся за стол сразу ${trialLevel()}-го уровня.` : ''}</span></div>
    <div class="mmenu" style="margin-top:6px"><button class="btn" id="m-dump"><span class="ui-i i-keep"></span>Сохранение в файл<small>чтобы прислать разработчику</small></button><button class="btn" id="m-new"><span class="ui-i i-ev_danger"></span>Начать кампанию заново<small>прогресс будет потерян</small></button></div>`, 'sm');

@@ -256,6 +256,133 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ask_first.js */
+/* Колдовство — она спрашивает первой (Ник 6.12: «Задают ли они при визите тебе вопросы или ты вынужден задавать их сам первый?
+   Реагируют ли они на тебя как-то?»; «То же касается и визитов в таверну, баню или куда угодно. Ведь банщица может сама что-то
+   сказать, если захочет»).
+   • При визите человек иногда сам открывает разговор вопросом — по тому, что сейчас правда о герое: раны, долгое отсутствие,
+     молва о его делах, другая женщина (мужчина), знак чужой веры, полный или пустой кошель, будущее.
+   • Где: знакомая (знакомый) в селе, жена дома, банщица и весёлая девица, корчма (корчмарь, хозяйка, завсегдатай),
+     спутник по отряду — когда входишь в жильё.
+   • У тебя 2–3 ответа и «промолчать»; от ответа — приязнь знакомой, привязанность спутника, дух героя; ответ звучит в ответ.
+   • Не назойливо: каждый — не чаще раза в день, близкие — примерно каждый третий визит, корчма и баня — реже, спутник —
+     раз в несколько дней. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf) return;
+C.AF = Object.assign({KV: 35, WIFE: 35, BATH: 25, TAV: 20, MERC: 14, MERC_GAP: 3, off: false}, C.AF || {});
+const K = () => C.AF;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const heroes = g => (C.alive(g) || []).filter(h => h && h.kind !== 'merc' && !h.dead);
+const fx = (h, s) => String(s || '').replace(/<\|([^>]*)>/g, (m, f) => h && h.sex === 'f' ? f : '').replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => h && h.sex === 'f' ? b : a);
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const A = g => (g.af = g.af && typeof g.af === 'object' ? g.af : {asked: {}, seen: {}});
+
+/* ---------- что сейчас правда о герое ---------- */
+const hurt = h => h.hpMax && h.hp < h.hpMax * 0.6;
+const okoH = h => (C.godOfHero ? C.godOfHero(h) : null) === 'oko';
+const rumorOf = (g, h, P) => { try { const L = (g.molva || []).filter(e => e && e.hid === h.id && !e.old && day(g) - e.d <= 30 && C.molvaKnows(g, P, e)); return L[L.length - 1] || null; } catch (e) { return null; } };
+const otherLove = (g, h, rid) => { try { return Object.values(g.kvLoc || {}).some(r => r && r.id !== rid && r.hid === h.id && r.nhLast && day(g) - r.nhLast <= 7); } catch (e) { return false; } };
+
+/* ---------- вопросы: t — что спрашивает; a — ответы [текст, сдвиг, что слышит в ответ] ---------- */
+const Q = {
+  hurt: {who: ['kv', 'wife', 'bath', 'tav', 'merc'], when: (g, h) => hurt(h),
+    t: {kv: '«Кто тебя так? Садись, перевяжу. Только не ври, что упал{|а}»', wife: '«Опять в крови пришёл. Ты хоть раз вернёшься целым?»', bath: '«Ох, кто ж тебя так помял? Ложись, разотру — только не дёргайся»', tav: '«Э, да тебя будто волки драли. Кто так — люди или нелюдь?»', merc: '«Ты бы перевязал{ся|ась} толком. Мне за тебя голову класть неохота»'},
+    a: [['Правду: бой был, и не последний', 1, '«Хоть не врёшь — и то ладно»'], ['Отшутиться: «До свадьбы заживёт»', 0, '«Шутник. Смотри не дошутись»'], ['Отмолчаться', -1, 'Молчание её задевает. Перевязывает она всё равно — но молча.']]},
+  long: {who: ['kv', 'wife'], when: (g, h, P) => P.gap >= 14,
+    t: {kv: '«Где тебя носило? Я уж думала — всё, не придёшь»', wife: '«Где ты пропадал{|а}? Я каждую ночь дверь проверяла»'},
+    a: [['Рассказать, где был и что видел', 2, '«Ну вот. А то пропал — и ни слова»'], ['«Дела. Не спрашивай»', -1, '«Дела… У всех дела. А ждут — одни»'], ['Обнять и ничего не говорить', 1, 'Она утыкается тебе в плечо и долго не отпускает.']]},
+  rumor: {who: ['kv', 'wife', 'tav', 'bath', 'merc'], when: (g, h, P) => !!rumorOf(g, h, P),
+    t: {kv: '«Говорят, ты {r}. Правда?»', wife: '«По селу болтают, будто ты {r}. Это правда?»', tav: '«А не ты ли тот, что {r}? Весь тракт о том толкует»', bath: '«Девки шепчутся, будто ты {r}. Врут, поди?»', merc: '«В корчме сказали, что ты {r}. Я-то был рядом — но сказать по-другому?»'},
+    a: [['«Правда»', 0, '«Вот как…» — и смотрит на тебя уже иначе.'], ['«Люди врут»', -1, '«Ну-ну». Не верит.'], ['«А тебе какое дело?»', -2, 'Обиделась. Не показывает — но видно.']], rumor: 1},
+  other: {who: ['kv', 'wife'], when: (g, h, P) => P.kind === 'kv' ? otherLove(g, h, P.id) : false,
+    t: {kv: '«От тебя чужими травами пахнет. Кто она?»', wife: '«От тебя чужим пахнет. Не ври — я знаю этот запах»'},
+    a: [['«Никого нет»', -1, 'Она смотрит долго — и отворачивается. Не поверила.'], ['Сказать правду', -3, '«Хоть не врёшь…» — голос у неё дрожит. Ей больно, но ты это знаешь.'], ['Перевести разговор', -1, 'Она даёт перевести. Но запомнит.']]},
+  faith: {who: ['kv', 'wife', 'tav'], when: (g, h, P) => P.old && okoH(h),
+    t: {kv: '«Звезду на грудь повесил? Зачем? Тебя наши боги чем обидели?»', wife: '«Звезда у тебя на груди… Ты теперь с ними? С теми, кто жжёт?»', tav: '«Со звездой ходишь, а пьёшь у нас. Не боишься, что подсыплют?»'},
+    a: [['«Это моя вера»', -1, '«Вера… Ладно. Только капище не трогай»'], ['«Чтобы не трогали — ни меня, ни вас»', 1, '«Хитро. Может, и правда так лучше»'], ['Снять звезду при ней', 2, 'Она улыбается — впервые за весь разговор. Звезду ты потом наденешь снова, но она этого не увидит.']]},
+  purse: {who: ['kv', 'bath', 'tav'], when: (g, h) => (g.purse || 0) >= 3000 * Math.max(1, h.level || 1),
+    t: {kv: '«Разбогател? По глазам вижу. Не загордись только»', bath: '«Кошель-то тяжёлый, хозяин. Ещё что закажешь — или так, на меня посмотреть?»', tav: '«Гляжу, при деньгах. Ставлю на стол лучшее — или будешь как все, кислое?»'},
+    a: [['Угостить, не считая', 2, 'Довольна. Это видно сразу.'], ['«Деньги любят тишину»', 0, '«Ну, тишину так тишину»'], ['Прикрыть кошель рукой', -1, 'Обидно ей, что подумал такое.']], spend: 1},
+  future: {who: ['kv', 'wife', 'merc'], when: (g, h, P) => (P.rel || 0) >= 60 || P.kind === 'wife' || P.kind === 'merc',
+    t: {kv: '«Скажи… ты когда-нибудь остановишься? Или так и будешь — от дороги к дороге?»', wife: '«Вот кончится это всё — что потом? Ты сам{|а}-то знаешь?»', merc: '«Слушай, а мы куда идём-то вообще? Ну, в самом конце?»'},
+    a: [['«Остановлюсь. Когда — не знаю»', 1, '«Хоть так»'], ['«Дорога — это и есть я»', -1, 'Кивает. Понимает. Не радуется.'], ['«Вместе остановимся»', 2, 'Долгий взгляд — и улыбка, которой ты раньше не видел{|а}.']]},
+  first: {who: ['bath', 'tav'], when: (g, h, P) => !P.been,
+    t: {bath: '«Первый раз у нас? Видно. Не робей — тут все свои»', tav: '«Нездешн{ий|яя}? У нас чужих не любят — но платящих любят. Ты из каких?»'},
+    a: [['Назваться честно', 1, '«Ну, будем знакомы»'], ['«Проездом»', 0, '«Все проездом. А потом остаются»'], ['Промолчать и кинуть монету', 0, 'Монету ловят на лету. Вопросов больше нет.']], spend: 1},
+  merc_dead: {who: ['merc'], when: (g, h, P) => !!(g.fallen || []).some(f => f && day(g) - (f.day || 0) <= 5),
+    t: {merc: '«Ты {d} дольше меня знал{|а}. Каким он был — ну, на самом деле?»'},
+    a: [['Рассказать о нём долго и честно', 1, 'Слушает, не перебивая. Потом говорит: «Хорошо. Буду помнить такого»'], ['«Хорошим. Хватит об этом»', 0, 'Кивает. Понимает.'], ['«Мёртвые — мёртвым»', -1, 'Отходит молча. Ему это не понравилось.']]},
+  greed: {who: ['merc'], when: (g, h, P) => P.nrav === 'zhadny' && (g.purse || 0) > 500,
+    t: {merc: '«Командир, а доля-то моя когда? Я не жалуюсь — я считаю»'},
+    a: [['Дать сверху', 1, 'Пересчитывает дважды — и доволен.'], ['«По уговору — значит, по уговору»', 0, 'Ворчит, но соглашается.'], ['«Будешь считать — пойдёшь пешком»', -1, 'Замолкает. Но обиду запомнил.']], spend: 1},
+  pious: {who: ['merc'], when: (g, h, P) => P.nrav === 'nabozhny' || P.nrav === 'star',
+    t: {merc: '«Ты сам{|а}-то во что веришь? Только честно — не для порядка»'},
+    a: [['Ответить честно', 1, '«Вот и я так думаю. Почти»'], ['«Во что выгодно»', -1, 'Смотрит с сожалением.'], ['«Ни во что»', 0, '«Жалко тебя. Но спасибо, что не врёшь»']]},
+  fear: {who: ['merc'], when: (g, h, P) => P.nrav === 'trus',
+    t: {merc: '«А ты правда не боишься? Ну хоть чуточку? Мне — признаться можно»'},
+    a: [['«Боюсь. Каждый раз»', 1, 'Выдыхает с облегчением: «Ну слава… Значит, я не один такой»'], ['«Нет»', 0, '«Врёшь. Но хорошо врёшь — мне легче»'], ['«Боишься — уходи»', -1, 'Сжимается и молчит до вечера.']]}};
+Q.stay = {who: ['kv', 'wife', 'bath'], when: () => true,
+  t: {kv: '«Останешься сегодня? Или опять уйдёшь до света, как вор?»', wife: '«Хоть сегодня-то дома побудешь? Или опять — сапоги на порог, и в дорогу?»', bath: '«Сразу уйдёшь или посидишь со мной? У меня квас холодный, а разговоры — тёплые»'},
+  a: [['«Останусь»', 2, 'Улыбается — и сразу будто моложе.'], ['«Посмотрим»', 0, '«Посмотрим, посмотрим…» — передразнивает, но не сердится.'], ['«Дела не ждут»', -1, 'Кивает. Привыкла. Привыкать — тоже больно.']]};
+Q.news = {who: ['kv', 'wife', 'tav'], when: () => true,
+  t: {kv: '«А у нас тут такое было, пока тебя не было, — рассказать?»', wife: '«Слушай, что на селе-то стряслось — ты ж не знаешь ещё!»', tav: '«Слыхал{|а}, что на тракте творится? Садись, расскажу — за кружку»'},
+  a: [['Слушать до конца', 1, 'Рассказывает с жаром, с руками, с лицами в лицах. Половина — враки, но слушать приятно.'], ['«Потом»', -1, 'Обрывает себя на полуслове. Обиделась — чуть-чуть.'], ['Слушать вполуха', 0, 'Замечает, что ты не слушаешь, — и рассказывает дальше, уже себе.']]};
+const KEYS = Object.keys(Q);
+/* говорящий — мужчина или женщина: тексты написаны от неё (у спутника — от него), правим по полу */
+const W_ = (a, b) => [new RegExp('(?<![а-яё])' + a + '(?![а-яё])', 'g'), b];
+const TO_M = [W_('Она', 'Он'), W_('она', 'он'), W_('Ей', 'Ему'), W_('ей', 'ему'), W_('её', 'его'), W_('Обиделась', 'Обиделся'), W_('Довольна', 'Доволен'), W_('думала', 'думал'), W_('проверяла', 'проверял'), W_('Привыкла', 'Привык'), W_('Не показывает', 'Не показывает')];
+const TO_F = [W_('Ему', 'Ей'), W_('ему', 'ей'), W_('запомнил', 'запомнила'), W_('доволен', 'довольна'), W_('один', 'одна'), W_('Ворчит', 'Ворчит')];
+const spk = (P, t) => { const sx = P.sexP || (P.kind === 'merc' ? 'm' : 'f'); const L = P.kind === 'merc' ? (sx === 'f' ? TO_F : []) : (sx === 'm' ? TO_M : []); return L.reduce((x, [re, b]) => x.replace(re, b), t); };
+
+/* ---------- кто спрашивает и как ему отзываются ---------- */
+const personOf = (g, id, sc) => { const h0 = heroes(g)[0]; if (!h0) return null; const S = A(g);
+  if (id === 'kv_local' && g.kvCur && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur); if (!r) return null; const h = heroes(g).find(x => x.id === r.hid) || h0; const key = 'kv:' + r.id, last = S.seen[key];
+    let old = false; try { old = C.personFaith && C.personFaith(g, 'kv', r.at, r.n) !== 'oko'; } catch (e) {}
+    return {kind: 'kv', ctx: 'kv', key, id: r.id, n: first(r.n), sexP: r.sex, h, r, rel: r.rel || 0, gap: last ? day(g) - last : 0, at: r.at, old, chance: K().KV}; }
+  if (/^kv_(banya|reg|vesely)$/.test(id)) { const key = 'bath:' + g.loc, n = id === 'kv_vesely' ? 'Девица' : 'Банщица';
+    return {kind: 'bath', ctx: 'bath', key, n, h: h0, at: g.loc, been: !!S.seen[key], chance: K().BATH, speaker: id === 'kv_vesely' ? 'Девица у лестницы' : 'Банщица'}; }
+  if (sc && sc.bg === 'tavern') { const key = 'tav:' + g.loc; let old = false; try { old = C.placeFaith && C.placeFaith(g, g.loc) !== 'oko'; } catch (e) {}
+    return {kind: 'tav', ctx: 'tav', key, n: pk(['Корчмарь', 'Хозяйка корчмы', 'Завсегдатай у печи'], g.loc), h: h0, at: g.loc, been: !!S.seen[key], old, chance: K().TAV}; }
+  const N = nodes(g)[g.loc]; if (!N || N.scene !== id || !['село', 'город', 'хутор', 'выселки', 'подворье'].includes(N.kind)) return null;
+  const sp = heroes(g).find(x => x.spouse && x.spouse.at === g.loc && !x.spouse.forest);
+  if (sp) { const key = 'wife:' + sp.id + ':' + g.loc, last = S.seen[key]; let old = false; try { old = C.personFaith && C.personFaith(g, sp.spouse.role, sp.spouse.at, sp.spouse.n) !== 'oko'; } catch (e) {}
+    return {kind: 'wife', ctx: 'wife', key, n: first(sp.spouse.n), h: sp, at: g.loc, gap: last ? day(g) - last : 0, old, chance: K().WIFE, sexP: sp.spouse.sex}; }
+  const M = (g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && !m.fwComp); if (!M.length || day(g) - (S.mercD || -99) < K().MERC_GAP) return null;
+  const m = M[hsh(day(g) + g.loc) % M.length]; return {kind: 'merc', ctx: 'merc', key: 'merc:' + m.id, id: m.id, m, n: first(m.name), sexP: m.sex, h: h0, at: g.loc, merc: {since: m.since || 0}, nrav: m.nrav, chance: K().MERC}; };
+const shift = (g, P, d) => { if (!d) return; try { if (P.kind === 'kv' && P.r) P.r.rel = Math.max(0, Math.min(100, (P.r.rel || 0) + d * 3));
+    else if (P.kind === 'merc' && P.m) P.m.bond = Math.max(-3, Math.min(3, (P.m.bond || 0) + (d > 0 ? 1 : d < -1 ? -1 : 0)));
+    else if (P.kind === 'wife' && C.spiritAdd) C.spiritAdd(g, d > 0 ? 1 : d < -1 ? -1 : 0, d > 0 ? 'Тёплый разговор дома.' : 'Размолвка дома.', P.h); } catch (e) {} };
+const pickQ = (g, P) => { const lastK = (A(g).lastK || {})[P.key]; const L = KEYS.filter(k => k !== lastK && Q[k].who.includes(P.ctx) && Q[k].t[P.ctx] && (() => { try { return Q[k].when(g, P.h, P); } catch (e) { return false; } })());
+  if (!L.length) return null; const pri = ['hurt', 'other', 'rumor', 'long', 'merc_dead']; const top = L.filter(k => pri.includes(k)); return pk(top.length && hsh(P.key + day(g) + 'p') % 3 ? top : L, P.key + day(g)); };
+const sayQ = (g, P, k) => { let t = Q[k].t[P.ctx]; if (k === 'rumor') { const e = rumorOf(g, P.h, P); t = t.replace('{r}', fx(P.h, (e && e.txt) || 'чудил{|а}')); }
+  if (k === 'merc_dead') { const f = (g.fallen || []).slice().reverse().find(x => x && day(g) - (x.day || 0) <= 5); t = t.replace('{d}', f ? first(f.name || f.n) : 'его'); }
+  t = fx(P.h, t.replace(/\{([^|}]*)\|([^}]*)\}/g, '[$1|$2]')); const who = P.kind === 'tav' && (k === 'purse' || k === 'first') ? 'Корчмарь' : P.speaker || P.n; return spk(P, `${who}${P.kind === 'merc' ? ' отводит тебя в сторону' : P.kind === 'tav' ? ' ставит перед тобой кружку' : ''}: ${t}`); };
+
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || K().off || !Array.isArray(sc.choices)) return sc; const S = A(g);
+    if (g.afReply && g.afReply.id === id) { sc.lines = [['n', g.afReply.t]].concat(sc.lines || []); delete g.afReply; return sc; }
+    const P = personOf(g, id, sc); if (!P) return sc;
+    const dk = P.key + '@' + day(g); if (S.asked[dk]) return sc;
+    if (S.cur && S.cur.dk === dk) return show(g, sc, id, P, S.cur.k);
+    S.asked[dk] = 1; const pre = S.seen[P.key]; S.seen[P.key] = day(g); Object.keys(S.asked).forEach(x => { if (+x.split('@')[1] < day(g) - 3) delete S.asked[x]; });
+    if (hsh(dk + 'go') % 100 >= P.chance) return sc; P.gap = pre ? day(g) - pre : P.gap; P.been = !!pre;
+    const k = pickQ(g, P); if (!k) return sc; if (P.kind === 'merc') S.mercD = day(g); S.cur = {dk, k}; (S.lastK = S.lastK || {})[P.key] = k; return show(g, sc, id, P, k);
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+const show = (g, sc, id, P, k) => { const q = Q[k]; const ans = q.a.map(([t, d, rep], i) => ({i: 970000 + i, t: fx(P.h, t.replace(/\{([^|}]*)\|([^}]*)\}/g, '[$1|$2]')), free: 1,
+    do: g2 => { const S = A(g2); S.cur = null; shift(g2, P, d); if (q.spend && i === 0) { const c = Math.min(g2.purse || 0, 20 * Math.max(1, P.h.level || 1)); g2.purse = (g2.purse || 0) - c; }
+      g2.afReply = {id, t: spk(P, fx(P.h, rep.replace(/\{([^|}]*)\|([^}]*)\}/g, '[$1|$2]')))}; return id; }}));
+  /* ответы — сверху, прочие кнопки — как были: не ответил — промолчал */
+  return Object.assign({}, sc, {lines: (sc.lines || []).concat([['n', sayQ(g, P, k)]]), choices: ans.concat(sc.choices)}); };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* adult_gate.js */
 /* Колдовство — взрослый пласт под замком (Ник 6.12: «Мы прячем всё, что было по эротике. Включаем это в опцию, которая отключена
    по умолчанию и доступна, если герой хоть раз прошёл основную кампанию «Мёртвая вода». Вместо этого он будет видеть короткие
