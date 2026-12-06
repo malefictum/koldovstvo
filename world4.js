@@ -29877,7 +29877,7 @@ if (C.register) { const reg0 = C.register; C.register = function (camp) { const 
 /* ---------- «Уснуть»? Не сейчас (Ник 6.12): ночь была с огоньком — кто-то против конца; губами будит другого — и второй заход, уже до сна ---------- */
 C.PILLOW2 = Object.assign({HOT: 65, USUAL: 20, PAID: 30}, C.PILLOW2 || {});
 const HOTM = ['hot', 'wild', 'hungry', 'forest'];
-const P2 = {her: ['«Спать? Ещё чего», — {n} отбирает у тебя одеяло. — «А если завтра тебя убьют? Нет уж. Не отпущу».', '{n} приподнимается на локте: «Уснуть? Сейчас? Может, это последняя наша ночь — кто знает, что там, на дороге».', 'Ты уже закрываешь глаза, когда {n} шепчет: «Не смей». И садится сверху, глядя на тебя сверху вниз, — сна в её глазах нет ни капли.'],
+const P2 = {her: ['«Спать? Ещё чего», — {n} тормошит тебя за плечо. — «А если завтра тебя убьют? Нет уж. Не отпущу».', '{n} приподнимается на локте: «Уснуть? Сейчас? Может, это последняя наша ночь — кто знает, что там, на дороге».', 'Ты уже закрываешь глаза, когда {n} шепчет: «Не смей». И садится сверху, глядя на тебя сверху вниз, — сна в её глазах нет ни капли.'],
   herLips: ['Её губы начинают свой путь — по твоей шее, груди, животу, всё ниже, медленно, не торопясь, — и не останавливаются, пока сон не слетает с тебя совсем и ты снова не готов.', 'Она целует тебя всего — медленно, жадно, — и спускается губами всё ниже, пока ты не застонешь и не перестанешь думать о сне.'],
   you: ['Она уже засыпает, а ты понимаешь, что не можешь отпустить эту ночь, — вдруг она последняя.', 'Ты смотришь, как она засыпает, — и не можешь. Не сегодня. Завтра дорога, а там кто знает.'],
   youLips: ['Ты ведёшь губами по её спине, по ложбинке позвоночника, всё ниже, — и целуешь её так, что она просыпается со стоном и сама тянется к тебе.', 'Ты будишь её губами — шею, грудь, живот, всё ниже, — пока она не вцепится тебе в волосы и не застонет: «Ну иди же сюда».'],
@@ -29898,7 +29898,8 @@ C.pillowSecond = function (g, key) { try { const P = C.pillowOn(g, key), W = P &
     let S = splitS(body); S = S.slice(Math.min(3, Math.max(0, S.length - 6))).filter(x => !/рассвет|Под утро|Утром|утро|Просыпаешься|просыпаешься|засыпа|уснул|уснёшь|спите|сон /.test(x));
     /* второй заход: уже наги и всё друг о друге знают — без раздевания и без смотрин */
     const AGAIN = /одежд|раздева|рубах|сарафан|порты|порток|стаскива|снимаешь|снимает|стягиваешь с|стягивает с|Волосы у|волосы (у неё|рассыпан)|жилист|кряжист|дородн|Фигура|фигур|Кожа у неё|родинк|рубец|примет|скользит вниз — по его груди|Не худая|Ладная|Обычная|Он большой|Она будто|точно песочные|ещё до того, как он коснулся|сложен/i;
-    const S2 = S.filter(x => !AGAIN.test(x)); if (S2.length >= 4) S = S2;
+    const FIG = /^(Она|Он|У неё|У него)( вся)? (поджар|худ|строй|пышн|статн|изящ|ладн|крепк|жилист|дородн|большой|высок|тонк|полн|налит|фигурист|тонкокост|маленьк|невысок)/;
+    const S2 = S.filter(x => !AGAIN.test(x) && !FIG.test(x)); if (S2.length >= 4) S = S2;
     try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Ночь не кончилась.', W.h); } catch (e) {}
     return fill([intro].concat(S).concat([pickH(P2.sleep, s + 'z')]).join(' '), W); } catch (e) { if (C.BF_DEBUG) console.error(e); return null; } };
 C.pillowOpen = (g, key, back, bg) => { g.plCur = {key, back, bg, log: []}; return 'pillow'; };
@@ -29921,9 +29922,14 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
 const mercKey = h => 'merc:' + (h && h.id);
 if (C.mtView && C.mtAsk) {
   const mv0 = C.mtView; C.mtView = function (g, h) { const V = mv0.apply(this, arguments);
-    try { const P = V && C.pillowOn(g, mercKey(h)); if (P) { const W = whoOf(g, mercKey(h)); if (W) { GG = g; V.intro = fill(pickW(W, OPEN[temperOf(g, W)] || OPEN.spok, 'open'), W); V.qs = QS.filter(q => !P.asked[q.id]).map(q => ({id: 'pw:' + q.id, t: q.t, asked: false, dis: ''})).concat(V.qs); } } } catch (e) {}
+    try { const P = V && C.pillowOn(g, mercKey(h)); if (P) { const W = whoOf(g, mercKey(h)); if (W) { GG = g; V.intro = fill(pickW(W, OPEN[temperOf(g, W)] || OPEN.spok, 'open'), W); if (!P.slept) V.qs = (P.second ? [] : QS.filter(q => !P.asked[q.id]).map(q => ({id: 'pw:' + q.id, t: q.t, asked: false, dis: ''})))
+        .concat([{id: 'pw:sleep', t: P.second ? 'Уснуть — теперь уже по-настоящему' : 'Уснуть', asked: false, dis: ''}]).concat(V.qs); } } } catch (e) {}
     return V; };
   const ma0 = C.mtAsk; C.mtAsk = function (g, h, qid) { const m = /^pw:(\w+)$/.exec(String(qid || '')); if (!m) return ma0.apply(this, arguments);
+    if (m[1] === 'sleep') { const P0 = C.pillowOn(g, mercKey(h)); if (!P0 || P0.slept) return {err: 'утро — уже не то'};
+      const r = P0.second ? null : C.pillowSecond(g, mercKey(h)); if (r) { C.note(g, r); return {ok: true, q: 'Уснуть', text: r, repeat: false, mood: 'warm', opts: []}; }
+      P0.slept = day(g); const W0 = whoOf(g, mercKey(h)); const t = W0 ? fill(pickH(['{n} уже спит, уткнувшись тебе в плечо. Ты засыпаешь следом.', 'Вы засыпаете под треск огня, не размыкая рук.', '{n} сонно бормочет что-то и затихает. Ты слушаешь, как {n} дышит, — и не замечаешь, как засыпаешь сам<|а>.'], mercKey(h) + day(g)), W0) : 'Сон приходит сразу.';
+      return {ok: true, q: P0.second ? 'Уснуть — теперь уже по-настоящему' : 'Уснуть', text: t, repeat: false, mood: 'warm', opts: []}; }
     const P = C.pillowOn(g, mercKey(h)), W = P && whoOf(g, mercKey(h)); if (!W || !ANS[m[1]]) return {err: 'утро — уже не то'}; if (P.asked[m[1]]) return {err: 'об этом уже сказано'};
     P.asked[m[1]] = day(g); const a = fill(ANS[m[1]](g, W), W); C.note(g, `${first(W.n)}: «${a}»`); const q = QS.find(x => x.id === m[1]);
     return {ok: true, q: q ? q.t : '', text: a, repeat: false, mood: 'warm', opts: []}; }; }
