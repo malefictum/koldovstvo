@@ -33669,7 +33669,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.sceneOf) return;
-C.PRIVF = Object.assign({GROW: 6, COOL: 2, COOL_AFTER: 10, FLOOR: 30, P: {krot: 70, spok: 65, vesel: 60, bespok: 35}, LOVE: 15, COND: 25, PRICE: 40, SEE: 15}, C.PRIVF || {});
+C.PRIVF = Object.assign({DROP: 0.2, ACCEPT: 25, GROW: 6, COOL: 2, COOL_AFTER: 10, FLOOR: 30, P: {krot: 70, spok: 65, vesel: 60, bespok: 35}, LOVE: 15, COND: 25, PRICE: 40, SEE: 15}, C.PRIVF || {});
 const K = () => C.PRIVF;
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
@@ -33685,15 +33685,20 @@ const freeHero = (g, h, why) => { if (!h || !h.priv) return; delete h.priv; try 
 /* ---------- снять с того, кого приворожили ---------- */
 C.privFree = function (g, P, o) { o = o || {}; const nm = first(P.n), nmG = C.Q && C.Q.decl ? C.Q.decl(nm, P.sex || 'f').g : nm; let t = '';
   const k = P.k === 'kv' || (P.pid && /^kv:/.test(P.pid)) ? (g.kvLoc || {})[P.id || String(P.pid).slice(3)] : null, pv = ((g.charm || {}).pv || {})[P.pid || ('kv:' + (k && k.id))];
-  const pre = k && k.privPre != null ? k.privPre : pv && pv.pre != null ? pv.pre : 25;
+  /* Ник 6.12: при снятии чувство всегда падает на пятую часть; поняла, что это было, — изредка смирится, чаще озлобится */
   const saw = R.d(20) + (/(жрец|жрица|знахар|ведьм|волхв|книжн)/i.test(P.t || (k && k.t) || '') ? 4 : 0) >= K().SEE;
-  if (k) { k.rel = Math.min(k.rel || 0, pre + 10); delete k.privDay; delete k.privLeave; delete k.privPre; if (saw) { k.cold = 1; k.rel = Math.min(k.rel, 15); } }
-  if (pv) { pv.off = 'freed'; pv.freed = day(g); try { const tf = ((g.tf || {})[g.camp + '|' + pv.at] || {})[pv.id]; if (tf) { tf.rel = Math.min(tf.rel || 0, (pv.pre || 0) + 10); if (saw) { tf.cold = 1; tf.rel = Math.min(tf.rel, 10); } }
-    if (pv.k === 'm' && C.relOf) { const fr = C.relOf(g, pv.role, pv.at); fr.rep = Math.min(fr.rep || 0, (pv.pre || 0) + 10); } } catch (e) {} }
+  const accept = saw && R.rand() * 100 < K().ACCEPT;
+  const cut = v => Math.round((v || 0) * (1 - K().DROP));
+  const hate = saw && !accept;
+  if (k) { k.rel = hate ? 0 : cut(k.rel); delete k.privDay; delete k.privLeave; delete k.privPre; if (hate) { k.cold = 1; k.hate = day(g); } }
+  if (pv) { pv.off = 'freed'; pv.freed = day(g); try { const tf = ((g.tf || {})[g.camp + '|' + pv.at] || {})[pv.id]; if (tf) { tf.rel = hate ? -30 : cut(tf.rel); if (hate) tf.cold = 1; }
+    if (pv.k === 'm' && C.relOf) { const fr = C.relOf(g, pv.role, pv.at); fr.rep = hate ? Math.min(fr.rep || 0, 0) : cut(fr.rep); } } catch (e) {} }
   t = `${o.by ? first(o.by) + ' развязывает узел' : 'Ты развязываешь узел'} — и у ${nmG} меняется лицо: будто проснул${sx(P, 'ся', 'ась')} среди дня.`;
-  t += saw ? ` ${nm} смотрит на тебя долго и холодно: «Значит, это было не моё. Чужое во мне сидело — а я и не ${sx(P, 'знал', 'знала')}». И отворачивается.`
-    : ` ${nm} не понимает, что было, — только тянет к тебе теперь меньше, и по-другому: по-настоящему или никак.`;
-  if (k && k.st === 'left') t += ` Из дома ${sx(P, 'он', 'она')} уже ушл${sx(P, 'ёл', 'а')} — и назад не примут.`.replace('ушлёл', 'ушёл');
+  if (!saw) t += ` ${nm} не понимает, что было, — только тянет к тебе теперь чуть меньше. Остальное — уже ${sx(P, 'его', 'её')}, своё.`;
+  else if (accept) t += ` ${nm} смотрит на тебя долго, потом говорит тихо: «Я знаю, что ты сделал. Чужое во мне сидело… а теперь его нет — а ты остался. Значит, и правда мой». И не уходит.`;
+  else { t += ` ${nm} понимает — сразу, всем телом. «Ты… ты в меня залез. Как вор в избу». Голос у ${sx(P, 'него', 'неё')} срывается в крик: «Чтоб ты сгнил! Чтоб весь твой род сгнил!» Теперь это враг — и молва о том, что ты сделал, пойдёт от ${sx(P, 'него', 'неё')} по всему краю.`;
+    try { if (C.molvaAdd) C.molvaAdd(g, {txt: `приворожил<|а> ${nm} чёрным словом`, at: (k && k.at) || (pv && pv.at) || g.loc, hid: ((C.alive(g) || []).find(h => h.kind !== 'merc') || {}).id, tone: 'dark', seen: true, src: 'priv'}); } catch (e) {} }
+  if (k && k.st === 'left') t += ` Из дома ${sx(P, 'он', 'она')} уже ${sx(P, 'ушёл', 'ушла')} — и назад не примут.`;
   C.note(g, t); return t; };
 
 /* ---------- попросить ту, что привязала ---------- */
