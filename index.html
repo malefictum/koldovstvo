@@ -28881,6 +28881,19 @@ C.readScroll = function (g, h, id) {
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* spell_privorot.js */
+/* Колдовство — заклинание «Приворот» (Ник 6.12): чёрная магия второго круга, вне боя, на другой пол. Действие — в charms.js.
+   Здесь — только запись в DATA, до свитков (scrolls.js), чтобы на него был свиток. Без DOM. */
+(function (G) {
+'use strict';
+const DATA = G.DATA; if (!DATA || !DATA.spells || !DATA.spellById) return;
+if (!DATA.spellById.black_privorot) { const pv = {id: 'black_privorot', school: 'black', circle: 2, old_circle: 2, rank: 'Демонолог', name: 'Приворот', runes: 'Des Mani Ex',
+  cost: 4, range: 1, area: {shape: 'none', size: null}, targets: 'enemy', max_targets: 1, duration: {value: null, unit: 'день'}, save: {kind: 'Воля', result: 'отменяет'}, dice: null,
+  kind: ['control'], noBattle: true,
+  effect: 'Вне боя, в разговоре — на человека другого пола. Устоял по Воле — чары соскальзывают, а знающий поймёт, что это было. Не устоял — день за днём сам влюбляется в заклинателя, в ясном уме, но тянет. Женатый уходит от жены, замужняя — от мужа. Близкие со временем могут распознать приворот — и тогда добра не жди.'};
+  DATA.spells.push(pv); DATA.spellById[pv.id] = pv; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* scrolls.js */
 /* Колдовство — свитки по правилам WitchCraft. Без DOM.
    Свиток — одно заклинание («Свиток: Огненная стрела»).
@@ -52781,7 +52794,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060308"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060308"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060308"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060308"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060457"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060457"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060457"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060457"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

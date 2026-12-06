@@ -31846,12 +31846,16 @@ G.C = C;
 const R = G.R, C = G.C, B = G.B, Q = G.Q || {};
 if (!R || !C || !C.sceneOf || !DATA || !DATA.spellById) return;
 C.CHARM = Object.assign({MUL: 3, BLOOD: 3, OLD_MIN: 7, OLD_DICE: 21, OLD_FAST: 10, POSS_Q: 3, CHARM_DAYS: 1, LUCK_WAIT: [3, 7], LUCK_DAYS: 12, LUCK_MUL: 0.8,
-  CURSE_DAYS: 14, CURSE_MW: 0.35, HEAT_EVIL: 3, HEAT_GRAY: 1, SNITCH: 0.18, RAIN_AGAIN: 30, RAIN_REP: 2, PRIV_REL: 62, PRIV_SEE: 17, PRIV_LEAVE: [7, 21], RITE_OKO: 0.6, RITE_VIL: 0.35}, C.CHARM || {});
+  CURSE_DAYS: 14, CURSE_MW: 0.35, HEAT_EVIL: 3, HEAT_GRAY: 1, SNITCH: 0.18, RAIN_AGAIN: 30, RAIN_REP: 2, PRIV_REL: 62, PRIV_SEE: 17, PRIV_LEAVE: [7, 21], RITE_OKO: 0.6, RITE_VIL: 0.35, PV_STEP: [10, 18], PV_LEAVE: [10, 25], PV_SEE: 2, PV_SEE_WED: 4, PV_SEE_AFTER: 7}, C.CHARM || {});
 const K = () => C.CHARM;
 const day = g => (g && g.day) || 1, now = g => day(g) * 4 + ((g && g.time) || 0);
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
 const first = n => String(n || '').split(' ')[0];
 const SP = id => DATA.spellById[id];
+/* «Приворот» (Ник 6.12): чёрная магия второго круга, только вне боя, только на другой пол. Повешен удачно — человек сам, быстро,
+   влюбляется в заклинателя: расположение растёт день за днём до предела. Женат или замужем — со всеми вытекающими (уйдёт из дома).
+   Распознать: в миг заклятия — как у всех чар (устоял и разбирается — понял); потом — близкие, спустя время, по случаю. */
+/* само заклинание — в spell_privorot.js (раньше свитков, чтобы был свиток) */
 const sx = (x, m, f) => (x && x.sex === 'f' ? f : m);
 const lvl = g => Math.max(1, ...(C.alive(g) || []).map(h => h.level || 1));
 const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
@@ -31861,7 +31865,7 @@ const EVIL = ['black', 'necro'], GRAY = ['astro', 'alchem'];
 const KNOW_RX = /книжн|жрец|жрица|волхв|знахар|ведьмак|ведьмачк|колдун|ведьм|чаровни|звездочёт|дознават/i;
 
 /* ---------- кто колдует ---------- */
-const casterFor = (g, ids) => { let best = null; (C.alive(g) || []).filter(h => h.kind !== 'merc' && Array.isArray(h.spells)).forEach(h => ids.forEach(id => { const s = SP(id); if (!s || !h.spells.includes(id)) return;
+const casterFor = (g, ids, ok0) => { let best = null; (C.alive(g) || []).filter(h => h.kind !== 'merc' && Array.isArray(h.spells) && (!ok0 || ok0(h))).forEach(h => ids.forEach(id => { const s = SP(id); if (!s || !h.spells.includes(id)) return;
   const cost = R.spellCost(h, s) * K().MUL; const ok = (h.power || 0) >= cost; if (!best || (ok && !best.ok) || (ok === best.ok && cost < best.cost)) best = {h, s, cost, ok}; })); return best; };
 const statOf = s => s.school === 'black' ? 'cha' : s.school === 'necro' ? 'wis' : 'int';
 /* вера и обереги (Ник 5.12): некрещёные Оком и без оберегов — обычная слабая защита; крещёные, с оберегом, сильно верующие — шансы
@@ -31905,7 +31909,7 @@ const possessed = (g, P) => (S(g).poss[P.pid] || 0) > now(g);
 const SPELLS = {
   mem: ['astro_poterya_pamyati', 'black_zabyvchivost'], poss: ['black_oderzhimost'], charm: ['astro_ocharovat_personu', 'black_ocharovanie'],
   old: ['necro_starenie'], luck: ['black_neudacha'], curse: ['black_proklyatie'], hvor: ['black_hvor'],
-  grad: ['black_vyzov_grada'], groza: ['black_groza'], fire: ['black_pozhar'],
+  grad: ['black_vyzov_grada'], groza: ['black_groza'], fire: ['black_pozhar'], privorot: ['black_privorot'],
 };
 const has = (g, k) => !!casterFor(g, SPELLS[k]);
 const lab = (g, k, t) => { const c = casterFor(g, SPELLS[k]); return c ? `«${c.s.name}»: ${t}` : t; };
@@ -31933,6 +31937,20 @@ const actsFor = (g, P, id) => { const out = []; if (!P || P.age === 'kid') retur
   if (!((s.charm[P.pid] || 0) >= day(g))) push('charm', `расположить к себе на день`, g2 => cast(g2, SPELLS.charm, P, () => { S(g2).charm[P.pid] = day(g2) + K().CHARM_DAYS - 1;
     try { if (P.k === 'm' && C.relAdd) C.relAdd(g2, P.role, P.at, 10, 'чары'); const t = tfRec(g2, P); if (t) t.rel = Math.min(100, (t.rel || 0) + 15); const k = kvRec(g2, P); if (k) k.rel = Math.min(100, (k.rel || 0) + 5); } catch (e) {}
     return `${first(P.n)} вдруг теплеет лицом: будто знает тебя сто лет. На сегодня ты ${sx(P, 'ему', 'ей')} свой.`; }));
+  /* приворот: на другой пол, взрослого; заклинатель — герой другого пола */
+  { const adultP = !(typeof P.age === 'number' && P.age < 18) && P.age !== 'kid' && P.age !== 'teen', pv = (s.pv = s.pv || {})[P.pid];
+    const okH = h => h.sex && P.sex && h.sex !== P.sex && !(C.ageOf && C.ageOf(h) < 18);
+    const c = P.sex && adultP && P.k !== 'trd' && !(pv && !pv.off) ? casterFor(g, SPELLS.privorot, okH) : null;
+    if (c) out.push({t: `«${c.s.name}»: приворожить ${sx(P, 'его', 'её')} к себе`, dis: c.ok ? '' : `нужно ${c.cost} Силы`, fn: g2 => { const H = casterFor(g2, SPELLS.privorot, okH); if (!H || !H.ok) return {err: 'не хватает Силы'};
+      const r = cast(g2, SPELLS.privorot, P, h => { (S(g2).pv = S(g2).pv || {})[P.pid] = {h: h.id, d: day(g2), at, k: P.k, id: P.id, role: P.role, n: P.n, sex: P.sex};
+        const k = kvRec(g2, P); if (k) { k.hid = h.id; delete k.cold; k.rel = Math.max(k.rel || 0, 15) + 10; k.privDay = day(g2);
+          if (k.st === 'wife') k.privLeave = day(g2) + K().PV_LEAVE[0] + R.d(K().PV_LEAVE[1] - K().PV_LEAVE[0] + 1) - 1; }
+        const t = tfRec(g2, P); if (t) { t.rel = Math.min(100, (t.rel || 0) + 10); delete t.cold; }
+        try { if (P.k === 'm' && C.relAdd) C.relAdd(g2, P.role, P.at, 10, 'приворот'); } catch (e) {}
+        const wed = (k && k.st === 'wife') || (t && t.st === 'wife') || P.wife === 'wed';
+        return `Ты шепчешь ${sx(P, 'его', 'её')} имя над прядью, капаешь воском — и ловишь взгляд. ${first(P.n)} вдруг сбивается на полуслове и смотрит на тебя так, будто увидел${sx(P, '', 'а')} впервые. Ещё ничего не случилось. Но с этого дня ${sx(P, 'он', 'она')} будет думать о тебе — всё чаще, всё жарче — и не поймёт отчего.` +
+          (wed ? ` А дома у ${sx(P, 'него', 'неё')} — ${sx(P, 'жена', 'муж')}. Долго так не продержится.` : ''); });
+      return r; }}); }
   /* старение: на мужа чужой жены или на мужчину */
   const k1 = kvRec(g, P); if (k1 && k1.st === 'wife' && !s.old.some(o => o.kv === k1.id)) push('old', `наслать старость на ${sx(P, 'жену', 'мужа')}${k1.husbN ? ' — ' + k1.husbN : ''}`, g2 => cast(g2, SPELLS.old, {pid: 'husb:' + k1.id, n: k1.husbN || 'муж', sex: 'm', at: k1.at, t: ''}, () => {
     const d = K().OLD_MIN - 1 + R.d(K().OLD_DICE); S(g2).old.push({kv: k1.id, at: k1.at, n: k1.husbN || 'муж', die: day(g2) + d, fast: d <= K().OLD_FAST ? 1 : 0, cast: day(g2)});
@@ -32036,6 +32054,19 @@ const hvorOpt = (g, id, sc) => { const c = casterFor(g, SPELLS.hvor); if (!c) re
 
 /* ---------- ход времени: старение, бегство из бани ---------- */
 const tick = g => { if (!g || !g.charm || g.charm.tickD === day(g)) return; const s = S(g); s.tickD = day(g);
+  /* приворот героя: каждый день — сильнее; близкие могут распознать */
+  Object.keys(s.pv || {}).forEach(pid => { const v = s.pv[pid]; if (!v || v.off) return; const P = {pid, k: v.k, id: v.id, at: v.at, role: v.role, n: v.n, sex: v.sex};
+    const k = kvRec(g, P), t = tfRec(g, P), hh = (g.heroes || []).find(x => x.id === v.h);
+    if ((k && ['gone', 'dead'].includes(k.st)) || (t && t.gone) || !hh || hh.dead) { v.off = 'gone'; return; }
+    const wed = (k && k.st === 'wife') || (t && t.st === 'wife');
+    if (day(g) - v.d >= K().PV_SEE_AFTER && R.rand() * 100 < (wed ? K().PV_SEE_WED : K().PV_SEE)) { v.off = 'seen'; v.seen = day(g);
+      if (k) { k.rel = Math.min(k.rel || 0, 15); k.cold = 1; delete k.privLeave; } if (t) { t.rel = Math.min(t.rel || 0, 10); t.cold = 1; }
+      try { if (v.k === 'm' && C.relAdd) C.relAdd(g, v.role, v.at, -40, 'распознали приворот'); } catch (e) {}
+      heat(g, v.at, 2, hh); try { if (C.repAdd) C.repAdd(g, v.at, -1, 'приворот распознан'); } catch (e) {}
+      C.note(g, `${first(v.n)} как подменили — и близкие это заметили. ${wed ? sx(v, 'Жена', 'Муж') : sx(v, 'Мать', 'Мать')} нашла под порогом восковой узелок с волосом и потащила ${sx(v, 'его', 'её')} к знахарке. Приворот снят. На ${hh.name.split(' ')[0]} теперь глядят как на колдуна, а ${first(v.n)} — как на чужого.`); return; }
+    const st = K().PV_STEP[0] + R.d(K().PV_STEP[1] - K().PV_STEP[0] + 1) - 1;
+    if (k) k.rel = Math.min(100, (k.rel || 0) + st); if (t) t.rel = Math.min(100, (t.rel || 0) + st);
+    try { if (v.k === 'm' && C.relAdd) C.relAdd(g, v.role, v.at, st, 'приворот'); } catch (e) {} });
   /* приворожённая замужняя уходит от мужа */
   Object.values(g.kvLoc || {}).forEach(x => { if (!x || !x.privLeave || day(g) < x.privLeave) return; delete x.privLeave; if (x.st !== 'wife') return;
     x.st = 'left'; x.leftDay = day(g); if (x.hb) x.hb.knows = 1; try { if (C.repAdd) C.repAdd(g, x.at, -2, 'скандал: ушла от мужа'); } catch (e) {}
@@ -32072,13 +32103,16 @@ if (C.OUTCAST && C.outCastOpts && C.outCast) {
   if (SP('necro_golosa_duhov')) C.OUTCAST.necro_golosa_duhov = 'dead';
   if (SP('white_dozhd')) C.OUTCAST.white_dozhd = 'rain';
   C.PEACE_TEXT = Object.assign(C.PEACE_TEXT || {}, {dead: 'Вне боя: говорить с мёртвыми, как с лучшими друзьями, — убитый недавно враг или вожак, умерший в этом месте. Выдают всё. Упокоенные молчат.',
-    rain: 'Вне боя: в тёплую пору — дождь над полями села. Село благодарно, староста платит; Око косится.'});
+    rain: 'Вне боя: в тёплую пору — дождь над полями села. Село благодарно, староста платит; Око косится.',
+    privorot: 'Вне боя: в разговоре с человеком другого пола — «Приворожить к себе». День за днём влюбляется сам. Женатый уходит из дома. Близкие могут распознать.'});
+  if (SP('black_privorot')) C.OUTCAST.black_privorot = 'privorot';
   const deadHere = g => { const s = S(g), out = [];
     (s.dead || []).filter(d => day(g) - d.day <= 7).forEach(d => out.push({t: `${d.boss ? 'вожак ' : ''}${d.n}`, arg: 'b:' + d.id, d}));
     try { if (C.tfPeople && !g.pos) C.tfPeople(g, g.loc).filter(p => p.gone && p.age !== 'kid').slice(-4).forEach(p => out.push({t: `${p.n} (умер${p.sex === 'f' ? 'ла' : ''} здесь)`, arg: 't:' + p.id, p})); } catch (e) {}
     return out; };
   const rested = (g, key, town) => { const s = S(g); if (s.rite[key] != null) return s.rite[key]; return (s.rite[key] = (hsh(key + '|rite') % 100) < (town ? K().RITE_OKO : K().RITE_VIL) * 100 ? 1 : 0); };
-  const oo0 = C.outCastOpts; C.outCastOpts = function (g, h, id) { const k = C.OUTCAST[id]; if (k !== 'dead' && k !== 'rain') return oo0.apply(this, arguments);
+  const oo0 = C.outCastOpts; C.outCastOpts = function (g, h, id) { const k = C.OUTCAST[id]; if (k === 'privorot') return [{t: 'Творится в разговоре с человеком', arg: '', why: 'только в разговоре с человеком другого пола'}];
+    if (k !== 'dead' && k !== 'rain') return oo0.apply(this, arguments);
     const s = SP(id); if (!s || !(h.spells || []).includes(id)) return []; const cost = R.spellCost(h, s), why = (h.power || 0) < cost ? `нужно ${cost} Силы` : '';
     if (k === 'dead') { const L = deadHere(g); return L.length ? L.map(x => ({t: 'Позвать: ' + x.t, arg: x.arg, why})) : [{t: 'Позвать мёртвого', arg: '', why: 'здесь некого звать — ни свежих тел, ни недавно умерших'}]; }
     const n = nodes(g)[g.loc]; const ok = n && ['село', 'хутор', 'выселки', 'подворье'].includes(n.kind) && !g.pos; const was = S(g).rain[g.loc];
@@ -32715,7 +32749,7 @@ const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
 const NAME = {suhota: 'сухота', neud: 'неудача', koshmar: 'кошмары', hvor: 'дурная хворь'};
 /* кто какое заклинание знает — тот и видит */
 const SPELL = {suhota: ['black_porcha', 'black_proklyatie'], neud: ['black_neudacha', 'black_proklyatie'], koshmar: ['black_sglaz', 'black_proklyatie'], hvor: ['black_hvor', 'black_proklyatie'],
-  priv: ['black_ocharovanie', 'astro_ocharovat_personu']};
+  priv: ['black_privorot', 'black_ocharovanie', 'astro_ocharovat_personu']};
 C.CKNOW_SPELL = SPELL;
 /* порчи на герое: ключ — на этот раз (новая порча — снова тайна) */
 const list = (g, h) => { const L = []; if (!h) return L;
