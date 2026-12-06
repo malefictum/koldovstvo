@@ -431,3 +431,90 @@ if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { c
   return out.filter(x => !(x && BED_ST.test(String(x.t || '')) && /любв|постел|ноч|женщин|мужчин|ласк|страст/i.test(String(x.t || '') + String(x.why || '')))); }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* lichina.js */
+/* Колдовство — Личина чёрного мага (Ник 6.12: «Личина — в смысле ТЫ меняешь свою личину. На сутки можно выбрать себе
+   противоположный пол. Характеристики те же, но ты скрываешься от всех. НО! ты можешь уже и вести себя как противоположный пол»).
+   • Вне боя: «Принять личину» — на сутки герой становится другого пола: другое лицо (портрет), другое имя (одно и то же
+     у этого героя каждый раз — его второе «я»), пол — для всех: баня, весёлый дом, заигрывания, ночи, разговоры.
+     Характеристики, умения, вещи, раны — свои.
+   • Скрывается: дела, сделанные в личине, молва пишет на чужака, а не на героя.
+   • Чего не бывает: детей (тело — морок, не плоть), сватовства и венчания.
+   • Держится на Силе (Ник 6.12: «колдун тратит 1 Силу на 2 часа, в отличие от книжника»): колдун — 1 Силу за каждые два часа,
+     книжник и прочие — за каждый час. Сила иссякла — личина спадает. Дольше суток не держится.
+   • Снять раньше — даром. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = G.Q;
+if (!R || !C || !C.outCastOpts || !C.outCast) return;
+const ID = 'black_lichina';
+const HOURS = 24;
+const day = g => (g && g.day) || 1;
+const nowH = g => day(g) * 24 + ((g && g.time) || 0) * 6 + ((g && g.walk) || 0); // без перехода через полночь
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const heroesOf = g => (g && g.heroes) || [];
+const other = s => (s === 'f' ? 'm' : 'f');
+C.inLichina = h => !!(h && h.lich);
+const SP = (DATA.spellById || {})[ID];
+if (SP) SP.effect = 'Лицо, голос и пол меняются полностью — до суток, пока платишь Силу (колдун — 1 на два часа, книжник — 1 в час): другое имя, другое обличье, и вести себя можно как человек другого пола. Характеристики свои. Запах, аура и «Зрение Мага» выдают подлинник.';
+if (C.OUTCAST) C.OUTCAST[ID] = 'lichina';
+if (C.PEACE_TEXT) C.PEACE_TEXT.lichina = 'Вне боя: до суток (пока хватает Силы) принять облик человека другого пола — с иным лицом и именем. Дела в личине молва пишет на чужака; детей и венчания в личине не бывает.';
+
+/* второе «я»: имя и лицо — одни и те же у этого героя */
+const aliasOf = (g, h, sex) => { h.lichAlias = h.lichAlias || {}; if (h.lichAlias[sex]) return h.lichAlias[sex];
+  let n = ''; const r0 = R.rand; try { let s = hsh(h.id + '|lich|' + sex); R.rand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; const p = Q && Q.person ? Q.person(g, sex, h.people || 'nolgrim') : null; n = p && p.n ? String(p.n).split(' ')[0] : ''; } catch (e) {} finally { R.rand = r0; }
+  if (!n) n = sex === 'm' ? 'Ждан' : 'Любава';
+  const L = sex === 'm' ? (C.PORTRAITS_M || []) : (C.PORTRAITS_F || []); const face = L.length ? L[hsh(h.id + '|face|' + sex) % L.length] : h.portrait;
+  return (h.lichAlias[sex] = {n, face}); };
+
+C.lichinaOn = function (g, h) { if (!h || h.lich) return null; const sex = other(h.sex), a = aliasOf(g, h, sex);
+  h.lich = {sex0: h.sex, name0: h.name, face0: h.portrait, until: nowH(g) + HOURS, paid: nowH(g)};
+  h.sex = sex; h.name = a.n; h.portrait = a.face; return h.lich; };
+C.lichinaOff = function (g, h, why) { if (!h || !h.lich) return null; const L = h.lich, was = h.name;
+  h.sex = L.sex0; h.name = L.name0; h.portrait = L.face0; delete h.lich;
+  const t = why === 'dry' ? `Сила иссякла — и личина спадает. ${was} снова ${h.name}.` : why === 'self' ? `${was} проводит ладонью по лицу — и морок стекает, как вода: снова ${h.name}.` : `Личина спадает: сутки прошли. ${was} снова ${h.name}.`;
+  try { C.note(g, t); } catch (e) {} return t; };
+C.lichRate = h => (h && h.cls === 'charovnik' ? 2 : 1); // часов на одну Силу
+const expire = g => { const now = nowH(g); heroesOf(g).concat(g && g.mercs || []).forEach(h => { if (!h || !h.lich) return; const L = h.lich, rate = C.lichRate(h);
+  const end = Math.min(now, L.until), n = Math.floor((end - L.paid) / rate);
+  if (n > 0) { const can = Math.min(n, Math.max(0, h.power || 0)); h.power = (h.power || 0) - can; L.paid += can * rate; if (can < n) { C.lichinaOff(g, h, 'dry'); return; } }
+  if (now >= L.until) C.lichinaOff(g, h); }); };
+
+/* ---------- чары вне боя ---------- */
+const opts0 = C.outCastOpts;
+C.outCastOpts = function (g, h, id) { if (id !== ID) return opts0.apply(this, arguments);
+  if (!h || !(h.spells || []).includes(ID) || !SP) return [];
+  if (h.lich) return [{t: `Сбросить личину — снова ${h.lich.name0}`, arg: 'off', why: ''}];
+  const cost = R.spellCost(h, SP), why = (h.power || 0) < cost ? `нужно ${cost} Силы` : '';
+  return [{t: (h.sex === 'f' ? 'Принять личину мужчины' : 'Принять личину женщины') + (C.lichRate(h) === 2 ? ' — держится на Силе: одна на два часа' : ' — держится на Силе: одна в час'), arg: 'on', why}]; };
+const cast0 = C.outCast;
+C.outCast = function (g, h, id, arg) { if (id !== ID) return cast0.apply(this, arguments);
+  const o = C.outCastOpts(g, h, id).find(x => x.arg === arg); if (!o || o.why) return {err: o ? o.why : 'нельзя'};
+  if (arg === 'off') { const t = C.lichinaOff(g, h, 'self'); return {ok: true, text: t}; }
+  h.power -= R.spellCost(h, SP); const n0 = h.name; C.lichinaOn(g, h);
+  const t = h.sex === 'm' ? `${n0} шепчет «Rel Quas Mani» — и из зеркала воды на неё смотрит чужой мужчина. Голос ниже, плечи шире, шаг тяжелее. Пока хватит Силы, ${h.name} — так его и зовут.`
+    : `${n0} шепчет «Rel Quas Mani» — и из зеркала воды на него смотрит чужая женщина. Голос выше, руки тоньше, шаг лёгкий. Пока хватит Силы, ${h.name} — так её и зовут.`;
+  C.note(g, t); return {ok: true, text: t}; };
+
+/* ---------- время: сутки прошли — спадает ---------- */
+if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const r = ps0.apply(this, arguments); try { expire(g); } catch (e) {} return r; }; }
+const so0 = C.sceneOf; C.sceneOf = function (g, id) { try { expire(g); } catch (e) {} const sc = so0.apply(this, arguments);
+  try { /* в личине под венец не идут */
+    if (sc && Array.isArray(sc.choices)) sc.choices = sc.choices.map(c => { const hh = c && c.own && heroesOf(g).find(x => x.id === c.own); return hh && hh.lich && /^Посвататься|^Сватать|свадьб|Повенчаться|под звезд/i.test(String(c.label || c.t || '')) ? Object.assign({}, c, {dis: 'в личине под венец не идут', if: () => false, off: 'в личине под венец не идут'}) : c; });
+    if (sc && id === 'kv_local' && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur), hh = r && heroesOf(g).find(x => x.id === r.hid); if (hh && hh.lich && Array.isArray(sc.choices)) sc.choices = sc.choices.filter(c => !/^Посвататься|^Сватать|свадьб|Повенчаться/i.test(String(c.label || c.t || ''))); }
+  } catch (e) {}
+  return sc; };
+
+/* ---------- детей в личине не бывает ---------- */
+if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { if (h && h.lich) return null; return mk0.apply(this, arguments); }; }
+if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { try { const rr = (g.folkRel || {})[key], hh = rr && heroesOf(g).find(x => x.id === rr.who); if (hh && hh.lich) return null; } catch (e) {} return kn0.apply(this, arguments); }; }
+
+/* ---------- молва: дела в личине — на чужака ---------- */
+if (C.molvaAdd) { const ma0 = C.molvaAdd; C.molvaAdd = function (g, e) { try { const hh = e && e.hid && heroesOf(g).find(x => x.id === e.hid); if (hh && hh.lich) e = Object.assign({}, e, {hid: '', txt: String(e.txt || '').split(hh.name).join('чужак')}); } catch (e2) {} return ma0.call(this, g, e); }; }
+
+/* ---------- «Состояние» ---------- */
+if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
+  try { if (h && h.lich && Array.isArray(out)) { const left = h.lich.until - nowH(g); out.unshift({t: `в личине: ${h.lich.sex0 === 'f' ? 'мужчина' : 'женщина'}`, cls: '', why: `Под мороком — ${h.name}; настоящее имя — ${h.lich.name0}. ${left > 12 ? 'Продержится долго, если хватит Силы.' : left > 3 ? 'Спадёт к ночи.' : 'Вот-вот спадёт.'} Морок пьёт Силу: ${C.lichRate(h) === 2 ? 'одну за два часа' : 'одну каждый час'}. Детей и венчания в личине не бывает; дела молва пишет на чужака.`}); } } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
