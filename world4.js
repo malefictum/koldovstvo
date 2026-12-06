@@ -4609,6 +4609,25 @@ const glimpse = (g, m, nm, zone, salt, noMark) => { const b = C.buildOf ? C.buil
   let t = pick(L, salt + nm + zone).replace(/\{nG\}/g, decl(nm, 'g')).replace(/\{n\}/g, nm);
   try { const lk = C.looksOf ? C.looksOf(g, m) : null; if (!noMark && lk && lk.mark && hsh(salt + nm + 'mk') % 3 === 0) t += ` А вот и её примета — ${lk.mark}; ты целуешь её, как знакомую.`; } catch (e) {}
   return t; };
+/* ведёт он (Ник 6.12: «а герой-мужчина разве не может в групповых сценах вести сам?») — тогда он решает, кто, как и когда */
+const H_OPEN = ['Ты не ждёшь, пока они решат за тебя: берёшь {aA} за руку, {bA} — за другую и ведёшь к {bedD}. «Раздевайтесь», — говоришь ты, и {all} слушаются, переглянувшись с весёлым испугом.',
+  '«Сегодня веду я», — говоришь ты, и {all} притихают, как девчонки, которых застали за шалостью, — а глаза у них блестят.',
+  'Ты садишься и молча смотришь на них, пока {all} не замолкают сами. Потом киваешь {aD}: «Ты первая». Остальные переглядываются — и ждут, не смея спорить.'];
+const H_UND = ['Ты раздеваешь их сам, одну за другой, не торопясь: развязываешь пояса, стягиваешь рубахи, распускаешь косы, — и каждая стоит перед тобой, пока ты не скажешь: «Следующая».',
+  'Ты велишь им раздеться самим — медленно, у тебя на глазах, — и смотришь, не говоря ни слова, пока последняя рубаха не падает к ногам.'];
+const H_TOUCH = ['Ты целуешь {aA} долго, властно, держа за затылок, а {bD} велишь ждать — и она ждёт, кусая губы.',
+  'Ты проводишь ладонью по {aD} от шеи до бёдер — медленно, как по своей, — а {b} смотрит и дышит всё чаще, пока ты не поманишь её пальцем.'];
+const H_POSE = [{t: 'Ты ставишь {aA} и {bA} рядом на колени, плечом к плечу, и берёшь по очереди, сзади, держа за бёдра; шлепки и стоны чередуются, и каждая подаётся назад, когда ты возвращаешься к ней.', za: 'back', zb: 'back'},
+  {t: 'Ты укладываешь {aA} на спину, а {bA} сажаешь рядом и велишь смотреть; ты берёшь одну, не сводя глаз с другой, и та краснеет до ключиц, но не отводит взгляда.', za: 'front', zb: 'whole'},
+  {t: 'Ты сажаешь {aA} на себя верхом и держишь за бёдра, задавая ход сам, а {bA} притягиваешь к себе за косу и целуешь, пока она не обмякает.', za: 'front', zb: 'front'},
+  {t: 'Ты переворачиваешь {aA} на живот, а {bD} велишь лечь рядом так же; берёшь одну, потом другую, а они держатся за руки и вздрагивают от каждого твоего движения.', za: 'back', zb: 'back'}];
+const H_POSE3 = [{t: 'Ты ставишь их перед собой на колени — {a}, {b}, {c}, — и обходишь сзади, как воевода строй; каждая получает тебя по очереди, и каждая ждёт своего, затаив дыхание.', za: 'back', zb: 'back', zc: 'back'},
+  {t: 'Ты укладываешь {aA} на спину и берёшь её, а {bA} и {cA} держишь за руки по обе стороны — и они не смеют отпустить, пока ты не позволишь.', za: 'front', zb: 'whole', zc: 'whole'}];
+const H_SWAP = ['Ты сам решаешь, когда меняться: отпускаешь {aA} и тянешь к себе {bA} — та ахает, но послушно подаётся навстречу.',
+  '«Хватит», — говоришь ты {aD} на самом пике, и она стонет от обиды; а ты уже берёшь {bA}, и та смеётся — победно.'];
+const H_PEAK = ['Ты доводишь их одну за другой — сначала {aA}, потом {bA}, — и только когда последняя бьётся под тобой, отпускаешь себя.',
+  'Ты держишься дольше, чем они думали: сначала затихает {a}, потом {b}, — и только тогда ты отдаёшь себя {lastD}, и она кричит, не стыдясь никого.'];
+const H_SAY = ['«Вот это муж», — шепчет {nx}, глядя на тебя снизу, — без насмешки, с уважением.', 'Утром {nx} говорит негромко: «Ты сегодня был как вожак стаи. Нам такое нравится».', '«Слушаюсь, хозяин», — смеётся {nx}, но в смехе — только тепло.'];
 const decl = (n, c) => { try { return G.Q && G.Q.decl ? G.Q.decl(n, 'f')[c] : n; } catch (e) { return n; } };
 const groupNight = (g, h, L, where, tier) => { let place = placeOf(where, tier); try { if (place === 'koster' && (C.seasonOf ? C.seasonOf(g) : 'summer') === 'summer' && hsh(h.id + day(g) + 'reka') % 100 < 25) place = 'reka'; } catch (e) {} const s = h.id + day(g) + place + L.length, names = callNames(L).slice(0, 5); L = L.slice(0, 5);
   const cold = place === 'koster' && (() => { try { return (C.seasonOf ? C.seasonOf(g) : 'summer') === 'winter'; } catch (e) { return false; } })();
@@ -4616,19 +4635,21 @@ const groupNight = (g, h, L, where, tier) => { let place = placeOf(where, tier);
   const off = hsh(s + 'r') % names.length, R0 = names.map((_, i) => (i + off) % names.length), N = i => names[R0[i % R0.length]], M = i => L[R0[i % R0.length]];
   const restOf = (...ix) => names.filter((_, k) => !ix.map(i => R0[i % R0.length]).includes(k));
   const wall = place === 'koster' || place === 'reka' ? (place === 'reka' ? 'старой иве у воды' : 'стволу старой ели') : place === 'senoval' ? 'балке' : 'бревенчатой стене', bed = place === 'reka' ? 'тёплый песок' : place === 'koster' ? 'плащи' : place === 'senoval' ? 'сено' : 'перину';
-  const f = (t, a, b) => t.replace(/\{a\}/g, N(a)).replace(/\{b\}/g, N(b)).replace(/\{bD\}/g, decl(N(b), 'd')).replace(/\{aA\}/g, decl(N(a), 'a')).replace(/\{bitsA\}/g, bodyBits(g, M(a))).replace(/\{bitsB\}/g, bodyBits(g, M(b)))
-    .replace(/\{all\}/g, listN(names)).replace(/\{n1\}/g, N(0)).replace(/\{last\}/g, N(names.length - 1)).replace(/\{lastD\}/g, decl(N(names.length - 1), 'd')).replace(/\{nx\}/g, names[hsh(s + 'x') % names.length]).replace(/\{wall\}/g, wall).replace(/\{bed\}/g, bed);
+  const f = (t, a, b) => t.replace(/\{a\}/g, N(a)).replace(/\{b\}/g, N(b)).replace(/\{bD\}/g, decl(N(b), 'd')).replace(/\{aA\}/g, decl(N(a), 'a')).replace(/\{bA\}/g, decl(N(b), 'a')).replace(/\{aD\}/g, decl(N(a), 'd')).replace(/\{bitsA\}/g, bodyBits(g, M(a))).replace(/\{bitsB\}/g, bodyBits(g, M(b)))
+    .replace(/\{all\}/g, listN(names)).replace(/\{n1\}/g, N(0)).replace(/\{last\}/g, N(names.length - 1)).replace(/\{lastD\}/g, decl(N(names.length - 1), 'd')).replace(/\{nx\}/g, names[hsh(s + 'x') % names.length]).replace(/\{wall\}/g, wall).replace(/\{bed\}/g, bed).replace(/\{bedD\}/g, place === 'reka' ? 'тёплому песку' : place === 'koster' ? 'плащам' : place === 'senoval' ? 'сену' : 'перине');
+  const lead = hsh(s + 'lead') % 100 < (((h.stats || {}).cha || 10) >= 14 || ((h.stats || {}).str || 10) >= 15 ? 55 : 40); /* ведёт он или они */
   const P = [];
   try { const PL = (C.NHEAT_GEN && C.NHEAT_GEN.PLACE || {})[place]; const pl = PL && (cold && PL.cold ? PL.cold : PL.warm); if (pl && pl.length) P.push(pick(pl, s + 'pl')); } catch (e) {}
-  P.push(f(pick((cold && COLD_OPEN[place]) || OPEN[place] || OPEN.koster, s + 'o'), 0, 1));
-  P.push(f(pick(names.length === 2 ? G_UND[2] : G_UND.n, s + 'u'), 0, 1));
+  P.push(f(pick(lead && place !== 'senoval' && !cold ? H_OPEN : ((cold && COLD_OPEN[place]) || OPEN[place] || OPEN.koster), s + 'o'), 0, 1));
+  P.push(f(pick(lead ? H_UND : (names.length === 2 ? G_UND[2] : G_UND.n), s + 'u'), 0, 1));
   /* тела — по позам: каждая показана, когда она в центре, и с той стороны, с какой её видно; у каждой — не больше двух ракурсов, и не одинаковых */
   const shown = {}; const look = (i, zone) => { const k = R0[i % R0.length], nm = names[k], had = shown[k] || []; if (had.length >= 2) return; let z = zone; if (had.includes(z)) z = ['front', 'back', 'whole'].find(x => !had.includes(x)); shown[k] = had.concat(z); P.push(glimpse(g, L[k], nm, z, s + z, had.length > 0)); };
-  P.push(f(pick(G_TOUCH, s + 't1'), 0, 1));
+  P.push(f(pick(lead ? H_TOUCH : G_TOUCH, s + 't1'), 0, 1));
   /* круг 1: а и б */
   const OKP = G_POSE.map((_, k) => k).filter(k => (!G_POSE[k].only || G_POSE[k].only === place) && !((place === 'koster' || place === 'reka') && /стол|лавк|стен/.test(G_POSE[k].t))), p1 = OKP[hsh(s + 'p1') % OKP.length], Q1 = G_POSE[p1]; const three = names.length >= 3 && place !== 'reka' && hsh(s + 'p3x') % 2 === 0;
-  if (three) { const Q3 = G_POSE3[hsh(s + 'q3') % G_POSE3.length]; P.push(f(Q3.t, 0, 1).replace(/\{c\}/g, N(2))); look(0, Q3.za); look(2, Q3.zc); } else { P.push(f(Q1.t, 0, 1)); look(0, Q1.za); } if (names.length > (three ? 3 : 2)) { const RR = three ? restOf(0, 1, 2) : restOf(0, 1); P.push(f(pick(RR.length > 1 ? G_REST.pl : G_REST.sg, s + 'r1'), 0, 1).replace(/\{rest\}/g, listN(RR))); }
-  P.push(f(pick(G_SWAP, s + 's1'), 0, 1)); look(1, Q1.zb === 'whole' ? 'back' : Q1.zb);
+  if (three) { const Q3 = lead ? H_POSE3[hsh(s + 'q3') % H_POSE3.length] : G_POSE3[hsh(s + 'q3') % G_POSE3.length]; P.push(f(Q3.t, 0, 1).replace(/\{cA\}/g, decl(N(2), 'a')).replace(/\{c\}/g, N(2))); look(0, Q3.za); look(2, Q3.zc); }
+  else if (lead && place !== 'reka') { const QH = H_POSE[hsh(s + 'qh') % H_POSE.length]; P.push(f(QH.t, 0, 1)); look(0, QH.za); } else { P.push(f(Q1.t, 0, 1)); look(0, Q1.za); } if (names.length > (three ? 3 : 2)) { const RR = three ? restOf(0, 1, 2) : restOf(0, 1); P.push(f(pick(RR.length > 1 ? G_REST.pl : G_REST.sg, s + 'r1'), 0, 1).replace(/\{rest\}/g, listN(RR))); }
+  P.push(f(pick(lead ? H_SWAP : G_SWAP, s + 's1'), 0, 1)); look(1, Q1.zb === 'whole' ? 'back' : Q1.zb);
   /* круг 2: в и г (или г один) */
   if (names.length >= 3) { const two = names.length >= 4;
     if (two) { const L2 = OKP.filter(k => k !== p1), Q2 = G_POSE[L2[hsh(s + 'p2') % L2.length]]; P.push(f(Q2.t, 2, 3)); look(2, Q2.za); look(3, Q2.zb); }
@@ -4637,10 +4658,10 @@ const groupNight = (g, h, L, where, tier) => { let place = placeOf(where, tier);
   /* второй ракурс первой — в ритме, если ещё не со всех сторон */
   look(0, 'back');
   P.push(f(pick(G_RHYTHM, s + 'm'), 0, 1));
-  P.push(f(pick(G_PEAK, s + 'k'), 0, 1));
-  P.push(f(pick(G_SAY, s + 'sy'), 0, 1));
+  P.push(f(pick(lead ? H_PEAK : G_PEAK, s + 'k'), 0, 1));
+  P.push(f(pick(lead ? H_SAY : G_SAY, s + 'sy'), 0, 1));
   P.push(f(pick(END, s + 'e'), 0, 1));
-  let out = P.filter(Boolean).map(dot).join(' '); if (place === 'reka') out = out.replace(/по одной, у огня/g, 'по одной, на берегу').replace(/из-под плаща/g, 'с тёплого песка').replace(/под одним плащом/g, 'на одном плаще у воды'); return out; };
+  let out = P.filter(Boolean).map(dot).join(' '); if (place === 'korchma' || place === 'svetlica') out = out.replace(/Огонь трещит, где-то кричит ночная птица/g, 'Лучина трещит, за стеной кто-то ворочается').replace(/под одним плащом/g, 'под одним одеялом').replace(/из-под плаща/g, 'из-под одеяла').replace(/умывается росой/g, 'умывается из кувшина').replace(/по одной, у огня/g, 'по одной, у лучины').replace(/на плащи/g, 'на перину'); if (place === 'reka') out = out.replace(/по одной, у огня/g, 'по одной, на берегу').replace(/из-под плаща/g, 'с тёплого песка').replace(/под одним плащом/g, 'на одном плаще у воды'); return out; };
 /* ---------- одна: генератор в лесном ключе ---------- */
 const oneNight = (g, h, m, where, tier) => { const gap = m.nhLast ? day(g) - m.nhLast : FOREST_GAP() + 1, place = placeOf(where, tier);
   const o = {p: {n: m.name, sex: 'f'}, ref: m, forest: true, place, gapP: gap, gapH: day(g) - (h.nhLast || 0), village: false};
