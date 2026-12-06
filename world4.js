@@ -4513,6 +4513,8 @@ const OPEN = {
     'Горница тесная, но {all} это не смущает: «В землянке зимой и вдесятером спали». Лучину они не гасят — им нравится смотреть.'],
   svetlica: ['В светлице одна перина на всех — им хватает. {all} снимают рубахи, не стесняясь ни тебя, ни друг друга: в лесу стыд другой.',
     'Свечи, перина, мёд в кувшине. {all} пьют из одной чарки по кругу, а потом {n1} задувает свечи все, кроме одной: «Чтобы видеть, кто где»'],
+  reka: ['Ночь тёплая, и {all} тянут тебя к реке — с хохотом, на бегу сбрасывая рубахи на песок, и с визгом влетают в воду.',
+    '{all} уводят тебя вниз по течению, к заводи, где вода тёплая, как парное молоко, а над ней висит туман; раздеваются они на ходу и заходят в реку по пояс, оглядываясь на тебя.'],
   senoval: ['В общей избе храп и чужие локти — {all} переглядываются и, не сговариваясь, уводят тебя на сеновал. Там колко, пахнет летом, и никого.',
     '«Тут спят, как свиньи в хлеву», — морщится {n1}. Через минуту вы все уже на сеновале над конюшней: внизу фыркают кони, наверху — темно, тепло и только ваше.',
     '{all} не ложатся в общем углу ни на миг. Сеновал на задворках, ночь звёздная — «вот это постель», — и плащи летят на сено один за другим.']};
@@ -4564,7 +4566,14 @@ const G_POSE = [
   {t: 'Ты ставишь {aA} на колени и берёшь сзади, держа за бёдра; звонко хлопают её ягодицы о твои бёдра, а {b} лежит перед ней, гладит тебя по рукам и смеётся: «Громче, весь стан разбудишь».', za: 'back', zb: 'front'},
   {t: '{a} садится на тебя верхом спиной к тебе, и ты держишь её за ягодицы, а {b} устраивается у твоей головы и целует тебя, пока у тебя не кончается дыхание.', za: 'back', zb: 'front'},
   {t: '{a} лежит на животе, подсунув под себя свёрнутый плащ, и ты накрываешь её собой; {b} ложится рядом, лицом к тебе, и ловит губами твои стоны.', za: 'back', zb: 'front'},
+  {t: 'Вы заходите в реку по пояс; {a} обвивает тебя ногами, держась за шею, и вода качает вас обоих, а {b} обнимает тебя сзади, прижавшись мокрой грудью к спине.', za: 'front', zb: 'front', only: 'reka'},
+  {t: 'На мелководье {a} стоит на коленях на мокром песке, и ты берёшь её сзади; звонко шлёпают её мокрые ягодицы, а {b} поливает вам спины водой из ладоней и смеётся.', za: 'back', zb: 'front', only: 'reka'},
   {t: '{a} обнимает ствол берёзы, подставив тебе спину, и ты берёшь её сзади, а {b} обнимает тебя самого со спины, прижавшись грудью, и целует в лопатки.', za: 'back', zb: 'front', only: 'koster'}];
+/* на троих сразу: а — с тобой, б и в — тоже с тобой, не друг с другом */
+const G_POSE3 = [{t: '{a} сидит на тебе верхом, {b} целует тебя в губы, а {c} — в грудь и живот; шесть рук на тебе сразу, и ты уже не знаешь, чьи.', za: 'front', zb: 'whole', zc: 'front'},
+  {t: 'Ты берёшь {aA} сзади, на коленях, под звонкие шлепки её ягодиц, а {b} и {c} лежат по обе стороны от неё и целуют тебя по очереди, когда ты наклоняешься.', za: 'back', zb: 'front', zc: 'front'},
+  {t: 'Ты лежишь на спине; {a} сверху, а {b} и {c} прижались к тебе с боков, и обе твои руки заняты ими — ты гладишь их, пока {a} ведёт.', za: 'front', zb: 'back', zc: 'whole'},
+  {t: '{a} лежит на спине, закинув ноги тебе на плечи, {b} обнимает тебя сзади за шею, а {c} гладит тебя по спине и шепчет на ухо, что будет с тобой, когда придёт её черёд.', za: 'front', zb: 'front', zc: 'whole'}];
 const G_SWAP = ['Потом они меняются — без слова, будто сговорились заранее: теперь {b} принимает тебя, а {a}, раскрасневшаяся, ложится рядом и гладит тебя по спине.',
   '{a} уступает место {bD} со смехом: «Твоя очередь, а то лопнешь от зависти». И всё начинается снова, медленнее и жарче.',
   'Когда {a} затихает, обессиленная, {b} тянет тебя к себе: «Теперь я». Ей не нужно повторять дважды.'];
@@ -4601,12 +4610,12 @@ const glimpse = (g, m, nm, zone, salt, noMark) => { const b = C.buildOf ? C.buil
   try { const lk = C.looksOf ? C.looksOf(g, m) : null; if (!noMark && lk && lk.mark && hsh(salt + nm + 'mk') % 3 === 0) t += ` А вот и её примета — ${lk.mark}; ты целуешь её, как знакомую.`; } catch (e) {}
   return t; };
 const decl = (n, c) => { try { return G.Q && G.Q.decl ? G.Q.decl(n, 'f')[c] : n; } catch (e) { return n; } };
-const groupNight = (g, h, L, where, tier) => { const place = placeOf(where, tier), s = h.id + day(g) + place + L.length, names = callNames(L).slice(0, 5); L = L.slice(0, 5);
+const groupNight = (g, h, L, where, tier) => { let place = placeOf(where, tier); try { if (place === 'koster' && (C.seasonOf ? C.seasonOf(g) : 'summer') === 'summer' && hsh(h.id + day(g) + 'reka') % 100 < 25) place = 'reka'; } catch (e) {} const s = h.id + day(g) + place + L.length, names = callNames(L).slice(0, 5); L = L.slice(0, 5);
   const cold = place === 'koster' && (() => { try { return (C.seasonOf ? C.seasonOf(g) : 'summer') === 'winter'; } catch (e) { return false; } })();
   /* роли: первой каждую ночь — другая */
   const off = hsh(s + 'r') % names.length, R0 = names.map((_, i) => (i + off) % names.length), N = i => names[R0[i % R0.length]], M = i => L[R0[i % R0.length]];
   const restOf = (...ix) => names.filter((_, k) => !ix.map(i => R0[i % R0.length]).includes(k));
-  const wall = place === 'koster' ? 'стволу старой ели' : place === 'senoval' ? 'балке' : 'бревенчатой стене', bed = place === 'koster' ? 'плащи' : place === 'senoval' ? 'сено' : 'перину';
+  const wall = place === 'koster' || place === 'reka' ? (place === 'reka' ? 'старой иве у воды' : 'стволу старой ели') : place === 'senoval' ? 'балке' : 'бревенчатой стене', bed = place === 'reka' ? 'тёплый песок' : place === 'koster' ? 'плащи' : place === 'senoval' ? 'сено' : 'перину';
   const f = (t, a, b) => t.replace(/\{a\}/g, N(a)).replace(/\{b\}/g, N(b)).replace(/\{bD\}/g, decl(N(b), 'd')).replace(/\{aA\}/g, decl(N(a), 'a')).replace(/\{bitsA\}/g, bodyBits(g, M(a))).replace(/\{bitsB\}/g, bodyBits(g, M(b)))
     .replace(/\{all\}/g, listN(names)).replace(/\{n1\}/g, N(0)).replace(/\{last\}/g, N(names.length - 1)).replace(/\{lastD\}/g, decl(N(names.length - 1), 'd')).replace(/\{nx\}/g, names[hsh(s + 'x') % names.length]).replace(/\{wall\}/g, wall).replace(/\{bed\}/g, bed);
   const P = [];
@@ -4617,7 +4626,8 @@ const groupNight = (g, h, L, where, tier) => { const place = placeOf(where, tier
   const shown = {}; const look = (i, zone) => { const k = R0[i % R0.length], nm = names[k], had = shown[k] || []; if (had.length >= 2) return; let z = zone; if (had.includes(z)) z = ['front', 'back', 'whole'].find(x => !had.includes(x)); shown[k] = had.concat(z); P.push(glimpse(g, L[k], nm, z, s + z, had.length > 0)); };
   P.push(f(pick(G_TOUCH, s + 't1'), 0, 1));
   /* круг 1: а и б */
-  const OKP = G_POSE.map((_, k) => k).filter(k => (!G_POSE[k].only || G_POSE[k].only === place) && !(place === 'koster' && /стол|лавк|стен/.test(G_POSE[k].t))), p1 = OKP[hsh(s + 'p1') % OKP.length], Q1 = G_POSE[p1]; P.push(f(Q1.t, 0, 1)); look(0, Q1.za); if (names.length > 2) { const RR = restOf(0, 1); P.push(f(pick(RR.length > 1 ? G_REST.pl : G_REST.sg, s + 'r1'), 0, 1).replace(/\{rest\}/g, listN(RR))); }
+  const OKP = G_POSE.map((_, k) => k).filter(k => (!G_POSE[k].only || G_POSE[k].only === place) && !((place === 'koster' || place === 'reka') && /стол|лавк|стен/.test(G_POSE[k].t))), p1 = OKP[hsh(s + 'p1') % OKP.length], Q1 = G_POSE[p1]; const three = names.length >= 3 && place !== 'reka' && hsh(s + 'p3x') % 2 === 0;
+  if (three) { const Q3 = G_POSE3[hsh(s + 'q3') % G_POSE3.length]; P.push(f(Q3.t, 0, 1).replace(/\{c\}/g, N(2))); look(0, Q3.za); look(2, Q3.zc); } else { P.push(f(Q1.t, 0, 1)); look(0, Q1.za); } if (names.length > (three ? 3 : 2)) { const RR = three ? restOf(0, 1, 2) : restOf(0, 1); P.push(f(pick(RR.length > 1 ? G_REST.pl : G_REST.sg, s + 'r1'), 0, 1).replace(/\{rest\}/g, listN(RR))); }
   P.push(f(pick(G_SWAP, s + 's1'), 0, 1)); look(1, Q1.zb === 'whole' ? 'back' : Q1.zb);
   /* круг 2: в и г (или г один) */
   if (names.length >= 3) { const two = names.length >= 4;
@@ -4630,7 +4640,7 @@ const groupNight = (g, h, L, where, tier) => { const place = placeOf(where, tier
   P.push(f(pick(G_PEAK, s + 'k'), 0, 1));
   P.push(f(pick(G_SAY, s + 'sy'), 0, 1));
   P.push(f(pick(END, s + 'e'), 0, 1));
-  return P.filter(Boolean).map(dot).join(' '); };
+  let out = P.filter(Boolean).map(dot).join(' '); if (place === 'reka') out = out.replace(/по одной, у огня/g, 'по одной, на берегу').replace(/из-под плаща/g, 'с тёплого песка').replace(/под одним плащом/g, 'на одном плаще у воды'); return out; };
 /* ---------- одна: генератор в лесном ключе ---------- */
 const oneNight = (g, h, m, where, tier) => { const gap = m.nhLast ? day(g) - m.nhLast : FOREST_GAP() + 1, place = placeOf(where, tier);
   const o = {p: {n: m.name, sex: 'f'}, ref: m, forest: true, place, gapP: gap, gapH: day(g) - (h.nhLast || 0), village: false};
@@ -30388,7 +30398,7 @@ const pickU = (g, L, tag, salt) => { if (!L || !L.length) return null; if (BAN_P
 const seasonCold = g => { try { return (C.seasonOf ? C.seasonOf(g) : 'summer') === 'winter'; } catch (e) { return false; } };
 C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '') + '|' + mode, sx = p.sex === 'm' ? 'm' : 'f';
   let place = o.place || 'izba'; if (place === 'izba' && !seasonCold(g) && o.village && hsh(salt + 'sv') % 100 < K().SENOVAL * 100) place = 'senoval';
-  BAN_PL = ({koster: /порог|очаг|постел|печ|лавк|подушк|свеч|лучин|одеял|сен[иях]|стен[уеыа]|изб|на полу|потол/i, senoval: /печ|лавк|подушк|свеч|лучин|сен[иях]|постел|одеял|на полу/i, lesnaya: /лавк|печ|сен[иях]|подушк|свеч|ствол|сосн[ыу]|по земле|ветк|ветр|котелк/i, korchma: /печ|шкур|сен[иях]|сено/i, svetlica: /шкур|сен[иях]|сено|лучин/i, banya: /печ|подушк|шкур|постел|лучин/i})[place] || null;
+  BAN_PL = ({reka: /порог|очаг|постел|печ|лавк|подушк|свеч|лучин|одеял|сен[иях]|стен[уеыа]|изб|на полу|потол|стол|костёр|кост[ёе]р[ау]?/i, koster: /порог|очаг|постел|печ|лавк|подушк|свеч|лучин|одеял|сен[иях]|стен[уеыа]|изб|на полу|потол/i, senoval: /печ|лавк|подушк|свеч|лучин|сен[иях]|постел|одеял|на полу/i, lesnaya: /лавк|печ|сен[иях]|подушк|свеч|ствол|сосн[ыу]|по земле|ветк|ветр|котелк/i, korchma: /печ|шкур|сен[иях]|сено/i, svetlica: /шкур|сен[иях]|сено|лучин/i, banya: /печ|подушк|шкур|постел|лучин/i})[place] || null;
   if (mode === 'wild' && !(o.gapP > K().FOREST)) { const AW = /седмиц|Где был|оставил|ждал|звала тебя каждую|так надолго|Чужим дымом|кончено ожидание/i; BAN_PL = BAN_PL ? new RegExp(BAN_PL.source + '|' + AW.source, 'i') : AW; } // жаркая, но не после разлуки — без «где был»
   const PL = PLACE[place] || PLACE.izba, cold = seasonCold(g) && PL.cold, pl = cold ? PL.cold : PL.warm;
   const bodyM = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode, BM = BODY[bodyM] || BODY.usual;
@@ -30405,7 +30415,7 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt =
   const tch = lead ? LEAD.touch : sub(TOUCH, tk) || (sx === 'm' ? TOUCH.spok.m : TOUCH.hot.f), und2 = lead ? (mode === 'hot' && hsh(salt + 'uh') % 2 ? LEAD.undressHot : LEAD.undress) : und, open2 = lead && hsh(salt + 'lo') % 2 ? LEAD.open : OPEN[mode];
   const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, open2, 'O' + mode + (lead ? 'L' : ''), salt), pickU(g, und2, 'U' + tk + sx + (lead ? 'L' : ''), salt), (fig.length === 1 ? fig[0] : pickU(g, fig, 'F' + mode + sx, salt)), pickU(g, tch, 'T' + tk + sx + (lead ? 'L' : ''), salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
   const pm = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode;
-  const said = parts.filter(Boolean).join(' '), KW = ['сверху', 'спиной', 'стен', 'на боку', 'на колени', 'ногами'], PL0 = lead ? LEAD.pose : POSE[pm][sx] || POSE[pm].f, PB0 = C.POSE_PLACE_BAN && C.POSE_PLACE_BAN[place], PL1 = PL0.filter(x => !KW.some(k => x.includes(k) && said.includes(k)) && !(PB0 && PB0.test(x)));
+  const said = parts.filter(Boolean).join(' '), KW = ['сверху', 'спиной', 'стен', 'на боку', 'на колени', 'ногами'], PL0 = lead ? LEAD.pose : (C.POSE_AT && C.POSE_AT[place] && C.POSE_AT[place][sx] && hsh(salt + 'pa') % 5 < 4 ? C.POSE_AT[place][sx] : (POSE[pm][sx] || POSE[pm].f)), PB0 = C.POSE_PLACE_BAN && C.POSE_PLACE_BAN[place], PL1 = PL0.filter(x => !KW.some(k => x.includes(k) && said.includes(k)) && !(PB0 && PB0.test(x)));
   parts.push(pickU(g, PL1.length ? PL1 : PL0, 'X' + pm + sx, salt), pickU(g, lead && pm !== 'wild' && pm !== 'forest' ? LEAD.peak : PEAK[pm][sx] || PEAK[pm].f, 'K' + pm + sx + (lead ? 'L' : ''), salt));
   const blood = /кров/.test(parts.filter(Boolean).join(' ')), PB = BAN_PL; if (!blood) BAN_PL = PB ? new RegExp(PB.source + '|кров', 'i') : /кров/i;
   if (hsh(salt + 'say') % 100 < K().SAY * 100) { const sk = mode === 'usual' ? (o.temper || 'spok') : mode; parts.push(lead && hsh(salt + 'ls') % 2 ? pickU(g, LEAD.say, 'SL', salt) : pickU(g, SAY[sk] || SAY.spok, 'S' + sk, salt)); }
@@ -30554,8 +30564,10 @@ const END = {good: ['Под утро ты просыпаешься у него �
 const placeLine = (g, place, s) => { try { const PL = (C.NHEAT_GEN && C.NHEAT_GEN.PLACE || {})[place] || (C.NHEAT_GEN.PLACE || {}).izba; const cold = (C.seasonOf ? C.seasonOf(g) : 'summer') === 'winter';
   const L = ((cold && PL.cold) || PL.warm || []).filter(t => !/(^|[^а-яё])(её|она|ей|неё)([^а-яё]|$)/i.test(t)); return L.length ? pick(L, s + 'pl') : ''; } catch (e) { return ''; } };
 /* у костра нет ни постели, ни лавки, ни лучины — правим слова под место */
-const FIX = {koster: [[/сидя на краю постели/g, 'сидя у огня'], [/к постели/g, 'к плащам'], [/простыню/g, 'плащ'], [/в подушку/g, 'в плащ'], [/скрипит лавка и бьётся о стену/g, 'трещит под вами лапник'], [/скрипит лавка/g, 'трещит лапник'], [/гасит лучину и находит/g, 'отходит от огня и находит'],
+const FIX = {koster: [[/прямо у двери, не дав её закрыть/g, 'прямо у костра, не дав даже сесть'], [/Одежда летит на пол/g, 'Одежда летит на плащи'], [/одежда падает на пол/g, 'одежда падает на плащи'], [/сидя на краю постели/g, 'сидя у огня'], [/к постели/g, 'к плащам'], [/простыню/g, 'плащ'], [/в подушку/g, 'в плащ'], [/скрипит лавка и бьётся о стену/g, 'трещит под вами лапник'], [/скрипит лавка/g, 'трещит лапник'], [/гасит лучину и находит/g, 'отходит от огня и находит'],
     [/Лучина успевает догореть/g, 'Костёр успевает прогореть'], [/Ты сама задвигаешь засов и оборачиваешься\./g, 'Ты уводишь его от огня, за кусты, и оборачиваешься.'], [/толкаешь на лавку/g, 'толкаешь на плащи'], [/слушая его храп/g, 'слушая, как он сопит у огня'], [/на всю избу/g, 'на весь стан'], [/посуда[^,;.]*/g, 'ветки']],
+  reka: [[/прямо у двери, не дав её закрыть/g, 'прямо у воды'], [/Одежда летит на пол/g, 'Одежда летит на песок'], [/одежда падает на пол/g, 'одежда падает на песок'], [/сидя на краю постели/g, 'сидя на берегу'], [/к постели/g, 'к песку'], [/простыню/g, 'траву'], [/в подушку/g, 'в его плечо'], [/скрипит лавка и бьётся о стену/g, 'плещет вода'], [/скрипит лавка/g, 'плещет вода'], [/гасит лучину и находит/g, 'выходит из воды и находит'], [/Лучина успевает догореть/g, 'Луна успевает перейти реку'], [/Ты сама задвигаешь засов и оборачиваешься\./g, 'Ты сбрасываешь рубаху на песок и оборачиваешься.'], [/толкаешь на лавку/g, 'толкаешь на песок'], [/слушая его храп/g, 'слушая реку'], [/на всю избу/g, 'на всю реку'], [/посуда[^,;.]*/g, 'камыши'], [/держишься за его плечи, и каждый его толчок вжимает тебя в брёвна/g, 'держишься за его плечи, и вода плещет вокруг']],
+  banya: [[/гасит лучину и находит/g, 'плещет на камни и находит в пару'], [/Лучина успевает догореть/g, 'Каменка успевает остыть'], [/Ты сама задвигаешь засов и оборачиваешься\./g, 'Ты задвигаешь засов на двери в парную и оборачиваешься.'], [/простыню/g, 'веник'], [/в подушку/g, 'в мокрое полотно'], [/на всю избу/g, 'на всю баню']],
   senoval: [[/скрипит лавка и бьётся о стену/g, 'шуршит сено'], [/скрипит лавка/g, 'шуршит сено'], [/толкаешь на лавку/g, 'толкаешь в сено'], [/простыню/g, 'сено'], [/в подушку/g, 'в сено']]};
 const fixPlace = (t, place) => { (FIX[place] || []).forEach(([a, b]) => { t = t.replace(a, b); }); return t; };
 const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (p.n || '') + '|' + day(g) + '|' + h.id + '|' + mode;
@@ -30569,8 +30581,8 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   P.push(pick(TOUCH, s + 't1')); if (t === 'tender' || t === 'tireless') P.push(pick(TOUCH.filter(x => x !== pick(TOUCH, s + 't1')), s + 't2'));
   P.push(pick(RISE, s + 'r')); P.push(pick(MOVE[t], s + 'm'));
   /* позы (poses_more.js): по нраву и по месту; неутомимый меняет их, остальные — одна */
-  try { const FP = C.FEM_POSE || {}, no = (C.FEM_POSE_NO || {})[o.place || 'izba'] || [], L0 = ((C.FEM_POSE_BY || {})[t] || Object.keys(FP)).filter(k => FP[k] && !no.includes(k));
-    const n = t === 'tireless' ? 3 : t === 'quick' ? 0 : 1, ord = L0.slice().sort((a, b) => hsh(s + a) - hsh(s + b)).slice(0, n);
+  try { const FP = C.FEM_POSE || {}, no = (C.FEM_POSE_NO || {})[o.place || 'izba'] || [], L0 = ((C.FEM_POSE_BY || {})[t] || Object.keys(FP)).concat(((C.FEM_POSE_AT || {})[o.place] || [])).filter((k, i, A) => FP[k] && !no.includes(k) && A.indexOf(k) === i);
+    const n = t === 'tireless' ? 3 : t === 'quick' ? 0 : 1, AT = ((C.FEM_POSE_AT || {})[o.place] || []).filter(k => L0.includes(k)), ord = (AT.length ? [AT[hsh(s + 'at') % AT.length]] : []).concat(L0.filter(k => !AT.includes(k)).sort((a, b) => hsh(s + a) - hsh(s + b))).slice(0, n);
     ord.forEach((k, i) => P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k]))); } catch (e) {}
   /* её наслаждение: быстрый — мимо (иногда, если она голодна, успевает); ровный и грубоватый — чаще да; ласковый и неутомимый — да, а неутомимый — дважды */
   const hit = t === 'quick' ? (md === 'hungry' && hsh(s + 'q') % 3 === 0) : t === 'steady' || t === 'rough' ? hsh(s + 'q') % 5 !== 0 : true;
@@ -30603,7 +30615,7 @@ G.C = C;
 'use strict';
 const C = G.C;
 if (!C || !C.NHEAT_GEN || !C.NHEAT_GEN.POSE) return;
-const P = C.NHEAT_GEN.POSE, more = (mode, L) => { P[mode] = P[mode] || {}; P[mode].f = (P[mode].f || []).concat(L); };
+let P0 = null; const P = C.NHEAT_GEN.POSE, more = (mode, L) => { P[mode] = P[mode] || {}; P[mode].f = (P[mode].f || []).concat(L); };
 /* ---------- герой с женщиной (от его лица) ---------- */
 const SZADI = 'Ты ставишь её на колени и берёшь сзади, держа за бёдра; в тишине звонко хлопают её ягодицы о твои бёдра — раз за разом, всё чаще, — и от этого звука она стонет громче и подаётся тебе навстречу.';
 more('hot', [SZADI,
@@ -30623,6 +30635,26 @@ more('forest', ['Она стоит на коленях на плаще, спин
   'Вы лежите на боку, переплетясь ногами, и она движется волнами, а ты держишь её за бедро, не давая отстраниться.']);
 /* у костра не бывает стола, лавки и стены */
 C.POSE_PLACE_BAN = {koster: /стол|лавк|стен|посуд|подоконник/i, lesnaya: /посуд/i, senoval: /стол|посуд|лавк/i};
+/* ---------- места: баня и река (Ник 6.12: «на реке тоже можно? Да») ---------- */
+P0 = C.NHEAT_GEN.PLACE; if (P0 && !P0.reka) P0.reka = {warm: ['Река шумит в темноте, у берега вода тёплая, как парное молоко, а над водой стелется туман и пахнет аиром.', 'Луна стоит над рекой, и по воде от неё тянется дорожка; на берегу — ваши рубахи и один плащ на двоих.', 'Ночь тёплая, звёздная, у самой воды квакают лягушки и пахнет мокрым песком и ивой.']};
+C.POSE_AT = {
+  banya: {f: ['Ты укладываешь её на полок, на распаренные веники, и она тянет тебя к себе — горячую, скользкую, в каплях пота, — и пар валит так, что не видно ничего, кроме её лица.',
+      'Она садится на полок повыше, а ты стоишь перед ней; она обхватывает тебя ногами, откинувшись к горячим брёвнам, и шепчет: «Сильнее — тут всё равно никто не услышит».',
+      'Ты берёшь её сзади, стоя, а она упирается ладонями в горячую стену; каждый хлопок по распаренным, мокрым ягодицам звенит в парной, как удар веника.',
+      'Она окатывает тебя ледяной водой из ушата — и тут же, пока ты задыхаешься, садится на тебя верхом прямо на мокрой лавке.'],
+    m: ['Он укладывает тебя на полок, на распаренные веники, и нависает над тобой, мокрый, горячий; пар валит так, что видно только его глаза.',
+      'Ты упираешься ладонями в горячие брёвна, а он берёт тебя сзади, стоя; мокрые шлепки звенят в парной, и ты смеёшься и стонешь одновременно.']},
+  reka: {f: ['Ты заходишь с ней в реку по пояс; она обвивает тебя ногами, держась за шею, и вода качает вас обоих — медленно, тягуче, как сама река.',
+      'На мелководье, у самого берега, она ложится на тёплый песок, и волны лижут ей ноги, пока ты берёшь её, а она смеётся и отплёвывается от брызг.',
+      'Ты ставишь её на колени на мокрый песок и берёшь сзади, держа за бёдра; звонко шлёпают её мокрые ягодицы, и лягушки в камышах замолкают от удивления.',
+      'Она стоит в воде по грудь, спиной к тебе, а ты обнимаешь её сзади за грудь, и вы покачиваетесь вместе с течением, почти не двигаясь — и от этого ещё жарче.',
+      'Она прижимается спиной к старой иве у самой воды, обхватив тебя ногами, и ветви полощутся в реке в такт.'],
+    m: ['Он заходит с тобой в реку по пояс; ты обвиваешь его ногами, держась за шею, и вода качает вас обоих — медленно, тягуче, как сама река.',
+      'Он ставит тебя на колени на мокрый песок и берёт сзади; звонко шлёпают твои мокрые ягодицы, а волны лижут тебе колени.']}};
+C.POSE_PLACE_BAN = Object.assign({reka: /стол|лавк|стен|посуд|подоконник|постел|подушк|простын/i}, C.POSE_PLACE_BAN || {});
+/* у костра летом ночь иногда уходит к реке */
+if (C.nightGen) { const ng1 = C.nightGen; C.nightGen = function (g, h, mode, o) { try { if (o && o.place === 'koster' && g && !o.noRiver) { const sum = (C.seasonOf ? C.seasonOf(g) : 'summer'); let x = 2166136261; const sk = String((o.p && o.p.n) || '') + (g.day || 1) + 'reka'; for (let i = 0; i < sk.length; i++) { x ^= sk.charCodeAt(i); x = Math.imul(x, 16777619); }
+    if (sum === 'summer' && (x >>> 0) % 100 < 25) o = Object.assign({}, o, {place: 'reka'}); } } catch (e) {} return ng1.call(this, g, h, mode, o); }; }
 /* ---------- героиня с мужчиной (от её лица): каталог ---------- */
 C.FEM_POSE = {
   szadi: 'Он ставит тебя на колени и берёт сзади, держа за бёдра; каждый толчок отдаётся звонким шлепком твоих ягодиц о его бёдра, и от этого звука у тебя горят уши — и хочется ещё.',
@@ -30637,12 +30669,20 @@ C.FEM_POSE = {
   kray: 'Он сажает тебя на край стола, ты откидываешься на локти, обвив его ногами, и миски летят на пол — никому до них нет дела.',
   lozhki: 'Вы лежите на боку, он сзади, прижавшись к тебе всем телом, и обнимает тебя за грудь; медленно, сонно, тягуче — так, что хочется, чтобы это длилось вечно.',
   derevo: 'Ты обнимаешь ствол дерева, подставив ему спину; он берёт тебя сзади, держа за бёдра, и кора царапает тебе ладони — а тебе всё равно.',
-  missioner: 'Он над тобой, опираясь на локти, и ты обвиваешь его ногами, притягивая глубже, — и смотришь ему в глаза, не отрываясь.'};
+  missioner: 'Он над тобой, опираясь на локти, и ты обвиваешь его ногами, притягивая глубже, — и смотришь ему в глаза, не отрываясь.',
+  derevo_lic: 'Он прижимает тебя спиной к стволу и поднимает за бёдра; ты обхватываешь его ногами, кора царапает лопатки, а ты целуешь его так, будто хочешь съесть.',
+  kolenilic: 'Он садится, а ты — к нему на колени лицом, обвиваешь его руками и ногами, и вы качаетесь вместе, лоб ко лбу, дыша одним воздухом.',
+  polok: 'Он укладывает тебя на полок, на распаренные веники; пар валит так, что видно только его глаза, а мокрая кожа скользит о кожу.',
+  banya_szadi: 'Ты упираешься ладонями в горячие брёвна, а он берёт тебя сзади, стоя; мокрые шлепки звенят в парной, и ты смеёшься и стонешь одновременно.',
+  reka_voda: 'Он заходит с тобой в реку по пояс; ты обвиваешь его ногами, держась за шею, и вода качает вас обоих — медленно, тягуче, как сама река.',
+  reka_pesok: 'Он ставит тебя на колени на мокрый песок и берёт сзади; звонко шлёпают твои мокрые ягодицы, а волны лижут тебе колени.'};
+C.FEM_POSE_AT = {banya: ['polok', 'banya_szadi', 'sverhu'], reka: ['reka_voda', 'reka_pesok', 'derevo_lic', 'lozhki']};
 /* где какая поза невозможна */
-C.FEM_POSE_NO = {koster: ['stol', 'kray', 'koleni', 'stena'], senoval: ['stol', 'kray', 'koleni'], izba: ['derevo'], korchma: ['derevo'], svetlica: ['derevo'], lesnaya: ['derevo'], banya: ['derevo', 'stol', 'kray']};
+C.FEM_POSE_NO = {reka: ['stol', 'kray', 'koleni', 'stena', 'polok', 'banya_szadi'], koster: ['stol', 'kray', 'koleni', 'stena', 'polok', 'banya_szadi', 'reka_voda', 'reka_pesok'], senoval: ['stol', 'kray', 'koleni'], izba: ['derevo', 'derevo_lic', 'polok', 'banya_szadi', 'reka_voda', 'reka_pesok'], korchma: ['derevo', 'derevo_lic', 'polok', 'banya_szadi', 'reka_voda', 'reka_pesok'], svetlica: ['derevo', 'derevo_lic', 'polok', 'banya_szadi', 'reka_voda', 'reka_pesok'], lesnaya: ['derevo', 'polok', 'banya_szadi', 'reka_voda', 'reka_pesok'], senoval2: [], banya: ['derevo', 'derevo_lic', 'stol', 'kray', 'reka_voda', 'reka_pesok']};
+['senoval'].forEach(k => { C.FEM_POSE_NO[k] = (C.FEM_POSE_NO[k] || []).concat(['derevo', 'derevo_lic', 'polok', 'banya_szadi', 'reka_voda', 'reka_pesok']); });
 /* какие позы к какому нраву: неутомимый меняет их, ласковый — медленные, грубоватый — сзади и у стены */
-C.FEM_POSE_BY = {tireless: ['szadi', 'naoborot', 'stena', 'plechi', 'stol', 'sverhu', 'zhivot', 'derevo'], tender: ['lozhki', 'nozhnicy', 'sverhu', 'missioner', 'koleni', 'zhivot'],
-  steady: ['missioner', 'sverhu', 'lozhki', 'szadi', 'kray'], rough: ['szadi', 'stol', 'stena', 'zhivot', 'derevo', 'plechi'], quick: ['missioner', 'szadi', 'sverhu', 'stena']};
+C.FEM_POSE_BY = {tireless: ['szadi', 'naoborot', 'stena', 'plechi', 'stol', 'sverhu', 'zhivot', 'derevo', 'derevo_lic', 'kolenilic'], tender: ['lozhki', 'nozhnicy', 'sverhu', 'missioner', 'koleni', 'zhivot', 'kolenilic'],
+  steady: ['missioner', 'sverhu', 'lozhki', 'szadi', 'kray', 'kolenilic'], rough: ['szadi', 'stol', 'stena', 'zhivot', 'derevo', 'plechi', 'derevo_lic'], quick: ['missioner', 'szadi', 'sverhu', 'stena']};
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
