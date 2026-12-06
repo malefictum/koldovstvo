@@ -20755,7 +20755,7 @@ SC.kv_vesely = g => {
         const guard = psx === 'm', rg = sp === 1 && !guard && C.kvRegOf ? C.kvRegOf(g2, hh, 'vesely') : null; // постоянная — по имени (QA 29.11: «Веселина встречает… мурлычет девица»)
         const p = guard ? {n: T.guardName, sex: 'm'} : {n: rg ? String(rg.n).split(' ')[0] : 'девица', sex: 'f'};
         hh.kvSvc = day(g2); if (C.passH) C.passH(g2, 3);
-        const ff = !f && !guard, ad = C.adultOn && C.adultOn(); g2.kvLast = [fill(pick(pool), {h: hh, p}), pick(T.veselyFade), ad ? ((guard ? C.kvVisitGen(g2, hh, {n: 'вышибала', sex: 'm'}, 'korchma') : '') || fill(pick(guard ? T.guardAdult : ff ? T.ffAdult : ['']), {h: hh, p})) : '', fill(pick(T.veselyAfter), {h: hh, p})].filter(Boolean).join(' '); g2.kvArt = C.kvVar(g2, 'pleasure_room');
+        const ff = !f && !guard, ad = C.adultOn && C.adultOn(); g2.kvLast = [fill(pick(pool), {h: hh, p}), pick(T.veselyFade), ad ? ((guard ? C.kvVisitGen(g2, hh, {n: 'вышибала', sex: 'm'}, 'korchma') : ff && C.ffNight ? C.ffNight(g2, hh, p, {place: 'vesely'}) : '') || fill(pick(guard ? T.guardAdult : ff ? T.ffAdult : ['']), {h: hh, p})) : '', fill(pick(T.veselyAfter), {h: hh, p})].filter(Boolean).join(' '); g2.kvArt = C.kvVar(g2, 'pleasure_room');
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'провела' : 'провёл'} вечер в весёлом доме.`);
         try { if (C.repAdd && R.rand() < K().VES_REP && ((g2.rep || {})[g2.loc] || 0) > -1) C.repAdd(g2, g2.loc, -1, 'ходят в весёлый дом'); } catch (e) {} // молва: весёлый дом не скроешь
         const more = C.kvAfter(g2, hh, {kind: 'vesely', p, spirit: sp, paid: 1, guard, ff}); if (more.length) g2.kvLast += '\n' + more.join('\n');
