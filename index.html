@@ -30386,6 +30386,9 @@ C.eatOne = function (h) {
   return need <= 0.001;
 };
 const party = g => C.alive(g).concat(g.mercs || []);
+/* жена в отряде: лесная жена, обручённая/жена из спутников, сельская спутница-жена */
+C.isWifeMerc = m => !!(m && m.kind === 'merc' && (m.fwComp || (m.mw && m.mw.tier === 'wed') || (m.vcComp && m.vcComp.wed)));
+C.wifeHusband = (g, m) => { const id = m && ((m.fwComp && m.fwComp.hero) || (m.mw && m.mw.who) || (m.vcComp && m.vcComp.hero)); return id ? (C.alive(g) || []).find(x => x.id === id) || null : null; };
 C.hungerLine = (h, weak) => { const f = h.sex === 'f', d = (C.Q && C.Q.decl) ? C.Q.decl(h.name, h.sex) : {g: h.name, a: h.name};
   const k = weak ? 'weak' : h.hunger <= 1 ? 'first' : h.hunger <= 3 ? 'few' : 'long';
   return hgPick(k, HG[k]).replace(/\{ся\|ась\}/g, f ? 'ась' : 'ся').replace(/\{n\}/g, h.name).replace(/\{d\}/g, d.g || h.name).replace(/\{a\}/g, d.a || h.name); };
@@ -30398,7 +30401,14 @@ C.dailyMeal = function (g) {
   party(g).forEach(h => {
     if (h.fedDay === prev || h.fedDay === g.day) { h.hunger = 0; return; }
     let ate = save && R.rand() < save ? true : false;
-    if (!ate) { if (h.kind === 'merc') { const lead = g.net && g.net.leader, isLead = x => !!lead && g.net.own && g.net.own[x.id] === lead; const donor = C.alive(g).filter(x => C.foodDays(x) > 0).sort((a, b) => (isLead(b) - isLead(a)) || (C.foodDays(b) - C.foodDays(a)))[0]; ate = donor ? C.eatOne(donor) : false; } else ate = C.eatOne(h); }
+    if (!ate) { if (h.kind === 'merc') {
+        /* Ник 6.12: наёмник ест на своё жалованье и твою еду не трогает; из твоей сумы едят только жёны — у них жалованья нет.
+           Жалованье задержано надолго — купить не на что: голодает (и злится). */
+        const wife = C.isWifeMerc(h);
+        if (!wife) ate = !(C.wageDue && C.wageDue(g, h) && g.day - (h.wageDay || g.day) >= 10);
+        else { const lead = g.net && g.net.leader, isLead = x => !!lead && g.net.own && g.net.own[x.id] === lead, husb = C.wifeHusband(g, h);
+          const donor = (husb && C.foodDays(husb) > 0 ? [husb] : []).concat(C.alive(g).filter(x => x !== husb && C.foodDays(x) > 0).sort((a, b) => (isLead(b) - isLead(a)) || (C.foodDays(b) - C.foodDays(a))))[0]; ate = donor ? C.eatOne(donor) : false; } }
+      else ate = C.eatOne(h); }
     if (ate) { h.hunger = 0; } else {
       h.hunger = (h.hunger || 0) + 1;
       if (h.hunger > C.hungerLimit(h)) { const d = R.d(4); h.hp = Math.max(1, h.hp - d); C.note(g, C.hungerLine(h, true)); }
@@ -38937,7 +38947,14 @@ C.cookAll = function (g, opt) {
   pool.forEach(id => { const h = hs.slice().sort((a, b) => C.foodDays(a) - C.foodDays(b))[0]; h.inv.push(id); });
   const list = Object.entries(made).map(([rid, k]) => C.RECIPES[rid].name.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', ');
   const t = `${cook.name} собирает у всех припас и встаёт к котлу: ${list}. Еда разошлась по сумам — ${pool.length} ${pool.length % 10 === 1 && pool.length % 100 !== 11 ? 'порция' : [2, 3, 4].includes(pool.length % 10) && ![12, 13, 14].includes(pool.length % 100) ? 'порции' : 'порций'}.`;
-  C.note(g, t); return {ok: true, text: t, n: pool.length};
+  /* общий котёл поднимает дух всем — и наёмникам; вкусное — сильнее (Ник 6.12). Раз в день. */
+  let mood = '';
+  try { if (C.spiritAdd && g.cookMoodDay !== g.day) { g.cookMoodDay = g.day; const best = Math.max(...Object.keys(made).map(rid => { const r = C.RECIPES[rid]; return (r.hp || 0) + (r.pw || 0) * 2; }));
+      const tasty = best >= 6, all = C.alive(g).concat((g.mercs || []).filter(m => m && !m.dead));
+      all.forEach(x => { try { C.spiritAdd(g, tasty ? 2 : 1, tasty ? `${cook.name} сготовил${cook.sex === 'f' ? 'а' : ''} на всех — и вкусно.` : 'Общий котёл.', x); } catch (e) {} });
+      mood = tasty ? R.pick([' Над котлом стоит такой дух, что даже хмурые улыбаются. Едят молча, а потом все разом хвалят повара.', ' Ложки стучат по мискам, кто-то просит добавки, кто-то уже поёт. Давно так не ели.', ' «Вот это да», — говорит кто-то с набитым ртом, и все смеются.'])
+        : R.pick([' Горячее из общего котла — и у костра становится теплее.', ' Едят вместе, у одного огня, — и от этого легче, чем от самой еды.']); } } catch (e) {}
+  C.note(g, t + mood); return {ok: true, text: t + mood, n: pool.length};
 };
 /* походные действия для карты (и сети) */
 if (W) {
@@ -52794,7 +52811,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060611"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060611"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060611"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060611"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060614"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060614"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060614"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060614"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
