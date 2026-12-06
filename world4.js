@@ -29862,17 +29862,45 @@ const SC = {};
 SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back = c.back || 'map';
   if (!W) return {title: 'Ночь', bg: 'tavern', lines: [['n', 'Утро. Говорить уже не о чем — день начался.']], choices: [{t: 'Встать', do: g2 => { g2.plCur = null; return back; }}]};
   const P = C.pillowOn(g, c.key), T = temperOf(g, W), lines = (c.night ? [['n', c.night]] : []).concat([['n', W.sav ? fill('{n} лежит, отвернувшись к стене, и говорит не заученным голосом — своим, хриплым со сна: «Спрашивай. Сейчас можно. Днём я опять стану той, за кого платят».', W) : fill((GG = g, pickW(W, OPEN[T] || OPEN.spok, 'open')), W)]]).concat(c.log || []), ch = [];
-  QS.forEach(q => { if (P.asked[q.id]) return; ch.push({t: q.t, do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2) return 'pillow'; P2.asked[q.id] = day(g2);
+  QS.forEach(q => { if (P.asked[q.id] || c.second) return; ch.push({t: q.t, do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2) return 'pillow'; P2.asked[q.id] = day(g2);
     const a = fill((W2.sav && SAV[q.id] ? SAV[q.id] : ANS[q.id])(g2, W2), W2); g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«' + q.t + '»'], [first(W2.n), '«' + a + '»']]).slice(-10)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }}); });
-  if (W.sav && !P.asked.out) ch.push({t: 'Хочешь уйти отсюда?', do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2 || !W2.sav) return 'pillow'; P2.asked.out = day(g2); const a = fill(SAV.out(g2, W2), W2);
+  if (W.sav && !P.asked.out && !c.second) ch.push({t: 'Хочешь уйти отсюда?', do: g2 => { const P2 = C.pillowOn(g2, c.key), W2 = whoOf(g2, c.key); if (!P2 || !W2 || !W2.sav) return 'pillow'; P2.asked.out = day(g2); const a = fill(SAV.out(g2, W2), W2);
     g2.plCur = Object.assign({}, g2.plCur, {log: (g2.plCur.log || []).concat([['n', '«Хочешь уйти отсюда?»'], [first(W2.n), '«' + a + '»']]).slice(-10)}); C.note(g2, `${first(W2.n)}: «${a}»`); return 'pillow'; }});
-  const x = !P.asked.secret && secretOf(g, W);
+  const x = !c.second && !P.asked.secret && secretOf(g, W);
   if (x) ch.push({t: 'А тайна у тебя есть?', do: g2 => { const P2 = C.pillowOn(g2, c.key); if (P2) P2.asked.secret = day(g2); try { if (C.fsecHear) C.fsecHear(g2, x.key, 'Сам' + (W.sex === 'f' ? 'а' : '') + ' рассказал' + (W.sex === 'f' ? 'а' : '') + ' ночью.', true); } catch (e) {}
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
-  ch.push({t: ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { g2.plCur = null; return back; }});
+  ch.push({t: c.second ? 'Уснуть — теперь уже по-настоящему' : ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { const r = c.second ? null : C.pillowSecond(g2, c.key);
+    if (r) { g2.plCur = Object.assign({}, g2.plCur, {night: r, second: 1, log: []}); C.note(g2, r); return 'pillow'; } g2.plCur = null; return back; }});
   return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', C.buildWords ? C.buildWords(g, Object.assign({}, W.ref || {}, {n: W.n, sex: W.sex})) : ''].filter(Boolean).join(', '), lines, choices: ch}; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
+/* ---------- «Уснуть»? Не сейчас (Ник 6.12): ночь была с огоньком — кто-то против конца; губами будит другого — и второй заход, уже до сна ---------- */
+C.PILLOW2 = Object.assign({HOT: 65, USUAL: 20, PAID: 30}, C.PILLOW2 || {});
+const HOTM = ['hot', 'wild', 'hungry', 'forest'];
+const P2 = {her: ['«Спать? Ещё чего», — {n} отбирает у тебя одеяло. — «А если завтра тебя убьют? Нет уж. Не отпущу».', '{n} приподнимается на локте: «Уснуть? Сейчас? Может, это последняя наша ночь — кто знает, что там, на дороге».', 'Ты уже закрываешь глаза, когда {n} шепчет: «Не смей». И садится сверху, глядя на тебя сверху вниз, — сна в её глазах нет ни капли.'],
+  herLips: ['Её губы начинают свой путь — по твоей шее, груди, животу, всё ниже, медленно, не торопясь, — и не останавливаются, пока сон не слетает с тебя совсем и ты снова не готов.', 'Она целует тебя всего — медленно, жадно, — и спускается губами всё ниже, пока ты не застонешь и не перестанешь думать о сне.'],
+  you: ['Она уже засыпает, а ты понимаешь, что не можешь отпустить эту ночь, — вдруг она последняя.', 'Ты смотришь, как она засыпает, — и не можешь. Не сегодня. Завтра дорога, а там кто знает.'],
+  youLips: ['Ты ведёшь губами по её спине, по ложбинке позвоночника, всё ниже, — и целуешь её так, что она просыпается со стоном и сама тянется к тебе.', 'Ты будишь её губами — шею, грудь, живот, всё ниже, — пока она не вцепится тебе в волосы и не застонет: «Ну иди же сюда».'],
+  him: ['«Спать? — {n} приподнимается на локте. — Нет. Вдруг завтра…» Он не договаривает.', '«Не отпущу, — шепчет {n}. — Утром уйдёшь — а вдруг насовсем».'],
+  himLips: ['Его губы скользят по твоему животу вниз, всё ниже, — и ты забываешь про сон, выгибаясь ему навстречу.', 'Он целует тебя всю, от шеи до колен, и губы его не торопятся, — пока ты сама не потянешь его к себе.'],
+  youF: ['Он уже засыпает, а ты не можешь отпустить эту ночь. Не сегодня.', 'Ты смотришь, как он засыпает, — и не даёшь. Вдруг это последняя ваша ночь.'],
+  youFLips: ['Ты ведёшь губами по его груди, по животу — всё ниже, — пока он не застонет и не откроет глаза, уже совсем не сонные.', 'Ты будишь его губами — медленно, дразня, всё ниже, — и смеёшься, когда он хватает тебя и опрокидывает на спину.'],
+  sleep: ['Засыпаете вы уже на рассвете, переплетясь так, что не разобрать, где чьи руки.', 'Второй раз — тише, дольше, нежнее. А потом сон накрывает вас обоих разом, на полуслове.', 'Когда вы наконец засыпаете, за окном уже серо. И пусть.', 'Потом вы засыпаете, не размыкаясь, — и спите так крепко, будто вас и правда никто никогда не разбудит.']};
+const splitS = t => { const out = []; let cur = '', q = 0; for (let i = 0; i < t.length; i++) { const ch = t[i]; cur += ch; if (ch === '«') q++; else if (ch === '»') q = Math.max(0, q - 1);
+    if (!q && /[.!?…»]/.test(ch) && t[i + 1] === ' ' && /[А-ЯЁ«]/.test(t[i + 2] || '')) { out.push(cur.trim()); cur = ''; i++; } } if (cur.trim()) out.push(cur.trim()); return out; };
+C.pillowSecond = function (g, key) { try { const P = C.pillowOn(g, key), W = P && whoOf(g, key); if (!P || !W || P.second || !W.h || !C.nightGen || (W.sex && W.h.sex === W.sex)) return null;
+    const L = W.h._ngLast && W.h._ngLast.d >= day(g) - 1 && first(W.h._ngLast.n) === first(W.n) ? W.h._ngLast.mode : (W.m && (W.m.fwComp || W.m.vcComp) ? 'wild' : null);
+    if (L === 'cold') return null; const pct = W.paid ? C.PILLOW2.PAID : HOTM.includes(L) ? C.PILLOW2.HOT : C.PILLOW2.USUAL;
+    const s = key + '|' + day(g) + '|p2'; if (hsh(s) % 100 >= pct) return null; P.second = day(g);
+    const T = temperOf(g, W), herFirst = ['vesel', 'bespok'].includes(T) ? 65 : T === 'krot' ? 30 : 50, she = hsh(s + 'who') % 100 < herFirst, hf = W.h.sex === 'f';
+    const intro = hf ? (she ? pickH(P2.him, s + 'a') + ' ' + pickH(P2.himLips, s + 'b') : pickH(P2.youF, s + 'a') + ' ' + pickH(P2.youFLips, s + 'b')) : (she ? pickH(P2.her, s + 'a') + ' ' + pickH(P2.herLips, s + 'b') : pickH(P2.you, s + 'a') + ' ' + pickH(P2.youLips, s + 'b'));
+    let body = ''; try { body = C.nightGen(g, W.h, L && L !== 'cold' ? (L === 'forest' ? 'forest' : 'hot') : 'hot', {p: {n: W.n, sex: W.sex}, ref: W.ref, lead: !she && !hf ? true : undefined, second: true, forest: !!(W.m && W.m.fwComp)}) || ''; } catch (e) {}
+    let S = splitS(body); S = S.slice(Math.min(3, Math.max(0, S.length - 6))).filter(x => !/рассвет|Под утро|Утром|утро|Просыпаешься|просыпаешься|засыпа|уснул|уснёшь|спите|сон /.test(x));
+    /* второй заход: уже наги и всё друг о друге знают — без раздевания и без смотрин */
+    const AGAIN = /одежд|раздева|рубах|сарафан|порты|порток|стаскива|снимаешь|снимает|стягиваешь с|стягивает с|Волосы у|волосы (у неё|рассыпан)|жилист|кряжист|дородн|Фигура|фигур|Кожа у неё|родинк|рубец|примет|скользит вниз — по его груди|Не худая|Ладная|Обычная|Он большой|Она будто|точно песочные|ещё до того, как он коснулся|сложен/i;
+    const S2 = S.filter(x => !AGAIN.test(x)); if (S2.length >= 4) S = S2;
+    try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Ночь не кончилась.', W.h); } catch (e) {}
+    return fill([intro].concat(S).concat([pickH(P2.sleep, s + 'z')]).join(' '), W); } catch (e) { if (C.BF_DEBUG) console.error(e); return null; } };
 C.pillowOpen = (g, key, back, bg) => { g.plCur = {key, back, bg, log: []}; return 'pillow'; };
 
 /* кнопка «Постельный разговор» у неё */
@@ -33427,7 +33455,7 @@ C.nfGroup = function (g, h, L, names, salt, lead) { const out = []; try { (L || 
 const split = t => { const out = []; let cur = '', q = 0; for (let i = 0; i < t.length; i++) { const ch = t[i]; cur += ch; if (ch === '«') q++; else if (ch === '»') q = Math.max(0, q - 1);
     if (!q && /[.!?…»]/.test(ch) && t[i + 1] === ' ' && /[А-ЯЁ«]/.test(t[i + 2] || '')) { out.push(cur.trim()); cur = ''; i++; } } if (cur.trim()) out.push(cur.trim()); return out; };
 const ng0 = C.nightGen;
-C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
+C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments); try { if (g && h && o && o.p && !o.second) h._ngLast = {d: day(g), mode, n: o.p.n}; } catch (e) {}
   try { o = o || {}; const p = o.p || {}; if (!out || typeof out !== 'string' || !g || !h || !p.n || (p.sex && h.sex === p.sex)) return out;
     const psx = p.sex === 'm' ? 'm' : 'f', hsx = h.sex === 'f' ? 'f' : 'm'; if (psx === hsx) return out;
     let pf = C.nightFaithOf(g, p, o.ref); const fr = o.ref || {}; if (pf && (fr.forest || fr.fwComp || fr.fromBansh || o.forest) && hsh([p.n, day(g), 'var'].join('|')) % 100 < K().VARY) { const alt = OLD.filter(x => x !== pf); pf = alt[hsh(p.n + day(g) + 'alt') % alt.length]; } /* повадки иногда другие */
