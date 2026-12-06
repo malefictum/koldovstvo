@@ -16204,6 +16204,9 @@ place('vorota', g => ({
     {t: 'Увести хвост колонны тайной тропой и ударить с тыла', need: {cls: ['lovchiy', 'tat', 'dushegub']}, if: g => st(g) === 0 && !g.flags.nav_tropa, do: g => { g.flags.nav_tropa = 1; const r = check(g, 'dex', 'Скрытность', 15);
       return {battle: {title: 'Первая ночь у ворот', foes: C.fit(g, ['ratnik6', 'pes_oka', 'strelok_oka', 'pes_oka', 'dozn6', 'ratnik6', 'latnik_oka', 'ratnik6', 'strelok_oka'], (r.ok ? 1.9 : 2.1) * ek(g), 2), allies: ['koldun_a'], field: C.fieldFor('kurgan', true), ambush: r.ok ? 'party' : null, xpBonus: 900, win: 'nav_posle', lose: 'vhod_lose'}}; }},
     {t: 'Начать последнюю ночь', if: g => st(g) >= 1 && st(g) < 4 && ready(g), go: 'kanun'},
+    /* Ник 6.12: путь Нави без боя — два исхода, у каждого своя цена */
+    {t: 'Просить Навь укрыть ворота: пусть Око пройдёт мимо', if: g => st(g) < 4 && !g.flags.nav_way, go: 'nav_plata'},
+    {t: 'Уводить людей тайком, малыми ватагами, по ночам — не дожидаясь Коляды', if: g => st(g) < 4 && !g.flags.nav_way, go: 'nav_tiho'},
     ...hubChoices('vorota', false),
     {t: 'В путь', if: g => st(g) >= 1, go: 'map'},
   ],
@@ -17153,6 +17156,47 @@ S.kanun_lose = g => ({
   onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.rest(g, false); },
   choices: [{t: 'Снова встать', go: 'kanun'}],
 });
+
+
+/* ---------- путь Нави без боя (Ник 6.12: «мне нравится твой вариант альтернативного финала» — «оба») ---------- */
+const navKnow = g => C.alive(g).some(h => C.nkIs && C.nkIs(h));
+const navEnds = () => [{t: 'Уйти под землю вместе со всеми', xp: 1500, do: g => finish(g, 'nav', 'ujti')}, {t: 'Запечатать ворота и остаться наверху', xp: 1500, do: g => finish(g, 'nav', 'zapechatat')}, {t: 'Оставить ворота открытыми для тех, кто придёт потом', xp: 1500, do: g => finish(g, 'nav', 'ostavit')}];
+const heroesOf = g => C.alive(g).filter(h => h.kind !== 'merc');
+S.nav_plata = g => {
+  const ld = navLeader(g), own = navKnow(g), yrs = own ? 3 : 5;
+  return {title: 'Плата Нави', bg: 'cellar', art: 'terak_peschera',
+    lines: [L(ld, own ? 'Среди вас есть кто знает дорогу — значит, можно просить. Не богов: тех, кто за мостом. Мара укроет ворота туманом, и Око пройдёт по оврагу, не увидев ни ворот, ни людей. Но Навь даром не даёт.' : 'Можно просить тех, кто за мостом. Я поведу — но вы чужие там, и цена будет выше. Мара укроет ворота туманом, Око пройдёт мимо. Навь даром не даёт.'),
+      L('n', 'Платят здесь не серебром. Годами — у каждого из вас Кощей отрежет кусок жизни. Или памятью — Мара возьмёт у каждого по делу, и вы больше не вспомните, что сделали, хоть другие и будут помнить.')],
+    choices: [
+      {t: `Заплатить годами — у каждого, сколько возьмёт Кощей`, do: g => { g.flags.nav_way = 'tuman'; g.flags.nav_price = 'years'; heroesOf(g).forEach(h => { const n = yrs - 1 + Math.floor(R.rand() * 3); h.age = (h.age || 20) + n; h.nkYears = (h.nkYears || 0) + n; });
+        g.flags.ushli = (g.flags.ushli || 40) + 60; setStage(g, 4); C.note(g, 'Навьи ворота укрыты туманом. Кощей взял за это годы у каждого из отряда.'); return 'nav_tuman'; }},
+      {t: 'Заплатить памятью — по делу у каждого', do: g => { g.flags.nav_way = 'tuman'; g.flags.nav_price = 'memory'; heroesOf(g).forEach(h => { const D = h.deeds || []; if (D.length) h.deeds = D.slice(0, -1 - (own ? 0 : 1)); });
+        g.flags.ushli = (g.flags.ushli || 40) + 60; setStage(g, 4); C.note(g, 'Навьи ворота укрыты туманом. Мара взяла у каждого по делу — помнят их теперь другие, а не вы.'); return 'nav_tuman'; }},
+      {t: 'Нет — стоять, как стоят живые', go: 'vorota'}]};
+};
+S.nav_tuman = {title: 'Туман', bg: 'cellar', art: 'terak_peschera',
+  lines: g => [L('n', 'Туман поднимается из оврага к ночи и не уходит три дня. Он холодный и пахнет речной водой, которой здесь нет. Войско Ока идёт по оврагу — слышно, как ругаются десятники, как лают псы, — и проходит мимо. Ворот они не видят. Людей — тоже.'),
+    L('n', `Цепочка уходит вниз без спешки, без крика. Под землю уходят все, кто дошёл, — ${g.flags.ushli || 100} душ и больше. Ни одного убитого — ни своих, ни чужих.`),
+    L(navLeader(g), g.flags.nav_price === 'years' ? 'Кощей доволен. Вы чуть старше, чем были утром. Это недорого — за столько жизней.' : 'Мара довольна. Чего-то вы теперь не помните. Не ищите — не найдёте. Так и должно быть.')],
+  choices: navEnds()};
+S.nav_tiho = g => {
+  const n = g.flags.nav_tiho || 0, ld = navLeader(g);
+  if (n >= 3) return {title: 'Последние', bg: 'cellar', art: 'terak_peschera',
+    lines: [L('n', `Три ночи вы водили людей малыми ватагами — оврагами, по ручью, мимо застав. До Коляды под землю ушло ${g.flags.ushli || 40} человек. ${g.flags.nav_lost ? 'Не все дошли.' : 'Дошли все, кого вели.'} Когда в Коляду войско Ока подходит к оврагу, ворота уже пусты и засыпаны.`),
+      L(ld, g.flags.nav_lost ? 'Меньше, чем могли бы. Но живые не считают тех, кто мог уйти, — они считают тех, кто ушёл.' : 'Тихо ушли. Тихо, как и надо уходить в Навь.')],
+    onEnter(g) { setStage(g, 4); }, choices: navEnds()};
+  const dc = 12 + n * 2;
+  return {title: `Ночь ${['первая', 'вторая', 'третья'][n]}`, bg: 'cellar', art: 'terak_peschera',
+    lines: [L('n', ['Первая ватага — старики и дети. Их ведут по дну оврага, по колено в снегу; впереди — дозор Ока с факелами.', 'Вторая ватага — семьи с узлами и коровой, которую не бросить. Застава Ока стоит у моста — придётся вброд.', 'Последняя ватага — самые упрямые и самые медленные. Око уже рядом: псы чуют дым.'][n])],
+    choices: [{t: 'Вести тихо (Скрытность)', do: g => { const r = check(g, 'dex', 'Скрытность', dc); g.flags.nav_tiho = n + 1; g.flags.nav_way = 'tiho'; if (n + 1 >= 3) setStage(g, 4);
+        if (r.ok) { g.flags.ushli = (g.flags.ushli || 40) + 20; C.note(g, `Ночь ${n + 1}: ватага ушла под землю незамеченной.`); return 'nav_tiho'; }
+        g.flags.ushli = (g.flags.ushli || 40) + 8; g.flags.nav_lost = (g.flags.nav_lost || 0) + 1;
+        const mercs = (g.mercs || []).filter(m => m && !m.dead && m.hp > 0), hs = heroesOf(g);
+        if (mercs.length && R.rand() < 0.5) { const m = mercs[Math.floor(R.rand() * mercs.length)]; m.dead = true; m.hp = 0; C.note(g, `Ночь ${n + 1}: псы учуяли ватагу. ${m.name} остался прикрывать отход — и не вернулся.`); }
+        else if (hs.length) { const h = hs[Math.floor(R.rand() * hs.length)]; h.hp = 1; C.note(g, `Ночь ${n + 1}: псы учуяли ватагу. ${h.name} прикрыл${h.sex === 'f' ? 'а' : ''} отход и еле ушёл${h.sex === 'f' ? 'а' : ''}, весь в крови. Не все из ватаги дошли.`); }
+        return 'nav_tiho'; }},
+      {t: 'Вернуться к воротам', go: 'vorota'}]};
+};
 
 /* итог: развязка хребта по входу */
 S.itog = g => {
@@ -52830,7 +52874,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612062139"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612062139"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612062139"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612062139"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612062139"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612062148"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612062148"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612062148"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612062148"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612062148"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
