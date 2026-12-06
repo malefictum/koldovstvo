@@ -30605,6 +30605,44 @@ const FIX = {koster: [[/прямо у двери, не дав её закрыт�
   banya: [[/гасит лучину и находит/g, 'плещет на камни и находит в пару'], [/Лучина успевает догореть/g, 'Каменка успевает остыть'], [/Ты сама задвигаешь засов и оборачиваешься\./g, 'Ты задвигаешь засов на двери в парную и оборачиваешься.'], [/простыню/g, 'веник'], [/в подушку/g, 'в мокрое полотно'], [/на всю избу/g, 'на всю баню']],
   senoval: [[/скрипит лавка и бьётся о стену/g, 'шуршит сено'], [/скрипит лавка/g, 'шуршит сено'], [/толкаешь на лавку/g, 'толкаешь в сено'], [/простыню/g, 'сено'], [/в подушку/g, 'в сено']]};
 const fixPlace = (t, place) => { (FIX[place] || []).forEach(([a, b]) => { t = t.replace(a, b); }); return t; };
+/* ---------- её тело и её чувства (Ник 6.12: «удели больше внимания описанию её тела и чувств — максимально близко для женской аудитории») ---------- */
+const SELF = {big: ['Ты чувствуешь себя сейчас всю — тяжёлую, налитую грудь, которая ноет и просит рук, мягкий живот, крутые бёдра, — и тебе нравится, как он смотрит на тебя: как голодный на хлеб.',
+    'Грудь у тебя полная и тяжёлая, соски затвердели и ноют от каждого касания рубахи; ты стягиваешь её — и выдыхаешь, будто сбросила груз.'],
+  mid: ['Ты чувствуешь своё тело, как натянутую тетиву: упругую грудь, твёрдый живот, крепкие бёдра, — и каждую жилку в нём, которая ждёт его.',
+    'Кожа у тебя горит, будто после бани, грудь стала тяжелее и чувствительней — дотронься, и вздрогнешь.'],
+  small: ['Ты кажешься себе рядом с ним маленькой и лёгкой — узкие плечи, маленькая грудь, тонкие запястья, — и от этого кружится голова: он может с тобой что угодно.',
+    'Соски у тебя твёрдые, как бусины, и от холода, и не от холода; ты прикрываешь грудь руками — и сама же убираешь их, когда он смотрит.'],
+  pod: ['Ты привыкла, что тело у тебя рабочее — сильное, сухое, поджарое, — а сейчас оно вдруг становится мягким и жадным, и тебе от этого и смешно, и страшно.',
+    'Ты чувствуешь, как ходят мышцы на животе и бёдрах — не от усталости, от ожидания; всё в тебе натянуто, как перед прыжком.']};
+const SENSE = ['Сердце колотится где-то в горле; дышать трудно, и ты дышишь ртом, мелко и часто, как после бега.',
+  'Внизу живота разливается тяжёлое, тягучее тепло, будто туда налили горячего мёда, и колени сами собой слабеют.',
+  'Ты чувствуешь его кожей так остро, что каждое касание отзывается во всём теле — в груди, в животе, в кончиках пальцев.',
+  'Тебе одновременно стыдно и сладко, и от этого стыда только жарче; ты прячешь лицо у него на плече и не можешь перестать улыбаться.',
+  'Губы распухли от поцелуев, в висках стучит, а тело стало таким чувствительным, что даже его дыхание на коже заставляет тебя вздрагивать.',
+  'Ты вдруг перестаёшь думать — совсем: ни о дороге, ни о завтра, ни о том, как выглядишь. Есть только его руки и твоё тело, которое отвечает им само.'];
+const WAVE = [
+  ['Первая волна приходит тихо, исподволь: сначала дрожь в коленях, потом жар поднимается от живота к груди, к горлу, — и вдруг всё в тебе сжимается и отпускает, сжимается и отпускает, и ты слышишь свой стон будто со стороны.',
+    'Это начинается, когда ты уже не ждёшь: тепло внизу живота становится нестерпимым, пальцы на ногах сводит, спина выгибается сама — и тебя накрывает долгой, сладкой судорогой, от которой темнеет в глазах.',
+    'Ты держишься, сколько можешь, — а потом отпускаешь себя, и тебя уносит, как лодку с привязи: долго, сладко, до звона в ушах; по телу бегут мурашки, и ты смеёшься сквозь слёзы, не понимая отчего.'],
+  ['Ты думала, это всё — но он не останавливается, и вторая волна поднимается выше первой: резче, ярче, так что ты вцепляешься ему в плечи и кричишь, уже не заботясь, кто услышит.',
+    'Вторая приходит быстрее — тело уже знает дорогу: ты едва успеваешь вздохнуть, как всё снова сжимается в одну горячую точку и взрывается светом, и ноги дрожат так, что ты не чувствуешь их.'],
+  ['Третью ты почти не выдерживаешь: она накрывает с головой, как вода в половодье, и ты плачешь в голос, обняв его, и не можешь остановиться, и не хочешь.',
+    'А потом — ещё одна, последняя, глубокая и медленная, как вздох после долгого плача; ты лежишь, раскинувшись, и только вздрагиваешь, пока она не уходит.']];
+const BETWEEN = ['Ты лежишь, ловя ртом воздух, вся мокрая, с прилипшими ко лбу волосами, — а он целует тебя в шею и не отпускает.',
+  'Ты едва переводишь дух, а кожа такая чувствительная, что даже его дыхание на груди заставляет тебя вскрикнуть.'];
+const AFTER = ['Потом ты долго лежишь, чувствуя, как по телу ещё бегут отголоски — в бёдрах, в животе, в кончиках пальцев, — и тебе лень даже пошевелиться.',
+  'Тело гудит, как после бани, лёгкое и пустое, ноги ватные, грудь ноет сладко — и ты засыпаешь раньше, чем успеваешь подумать хоть о чём-то.',
+  'Ты чувствуешь себя одновременно разбитой и цельной, как никогда: каждая жилка расслаблена, а внутри — тихое, тёплое, сытое довольство.'];
+const AFTER0 = ['Тело так и осталось натянутым, как струна, которую тронули и бросили: грудь ноет, внизу живота тянет, и от этого хочется то ли плакать, то ли злиться.',
+  'Ты лежишь, разгорячённая, и чувствуешь, как жар медленно, нехотя уходит — так и не дойдя до края.'];
+/* случайно сколько волн: у сильных и выносливых шансы выше, но и «палка стреляет» (Ник 6.12) */
+const WN = {tireless: [5, 30, 45, 20], tender: [10, 50, 30, 10], steady: [20, 55, 20, 5], rough: [20, 50, 25, 5], quick: [62, 25, 10, 3]};
+const waves = (t, salt, hungry) => { const W = WN[t] || WN.steady; let r = hsh(salt + 'wn') % 100; if (hungry) r = Math.min(99, r + 10); let acc = 0; for (let i = 0; i < 4; i++) { acc += W[i]; if (r < acc) return i; } return 3; };
+/* у робкого вышла долгая ночь — и тогда ведёт она */
+const HER_LEAD = ['Ты чувствуешь: сегодня он не убежит раньше времени, — и берёшь дело в свои руки. Укладываешь его на спину, садишься сверху и задаёшь ход сама — медленно, как тебе хочется, — и он только смотрит на тебя снизу, не веря своему счастью.',
+  'Ты не даёшь ему торопиться: «Тише. Лежи». Садишься на него верхом и ведёшь сама, останавливаясь, когда он начинает задыхаться, и снова начиная, — и так раз за разом, пока не добираешься до своего.',
+  'Сегодня ты ведёшь, а он подчиняется — и, кажется, впервые ему от этого не стыдно, а сладко. Ты держишь его запястья, как он держал бы твои, и смеёшься тихо, когда он стонет.'];
+const VERDICT_LUCK = ['Сегодня он смог — а может, это ты смогла за двоих. Ты улыбаешься в темноте: кто знает, что из него ещё выйдет.', 'Вот тебе и быстрый. Видно, всё дело в том, кто ведёт.'];
 const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (p.n || '') + '|' + day(g) + '|' + h.id + '|' + mode;
   const who = Object.assign({}, o.ref || {}, {n: p.n, sex: 'm'}), t = C.manLove(g, who); learn(g, h, p, t);
   const md = mode === 'wild' || mode === 'forest' ? 'hot' : OPEN[mode] ? mode : 'usual', cold = md === 'cold' || !!o.cold;
@@ -30612,27 +30650,38 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   const P = [placeLine(g, o.place || 'izba', s), fl(pick(OPEN[cold ? 'cold' : md], s + 'o'))];
   if (!cold) P.push(pick(md === 'hot' || md === 'hungry' ? UND_HOT : UND, s + 'u'));
   try { const fig = C.figureOf ? C.figureOf(g, who, s) : ''; if (fig) P.push(fig); } catch (e) {}
-  if (cold) { P.push(pick(PEAK.cold, s + 'k'), fl(pick(SAY.cold, s + 'y')), pick(END.cold, s + 'e')); return {text: P.filter(Boolean).join(' '), t, ok: false}; }
-  P.push(pick(TOUCH, s + 't1')); if (t === 'tender' || t === 'tireless') P.push(pick(TOUCH.filter(x => x !== pick(TOUCH, s + 't1')), s + 't2'));
-  P.push(pick(RISE, s + 'r')); P.push(pick(MOVE[t], s + 'm'));
-  /* позы (poses_more.js): по нраву и по месту; неутомимый меняет их, остальные — одна */
+  if (cold) { P.push(pick(PEAK.cold, s + 'k'), fl(pick(SAY.cold, s + 'y')), pick(END.cold, s + 'e')); return {text: P.filter(Boolean).join(' '), t, n: 0, ok: false}; }
+  /* без повторов в одной ночи */
+  const used = new Set(), pk = (L, salt) => { const A = L.filter(x => !used.has(x)); const r = pick(A.length ? A : L, salt); used.add(r); return r; }, mot = (zone, salt) => { for (let k = 0; k < 4; k++) { const x = C.motionLine ? C.motionLine(g, h, zone, 'you', salt + k) : ''; if (x && !used.has(x)) { used.add(x); return x; } } return ''; };
+  /* она сама — её тело, её глазами */
+  try { const b = C.buildOf ? C.buildOf(g, h) : 'ladnaya', cl = ['statnaya', 'pyshnaya', 'polnogr', 'figur'].includes(b) ? 'big' : ['hudaya', 'stroynaya', 'izyash'].includes(b) ? 'small' : b === 'podzhar' ? 'pod' : 'mid'; P.push(pick(SELF[cl], s + 'self')); } catch (e) {}
+  P.push(pk(TOUCH, s + 't1')); P.push(pk(SENSE, s + 'se1'));
+  if (t === 'tender' || t === 'tireless') P.push(pk(TOUCH, s + 't2'));
+  P.push(pick(RISE, s + 'r'));
+  const n = waves(t, s, md === 'hungry'), luck = (t === 'quick' || t === 'steady') && n >= 2, herLead = luck && hsh(s + 'hl') % 10 < 7;
+  if (herLead) P.push(fl(pick(HER_LEAD, s + 'hl2'))); else if (t === 'quick' && n >= 1) P.push(fl(pick(MOVE.steady, s + 'm'))); else P.push(pick(MOVE[t], s + 'm'));
+  /* позы (poses_more.js) и как движется её тело */
   try { const FP = C.FEM_POSE || {}, no = (C.FEM_POSE_NO || {})[o.place || 'izba'] || [], L0 = ((C.FEM_POSE_BY || {})[t] || Object.keys(FP)).concat(((C.FEM_POSE_AT || {})[o.place] || [])).filter((k, i, A) => FP[k] && !no.includes(k) && A.indexOf(k) === i);
-    const n = t === 'tireless' ? 3 : t === 'quick' ? 0 : 1, AT = ((C.FEM_POSE_AT || {})[o.place] || []).filter(k => L0.includes(k)), ord = (AT.length ? [AT[hsh(s + 'at') % AT.length]] : []).concat(L0.filter(k => !AT.includes(k)).sort((a, b) => hsh(s + a) - hsh(s + b))).slice(0, n);
-    ord.forEach((k, i) => { P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k])); if (C.motionLine && i < 2) P.push(C.motionLine(g, h, C.motionZone(FP[k]), 'you', s + k)); });
-    if (!ord.length && C.motionLine) P.push(C.motionLine(g, h, 'chest', 'you', s + 'mq')); } catch (e) {}
-  /* её наслаждение: быстрый — мимо (иногда, если она голодна, успевает); ровный и грубоватый — чаще да; ласковый и неутомимый — да, а неутомимый — дважды */
-  const hit = t === 'quick' ? (md === 'hungry' && hsh(s + 'q') % 3 === 0) : t === 'steady' || t === 'rough' ? hsh(s + 'q') % 5 !== 0 : true;
-  if (hit) { P.push(pick(PEAK.her, s + 'k')); if (t === 'tireless') P.push(pick(PEAK.again, s + 'a')); else if (hsh(s + 'tg') % 2) P.push(pick(PEAK.together, s + 'tg')); }
-  else { P.push(fl(pick(SAY[t], s + 'y'))); P.push(pick(PEAK.none, s + 'n')); }
-  if (hit) P.push(fl(pick(SAY[t], s + 'y'))); if (hsh(h.id + who.n + 'v' + day(g)) % 3 === 0 || !(h.manKnow0 || {})[first(p.n)]) P.push(pick(VERDICT[t], s + 'v')); (h.manKnow0 = h.manKnow0 || {})[first(p.n)] = 1; P.push(pick(hit ? END.good : END.meh, s + 'e'));
-  return {text: fixPlace(P.filter(Boolean).join(' '), o.place), t, ok: hit}; };
+    const np = herLead ? 1 : n === 0 ? (t === 'quick' ? 0 : 1) : Math.min(3, n), AT = ((C.FEM_POSE_AT || {})[o.place] || []).filter(k => L0.includes(k));
+    const ord = herLead ? ['sverhu'] : (AT.length ? [AT[hsh(s + 'at') % AT.length]] : []).concat(L0.filter(k => !AT.includes(k)).sort((a, b) => hsh(s + a) - hsh(s + b))).slice(0, np);
+    ord.forEach((k, i) => { if (!FP[k]) return; if (!(herLead && k === 'sverhu')) P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k])); P.push(mot(herLead ? 'hips' : C.motionZone(FP[k]), s + k)); if (i < ord.length - 1) P.push(pk(SENSE, s + 'se' + i)); });
+    if (!ord.length) P.push(mot('chest', s + 'mq')); } catch (e) {}
+  /* волны: сколько выпало */
+  if (n === 0) { P.push(fl(pick(SAY.quick && t === 'quick' ? SAY.quick : SAY[t], s + 'y'))); P.push(pick(t === 'quick' ? PEAK.none : PEAK.none, s + 'n')); P.push(pick(AFTER0, s + 'a0')); }
+  else { for (let i = 0; i < n; i++) { let w = pk(WAVE[Math.min(2, i)], s + 'w' + i); if (herLead) w = w.replace('но он не останавливается', 'но ты не останавливаешься').replace('а он целует тебя в шею и не отпускает', 'а он гладит тебя по спине, не смея торопить'); P.push(w); if (i < n - 1) P.push(pk(BETWEEN, s + 'b' + i).replace(herLead ? 'а он целует тебя в шею и не отпускает' : '@@', 'а он гладит тебя по бёдрам, не смея торопить')); }
+    if (hsh(s + 'tg') % 2) P.push(pick(PEAK.together, s + 'tg')); P.push(fl(pick(SAY[luck ? 'steady' : t], s + 'y'))); P.push(pick(AFTER, s + 'af')); }
+  /* что она поняла о нём */
+  if (hsh(h.id + who.n + 'v' + day(g)) % 3 === 0 || !(h.manKnow0 || {})[first(p.n)]) P.push(luck && t === 'quick' ? pick(VERDICT_LUCK, s + 'vl') : n === 0 && t !== 'quick' ? 'Бывает и так. Не всякая ночь — праздник.' : pick(VERDICT[t], s + 'v'));
+  (h.manKnow0 = h.manKnow0 || {})[first(p.n)] = 1; P.push(pick(n ? END.good : END.meh, s + 'e'));
+  return {text: fixPlace(P.filter(Boolean).join(' '), o.place), t, n, ok: n > 0}; };
 const ng0 = C.nightGen;
 C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {};
   if (!h || h.sex !== 'f' || p.sex !== 'm') return ng0.apply(this, arguments);
   let r = null; try { r = femNight(g, h, mode, o); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   if (!r) return ng0.apply(this, arguments);
   /* дух: кто выше поднимает — с тем и лучше */
-  try { const d = r.ok ? (K().SPIRIT[r.t] || 0) : (r.t === 'quick' ? K().SPIRIT.quick : -1); if (d && C.spiritAdd) C.spiritAdd(g, d, d > 0 ? 'Ночь, после которой поёт тело.' : 'Ночь ни о чём.', h); } catch (e) {}
+  /* дух — по тому, как прошла ночь: ни одной волны — ниже; одна — как обычно; две — выше; три — ещё выше */
+  try { const d = r.n == null ? 0 : r.n === 0 ? -1 : r.n - 1; if (d && C.spiritAdd) C.spiritAdd(g, d, d > 0 ? 'Ночь, после которой поёт тело.' : 'Ночь ни о чём.', h); } catch (e) {}
   return r.text; };
 /* «Состояние» героини: кого она знает и каков он */
 if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
