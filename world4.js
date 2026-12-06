@@ -33400,9 +33400,9 @@ C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
     /* она (он) — по своей вере; ведёт герой — её вера тише */
     const kP = lead ? 0.6 : 1;
     if (P && !cold) {
-      if (P.open && roll('o', K().OPEN * kP)) ins(2, pk(P.open, salt + 'po'));
+      if (P.open && roll('o', K().OPEN * kP)) { const ol = pk(P.open, salt + 'po'); ins(/запястья|Свяжи/.test(ol) ? Math.floor(S.length * 0.45) : 2, ol); } /* узел — когда уже раздеты */
       if (P.act && (dropped || roll('a', K().ACT * kP))) ins(Math.floor(S.length * 0.6), pk(P.act, salt + 'pa'));
-      if (P.peak && roll('k', K().PEAK)) { const fi = S.findIndex(x => /до последней капли|изливаешься|изольёшься|В меня|до конца|отстраняется в последний|не успевает/.test(x)); ins(fi > 1 ? fi : S.length - 2, pk(P.peak, salt + 'pk')); }
+      if (P.peak && roll('k', K().PEAK)) { const from = Math.floor(S.length * 0.4), fi = S.findIndex((x, i) => i >= from && !OWN.has(x) && /накрыва|волн[аы]|уносит|отпускаешь себя|до последней капли|изливаешься|изольёшься|В меня|до конца|отстраняется в последний|не успевает/.test(x)); ins(fi > 1 ? fi : S.length - 2, pk(P.peak, salt + 'pk')); }
       if (P.after && roll('af', 40)) ins(S.length - 1, pk(P.after, salt + 'pf'));
     } else if (P && cold && pf === 'oko') ins(2, pk(P.open, salt + 'po'));
     /* ты — по своей вере; ведёшь — вдвое */
@@ -33411,6 +33411,18 @@ C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
       else if (roll('h', lead ? K().HERO_LEAD : K().HERO)) { ins(Math.floor(S.length * 0.5), pk(YOU[hf][hsx], salt + 'h'));
         if (lead && YOU[hf][hsx].length > 1 && roll('h2', 50)) ins(Math.floor(S.length * 0.7), pk(YOU[hf][hsx], salt + 'h2x')); }
       if (pf && pf === hf && pf !== 'oko' && roll('same', 35)) ins(3, pk(SAME[psx], salt + 's')); }
+    /* узел: кто связан — у того руки не свободны после узла; нет узла — нет и «связанных рук» и «следов на запястьях» */
+    { const TIE_YOU = /стягивает тебе запястья/, TIE_HER = /Свяжи\. А скажу|стягиваешь ей запястья|вяжешь ей руки|протягивает тебе запястья|Ты стягиваешь ей/, TIE_HIM = /стягиваешь ему руки/;
+      const HANDS_YOU = /вцепляешься|обвиваешь (его )?руками|руками и ногами|стягиваешь с себя|держишься за|ты кладёшь ладонь|ты гладишь|ты обнимаешь|обнимаешь его|обхватываешь|комкаешь|ты ведёшь (ладонью|рукой|пальц)|твои пальцы|целуешь его куда достаёшь|толкаешь|ты берёшь его/i,
+        HANDS_HER = /она вцепляется|обвивает тебя руками|руками и ногами|стягивает с себя|её пальцы|обнимает тебя|обвивает (тебя )?руками|она гладит|она касается|её ладони|она берёт тво|она толкает|вцепляется тебе/i, HANDS_HIM = /его ладони|его пальцы|он гладит|он берёт тебя за|он наматывает|он подхватывает|он поднимает тебя/i;
+      const NEED = /связанные руки|развязывает узел|развязываешь узел|следы на (своих|твоих) запястьях|сжимаешь узел/;
+      const iT = re => S.findIndex(x => re.test(x));
+      const tY = iT(TIE_YOU), tH = iT(TIE_HER), tM = iT(TIE_HIM), cut = (i, re) => { if (i < 0) return; let k = 0; S = S.filter((x, j) => { if (j <= i || OWN.has(x) || k >= 4 || !re.test(x)) return true; k++; return false; }); };
+      if (hsx === 'f') { cut(tY, HANDS_YOU); cut(tM, HANDS_HIM); } else cut(tH, HANDS_HER);
+      if (tY < 0 && tH < 0 && tM < 0) S = S.filter(x => !(OWN.has(x) && NEED.test(x)));
+      else { const t0 = Math.max(tY, tH, tM); S = S.filter((x, j) => !(OWN.has(x) && NEED.test(x) && j < t0)); } }
+    /* он (она) властвует — героиня (герой) не толкает и не ведёт */
+    if (pf === 'chernobog' && S.some(x => /Сегодня — по-моему|Сегодня ты мой|велит тебе не двигаться/.test(x))) drop(/толкаешь|Ты не даёшь (ему|ей)|ты сам направляешь|двигаешься сама|садишься (к нему )?на колени|оседлыва/i);
     if (S.join(' ') === out) { h._nfPrev = NOW; return out; }
     h.nfLast = {d: day(g), pf, hf}; h._nfPrev = NOW;
     return S.join(' '); } catch (e) { if (C.BF_DEBUG) console.error(e); }
