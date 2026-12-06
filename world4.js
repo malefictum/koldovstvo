@@ -32006,8 +32006,9 @@ const actsFor = (g, P, id) => { const out = []; if (!P || P.age === 'kid') retur
     const okH = h => h.sex && P.sex && h.sex !== P.sex && !(C.ageOf && C.ageOf(h) < 18);
     const c = P.sex && adultP && P.k !== 'trd' && !(pv && !pv.off) ? casterFor(g, SPELLS.privorot, okH) : null;
     if (c) out.push({t: `«${c.s.name}»: приворожить ${sx(P, 'его', 'её')} к себе`, dis: c.ok ? '' : `нужно ${c.cost} Силы`, fn: g2 => { const H = casterFor(g2, SPELLS.privorot, okH); if (!H || !H.ok) return {err: 'не хватает Силы'};
-      const r = cast(g2, SPELLS.privorot, P, h => { (S(g2).pv = S(g2).pv || {})[P.pid] = {h: h.id, d: day(g2), at, k: P.k, id: P.id, role: P.role, n: P.n, sex: P.sex};
-        const k = kvRec(g2, P); if (k) { k.hid = h.id; delete k.cold; k.rel = Math.max(k.rel || 0, 15) + 10; k.privDay = day(g2);
+      const r = cast(g2, SPELLS.privorot, P, h => { let pre = 0; try { const k0 = kvRec(g2, P), t0 = tfRec(g2, P); pre = k0 ? (k0.rel || 0) : t0 ? (t0.rel || 0) : P.k === 'm' && C.relOf ? (C.relOf(g2, P.role, P.at).rep || 0) : 0; } catch (e) {}
+        (S(g2).pv = S(g2).pv || {})[P.pid] = {h: h.id, d: day(g2), at, k: P.k, id: P.id, role: P.role, n: P.n, sex: P.sex, pre};
+        const k = kvRec(g2, P); if (k) { if (k.privPre == null) k.privPre = k.rel || 0; k.privHid = h.id; k.hid = h.id; delete k.cold; k.rel = Math.max(k.rel || 0, 15) + 10; k.privDay = day(g2);
           if (k.st === 'wife') k.privLeave = day(g2) + K().PV_LEAVE[0] + R.d(K().PV_LEAVE[1] - K().PV_LEAVE[0] + 1) - 1; }
         const t = tfRec(g2, P); if (t) { t.rel = Math.min(100, (t.rel || 0) + 10); delete t.cold; }
         try { if (P.k === 'm' && C.relAdd) C.relAdd(g2, P.role, P.at, 10, 'приворот'); } catch (e) {}
@@ -32015,6 +32016,8 @@ const actsFor = (g, P, id) => { const out = []; if (!P || P.age === 'kid') retur
         return `Ты шепчешь ${sx(P, 'его', 'её')} имя над прядью, капаешь воском — и ловишь взгляд. ${first(P.n)} вдруг сбивается на полуслове и смотрит на тебя так, будто увидел${sx(P, '', 'а')} впервые. Ещё ничего не случилось. Но с этого дня ${sx(P, 'он', 'она')} будет думать о тебе — всё чаще, всё жарче — и не поймёт отчего.` +
           (wed ? ` А дома у ${sx(P, 'него', 'неё')} — ${sx(P, 'жена', 'муж')}. Долго так не продержится.` : ''); });
       return r; }}); }
+  /* снять свой приворот (Ник 6.12: «чтобы было по-честному») */
+  { const pv2 = (s.pv || {})[P.pid], k2 = kvRec(g, P); if (((pv2 && !pv2.off) || (k2 && k2.privDay)) && casterFor(g, SPELLS.privorot) && C.privFree) out.push({t: `«Приворот»: снять с ${sx(P, 'него', 'неё')} — пусть будет по-честному`, fn: g2 => ({text: C.privFree(g2, P)})}); }
   /* старение: на мужа чужой жены или на мужчину */
   const k1 = kvRec(g, P); if (k1 && k1.st === 'wife' && !s.old.some(o => o.kv === k1.id)) push('old', `наслать старость на ${sx(P, 'жену', 'мужа')}${k1.husbN ? ' — ' + k1.husbN : ''}`, g2 => cast(g2, SPELLS.old, {pid: 'husb:' + k1.id, n: k1.husbN || 'муж', sex: 'm', at: k1.at, t: ''}, () => {
     const d = K().OLD_MIN - 1 + R.d(K().OLD_DICE); S(g2).old.push({kv: k1.id, at: k1.at, n: k1.husbN || 'муж', die: day(g2) + d, fast: d <= K().OLD_FAST ? 1 : 0, cast: day(g2)});
@@ -32102,7 +32105,7 @@ const privOpts = (g, r, id, sc) => { const h = (g.heroes || []).find(x => x.id =
         y.rel = Math.min(y.rel || 0, 20); y.privSeen = day(g2); heat(g2, y.at, 2, h);
         const t = pay + ` Но через день по селу слух: ${first(y.n)} нашла под порогом восковой узелок с волосом и сразу отнесла жрецу — ${sx(y, 'понял', 'поняла')}, что это приворот. На тебя теперь ${sx(y, 'смотрит', 'смотрит')} как на чужого.`;
         C.note(g2, t); S(g2).say = {d: now(g2), id, text: t}; return id; }
-      y.rel = Math.max(y.rel || 0, K().PRIV_REL); y.privDay = day(g2); if (y.st === 'wife') y.privLeave = day(g2) + K().PRIV_LEAVE[0] + R.d(K().PRIV_LEAVE[1] - K().PRIV_LEAVE[0] + 1) - 1;
+      if (y.privPre == null) y.privPre = y.rel || 0; y.privBy = r.id; y.privHid = h.id; y.rel = Math.max(y.rel || 0, K().PRIV_REL); y.privDay = day(g2); if (y.st === 'wife') y.privLeave = day(g2) + K().PRIV_LEAVE[0] + R.d(K().PRIV_LEAVE[1] - K().PRIV_LEAVE[0] + 1) - 1;
       const t = pay + ` ${first(y.n)} теперь ${sx(y, 'влюблён', 'влюблена')}.` + (y.st === 'wife' ? ` А дома у ${sx(y, 'него', 'неё')} — ${sx(y, 'жена', 'муж')}. Долго так не продержится.` : '');
       C.note(g2, t); S(g2).say = {d: now(g2), id, text: t}; return id; }})); };
 
@@ -32767,7 +32770,7 @@ C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
     if (o.kind === 'bansh' && o.forest && g.lureCur && R.rand() < K().LURE) { const b = (g.bansh || {})[g.lureCur.key]; if (b && bind(g, h, {n: b.n, key: 'b:' + b.key}, 'lure') && Array.isArray(out)) out.push(`Уходя, ты замечаешь: в волосах у тебя — травинка, завязанная узелком. Ты её не завязывал.`); }
     /* ревность лесной любовницы */
     const pn = first((o.p && o.p.n) || ''); const L = Object.values(g.kvLoc || {}).filter(r => r && r.forest && r.hid === h.id && r.st !== 'gone' && (r.rel || 0) >= K().JEAL_REL && first(r.n) !== pn);
-    if (L.length && R.rand() < K().JEALOUS) { const r = L[hsh(h.id + day(g)) % L.length]; bind(g, h, {n: r.n, key: 'kv:' + r.id}, 'jealous'); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+    if (false && L.length && R.rand() < K().JEALOUS) /* Ник 6.12: лесные между собой привороты на тебя не устраивают */ { const r = L[hsh(h.id + day(g)) % L.length]; bind(g, h, {n: r.n, key: 'kv:' + r.id}, 'jealous'); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return out; };
 /* ---------- ночь: с ней — жарко, с другими — ничего ---------- */
 const FAIL = ['Только ничего у вас не выходит. Тело будто чужое, руки помнят другую, а перед глазами стоит {b} — и смеётся. {p} отворачивается к стене.',
@@ -33644,5 +33647,78 @@ if (C.hireRoad) { const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const n
 C.molvaPillow = function (g, W, q) { try { const P = {pid: W.key, n: W.n, sex: W.sex, at: (W.kv && W.kv.at) || W.at || g.loc, k: W.kv ? 'kv' : W.role ? 'm' : '', id: W.kv && W.kv.id, role: W.role, merc: W.m || null, ref: W.ref, love: 2};
     if (q === 'talk') { const a = C.molvaSay(g, P, {salt: 'pl1'}), b = a && C.molvaSay(g, P, {salt: 'pl2'}); return [a, b].filter(Boolean).join(' '); }
     if (q === 'me') return C.molvaSay(g, P, {salt: 'plme'}) || ''; } catch (e) {} return ''; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* priv_free.js */
+/* Колдовство — снять приворот по-честному (Ник 6.12: «приворот и лесная — можно ли попросить снять его, чтобы было по-честному
+   секс? Или только молиться и в храм?» — «Лесные между собой не должны устраивать привороты на тебя. Остальное делай»).
+   • Попросить ту, что привязала (банщица в бане; старая привязка от знакомой) — «Сними с меня приворот»: тихая плачет и снимает,
+     горячая отказывает со скандалом, иная — «Сниму. Только останься на эту ночь — последнюю такую». Снято — ночи с ней по её
+     настоящему нраву.
+   • Попросить другую лесную — развязать за серебро (лесные друг на друга не ревнуют).
+   • Снять с того, кого приворожили (у лесной или сам, если знаешь «Приворот»): чувство — к настоящему; понял(а), что это было, —
+     остывает: «Значит, это было не моё». Ушедшая из дома назад не вернётся. Дальше — честно.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf) return;
+C.PRIVF = Object.assign({P: {krot: 70, spok: 65, vesel: 60, bespok: 35}, LOVE: 15, COND: 25, PRICE: 40, SEE: 15}, C.PRIVF || {});
+const K = () => C.PRIVF;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const sx = (x, m, f) => (x && x.sex === 'f' ? f : m);
+const heroes = g => (C.alive(g) || []).filter(h => h && h.kind !== 'merc');
+const lvl = g => Math.max(1, ...heroes(g).map(h => h.level || 1));
+const known = (g, h) => !!(h && h.priv && C.curseKnown && C.curseKnown(g, h).some(x => x.kind === 'priv'));
+const decA = (n, sex) => (C.Q && C.Q.decl ? C.Q.decl(first(n), sex || 'f').a : first(n));
+const freeHero = (g, h, why) => { if (!h || !h.priv) return; delete h.priv; try { if (C.curseLearnAuto) C.curseLearnAuto(g, h); } catch (e) {} if (why) C.note(g, why); };
+
+/* ---------- снять с того, кого приворожили ---------- */
+C.privFree = function (g, P, o) { o = o || {}; const nm = first(P.n), nmG = C.Q && C.Q.decl ? C.Q.decl(nm, P.sex || 'f').g : nm; let t = '';
+  const k = P.k === 'kv' || (P.pid && /^kv:/.test(P.pid)) ? (g.kvLoc || {})[P.id || String(P.pid).slice(3)] : null, pv = ((g.charm || {}).pv || {})[P.pid || ('kv:' + (k && k.id))];
+  const pre = k && k.privPre != null ? k.privPre : pv && pv.pre != null ? pv.pre : 25;
+  const saw = R.d(20) + (/(жрец|жрица|знахар|ведьм|волхв|книжн)/i.test(P.t || (k && k.t) || '') ? 4 : 0) >= K().SEE;
+  if (k) { k.rel = Math.min(k.rel || 0, pre + 10); delete k.privDay; delete k.privLeave; delete k.privPre; if (saw) { k.cold = 1; k.rel = Math.min(k.rel, 15); } }
+  if (pv) { pv.off = 'freed'; pv.freed = day(g); try { const tf = ((g.tf || {})[g.camp + '|' + pv.at] || {})[pv.id]; if (tf) { tf.rel = Math.min(tf.rel || 0, (pv.pre || 0) + 10); if (saw) { tf.cold = 1; tf.rel = Math.min(tf.rel, 10); } }
+    if (pv.k === 'm' && C.relOf) { const fr = C.relOf(g, pv.role, pv.at); fr.rep = Math.min(fr.rep || 0, (pv.pre || 0) + 10); } } catch (e) {} }
+  t = `${o.by ? first(o.by) + ' развязывает узел' : 'Ты развязываешь узел'} — и у ${nmG} меняется лицо: будто проснул${sx(P, 'ся', 'ась')} среди дня.`;
+  t += saw ? ` ${nm} смотрит на тебя долго и холодно: «Значит, это было не моё. Чужое во мне сидело — а я и не ${sx(P, 'знал', 'знала')}». И отворачивается.`
+    : ` ${nm} не понимает, что было, — только тянет к тебе теперь меньше, и по-другому: по-настоящему или никак.`;
+  if (k && k.st === 'left') t += ` Из дома ${sx(P, 'он', 'она')} уже ушл${sx(P, 'ёл', 'а')} — и назад не примут.`.replace('ушлёл', 'ушёл');
+  C.note(g, t); return t; };
+
+/* ---------- попросить ту, что привязала ---------- */
+const askBinder = (g, h, who) => { const T = C.temperOf ? C.temperOf(g, who.ref || {n: who.n}) : 'spok', s = h.id + '|' + day(g) + '|pf';
+  let p = (K().P[T] || 55) - ((who.rel || 0) >= 80 ? K().LOVE : 0); const nm = first(who.n);
+  if (hsh(s) % 100 >= p) { if (who.rec) { who.rec.rel = Math.max(0, (who.rec.rel || 0) - 15); } return pk([`${nm} бледнеет, потом вспыхивает: «Снять? Чтобы ты ушёл к другим? Нет. Ты мой — и будешь мой». Дверь хлопает так, что сыплется с полки.`,
+    `«Ни за что, — шипит ${nm}. — Я тебя у судьбы выпросила, а ты — снимать?» Она отворачивается и больше с тобой не говорит.`], s + 'n'); }
+  freeHero(g, h); if (who.rec) who.rec.privFreed = day(g);
+  if (hsh(s + 'c') % 100 < K().COND) return `${nm} долго молчит, потом говорит тихо: «Сниму. Только останься на эту ночь — последнюю такую». Ты остаёшься. А утром она развязывает узелок у тебя в волосах и пускает травинку по ветру: «Иди. Теперь ты свой собственный».`;
+  return pk([`${nm} плачет — беззвучно, плечами — и снимает: пальцы её дрожат на узелке. «Я хотела, чтобы ты был мой. А надо было — чтобы ты сам захотел».`,
+    `${nm} кивает, не глядя на тебя, шепчет над твоей ладонью на своём — и узел, которого ты не видел, развязывается. Внутри становится тихо и пусто. «Теперь честно. Посмотрим, придёшь ли».`], s + 'y'); };
+
+/* ---------- в сценах ---------- */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; let i = Math.max(930000, sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0);
+    const S = (g.privF = g.privF && typeof g.privF === 'object' ? g.privF : {});
+    if (id === 'kv_local' && g.kvCur) { const r = (g.kvLoc || {})[g.kvCur]; const here = sc.choices.some(c => c && c.ttBtn); if (!r || !here || r.st === 'gone') return sc;
+      heroes(g).filter(h => known(g, h)).forEach(h => { const own = h.priv.key === 'kv:' + r.id;
+        if (own && S['b|' + h.id] !== day(g)) sc.choices.push({i: i++, t: '', own: h.id, ttGrp: 'magic', label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Попросить ${decA(r.n)} снять с тебя приворот`, free: 1, do: g2 => { S['b|' + h.id] = day(g2); const t = askBinder(g2, h, {n: r.n, ref: r, rel: r.rel, rec: r}); C.note(g2, t); g2.kvLast = t; return 'kv_local'; }});
+        else if (!own && r.forest && (r.rel || 0) >= 40) { const price = lvl(g) * K().PRICE; sc.choices.push({i: i++, t: '', own: h.id, ttGrp: 'magic', label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Попросить развязать приворот (${R.priceText(price)})`, free: 1, dis: (g.purse || 0) < price ? 'не хватает серебра' : undefined,
+          do: g2 => { g2.purse -= price; const hh = heroes(g2).find(x => x.id === h.id); const by = hh && hh.priv ? first(hh.priv.n) : 'та'; freeHero(g2, hh);
+            const t = `${first(r.n)} берёт твою голову в ладони, долго смотрит в глаза, потом выдёргивает у тебя из волос что-то невидимое и бросает в огонь. Пахнет палёной травой. «Готово. ${by} крепко вязала — да я крепче». В груди отпускает, как после долгой болезни.`; C.note(g2, t); g2.kvLast = t; return 'kv_local'; }}); } });
+      /* снять с того, кого приворожили — у лесной */
+      if (r.forest && (r.rel || 0) >= 40) Object.values(g.kvLoc || {}).filter(y => y && y !== r && y.privDay && y.st !== 'gone' && y.camp === r.camp).slice(0, 4).forEach(y => { const mine = y.privBy === r.id, price = mine ? 0 : lvl(g) * Math.round(K().PRICE * 0.75);
+        sc.choices.push({i: i++, t: '', ttGrp: 'magic', label: `Попросить снять приворот с ${decA(y.n, y.sex)}${price ? ' (' + R.priceText(price) + ')' : ''}`, free: 1, dis: (g.purse || 0) < price ? 'не хватает серебра' : undefined,
+          do: g2 => { g2.purse -= price; const t = `${first(r.n)} ${mine ? 'кивает: «Сама вязала — сама и развяжу»' : 'хмыкает: «Чужую работу развязывать — дороже»'}. ` + C.privFree(g2, {k: 'kv', id: y.id, pid: 'kv:' + y.id, n: y.n, sex: y.sex, t: y.t}, {by: r.n}); g2.kvLast = t; return 'kv_local'; }}); }); }
+    if (id === 'kv_banya' || id === 'kv_vesely') heroes(g).filter(h => known(g, h) && /^b:/.test(h.priv.key || '')).forEach(h => { const b = (g.bansh || {})[h.priv.key.slice(2)]; if (!b || b.gone || b.at !== g.loc || S['b|' + h.id] === day(g)) return;
+      sc.choices.push({i: i++, t: '', own: h.id, label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Найти ${decA(b.n)} и попросить снять приворот`, free: 1, do: g2 => { S['b|' + h.id] = day(g2); const t = askBinder(g2, h, {n: b.n, ref: {n: b.n, sex: 'f'}, rel: 50, rec: null}); C.note(g2, t); g2.kvLast = t; return id; }}); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
