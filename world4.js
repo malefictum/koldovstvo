@@ -4686,6 +4686,7 @@ C.fcNightAll = function (g, where, tier) { const out = []; if (!g || g.net) retu
   try { const by = {}; mercs(g).forEach(m => { if (!m || !m.fwComp || m.dead || m.hp <= 0 || m.fwComp.night === day(g)) return; (by[m.fwComp.hero] = by[m.fwComp.hero] || []).push(m); });
     for (const hid in by) { const L = by[hid], h = heroById(g, hid); if (!h || h.dead) continue;
       const t = L.length === 1 ? oneNight(g, h, L[0], where, tier) : groupNight(g, h, L, where, tier); if (!t) continue;
+      try { if (C.heroExpAdd && L.length > 1) L.forEach(m => C.heroExpAdd(g, h, m.name)); } catch (e) {}
       L.forEach(m => { m.fwComp.night = day(g); m.fwComp.nights = (m.fwComp.nights || 0) + 1; m.nhLast = day(g); try { C.spiritAdd && C.spiritAdd(g, 1, 'Ночь с мужем.', m); } catch (e) {} });
       const lang = []; try { if (C.wifeNightLang) L.forEach(m => { const x = C.wifeNightLang(g, h, m.fwComp.ppl, first(m.name)); if (x) lang.push(x); }); } catch (e) {}
       h.nhLast = day(g); try { C.spiritAdd && C.spiritAdd(g, L.length > 1 ? 2 : 1, L.length > 1 ? 'Ночь, о которой не рассказывают.' : 'Ночь вдвоём.', h); } catch (e) {}
@@ -30564,6 +30565,12 @@ C.manLove = function (g, p) { if (!p) return 'steady'; if (p.loveType && TYPES.i
   else { const r = h % 100; t = r < 30 ? 'steady' : r < 55 ? 'quick' : r < 70 ? 'rough' : r < 85 ? 'tender' : 'tireless'; }
   if (k) M[k] = t; return t; };
 const learn = (g, h, p, t) => { try { (h.manKnow = h.manKnow || {})[first(p.n || p.name)] = t; } catch (e) {} };
+/* какой он для неё — одним чувством (Ник 6.12: «она захочет выбрать идеального — а это эмоциями только передать»).
+   Нрав (выносливость, ласка) и «стать» складываются в одно: от «с ним забываешь, как тебя зовут» до «с ним — как с братом». */
+const SCORE = {tireless: 3, tender: 3, steady: 2, rough: 2, quick: 0}, SSC = {big: 2, mid: 1, small: 0};
+const FEEL = [[0, 'с ним скучно и обидно — как недоеденный пирог'], [1, 'с ним как с братом: тепло, да не жарко'], [2, 'с ним спокойно и хорошо, но сердце не заходится'],
+  [3, 'с ним хорошо — тело помнит его наутро'], [4, 'с ним сладко до дрожи, и хочется ещё'], [5, 'с ним забываешь, как тебя зовут']];
+C.manFeel = (g, who, t) => { const sc = (SCORE[t] || 0) + (SSC[statOf(g, who)] || 0); let w = FEEL[0][1]; FEEL.forEach(([k, v]) => { if (sc >= k) w = v; }); return {sc, w}; };
 /* ---------- куски: от её лица ---------- */
 const OPEN = {
   usual: ['{m} гасит лучину и находит тебя в темноте — сначала руками, потом губами. Ты улыбаешься ему в плечо: ждала.', 'Ты сама задвигаешь засов и оборачиваешься. {m} смотрит на тебя так, что по спине бегут мурашки ещё до первого касания.',
@@ -30731,7 +30738,9 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {};
   return r.text; };
 /* «Состояние» героини: кого она знает и каков он */
 if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
-  try { if (Array.isArray(out) && h && h.sex === 'f' && h.manKnow) { const L = Object.entries(h.manKnow).slice(-4); if (L.length) out.push({t: 'в постели: ' + L.map(([n, t]) => `${n} — ${C.MAN_LOVE_LBL[t]}`).join('; '), cls: '', why: 'Кто каков ночью. С неутомимым и ласковым дух поднимается выше; с быстрым — не растёт.'}); } } catch (e) {}
+  try { if (Array.isArray(out) && h && h.sex === 'f' && h.manKnow) { const L = Object.entries(h.manKnow).slice(-5).map(([n, t]) => Object.assign({n}, C.manFeel(g, {n, sex: 'm'}, t))); if (L.length) {
+    const best = L.length > 1 ? L.slice().sort((a, b) => b.sc - a.sc)[0] : null;
+    out.push({t: 'в постели: ' + L.map(x => `${x.n} — ${x.w}`).join('; ') + (best && best.sc >= 4 ? `. Лучше всех — ${best.n}` : ''), cls: '', why: 'Что ты чувствуешь с каждым. С кем слаще — с тем и дух выше.'}); } } } catch (e) {}
   return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -30944,6 +30953,92 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
 /* в «Состоянии» героини — что решено */
 if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
   try { if (Array.isArray(out) && h && h.sex === 'f' && h.kind !== 'merc' && wishOf(h) !== 'fate') out.push({t: 'ночью: ' + C.HK_LBL[wishOf(h)], cls: '', why: wishOf(h) === 'yes' ? 'Мужчина остаётся в ней до конца — понести вероятнее.' : 'Мужчина отстраняется в последний миг. Быстрый и пылкий иногда не успевает.'}); } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* male_nights.js */
+/* Колдовство — ночь героя: какая она в постели и как растёт его опыт (Ник 6.12: «а мужчина как поймёт по женщине? — Да, и то и другое.
+   И учти, что опытность мужчины растёт от количества партнёрш. И потом начинают таять многие»).
+   • У каждой женщины — свой нрав в постели, один на всю жизнь (как фигура в body_build.js): страстная, нежная, робкая (раскрывается
+     не сразу), холодноватая, ненасытная. Зависит от её нрава (temper.js) и случая; лесные — чаще страстные и ненасытные.
+   • Опыт героя — от числа женщин, что у него были: новичок, знающий, опытный, мастер. Чем опытнее — тем быстрее робкая раскрывается
+     и холодная оттаивает; и тем чаще её накрывает. Опытному женщины тают — и привязываются крепче (лишняя теплота у знакомых).
+   • В конце ночи — его мысль о ней. Дух — по ночи: со страстной, нежной, ненасытной — выше; с холодной, пока не оттаяла, — ниже.
+   • В «Состоянии» героя — словами: опыт и какая каждая для него; «Лучше всех — …». Без чисел. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.nightGen) return;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const first = n => String(n || '').split(' ')[0];
+const pick = (L, s) => L[hsh(s) % L.length];
+const W_TYPES = ['passion', 'tender', 'shy', 'cold', 'insatiable'];
+C.WOMAN_LOVE_LBL = {passion: 'страстная', tender: 'нежная', shy: 'робкая', cold: 'холодноватая', insatiable: 'ненасытная'};
+const key = p => { const n = first(p && (p.n || p.name)); return n ? n + '|f' : ''; };
+C.womanLove = function (g, p) { if (!p) return 'tender'; if (p.loveType && W_TYPES.includes(p.loveType)) return p.loveType; const k = key(p), M = g ? (g.womanLove = g.womanLove || {}) : {}; if (k && M[k]) return M[k];
+  let tp = 'spok'; try { tp = C.temperOf ? C.temperOf(g, p) : 'spok'; } catch (e) {} const h = hsh(k + '|wl') % 100, forest = !!(p.forest || p.fwComp || p.fromBansh);
+  let t; if (forest) t = h < 45 ? 'passion' : h < 75 ? 'insatiable' : h < 92 ? 'tender' : 'shy';
+  else if (tp === 'krot') t = h < 45 ? 'shy' : h < 75 ? 'tender' : h < 90 ? 'cold' : 'passion';
+  else if (tp === 'bespok') t = h < 40 ? 'passion' : h < 65 ? 'insatiable' : h < 85 ? 'cold' : 'tender';
+  else if (tp === 'vesel') t = h < 40 ? 'passion' : h < 70 ? 'tender' : h < 85 ? 'insatiable' : 'shy';
+  else t = h < 30 ? 'tender' : h < 50 ? 'shy' : h < 70 ? 'passion' : h < 85 ? 'cold' : 'insatiable';
+  if (k) M[k] = t; return t; };
+/* ---------- опыт героя ---------- */
+C.heroExpAdd = (g, h, n) => { if (!h || h.sex === 'f' || !n) return; const L = (h.loverSet = h.loverSet || []), nm = first(n); if (!L.includes(nm)) L.push(nm); };
+C.heroExp = h => { const n = ((h && h.loverSet) || []).length; return n >= 10 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0; };
+C.HERO_EXP_LBL = ['новичок в любви', 'кое-что знает о женщинах', 'опытен с женщинами', 'знает женщин, как свои пять пальцев'];
+const EXP_LINE = [[], ['Ты уже знаешь, что спешить не надо, — и не спешишь.'],
+  ['Ты знаешь, где её коснуться, — за ухом, под коленом, на сгибе локтя, — и она вздрагивает каждый раз, удивлённая, откуда ты знаешь.', 'Руки у тебя опытные: ты читаешь её тело, как следопыт — тропу, и ни разу не ошибаешься.'],
+  ['Ты знаешь женщин, как свои пять пальцев: одного взгляда хватает, чтобы понять, чего она хочет, — и дать ей это раньше, чем она попросит.', 'Она тает под твоими руками, как воск у огня: столько женщин было до неё, что ты знаешь каждую её дрожь наперёд.']];
+/* ---------- какая она ---------- */
+const NAT = {
+  passion: ['Она отдаётся так, будто это последняя ночь на земле: без стыда, без оглядки, с криком, с укусами, — и тебе кажется, что ты держишь в руках огонь.', 'В ней столько жара, что ты едва поспеваешь: она сама ведёт, сама требует, сама берёт — и смеётся тебе в губы, задыхаясь.'],
+  tender: ['Она нежная — вся, до кончиков пальцев: гладит тебя, целует, шепчет твоё имя, и каждое её касание — как тёплая вода.', 'С ней всё медленно и бережно: она смотрит тебе в глаза и отвечает на каждое движение, будто вы говорите без слов.'],
+  shy: ['Она стесняется — прикрывается ладонями, отворачивает лицо, просит погасить свет; тело её отзывается раньше, чем она сама решится.'],
+  shyOpen: ['Сначала она стесняется — прикрывается, отворачивает лицо, — но под твоими руками робость тает, и к концу ночи она сама тянет тебя к себе и стонет в голос, уже не пряча глаз.', 'Робость её уходит не сразу — но уходит: ты чувствуешь миг, когда она перестаёт бояться себя, и дальше она другая — жадная, смелая, твоя.'],
+  cold: ['Она будто не здесь: принимает тебя, но не отвечает, смотрит мимо, в темноту, — и тебе кажется, что ты обнимаешь красивую статую.'],
+  coldThaw: ['Сначала она холодна, как речной камень, — но ты знаешь, где тронуть и как ждать, и лёд трескается: под утро она впервые стонет в голос и сама удивляется себе.', 'Ты не торопишь её — и холодок уходит: она оттаивает медленно, как весенняя земля, и в конце ночи вдруг прижимается к тебе так, будто боится отпустить.'],
+  insatiable: ['Ей всё мало: едва ты переводишь дух, она снова тянет тебя к себе — «ещё», — и так до самого рассвета; к утру ты не чувствуешь ни ног, ни рук.', 'Она ненасытна, как степной пожар: её накрывает раз, другой, третий, а она смеётся и требует ещё — и ты, хоть и без сил, не можешь ей отказать.']};
+const VERD = {passion: ['Такую не забывают — ни через год, ни через десять.', 'С такой жить — как у костра на ветру: жарко и страшно, и не уйти.'],
+  tender: ['С ней тихо и хорошо, как дома. Такую хочется беречь.', 'Нежнее женщины у тебя не было.'],
+  shy: ['Робкая — но под этой робостью что-то есть. Стоит подождать.'],
+  shyOpen: ['Робкая только с виду — а раскрылась так, что ты до утра не мог уснуть.'],
+  cold: ['Красивая, да как неживая. С такой и вдвоём — одиноко.'],
+  coldThaw: ['Ледяная только снаружи. Ты нашёл, где тает, — и теперь не отпустишь.'],
+  insatiable: ['Ненасытная. С такой либо станешь богатырём, либо помрёшь молодым — и, может, оно того стоит.']};
+const SP = {passion: 1, tender: 1, insatiable: 1, shy: 0, shyOpen: 1, cold: -1, coldThaw: 1};
+/* сколько ночей с ней — робкая раскрывается со временем, а опытному — быстрее */
+const opened = (g, h, nm, t) => { const n = ((h.womanN || {})[nm] || 0), e = C.heroExp(h);
+  if (t === 'shy') return n >= Math.max(1, 4 - e) || hsh(nm + day(g) + 'so') % 4 < e; if (t === 'cold') return e >= 2 && (n >= 5 - e || hsh(nm + day(g) + 'ct') % 5 < e - 1); return false; };
+/* ---------- в генератор ---------- */
+const ng0 = C.nightGen;
+C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {};
+  /* холодная, что ещё не оттаяла, — тихая ночь «будто без неё»; робкая — по-кроткому */
+  let out = null; try { if (h && h.sex !== 'f' && p.sex === 'f' && mode !== 'cold' && !o.cold && g && !g.net) { const who0 = Object.assign({}, o.ref || {}, {n: p.n, sex: 'f'}), t0 = C.womanLove(g, who0), nm0 = first(p.n);
+      if (t0 === 'cold' && !opened(g, h, nm0, t0)) out = ng0.call(this, g, h, 'cold', o); else if (t0 === 'shy' && !opened(g, h, nm0, t0)) out = ng0.call(this, g, h, 'usual', Object.assign({}, o, {temper: 'krot'})); } } catch (e) {}
+  if (out == null) out = ng0.apply(this, arguments);
+  try { if (!out || !h || h.sex === 'f' || p.sex !== 'f' || mode === 'cold' || o.cold || g.net) return out; const nm = first(p.n), who = Object.assign({}, o.ref || {}, {n: p.n, sex: 'f'});
+    const t = C.womanLove(g, who), op = opened(g, h, nm, t), k = t === 'shy' && op ? 'shyOpen' : t === 'cold' && op ? 'coldThaw' : t, e = C.heroExp(h), s = nm + day(g) + h.id + mode;
+    const S = out.split(/(?<=[.!?…»])\s+(?=[А-ЯЁ«])/), last = S.pop(), ins = [], LN = (h.womanLast = h.womanLast || {}), prev = (LN[nm] || []).concat(h._mnPrev || []), fresh = x => x && !prev.includes(x), now = [];
+    if (e >= 1 && hsh(s + 'ex') % 3 < 2 && EXP_LINE[e].length) { const x = pick(EXP_LINE[e], s + 'ex'); if (fresh(x)) { S.splice(Math.min(4, S.length), 0, x); now.push(x); } }
+    { const x = pick(NAT[k], s + 'nt'); if (fresh(x)) { ins.push(x); now.push(x); } } if (hsh(s + 'vd') % 2 || !((h.womanKnow0 || {})[nm])) { const x = pick(VERD[k], s + 'vd'); if (fresh(x)) { ins.push(x); now.push(x); } }
+    LN[nm] = now; h._mnPrev = now;
+    (h.womanKnow = h.womanKnow || {})[nm] = k === 'shyOpen' ? 'shyOpen' : k === 'coldThaw' ? 'coldThaw' : t; (h.womanKnow0 = h.womanKnow0 || {})[nm] = 1;
+    (h.womanN = h.womanN || {})[nm] = ((h.womanN || {})[nm] || 0) + 1; C.heroExpAdd(g, h, nm);
+    try { const d = SP[k] || 0; if (d && C.spiritAdd) C.spiritAdd(g, d, d > 0 ? 'Ночь, о которой не рассказывают.' : 'Как со статуей.', h); } catch (e2) {}
+    return S.concat(ins, [last]).join(' '); } catch (e) { if (C.BF_DEBUG) console.error(e); return out; } };
+/* опытному тают: знакомые привязываются крепче */
+if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const r = ka0.apply(this, arguments);
+  try { if (h && h.sex !== 'f' && o && o.loc && C.kvLocOf) { const x = C.kvLocOf(g, o.loc), e = C.heroExp(h); if (x && x.sex === 'f' && e >= 2) x.rel = Math.min(100, (x.rel || 0) + (e - 1)); } } catch (e) {} return r; }; }
+/* «Состояние» героя */
+const WSC = {passion: 3, insatiable: 3, coldThaw: 3, shyOpen: 3, tender: 2, shy: 1, cold: 0};
+const WFEEL = {passion: 'с ней как в огне', insatiable: 'с ней до утра не уснёшь', coldThaw: 'оттаяла — и теперь не отпустишь', shyOpen: 'робкая только с виду', tender: 'с ней тихо и хорошо, как дома', shy: 'робкая, ещё не раскрылась', cold: 'красивая, да как неживая'};
+if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && h.sex !== 'f' && h.kind !== 'merc') { const e = C.heroExp(h); if ((h.loverSet || []).length) out.push({t: C.HERO_EXP_LBL[e], cls: '', why: 'Чем больше женщин было — тем опытнее: робкие раскрываются быстрее, холодные оттаивают, а знакомые привязываются крепче.'});
+    const L = Object.entries(h.womanKnow || {}).slice(-5); if (L.length) { const best = L.length > 1 ? L.slice().sort((a, b) => (WSC[b[1]] || 0) - (WSC[a[1]] || 0))[0] : null;
+      out.push({t: 'в постели: ' + L.map(([n, k]) => `${n} — ${WFEEL[k] || ''}`).join('; ') + (best && WSC[best[1]] >= 3 ? `. Лучше всех — ${best[0]}` : ''), cls: '', why: 'Какая каждая для тебя. С кем жарче — с тем и дух выше.'}); } } } catch (e) {}
   return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
