@@ -31438,7 +31438,7 @@ C.npcLook = function (g, x, o) { if (!g || !x || !x.n) return ''; o = o || {}; c
   const aw = ageWord(a, f);
   let body = '';
   if (a != null && a >= 55) body = pk(OLD[f ? 'f' : 'm'], s + 'old');
-  else { let b = null; try { b = C.buildOf ? C.buildOf(g, Object.assign({}, x, {n: x.n})) : null; } catch (e) {} body = b && BD[b] ? pk(BD[b], s + 'b' + b) : (f ? 'ладная' : 'крепкий'); }
+  else { let b = null; try { b = C.buildOf ? C.buildOf(g, Object.assign({}, x, {n: x.n})) : null; } catch (e) {} body = b && BD[b] ? (C.adultOn && !C.adultOn() ? ((C.BUILD_LBL || {})[b] || (f ? 'ладная' : 'крепкий')) : pk(BD[b], s + 'b' + b)) : /* adult_gate.js: без взрослого пласта — одно слово */ (f ? 'ладная' : 'крепкий'); }
   const dress = C.npcDress(g, x, s), lv = RICH[x.rank] || 0;
   let t = `${nm} — ${aw ? aw + ', ' : ''}${body}; ${dress}.`;
   t += ' ' + hairOf(g, x, f, a, x.st, lv >= 2);
