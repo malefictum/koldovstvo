@@ -10240,7 +10240,7 @@ C.myPeople = function (g) {
   Object.values(g.kvLoc || {}).forEach(r => { if (!r || !byId(r.hid) || r.st === 'gone' || r.st === 'wed') return; const h = byId(r.hid);
     if (h.spouse && (h.spouse.kv === r.id || first(h.spouse.n) === first(r.n))) return;
     const jun = r.junior || (r.fromBansh && r.forest);
-    if (jun) { put(r.at, r.camp, {n: r.n, w: (h.sex === 'f' ? 'младший муж' : 'младшая жена') + (r.biz && C.estateWife && (g.estate || []).some(e => e.id === r.biz && C.estateWife(g, e) === r) ? ', ведёт ' + (({izba: 'надел', dvor: 'скотный двор', korchma: 'долю в корчме', kuznya: 'кузню', znahar: 'знахарскую избу'})[(g.estate.find(e => e.id === r.biz) || {}).kind] || 'хозяйство') : '') + whose(h.id) + kidsTail(r.id, r.n), k: 'fam'}); return; }
+    if (jun) { put(r.at, r.camp, {n: r.n, w: (r.sex && r.sex === h.sex ? (r.sex === 'f' ? 'спасённая, обожает вас' : 'спасённый, обожает вас') : h.sex === 'f' ? 'младший муж' : 'младшая жена') /* Ник 6.12: подруга, не жена */ + (r.biz && C.estateWife && (g.estate || []).some(e => e.id === r.biz && C.estateWife(g, e) === r) ? ', ведёт ' + (({izba: 'надел', dvor: 'скотный двор', korchma: 'долю в корчме', kuznya: 'кузню', znahar: 'знахарскую избу'})[(g.estate.find(e => e.id === r.biz) || {}).kind] || 'хозяйство') : '') + whose(h.id) + kidsTail(r.id, r.n), k: 'fam'}); return; }
     if (r.fromBansh) { put(r.at, r.camp, {n: r.n, w: 'спасённая' + (C.rnMembers ? ', из своих' : '') + whose(h.id), k: 'net'}); return; }
     if ((r.rel || 0) >= 30) put(r.at, r.camp, {n: r.n, w: (r.t || ST[r.st] || 'знакомая') + whose(h.id), k: 'heart'}); });
   /* тайная сеть — жёны из спасённых */
