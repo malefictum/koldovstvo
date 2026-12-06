@@ -29260,7 +29260,7 @@ C.profSkillBonus = (h, skill) => { const ts = (BY_SKILL[skill] || []).map(id => 
 
 /* ---------- производные: попадание, урон, Защита, спасброски, шаги, Сила ---------- */
 const A4 = [0, 1, 2, 3, 4], D4 = [0, 0, 1, 2, 3];
-const FIST = ['1d3', '1d4', '1d6', '1d6', '1d8'];
+const FIST = ['1d3', '1d4', '1d6', '1d8', '2d4']; /* Ник 6.12: рукопашная — 1d3, обучен 1d4, профессионал 1d6, мастер 1d8, эксперт 2d4 */
 const dv0 = R.derive;
 R.derive = function (h) {
   const D = dv0(h); if (!h.prof) return D;
@@ -49407,14 +49407,27 @@ B.next = function (S) { LS = S; return nx0.apply(this, arguments); };
 /* ================= 3. бить, чтобы оглушить ================= */
 const koOn = u => !!(u && u.side === 'party' && !isMon(u) && u.ref && u.ref.koMode);
 B.koOk = t => !!t && isMon(t) && t.summonLeft == null && !fleshless(t) && t.group !== 'нежить' && !(B.venomProof && B.venomProof(t));
-B.koToggle = function (S, u) { if (!u || !u.ref || isMon(u)) return 'Некому.'; u.ref.koMode = !u.ref.koMode; B.log(S, u.ref.koMode ? `${nameOf(u)} перехватывает оружие плашмя: валить, но не убивать.` : `${nameOf(u)} снова бьёт насмерть.`, ''); return ''; };
+B.koToggle = function (S, u) { if (!u || !u.ref || isMon(u)) return 'Некому.'; u.ref.koMode = !u.ref.koMode; B.log(S, u.ref.koMode ? (pommelOf(u) ? `${nameOf(u)} перехватывает оружие — бить рукоятью: валить, но не убивать.` : `${nameOf(u)} бьёт вполсилы: валить, но не убивать.`) : `${nameOf(u)} снова бьёт насмерть.`, ''); return ''; };
 /* строку о гибели подменяем строкой «без чувств» */
 if (G.N && G.N.down) { const dn0 = G.N.down; G.N.down = function (S, t, how) { if (S && S._koT && t && S._koT === t.id && how === 'kill') return pick([`${nameOf(t)} валится без чувств.`, `${nameOf(t)} оседает наземь, оглушённ${sx(t, 'ый', 'ая')}, но жив${sx(t, '', 'а')}.`, `Удар плашмя — и ${nameOf(t)} падает без памяти.`]); return dn0.apply(this, arguments); }; }
 const isPerson = u => !!u && /^(люди|степные дикари|лесные племена|народы-горцы)/.test((u.ref && u.ref.group) || u.group || '');
 
 /* удары: помечаем ближний удар (для оглушения, хватки медведя и воды) */
 const at0 = B.attack;
+/* оглушать не дробящим (Ник 6.12): удар рукоятью или эфесом — кубик 1d3; наука рукопашной (w_ruk) растит и урон, и меткость:
+   обучен 1d4, профессионал 1d6, мастер 1d8, эксперт 2d4; к меткости — как у оружия (0/+1/+2/+3/+4) вместо науки клинка */
+B.POMMEL = ['1d3', '1d4', '1d6', '1d8', '2d4'];
+const A4 = [0, 1, 2, 3, 4], D4 = [0, 0, 1, 2, 3];
+const blunt = w => !w || /дроб/.test(w.type || '') || ['булава', 'посох'].includes(w.group);
+const pommelOf = u => { try { const h = u && u.ref; if (!h || isMon(u) || !h.koMode) return null; const D = R.derive(h), w = D.weapon; if (blunt(w)) return null;
+  const T = id => (C && C.profTier ? C.profTier(h, id) : 0) || 0, wt = T(C && C.weaponProf ? C.weaponProf(w) : 'w_rez'), rt = T('w_ruk'), a0 = (u.attacks || [])[0] || {};
+  return {a: {name: /меч|сабл|клинок/i.test(w.name || '') ? 'эфес' : 'рукоять', dmg: B.POMMEL[rt] || '1d3', bonus: Math.max(0, (a0.bonus || 0) - D4[wt] + D4[rt]), crit: 20}, atk: A4[rt] - A4[wt]}; } catch (e) { return null; } };
+B.pommelOf = pommelOf;
 B.attack = function (S, u, t, ranged) {
+  const pm = !ranged && u && t && t.side !== u.side && B.koOk(t) ? pommelOf(u) : null;
+  if (pm) { const a0 = u.attacks, k0 = u.atk; u.attacks = [pm.a].concat((a0 || []).slice(1)); u.atk = (k0 || 0) + pm.atk; try { return B.attack0p.apply(this, arguments); } finally { u.attacks = a0; u.atk = k0; } }
+  return B.attack0p.apply(this, arguments); };
+B.attack0p = function (S, u, t, ranged) {
   const prev = S && S._dndAtk; if (S) S._dndAtk = {u: u && u.id, ranged: !!ranged};
   // захват вместо одного из ударов: остальные удары
   let keepN = null; if (S && !ranged && S.grabLeft > 0 && u === B.current(S) && !u._react) { keepN = u.nAtt; u.nAtt = S.grabLeft; S.grabLeft = 0; }
@@ -52817,7 +52830,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612062119"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612062119"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612062119"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612062119"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612062119"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612062127"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612062127"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612062127"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612062127"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612062127"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
