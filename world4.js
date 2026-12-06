@@ -33962,3 +33962,78 @@ if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { c
   return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* god_path.js */
+/* Колдовство — путь своего бога: опыт сверху (Ник 6.12: «если ты следуешь пути своего бога — получаешь опыт сверху»).
+   • Дело по пути веры героя (его путь веры h.fp.f или служение) — ему опыта на половину сверх обычного; изредка — строка, что бог доволен.
+   • Око — путь рвения, нечисть и бесы, подношение в храм. Перун — правда и ратное: облава на разбойников, зверь, дознание, дело в срок.
+     Велес — нечисть упокоить, обряд, зверь по обычаю, похороны. Мокошь — исцелить, травы, примирить, найти пропавшего; спасённые девицы,
+     отомщённая женская беда; дети. Сварог — труд и огонь: расчистить, кузня, хозяйство. Стрибог — дорога и воля: доставить, проводить,
+     весть, найти пропавшее; освобождённые. Чернобог — тихие дела, тёмное (раздор — уже вдвое, razdor.js). Деды — похороны, род, дети.
+   • Некромантов пока нет (Ник 6.12: «пока забей»). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+C.GODPATH = Object.assign({MUL: 0.5, DEED: 15, SAY: 35}, C.GODPATH || {});
+const K = () => C.GODPATH;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const heroes = g => (C.alive(g) || []).filter(h => h && h.kind !== 'merc' && !h.dead);
+const lvl = g => Math.max(1, ...heroes(g).map(h => h.level || 1));
+C.godOfHero = h => { if (!h) return null; const f = (h.fp && h.fp.f) || (C.faithOf ? C.faithOf(h) : null); return f || null; };
+/* задания: вид → чьи боги рады */
+const JOB = {hunt: ['perun', 'veles'], bandits: ['perun'], missing: ['mokosh', 'stribog'], retrieve: ['stribog'], deliver: ['stribog'], cure: ['mokosh'], haunt: ['oko', 'veles'],
+  peace: ['mokosh', 'perun'], investigate: ['perun'], ritual: ['veles', 'dedy'], clear: ['svarog', 'perun'], herbs: ['mokosh'], escort: ['stribog'], message: ['stribog'], contract: ['chernobog']};
+/* дела (молва): что в тексте → чьи боги рады */
+const DEED = [[/донёс|костёр|костр|капище|отдал<?\|?а?>? на костёр/i, ['oko']], [/спас из бани|спас из весёлого|освободил|вывел из плена/i, ['stribog', 'mokosh']],
+  [/убил<?\|?а?>? (десятника|тиуна|боярского сына|служителя Ока|атамана|купца)/i, ['mokosh']], [/похоронил|упокоил|отпел/i, ['veles', 'dedy']],
+  [/помог|выручил|вылечил/i, ['mokosh']], [/сдержал|слово/i, ['perun']], [/тихое дело|тихих людей|проклял|приворожил/i, ['chernobog']]];
+const SAY = {oko: ['Звезда Ока будто светит ярче над тобой.', 'Ты чувствуешь: Око видит — и не отводит взгляда.'], perun: ['Где-то за лесом коротко громыхнуло. Перун доволен: слово сдержано.', 'Перун доволен — правда за тобой.'],
+  veles: ['Велес на тропе: зверь уступает дорогу, мёртвые спят спокойней.', 'Где-то ухнул филин — Велес приметил.'], mokosh: ['Мокошь тянет твою нить ровнее.', 'Нить твоей доли стала крепче — Мокошь видит.'],
+  svarog: ['Огонь в горне вспыхивает сам — Сварог доволен трудом.', 'Ладони теплеют, как у горна. Сварог приметил.'], stribog: ['Ветер переменился — теперь он в спину. Стрибог доволен.', 'Попутный ветер — знак Стрибога.'],
+  chernobog: ['Ворон садится на плетень и смотрит на тебя, не мигая. Чернобог приметил.', 'Тень за спиной стала гуще. Чернобог доволен.'], dedy: ['Камень под ногой крепок — Деды помнят своих.', 'Деды довольны: род жив.']};
+C.godReward = function (g, gods, base, why, key, only) { if (!g || !gods || !gods.length || !(base > 0)) return []; const got = [];
+  heroes(g).forEach(h => { if (only && h.id !== only) return; const f = C.godOfHero(h); if (!f || !gods.includes(f)) return; const d = Math.max(1, Math.round(base * K().MUL * (C.xpK ? C.xpK(g, h) : 1)));
+    try { if (R.xpMigrate) R.xpMigrate(h); h.xp = (h.xp || 0) + d; if (R.levelUp) R.levelUp(h); } catch (e) {} got.push([h, d, f]); });
+  got.forEach(([h, d, f]) => { const s = (key || why || '') + h.id + day(g); C.note(g, `${h.name}: +${d} опыта сверху — по пути ${(C.FAITH && C.FAITH[f] && C.FAITH[f].g) || f}${why ? ' (' + why + ')' : ''}.` + (hsh(s) % 100 < K().SAY && SAY[f] ? ' ' + pk(SAY[f], s) : '')); });
+  return got; };
+/* задания: вид дела, сторона веры (shrines.js C.jobFaith), заказ тихих людей по выбору, дело в срок — Перуну */
+const Q = C.Q; if (Q && Q.finish) { const fi0 = Q.finish; Q.finish = function (g, j, text, mul, ex) { let base = 0; try { base = Q.xp ? Q.xp(g, j) * ((ex && ex.xp) || 1) : 0; } catch (e) {} const r = fi0.apply(this, arguments);
+  try { if (g && j && !(ex && ex.how === 'other') && !j.godDone) { j.godDone = 1; let gods = (JOB[j.kind] || []).slice();
+      if (j.kind === 'contract') gods = j.choice === 'betray' ? ['oko'] : j.choice === 'spare' ? ['mokosh'] : ['chernobog'];
+      const jf = C.jobFaith ? C.jobFaith(j) : null; if (jf === 'oko' && !gods.includes('oko')) gods.push('oko'); if (jf === 'oko') gods = gods.filter(f => f !== 'chernobog');
+      if (j.dl != null && day(g) <= j.dl && j.kind !== 'contract' && !gods.includes('perun')) gods.push('perun');
+      C.godReward(g, gods, base, Q.title ? Q.title(j) : '', 'job' + j.id); } } catch (e) {}
+  return r; }; }
+/* бой: нежить — Оку и Велесу, нечисть — Оку, вожак врага — Перуну (с их доли опыта) */
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) { const res = be0.apply(this, arguments);
+  try { if (g && S && res && res.won && !g.net) { const n = Math.max(1, (C.alive(g) || []).length), F = (S.units || []).filter(u => u.side === 'foe' && u.kind === 'monster' && u.summonLeft == null && (u.dead || u.fled));
+      const xpOf = L => Math.round(L.reduce((s, u) => s + (u.xp || 0) * (C.xpRel ? C.xpRel(g, u.lvl) : 1), 0) / n);
+      const und = F.filter(u => u.undead), nch = F.filter(u => u.nechist && !u.undead), ld = F.filter(u => u.leader), k = 'b' + day(g) + '_' + F.length;
+      if (und.length) C.godReward(g, ['oko', 'veles'], xpOf(und), 'упокоена нежить', k + 'u');
+      if (nch.length) C.godReward(g, ['oko'], xpOf(nch), 'изгнана нечисть', k + 'n');
+      if (ld.length) C.godReward(g, ['perun'], xpOf(ld), 'вожак повержен', k + 'l'); } } catch (e) {}
+  return res; }; }
+/* дела по молве: тёмное — Чернобогу, рвение — Оку, спасённые — Стрибогу и Мокоши… (раздор считает сам, razdor.js) */
+if (C.molvaAdd) { const ma0 = C.molvaAdd; C.molvaAdd = function (g, e) { const x = ma0.apply(this, arguments);
+  try { if (x && !x.old && e && !['job', 'razdor', 'priv'].includes(e.src) && !(e.src === 'deed' && /тихих людей|отпустил того/i.test(x.txt))) { const gods = []; DEED.forEach(([re, L]) => { if (re.test(x.txt)) L.forEach(f => { if (!gods.includes(f)) gods.push(f); }); });
+      if (/^dark/.test(x.tone || '') && !gods.includes('chernobog')) gods.push('chernobog'); if (x.tone === 'oko' && !gods.includes('oko')) gods.push('oko');
+      if (gods.length) C.godReward(g, gods, K().DEED * lvl(g) * 2, '', x.id, x.hid); } } catch (er) {}
+  return x; }; }
+/* сцены: подношение (раз в день на месте) и похороны своих — по тому, что изменилось после выбора */
+const OLD = ['perun', 'veles', 'mokosh', 'svarog', 'stribog', 'dedy'];
+const so0 = C.sceneOf; if (so0) C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && g && !g.net && Array.isArray(sc.choices) && (id === 'ck_gift' || id === 'fn_grave')) sc.choices.forEach(c => { if (!c || typeof c.do !== 'function' || c._gp) return; const d0 = c.do; c._gp = 1;
+    c.do = function (g2) { const loc = g2.loc, had = id === 'ck_gift' ? (g2.ckGift || {})[loc] === day(g2) : (g2.fnQ || []).length, kap = C.ckPlaceKind ? C.ckPlaceKind(g2, loc) === 'kap' : false; const r = d0.apply(this, arguments);
+      try { if (id === 'ck_gift' && !had && (g2.ckGift || {})[loc] === day(g2)) C.godReward(g2, kap ? OLD : ['oko'], K().DEED * lvl(g2), 'подношение', 'gift' + loc + day(g2));
+        if (id === 'fn_grave' && (g2.fnQ || []).length < had && !/наскоро/i.test(c.t || c.label || '')) C.godReward(g2, ['veles', 'dedy'], K().DEED * lvl(g2) * 2, 'павший предан земле по обряду', 'fn' + day(g2) + had); } catch (e) {}
+      return r; }; }); } catch (e) {}
+  return sc; };
+/* прибавление в семье (w2_kids.js — «В семье прибавление.») — Мокоши и Дедам */
+if (C.spiritAdd) { const sa0 = C.spiritAdd; C.spiritAdd = function (g, d, why, who) { const r = sa0.apply(this, arguments);
+  try { if (g && g.heroes && why === 'В семье прибавление.') C.godReward(g, ['mokosh', 'dedy'], K().DEED * lvl(g) * 3, 'дитя в роду', 'kid' + day(g) + (who && who.id || '')); } catch (e) {}
+  return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
