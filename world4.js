@@ -33664,7 +33664,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.sceneOf) return;
-C.PRIVF = Object.assign({P: {krot: 70, spok: 65, vesel: 60, bespok: 35}, LOVE: 15, COND: 25, PRICE: 40, SEE: 15}, C.PRIVF || {});
+C.PRIVF = Object.assign({GROW: 6, COOL: 2, COOL_AFTER: 10, FLOOR: 30, P: {krot: 70, spok: 65, vesel: 60, bespok: 35}, LOVE: 15, COND: 25, PRICE: 40, SEE: 15}, C.PRIVF || {});
 const K = () => C.PRIVF;
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
@@ -33694,7 +33694,8 @@ C.privFree = function (g, P, o) { o = o || {}; const nm = first(P.n), nmG = C.Q 
 /* ---------- попросить ту, что привязала ---------- */
 const askBinder = (g, h, who) => { const T = C.temperOf ? C.temperOf(g, who.ref || {n: who.n}) : 'spok', s = h.id + '|' + day(g) + '|pf';
   let p = (K().P[T] || 55) - ((who.rel || 0) >= 80 ? K().LOVE : 0); const nm = first(who.n);
-  if (hsh(s) % 100 >= p) { if (who.rec) { who.rec.rel = Math.max(0, (who.rec.rel || 0) - 15); } return pk([`${nm} бледнеет, потом вспыхивает: «Снять? Чтобы ты ушёл к другим? Нет. Ты мой — и будешь мой». Дверь хлопает так, что сыплется с полки.`,
+  if (who.rec) { who.rec.binder = who.rec.binder || {d: day(g)}; who.rec.binder.seen = day(g); } /* Ник 6.12: привязала из безответной любви — чувство не падает */
+  if (hsh(s) % 100 >= p) { return pk([`${nm} бледнеет, потом вспыхивает: «Снять? Чтобы ты ушёл к другим? Нет. Ты мой — и будешь мой». Дверь хлопает так, что сыплется с полки.`,
     `«Ни за что, — шипит ${nm}. — Я тебя у судьбы выпросила, а ты — снимать?» Она отворачивается и больше с тобой не говорит.`], s + 'n'); }
   freeHero(g, h); if (who.rec) who.rec.privFreed = day(g);
   if (hsh(s + 'c') % 100 < K().COND) return `${nm} долго молчит, потом говорит тихо: «Сниму. Только останься на эту ночь — последнюю такую». Ты остаёшься. А утром она развязывает узелок у тебя в волосах и пускает травинку по ветру: «Иди. Теперь ты свой собственный».`;
@@ -33706,7 +33707,11 @@ const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; let i = Math.max(930000, sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0);
     const S = (g.privF = g.privF && typeof g.privF === 'object' ? g.privF : {});
+    /* та, что привязала: видишься — чувство быстро растёт, и выше прежнего; перестал — остывает понемногу */
+    if (S.tick !== day(g)) { const d0 = S.tick || day(g); S.tick = day(g); Object.values(g.kvLoc || {}).forEach(x => { const B = x && x.binder; if (!B || x.st === 'gone') return;
+      const gap = day(g) - (B.seen || B.d); if (gap > K().COOL_AFTER) x.rel = Math.max(K().FLOOR, (x.rel || 0) - K().COOL * Math.min(day(g) - d0, gap - K().COOL_AFTER)); }); }
     if (id === 'kv_local' && g.kvCur) { const r = (g.kvLoc || {})[g.kvCur]; const here = sc.choices.some(c => c && c.ttBtn); if (!r || !here || r.st === 'gone') return sc;
+      if (r.binder && r.binder.seen !== day(g)) { r.binder.seen = day(g); r.rel = Math.min(100, (r.rel || 0) + K().GROW); }
       heroes(g).filter(h => known(g, h)).forEach(h => { const own = h.priv.key === 'kv:' + r.id;
         if (own && S['b|' + h.id] !== day(g)) sc.choices.push({i: i++, t: '', own: h.id, ttGrp: 'magic', label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Попросить ${decA(r.n)} снять с тебя приворот`, free: 1, do: g2 => { S['b|' + h.id] = day(g2); const t = askBinder(g2, h, {n: r.n, ref: r, rel: r.rel, rec: r}); C.note(g2, t); g2.kvLast = t; return 'kv_local'; }});
         else if (!own && r.forest && (r.rel || 0) >= 40) { const price = lvl(g) * K().PRICE; sc.choices.push({i: i++, t: '', own: h.id, ttGrp: 'magic', label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Попросить развязать приворот (${R.priceText(price)})`, free: 1, dis: (g.purse || 0) < price ? 'не хватает серебра' : undefined,
