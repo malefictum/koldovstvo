@@ -31925,6 +31925,7 @@ const lvl = g => Math.max(1, ...(C.alive(g) || []).map(h => h.level || 1));
 const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
 const D = (P, c) => (Q.decl && P && P.n ? Q.decl(P.n, P.sex || 'm')[c] : (P && P.n) || '');
 const S = g => (g.charm = g.charm && typeof g.charm === 'object' ? g.charm : {poss: {}, charm: {}, used: {}, dead: [], rite: {}, rain: {}, sale: {}, curse: {}, old: [], hvor: []});
+C.charmS = S;
 const EVIL = ['black', 'necro'], GRAY = ['astro', 'alchem'];
 const KNOW_RX = /книжн|жрец|жрица|волхв|знахар|ведьмак|ведьмачк|колдун|ведьм|чаровни|звездочёт|дознават/i;
 
@@ -31973,7 +31974,7 @@ const possessed = (g, P) => (S(g).poss[P.pid] || 0) > now(g);
 const SPELLS = {
   mem: ['astro_poterya_pamyati', 'black_zabyvchivost'], poss: ['black_oderzhimost'], charm: ['astro_ocharovat_personu', 'black_ocharovanie'],
   old: ['necro_starenie'], luck: ['black_neudacha'], curse: ['black_proklyatie'], hvor: ['black_hvor'],
-  grad: ['black_vyzov_grada'], groza: ['black_groza'], fire: ['black_pozhar'], privorot: ['black_privorot'],
+  grad: ['black_vyzov_grada'], groza: ['black_groza'], fire: ['black_pozhar'], privorot: ['black_privorot'], rod: ['black_proklyatie_roda'],
 };
 const has = (g, k) => !!casterFor(g, SPELLS[k]);
 const lab = (g, k, t) => { const c = casterFor(g, SPELLS[k]); return c ? `«${c.s.name}»: ${t}` : t; };
@@ -32016,6 +32017,10 @@ const actsFor = (g, P, id) => { const out = []; if (!P || P.age === 'kid') retur
         return `Ты шепчешь ${sx(P, 'его', 'её')} имя над прядью, капаешь воском — и ловишь взгляд. ${first(P.n)} вдруг сбивается на полуслове и смотрит на тебя так, будто увидел${sx(P, '', 'а')} впервые. Ещё ничего не случилось. Но с этого дня ${sx(P, 'он', 'она')} будет думать о тебе — всё чаще, всё жарче — и не поймёт отчего.` +
           (wed ? ` А дома у ${sx(P, 'него', 'неё')} — ${sx(P, 'жена', 'муж')}. Долго так не продержится.` : ''); });
       return r; }}); }
+  /* проклятие рода (Ник 6.12): держится кровью — curse_blood.js */
+  { const rd = (s.rod || {})[P.pid]; if (C.rodCast && P.k !== 'trd' && P.age !== 'kid') { if (!rd || rd.off) { const c = casterFor(g, SPELLS.rod); if (c) out.push({t: `«${c.s.name}»: проклясть весь ${sx(P, 'его', 'её')} род`, dis: c.ok ? '' : `нужно ${c.cost} Силы`, fn: g2 => { const H = casterFor(g2, SPELLS.rod); if (!H || !H.ok) return {err: 'не хватает Силы'};
+        return cast(g2, SPELLS.rod, P, h => C.rodCast(g2, h, P)); }}); }
+      else if (C.rodRelease) out.push({t: `Отпустить проклятие с ${sx(P, 'его', 'её')} рода`, ttg: 'magic', fn: g2 => ({text: C.rodRelease(g2, P.pid, 'release')})}); } }
   /* снять свой приворот (Ник 6.12: «чтобы было по-честному») */
   { const pv2 = (s.pv || {})[P.pid], k2 = kvRec(g, P); if (((pv2 && !pv2.off) || (k2 && k2.privDay)) && casterFor(g, SPELLS.privorot) && C.privFree) out.push({t: `«Приворот»: снять с ${sx(P, 'него', 'неё')} — пусть будет по-честному`, fn: g2 => ({text: C.privFree(g2, P)})}); }
   /* старение: на мужа чужой жены или на мужчину */
@@ -32027,9 +32032,9 @@ const actsFor = (g, P, id) => { const out = []; if (!P || P.age === 'kid') retur
     return `${first(P.n)} вдруг кашляет, трёт поясницу: «Что-то годы навалились…» Он ещё не знает, сколько их навалилось.`; }));
   /* торговцу — неудача и проклятие товара */
   if (P.k === 'trd') { const key = P.key;
-    if (!s.sale[key]) push('luck', 'наслать неудачу на его торговлю', g2 => cast(g2, SPELLS.luck, P, () => { const w = K().LUCK_WAIT[0] + R.d(K().LUCK_WAIT[1] - K().LUCK_WAIT[0] + 1) - 1; S(g2).sale[key] = {from: day(g2) + w, to: day(g2) + w + K().LUCK_DAYS};
+    if (!s.sale[key]) push('luck', 'наслать неудачу на его торговлю', g2 => cast(g2, SPELLS.luck, P, h0 => { const w = K().LUCK_WAIT[0] + R.d(K().LUCK_WAIT[1] - K().LUCK_WAIT[0] + 1) - 1; S(g2).sale[key] = {from: day(g2) + w, to: day(g2) + w + K().LUCK_DAYS, by: h0 && h0.id, n: P.n, d: day(g2)};
       return `Ты бросаешь щепоть соли ему под прилавок. Пока ничего — но торг от него отвернётся. Через несколько дней ему придётся сбавлять цены.`; }));
-    if (!s.curse[key]) push('curse', 'проклясть его самый дорогой товар', g2 => cast(g2, SPELLS.curse, P, () => { S(g2).curse[key] = {from: day(g2) + 1, to: day(g2) + K().CURSE_DAYS};
+    if (!s.curse[key]) push('curse', 'проклясть его самый дорогой товар', g2 => cast(g2, SPELLS.curse, P, h0 => { S(g2).curse[key] = {from: day(g2) + 1, to: day(g2) + K().CURSE_DAYS, by: h0 && h0.id, n: P.n, d: day(g2)};
       return `Ты касаешься лучшей его вещи — и на ней будто проступает невидимая плесень. Завтра по торгу пойдёт молва о порченом товаре, и мастерское он будет сбывать за бесценок.`; }), '', {noSave: 1}); }
   /* стихии чёрных (Ник 5.12: град, гроза, пожары) — по двору человека; погода не спрашивает Воли, но людей кругом много */
   const foeHere = () => { try { return (C.foesOf ? C.foesOf(g) : []).find(f => first(f.n) === first(P.n) && (!f.at || f.at === at)); } catch (e) { return null; } };
@@ -33725,5 +33730,109 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       sc.choices.push({i: i++, t: '', own: h.id, label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Найти ${decA(b.n)} и попросить снять приворот`, free: 1, do: g2 => { S['b|' + h.id] = day(g2); const t = askBinder(g2, h, {n: b.n, ref: {n: b.n, sex: 'f'}, rel: 50, rec: null}); C.note(g2, t); g2.kvLast = t; return id; }}); });
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* curse_blood.js */
+/* Колдовство — проклятия держатся кровью (Ник 6.12: «проклятие рода — чтобы работало, поддерживать каждую неделю своей кровью.
+   Ты не можешь напроклинать всех безнаказанно. Это касается и сглаза, и приворота: они по чуть-чуть забирают жизнь раз в неделю
+   на поддержание. Все такие именно проклятия. Колдун может отменить их когда угодно»).
+   • Что держит герой: приворот («Приворот»), проклятие рода, неудачу на торговлю, проклятый товар.
+   • Раз в седмицу от наложения каждое берёт у того, кто наложил, немного жизни: приворот и сглаз — понемногу, проклятие рода —
+     больше. Не хватает крови (ниже некуда) или заклинатель погиб — нить рвётся сама.
+   • Отпустить — когда угодно: в книге заклинаний, у этих чар — «Отпустить: …», без Силы. Приворот — по-честному (priv_free.js).
+   • Проклятие рода (spell_privorot.js): в дом приходит беда раз в седмицу-другую — хворь, падёж, пожар, разлад, потом смерть
+     (муж знакомой — и она вдова; хозяин двора — и вдова в избе). Иногда знахарка или служитель Ока видят «печать на роду».
+   В «Состоянии» — что держит кровью. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf || !C.charmS) return;
+C.CBLOOD = Object.assign({WEEK: 7, COST: {privorot: 3, rod: 6, luck: 2, curse: 2}, ROD_GAP: [6, 10], SEE: 12}, C.CBLOOD || {});
+const K = () => C.CBLOOD;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const S = g => C.charmS(g);
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h && h.id === id) || null;
+const LBL = {privorot: 'приворот', rod: 'проклятие рода', luck: 'неудача на торговлю', curse: 'проклятый товар'};
+const gen = (n, sx) => (C.Q && C.Q.decl ? C.Q.decl(first(n), sx || 'f').g : first(n));
+
+/* ---------- что держит герой ---------- */
+C.heroCurses = function (g, h) { const s = S(g), out = []; if (!h) return out;
+  Object.entries(s.pv || {}).forEach(([k, v]) => { if (v && !v.off && v.h === h.id) out.push({kind: 'privorot', key: k, n: v.n, rec: v}); });
+  Object.entries(s.rod || {}).forEach(([k, v]) => { if (v && !v.off && v.h === h.id) out.push({kind: 'rod', key: k, n: v.n, rec: v}); });
+  Object.entries(s.sale || {}).forEach(([k, v]) => { if (v && v.by === h.id && day(g) <= v.to) out.push({kind: 'luck', key: k, n: v.n || 'торговец', rec: v}); });
+  Object.entries(s.curse || {}).forEach(([k, v]) => { if (v && v.by === h.id && day(g) <= v.to) out.push({kind: 'curse', key: k, n: v.n || 'торговец', rec: v}); });
+  return out; };
+const labelOf = x => `${LBL[x.kind]} — ${first(x.n)}`;
+
+/* ---------- отпустить ---------- */
+C.curseRelease = function (g, kind, key, why) { const s = S(g); let t = '';
+  if (kind === 'privorot') { const v = (s.pv || {})[key]; if (!v || v.off) return ''; const P = {k: v.k, id: v.id, pid: key, n: v.n, sex: v.sex, at: v.at, role: v.role};
+    t = C.privFree ? C.privFree(g, P) : ''; v.off = why || 'release'; }
+  else if (kind === 'rod') t = C.rodRelease(g, key, why || 'release');
+  else if (kind === 'luck') { delete s.sale[key]; t = 'Ты стряхиваешь с ладони невидимую соль. Торг у него снова пойдёт своим чередом.'; }
+  else if (kind === 'curse') { delete s.curse[key]; t = 'Плесень с его товара сходит, как и не было. Молва поговорит — и забудет.'; }
+  if (t && why !== 'quiet') C.note(g, t); return t; };
+
+/* ---------- проклятие рода ---------- */
+C.rodCast = function (g, h, P) { const s = S(g); s.rod = s.rod || {};
+  s.rod[P.pid] = {h: h.id, d: day(g), up: day(g) + K().WEEK, next: day(g) + K().ROD_GAP[0] + R.d(K().ROD_GAP[1] - K().ROD_GAP[0] + 1) - 1, hits: 0, at: P.at || g.loc, k: P.k, id: P.id, role: P.role, n: P.n, sex: P.sex};
+  return `Ты вырываешь у ${gen(P.n, P.sex)} волос, будто случайно, — а ночью, в полной темноте, завязываешь его на воронье перо и шепчешь имя рода задом наперёд. Где-то далеко каркает ворон — один раз. С этого дня на роду ${gen(P.n, P.sex)} — твоя печать. И твоя кровь будет её держать.`; };
+C.rodRelease = function (g, key, why) { const v = (S(g).rod || {})[key]; if (!v || v.off) return ''; v.off = why || 'release'; v.end = day(g);
+  return why === 'blood' ? `Нить рвётся: крови на неё больше нет. Над домом ${gen(v.n, v.sex)} будто светлеет небо.` : why === 'dead' ? `Тот, кто проклял род ${gen(v.n, v.sex)}, мёртв — и печать сходит сама, как иней к полудню.`
+    : `Ты сжигаешь воронье перо с волосом. Пепел пахнет железом. Проклятие с рода ${gen(v.n, v.sex)} снято — беда уйдёт из их дома, хоть и не сразу.`; };
+const ROD = [
+  t => `${t}: в доме хворь — то один слёг, то другой. Знахарка разводит руками: «Не простая».`,
+  t => `${t}: за одну ночь пала скотина — корова и пара овец. Соседи творят знак Ока, проходя мимо.`,
+  t => `${t}: ночью загорелся сарай — сам, без огня. Отстояли избу, а хлеб сгорел.`,
+  t => `${t}: в роду разлад — сын ушёл из дому, жена не говорит с мужем. Сами не понимают, что на них нашло.`,
+  t => `${t}: дети в доме плачут ночами и худеют, хоть кормят их досыта.`];
+const rodHit = (g, key, v) => { v.hits = (v.hits || 0) + 1; const nm = first(v.n), at = ((C.CAMPS[g.camp] || {}).map || {}).nodes || {}, place = (at[v.at] || {}).name || 'где-то в округе';
+  const ng = gen(v.n, v.sex), who = `${place}, род ${ng}`; let t = '';
+  if (v.hits === 4) { /* смерть в роду */
+    const r = v.k === 'kv' ? (g.kvLoc || {})[v.id] : null;
+    if (r && r.st === 'wife') { const hn = r.husbN; r.st = 'widow'; r.t = 'вдова'; delete r.husbN; delete r.hb; t = `${who}: ${hn ? hn + ', муж ' + ng + ',' : 'муж ' + ng} сгорел в три дня от неведомой хвори. ${nm} — вдова.`; }
+    else { try { const p = v.k === 'tf' && C.tfPeople ? C.tfPeople(g, v.at).find(x => x.id === v.id) : null; const sp = p && C.tfPeople(g, v.at).find(x => !x.gone && x !== p && ((x.husb && first(x.husb) === first(p.n)) || (p.husb && first(p.husb) === first(x.n))));
+        if (sp) { sp.gone = day(g); if (p.st === 'wife') { p.st = 'widow'; delete p.husb; } t = `${who}: умер${sp.sex === 'f' ? 'ла' : ''} ${first(sp.n)} — ${sp.sex === 'f' ? 'жена' : 'муж'} ${ng}. Без причины, во сне.`; } } catch (e) {}
+      if (!t) t = `${who}: в доме умер старший из рода — во сне, без причины. Хоронят тихо, и соседи на похороны не идут.`; } }
+  else t = ROD[(hsh(key) + v.hits) % ROD.length](who);
+  if (hsh(key + v.hits + 'see') % 100 < K().SEE) t += ' Знахарка, позванная в дом, говорит вполголоса: «На роду — печать. Чёрная, чернобожья. Кто-то держит её кровью».';
+  C.note(g, t); try { const r = v.k === 'kv' ? (g.kvLoc || {})[v.id] : null; if (r) r.rodCursed = day(g); } catch (e) {} };
+
+/* ---------- седмица: кровь и беда ---------- */
+const tick = g => { const s = S(g); if (!g || g.net || s.cbTick === day(g)) return; const d0 = s.cbTick || day(g); s.cbTick = day(g);
+  /* беда в проклятых домах */
+  Object.entries(s.rod || {}).forEach(([k, v]) => { if (!v || v.off) return; let guard = 0; while (day(g) >= v.next && guard++ < 6) { rodHit(g, k, v); v.next += K().ROD_GAP[0] + R.d(K().ROD_GAP[1] - K().ROD_GAP[0] + 1) - 1; } });
+  /* кровь раз в седмицу */
+  const pay = {};
+  (g.heroes || []).forEach(h => { if (!h) return; C.heroCurses(g, h).forEach(x => { const v = x.rec; if (v.up == null) v.up = (v.d || day(g)) + K().WEEK;
+    let guard = 0; while (day(g) >= v.up && guard++ < 8) { v.up += K().WEEK;
+      if (h.dead || !(C.alive(g) || []).includes(h)) { C.curseRelease(g, x.kind, x.key, 'dead'); return; }
+      const c = R.d(K().COST[x.kind] || 2); if ((h.hp || 0) - c < 1) { const t = C.curseRelease(g, x.kind, x.key, 'quiet'); C.note(g, `${h.name}: крови не хватило — ${LBL[x.kind]} на ${gen(x.n, x.rec && x.rec.sex)} рвётся.` + (x.kind === 'rod' ? ' ' + C.rodRelease(g, x.key, 'blood') : '')); void t; return; }
+      h.hp -= c; (pay[h.id] = pay[h.id] || {h, n: 0, L: []}).n += c; pay[h.id].L.push(LBL[x.kind]); } }); });
+  Object.values(pay).forEach(P => C.note(g, `${P.h.name} отдаёт кровь своим проклятиям (${[...new Set(P.L)].join(', ')}): −${P.n} хитов. Порез на ладони не заживает.`)); };
+const so0 = C.sceneOf;
+C.sceneOf = function (g) { try { if (g && g.heroes) tick(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return so0.apply(this, arguments); };
+
+/* ---------- отпустить — в книге заклинаний ---------- */
+const CURSE_SP = ['black_privorot', 'black_proklyatie_roda', 'black_neudacha', 'black_proklyatie'];
+if (C.OUTCAST && C.outCastOpts && C.outCast) {
+  CURSE_SP.forEach(id => { if (DATA.spellById[id] && !C.OUTCAST[id]) C.OUTCAST[id] = 'curse'; });
+  if (C.PEACE_TEXT) C.PEACE_TEXT.curse = C.PEACE_TEXT.curse || 'Вне боя: то, что держишь кровью, можно отпустить в любой миг.';
+  const oo0 = C.outCastOpts; C.outCastOpts = function (g, h, id) { if (!CURSE_SP.includes(id)) return oo0.apply(this, arguments);
+    const base = ['black_privorot', 'black_proklyatie_roda'].includes(id) ? [{t: 'Творится в разговоре с человеком', arg: '', why: 'только в разговоре с человеком'}] : [];
+    const mine = C.heroCurses(g, h).map(x => ({t: `Отпустить: ${labelOf(x)}`, arg: 'off:' + x.kind + ':' + x.key, why: ''}));
+    const bo = id === 'black_privorot' || id === 'black_proklyatie_roda' ? [] : (() => { try { return oo0.apply(this, arguments) || []; } catch (e) { return []; } })();
+    return base.concat(bo).concat(mine); };
+  const oc0 = C.outCast; C.outCast = function (g, h, id, arg) { const m = /^off:(\w+):(.+)$/.exec(String(arg || ''));
+    if (m) { if (!C.heroCurses(g, h).some(x => x.kind === m[1] && x.key === m[2])) return {err: 'уже не держишь'}; const t = C.curseRelease(g, m[1], m[2], 'release'); return {ok: true, text: t || 'Отпущено.'}; }
+    return oc0.apply(this, arguments); }; }
+/* в «Состоянии» */
+if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
+  try { const L = C.heroCurses(g, h); if (Array.isArray(out) && L.length) out.push({t: 'держит кровью: ' + L.map(labelOf).join('; '), cls: 'bad', why: 'Раз в седмицу каждое берёт немного жизни. Отпустить — в книге заклинаний, когда угодно.'}); } catch (e) {}
+  return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

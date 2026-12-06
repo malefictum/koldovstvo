@@ -28892,6 +28892,12 @@ if (!DATA.spellById.black_privorot) { const pv = {id: 'black_privorot', school: 
   kind: ['control'], noBattle: true,
   effect: 'Вне боя, в разговоре — на человека другого пола. Устоял по Воле — чары соскальзывают, а знающий поймёт, что это было. Не устоял — день за днём сам влюбляется в заклинателя, в ясном уме, но тянет. Женатый уходит от жены, замужняя — от мужа. Близкие со временем могут распознать приворот — и тогда добра не жди.'};
   DATA.spells.push(pv); DATA.spellById[pv.id] = pv; }
+/* «Проклятие рода» (Ник 6.12): чёрное колдовство ведьм Чернобога, третий круг, вне боя. Держится только кровью заклинателя —
+   раз в седмицу (curse_blood.js). */
+if (!DATA.spellById.black_proklyatie_roda) { const pr = {id: 'black_proklyatie_roda', school: 'black', circle: 3, old_circle: 3, rank: 'Демонолог', name: 'Проклятие рода', runes: 'Kal Des Zulu Mani',
+  cost: 6, range: 1, area: {shape: 'none', size: null}, targets: 'enemy', max_targets: 1, duration: {value: null, unit: 'день'}, save: {kind: 'Воля', result: 'отменяет'}, dice: null, kind: ['debuff'], noBattle: true,
+  effect: 'Вне боя, в разговоре с человеком — проклятие на весь его род: раз в седмицу-другую в дом приходит беда — хворь, падёж, пожар, разлад, а потом и смерть. Держится только кровью заклинателя: каждую седмицу проклятие берёт у него немного жизни; не заплатил — нить рвётся. Видят служители Ока и знахари. Снимает смерть проклявшего или тяжёлый обряд.'};
+  DATA.spells.push(pr); DATA.spellById[pr.id] = pr; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* scrolls.js */
@@ -52811,7 +52817,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060637"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060637"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060637"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060637"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612060646"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612060646"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612060646"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612060646"></script><script>__boot(8 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
