@@ -33389,12 +33389,13 @@ C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
     if (!pf && !hf) return out;
     let S = split(out); if (S.length < 4) return out;
     const PREV = new Set(h._nfPrev || []), NOW = [], pk = (L, sl) => { const L2 = L.filter(x => !PREV.has(x)); return pk0(L2.length ? L2 : L, sl); };
-    const has = t => S.some(x => x === t), ins = (at, t) => { if (t && PREV.has(t)) return; if (t) NOW.push(t); if (t && !has(t)) S.splice(Math.max(1, Math.min(S.length - 1, at)), 0, t); };
+    const TIEANY = /Свяжи\. А скажу|вяжешь ей руки|стягиваешь ей запястья|стягивает тебе запястья|стягиваешь ему руки|протягивает тебе запястья/;
+    const has = t => S.some(x => x === t), ins = (at, t) => { if (t && PREV.has(t)) return; if (t && TIEANY.test(t) && S.some(x => TIEANY.test(x))) return; if (t) NOW.push(t); if (t && !has(t)) S.splice(Math.max(1, Math.min(S.length - 1, at)), 0, t); };
     const P = pf && FL[pf] && FL[pf][psx], cold = mode === 'cold';
     /* что спорит с её (его) верой — прочь: верная Оку не любуется при свете и не встаёт на колени; чернобожница не хихикает смущённо */
     const OWN = new Set(); Object.values(FL).forEach(F => Object.values(F).forEach(X => Object.values(X).forEach(L => L.forEach(x => OWN.add(x))))); Object.values(YOU).forEach(X => Object.values(X).forEach(L => L.forEach(x => OWN.add(x))));
-    const SHY = /робко|смущённо|стесня|хихика|пряча лицо|Только не смотри|прячет лицо|краснеть/i, CF = {oko: /любуясь|сзади|на колени|верхом|сверху|шлеп|звонк|спиной к тебе|при свете|четвереньк/i, chernobog: SHY, perun: SHY, veles: SHY, svarog: /робко|кончиками пальцев/i};
-    let dropped = 0; const drop = re => { let k = 0; S = S.filter((x, i) => { if (k >= 3 || i === 0 || i === S.length - 1 || OWN.has(x) || !re.test(x)) return true; k++; dropped++; return false; }); };
+    const SHY = /робко|смущённо|стесня|хихика|пряча лицо|Только не смотри|прячет лицо|краснеть/i, CF = {oko: /глядя тебе в глаза|бросает (её|рубаху) тебе|сама ведёт|сама требует|сама берёт|хохоч|любуясь|сзади|на колени|верхом|сверху|шлеп|звонк|спиной к тебе|при свете|четвереньк/i, chernobog: SHY, perun: SHY, veles: SHY, svarog: /робко|кончиками пальцев/i};
+    let dropped = 0; const drop = re => { let k = 0; S = S.filter((x, i) => { if (k >= 5 || i === 0 || i === S.length - 1 || OWN.has(x) || !re.test(x)) return true; k++; dropped++; return false; }); };
     if (pf && CF[pf] && !cold) drop(CF[pf]); if (hf === 'oko' && lead) drop(CF.oko);
     const roll = (k, pct) => hsh(salt + k) % 100 < pct;
     /* она (он) — по своей вере; ведёт герой — её вера тише */
@@ -33414,7 +33415,7 @@ C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
     /* узел: кто связан — у того руки не свободны после узла; нет узла — нет и «связанных рук» и «следов на запястьях» */
     { const TIE_YOU = /стягивает тебе запястья/, TIE_HER = /Свяжи\. А скажу|стягиваешь ей запястья|вяжешь ей руки|протягивает тебе запястья|Ты стягиваешь ей/, TIE_HIM = /стягиваешь ему руки/;
       const HANDS_YOU = /вцепляешься|обвиваешь (его )?руками|руками и ногами|стягиваешь с себя|держишься за|ты кладёшь ладонь|ты гладишь|ты обнимаешь|обнимаешь его|обхватываешь|комкаешь|ты ведёшь (ладонью|рукой|пальц)|твои пальцы|целуешь его куда достаёшь|толкаешь|ты берёшь его/i,
-        HANDS_HER = /она вцепляется|обвивает тебя руками|руками и ногами|стягивает с себя|её пальцы|обнимает тебя|обвивает (тебя )?руками|она гладит|она касается|её ладони|она берёт тво|она толкает|вцепляется тебе/i, HANDS_HIM = /его ладони|его пальцы|он гладит|он берёт тебя за|он наматывает|он подхватывает|он поднимает тебя/i;
+        HANDS_HER = /впивается пальцами|обвив(ая|ает|)? (тебя )?(руками )?за шею|обвив руками|обнимает|она вцепляется|обвивает тебя руками|руками и ногами|стягивает с себя|её пальцы|обнимает тебя|обвивает (тебя )?руками|она гладит|она касается|её ладони|она берёт тво|она толкает|вцепляется тебе/i, HANDS_HIM = /его ладони|его пальцы|он гладит|он берёт тебя за|он наматывает|он подхватывает|он поднимает тебя/i;
       const NEED = /связанные руки|развязывает узел|развязываешь узел|следы на (своих|твоих) запястьях|сжимаешь узел/;
       const iT = re => S.findIndex(x => re.test(x));
       const tY = iT(TIE_YOU), tH = iT(TIE_HER), tM = iT(TIE_HIM), cut = (i, re) => { if (i < 0) return; let k = 0; S = S.filter((x, j) => { if (j <= i || OWN.has(x) || k >= 4 || !re.test(x)) return true; k++; return false; }); };
