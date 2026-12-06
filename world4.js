@@ -4605,7 +4605,7 @@ const GL = {
   pod: {front: ['Грудь у {nG} небольшая и твёрдая, живот в мышцах — она вся как натянутая тетива.', 'У {nG} плоский твёрдый живот лучницы; ты ведёшь по нему губами, и мышцы вздрагивают.'],
     back: ['Под гладкой кожей {nG} перекатываются мышцы — как у рыси перед прыжком, — а ягодицы тугие, как у бегуньи.', 'Плечи у {nG} сильные, спина сухая, жилистая, и она держит тебя крепче, чем иной мужик.'],
     whole: ['{n} поджарая, сильная, в ней нет ни капли лишнего — одна сила и жар.']}};
-const glimpse = (g, m, nm, zone, salt, noMark) => { const b = C.buildOf ? C.buildOf(g, m) : 'ladnaya', L = (GL[CLS(b)] || GL.mid)[zone] || GL.mid.whole;
+const glimpse = (g, m, nm, zone, salt, noMark) => { if (C.motionLine && zone !== 'whole' && hsh(salt + nm + 'mo') % 2 === 0) { const t0 = C.motionLine(g, m, zone === 'back' ? 'butt' : 'chest', 'her', salt + nm); if (t0) { const t1 = t0.replace(/^Её /, `У ${decl(nm, 'g')} `).replace(/^(Грудь её|Упругая грудь её|Маленькая грудь её|Твёрдая грудь её|Узкие мальчишечьи ягодицы её|Тугие ягодицы её)/, (m0) => m0.replace(/ её$/, '') + ` ${decl(nm, 'g')}`); return /^Ты /.test(t1) ? t1.replace(/её /, `${decl(nm, 'a')} `) : t1; } } const b = C.buildOf ? C.buildOf(g, m) : 'ladnaya', L = (GL[CLS(b)] || GL.mid)[zone] || GL.mid.whole;
   let t = pick(L, salt + nm + zone).replace(/\{nG\}/g, decl(nm, 'g')).replace(/\{n\}/g, nm);
   try { const lk = C.looksOf ? C.looksOf(g, m) : null; if (!noMark && lk && lk.mark && hsh(salt + nm + 'mk') % 3 === 0) t += ` А вот и её примета — ${lk.mark}; ты целуешь её, как знакомую.`; } catch (e) {}
   return t; };
@@ -30437,7 +30437,8 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt =
   const parts = [pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt), pickU(g, open2, 'O' + mode + (lead ? 'L' : ''), salt), pickU(g, und2, 'U' + tk + sx + (lead ? 'L' : ''), salt), (fig.length === 1 ? fig[0] : pickU(g, fig, 'F' + mode + sx, salt)), pickU(g, tch, 'T' + tk + sx + (lead ? 'L' : ''), salt), (hsh(salt + 'bd') % 2 ? pickU(g, BM[sx] || BM.f, 'B' + bodyM + sx, salt) : null), pickU(g, MOVE[mode], 'M' + mode, salt)];
   const pm = (mode === 'wild' || mode === 'forest' || mode === 'hungry') && sx === 'm' ? 'usual' : mode;
   const said = parts.filter(Boolean).join(' '), KW = ['сверху', 'спиной', 'стен', 'на боку', 'на колени', 'ногами'], PL0 = lead ? LEAD.pose : (C.POSE_AT && C.POSE_AT[place] && C.POSE_AT[place][sx] && hsh(salt + 'pa') % 5 < 4 ? C.POSE_AT[place][sx] : (POSE[pm][sx] || POSE[pm].f)), PB0 = C.POSE_PLACE_BAN && C.POSE_PLACE_BAN[place], PL1 = PL0.filter(x => !KW.some(k => x.includes(k) && said.includes(k)) && !(PB0 && PB0.test(x)));
-  parts.push(pickU(g, PL1.length ? PL1 : PL0, 'X' + pm + sx, salt), pickU(g, lead && pm !== 'wild' && pm !== 'forest' ? LEAD.peak : PEAK[pm][sx] || PEAK[pm].f, 'K' + pm + sx + (lead ? 'L' : ''), salt));
+  { const px = pickU(g, PL1.length ? PL1 : PL0, 'X' + pm + sx, salt); parts.push(px); if (sx === 'f' && pm !== 'cold' && C.motionLine) parts.push(C.motionLine(g, who, C.motionZone(px), 'her', salt)); }
+  parts.push(pickU(g, lead && pm !== 'wild' && pm !== 'forest' ? LEAD.peak : PEAK[pm][sx] || PEAK[pm].f, 'K' + pm + sx + (lead ? 'L' : ''), salt));
   const blood = /кров/.test(parts.filter(Boolean).join(' ')), PB = BAN_PL; if (!blood) BAN_PL = PB ? new RegExp(PB.source + '|кров', 'i') : /кров/i;
   if (hsh(salt + 'say') % 100 < K().SAY * 100) { const sk = mode === 'usual' ? (o.temper || 'spok') : mode; parts.push(lead && hsh(salt + 'ls') % 2 ? pickU(g, LEAD.say, 'SL', salt) : pickU(g, SAY[sk] || SAY.spok, 'S' + sk, salt)); }
   parts.push(pickU(g, END[mode], 'E' + mode, salt));
@@ -30604,7 +30605,8 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   /* позы (poses_more.js): по нраву и по месту; неутомимый меняет их, остальные — одна */
   try { const FP = C.FEM_POSE || {}, no = (C.FEM_POSE_NO || {})[o.place || 'izba'] || [], L0 = ((C.FEM_POSE_BY || {})[t] || Object.keys(FP)).concat(((C.FEM_POSE_AT || {})[o.place] || [])).filter((k, i, A) => FP[k] && !no.includes(k) && A.indexOf(k) === i);
     const n = t === 'tireless' ? 3 : t === 'quick' ? 0 : 1, AT = ((C.FEM_POSE_AT || {})[o.place] || []).filter(k => L0.includes(k)), ord = (AT.length ? [AT[hsh(s + 'at') % AT.length]] : []).concat(L0.filter(k => !AT.includes(k)).sort((a, b) => hsh(s + a) - hsh(s + b))).slice(0, n);
-    ord.forEach((k, i) => P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k]))); } catch (e) {}
+    ord.forEach((k, i) => { P.push((i ? ['Потом ', 'А потом ', 'Под конец '][i - 1] + FP[k].charAt(0).toLowerCase() + FP[k].slice(1) : FP[k])); if (C.motionLine && i < 2) P.push(C.motionLine(g, h, C.motionZone(FP[k]), 'you', s + k)); });
+    if (!ord.length && C.motionLine) P.push(C.motionLine(g, h, 'chest', 'you', s + 'mq')); } catch (e) {}
   /* её наслаждение: быстрый — мимо (иногда, если она голодна, успевает); ровный и грубоватый — чаще да; ласковый и неутомимый — да, а неутомимый — дважды */
   const hit = t === 'quick' ? (md === 'hungry' && hsh(s + 'q') % 3 === 0) : t === 'steady' || t === 'rough' ? hsh(s + 'q') % 5 !== 0 : true;
   if (hit) { P.push(pick(PEAK.her, s + 'k')); if (t === 'tireless') P.push(pick(PEAK.again, s + 'a')); else if (hsh(s + 'tg') % 2) P.push(pick(PEAK.together, s + 'tg')); }
@@ -30704,6 +30706,30 @@ C.FEM_POSE_NO = {reka: ['stol', 'kray', 'koleni', 'stena', 'polok', 'banya_szadi
 /* какие позы к какому нраву: неутомимый меняет их, ласковый — медленные, грубоватый — сзади и у стены */
 C.FEM_POSE_BY = {tireless: ['szadi', 'naoborot', 'stena', 'plechi', 'stol', 'sverhu', 'zhivot', 'derevo', 'derevo_lic', 'kolenilic'], tender: ['lozhki', 'nozhnicy', 'sverhu', 'missioner', 'koleni', 'zhivot', 'kolenilic'],
   steady: ['missioner', 'sverhu', 'lozhki', 'szadi', 'kray', 'kolenilic'], rough: ['szadi', 'stol', 'stena', 'zhivot', 'derevo', 'plechi', 'derevo_lic'], quick: ['missioner', 'szadi', 'sverhu', 'stena']};
+/* ---------- движение тела в позе (Ник 6.12: «уделяй внимание движению груди и ягодиц — это подчеркнёт места, где много просто эпитетов;
+   для обоих полов героев»). От телосложения: тяжёлая грудь колышется, упругая подпрыгивает, маленькая вздрагивает; ягодицы — так же.
+   her — о ней глазами героя; you — о самой героине, её глазами. ---------- */
+const MCLS = b => ['statnaya', 'pyshnaya', 'polnogr', 'figur'].includes(b) ? 'big' : ['ladnaya', 'krepkaya'].includes(b) ? 'mid' : ['hudaya', 'stroynaya', 'izyash'].includes(b) ? 'small' : b === 'podzhar' ? 'pod' : 'mid';
+const MOT = {
+  her: {chest: {big: ['Её тяжёлая грудь колышется в такт, раскачиваясь так, что ты не можешь отвести глаз, — и ты ловишь её ладонями, полную, горячую.', 'При каждом движении её полная грудь вздрагивает и подпрыгивает, и она, смеясь, прижимает её руками — а потом отпускает, нарочно.', 'Грудь её ходит волнами, тяжело и мягко, и соски чертят по твоей груди, когда она наклоняется.'],
+      mid: ['Упругая грудь её подскакивает в такт, и ты накрываешь её ладонями, чувствуя, как бьётся под ними сердце.', 'Её крепкая грудь вздрагивает от каждого толчка, и она выгибается, подставляя её твоим губам.'],
+      small: ['Маленькая грудь её едва вздрагивает, а соски торчат, твёрдые, как ягоды, — и ты не можешь не целовать их.', 'Её острая грудь подрагивает в такт, а под тонкой кожей видно, как часто ходят рёбра.'],
+      pod: ['Твёрдая грудь её почти не колышется, зато под кожей ходят мышцы живота — волной, как у бегущей рыси.']},
+    butt: {big: ['Её круглые тяжёлые ягодицы вздрагивают и пружинят от каждого толчка, и по ним бежит дрожь, как по воде от брошенного камня.', 'Ты держишь её за полные ягодицы, и они колышутся под ладонями, мягкие, горячие, раскрасневшиеся от шлепков.'],
+      mid: ['Тугие ягодицы её напрягаются и расслабляются под твоими ладонями, и ты сжимаешь их сильнее, подгоняя её.', 'Её крепкие ягодицы звонко встречают твои бёдра, и на коже остаются розовые следы твоих пальцев.'],
+      small: ['Узкие мальчишечьи ягодицы её вздрагивают при каждом движении, и она подаётся назад, выгибаясь, как кошка.', 'Её маленькие ягодицы умещаются в твоих ладонях целиком, и ты держишь её так, направляя.'],
+      pod: ['Тугие ягодицы бегуньи под твоими ладонями — как камень, и каждый мускул в них ходит, когда она подаётся тебе навстречу.']}},
+  you: {chest: {big: ['Твоя тяжёлая грудь колышется в такт, раскачиваясь, и он ловит её ладонями, не давая ей биться слишком сильно, — и от его хватки тебя бросает в жар.', 'Ты чувствуешь, как подпрыгивает твоя полная грудь от каждого его толчка, и тебе ни капли не стыдно — пусть смотрит.'],
+      mid: ['Твоя упругая грудь подскакивает в такт, и он накрывает её ладонями, сжимает — и ты стонешь громче.', 'Грудь твоя вздрагивает от каждого его движения, а соски трутся о его грудь, и от этого по телу бегут искры.'],
+      small: ['Твоя маленькая грудь едва вздрагивает, но соски горят так, что каждое его касание отзывается внизу живота.', 'Он целует твою небольшую грудь, не отрываясь, и ты прижимаешь его голову к себе.'],
+      pod: ['Твоя небольшая твёрдая грудь почти не колышется, зато ты чувствуешь, как напрягаются мышцы живота — вся ты как тетива.']},
+    butt: {big: ['Ты чувствуешь, как вздрагивают и колышутся твои полные ягодицы от каждого его толчка, — и этот звон кожи о кожу заводит тебя ещё сильнее.', 'Он держит тебя за ягодицы обеими руками, мнёт их, и ты подаёшься назад, навстречу, бесстыдно, жадно.'],
+      mid: ['Твои тугие ягодицы звонко встречают его бёдра, и с каждым шлепком ты подаёшься назад всё сильнее.', 'Его пальцы впиваются тебе в ягодицы — останутся следы, и пусть.'],
+      small: ['Он обхватывает твои узкие ягодицы ладонями и притягивает к себе, и ты чувствуешь себя в его руках лёгкой, как перо.'],
+      pod: ['Ты напрягаешь ягодицы, сжимаешь его, и слышишь, как он хрипло ругается от удовольствия.']}}};
+const mpick = (L, s) => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return L[(x >>> 0) % L.length]; };
+C.motionLine = (g, who, zone, pov, salt) => { try { const b = C.buildOf ? C.buildOf(g, who) : 'ladnaya', T = ((MOT[pov] || MOT.her)[zone] || {})[MCLS(b)]; return T && T.length ? mpick(T, salt + zone + pov) : ''; } catch (e) { return ''; } };
+C.motionZone = t => /сзади|на колени|на живот|спиной|ягодиц|четвереньк/.test(String(t || '')) ? 'butt' : 'chest';
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
