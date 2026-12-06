@@ -31598,13 +31598,13 @@ G.C = C;
       в одном месте). Старый сказитель складывает рассказ из того, что с вами было на самом деле: кто вы и откуда, сколько
       дорог позади, сколько битв (словами), кто пал и где, кого взяли в жёны (мужья), дети, памятные дела героев, слава в крае.
       Голос — сказительский, по-старому. Без чисел. Работает в любой главе и в Вечном мире.
-   Наружу: C.sagaText(g) → массив абзацев; C.SAGA_GEN — запас (для тестов); C.SAGA = числа (тайна мастера). */
+   Наружу: C.sagaText(g) → массив абзацев; C.SAGA_GEN — запас (для тестов); C.SAGAK = числа (тайна мастера). */
 (function (G) {
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.sceneOf) return;
-C.SAGA = Object.assign({PRICE: 60, AGAIN: 5, TAIL: 0.55}, C.SAGA || {});
-const K = () => C.SAGA;
+C.SAGAK = Object.assign({PRICE: 60, AGAIN: 5, TAIL: 0.55}, C.SAGAK || {}); /* было C.SAGA — затирало список глав кампании (campaign.js) */
+const K = () => C.SAGAK;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
 const day = g => (g && g.day) || 1;
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -34341,6 +34341,103 @@ if (C.spiritAdd) { const sa0 = C.spiritAdd; C.spiritAdd = function (g, d, why, w
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* scroll_frag.js */
+/* Колдовство — свиток как обрывок (Ник 6.12: «книжник учит со свитков заклинания на 100%. Сделаем, что свитки — это обрывки
+   заклинания. Для первого круга нужно прочитать один свиток, для второго два, для третьего три и так далее. Прогресс изучения
+   записывается. Книжник изучает заклинания, а не получает их просто так. Поэтому поиск свитков и гримуаров (книг с несколькими
+   свитками) для книжника — основа геймплея. Как и поиск зачарованных предметов»; «книжник со знанием магий — не колдун»).
+   • Обрывков на заклинание: по кругу (заговор и первый — один). Понятый обрывок пишется в h.svProg; набралось — заклинание выучено.
+   • Свиток: понял — истлевает; не понял — цел, завтра снова, но ветшает (как раньше).
+   • Гримуар (C.isGrim): книга из нескольких обрывков одной школы, иногда по два-три на одно заклинание. Книга не истлевает:
+     каждый обрывок в ней понимают один раз (h.grUsed). Гримуары — редкая добыча и редкий товар у учёного книжника.
+   • Чаровник — по-прежнему без книг. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.studyScroll || !C.canStudy) return;
+C.SVF = Object.assign({GRIM_N: 30, GRIM_SHOP: 18, GRIM_DROP: 6}, C.SVF || {});
+const K = () => C.SVF;
+const ARC = C.ARCANE || ['white', 'alchem', 'astro', 'necro', 'black'];
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const NUM = ['ни одного', 'одного', 'двух', 'трёх', 'четырёх', 'пяти', 'шести', 'семи', 'восьми'];
+const SNAME = s => (R.SCHOOL && R.SCHOOL[s]) || s;
+C.svNeed = s => Math.max(1, (s && s.circle) | 0);
+C.svProg = (h, sid) => (h && h.svProg && h.svProg[sid]) || 0;
+
+/* ---------- гримуары ---------- */
+const TITLE = {white: ['Требник пар-насского лекаря', 'Тетрадь светлых слов', 'Книжица целителя из Эдвина', 'Белые листы книжной палаты'],
+  alchem: ['Записи варщика с Медного конца', 'Книга огня и купороса', 'Тетрадь подземного рудознатца', 'Гримуар горючих смесей'],
+  astro: ['Звёздные таблицы морехода', 'Книга небесных знаков', 'Тетрадь звездочёта с башни', 'Гримуар падучих звёзд'],
+  necro: ['Тетрадь утопленного колдуна', 'Книга с солью в переплёте', 'Записи пар-насского некроманта', 'Гримуар Навьей тропы'],
+  black: ['Чёрная книжица болотной ведьмы', 'Тетрадь проклятых слов', 'Книга в переплёте из чужой кожи', 'Гримуар тихих людей']};
+const pool = (sch, maxC) => DATA.spells.filter(s => s.school === sch && s.circle >= 1 && s.circle <= maxC && (!R.Spells || (R.Spells.learnable || R.Spells.battleUsable)(s)));
+for (let i = 1; i <= K().GRIM_N; i++) { const id = 'grimuar_' + i; if (DATA.items[id]) continue; const sch = ARC[i % ARC.length], seed = hsh('grim' + i), maxC = 1 + (seed % 4);
+  const P = pool(sch, maxC); if (!P.length) continue; const n = 3 + (seed >> 3) % 4, frag = [];
+  for (let k = 0; k < n; k++) { const s = P[hsh(id + k) % P.length]; frag.push(s.id); if (k + 1 < n && s.circle >= 2 && hsh(id + k + 'd') % 3 === 0) { frag.push(s.id); k++; } }
+  const T = TITLE[sch], nm = T[(seed >> 5) % T.length];
+  DATA.items[id] = {_t: 'g', id, name: 'Гримуар: ' + nm, price: 2500 * maxC + 1500 * frag.length, category: 'свитки', grim: frag, school: sch, circle: maxC,
+    notes: `${SNAME(sch)}. Книга в несколько обрывков заклинаний: книжник понимает их по одному, сама книга не истлевает. Что в ней — видно, когда сядешь читать.`}; }
+C.isGrim = id => !!(DATA.items[id] && DATA.items[id].grim);
+const okSchool = (h, s) => R.schoolsOf(h).includes(s.school) || (C.profTier && C.profTier(h, 'school_' + s.school) >= s.circle);
+/* следующий обрывок гримуара, который герою по силам: {k, s} */
+C.grimNext = function (h, id) { const x = DATA.items[id]; if (!x || !x.grim || !h) return null; const used = (h.grUsed && h.grUsed[id]) || [];
+  for (let k = 0; k < x.grim.length; k++) { if (used.includes(k)) continue; const s = DATA.spellById[x.grim[k]]; if (!s || (h.spells || []).includes(s.id)) continue;
+    if (R.maxCircle(h) < s.circle || !okSchool(h, s)) continue; return {k, s}; } return null; };
+C.grimLeft = (h, id) => { const x = DATA.items[id]; if (!x || !x.grim) return 0; const used = (h && h.grUsed && h.grUsed[id]) || []; return x.grim.filter((sid, k) => !used.includes(k) && !(h.spells || []).includes(sid)).length; };
+
+/* ---------- можно ли сесть ---------- */
+const cs0 = C.canStudy;
+C.canStudy = function (h, id, g) { if (!C.isGrim(id)) return cs0.apply(this, arguments);
+  if (!h) return 'некому'; if (h.cls !== 'knizhnik') return h.cls === 'charovnik' ? 'чаровник не учит чары по книгам' : 'учиться по гримуарам может только книжник';
+  if (!C.grimLeft(h, id)) return 'всё, что в этой книге есть, уже понято';
+  const n = C.grimNext(h, id); if (!n) return 'оставшиеся обрывки пока не по силам';
+  { const f = h.svFail && h.svFail['grim:' + id]; if (f && g && g.day <= f.day) return 'не далось — вернуться можно завтра'; }
+  if (g && h.busy && C.qNow && h.busy.until > C.qNow(g)) return `занят${h.sex === 'f' ? 'а' : ''} до ${C.qText(h.busy.until)}`;
+  return ''; };
+/* сколько сидеть над обрывком — меньше, чем над целым заклинанием прежде */
+const sd0 = C.studyDays; C.studyDays = s => { const d = sd0(s); return Math.max(0.5, Math.round(d / C.svNeed(s) * 2) / 2); };
+
+/* ---------- сесть за обрывок ---------- */
+const left = (h, s) => Math.max(0, C.svNeed(s) - C.svProg(h, s.id));
+C.studyScroll = function (g, h, id) {
+  const why = C.canStudy(h, id, g); if (why) return {err: why};
+  const grim = C.isGrim(id); let s, k = -1;
+  if (grim) { const n = C.grimNext(h, id); s = n.s; k = n.k; } else { s = C.scrollSpell(id); if (h.inv.indexOf(id) < 0) return {err: 'свитка нет'}; }
+  const fx = (a, b) => h.sex === 'f' ? b : a, dayText = C.dayText || (d => d + ' дн.');
+  if (!grim) { const risk = C.studyRisk(h, id); if (risk && R.rand() < risk) { const i = h.inv.indexOf(id); if (i >= 0) h.inv.splice(i, 1); if (h.svFail) delete h.svFail[s.id];
+    const t = `${h.name} разворачивает свиток «${s.name}» — ветхий лист рассыпается в труху. Прочесть не успел${fx('', 'а')}.`; C.note(g, t); return {ok: false, lost: true, text: t}; } }
+  const d = C.studyDays(s); const busyT = C.spendTime ? C.spendTime(g, h, Math.round(d * 4), grim ? 'читает гримуар' : 'изучает свиток') : (C.pass(g, Math.round(d * 4)), '');
+  const r = R.learnCheck(h, s); if (!R.schoolsOf(h).includes(s.school)) { r.dc -= 5; r.ok = r.roll === 20 || (r.roll !== 1 && r.total >= r.dc); }
+  const src = grim ? `над гримуаром — обрывок «${s.name}»` : `над свитком «${s.name}»`; let text;
+  if (r.ok) {
+    if (grim) { h.grUsed = h.grUsed || {}; h.grUsed[id] = (h.grUsed[id] || []).concat(k); } else { const j = h.inv.indexOf(id); if (j >= 0) h.inv.splice(j, 1); }
+    h.svProg = h.svProg || {}; h.svProg[s.id] = C.svProg(h, s.id) + 1; const need = C.svNeed(s);
+    if (h.svProg[s.id] >= need) { delete h.svProg[s.id]; h.spells = (h.spells || []).concat(s.id);
+      text = need === 1 ? `${h.name} ${dayText(d)} сидит ${src} — и заклинание ложится в память. «${s.name}» теперь ${fx('его', 'её')} навсегда.${grim ? '' : ' Свиток истлевает.'}` : `${h.name} ${dayText(d)} сидит ${src} — и последний недостающий кусок ложится на место. «${s.name}» теперь ${fx('его', 'её')} навсегда.${grim ? '' : ' Свиток истлевает.'}`; }
+    else { const l = need - h.svProg[s.id]; text = `${h.name} ${dayText(d)} сидит ${src} — обрывок понят и записан в память. До целого заклинания недостаёт ещё ${NUM[l] || l} ${l === 1 ? 'обрывка' : 'обрывков'}: искать свитки и книги.${grim ? '' : ' Свиток истлевает.'}`; }
+  } else { h.svFail = h.svFail || {};
+    if (grim) { h.svFail['grim:' + id] = {n: 1, day: g.day}; text = `${h.name} ${dayText(d)} бьётся ${src} — не даётся. Книга цела, завтра можно снова.`; }
+    else { const f0 = h.svFail[s.id], fn = f0 ? (typeof f0 === 'number' ? 1 : f0.n) : 0; h.svFail[s.id] = {n: fn + 1, day: g.day}; text = `${h.name} ${dayText(d)} бьётся ${src} — не даётся. Свиток цел, но обтрепался: снова можно завтра, только старый лист ветшает.`; } }
+  text += busyT || ''; C.note(g, text); return {ok: r.ok, text}; };
+
+/* ---------- где добыть: у учёного книжника и в добыче ---------- */
+C.grimStock = function (g) { const per = Math.floor(g.day / 3), x = hsh(g.camp + ':' + g.loc + ':' + per + ':grim'); if (x % 100 >= K().GRIM_SHOP) return null;
+  const L = Object.keys(DATA.items).filter(C.isGrim); const id = L[(x >> 7) % L.length]; return (g.svSold || []).includes(g.loc + ':' + per + ':' + id) ? null : id; };
+const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && id === 'study_book' && g && !g.net && Array.isArray(sc.choices)) { const gid = C.grimStock(g); if (gid) { const x = DATA.items[gid];
+      sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: `Купить: ${x.name.replace(/^Гримуар: /, 'гримуар «') + '»'} (${SNAME(x.school).toLowerCase()}) — ${R.priceText(x.price)}`, if: g2 => (g2.purse || 0) >= x.price, off: () => 'не хватает серебра',
+        do: g2 => { const per = Math.floor(g2.day / 3); if ((g2.purse || 0) < x.price) return 'study_book'; const h2 = C.alive(g2).find(h => h.cls === 'knizhnik') || C.alive(g2)[0]; if (!h2) return 'study_book';
+          g2.purse -= x.price; h2.inv.push(gid); g2.svSold = (g2.svSold || []).concat(g2.loc + ':' + per + ':' + gid); g2.svLast = `${h2.name} бережно убирает в суму ${x.name.replace(/^Гримуар: /, 'гримуар «') + '»'}.`; C.note(g2, g2.svLast); return 'study_book'; }}); } } } catch (e) {}
+  return sc; };
+const dr0 = C.dropOf; if (dr0) C.dropOf = function (u, g) { const out = dr0.apply(this, arguments); try { if (Array.isArray(out) && out.some(id => C.isScroll && C.isScroll(id)) && R.rand() * 100 < K().GRIM_DROP * 4) { const L = Object.keys(DATA.items).filter(C.isGrim); out.push(L[Math.floor(R.rand() * L.length)]); } } catch (e) {} return out; };
+/* в «Состоянии» книжника — недоученные */
+if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && h.svProg) { const L = Object.keys(h.svProg).map(sid => DATA.spellById[sid]).filter(Boolean).slice(0, 4);
+      if (L.length) out.push({t: 'недоучено: ' + L.map(s => `«${s.name}»`).join(', '), cls: '', why: L.map(s => `«${s.name}» — недостаёт ${NUM[left(h, s)] || left(h, s)} ${left(h, s) === 1 ? 'обрывка' : 'обрывков'}`).join('; ') + '. Ищи свитки и гримуары.'}); } } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* item_prof.js */
 /* Колдовство — вещь в умелых руках (Ник 6.12: «у нас куча предметов и куча профессий. Распредели, какие предметы ты можешь
    использовать от какого уровня профессии. А без них они эффективны на 25%»).
@@ -34397,109 +34494,7 @@ if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { c
   try { if (Array.isArray(out) && h && Array.isArray(h.inv)) { const weak = [...new Set(h.inv.filter(id => C.ipProf(id) && C.ipEff(h, id) < 1).map(id => ((R.item(id) || {}).name || '').replace(/\s*\(.*\)/, '').replace(/,.*$/, '').replace(/\s*\d.*$/, '').toLowerCase()).filter(Boolean))].slice(0, 4);
       if (weak.length) out.push({t: 'не по руке: ' + weak.join(', '), cls: '', why: 'Без нужной науки эти вещи дают лишь малую долю пользы. Учиться — у наставников.'}); } } catch (e) {}
   return out; }; }
-G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* notebook.js */
-/* Колдовство — тетрадь: что не записал, то забыл (Ник 6.12: «Если твой герой не носит бумагу, он не может записать, где что видел.
-   Подземелья и прочее станут видны, когда герой случайно зайдёт на эту клетку. Если ему говорили, что это, — видит название,
-   а если нет — просто склеп, пещера, подвал. Чернила и бумага нужны, чтобы записывать всё. Туда и будут записываться важные
-   события и заметки, а не в журнал. И если герой спросил, но прошла неделя, всё, что он не записал (запись идёт действием),
-   стирается с памяти»; «только важное»; «5–20 записей на лист, чернил на 50»; «грамотность влияет, сколько записей на лист влезет»;
-   «записал — знак остаётся»).
-   • Тайные места (подземелья, пещеры, руины, остовы) на карте края — только найденные ногами, записанные или услышанные не больше
-     недели назад. Услышал (сага открыла место, дело ведёт туда, C.nbHear) — знаешь имя; не слышал — «Склеп», «Пещера», «Подвал».
-   • Важное (главная нить, взятые дела, услышанные места) — не в журнал, а в память: неделю помнишь, дальше — только записанное.
-     Записать — действием в журнале, вкладка «Тетрадь». Лист — 5–20 записей (по грамоте пишущего), пузырёк чернил — на 50.
-   • Дело без записи через неделю: дорогу к нему словами уже не помнишь. Только на карте края; в сетевой игре — по-старому. Без DOM. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C, W = G.W, Q = (C && C.Q) || G.Q;
-if (!R || !C || !W) return;
-C.NB = Object.assign({MEM: 7, INK: 50, MIN: 5, MAX: 20, KINDS: ['подземелье', 'пещера', 'руины', 'остов'], off: false}, C.NB || {});
-const K = () => C.NB;
-const day = g => (g && g.day) || 1;
-const camp = g => C.CAMPS[g.camp] || {};
-const nodes = g => (camp(g).map || {}).nodes || {};
-const on = g => !!(g && !g.net && !K().off && W.isHex && (() => { try { return W.isHex(g); } catch (e) { return false; } })());
-const S = g => { const s = (g.nb = g.nb && typeof g.nb === 'object' ? g.nb : {}); s.N = s.N || []; s.P = s.P || []; s.heard = s.heard || {}; s.found = s.found || {}; s.wrote = s.wrote || {}; s.ifSeen = s.ifSeen || {};
-  if (s.camp !== g.camp) { s.camp = g.camp; s.start = day(g); } if (s.sheet == null) s.sheet = 0; if (s.ink == null) s.ink = 0; return s; };
-const team = g => (C.alive(g) || []).concat(g.mercs || []).filter(h => h && Array.isArray(h.inv));
-const cnt = (g, id) => team(g).reduce((s, h) => s + h.inv.filter(x => x === id).length, 0);
-const take = (g, id) => { for (const h of team(g)) { const i = h.inv.indexOf(id); if (i >= 0) { h.inv.splice(i, 1); return true; } } return false; };
-const secret = n => !!n && K().KINDS.includes(n.kind);
-/* как зовут место, о котором ничего не слышал */
-C.nbPlain = n => { const s = (n && n.name) || ''; return /склеп|могильн|усыпальн/i.test(s) ? 'Склеп' : /подвал|погреб|подклет/i.test(s) ? 'Подвал' : /пещер|лаз|нор[аы]|грот/i.test(s) ? 'Пещера'
-  : /руин|развалин|остов|пепелищ/i.test(s) ? 'Развалины' : /курган/i.test(s) ? 'Курган' : /башн/i.test(s) ? 'Башня' : n && n.kind === 'пещера' ? 'Пещера' : n && n.kind === 'руины' ? 'Развалины' : n && n.kind === 'остов' ? 'Остов' : 'Подземелье'; };
-
-/* ---------- кто пишет и сколько влезет ---------- */
-const lit = h => { try { return C.readsLang ? C.readsLang(h, 'nolgrim') || (h.langs || []).length > 0 && C.readsLang(h, (h.langs || [])[0]) : true; } catch (e) { return false; } };
-C.nbWriter = g => (C.alive(g) || []).slice().sort((a, b) => ((lit(b) ? 10 : 0) + R.skill(b, 'Грамота') + R.mod(b.stats.int)) - ((lit(a) ? 10 : 0) + R.skill(a, 'Грамота') + R.mod(a.stats.int)))[0] || null;
-C.nbPerSheet = h => { if (!h) return K().MIN; if (!lit(h)) return K().MIN; return Math.max(K().MIN, Math.min(K().MAX, 6 + Math.round(R.skill(h, 'Грамота') * 1.5) + R.mod(h.stats.int) * 2 + (C.profTier ? C.profTier(h, 'rech') * 2 : 0))); };
-C.nbCan = g => { const s = S(g); return (s.sheet > 0 || cnt(g, 'pergament_list') > 0) && (s.ink > 0 || cnt(g, 'chernila_puzyrek') > 0); };
-C.nbWhy = g => { const s = S(g); if (!(s.sheet > 0 || cnt(g, 'pergament_list') > 0)) return 'нет пергамента'; if (!(s.ink > 0 || cnt(g, 'chernila_puzyrek') > 0)) return 'нет чернил'; return ''; };
-C.nbSupply = g => { const s = S(g), h = C.nbWriter(g); return {sheet: s.sheet, ink: s.ink, sheets: cnt(g, 'pergament_list'), inks: cnt(g, 'chernila_puzyrek'), writer: h, per: C.nbPerSheet(h), lit: !!(h && lit(h))}; };
-
-/* ---------- память: что услышал и не записал ---------- */
-const pend = (g, x) => { const s = S(g); if (s.P.some(y => y.key === x.key) || s.N.some(y => y.key === x.key)) return; s.P.push(Object.assign({d: day(g)}, x)); };
-C.nbHear = function (g, node, why) { if (!on(g) || !node) return; const n = nodes(g)[node]; if (!n) return; const s = S(g); if (!s.heard[node]) s.heard[node] = day(g);
-  if (secret(n) && !s.wrote[node] && !s.found[node]) pend(g, {key: 'node:' + node, k: 'node', node, t: `${n.name}${why ? ' — ' + why : ''}.`}); };
-const remembers = (g, x) => day(g) - (x.d || 0) <= K().MEM;
-C.nbPending = g => on(g) ? S(g).P.filter(x => remembers(g, x)) : [];
-C.nbWrite = function (g, key) { if (!on(g)) return {err: 'тут не пишут'}; const s = S(g), L = key === 'all' ? C.nbPending(g) : C.nbPending(g).filter(x => x.key === key); if (!L.length) return {err: 'нечего записывать'};
-  const h = C.nbWriter(g); let n = 0;
-  for (const x of L) { if (s.sheet <= 0) { if (!take(g, 'pergament_list')) break; s.sheet = C.nbPerSheet(h); } if (s.ink <= 0) { if (!take(g, 'chernila_puzyrek')) break; s.ink = K().INK; }
-    s.sheet--; s.ink--; s.P = s.P.filter(y => y.key !== x.key); s.N.push(Object.assign({}, x, {w: day(g), by: h ? h.name : ''})); if (x.k === 'node') s.wrote[x.node] = 1; if (x.k === 'job') s.wrote['job:' + x.job] = 1;
-    if (x.k === 'main') { const ml = (g.mainLog = g.mainLog || []); if (!ml.some(e => e.t === x.t && e.day === x.d)) ml.push({day: x.d, t: x.t}); } n++; }
-  if (!n) return {err: C.nbWhy(g) || 'нечем писать'}; return {n, left: L.length - n, why: L.length > n ? C.nbWhy(g) : ''}; };
-C.nbWritten = g => on(g) ? S(g).N.slice() : [];
-/* забывание: раз в день — что не записано и старше недели — уходит */
-const tick = g => { const s = S(g); if (s.tickD === day(g)) return; s.tickD = day(g);
-  const gone = s.P.filter(x => !remembers(g, x)); if (!gone.length) return; s.P = s.P.filter(x => remembers(g, x)); s.lost = (s.lost || []).concat(gone.map(x => ({key: x.key, d: x.d}))).slice(-200);
-  gone.filter(x => x.k === 'main').forEach(x => { if (g.mainLog) g.mainLog = g.mainLog.filter(e => !(e.t === x.t && e.day === x.d)); });
-  const nm = gone.filter(x => x.k === 'node').length, jb = gone.filter(x => x.k === 'job').length, mn = gone.filter(x => x.k === 'main').length;
-  const parts = []; if (nm) parts.push(nm > 1 ? 'где были услышанные места' : 'где было услышанное место'); if (jb) parts.push(jb > 1 ? 'как идти к взятым делам' : 'как идти к взятому делу'); if (mn) parts.push('кое-что важное из сказанного');
-  if (parts.length) jn(g, `Прошла неделя — и из памяти стёрлось: ${parts.join(', ')}. Не записали.`); };
-const jn = (g, t) => { try { g.journal.push({day: day(g), t}); if (g.journal.length > 200) g.journal.shift(); } catch (e) {} };
-
-/* ---------- имена тайных мест: настоящее — если слышал или записал ---------- */
-let CUR = null;
-const known = (g, id) => { const s = S(g); return !!(s.wrote[id] || s.heard[id]); };
-/* имя места для карты: настоящее — если слышал или записал; само имя в данных не трогаем (по нему строится общая карта) */
-C.nbName = function (g, id) { const n = nodes(g)[id]; if (!n) return ''; if (!on(g) || !secret(n)) return n.name; try { if (known(g, id)) return n.name; } catch (e) { return n.name; } return C.nbPlain(n); };
-/* ---------- видимость на карте ---------- */
-const vn0 = W.visibleNode;
-W.visibleNode = function (g, cell) { const id = vn0.apply(this, arguments); if (!id || !g) return id; CUR = g; if (!on(g)) return id; const n = nodes(g)[id]; if (!secret(n)) return id;
-  const s = S(g); try { const p = W.pos(g); if (p && p.c === cell.c && p.r === cell.r) s.found[id] = 1; } catch (e) {} if (!s.found[id] && n.scene && g.visited && g.visited[n.scene]) s.found[id] = 1;
-  if (s.found[id] || s.wrote[id]) return id;
-  if (n.if && !s.ifSeen[id]) { s.ifSeen[id] = day(g); C.nbHear(g, id, 'о нём рассказали'); }
-  if (!n.if && !camp(g).free && !s.ifSeen[id]) { s.ifSeen[id] = s.start || day(g); s.heard[id] = s.heard[id] || s.ifSeen[id]; pend(g, {key: 'node:' + id, k: 'node', node: id, t: n.name, d: s.ifSeen[id]}); }
-  const h = s.heard[id]; if (h && day(g) - h <= K().MEM) return id; return null; };
-
-/* ---------- дела: взял — помнишь неделю, записал — помнишь всегда ---------- */
-if (Q && Q.accept) { const ac0 = Q.accept; Q.accept = function (g, j) { const r = ac0.apply(this, arguments);
-  try { if (on(g) && j && j.status === 'open') { const t = (Q.title ? Q.title(j) : 'дело') + (Q.giverName ? ' — просит ' + Q.giverName(j) : ''); pend(g, {key: 'job:' + j.id, k: 'job', job: j.id, t});
-      const n = nodes(g)[j.node]; if (secret(n)) C.nbHear(g, j.node, 'туда ведёт дело'); } } catch (e) {}
-  return r; }; }
-const jobForgot = (g, j) => { if (!on(g) || !j || !j.id) return false; const s = S(g); if (s.wrote['job:' + j.id]) return false; const tk = j.tookDay || day(g); return day(g) - tk > K().MEM && !s.P.some(x => x.key === 'job:' + j.id && remembers(g, x)); };
-if (C.exRouteText) { const rt0 = C.exRouteText; C.exRouteText = function (g, j) { if (jobForgot(g, j)) return 'Как туда идти, уже не вспомнить: не записали.'; return rt0.apply(this, arguments); }; }
-if (C.exJobTarget) { const jt0 = C.exJobTarget; C.exJobTarget = function (g, j) { if (jobForgot(g, j)) return null; return jt0.apply(this, arguments); }; }
-
-/* ---------- важное — не в журнал, а в память ---------- */
-const nt0 = C.note;
-C.note = function (g, t) { const ml = g && g.mainLog ? g.mainLog.length : 0; const r = nt0.apply(this, arguments);
-  try { if (on(g) && g.mainLog && g.mainLog.length > ml) { const e = g.mainLog[g.mainLog.length - 1]; pend(g, {key: 'main:' + e.day + ':' + String(e.t).slice(0, 40), k: 'main', t: e.t, d: e.day});
-      const J = g.journal; if (J && J.length && J[J.length - 1].t === t && J[J.length - 1].main) J.pop(); } } catch (e) {}
-  return r; };
-/* ---------- шаг по дню ---------- */
-const so0 = C.sceneOf;
-C.sceneOf = function (g, id) { CUR = g || CUR; try { if (on(g)) tick(g); } catch (e) {} return so0.apply(this, arguments); };
-if (C.load) { const ld = C.load; C.load = function () { const g = ld.apply(this, arguments); try { CUR = g; if (on(g) && !g.nb) { const s = S(g); /* старое сохранение: что было видно — найдено, взятые дела — записаны */
-  Object.keys(nodes(g)).forEach(id => { const n = nodes(g)[id]; if (secret(n) && (!n.if || n.if(g, C.ctx(g)))) s.found[id] = 1; }); (g.jobs || []).forEach(j => { if (j.status === 'open') s.wrote['job:' + j.id] = 1; }); } } catch (e) {} return g; }; }
-if (C.newGame) { const ng = C.newGame; C.newGame = function () { const g = ng.apply(this, arguments); CUR = g; return g; }; }
-/* в «Состоянии» пишущего — чем писать */
-if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
-  try { if (Array.isArray(out) && on(g) && C.nbWriter(g) === h) { const P = C.nbPending(g).length; if (P) out.push({t: C.nbCan(g) ? 'есть что записать' : 'нечем записать', cls: '', why: `Не записано: ${P === 1 ? 'одно' : 'несколько'}. Через неделю забудется.`}); } } catch (e) {}
-  return out; }; }
+/* стартовый лист и пузырёк каждому герою (Ник 6.12: «тетрадь — делаем») */
+if (R.giveKit) { const gk0 = R.giveKit; R.giveKit = function (h) { const r = gk0.apply(this, arguments); try { if (h && h.kind !== 'merc' && Array.isArray(h.inv)) { if (!h.inv.includes('pergament_list')) h.inv.push('pergament_list'); if (!h.inv.includes('chernila_puzyrek')) h.inv.push('chernila_puzyrek'); } } catch (e) {} return r; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
