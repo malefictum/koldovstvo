@@ -586,5 +586,10 @@ C.ffNight = function (g, h, p, o) { o = o || {}; if (!h || !p) return '';
     pk(P.touch, 't1'), pk(P.touch.filter(x => x !== pk(P.touch, 't1')), 't2'), pk(P.rise, 'ri'), pk(P.peak, 'pe'), pk(P.her, 'he'), pk(P.say, 'sa'), pk(P.after, 'af')];
   return out.filter(Boolean).join(' ').replace(/\{N\}/g, N).replace(/\{n\}/g, nm === 'девица' ? 'девица' : N);
 };
+/* Ник 6.12: «не бывает лесных мужей никак — надо родиться лесной»: лесная свадьба — только женщина при мужчине (обёртка — последней, поверх лесной избушки) */
+if (C.forestWed) { const fwX = C.forestWed; C.forestWed = function (g, rid) { const r = C.kvLocOf && C.kvLocOf(g, rid), h = r && (g.heroes || []).find(x => x.id === r.hid); if (r && h && (r.sex !== 'f' || h.sex === 'f')) return null; return fwX.apply(this, arguments); }; }
+{ const soW = C.sceneOf; C.sceneOf = function (g, id) { const sc = soW.apply(this, arguments); try { if (sc && id === 'kv_local' && C.kvLocOf && Array.isArray(sc.choices)) { const r = C.kvLocOf(g, g.kvCur), h = r && (g.heroes || []).find(x => x.id === r.hid); if (r && h && (r.sex !== 'f' || h.sex === 'f')) sc.choices = sc.choices.filter(c => !/лесному закону/i.test(String(c.label || c.t || ''))); } } catch (e) {} return sc; }; }
+/* ночь героини с женщиной (спасённая, подруга) — свой генератор, не «мужчина — женщина» */
+if (C.nightGen) { const ngF = C.nightGen; C.nightGen = function (g, h, mode, o) { try { const p = o && o.p; if (h && h.sex === 'f' && p && p.sex === 'f' && (!C.adultOn || C.adultOn())) return C.ffNight(g, h, p, {place: o.place}); } catch (e) {} return ngF.apply(this, arguments); }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

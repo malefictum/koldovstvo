@@ -1287,7 +1287,7 @@ C.banshRun = function (g, h, b) {
     ? `«Люди говорят — ты сбежал ${b.ves ? 'с девкой из весёлого дома' : 'с банщицей из чужого села'}. Не венчанный, не по-людски. Дети спрашивают, где отец. Я говорю — уехал далеко. Не приходи. ${s.n}»`
     : `«Люди говорят — ты сбежала ${b.ves ? 'с девкой из весёлого дома' : 'с банщиком из чужого села'}. Без венца, без стыда. Я ждал. Больше не жду. ${s.n}»`);
   const r = C.kvMakeLoc(g, {at, hid: h.id, n: b.n, sex: b.sex, face: b.face, ppl: b.ppl, st: 'maid', t: v(b, 'ушёл', 'ушла') + (b.ves ? ' из весёлого дома' : ' из бани') + ` за ${Q.decl(h.name, h.sex).i}`}, 70);
-  if (r) { r.fromBansh = b.key; r.forest = 1; r.banshPpl = b.ppl; }
+  if (r) { r.fromBansh = b.key; if (b.sex === 'f') r.forest = 1; r.banshPpl = b.ppl; } /* Ник 6.12: лесных мужей не бывает — лесной надо родиться */
   g.banshRun = (g.banshRun || {}); g.banshRun[b.key] = {hero: h.id, day: day(g), to: at, gen: b.gen || 0};
   try { C.banshKin(g, h, b, at); } catch (e) {}
   try { if (C.repAdd) C.repAdd(g, b.at, -1, b.ves ? 'увели девицу из весёлого дома' : 'увели работницу из бани'); } catch (e) {}
@@ -1433,6 +1433,11 @@ C.banshKin = function (g, h, b, at) {
   t.pending.push({sid: 'k1', due: day(g) + 10 + (hsh(b.key) % 6), via: 'meet', from: 'br'}); return t;
 };
 /* жена из бани — см. wives.js (жёны лесного народа) */
+/* Ник 6.12: «не бывает лесных мужей никак — надо родиться лесной». Лесная свадьба и младшая жена — только женщина при мужчине;
+   старые сохранения: у мужчин метку «лесной» снимаем. */
+const noForestMen = g => { try { Object.values(g.kvLoc || {}).forEach(r => { if (!r || r.sex !== 'm') return; const h = heroById(g, r.hid); if (r.forest || r.junior || r.forestWed) { delete r.forest; delete r.junior; delete r.forestWed; if (/лесному закону|своим мужем/.test(r.t || '')) r.t = r.fromBansh ? 'спасённый — обожает вас' : 'знакомый'; } });
+  (g.heroes || []).forEach(h => { if (h.spouse && h.spouse.forest && h.spouse.sex === 'm') delete h.spouse.forest; }); Object.values(g.homeSp || {}).forEach(s => { if (s && s.forest && s.sex === 'm') delete s.forest; }); } catch (e) {} };
+{ const soF = C.sceneOf; C.sceneOf = function (g, id) { if (g && g.fmDay !== (g.day || 1)) { g.fmDay = g.day || 1; noForestMen(g); } return soF.apply(this, arguments); }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1547,9 +1552,13 @@ const WHISPER = [
 C.forestWhisper = function (ppl, known, salt) { const L = LEX[ppl] || LEX.loss; let i = 0;
   return pk(WHISPER, salt).replace(/\[(\w+):([^\]]+)\]/g, (m, k, ru) => { i++; const own = (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; }); };
 function forestBed(g, p, h, salt) {
+  if (h && h.sex === 'f' && p && p.sex === 'f') { /* Ник 6.12: героиня и спасённая — подруги: свои ласки, без «Круга» и детей */
+    if (C.ffNight && (!C.adultOn || C.adultOn())) return C.ffNight(g, h, p, {place: 'def'}); return (C.adultShort ? C.adultShort(g, {p}) : 'Ночь проходит вдвоём.'); }
   const ppl = p.ppl, known = h && h.wifeLang && h.wifeLang[ppl] ? 1 : Math.min(1, ((h && h.wifeTongue && h.wifeTongue[ppl]) || 0) / K().TONGUE);
   const hot = fillAll(pk(HOT[p.sex === 'f' ? 'f' : 'm'], salt), p, h), wh = C.forestWhisper(ppl, known, salt);
-  return `${hot}\n${p.n} шепчет на своём: «${wh}»` + (C.sglazNight ? C.sglazNight(g, h) : '');
+  /* Ник 6.12: «они все заглушки» — во взрослом режиме сама ночь из генератора (лесная — жаркая), примета и шёпот — свои */
+  let gen = ''; try { if (C.nightGen && C.adultOn && C.adultOn()) gen = C.nightGen(g, h, 'wild', {p: {n: p.n, sex: p.sex}, place: 'lesnaya', forest: 1}) || ''; } catch (e) { gen = ''; }
+  return `${hot}${gen ? ' ' + gen : ''}\n${p.n} шепчет на своём: «${wh}»` + (C.sglazNight ? C.sglazNight(g, h) : '');
 }
 const ROY_HOME = {
   f: ['{n} принимает вас в покоях, как посла: прямая спина, холодные пальцы для поцелуя. Наедине — теплеет. Немного.',
@@ -1724,7 +1733,7 @@ C.wifeJunior = function (g, h, b) {
   const H0 = C.heroHomes(g, h), atHome = H0.length ? C.leastWives(g, H0) : null; // Ник 1.12: есть свой дом — живёт там
   const at = atHome || (L.length ? L[hsh(b.key + h.id) % L.length] : b.at), name = (nodes(g)[at] || {}).name || 'село';
   const r = C.kvMakeLoc(g, {at, hid: h.id, n: b.n, sex: b.sex, face: b.face, ppl: b.ppl, st: 'maid', t: v(b, 'считает вас своей женой', 'считает вас своим мужем')}, 100);
-  if (r) { Object.assign(r, {fromBansh: b.key, forest: 1, junior: 1, banshPpl: b.ppl, rel: 100}); }
+  if (r) { Object.assign(r, {fromBansh: b.key, banshPpl: b.ppl, rel: 100}, b.sex === 'f' && h.sex !== 'f' ? {forest: 1, junior: 1} : {}); } /* Ник 6.12: лесных мужей не бывает */
   g.banshRun = g.banshRun || {}; g.banshRun[b.key] = {hero: h.id, day: day(g), to: at, junior: 1, gen: b.gen || 0};
   if (h.deeds) h.deeds = h.deeds.concat(`${v(h, 'спас', 'спасла')} ${b.ves ? 'из весёлого дома' : 'из бани'}: ${b.n}`).slice(-12);
   const s = h.spouse; if (s && s.forest) { const p = {n: String(s.n || '').split(' ')[0], sex: s.sex, ppl: s.ppl}, line = fillAll(pk(PROUD[p.sex === 'f' ? 'f' : 'm'], b.key), p, h);
@@ -10240,7 +10249,7 @@ C.myPeople = function (g) {
   Object.values(g.kvLoc || {}).forEach(r => { if (!r || !byId(r.hid) || r.st === 'gone' || r.st === 'wed') return; const h = byId(r.hid);
     if (h.spouse && (h.spouse.kv === r.id || first(h.spouse.n) === first(r.n))) return;
     const jun = r.junior || (r.fromBansh && r.forest);
-    if (jun) { put(r.at, r.camp, {n: r.n, w: (r.sex && r.sex === h.sex ? (r.sex === 'f' ? 'спасённая, обожает вас' : 'спасённый, обожает вас') : h.sex === 'f' ? 'младший муж' : 'младшая жена') /* Ник 6.12: подруга, не жена */ + (r.biz && C.estateWife && (g.estate || []).some(e => e.id === r.biz && C.estateWife(g, e) === r) ? ', ведёт ' + (({izba: 'надел', dvor: 'скотный двор', korchma: 'долю в корчме', kuznya: 'кузню', znahar: 'знахарскую избу'})[(g.estate.find(e => e.id === r.biz) || {}).kind] || 'хозяйство') : '') + whose(h.id) + kidsTail(r.id, r.n), k: 'fam'}); return; }
+    if (jun) { put(r.at, r.camp, {n: r.n, w: (r.sex === 'm' ? 'спасённый, обожает вас' : r.sex === h.sex ? 'спасённая, обожает вас' : 'младшая жена') /* Ник 6.12: подруга, не жена */ + (r.biz && C.estateWife && (g.estate || []).some(e => e.id === r.biz && C.estateWife(g, e) === r) ? ', ведёт ' + (({izba: 'надел', dvor: 'скотный двор', korchma: 'долю в корчме', kuznya: 'кузню', znahar: 'знахарскую избу'})[(g.estate.find(e => e.id === r.biz) || {}).kind] || 'хозяйство') : '') + whose(h.id) + kidsTail(r.id, r.n), k: 'fam'}); return; }
     if (r.fromBansh) { put(r.at, r.camp, {n: r.n, w: 'спасённая' + (C.rnMembers ? ', из своих' : '') + whose(h.id), k: 'net'}); return; }
     if ((r.rel || 0) >= 30) put(r.at, r.camp, {n: r.n, w: (r.t || ST[r.st] || 'знакомая') + whose(h.id), k: 'heart'}); });
   /* тайная сеть — жёны из спасённых */
@@ -31006,11 +31015,12 @@ if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { le
   if (hh && noKid(g, hh)) { const kr = C.kidsRand; C.kidsRand = () => 0.999999; try { return kn0.apply(this, arguments); } finally { C.kidsRand = kr; } }
   const r = kn0.apply(this, arguments); try { const rr = (g.folkRel || {})[key], h = rr && (g.heroes || []).find(x => x.id === rr.who); if (!r && wantKid(g, h)) return kn0.apply(this, arguments); } catch (e) {} return r; }; }
 /* ---------- кнопка в сцене, где ночь ---------- */
-const NIGHT = /^(Остаться на ночь|Остаться дома на ночь|Провести ночь|Заночевать у|[^:]{1,30}: позвать молодца|[^:]{1,30}: к знатным гулякам)/;
+const NIGHT = /^(Остаться на ночь|Остаться дома на ночь|Провести ночь|Заночевать у|[^:]{1,30}: позвать молодца|[^:]{1,30}: к знатным гулякам|[^:]{1,30}: к вышибале)/;
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || !Array.isArray(sc.choices) || !sc.choices.some(c => c && NIGHT.test(c.label || c.t || ''))) return sc;
-    const W = (C.alive(g) || []).filter(h => h.sex === 'f' && h.kind !== 'merc'); if (!W.length) return sc;
+    const W = (C.alive(g) || []).filter(h => h.sex === 'f' && h.kind !== 'merc' && !h.lich); if (!W.length) return sc;
+    if (id === 'kv_local' && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur); if (r && r.sex !== 'm') return sc; } /* Ник 6.12: с подругой о детях не спрашивают */
     const at = sc.choices.findIndex(c => c && NIGHT.test(c.label || c.t || ''));
     W.forEach((h, k) => { const w = wishOf(h), nx = w === 'fate' ? 'no' : w === 'no' ? 'yes' : 'fate';
       sc.choices.splice(at + k + 1, 0, {i: 910000 + k, t: '', free: 1, own: h.id, label: `${W.length > 1 ? h.name + ': ' : ''}этой ночью — ${C.HK_LBL[w]} (сменить на «${C.HK_LBL[nx]}»)`,
