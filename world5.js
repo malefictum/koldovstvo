@@ -519,20 +519,31 @@ C.inLichina = h => !!(h && h.lich);
 const SP = (DATA.spellById || {})[ID];
 if (SP) SP.effect = 'Лицо, голос и пол меняются полностью — до суток, пока платишь Силу (колдун — 1 на два часа, книжник — 1 в час): другое имя, другое обличье, и вести себя можно как человек другого пола. Характеристики свои. Запах, аура и «Зрение Мага» выдают подлинник.';
 if (C.OUTCAST) C.OUTCAST[ID] = 'lichina';
-if (C.PEACE_TEXT) C.PEACE_TEXT.lichina = 'Вне боя: до суток (пока хватает Силы) принять облик человека другого пола — с иным лицом и именем. Дела в личине молва пишет на чужака; детей и венчания в личине не бывает.';
+if (C.PEACE_TEXT) C.PEACE_TEXT.lichina = 'Вне боя: до суток (пока хватает Силы) принять чужой облик — девицы-красы, молодца-красавца или простого человека другого пола — с иным лицом и именем. Дела в личине молва пишет на чужака; детей и венчания в личине не бывает.';
 
 /* второе «я»: имя и лицо — одни и те же у этого героя */
-const aliasOf = (g, h, sex) => { h.lichAlias = h.lichAlias || {}; if (h.lichAlias[sex]) return h.lichAlias[sex];
+const aliasOf = (g, h, sex, kind) => { const ak = kind && kind !== 'sex' ? sex + '_' + kind : sex; h.lichAlias = h.lichAlias || {}; if (h.lichAlias[ak]) return h.lichAlias[ak];
   let n = ''; const r0 = R.rand; try { let s = hsh(h.id + '|lich|' + sex); R.rand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; const p = Q && Q.person ? Q.person(g, sex, h.people || 'nolgrim') : null; n = p && p.n ? String(p.n).split(' ')[0] : ''; } catch (e) {} finally { R.rand = r0; }
   if (!n) n = sex === 'm' ? 'Ждан' : 'Любава';
-  const L = sex === 'm' ? (C.PORTRAITS_M || []) : (C.PORTRAITS_F || []); const face = L.length ? L[hsh(h.id + '|face|' + sex) % L.length] : h.portrait;
-  return (h.lichAlias[sex] = {n, face}); };
+  let L = sex === 'm' ? (C.PORTRAITS_M || []) : (C.PORTRAITS_F || []);
+  if (kind && kind !== 'sex' && C.FACE_AGE) { const Y = L.filter(id => { const f = C.FACE_AGE[id]; return f && f.a === 1 && f.hair !== 'w' && f.hair !== 'g' && (sex === 'f' || !f.beard); }); if (Y.length) L = Y; } // краса — юное лицо
+  const face = L.length ? L[hsh(h.id + '|face|' + ak) % L.length] : h.portrait;
+  return (h.lichAlias[ak] = {n, face}); };
+/* в кого (Ник 8.12: «личина не только в мужика превращает — может и в молодую женщину, что выглядит как с картинки; старухи так
+   подшучивают; добавь варианты с иконками: в Аполлона-мальчика или в Афродиту-девочку»): чужой человек другого пола; девица-краса;
+   молодец-красавец. Краса — молода и хороша собой: на неё (на него) смотрят иначе (C.kvAttract), фигура — фигуристая (статный). */
+const KIND = {sex: null, belle: 'f', beau: 'm'};
+C.lichKinds = h => !h ? [] : ['belle', 'beau', 'sex'];
+C.lichFace = (g, h, kind) => { const sex = KIND[kind] || other(h.sex); return aliasOf(g, h, sex, kind).face; };
 
-C.lichinaOn = function (g, h) { if (!h || h.lich) return null; const sex = other(h.sex), a = aliasOf(g, h, sex);
-  h.lich = {sex0: h.sex, name0: h.name, face0: h.portrait, until: nowH(g) + HOURS, paid: nowH(g)};
+C.lichinaOn = function (g, h, kind) { if (!h || h.lich) return null; kind = KIND[kind] !== undefined ? kind : 'sex'; const sex = KIND[kind] || other(h.sex), a = aliasOf(g, h, sex, kind);
+  h.lich = {sex0: h.sex, name0: h.name, face0: h.portrait, until: nowH(g) + HOURS, paid: nowH(g), kind};
+  if (kind !== 'sex') { h.lich.build0 = h.build === undefined ? null : h.build; h.build = sex === 'f' ? 'figur' : 'statny'; if (typeof h.age === 'number') { h.lich.age0 = h.age; h.age = sex === 'f' ? 19 : 21; } }
   h.sex = sex; h.name = a.n; h.portrait = a.face; return h.lich; };
+C.lichBeauty = h => !!(h && h.lich && h.lich.kind && h.lich.kind !== 'sex');
+if (C.kvAttract) { const ka0 = C.kvAttract; C.kvAttract = function (g, h) { const v = ka0.apply(this, arguments); return C.lichBeauty(h) ? Math.round(v * 1.8 * 100) / 100 : v; }; }
 C.lichinaOff = function (g, h, why) { if (!h || !h.lich) return null; const L = h.lich, was = h.name;
-  h.sex = L.sex0; h.name = L.name0; h.portrait = L.face0; delete h.lich;
+  h.sex = L.sex0; h.name = L.name0; h.portrait = L.face0; if ('build0' in L) { if (L.build0 == null) delete h.build; else h.build = L.build0; } if (L.age0 != null) h.age = L.age0; delete h.lich;
   const t = why === 'dry' ? `Сила иссякла — и личина спадает. ${was} снова ${h.name}.` : why === 'self' ? `${was} проводит ладонью по лицу — и морок стекает, как вода: снова ${h.name}.` : `Личина спадает: сутки прошли. ${was} снова ${h.name}.`;
   try { C.note(g, t); } catch (e) {} return t; };
 C.lichRate = h => (h && h.cls === 'charovnik' ? 2 : 1); // часов на одну Силу
@@ -547,12 +558,20 @@ C.outCastOpts = function (g, h, id) { if (id !== ID) return opts0.apply(this, ar
   if (!h || !(h.spells || []).includes(ID) || !SP) return [];
   if (h.lich) return [{t: `Сбросить личину — снова ${h.lich.name0}`, arg: 'off', why: ''}];
   const cost = R.spellCost(h, SP), why = (h.power || 0) < cost ? `нужно ${cost} Силы` : '';
-  return [{t: (h.sex === 'f' ? 'Принять личину мужчины' : 'Принять личину женщины') + (C.lichRate(h) === 2 ? ' — держится на Силе: одна на два часа' : ' — держится на Силе: одна в час'), arg: 'on', why}]; };
+  const hold = C.lichRate(h) === 2 ? 'держится на Силе: одна на два часа' : 'держится на Силе: одна в час';
+  return [{t: 'Девица-краса — молода, хороша, как Лада во плоти', arg: 'belle', why, face: C.lichFace(g, h, 'belle'), tip: hold},
+    {t: 'Молодец-красавец — статен, как Ярило во плоти', arg: 'beau', why, face: C.lichFace(g, h, 'beau'), tip: hold},
+    {t: (h.sex === 'f' ? 'Чужой мужчина' : 'Чужая женщина') + ' — простое лицо, не запомнишь', arg: 'on', why, face: C.lichFace(g, h, 'sex'), tip: hold}]; };
 const cast0 = C.outCast;
 C.outCast = function (g, h, id, arg) { if (id !== ID) return cast0.apply(this, arguments);
   const o = C.outCastOpts(g, h, id).find(x => x.arg === arg); if (!o || o.why) return {err: o ? o.why : 'нельзя'};
   if (arg === 'off') { const t = C.lichinaOff(g, h, 'self'); return {ok: true, text: t}; }
-  h.power -= R.spellCost(h, SP); const n0 = h.name; C.lichinaOn(g, h);
+  h.power -= R.spellCost(h, SP); const n0 = h.name, sex0 = h.sex, old = (typeof h.age === 'number' && h.age >= 50) || (C.ageOf && (() => { try { return C.ageOf(h) >= 50; } catch (e) { return false; } })()); const kind = arg === 'belle' || arg === 'beau' ? arg : 'sex'; C.lichinaOn(g, h, kind);
+  if (kind !== 'sex') { const she = h.sex === 'f', tB = she
+      ? (old && sex0 === 'f' ? `${n0} шепчет «Rel Quas Mani», хихикая, как девчонка, — и седина сходит с косы, морщины разглаживаются, стан выпрямляется. Из воды на неё глядит девица, какой ${n0} не была и в шестнадцать: кожа как сливки, грудь высокая, бёдра крутые. «Ну, держитесь, мужики», — смеётся она чужим звонким голосом. Пока хватит Силы, ${h.name} — так её и зовут.`
+        : `${n0} шепчет «Rel Quas Mani» — и из зеркала воды глядит девица-краса: коса до пояса, глаза в пол-лица, кожа как сливки, грудь высокая, талия — пальцами обхватишь, бёдра крутые. Такую не забудешь. Пока хватит Силы, ${h.name} — так её и зовут.`)
+      : `${n0} шепчет «Rel Quas Mani» — и из зеркала воды глядит молодец-красавец: плечи — косая сажень, кудри в кольцо, глаза ясные, улыбка — девки тают. Пока хватит Силы, ${h.name} — так его и зовут.`;
+    C.note(g, tB); return {ok: true, text: tB}; }
   const t = h.sex === 'm' ? `${n0} шепчет «Rel Quas Mani» — и из зеркала воды на неё смотрит чужой мужчина. Голос ниже, плечи шире, шаг тяжелее. Пока хватит Силы, ${h.name} — так его и зовут.`
     : `${n0} шепчет «Rel Quas Mani» — и из зеркала воды на него смотрит чужая женщина. Голос выше, руки тоньше, шаг лёгкий. Пока хватит Силы, ${h.name} — так её и зовут.`;
   C.note(g, t); return {ok: true, text: t}; };
