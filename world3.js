@@ -25529,7 +25529,7 @@ C.walkLoot = function (S, x, g) {
 };
 
 /* ======================= кнопки прогулки ======================= */
-const ENTER = {korchma: c => c.go === 'folk_tavern' || /^Корчма: наём/.test(c.label || ''), kupec: c => /^(Торг|Лавка)$/.test(c.label || ''), hram: c => /храм/i.test(c.label || '') && !/кружк/.test(c.label || ''),
+const ENTER = {korchma: c => c.go === 'folk_tavern' || /^Корчма: (наём|ночлег)/.test(c.label || ''), kupec: c => /^(Торг|Лавка)(: .*)?$/.test(c.label || ''), /* города кампаний: «Корчма: ночлег, наёмники…», «Торг: торговцы…» (Ник 7.12) */ hram: c => /храм/i.test(c.label || '') && !/кружк/.test(c.label || ''),
   kuznya: c => /мастера и люди|^Кузн/.test(c.label || ''), masterskaya: c => /мастера и люди/.test(c.label || ''), banya: c => /^(Мыльня|Баня)/.test(c.label || '')};
 ENTER.korchma_big = ENTER.korchma;
 const JOB_GO = {banya: 'В баню — попариться', korchma: 'Присесть в корчме', kuznya: 'В кузню — к делу', masterskaya: 'В мастерскую — к делу'};
@@ -25540,7 +25540,7 @@ const JOB_HELLO = {banya: ['«Пар нынче лёгкий, веники св�
   masterskaya: ['«Смотри, да руками не трогай — работа тонкая».', '«По делу или поглядеть? Глядеть у нас тоже можно».']};
 const HOUSE_FOLK = {kuznya: ['forge'], masterskaya: ['weave', 'charm', 'jewel']};
 const enterKey = k => (k === 'korchma_big' ? 'korchma' : k);
-const placeChoice = (g, k) => { const re = ENTER[k]; if (!re) return null; try { const sc = C.placeFull ? C.placeFull(g) : C.sceneOf(g, back(g)); return (sc && sc.choices || []).find(c => !c.dis && re(c)) || null; } catch (e) { return null; } };
+const placeChoice = (g, k) => { const re = ENTER[k]; if (!re) return null; try { const sc = (C.placeFull && C.placeFull(g)) || C.sceneOf(g, back(g)); /* кампании: своё меню места */ return (sc && sc.choices || []).find(c => !c.dis && re(c)) || null; } catch (e) { return null; } };
 /* выбор сцены места — как C.choose, но по самому выбору (в полной сцене места он может быть спрятан в подменю) */
 const runChoice = (g, ch) => { const ctx = C.ctx(g); let res = ch.do ? ch.do(g, ctx) : null; if (res == null) res = typeof ch.go === 'function' ? ch.go(g, ctx) : ch.go; if (typeof res === 'string') res = res === 'map' ? {map: true} : {scene: res}; return res || {scene: back(g)}; };
 const doorsAround = (S, u) => (BF.doorsNear ? BF.doorsNear(S, u) : []).filter(o => !o.d.inner);
@@ -29024,6 +29024,16 @@ const spawnGame = (S, k, x) => {
 
 /* ---------- ход: дичь пасётся и бежит; рыбалка идёт; травы замечают ---------- */
 const sees = (S, f, h) => { if (h.conds && h.conds.hidden) return false; const d = B.dist(f, h); if (d > K.FLEE_R + (h.gait === 'run' ? 2 : 0)) return false; if (h.crouch && d > 2) { const r = R.d(20) + (R.mod ? R.mod(h.ref ? h.ref.stats.dex : 10) : 0) + (h.ref && R.skill ? R.skill(h.ref, 'Скрытность') : 0); return r < 12; } return true; };
+/* на каждом шаге свободной ходьбы (free_walk.js): кабан и волки кидаются, как только подошли; травы замечают, проходя рядом
+   (бросок за траву — один на всю прогулку, как и прежде); пугливая дичь — раз в круг, как прежде */
+const charge = (S, hs) => S.units.filter(u => u.civ && u.civ.k === 'beast' && (u.civ.game === 'boar' || u.civ.game === 'wolf') && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => {
+  const h = hs.slice().sort((a, b) => B.dist(a, u) - B.dist(b, u))[0]; if (!h || S.walk.fight) return;
+  if (B.dist(u, h) <= (u.civ.game === 'wolf' ? 6 : 2) && !(h.conds && h.conds.hidden)) { lg(S, u.civ.game === 'wolf' ? 'Из темноты — жёлтые глаза и рык: волки!' : 'Кабан фыркает, роет копытом землю — и кидается!', 'bad'); try { if (BF.civHostile) BF.civHostile(S, u); C.walkAlarm(S, 'beast', u, h); } catch (e) {} } });
+const herbsSeen = (S, hs) => Object.values(S.field.cells).forEach(x => { if (!x.wf || x.wf.k !== 'herb' || x.wf.seen) return; const h = hs.find(y => B.dist(y, x) <= K.NOTICE_R); if (!h) return; const ref = h.ref || {};
+  const auto = ['volhv', 'zhrets', 'vedmak'].includes(ref.cls) || T(ref, 'travy'); const ok = auto || (R.d(20) + (R.mod ? R.mod((ref.stats || {}).wis || 10) : 0) + (R.skill ? R.skill(ref, 'Знахарство') : 0)) >= K.HERB_DC;
+  x.wf.seen = ok ? 1 : -1; if (ok) lg(S, `${nameOf(h)} замечает в траве знакомые листья — тут растёт что-то целебное.`, 'buff'); });
+C.walkSenseX = C.walkSenseX || [];
+C.walkSenseX.push((S, u) => { const Wk = S.walk; if (!Wk || !Wk.wild || Wk.fight || S.over) return; const hs = heroes(S); charge(S, hs); if (!Wk.fight && S.wildSpots && S.wildSpots.length) herbsSeen(S, u ? [u] : hs); });
 const wt0 = C.walkTick;
 C.walkTick = function (S) { const r = wt0.apply(this, arguments);
   try { const Wk = S.walk; if (!Wk || !Wk.wild || Wk.fight || S.over) return r; const g = C._walkG && C._walkG(), hs = heroes(S);

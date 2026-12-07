@@ -232,6 +232,13 @@ button{font:inherit;cursor:pointer}
 .battle{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);height:100%}
 @media (max-width:860px){.battle{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:100%;align-content:stretch}.battle canvas{height:auto}.bside{overflow-y:auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}}
 .battle canvas{width:100%;height:100%;display:block;touch-action:manipulation}
+.bnarr{position:absolute;z-index:3;max-width:min(520px,46%);padding:12px 16px 10px;font:italic 18px/1.45 var(--t-text,Alegreya,Georgia,serif);color:var(--ink);pointer-events:auto}
+.bnarr .nl{margin:0 0 6px}.bnarr .nl.old{opacity:.62;font-size:.88em}.bnarr .nl.new{animation:narrIn .9s ease}
+.bnarr .nh{display:flex;justify-content:space-between;align-items:center;font:700 12px/1 "Alegreya SC",serif;letter-spacing:.06em;color:#6a4a26;margin-bottom:6px}
+.bnarr .nh button,.bnarr-tab{font:700 12px/1 "Alegreya SC",serif;background:none;border:0;color:#6a4a26;cursor:pointer;padding:2px 4px}
+.bnarr-tab{position:absolute;z-index:3;background:url(img/parchment.webp) center/256px;border:1px solid var(--rim);border-radius:6px;padding:6px 10px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+@keyframes narrIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:860px){.bnarr{max-width:calc(100% - 24px);font-size:15px;padding:8px 12px}}
 .bcam{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}.bcam>*{pointer-events:auto}
 /* лента очерёдности (waveA): лица по порядку хода над полем */
 .tline{position:absolute;left:8px;top:8px;z-index:3;display:flex;align-items:flex-start;gap:5px;pointer-events:none;max-width:calc(100% - 16px);overflow:hidden;padding:2px 2px 0}
@@ -38507,6 +38514,7 @@ C.dgPaint = function (cv, d, anim, big) {
   const ox = padL + ((W - padL - padR) - (x1 - x0) * sc) / 2 - x0 * sc, oy = padT + ((H - padT - padB) - (y1 - y0) * sc) / 2 - y0 * sc;
   const PX = (gx, gy) => [ox + gx * sc, oy + gy * sc];
   const center = id => { const g = geo.rooms[id]; return PX(g.x + g.w / 2, g.y + g.h / 2); };
+  cv._dgRoomAt = (mx, my) => { const r = shown.find(r0 => { const q = geo.rooms[r0.id], [ax, ay] = PX(q.x, q.y), [bx, by] = PX(q.x + q.w, q.y + q.h); return mx >= ax - 4 && mx <= bx + 4 && my >= ay - 4 && my <= by + 4; }); return r ? r.id : null; }; // какая камора под щелчком (dg_rooms.js: переход по карте на поле)
   // куда ведёт щелчок: ход из нынешней каморы (его клетки) или соседняя камора (Ник 26.11: «перейти на соседний тайл по карте нельзя»)
   cv._dgHit = (mx, my) => { let best = null, bd = 1e9;
     C.dgMapTargets(d, geo).forEach(T => { const pts = T.cells.map(([cx, cy]) => PX(cx + 0.5, cy + 0.5));
@@ -51499,16 +51507,18 @@ function cput(map, key, val, max) { let tot = (CBY.get(map) || 0) + cby(val); ma
   CBY.set(map, Math.max(0, tot)); }
 const INSC = new Map();
 const skewDraw = (X, img, a, g, ux, uy, dx, dy, dw, dh) => {
+  if (!img || img.width === 0 || img.height === 0) return; // холст-заготовку вытеснили из кэша — не рисуем этот кадр (Ник 7.12: сбой у гостя в сети)
   const m = typeof document !== 'undefined' && X.getTransform ? X.getTransform() : null;
   if (!m || Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) { X.save(); X.transform(ux, uy, 0, 1, g.x, g.y); X.drawImage(img, a[0], a[1], a[2], a[3], dx, dy, dw, dh); X.restore(); return; }
   const sc = m.a, key = a.join(',') + '|' + [ux, uy, dx, dy, dw, dh, sc].map(v => v.toFixed(2)).join(',');
-  let e = INSC.get(key);
+  let e = INSC.get(key); if (e && (!e.cv || !e.cv.width || !e.cv.height)) { INSC.delete(key); e = null; } // вытеснен из кэша, а ссылка осталась (Ник 7.12: сбой у гостя в сети)
   if (!e) { const xs = [dx, dx + dw].map(x => ux * x), ys = [];
     [dx, dx + dw].forEach(x => [dy, dy + dh].forEach(y => ys.push(uy * x + y)));
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((x1 - x0) * sc) + 2); cv.height = Math.max(1, Math.ceil((y1 - y0) * sc) + 2);
     const c2 = cv.getContext('2d'); c2.setTransform(sc, 0, 0, sc, -x0 * sc + 1, -y0 * sc + 1); c2.transform(ux, uy, 0, 1, 0, 0); c2.drawImage(img, a[0], a[1], a[2], a[3], dx, dy, dw, dh);
     e = {cv, x0: x0 - 1 / sc, y0: y0 - 1 / sc, w: cv.width / sc, h: cv.height / sc}; cput(INSC, key, e, 48 * 1048576); }
+  if (!e.cv.width || !e.cv.height) return; // слишком большой холст (браузер обнулил) — пропускаем
   X.drawImage(e.cv, g.x + e.x0, g.y + e.y0, e.w, e.h);
 };
 const insert = (X, img, key, g, ux, uy, L, hh, mirror) => { const r = AT()['r_' + key + (mirror ? '_m' : '')];
@@ -52881,7 +52891,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071806"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071806"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071806"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071806"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071806"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071929"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071929"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071929"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071929"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071929"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55636,7 +55646,7 @@ function showMercTalk(id, log, later) {
 }
 function showScene(id, talk) {
   TALK_OK = false;
-  battle = null;
+  if (!(battle && NET() && fwAwayOf(myPid()))) battle = null; // в сети отошёл с поля в дом или разговор — поле живёт дальше (free_walk)
   if (id === 'map') return showMap();
   // с прогулки отходил поговорить или по делу — дело кончилось, снова на улицу (Ник 25.11)
   try { if (id === 'tw_resume' && g && !NETG() && g.twalk && g.twalk.snap && C.walkSpec) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } } } catch (e) { if (C.BF_DEBUG) console.error(e); } /* бой на поле кончился — снова поле (Ник 7.12) */
@@ -55645,7 +55655,7 @@ function showScene(id, talk) {
   if (g && g.net) g._viewPid = myPid(); // кто смотрит: тринька за общим столом показывает каждому своё (trinka.js)
   const sc = talk !== undefined || view ? C.sceneOf(g, id) : C.enter(g, id); if (!sc) return showMap();
   if (!view && sc.id && sc.id !== id && g.scene === sc.id) id = sc.id; // сцена перенаправила (годы, корни): выборы — от показанной сцены
-  if (!view && !NET() && sc.raw && sc.raw.talk) return showTalkScene(id, sc); // волна D1: пир, дух павшего — окном разговора
+  if (!view && (!NET() || (battle && fwAwayOf(myPid()))) && sc.raw && sc.raw.talk) return showTalkScene(id, sc); // в сети — свой разговор с улицы (отошёл с поля) тоже окном // волна D1: пир, дух павшего — окном разговора
   if (sc.raw && sc.raw.trk && window.__trkUI) { renderTop(); if (!view) save(); if (window.__trkUI(id, sc, {choose: i => choose(id, i), faceHTML, paintFaces, toast, step: () => { if (C.trkStep && C.trkStep(g) !== null) { save(); showScene(id); } }})) { if (NET()) { try { netBanners(); } catch (e) {} } return; } } // тринька: стол в корчме (trinka_ui.js), и за общим столом — у каждого свой вид
   // реплики наёмников — не посреди дел в селе, а когда отряд выходит на карту (Ник 27.11: «невозможно иногда»)
   { const nd = CAMP_OF().map.nodes[g.loc]; if (nd && nd.scene === id && ['село', 'город', 'подворье', 'стан'].includes(nd.kind)) setTimeout(() => tip1('town'), 600); if (/^tavern|^folk|^shop/.test(id)) setTimeout(() => tip1('food'), 600); }
@@ -55667,7 +55677,7 @@ function showScene(id, talk) {
   if (who && !sc.people.includes(who)) who = null;
   TALK = hub ? {scene: id, who} : null;
   if (NETH() && g.net && C.splitOn) { if (C.splitOn(g)) { const pv0 = C.splitPv(g, 'p0'); pv0.id = id; pv0.busy = sc.title || ''; } else splitMaybeStart(id); }
-  if (NETH()) { if (VOTE && (VOTE.sid !== id)) { clearTimeout(VOTE.timer); VOTE = null; } SCR = {k: 'scene', id, who, chk: chk && {hero: {name: chk.hero ? chk.hero.name : ''}, roll: chk.roll, total: chk.total, dc: chk.dc, ok: chk.ok, adv: chk.adv || 0, rolls: chk.rolls || null, advWhy: chk.advWhy || '', say: chk.say || '', helpSay: chk.helpSay || '', groupLine: chk.groupLine || '', apvLines: Array.isArray(chk.apvLines) ? chk.apvLines.slice(0, 6) : null}, ups, nws, voice: vce, shop: 0}; }
+  if (NETH() && !(battle && fwAwayOf('p0'))) { if (VOTE && (VOTE.sid !== id)) { clearTimeout(VOTE.timer); VOTE = null; } SCR = {k: 'scene', id, who, chk: chk && {hero: {name: chk.hero ? chk.hero.name : ''}, roll: chk.roll, total: chk.total, dc: chk.dc, ok: chk.ok, adv: chk.adv || 0, rolls: chk.rolls || null, advWhy: chk.advWhy || '', say: chk.say || '', helpSay: chk.helpSay || '', groupLine: chk.groupLine || '', apvLines: Array.isArray(chk.apvLines) ? chk.apvLines.slice(0, 6) : null}, ups, nws, voice: vce, shop: 0}; }
   save();
   let lines = sc.lines, choices = sc.choices, people = '';
   if (hub) {
@@ -56068,7 +56078,7 @@ function showHexMap() {
         return `<button class="btn jobb" data-jgo="${j.id}" ${pc && lead ? '' : 'disabled'} title="${esc(JT && !JT.site ? 'Идти ' + (JT.to || 'до ориентира') + '; дальше — по описанию' : C.exRouteText ? C.exRouteText(g, j) : '')}"><span class="ui-i i-hint"></span>${esc(Q.title(j))}${pc ? ' · ' + esc(W.costText(pc.cost)) : ''}<small>${j.noDl ? 'без срока' : 'до ' + j.dl + '-го дня'} · ${esc(j.v.place.n)}</small></button>`; }).join(''); })()}
     ${g.hunt && C.huntText ? `<div class="info hunt">${esc(C.huntText(g))}</div>` : ''}
     <div class="grp2">Здесь</div>
-    ${C.wildOk && C.wildOk(g) ? `<button class="btn" id="m-look" ${dis || (NET() ? 'disabled' : '')} title="${esc(NET() ? 'В сетевой игре пока нельзя.' : 'Пройтись по округе всем отрядом: травы, грибы, хворост, рыбалка у воды, следы и дичь, находки. Время идёт по минутам.')}">Осмотреться: ${esc(C.wildWord(g))}</button>` : ''}
+    ${C.wildOk && C.wildOk(g) ? `<button class="btn" id="m-look" ${dis || (NET() && !amLeader() ? 'disabled' : '')} title="${esc(NET() && !amLeader() ? 'Куда идти отряду, решает вожатый.' : 'Пройтись по округе всем отрядом: травы, грибы, хворост, рыбалка у воды, следы и дичь, находки. Время идёт по минутам.')}">Осмотреться: ${esc(C.wildWord(g))}</button>` : ''}
     <button class="btn" id="m-scout" ${dis}>Разведать округу · ${C.hoursText(C.HOURS.scout)}</button>
     <button class="btn" id="m-forage" ${dis}>Охота и припасы · ${C.hoursText(C.HOURS.hunt)}</button>
     ${W.canFish && W.canFish(g) ? `<button class="btn" id="m-fish" ${dis}>Рыбачить · ${C.hoursText(C.HOURS.fish)}</button>` : ''}
@@ -56121,7 +56131,7 @@ function showHexMap() {
   if (node) $('#m-enter').onclick = () => NET() ? act({a: 'enter'}) : showScene(camp.map.nodes[node].scene);
   if ($('#m-folk')) $('#m-folk').onclick = () => { g.folkRole = here.folk || 'temple'; g.folkAt = W.key(here.c, here.r); showScene('folk'); };
   const wact = (f, k) => () => NET() ? act({a: 'wact', k}) : wactRun(f);
-  if ($('#m-look')) $('#m-look').onclick = () => { if (NET()) return; const b = C.wildBegin(g); if (b && b.battle) { save(); startBattle(b.battle); } };
+  if ($('#m-look')) $('#m-look').onclick = () => { if (NET()) return act({a: 'wlook'}); const b = C.wildBegin(g); if (b && b.battle) { save(); startBattle(b.battle); } };
   if ($('#m-dropx')) $('#m-dropx').onclick = () => showScene('load_heavy');
   $('#m-camp').onclick = () => restCmd({op: 'open', kind: W.nightCamp && W.isHex && W.isHex(g) && g.pos ? 'night' : 'halt'});
   if ($('#m-want')) $('#m-want').onclick = () => mercTalkGo($('#m-want').dataset.mid);
@@ -56728,7 +56738,7 @@ let cv = null, ctx = null, geo = null;
 function drawBattleScreen() {
   if (C.dgMapClose) C.dgMapClose(); // режим карты подземелья — не поверх боя
   setTimeout(() => tip1('battle'), 500);
-  $('#main').innerHTML = `<div class="screen battle"><canvas id="bf"></canvas><div class="tline" id="tline" aria-label="Очерёдность хода"></div><div class="bcam" id="bcam" hidden><canvas id="bmini" class="bmini" title="Всё поле: нажми, чтобы перейти"></canvas><div class="bzoom"><button class="btn" data-z="1" title="Ближе">+</button><button class="btn" data-z="-1" title="Дальше">−</button><button class="btn" data-z="0" title="К тому, чей ход">◎</button></div></div><aside class="bside"><div id="ucard"></div><div id="finfo" class="finfo"></div><div class="acts" id="acts"></div><div class="log" id="blog"></div></aside></div>`;
+  $('#main').innerHTML = `<div class="screen battle"><canvas id="bf"></canvas><div class="tline" id="tline" aria-label="Очерёдность хода"></div><div class="bnarr paper" id="bnarr" hidden></div><button class="bnarr-tab" id="bnarr-tab" hidden title="Показать, что говорит рассказчик">Рассказчик</button><div class="bcam" id="bcam" hidden><canvas id="bmini" class="bmini" title="Всё поле: нажми, чтобы перейти"></canvas><div class="bzoom"><button class="btn" data-z="1" title="Ближе">+</button><button class="btn" data-z="-1" title="Дальше">−</button><button class="btn" data-z="0" title="К тому, чей ход">◎</button></div></div><aside class="bside"><div id="ucard"></div><div id="finfo" class="finfo"></div><div class="acts" id="acts"></div><div class="log" id="blog"></div></aside></div>`;
   cv = $('#bf'); ctx = cv.getContext('2d');
   cv.onclick = e => { if (CAM.drag && CAM.drag.moved) { CAM.drag = null; return; } CAM.drag = null; onField(e); }; cv.onmousemove = e => { if (CAM.drag && CAM.drag.moved) return; onHover(e); };
   CAM = {cx: null, cy: null, z: 1, lastCur: null, lastPos: null, anim: 0, drag: null, pts: {}}; camWire();
@@ -56929,7 +56939,7 @@ async function playRun() {
 }
 const pU = (S, id) => id == null ? null : B.U(S, id);
 /* Ник 28.11: «камера не прыгает на чужой ход, а стоит на тебе» — за врагами и прохожими не ездит */
-const camMine = u => !!u && u.side === 'party' && u.kind === 'hero';
+const camMine = u => !!u && u.side === 'party' && u.kind === 'hero' && (!NET() || mineU(u)); // в сети — за своими (свободная ходьба: чужие идут разом)
 function playFollow(c, r, u) { if (u && !camMine(u)) return; if (c != null && geo && geo.big && !(CAM.drag && CAM.drag.moved)) camFollow({c, r}); }
 /* одна запись: сколько ждать до следующей — по смыслу */
 async function playEv(S, e) {
@@ -57186,7 +57196,7 @@ function frameDraw(noFollow, now) {
 }
 let DRAW_MS = 0; // сколько заняла последняя отрисовка поля — по ней редкие «живые» перерисовки сбавляют ход
 let DRAWN = 0, INDRAW = false;
-function drawField(noFollow) { const t0df = performance.now(); DRAWN++; const in0 = INDRAW; INDRAW = true; try { return drawField0(noFollow); } finally { INDRAW = in0; if (!WARM.on) { DRAW_MS = performance.now() - t0df; warmKick(); } } }
+function drawField(noFollow) { const t0df = performance.now(); DRAWN++; const in0 = INDRAW; INDRAW = true; try { return battle ? fwView(battle, () => drawField0(noFollow)) : drawField0(noFollow); } finally { INDRAW = in0; if (!WARM.on) { DRAW_MS = performance.now() - t0df; warmKick(); } } }
 /* прогрев поля (Ник 30.11: «первый шаг героя дёргается», «скорость критична»): пока игрок думает, поле по кускам рисуется в запасной холст
    при других положениях камеры — так заранее собираются куски земли, избы со срезами и сжатые спрайты. Камера потом едет по готовому. */
 const WARM = {key: '', i: 0, pts: null, on: false, t: 0, cv: null};
@@ -57221,7 +57231,7 @@ function drawField0(noFollow) {
   const pin = p => { if (p && PM && p.setTransform) p.setTransform(PM); return p; };
   const P = pat ? pin(ctx.createPattern(seamless(pat), 'repeat')) : '#4a5a32';
   const cur = B.current(S);
-  const reach = cur && cur.side === 'party' && !cur.ai && !busy && !S.over ? reachMemo(S, cur) : {};
+  const reach = cur && cur.side === 'party' && !cur.ai && !busy && !S.over && !(C.fwFree && C.fwFree(S, cur)) ? reachMemo(S, cur) : {}; // свободная ходьба — без круга шагов
   const cells = sortedCells(F);
   const off = p => p.x < -s * 2 || p.x > geo.W + s * 2 || p.y < -s * 2 || p.y > geo.H + s * 4;
   FOGC = false; FOGF++; // bfFogOf заполнит на эту отрисовку
@@ -57366,7 +57376,7 @@ function drawField0(noFollow) {
   }
   // округа: что заметили — травы, грибы, хворост, следы, находка (маленькая метка с подписью)
   if (S.walk && (S.walk.wild || S.walk.dg) && !S.walk.fight) (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done || (x.wf.k === 'herb' && x.wf.seen !== 1)) return; if (F.fog && bfFogOf(S, x) < 2 && x.wf.k !== 'dgHint') return; /* замеченная стена (dg_hints) — видна и в темноте */
-    const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a', dgHint: '#ff9a3a'}[x.wf.k] || '#fff'; ctx.save(); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(p0.x, p0.y + geo.s * 0.2, geo.s * 0.18, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.stroke();
+    const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a', dgx: '#e7c983', dgHint: '#ff9a3a'}[x.wf.k] || '#fff'; ctx.save(); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(p0.x, p0.y + geo.s * 0.2, geo.s * 0.18, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.stroke();
     const lb = x.wf.lb || {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: '?'}[x.wf.k]; ctx.font = `${x.wf.k === 'dgHint' ? '800 ' + Math.max(16, Math.round(geo.s * 0.6)) : '600 ' + Math.max(10, Math.round(geo.s * 0.27))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeText(lb, p0.x, p0.y + geo.s * 0.62); ctx.fillStyle = col; ctx.fillText(lb, p0.x, p0.y + geo.s * 0.62); ctx.restore(); });
   // дела на прогулке: «где-то здесь» — пунктирный круг на поле; за краем экрана — стрелка к нему (Ник 26.11: «нпс долго искал»)
   /* круг шума вокруг того, чей ход: на сколько шагов его слышно (Ник 7.12: «где радиусы шумов?») */
@@ -57836,6 +57846,7 @@ function blitLater(key, img, a, dw, dh) { if (SCALEC.has(key) || BLB.q.has(key))
     if (BLB.q.size) BLB.run = (window.requestIdleCallback || (f => setTimeout(f, 30)))(tick, {timeout: 120}) || 1; };
   BLB.run = (window.requestIdleCallback || (f => setTimeout(f, 30)))(tick, {timeout: 120}) || 1; }
 function blitAt(img, a, x, y, w, h) {
+  if (!img || img.width === 0 || img.height === 0) return; // заготовку вытеснили из кэша (память) — этот кадр без неё (Ник 7.12: сбой у гостя в сети)
   const m = ctx.getTransform ? ctx.getTransform() : null, sx = m ? Math.abs(m.a) : 0, sy = m ? Math.abs(m.d) : 0;
   if (!m || m.b || m.c || !sx || !sy || w * sx > 900 || h * sy > 900 || w < 0 || h < 0) { ctx.drawImage(img, a[0], a[1], a[2], a[3], x, y, w, h); return; }
   const flt = ctx.filter && ctx.filter !== 'none' ? ctx.filter : '';
@@ -57848,6 +57859,7 @@ function blitAt(img, a, x, y, w, h) {
     if (BLB.ms > 6 && !flt) { ctx.drawImage(img, a[0], a[1], a[2], a[3], x, y, w, h); blitLater(key, img, a, dw, dh); return; }
     const t0 = performance.now();
     cv = blitBuild(img, a, dw, dh, flt); cput(SCALEC, key, cv, 160 * MB); BLB.ms += performance.now() - t0; }
+  if (!cv.width || !cv.height) { SCALEC.delete(key); return; }
   if (flt) ctx.filter = 'none';
   ctx.drawImage(cv, x, y, dw / sx, dh / sy);
   if (flt) ctx.filter = flt;
@@ -58443,16 +58455,37 @@ function drawTurnLine() {
   el.innerHTML = list.map((x, i) => `<div class="tl ${x.side === 'party' ? 'ours' : 'foe'}${i === 0 ? ' cur' : ''}${x.down ? ' down' : ''}" title="${esc(hid(x) ? 'Кто-то незримый' : String(x.name || '').split(',')[0])}"><span class="tl-o">${hid(x) ? '<i class="tl-sil"></i>' : x.portrait ? faceHTML(x.portrait, 'tl-f') : `<canvas class="tl-f tl-u" data-tl="${esc(x.id)}" width="72" height="72"></canvas>`}</span>${i === 1 ? '<b>следом</b>' : ''}</div>`).join('');
   paintFaces(el); el.querySelectorAll('canvas.tl-u').forEach(c => { const x = B.U(S, c.dataset.tl); if (x) try { paintUnitFace(c, x); } catch (e) {} });
 }
-function drawPanel() {
+function drawPanel() { try { drawNarr(); } catch (e) {} return battle ? fwView(battle, drawPanel0) : undefined; } // свободная ходьба: панель — своего героя
+/* рассказчик на поле прогулки (Ник 7.12: «не пропал ли наш рассказчик? выводить в основном поле пергаментом, крупным блоком»):
+   последние реплики рассказчика (строки журнала «round» и находки «buff») — внизу слева поверх поля, новая сменяет старую плавно.
+   Свернуть — остаётся ярлык «Рассказчик» (помнится в браузере). В драке не мешает — скрыт. В сети у каждого свой блок. */
+const NARR_KEY = 'kldv-narr'; let NARR_LAST = '';
+const narrOn = () => { try { return localStorage.getItem(NARR_KEY) !== 'off'; } catch (e) { return true; } };
+const narrSet = on => { try { localStorage.setItem(NARR_KEY, on ? 'on' : 'off'); } catch (e) {} };
+function drawNarr() {
+  const S = battle, el = $('#bnarr'), tab = $('#bnarr-tab'); if (!el || !tab || !cv) return;
+  const L = S && S.walk && !S.walk.fight && !S.over ? (S.log || []).filter(l => (l.cls === 'round' || l.cls === 'buff') && typeof l.t === 'string' && l.t.trim() && !/^Ход \d|\d/.test(l.t)).slice(-3).map(l => l.t) : [];
+  if (!L.length) { el.hidden = true; tab.hidden = true; return; }
+  const on = narrOn(); el.hidden = !on; tab.hidden = on;
+  const place = x => { x.style.left = (cv.offsetLeft + 12) + 'px'; x.style.top = Math.max(cv.offsetTop + 8, cv.offsetTop + cv.clientHeight - x.offsetHeight - 12) + 'px'; };
+  if (on) { const k = L.join('|');
+    if (k !== el._k) { const fresh = L[L.length - 1] !== NARR_LAST.split('|').pop(); NARR_LAST = k; el._k = k; // новое окно поля — заново
+      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join('');
+      el.querySelector('[data-narr]').onclick = () => { narrSet(false); el._k = ''; drawNarr(); }; }
+    place(el); }
+  else { tab.onclick = () => { narrSet(true); el._k = ''; drawNarr(); }; place(tab); }
+}
+function drawPanel0() {
   const S = battle, u = B.current(S);
   const card = $('#ucard'), acts = $('#acts'), log = $('#blog');
   try { drawTurnLine(); } catch (e) {}
   if (!u) return;
   card.innerHTML = `<div class="ucard">${u.portrait ? faceHTML(u.portrait) : '<canvas class="face ufig" width="112" height="112"></canvas>'}<div><div class="nm">${esc(u.name)}</div><div class="st">${C.bkUnitLine && C.bkFoe(u) ? esc(C.bkUnitLine(S, u)) : `Хиты ${Math.max(0, u.hp)}/${u.hpMax}${u.powerMax ? ` · Сила ${u.power}/${u.powerMax}` : ''} · Защита ${u.def} · Шаги ${Math.max(0, u.steps - S.moved)}/${u.steps}`}</div>${u.mount ? `<div class="st">Верхом${u.mount.name ? ': ' + esc(u.mount.name) : ''} · хиты коня ${Math.max(0, u.mount.hp)}/${u.mount.hpMax}${battle.field.dense ? ' · в лесу поворот −2 шага' : ''}</div>` : ''}<div class="st">Ход ${S.round}. ${u.side === 'party' ? (u.ai ? 'Наёмник действует сам.' : mineU(u) ? 'Твой ход.' : `Ходит ${esc(pname(ownerOf(u.ref.id)))}${netAI(u) ? ' (без связи — за него ИИ)' : ''}.`) : 'Ход врага.'}</div>${u.side === 'party' && u.ref && u.ref.cls ? (pz => pz.length ? `<div class="st pas" title="${esc('Свойства героя, действуют сами: ' + pz.join(' · '))}">${pz.map(esc).join(' · ')}</div>` : '')(B.passives(S, u)) : ''}</div></div>`;
+  if (C.fwFree && C.fwFree(S, u) && fwActor(S) === u) { const st = card.querySelectorAll('.st'); if (st[0]) st[0].textContent = st[0].textContent.replace(/ · Шаги \d+\/\d+/, ''); const tl = [...st].find(x => /^Ход \d+\./.test(x.textContent)); if (tl) tl.textContent = S.walk.fight ? 'Драка в стороне: вы вне её.' : u.fwTo ? 'Идёт. Щёлкните по полю — свернуть, «Стоять» — остановиться.' : 'Ходите свободно: щёлкните по полю — куда идти.'; } // свободная ходьба — без шагов и ходов
   const uf = card.querySelector('.ufig'); if (uf) paintUnitFace(uf, u);
   paintFaces(card);
   if (S.over) { acts.innerHTML = `<div class="hint">${S.over === 'win' ? 'Победа.' : S.over === 'fled' ? 'Отряд ушёл с поля.' : 'Отряд пал.'}</div>${NET() && !amLeader() ? `<div class="note">Итоги откроет вожатый — ${esc(pname(leader()))}.</div>` : ''}<button class="btn primary" id="b-end" ${NET() && !amLeader() ? 'disabled' : ''}>Итоги боя</button>`; $('#b-end').onclick = () => NET() ? act({a: 'bend'}) : finishBattle(); }
-  else if (u.side === 'party' && !u.ai && !busy && mineU(u) && !netAI(u)) {
+  else if (u.side === 'party' && !u.ai && (!busy || (C.fwFree && C.fwFree(S, u) && fwActor(S) === u)) && mineU(u) && !netAI(u)) {
     const sp = B.Spells.usableNow(S, u), scs = B.scrollsOf ? B.scrollsOf(u) : [], pots = B.potsOf ? B.potsOf(u) : [];
     const fallen0 = B.alliesOf(S, u).filter(x => x.down && !x.dead && B.dist(u, x) === 1);
     const venomed = B.isVenomDot ? B.alliesOf(S, u).filter(x => !x.down && !x.dead && B.dist(u, x) <= 1 && B.isVenomDot(x.conds.dot)) : [];
@@ -58540,7 +58573,10 @@ function drawPanel() {
       <div class="bfoot">${mode ? `<button class="btn small" id="b-cancel">${bookOpen ? 'Закрыть книгу' : 'Отмена'}</button>` : ''}<button class="btn small primary" id="b-next">Конец хода</button></div>
 `;
     // прогулка по месту без боя (town_walk.js): ни ударов, ни малых действий — только её кнопки; «Конец хода» — «Дальше»
-    if (S.walk && !S.walk.fight && !S.walk.armed) { [...acts.children].forEach(el => { if (!el.matches('.hint, .budget, .bfoot')) el.remove(); }); const bud = acts.querySelector('.budget'); if (bud) bud.innerHTML = `<span>Шаги ${left}/${u.steps}</span>`; const nb = acts.querySelector('#b-next'); if (nb) nb.textContent = 'Дальше'; }
+    const FWU = !!(C.fwFree && C.fwFree(S, u)), FWOUT = FWU && !!(S.walk && S.walk.fight); // свободная ходьба (free_walk.js)
+    if ((S.walk && !S.walk.fight && !S.walk.armed) || FWOUT) { [...acts.children].forEach(el => { if (!el.matches('.hint, .budget, .bfoot')) el.remove(); }); const bud = acts.querySelector('.budget'); if (bud) bud.innerHTML = FWU ? `<span>${u.fwTo ? 'Идёт' : 'Стоит'}${u.gait === 'run' ? ', бегом' : u.gait === 'sneak' || u.crouch ? ', крадучись' : ''}</span>` : `<span>Шаги ${left}/${u.steps}</span>`; const nb = acts.querySelector('#b-next'); if (nb) nb.textContent = 'Дальше'; }
+    if (FWOUT) acts.insertAdjacentHTML('afterbegin', `<div class="hint">Драка в стороне — до неё далеко. Можно уйти или подойти: щёлкните по полю. Подойдёте ближе — втянетесь.</div>`);
+    if (FWU) { const nb = acts.querySelector('#b-next'); if (nb) { const walking = !!u.fwTo; nb.textContent = walking ? 'Стоять' : 'Переждать'; nb.title = walking ? 'Остановиться здесь.' : 'Постоять на месте: время идёт, люди ходят по своим делам.'; nb.dataset.fw = walking ? 'stop' : 'next'; } }
     const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
     const go = (op, a, keep) => { if (!keep) mode = null; bdo(op, a || {}); };
     on('#b-shoot', () => { mode = mode === 'shoot' ? null : 'shoot'; bdo('look', {r: mode === 'shoot' ? 1 : 0}); });
@@ -58591,10 +58627,10 @@ function drawPanel() {
     if (C.META) Object.keys(C.META).forEach(k => on('#b-meta-' + k, () => go('meta', {k}, true)));
     on('#b-mark', () => { mode = mode === 'mark' ? null : 'mark'; redraw(); });
     on('#b-cut', () => { mode = mode === 'cut' ? null : 'cut'; redraw(); });
-    on('#b-next', () => go('next'));
+    on('#b-next', () => { const nb = $('#b-next'); go(nb && nb.dataset.fw === 'stop' ? 'stop' : 'next'); });
     { const dm = $('#b-more'); if (dm) dm.ontoggle = () => { BMORE.open = dm.open; }; }
     if (NET() && g && g.net) { try { S.leadIds = C.alive(g).filter(h => g.net.own[h.id] === leader()).map(h => h.id); } catch (e) {} } // «Сдаться» — решение вожатого (captive.js)
-    if (B.bfPanel) { const L = B.bfPanel(S, u, mode).filter(x => !(S.walk && !S.walk.fight && !S.walk.armed && BF_GRP_WAR.has(x.grp))); if (L.length) { const grp = {}; L.forEach(x => { (grp[x.grp || 'Рядом'] = grp[x.grp || 'Рядом'] || []).push(x); });
+    if (B.bfPanel && !FWOUT) { const L = B.bfPanel(S, u, mode).filter(x => !(S.walk && !S.walk.fight && !S.walk.armed && BF_GRP_WAR.has(x.grp))); if (NET() && !amLeader()) L.forEach(x => { if (fwLeadOnly(x) && !x.dis) x.dis = 'Это решает вожатый — ' + pname(leader()); }); if (L.length) { const grp = {}; L.forEach(x => { (grp[x.grp || 'Рядом'] = grp[x.grp || 'Рядом'] || []).push(x); });
       // порядок групп — одним местом: сверху основное и малое действие (их рисует панель), ниже группы модулей по весу;
       // всегда на виду — скрытность, бегущие и побег; прочее, если его много, — в раскрывающемся «Ещё на поле»
       const gw = k => BF_GRP_W[k] != null ? BF_GRP_W[k] : 60, gl = Object.keys(grp).sort((a, b) => gw(a) - gw(b));
@@ -58605,7 +58641,7 @@ function drawPanel() {
       const html = top.map(ghtml).join('') + (!rest.length ? '' : fold ? `<details class="bmore" id="b-more2" ${BMORE2.open || restOn ? 'open' : ''}><summary>Ещё на поле</summary><div class="bmore-g">${rest.map(ghtml).join('')}</div></details>` : rest.map(ghtml).join(''));
       const box = document.createElement('div'); box.className = 'bfacts'; box.innerHTML = html; const foot = grp['Войско'] ? acts.querySelector('.grp') || acts.querySelector('.bfoot') : acts.querySelector('.bfoot'); if (foot) acts.insertBefore(box, foot); else acts.appendChild(box); // битва войск: приказы — сверху
       { const dm = box.querySelector('#b-more2'); if (dm) dm.ontoggle = () => { BMORE2.open = dm.open; }; }
-      box.querySelectorAll('[data-bfi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.bfi]; if (x.v === 'inv') { const hu = B.current(S); showParty(hu && hu.ref ? hu.ref.id : undefined); return; } /* сума и снаряжение на поле (Ник 7.12) */ if (x.mode) { mode = mode === x.mode ? null : x.mode; redraw(); return; } go('bf', {k: x.k, t: x.t, p: x.p, pa: x.a, v: x.v, s: x.s}, !x.reset); }); } }
+      box.querySelectorAll('[data-bfi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.bfi]; if (x.v === 'dgMap' && C.dgFieldMapOpen) { C.dgFieldMapOpen(id => bdo('bf', {k: 'tw', v: 'dgJump', p: String(id)})); return; } /* карта подземелья на поле (dg_rooms.js) */ if (x.v === 'inv') { const hu = fwActor(S) || B.current(S); showParty(hu && hu.ref ? hu.ref.id : undefined); return; } /* сума и снаряжение на поле (Ник 7.12) */ if (x.mode) { mode = mode === x.mode ? null : x.mode; redraw(); return; } go('bf', {k: x.k, t: x.t, p: x.p, pa: x.a, v: x.v, s: x.s}, !x.reset); }); } }
     if (mode === 'bf_stone') { const h0 = acts.querySelector('.hint'); const t0 = 'Куда бросить камешек: клетка на виду, не дальше восьми шагов.'; if (h0) h0.textContent = t0; else acts.insertAdjacentHTML('afterbegin', `<div class="hint">${t0}</div>`); }
     else if (typeof mode === 'string' && B.bfHint && B.bfHint(mode)) { const h0 = acts.querySelector('.hint'), t0 = B.bfHint(mode); if (h0) h0.textContent = t0; else acts.insertAdjacentHTML('afterbegin', `<div class="hint">${esc(t0)}</div>`); }
     acts.querySelectorAll('[data-bcirc]').forEach(b => b.onclick = () => { BOOKSEL['c' + u.id] = +b.dataset.bcirc; mode = 'spells'; BOOKSEL['b' + u.id] = null; redraw(); });
@@ -58627,10 +58663,13 @@ function drawPanel() {
   else { log.innerHTML = lh; log.scrollTop = log.scrollHeight; }
 }
 /* разговор на поле — окном, а не только строкой в журнале (Ник 7.12: «пропали диалоги — выводить окно общения») */
-function walkTalkPop() { try { const W = battle && battle.walk, P = W && W.talkPop; if (!P || !$('#modal').hidden) return; W.talkPop = null;
+let TP_SEEN = 0;
+function walkTalkPop() { try { const W = battle && battle.walk, P = W && W.talkPop; if (!P || !$('#modal').hidden) return;
+  if (NET()) { if (P.pid && P.pid !== myPid()) return; if (P.n && P.n === TP_SEEN) return; TP_SEEN = P.n || 0; } else W.talkPop = null; // в сети окно — тому, кто говорил; у хозяина не гасим (уйдёт гостю)
   openModal(`<div class="row" style="gap:12px;align-items:flex-start">${P.face ? heroFace({portrait: P.face}, 'face') : ''}<div style="min-width:0"><h3>${esc(P.name || 'Разговор')}</h3>${P.lines.map(t => `<p>${esc(t)}</p>`).join('')}</div></div><div class="row" style="justify-content:flex-end"><button class="btn" id="tp-ok">Дальше</button></div>`);
   paintFaces($('#modal')); const b = $('#tp-ok'); if (b) b.onclick = () => closeModal(); } catch (e) { if (C.BF_DEBUG) console.error(e); } }
 function redraw() { if (battle && battle.over === 'walk' && battle.walk && !battle.walk.fight && !NETG()) return finishBattle(); // прогулка кончилась или ушли в лавку (town_walk.js)
+  if (battle && (!cv || !cv.isConnected || !$('#ucard'))) { if (NETH()) publish(); return; } // хозяин отошёл (разговор, дом) — поле живёт без окна
   drawField(); drawPanel(); renderTopLite(); walkTalkPop(); if (NETH() && battle) publish(); battleSnapSave(); }
 /* бой сохраняется по ходу: обновил вкладку — вернулся в тот же круг, а не в начало боя (иначе смерть можно было «отмотать») */
 const BSNAP = () => SAVE_KEY + '-battle';
@@ -58675,7 +58714,8 @@ function spellTargetOk(u, s, t) {
   return false;
 }
 function afterAct() { mode = null; redraw(); if (battle.over) return; }
-function onHover(e) { if (!battle) return; const r = cv.getBoundingClientRect(); const h = pixToHex(e.clientX - r.left, e.clientY - r.top); if ((h && hover && h.c === hover.c && h.r === hover.r) || (!h && !hover)) return; hover = h; drawField(); foeInfo(h); }
+function onHover(e) { if (!battle) return; return fwView(battle, () => onHover0(e)); }
+function onHover0(e) { const r = cv.getBoundingClientRect(); const h = pixToHex(e.clientX - r.left, e.clientY - r.top); if ((h && hover && h.c === hover.c && h.r === hover.r) || (!h && !hover)) return; hover = h; drawField(); foeInfo(h); }
 /* наведи на врага — видно, что его берёт, а что нет */
 const sg = v => (v >= 0 ? '+' : '−') + Math.abs(v);
 function foeInfo(h) { const el = $('#finfo'); if (!el || !battle) return; let t = h && B.unitAt(battle, h.c, h.r); if (t && !seenByParty(battle, t)) t = null;
@@ -58683,12 +58723,15 @@ function foeInfo(h) { const el = $('#finfo'); if (!el || !battle) return; let t 
   if (C.bkFoeHTML && C.bkFoe(t)) { el.innerHTML = C.bkFoeHTML(battle, t) + (() => { const L = fxList(t).filter(x => !/^зелье/.test(x.t)); return L.length ? `<div class="fxon">На нём: ${L.map(x => `<span class="${x.good ? 'fg' : 'fb'}">${esc(x.t)}${x.left && x.left < 99 ? ` (${esc(turnsW(x.left))})` : ''}</span>`).join(', ')}</div>` : ''; })(); return; } // бестиарий: что открыто знанием (w2_bestiary)
   const txt = C.resText(C.resProfile(t.ref));
   el.innerHTML = `<b>${esc(t.name)}</b> <small>${t.level}-й ур. · хиты ${Math.max(0, t.hp)}/${t.hpMax} · Защита ${t.def}${B.saveOf ? ` · спасброски: Стойкость ${sg(B.saveOf(t, 'fort'))}, Реакция ${sg(B.saveOf(t, 'refl'))}, Воля ${sg(B.saveOf(t, 'will'))}` : ''}</small>${txt ? `<div>${esc(txt)}</div>` : '<div class="note">Обычный: всё берёт как есть.</div>'}${(() => { const L = fxList(t).filter(x => !/^зелье/.test(x.t)); return L.length ? `<div class="fxon">На нём: ${L.map(x => `<span class="${x.good ? 'fg' : 'fb'}">${esc(x.t)}${x.left && x.left < 99 ? ` (${esc(turnsW(x.left))})` : ''}</span>`).join(', ')}</div>` : ''; })()}`; }
-function onField(e) {
+function onField(e) { if (!battle) return; return fwView(battle, () => onField0(e)); }
+function onField0(e) {
   const S = battle; if (!S) return;
   { const r0 = cv.getBoundingClientRect(), h0 = pixToHex(e.clientX - r0.left, e.clientY - r0.top), o = h0 && B.unitAt(S, h0.c, h0.r);
     if (o && B.bfStealth && B.bfStealth(S) && o.side === 'party' && !o.ai && !o.dead && o !== B.current(S) && mineU(o) && !busy && !mode) { const cu = B.current(S); if (cu && cu.side === 'party' && !cu.ai && !S.moved && !S.acted) return bdo('bf', {k: 'switch', t: o.id}); }
+    if (o && o.side === 'party' && !mode && !o.dead && !o.ai && mineU(o) && C.fwFree && C.fwFree(S, o) && o !== fwActor(S)) { FWSEL = o.id; redraw(); return; } // свободная ходьба: взять другого своего
     if (o && o.side === 'party' && !mode && !o.dead) return fxPop(o); }
-  if (S.over || busy) return;
+  const FWF = !!(C.fwFree && C.fwFree(S, B.current(S)) && fwActor(S) === B.current(S));
+  if (S.over || (busy && !FWF)) return;
   const u = B.current(S); if (!u || u.side !== 'party' || u.ai || !mineU(u)) return;
   const r = cv.getBoundingClientRect(); const h = pixToHex(e.clientX - r.left, e.clientY - r.top); if (!h) return;
   let t = B.unitAt(S, h.c, h.r) || S.units.find(x => x.c === h.c && x.r === h.r && x.down && !x.dead && !x.gone);
@@ -58757,13 +58800,113 @@ function civConfirm(q, yes) {
   d.innerHTML = `<div class="modal-in" style="max-width:420px;background:#2a1f16;border:1px solid #8a6a3c;border-radius:8px;padding:18px 20px;color:#ecdcbc;text-align:center"><p style="margin:0 0 16px;font-size:1.1em">${esc(q.text)}</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" data-civ="no">${esc(q.no || 'Нет')}</button><button class="btn" data-civ="yes">${esc(q.yes || 'Да')}</button></div></div>`;
   document.body.appendChild(d); d.querySelector('[data-civ="no"]').onclick = () => d.remove(); d.querySelector('[data-civ="yes"]').onclick = () => { d.remove(); yes(); };
 }
+/* ---------- свободная ходьба вне драки (free_walk.js, Ник 7.12: «как в Ультиме 6») ----------
+   Вне драки нет очереди: в руках — свой герой (FWSEL; щелчок по своему — взять другого), клик по полю — идёт весь путь,
+   мир идёт тактами (fwPump: у хозяина и в одиночной игре). В драке — очередь, но свой герой вне её пределов (u.fwOut)
+   ходит свободно. В сети действие уходит хозяину с uid героя — без очереди. */
+let FWSEL = null, FW_IN = 0, FWP = null;
+function fwActor(S) {
+  if (!S || !S.walk || S.over || !C.fwFree) return null;
+  const ok = u => !!u && u.side === 'party' && !u.ai && !!u.ref && u.c != null && mineU(u) && !netAI(u) && C.fwFree(S, u);
+  let u = FWSEL ? B.U(S, FWSEL) : null;
+  if (!ok(u)) { u = null;
+    if (C.fwOn(S)) { const cu = B.current(S); u = ok(cu) ? cu : S.units.find(ok) || null; }
+    else { const cu = B.current(S); if (!(cu && cu.side === 'party' && !cu.ai && mineU(cu) && !cu.fwOut)) u = S.units.find(ok) || null; } } // в драке: свой вне её — если сейчас не мой ход
+  FWSEL = u ? u.id : null; return u;
+}
+/* показать и щёлкнуть от имени своего героя: на время — его ход (бой не сбивается) */
+function fwView(S, fn) { const u = S && fwActor(S); if (!u || B.current(S) === u) return fn();
+  const k = {cur: S.cur, m: S.moved, a: S.acted, b: S.bonus}; if (!S.order.includes(u.id)) S.order.push(u.id);
+  S.cur = S.order.indexOf(u.id); S.moved = 0; S.acted = false; S.bonus = false;
+  try { return fn(); } finally { S.cur = k.cur; S.moved = k.m; S.acted = k.a; S.bonus = k.b; } }
+const fwUnit = (S, a) => { if (!S || !S.walk || !C.fwFree) return null; if (a && a.uid) { const u = B.U(S, a.uid); return u && !u.ai && C.fwFree(S, u) ? u : null; } return NETG() ? null : fwActor(S); };
+function fwOp(S, u, op, a) {
+  const W = S.walk, T = id => id ? B.U(S, id) : null;
+  if (op === 'move') { const e = C.fwGo(S, u, a.c, a.r); if (e) return e; fwPump(); redraw(); return; }
+  if (op === 'stop') { C.fwStop(S, u); if (W) W.fwIdle = 0; redraw(); return; }
+  if (op === 'next' || op === 'idle') { C.fwStop(S, u); const e = C.fwIdle(S); if (e) return e; fwPump(); redraw(); return; }
+  if (op === 'hit') { const t = T(a.t); if (!t || t.dead) return 'не та цель'; if (B.dist(u, t) > 1) { const e = C.fwGo(S, u, t.c, t.r, {near: 1, act: {op: 'hit', t: t.id}}); if (e) return e; fwPump(); redraw(); return; } }
+  if (NET() && op === 'bf' && fwLeadOnly(a) && u.ref && ownerOf(u.ref.id) !== leader()) return 'Это решает вожатый — ' + pname(leader());
+  C.fwStop(S, u);
+  let r; FW_IN = 1; try { r = C.fwAs(S, u, () => bop0(op, a)); } finally { FW_IN = 0; }
+  if (r) return r;
+  if (W && W.talkPop && !W.talkPop.pid && NET() && u.ref) { W.talkPop.pid = ownerOf(u.ref.id); W.talkPop.n = Date.now() % 1e9; } // окно разговора — тому, кто говорил
+  if (NET() && S.over === 'walk' && W && W.end && W.end.k === 'pause' && u.ref && fwOthersOn(S, ownerOf(u.ref.id))) fwGoAway(S, u, ownerOf(u.ref.id));
+  if (!S.over) { try { C.fwAfter(S, S._fwSt); } catch (e) { console.error(e); } }
+  if (W && W.fight && !W.fwFight) { C.fwFightStart(S, u); FWSEL = null; }
+  redraw(); if (W && W.fight && !S.over) runAI(); else if (C.fwBusy(S)) fwPump();
+}
+/* такты: у хозяина (и в одиночной игре) — пока кто-то идёт, ждёт или удит рыбу */
+function fwPump() { if (FWP || NETG() || !battle) return; const S = battle;
+  FWP = (async () => { let n = 0;
+    try { for (let i = 0; i < 20000; i++) {
+        if (battle !== S || S.over || !C.fwBusy(S)) break;
+        const tb = performance.now(), me = fwActor(S), p0 = me ? me.c + ',' + me.r : '';
+        let o = null; try { o = C.fwBeat(S); } catch (e) { console.error('fwBeat', e); break; }
+        (o.arrived || []).forEach(x => { if (x.act && x.act.op && battle === S && !S.over) { const e = bop(x.act.op, {t: x.act.t, uid: x.u.id}); if (e && !NET()) toast(e); } });
+        if (S.over) break;
+        if (o.fight) { FWSEL = null; redraw(); runAI(); }
+        n++; const me2 = fwActor(S), p1 = me2 ? me2.c + ',' + me2.r : '';
+        try { drawField(); if (p1 !== p0 || n % 3 === 0 || (o.stopped || []).length || o.tick) drawPanel(); renderTopLite(); walkTalkPop(); } catch (e) {}
+        if (NETH() && (n % 2 === 0 || (o.stopped || []).length || o.tick)) publish();
+        battleSnapSave();
+        await new Promise(r => setTimeout(r, Math.max(15, (BSPEED === 'off' ? 25 : STEP_MS * pk()) - (performance.now() - tb)))); // такт — ровный, отрисовка в нём
+      } } finally { FWP = null; }
+    if (battle === S) redraw(); })(); }
+/* сеть: разговор, дом, лавка — у одного игрока; остальные гуляют дальше (Ник 7.12). Герой «отходит» с поля (u.c = null),
+   его сцены считает хозяин в его своём контексте (как город порознь, net_split.js); вернулся — встаёт, где стоял. */
+const FW_LEAD_V = new Set(['back', 'wait', 'jfEnd', 'dgJump']);
+const fwLeadOnly = a => !!a && (FW_LEAD_V.has(a.v) || (a.v === 'dgAct' && /^(На (север|юг|восток|запад)|Заночевать|Выбраться|Короткий привал)|двер/.test(String(a.p || ''))));
+const fwAwayOf = pid => (battle && battle.walk && battle.walk.away && battle.walk.away[pid]) || null;
+const fwOthersOn = (S, pid) => S.units.some(u => u.side === 'party' && !u.ai && u.ref && B.active(u) && u.c != null && ownerOf(u.ref.id) !== pid);
+const fwPlaceId = () => { const n = CAMP_OF().map.nodes[g.loc]; return n ? n.scene : null; };
+function fwAwayCtx(pid, A, fn) {
+  if (pid === 'p0') { try { return fn(); } finally { A.talk = g.twalk ? g.twalk.talk || null : null; } }
+  const hc = C.splitPick(g), ht = g.twalk ? g.twalk.talk : undefined; C.splitPut(g, A.ctx || hc); if (g.twalk) g.twalk.talk = A.talk || undefined;
+  try { return fn(); } finally { A.ctx = C.splitPick(g); A.talk = g.twalk ? g.twalk.talk || null : null; C.splitPut(g, hc); if (g.twalk) { if (ht === undefined) delete g.twalk.talk; else g.twalk.talk = ht; } } }
+function fwGoAway(S, u, pid) {
+  const W = S.walk, A = {ids: [], pos: {}, id: null, ctx: pid === 'p0' ? null : C.splitPick(g), talk: null, shop: 0, n: 1}; let r = null;
+  try { fwAwayCtx(pid, A, () => { r = withPurse(pid, () => C.walkFinish(g, S)); }); } catch (e) { console.error(e); }
+  if (g.twalk) { g.twalk.snap = null; g.twalk.ret = 0; }
+  S.over = null; W.end = null; r = r || {};
+  if (!(r.scene || r.shop)) { B.log(S, 'Сейчас — нет: с этим — всем вместе.', ''); return false; } // меню места — тоже своё (выйти оттуда — снова на улицу)
+  A.id = r.scene || r.back || fwPlaceId(); if (r.shop) A.shop = 1;
+  S.units.forEach(x => { if (x.side === 'party' && !x.ai && x.ref && ownerOf(x.ref.id) === pid && x.c != null) { A.ids.push(x.id); A.pos[x.id] = {c: x.c, r: x.r}; x.c = null; delete x.fwTo; } });
+  (W.away = W.away || {})[pid] = A;
+  B.log(S, `${String(u.name).split(',')[0]} ${A.id === 'tw_talk' ? 'отходит поговорить' : 'заходит под крышу'} — остальные идут дальше.`, '');
+  if (pid === 'p0') fwAwayHostView(); return true; }
+function fwComeBack(S, pid, quiet) {
+  const W = S.walk, A = W && W.away && W.away[pid]; if (!A) return; delete W.away[pid]; if (!Object.keys(W.away).length) delete W.away;
+  A.ids.forEach(id => { const x = B.U(S, id); if (!x) return; const p = A.pos[id]; let at = p && B.passable(S, p.c, p.r) && !B.unitAt(S, p.c, p.r) ? p : null;
+    if (!at && p) at = Object.values(S.field.cells).filter(y => B.passable(S, y.c, y.r) && !B.unitAt(S, y.c, y.r)).sort((a, b) => B.dist(a, p) - B.dist(b, p))[0]; if (at) { x.c = at.c; x.r = at.r; } });
+  if (pid !== 'p0' && A.ctx) { /* контекст гостя — его; хозяину свой */ }
+  if (!quiet) { const nm0 = A.ids.map(id => String((B.U(S, id) || {}).name || '').split(',')[0]).filter(Boolean).join(', '); if (nm0) B.log(S, `${nm0} снова на улице.`, ''); }
+  if (pid === 'p0' && !quiet) { drawBattleScreen(); redraw(); } }
+function fwAwayHostView() { const A = fwAwayOf('p0'); if (!A) return; if (g.twalk) g.twalk.talk = A.talk || undefined; if (A.shop) { A.shop = 0; return showShop(A.id, true); } showScene(A.id); fwBackBtn(); }
+/* отошёл с поля — всегда есть дорога назад: «Выйти на улицу» */
+function fwBackBtn() { const box = $('#main .scene .choices'); if (!box || box.querySelector('#fw-back')) return; const b = document.createElement('button'); b.className = 'btn'; b.id = 'fw-back'; b.textContent = 'Выйти на улицу'; b.title = 'Назад на поле, к остальным.'; b.onclick = () => act({a: 'fwback'}); box.appendChild(b); }
+function fwAwayChoose(pid, c) {
+  const S = battle, A = fwAwayOf(pid); if (!S || !A) return 'вы уже на улице'; if (c.id !== A.id) return 'это уже прошло';
+  let res = null, err = '';
+  fwAwayCtx(pid, A, () => { let sc = null; try { sc = withPurse(pid, () => C.sceneOf(g, c.id)); } catch (e) {} const ch = sc && sc.choices.find(x => x.i === c.i);
+    if (!ch) { err = 'такого выбора нет'; return; } if (ch.dis) { err = ch.dis; return; }
+    if (SPLIT_LEAVE.test(ch.label || '') || SPLIT_SLEEP.test(ch.label || '') || ch.go === 'map') { err = 'Это — со всеми вместе: сперва вернитесь на улицу.'; return; }
+    g.claimHero = heroesOf(pid).length === 1 ? heroesOf(pid)[0].id : null;
+    try { res = withPurse(pid, () => C.choose(g, c.id, c.i)); } finally { g.claimHero = null; } });
+  if (err) return err; res = res || {};
+  if ((res.battle && res.battle.setupKey === 'walk') || res.map || !res.scene && !res.shop || res.scene === fwPlaceId() || res.scene === 'map') fwComeBack(S, pid);
+  else if (res.scene) { A.id = res.scene; A.n++; }
+  else if (res.shop) { A.shop = (A.shop || 0) + 1; A.id = res.back || A.id; A.n++; }
+  save(); if (pid === 'p0' && fwAwayOf('p0')) fwAwayHostView(); publish(); return null; }
 function bdo(op, a) {
   if (a && !a.civOk && B.civAsk && battle) { const q = B.civAsk(battle, op, a); if (q) { civConfirm(q, () => bdo(op, Object.assign({}, a, {civOk: 1}))); return; } }
-  if (PLAY.busy && op !== 'look') { PLAY.pend = () => bdo(op, a); return; } // идёт показ — действие выполнится сразу после
-  if (NET()) { act(Object.assign({a: 'b', op}, a)); redraw(); return; }
+  const fu = battle && fwActor(battle);
+  if (PLAY.busy && op !== 'look' && !fu) { PLAY.pend = () => bdo(op, a); return; } // идёт показ — действие выполнится сразу после (в свободной ходьбе — сразу)
+  if (NET()) { act(Object.assign({a: 'b', op}, a, fu ? {uid: fu.id} : {})); redraw(); return; }
   const e = bop(op, a); if (e) toast(e);
 }
-function bop(op, a) {
+function bop(op, a) { const S = battle; if (!S) return 'боя нет'; const fu = fwUnit(S, a); if (fu) return fwOp(S, fu, op, a || {}); return bop0(op, a); }
+function bop0(op, a) {
   const S = battle, u = B.current(S), T = id => id ? B.U(S, id) : null;
   if (!S || !u || S.over) return 'боя нет';
   let end = false;
@@ -58839,6 +58982,7 @@ function bop(op, a) {
     case 'bf': { const w = B.bfOp ? B.bfOp(S, u, a) : 'неизвестное действие'; if (w) return w; if (!B.active(u)) end = true; break; }
     default: return 'неизвестное действие';
   }
+  if (FW_IN) return; // свободная ходьба: ни конца хода, ни очереди (fwOp)
   // прогулка: шаги кончились и делать рядом нечего — ход дальше сам (Ник 25.11)
   if (!end && S.walk && !S.walk.fight && !S.over && B.active(u) && B.current(S) === u && (op === 'move' || op === 'bf') && u.steps - (S.moved || 0) <= 0) {
     try { const busy = (B.bfPanel ? B.bfPanel(S, u) : []).some(x => !x.dis && !(x.k === 'tw' && ['back', 'light', 'crouch', 'dash', 'hide', 'gait'].includes(x.v)) && !(x.k === 'hdoor' && ['close', 'lock', 'prop'].includes(x.v)));
@@ -58852,6 +58996,7 @@ async function runAI() {
   busy = true;
   await playWait(); if (battle !== S) return; // сначала досмотреть последнее действие игрока
   while (!S.over) {
+    if (C.fwOn && C.fwOn(S)) break; // свободная ходьба (free_walk.js): очереди нет
     const u = B.current(S);
     if (!u) break;
     if (u.side === 'party' && !u.ai && !netAI(u)) break;
@@ -58876,6 +59021,7 @@ async function runAI() {
 }
 function finishBattle() {
   const S = battle, spec = bspec;
+  try { if (S && S.walk && S.walk.away) Object.keys(S.walk.away).forEach(p => fwComeBack(S, p, true)); } catch (e) { console.error(e); } // кто отошёл в дом — со всеми
   // прогулка по месту (town_walk.js): не бой — без итогов боя, сразу туда, куда ушли (в место, в лавку, в разговор)
   if (S && S.walk && !S.walk.fight && C.walkFinish) { const r = withPurse(null, () => C.walkFinish(g, S), true) || {}; g.pendingBattle = null; battle = null; battleSnapClear(); save(); renderTop();
     if (r.battle) return startBattle(r.battle); if (r.shop) return showShop(r.back || g.scene || 'free_place'); if (r.swap) return showSwap(r.back || 'free_place'); if (r.map) return showMap(); return showScene(r.scene || 'free_place'); }
@@ -59312,9 +59458,14 @@ function showSwap(back) {
 }
 
 /* ---------- срез для гостей ---------- */
+/* поле (карта клеток) — самое тяжёлое; в сеть — только когда поменялось (двери, туман, находки); гость берёт своё прежнее */
+let PB_FIELD = null;
+function packBattleNet(S, full) { const f = JSON.stringify(S.field); const same = !full && f === PB_FIELD; PB_FIELD = f;
+  return JSON.stringify(S, function (k, v) { if (k === 'field' && this === S && same) return 0; return k === 'ref' && v && v.cls && v.inv ? {_h: v.id} : (typeof v === 'function' ? undefined : v); }); }
 function packBattle(S) { return JSON.stringify(S, (k, v) => k === 'ref' && v && v.cls && v.inv ? {_h: v.id} : (typeof v === 'function' ? undefined : v)); }
 function unpackBattle(str) {
   const S = JSON.parse(str);
+  if (S.field === 0) { if (battle && battle.field) S.field = battle.field; else { S.field = {cells: {}, w: 1, h: 1}; try { act({a: 'bfull'}); } catch (e) {} } } // поле не менялось — прежнее
   S.units.forEach(u => { if (u.ref && u.ref._h) u.ref = heroById(u.ref._h) || u.ref; });
   if ((S.fxn || 0) < lastFxN) lastFxN = 0;
   S.fxq = (S.fxq || []).filter(f => f.n > lastFxN).map(f => Object.assign(f, {t0: 0}));
@@ -59339,7 +59490,8 @@ function doPublish(force, pid) {
   const gs = g ? C.save(g) : null, s = {scr: SCR, meta: metaOut()};
   if (gs && (force || pid || gs !== lastPub)) s.g = gs;
   if (!pid && gs !== lastPub) { lastPub = gs; poolSync(); }
-  if (battle) s.b = packBattle(battle);
+  if (battle) s.b = packBattleNet(battle, force || pid); else PB_FIELD = null;
+  if (battle && battle.walk && battle.walk.away && SCR.k === 'battle') { players().filter(p => p.pid !== 'p0' && (!pid || p.pid === pid)).forEach(p => { const A = battle.walk.away[p.pid]; Net.sync(Object.assign({}, s, A ? {scr: {k: 'scene', id: A.id, who: null, away: 1, n: A.n, shop: A.shop || 0}} : {}), p.pid); }); return; } // кто отошёл — своя сцена
   if (g && g.net && C.splitOn && C.splitOn(g) && SCR.k === 'scene') { players().filter(p => p.pid !== 'p0' && (!pid || p.pid === pid)).forEach(p => Net.sync(Object.assign({}, s, {g: s.g || gs, scr: splitScr(p.pid)}), p.pid)); return; }
   Net.sync(s, pid);
 }
@@ -59352,6 +59504,7 @@ function onSync(s) {
   VOTE_IN = META.vote ? Object.assign({}, META.vote, {deadline: Date.now() + (META.vote.left || 0)}) : null;
   MARKS_IN = (META.marks || []).map(x => Object.assign({}, x, {t: Date.now() - (15000 - x.left)}));
   if (s.b && g) battle = unpackBattle(s.b); else if (!s.b) battle = null;
+  { const A = battle && battle.walk && battle.walk.away && battle.walk.away[myPid()]; if (A && g) { if (A.ctx) C.splitPut(g, A.ctx); if (g.twalk) g.twalk.talk = A.talk || undefined; } } // отошёл с поля — своя сцена в своём контексте
   if (gNew) { viewPurse(); poolSync(); }
   renderNet(prev !== scrKey(SCR_IN) || gNew, gNew);
   if (gNew && !SEAT_ASKED && g && SCR_IN.k !== 'lobby' && !myHeroes().length) { SEAT_ASKED = true; setTimeout(seatPending, 300); }
@@ -59366,6 +59519,7 @@ function renderNet(changed, gNew) {
   if (k !== 'battle' || changed) renderTop();
   if (k === 'scene') {
     if (changed || !$('#main .scene')) showScene(SCR_IN.id, SCR_IN.who == null ? null : SCR_IN.who); else paintVotes();
+    if (SCR_IN.away) fwBackBtn();
     if (SCR_IN.shop && SCR_IN.shop !== shopSeen) { shopSeen = SCR_IN.shop; showShop(SCR_IN.id); }
   } else if (k === 'map') {
     if (SCR_IN.walking && $('#wmap') && WM) { WM.stepDur = SCR_IN.dur || 400; drawWorld(); } else if (changed || !$('#wmap')) showMap(); else if (WM && $('#wmap')) drawWorld();
@@ -59398,12 +59552,15 @@ function doCmd1(c, pid) {
   switch (a) {
     case 'swait': { if (!(g.net && C.splitOn && C.splitOn(g))) return 'все и так вместе'; const pv = C.splitPv(g, pid), ps = splitPids(), mx = Math.max(0, ...ps.filter(p => p !== pid).map(p => C.splitPv(g, p).clk || 0));
       if (!(mx > (pv.clk || 0))) return 'ждать некого'; pv.clk = mx; Net.sysChat(`${pname(pid)}: ждёт остальных.`); splitCatchUp(); save(); splitHostView(); return null; }
-    case 'choose': if (g && g.net && C.splitOn && C.splitOn(g)) return splitChoose(pid, c); if (SCR.k !== 'scene' || SCR.id !== c.id) return 'это уже прошло'; return castVote(pid, c);
+    case 'choose': if (fwAwayOf(pid)) return fwAwayChoose(pid, c); if (g && g.net && C.splitOn && C.splitOn(g)) return splitChoose(pid, c); if (SCR.k !== 'scene' || SCR.id !== c.id) return 'это уже прошло'; return castVote(pid, c);
     case 'talk': if (SCR.k !== 'scene' || SCR.id !== c.id) return 'это уже прошло'; if (pid !== leader()) return 'к кому подойти, решает вожатый — ' + pname(leader()); if (VOTE) { clearTimeout(VOTE.timer); VOTE = null; } showScene(c.id, c.who || null); return;
     case 'mark': MARKS = MARKS.filter(m => m.pid !== pid).concat({pid, c: c.c, r: c.r, t: Date.now()}); if (WM && $('#wmap')) drawWorld(); return;
     case 'walk': case 'goto': case 'jgo': case 'march': case 'morder': case 'wact': case 'enter': case 'mgo': case 'mcamp':
       if (leader() !== pid) return 'путь выбирает вожатый — ' + pname(leader()); return mapCmd(c, pid);
     case 'b': return battleCmd(c, pid);
+    case 'wlook': { if (leader() !== pid) return 'куда идти отряду, решает вожатый — ' + pname(leader()); if (battle) return 'идёт бой'; const b = C.wildBegin && C.wildBegin(g); if (!b) return 'здесь не осмотреться'; save(); startBattle(b.battle); return; }
+    case 'bfull': if (NETH()) setTimeout(() => doPublish(true, pid), 0); return;
+    case 'fwback': { if (!battle || !fwAwayOf(pid)) return 'вы и так на улице'; fwComeBack(battle, pid); save(); return; }
     case 'bend': if (!battle || !battle.over) return 'бой ещё идёт'; if (pid !== leader()) return 'итог закрывает вожатый'; finishBattle(); return;
     case 'rnext': if (SCR.k !== 'result') return; if (pid !== leader()) return 'дальше ведёт вожатый'; closeModal(); resultNext(); return;
     case 'buy': { const h = C.alive(g).find(x => x.id === c.hero), it = R.item(c.item); if (!h || ownerOf(h.id) !== pid) return 'это не ваш герой'; if (!it || !it.price) return 'такого товара нет'; if (C.shopGone && C.shopGone(g, it.id)) return 'это уже раскупили'; if (C.PACK_ANIMALS && C.PACK_ANIMALS[it.id] && C.beastRoom && C.beastRoom(g) < 1) return 'скотины не больше, чем людей в отряде'; const tk = c.tr && C.trdPerson && C.trdPerson(g, c.tr) ? [g.shopMode, g.trdKey] : null; if (tk) { g.shopMode = 'trader'; g.trdKey = c.tr; } try { if (tk && C.trdSells && !C.trdSells(g, c.tr, it.id)) return 'у этого торговца такого нет'; const bp = buyPrice(it, h); if ((h.gold || 0) < bp) return 'не хватает денег'; h.gold -= bp; h.inv.push(it.id); if (C.shopTake) C.shopTake(g, it.id); if (C.onShopBuy) C.onShopBuy(g, h, it.id, bp, 1); } finally { if (tk) { g.shopMode = tk[0]; g.trdKey = tk[1]; } } save(); return; }
@@ -59544,6 +59701,7 @@ function mapCmd(c, pid) {
 }
 function battleCmd(c, pid) {
   const S = battle; if (!S || S.over) return 'боя нет';
+  if (c.uid) { const fu = B.U(S, c.uid); if (!fu || !fu.ref || ownerOf(fu.ref.id) !== pid) return 'это не ваш герой'; if (!fu.ai && C.fwFree && C.fwFree(S, fu)) return bop(c.op, c); } // свободная ходьба: каждый своим, без очереди
   const u = B.current(S);
   if (!u || u.side !== 'party' || u.ai || !u.ref || ownerOf(u.ref.id) !== pid) return 'сейчас не ваш ход';
   if (busy) return 'подождите';
@@ -60254,7 +60412,7 @@ function coinize(root) {
 }
 new MutationObserver(ms => { ms.forEach(m => { m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.querySelector && !n.closest('.dd') && (n.tagName === 'SELECT' || n.querySelector('select:not(.dd-src)'))) enhanceSelects(n.tagName === 'SELECT' ? n.parentNode : n); if (n.nodeType === 1) coinize(n); else if (n.nodeType === 3 && n.parentNode) coinize(n.parentNode); }); if (m.type === 'characterData' && m.target.parentNode) coinize(m.target.parentNode); }); }).observe(document.body, {childList: true, subtree: true, characterData: true});
 coinize(document.body);
-window.__kldv = { nethost: n => raiseTable(n || 'Хозяин', ''), netgive: (hid, pid) => { g.net.own[hid] = pid; save(); publish(true); }, scr: () => SCR, netEmu: () => { g = C.load(JSON.stringify(g)); battle = unpackBattle(packBattle(battle)); drawField(true); return (window.__kldv || {}).drawErr || ''; }, civMenu: id => civMenu(battle, B.current(battle), B.U(battle, id)), end: () => showEnd(), play: () => PLAY, ico: id => iconOf(id), paint: r => paintIcons(r), playDraw: () => drawField(true), cam: (c, r) => { camFollow({c, r}, true); drawField(true); }, geo: () => geo, hall: o => showHall(o), kpub: (h, r) => kPub(h, r), camp: id => newGame(id, null), menu: () => showMenu(), scene: id => { closeModal(); showScene(id); }, create: f => { closeModal(); showCreate(f); }, shop: () => showShop('map'), bop: (op, a) => bop(op, a), party: id => { renderTop(); showParty(id); }, close: () => closeModal(), g: () => g, map: () => showMap(), walk: (c, r) => walkTo(W.world(g).cells[W.key(c, r)]), fight: (foes, field) => startBattle({title: 'Проба', foes, field}), bstart: spec => { closeModal(); startBattle(spec); }, meet: foes => meetBattle({title: 'Проба', foes, field: C.fieldFor('forest'), win: 'map', lose: 'map'}), mode: m => { mode = m; redraw(); }, px: (c, r) => hexXY(c, r), inter: (ch, n) => showInterlude(ch, n), battle: () => battle, hover: (c, r) => { hover = {c, r}; drawField(); }, panel: () => { drawPanel(); redraw(); }, drawHero: (c, u, x, y, H) => { const keep = [ctx, geo]; ctx = c.getContext('2d'); geo = {s: H / 2.15}; ctx.save(); drawHero(u, {x, y}, H); ctx.restore(); [ctx, geo] = keep; },
+window.__kldv = { bdo: (op, a) => bdo(op, a), fwActor: () => { const u = battle && fwActor(battle); return u ? u.id : null; }, fwSel: id => { FWSEL = id; redraw(); }, nethost: n => raiseTable(n || 'Хозяин', ''), netgive: (hid, pid) => { g.net.own[hid] = pid; save(); publish(true); }, scr: () => SCR, netEmu: () => { g = C.load(JSON.stringify(g)); battle = unpackBattle(packBattle(battle)); drawField(true); return (window.__kldv || {}).drawErr || ''; }, civMenu: id => civMenu(battle, B.current(battle), B.U(battle, id)), end: () => showEnd(), play: () => PLAY, ico: id => iconOf(id), paint: r => paintIcons(r), playDraw: () => drawField(true), cam: (c, r) => { camFollow({c, r}, true); drawField(true); }, geo: () => geo, hall: o => showHall(o), kpub: (h, r) => kPub(h, r), camp: id => newGame(id, null), menu: () => showMenu(), scene: id => { closeModal(); showScene(id); }, create: f => { closeModal(); showCreate(f); }, shop: () => showShop('map'), bop: (op, a) => bop(op, a), party: id => { renderTop(); showParty(id); }, close: () => closeModal(), g: () => g, map: () => showMap(), walk: (c, r) => walkTo(W.world(g).cells[W.key(c, r)]), fight: (foes, field) => startBattle({title: 'Проба', foes, field}), bstart: spec => { closeModal(); startBattle(spec); }, meet: foes => meetBattle({title: 'Проба', foes, field: C.fieldFor('forest'), win: 'map', lose: 'map'}), mode: m => { mode = m; redraw(); }, px: (c, r) => hexXY(c, r), inter: (ch, n) => showInterlude(ch, n), battle: () => battle, hover: (c, r) => { hover = {c, r}; drawField(); }, panel: () => { drawPanel(); redraw(); }, drawHero: (c, u, x, y, H) => { const keep = [ctx, geo]; ctx = c.getContext('2d'); geo = {s: H / 2.15}; ctx.save(); drawHero(u, {x, y}, H); ctx.restore(); [ctx, geo] = keep; },
   /* картинка для сайта: фигура бойца целиком и значок вещи */
   fig: (c, u) => { const x = c.getContext('2d'), W = c.width, Hc = c.height; x.clearRect(0, 0, W, Hc);
     const fit = (img, a, flip, filt) => { const k = Math.min(W * 0.94 / a[2], Hc * 0.94 / a[3]), w = a[2] * k, h = a[3] * k; x.save(); if (filt) x.filter = filt; x.translate(W / 2, Hc * 0.97); if (flip) x.scale(-1, 1); x.drawImage(img, a[0], a[1], a[2], a[3], -w / 2, -h, w, h); x.restore(); return true; };
