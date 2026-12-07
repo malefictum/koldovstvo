@@ -1573,3 +1573,177 @@ if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc 
   try { if (sc && Array.isArray(sc.choices)) sc.choices.forEach(c => { if (c && c.label == null && c.t != null) { try { c.label = typeof c.t === 'function' ? c.t(g, C.ctx ? C.ctx(g) : {}) : c.t; } catch (e) { c.label = ''; } } }); } catch (e) {}
   return sc; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* walk_dress.js */
+/* Колдовство — переодеться в походе, купаться вместе, что скажут свои (Ник 7.12: «как будут сопартийцы реагировать, если ты
+   ходишь голый или моешься в реке? можно ли в режиме похода вызвать инвентарь и переодеться?» — «давай все три»).
+   1. Переодевание на поле. Сменил вещь в окне героя — фигурка и цифры на поле (Защита, удары, стрелковое, чары наряда)
+      меняются сразу. В тишине — по времени: доспех долго, наряд и плащ недолго, прочее мигом. В бою — только оружие, щит,
+      стрелковое и то, что на шее и пальцах: доспех и одежду посреди драки не сменить. Купающийся (h.bare) — без доспеха и
+      оружия и по цифрам, а не только на картинке.
+   2. Свои отзываются: купается кто-то или ходит в одном нижнем — рядом стоящий спутник скажет слово. Кто — тот и говорит:
+      свой пол — подначит или покараулит; иной пол — смутится и отвернётся; влюблённый (C.kvLovers) или супруг — заглядится
+      (жарче — только при взрослом режиме, без откровенного); недовольный наёмник — заворчит. Каждый — раз за прогулку на одно.
+   3. «Позвать искупаться»: стоящий рядом свой лезет в воду тоже. С влюблённым — ближе (C.mwAdd), обоим — дух выше.
+   Без DOM: ui.js зовёт C.gearSwapWhy / C.gearSwapDone. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C, R = G.R;
+if (!B || !C || !B.fromHero) return;
+const gOf = (S, g) => g || C.__g || (C._walkG && C._walkG()) || null;
+const fem = u => ((u && u.ref && u.ref.sex) || (u && u.sex)) === 'f';
+const nm = u => String((u && (u.name || (u.ref && u.ref.name))) || '').split(',')[0];
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const lg = (S, t, k) => { try { B.log(S, t, k || ''); } catch (e) {} };
+
+/* ---------- 1. пересчитать бойца на поле по нынешним вещам ---------- */
+const KEEP = new Set(['id', 'side', 'kind', 'ref', 'name', 'portrait', 'level', 'sex', 'hp', 'hpMax', 'power', 'conds', 'ai', 'xp', 'morale', 'c', 'r', 'fx', 'thp',
+  'acted', 'init', 'turns', 'spells', 'layOnHands', 'rage', 'poison', 'belt', 'civ', 'pose', 'gait', 'crouch', 'face', 'lying', 'dead', 'down', 'gone', 'escaped', 'mount', 'look0']);
+const BARE_SLOTS = ['body', 'shield', 'head', 'weapon', 'ranged', 'hands', 'legs', 'cloak', 'dress'];
+C.walkRefresh = function (S, u) {
+  if (!S || !u || !u.ref) return; const h = u.ref; let src = h;
+  if (h.bare) { try { src = JSON.parse(JSON.stringify(h)); src.eq = Object.assign({}, src.eq); BARE_SLOTS.forEach(k => { src.eq[k] = null; }); src.bare = 1; } catch (e) { src = h; } }
+  let f; try { f = B.fromHero(src, u.side, u.ai); } catch (e) { if (C.BF_DEBUG) console.error(e); return; }
+  Object.keys(f).forEach(k => { if (KEEP.has(k) || k.charAt(0) === '_' || f[k] === undefined) return; u[k] = f[k]; });
+  u.fx = u.fx || {}; Object.keys(u.fx).forEach(k => { if (u.fx[k] && u.fx[k].robe) delete u.fx[k]; }); Object.entries(f.fx || {}).forEach(([k, v]) => { if (v && v.robe) u.fx[k] = v; });
+};
+const unitOf = (S, h) => (S && S.units || []).find(u => u.ref === h || (u.ref && h && u.ref.id === h.id && u.side === 'party'));
+const QUICK = ['weapon', 'shield', 'ranged', 'neck', 'ring1', 'ring2', 'belt', 'mount'];
+/* можно ли сейчас менять вещь в этой ячейке: '' — да */
+C.gearSwapWhy = function (S, h, k) {
+  if (!S || !h || !S.units || !unitOf(S, h)) return '';
+  const fight = S.walk ? !!S.walk.fight : !S.over;
+  if (fight && !QUICK.includes(k)) return 'Посреди драки не переодеться: доспех и одежду — только когда тихо. Оружие, щит, стрелковое — можно.';
+  return '';
+};
+const MIN = {body: 10, dress: 4, cloak: 2, legs: 3, hands: 1, head: 1, feet: 2};
+C.gearSwapDone = function (S, h, k) {
+  const u = unitOf(S, h); if (!u) return; C.walkRefresh(S, u);
+  const Wk = S.walk; if (!Wk || Wk.fight) return;
+  const m = MIN[k] || 0; if (m) { Wk.min = (Wk.min || 0) + m; lg(S, k === 'body' ? `${nm(u)} ${fem(u) ? 'возится' : 'возится'} с ремнями и застёжками — доспех ${h.eq.body ? 'надет' : 'снят'}.` : `${nm(u)} переодевается.`, ''); }
+};
+
+/* ---------- купание: теперь и по цифрам ---------- */
+const bathe0 = C.walkDoX && C.walkDoX.dwBathe, dress0 = C.walkDoX && C.walkDoX.dwDress;
+if (bathe0) C.walkDoX.dwBathe = function (S, u) { const r = bathe0.apply(this, arguments); try { delete u.look0; C.walkRefresh(S, u); } catch (e) {} return r; };
+if (dress0) C.walkDoX.dwDress = function (S, u) { const r = dress0.apply(this, arguments); try { delete u.look0; C.walkRefresh(S, u); } catch (e) {} return r; };
+
+/* ---------- 2. что скажут свои ---------- */
+const LINES = {
+  bathe: {
+    same: ['«Холодная, небось?» — {m} пробует воду носком и передумывает. — «Я лучше тут покараулю».', '{m} садится на берегу лицом к лесу: «Плещись. Я гляжу, чтоб никто не подкрался».',
+      '«Гляди, раки за пятки схватят», — хмыкает {m}.', '{m} швыряет в воду камешек — рядом, чтоб брызнуло: «Это чтоб не заснул{hs} там».'],
+    shy: ['{m} краснеет и отворачивается к лесу: «Я… тут постою. Не смотрю я».', '{m} вдруг очень занят{ms} ремнём на суме и глаз от него не поднимает.', '«Предупреждать надо!» — {m} поспешно отходит за куст.'],
+    love: ['{m} улыбается и отводит глаза — но не сразу.', '{m} держит на берегу сухую рубаху и ждёт. Смотрит — тепло.', '«Не застуди{hv}ся», — говорит {m} тихо и не уходит.'],
+    hot: ['{m} смотрит с берега дольше, чем надо, и не думает отводить глаза. «Красиво плывёшь», — говорит негромко.', '«Вода, говоришь, холодная?» — {m} усмехается краем губ. — «А по тебе не скажешь».',
+      '{m} садится у самой воды, обхватив колени, и любуется — открыто, без стыда.'],
+    grump: ['«Нашли время плескаться», — ворчит {m}. — «А случись что — в одной рубахе драться будешь?»', '{m} сплёвывает: «Баня тебе тут, что ли».']},
+  under: {
+    same: ['«Эк тебя обобрали», — качает головой {m}.', '«Ну, хоть не мёрзнешь?» — косится {m}.', '{m} хмыкает: «В таком виде только ворон пугать».'],
+    shy: ['{m} старательно смотрит в сторону: «Ты бы… прикрылся{hs} чем».', '«Срам-то прикрой, люди кругом», — бурчит {m}, отводя глаза.'],
+    love: ['{m} снимает с плеч свою накидку и молча отдаёт: «Накинь».', '«Замёрзнешь ведь», — {m} становится ближе, заслоняя от ветра.'],
+    hot: ['{m} косится и усмехается: «А мне так даже нравится».', '{m} задерживает взгляд и чуть заметно краснеет — но не отворачивается.'],
+    grump: ['«Позорище», — цедит {m}. — «Оденься, глаза б не глядели».']}
+};
+const fill = (t, m, h) => t.replace(/\{m\}/g, nm(m)).replace(/\{ms\}/g, fem(m) ? 'а' : '').replace(/\{hs\}/g, fem(h) ? 'а' : '').replace(/\{hv\}/g, '');
+const relOf = (g, m, h) => { const mr = m.ref, hr = h.ref; if (!mr || !hr) return 'same';
+  if (mr.kind === 'merc' && (mr.loyal === false || (C.spiritOf && C.spiritOf(mr) < 0))) return 'grump';
+  const close = (C.kvLovers && C.kvLovers(g, hr).includes(mr)) || (hr.spouse && hr.spouse.mw && hr.spouse.mw.id === mr.id) || (mr.mw && mr.mw.tier === 'wed' && mr.mw.who === hr.id);
+  if (mr.sex === hr.sex) return 'same';
+  if (close) return C.adultOn && C.adultOn() ? 'hot' : 'love';
+  return 'shy'; };
+const underNow = u => !!(u && u.look && /_under_/.test(u.look.base || '') && !(u.ref && u.ref.bare));
+C.walkDressTalk = function (S, g) {
+  const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) return; g = gOf(S, g); if (!g) return;
+  Wk.dsSaid = Wk.dsSaid || {}; if ((Wk.dsLast || -9) > (Wk.rnd || 0) - 3) return;
+  const ps = S.units.filter(u => u.side === 'party' && u.ref && B.active(u) && u.c != null);
+  for (const h of ps) { const kind = h.ref.bare ? 'bathe' : underNow(h) ? 'under' : null; if (!kind) continue;
+    const near = ps.filter(m => m !== h && !m.ref.bare && B.dist(m, h) <= 6 && !Wk.dsSaid[m.id + '|' + h.id + '|' + kind]);
+    if (!near.length || R.rand() > 0.45) continue; const m = pick(near), rel = relOf(g, m, h);
+    Wk.dsSaid[m.id + '|' + h.id + '|' + kind] = 1; Wk.dsLast = Wk.rnd || 0;
+    lg(S, fill(pick(LINES[kind][rel]), m, h), rel === 'grump' ? 'bad' : rel === 'hot' || rel === 'love' ? 'buff' : '');
+    try { if (C.spiritAdd && (rel === 'hot' || rel === 'love')) C.spiritAdd(g, 1, 'на тебя так смотрели', h.ref); } catch (e) {}
+    return; } };
+if (C.walkTick) { const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); try { if (S && S.walk && !S.walk.dg) C.walkDressTalk(S); } catch (e) { if (C.BF_DEBUG) console.error(e); } return r; }; }
+
+/* ---------- 3. позвать искупаться ---------- */
+C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
+C.walkActsX.push((S, u, out) => { const Wk = S.walk; if (!Wk || Wk.fight || !u.ref || !u.ref.bare) return;
+  S.units.filter(m => m !== u && m.side === 'party' && m.ref && !m.ref.bare && B.active(m) && m.c != null && B.dist(m, u) <= 2).slice(0, 3).forEach(m =>
+    out.push({v: 'dwCall', t: m.id, label: `Позвать искупаться: ${nm(m)}`, title: 'Вода холодная, а вдвоём веселей. Доспех и оружие — на берег.', grp: 'Округа'})); });
+const CALL = {
+  same: ['{m} хмыкает, скидывает сапоги — и с разбегу в воду, обдав всех брызгами.', '«А, была не была!» — {m} лезет следом, ухая от холода.'],
+  shy: ['{m} мнётся, краснеет — но лезет в воду поодаль, в одной рубахе, и держится спиной.', '{m} заходит по колено, плещет на лицо и шею — и дальше ни шагу: «Мне и так хорошо».'],
+  love: ['{m} смеётся и заходит в воду рядом, плечом к плечу. Холодно — а уходить не хочется.', '{m} брызгает водой — и тут же получает в ответ. Смех — на всю реку.'],
+  hot: ['{m} раздевается на берегу не спеша, глаза в глаза, — и входит в воду рядом. Холодная вода, тёплые руки.', '{m} подплывает сзади и обнимает за плечи. Вода вокруг будто теплеет.'],
+  grump: ['«Ещё чего», — бурчит {m} и остаётся на берегу, с оружием наготове.']};
+C.walkDoX.dwCall = function (S, u, a, t, g) { g = gOf(S, g); const m = (S.units || []).find(x => x.id === (a && a.t)) || t; if (!m || !m.ref) return '';
+  const rel = g ? relOf(g, m, u) : 'same'; lg(S, fill(pick(CALL[rel]), m, u), rel === 'grump' ? 'bad' : 'buff');
+  if (rel === 'grump') return '';
+  m.ref.bare = 1; C.walkRefresh(S, m); try { if (C.grimeWash) C.grimeWash(m.ref); } catch (e) {} S.walk.min = (S.walk.min || 0) + 15;
+  try { if (g && C.spiritAdd) { C.spiritAdd(g, 1, 'искупались вместе', u.ref); C.spiritAdd(g, 1, 'искупались вместе', m.ref); }
+    if (g && (rel === 'love' || rel === 'hot') && m.ref.kind === 'merc' && C.mwAdd) C.mwAdd(g, m.ref, 1); } catch (e) {}
+  return ''; };
+/* «Одеться» — одеваются и те, кого звали (наёмники купаются по зову, своих кнопок у них нет) */
+{ const dr1 = C.walkDoX.dwDress; if (dr1) C.walkDoX.dwDress = function (S, u) { const r = dr1.apply(this, arguments);
+  try { (S.units || []).filter(m => m !== u && m.side === 'party' && m.ref && m.ref.bare && m.ref.kind === 'merc').forEach(m => { delete m.ref.bare; delete m.look0; C.walkRefresh(S, m); }); } catch (e) {} return r; }; }
+/* бой застал в воде — так и дерутся: кто в воде, тот без доспеха; конец прогулки — оделись и пересчитались не нужно (поле уходит) */
+/* ---------- наёмники на прогулке: поодаль и не сразу (Ник 7.12: «в подземелье ходят слишком впритык и могут заблокировать
+   дорогу; пусть держатся поодаль и идут за тобой, когда ты их из виду почти теряешь — а то лаги») ----------
+   Пока свой в пределах видимости (под землёй — четыре шага, наверху — шесть), наёмник стоит; встал вплотную — отступает
+   на шаг; отстал — подходит на два-три шага, не ближе. Путь считается только когда надо идти — без лишнего счёта каждый круг. */
+{ const ai1 = B.ai; B.ai = function (S, u) {
+  try { const Wk = S && S.walk; if (Wk && !Wk.fight && u && u.side === 'party' && u.ai && B.active(u)) {
+      const hs = S.units.filter(x => x.side === 'party' && !x.ai && x.ref && B.active(x) && x.c != null); if (!hs.length) { S.acted = true; return; }
+      const dg = !!(Wk.dg || (S.field && S.field.bf && S.field.bf.kind === 'dungeon')), FAR = dg ? 4 : 6, h = hs.slice().sort((a, b) => B.dist(a, u) - B.dist(b, u))[0], d = B.dist(h, u);
+      if (d > FAR) { const reach = B.reach(S, u), wd = B.walkDist(S, h); let best = null;
+        for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue; const w = wd[k] != null ? wd[k] : 900 + B.dist(x, h); const sc = Math.abs(w - 3) * 10 + (w < 2 ? 50 : 0) + x.cost;
+          if (!best || sc < best.sc) best = {c: x.c, r: x.r, sc}; }
+        if (best && (best.c !== u.c || best.r !== u.r)) B.move(S, u, best.c, best.r); }
+      else if (d <= 1) { const reach = B.reach(S, u); let best = null;
+        for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue; const m = Math.min(...hs.map(y => B.dist(x, y))); if (m < 2 || m > 3) continue; if (!best || x.cost < best.cost) best = {c: x.c, r: x.r, cost: x.cost}; }
+        if (best) B.move(S, u, best.c, best.r); }
+      S.acted = true; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return ai1.apply(this, arguments); }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* dg_hints.js */
+/* Колдовство — подсказки на поле каморы (Ник 7.12: «опции старого режима — прислушаться, простукать — пропали?
+   подсказки, где стучать, от мудрости — „заметил что-то у стены“ — значком ! возле стен»).
+   • Тайный ход из этой каморы: при входе тайная проверка Мудрости (с Поиском, лучший из своих) — вышла: у той стены «!»,
+     в журнале — что заметили. Не вышла — ничего (стучите наугад).
+   • Кнопки «Прислушаться у хода» и «Простукать стену» видны всегда; не у хода и не у стены — неактивны, с подсказкой, куда встать.
+   Без DOM. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C, R = G.R;
+if (!B || !C || !C.battleStart) return;
+const DG = g => g && g.dungeon;
+const DXY = {n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0]};
+const SIDE_W = {n: 'у северной стены', s: 'у южной стены', e: 'у восточной стены', w: 'у западной стены'};
+const sideOf = (S, x, room) => { const fl = Object.values(S.field.cells).filter(z => z.room === room && z.t === 'floor'); if (!fl.length) return null; const cx = fl.reduce((s, z) => s + z.c, 0) / fl.length, cy = fl.reduce((s, z) => s + z.r, 0) / fl.length;
+  const dx = x.c - cx, dy = (x.r - cy) * 1.15; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n'); };
+const bestEye = S => { let best = null; (S.units || []).filter(u => u.side === 'party' && u.ref && B.active(u)).forEach(u => { const h = u.ref, v = R.mod((h.stats || {}).wis || 10) + (R.skill ? (R.skill(h, 'Поиск') || 0) : 0); if (!best || v > best.v) best = {u, v}; }); return best; };
+C.dgHints = function (S, g) {
+  const d = DG(g); if (!d || !S || !S.walk) return; const room = d.at, A = d.rooms[room]; if (!A) return;
+  d.hintSeen = d.hintSeen || {}; const sec = (d.edges || []).filter(e => e.secret && !e.found && (e.a === room || e.b === room)); if (!sec.length) return;
+  const eye = bestEye(S); if (!eye) return;
+  sec.forEach(e => { const key = room + ':' + e.id; let ok = d.hintSeen[key];
+    if (ok == null) { const roll = R.d(20) + eye.v; ok = d.hintSeen[key] = roll >= 13 + Math.floor((d.lvl || 1) / 2) ? eye.u.ref.name : 0; }
+    if (!ok) return;
+    const T = d.rooms[e.a === room ? e.b : e.a]; if (!T) return; const k = Object.keys(DXY).find(q => A.x + DXY[q][0] === T.x && A.y + DXY[q][1] === T.y); if (!k) return;
+    const walls = Object.values(S.field.cells).filter(z => (z.t === 'wall' || z.t === 'niche') && B.neigh(z.c, z.r).some(p => { const y = B.cell(S, p.c, p.r); return y && y.room === room && y.t === 'floor'; }) && sideOf(S, z, room) === k);
+    if (!walls.length) return; const w = walls[Math.floor(walls.length / 2)];
+    const fl = B.neigh(w.c, w.r).map(p => B.cell(S, p.c, p.r)).find(y => y && y.room === room && y.t === 'floor') || w;
+    if (!fl.wf) { fl.wf = {k: 'dgHint', lb: '!'}; S.wildSpots = (S.wildSpots || []).concat([{c: fl.c, r: fl.r}]); }
+    if (!S.walk.dgHintSaid) { S.walk.dgHintSaid = 1; try { B.log(S, `${String(ok).split(',')[0]} косится ${SIDE_W[k]}: кладка там не такая — швы свежее, и тянет холодком. Простучать бы.`, 'buff'); } catch (x) {} } }); };
+const bs0 = C.battleStart;
+C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments); try { if (S && S.walk && S.walk.dg && !S.walk._dgHint) { S.walk._dgHint = 1; C.dgHints(S, g); } } catch (e) { if (C.BF_DEBUG) console.error(e); } return S; };
+/* кнопки — всегда видны: не у хода / не у стены — неактивны с подсказкой */
+C.walkActsX = C.walkActsX || [];
+C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.dg || Wk.fight) return; const d = DG(g); if (!d) return;
+  if (!out.some(o => /^Прислушаться/.test(o.label || ''))) out.push({v: 'dgNoop', label: 'Прислушаться у хода', title: 'Встань у хода — у края каморы, где он уходит в темноту.', grp: 'Камора', dis: 'встань у хода'});
+  if (!out.some(o => /^Просту[кч]/.test(o.label || ''))) out.push({v: 'dgNoop', label: 'Простукать стену', title: 'Встань вплотную к стене. Где кладка не такая — там и стучи.', grp: 'Камора', dis: 'встань у стены'}); });
+C.walkDoX = C.walkDoX || {}; C.walkDoX.dgNoop = () => '';
+})(typeof window !== 'undefined' ? window : globalThis);

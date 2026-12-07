@@ -52881,7 +52881,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071633"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071633"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071633"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071633"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071633"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071647"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071647"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071647"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071647"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071647"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54331,10 +54331,12 @@ function showParty(id, keep) {
     const hh = all.find(x => x.id === s.dataset.h); const k = s.dataset.eq;
     if (C.stuck && C.stuck(hh, k)) { toast('Проклятую вещь не снять — нужен обряд или отворотное зелье.'); showParty(hh.id); return; }
     if (hh.kind === 'merc' && !s.value && hh.eq[k] && k !== 'mount') { toast('Наёмник своё не снимает.'); showParty(hh.id); return; }
+    { const why = battle && C.gearSwapWhy ? C.gearSwapWhy(battle, hh, k) : ''; if (why) { toast(why); showParty(hh.id); return; } } /* на поле: в драке доспех не сменить (Ник 7.12) */
     if (NET()) return act({a: 'eq', hero: hh.id, slot: k, val: s.value || ''});
     hh.eq[k] = s.value || null;
     if (k === 'weapon' && hh.eq.weapon && R.item(hh.eq.weapon).hands === 2) hh.eq.shield = null;
     if (k === 'shield' && hh.eq.shield && hh.eq.weapon && R.item(hh.eq.weapon).hands === 2) hh.eq.weapon = null;
+    try { if (battle && C.gearSwapDone) C.gearSwapDone(battle, hh, k); } catch (e) { if (C.BF_DEBUG) console.error(e); } /* фигурка и цифры на поле — сразу */
     save(); showParty(hh.id); renderTop();
   });
   $('#modal').querySelectorAll('[data-lstyle]').forEach(b => b.onclick = () => { if (NET()) { act({a: 'lstyle', v: b.dataset.lstyle}); return; } const e = C.lsSet(g, b.dataset.lstyle); if (e) return toast(e); save(); showParty(h.id, true); });
@@ -57363,9 +57365,9 @@ function drawField0(noFollow) {
     if (mode && mode.spell) B.alliesOf(S, cur).forEach(a => { if (spellTargetOk(cur, mode.spell, a)) { const p = hexXY(a.c, a.r); hexPath(p.x, p.y, s * 0.9); ctx.strokeStyle = '#a6d38a'; ctx.lineWidth = 2.5; ctx.stroke(); } });
   }
   // округа: что заметили — травы, грибы, хворост, следы, находка (маленькая метка с подписью)
-  if (S.walk && (S.walk.wild || S.walk.dg) && !S.walk.fight) (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done || (x.wf.k === 'herb' && x.wf.seen !== 1)) return; if (F.fog && bfFogOf(S, x) < 2) return;
-    const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a'}[x.wf.k] || '#fff'; ctx.save(); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(p0.x, p0.y + geo.s * 0.2, geo.s * 0.18, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.stroke();
-    const lb = x.wf.lb || {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: '?'}[x.wf.k]; ctx.font = `600 ${Math.max(10, Math.round(geo.s * 0.27))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeText(lb, p0.x, p0.y + geo.s * 0.62); ctx.fillStyle = col; ctx.fillText(lb, p0.x, p0.y + geo.s * 0.62); ctx.restore(); });
+  if (S.walk && (S.walk.wild || S.walk.dg) && !S.walk.fight) (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done || (x.wf.k === 'herb' && x.wf.seen !== 1)) return; if (F.fog && bfFogOf(S, x) < 2 && x.wf.k !== 'dgHint') return; /* замеченная стена (dg_hints) — видна и в темноте */
+    const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a', dgHint: '#ff9a3a'}[x.wf.k] || '#fff'; ctx.save(); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(p0.x, p0.y + geo.s * 0.2, geo.s * 0.18, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.stroke();
+    const lb = x.wf.lb || {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: '?'}[x.wf.k]; ctx.font = `${x.wf.k === 'dgHint' ? '800 ' + Math.max(16, Math.round(geo.s * 0.6)) : '600 ' + Math.max(10, Math.round(geo.s * 0.27))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeText(lb, p0.x, p0.y + geo.s * 0.62); ctx.fillStyle = col; ctx.fillText(lb, p0.x, p0.y + geo.s * 0.62); ctx.restore(); });
   // дела на прогулке: «где-то здесь» — пунктирный круг на поле; за краем экрана — стрелка к нему (Ник 26.11: «нпс долго искал»)
   if (S.walk && !S.walk.fight && (S.walk.hints || []).length) S.walk.hints.forEach(H => { const p0 = hexXY(H.c, H.r), rr = (H.rad || 4) * geo.s * 1.6; ctx.save(); const col = H.col || '#ffd36a';
     const on = p0.x > -rr && p0.y > -rr && p0.x < geo.W + rr && p0.y < geo.H + rr;
