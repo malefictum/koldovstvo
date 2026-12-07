@@ -693,3 +693,207 @@ if (C.forestWed) { const fwX = C.forestWed; C.forestWed = function (g, rid) { co
 if (C.nightGen) { const ngF = C.nightGen; C.nightGen = function (g, h, mode, o) { try { const p = o && o.p; if (h && h.sex === 'f' && p && p.sex === 'f' && (!C.adultOn || C.adultOn())) return C.ffNight(g, h, p, {place: o.place}); } catch (e) {} return ngF.apply(this, arguments); }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* neighbors.js */
+/* Колдовство — соседи: полная жизнь между всеми (Ник 7.12: «у нас должна быть полная жизнь между всеми. Если они не торговцы,
+   а просто знать или обычные мужики-разнорабочие — они и в тавернах тусят, и могут зайти в баньку просто посидеть, могут между
+   собой разговаривать. Жёны торговцев аналогично могут встретиться на торгу — не как торговцы»).
+   • Свои люди у каждого жилого места (село, город, подворье, мельница, площадь): g.sosed.
+     – Супруги мастеров и торговцев места («жена кузнеца Хотена», «муж знахарки») — у кого-то есть, у кого-то нет.
+     – Мужья (жёны) знакомых, что замужем (g.kvLoc[].hb): тот самый человек — с именем, лицом, домом; знает ли он — как было.
+     – Простой люд: разнорабочие, возчики, пряхи, прачки; в городе — ещё знать: боярин, тиун, купеческий сын.
+   • Где бывают — по времени суток: корчма (вечером людно), баня (сидят в предбаннике — свои по полу), торг (днём — жёны мастеров
+     и торговцев с корзинами). Двое-трое, что оказались рядом, говорят между собой — строкой в сцене.
+   • «Подсесть к …» — разговор: знакомство, цены, слухи края, свои домашние, молва о герое, пересуды о соседях. Обманутый муж,
+     который знает, — тяжёлый взгляд и короткий ответ; который не знает — сам рассказывает о жене.
+   • С кем поговорил — в «Моих людях» у места (сосед, приятель).
+   Без DOM. Числа — C.SOSED. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = G.Q || (C && C.Q);
+if (!R || !C || !Q || !C.CAMPS) return;
+C.SOSED = Object.assign({MAX_TALK: 2, MARRIED_M: 0.6, MARRIED_T: 0.5}, C.SOSED || {});
+const K = () => C.SOSED;
+const SETTLE = ['село', 'город', 'подворье', 'мельница', 'площадь'];
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const nodes = g => { try { return (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {}; } catch (e) { return {}; } };
+const first = n => String(n || '').split(' ')[0];
+const D = (n, sex) => { try { return Q.decl(first(n), sex); } catch (e) { const x = first(n); return {n: x, g: x, d: x, a: x, i: x, p: x}; } };
+const fx = (sex, m, f) => (sex === 'f' ? f : m);
+const seeded = (seed, fn) => { const r0 = R.rand; let s = hsh(seed); R.rand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; try { return fn(); } finally { R.rand = r0; } };
+const nameOf = (g, sex, ppl, seed) => { let n = ''; try { n = seeded(seed, () => { const p = Q.person ? Q.person(g, sex, ppl || 'nolgrim') : null; return p && p.n ? p.n : ''; }); } catch (e) {} return n || (sex === 'f' ? 'Любава Тихая' : 'Ждан Косой'); };
+const faceOf = (sex, seed) => { const L = sex === 'f' ? (C.PORTRAITS_F || []) : (C.PORTRAITS_M || []); return L.length ? L[hsh(seed) % L.length] : (sex === 'f' ? 'p36' : 'p32'); };
+const S = g => { g.sosed = g.sosed || {at: {}, p: {}}; return g.sosed; };
+
+/* ---------- кто живёт ---------- */
+const WORK = {m: ['разнорабочий: кому дрова, кому сено', 'возчик', 'пастух', 'косарь и плотник на подхвате', 'бондарь-подмастерье', 'землекоп', 'рыбак'],
+  f: ['пряха', 'птичница', 'прачка', 'солдатка, перебивается подёнщиной', 'огородница', 'вдова-хлебопёка']};
+const NOBLE = {m: ['боярин', 'тиун', 'купеческий сын', 'старый дружинник на покое'], f: ['боярыня', 'жена тиуна', 'купеческая вдова']};
+const HOUSE = {worker: 'изба', spouse: 'двор', noble: 'хоромы', hb: 'двор'};
+const usedAt = {}; /* имена на месте не повторяются — ни с мастерами, ни друг с другом */
+const mk = (g, at, o) => { const id = o.id; const P = S(g).p; if (P[id]) return P[id];
+  const U = usedAt[g.camp + at] = usedAt[g.camp + at] || new Set(placeFirsts(g, at)); const sex = o.sex, ppl = o.ppl || 'nolgrim'; let n = o.n;
+  for (let k = 0; !n && k < 12; k++) { const x = nameOf(g, sex, ppl, 'sosed|' + g.camp + '|' + id + (k ? '|' + k : '')); if (!U.has(first(x)) || k === 11) n = x; }
+  U.add(first(n));
+  return (P[id] = {id, at, n, sex, ppl, face: o.face || faceOf(sex, id + '|' + n), kind: o.kind, job: o.job, of: o.of || null, house: o.house || HOUSE[o.kind] || 'изба', met: 0, rel: 0}); };
+const placeFirsts = (g, at) => { const out = []; try { Object.keys(C.FOLK || {}).forEach(r => { try { const m = C.folkPerson(g, r, at); if (m) out.push(first(m.n)); } catch (e) {} }); } catch (e) {}
+  try { (C.trdRoster ? C.trdRoster(g, at) : []).forEach(role => { const t = C.trdPerson && C.trdPerson(g, C.trdKey ? C.trdKey(role, at) : role + '@' + at); if (t) out.push(first(t.n)); }); } catch (e) {}
+  Object.values(g.kvLoc || {}).forEach(r => { if (r && r.at === at) { out.push(first(r.n)); if (r.hb) out.push(first(r.hb.n)); } }); return out; };
+C.sosedAt = function (g, at) { if (!g || !at) return []; const N = nodes(g)[at]; if (!N || !SETTLE.includes(N.kind)) return [];
+  const Sx = S(g); if (!Sx.at[at]) { const ids = [], h = k => hsh(g.camp + '|' + at + '|' + k);
+    /* супруги мастеров */
+    try { Object.keys(C.FOLK || {}).filter(r => r !== 'temple' && (C.FOLK[r].kinds || []).includes(N.kind)).forEach(role => { if (h('mw|' + role) % 100 >= K().MARRIED_M * 100) return;
+      const m = C.folkPerson(g, role, at); if (!m) return; const sex = m.sex === 'f' ? 'm' : 'f';
+      ids.push(mk(g, at, {id: 'mw:' + role + '@' + at, sex, ppl: m.ppl, kind: 'spouse', job: fx(sex, 'муж', 'жена') + ' ' + D(m.n, m.sex).g + ', ' + (m.t || ''), of: {type: 'folk', key: role + '@' + at, n: m.n, sex: m.sex, t: m.t}}).id); }); } catch (e) {}
+    /* супруги торговцев */
+    try { (C.trdRoster ? C.trdRoster(g, at) : []).forEach(role => { if (h('tw|' + role) % 100 >= K().MARRIED_T * 100) return; const key = C.trdKey ? C.trdKey(role, at) : role + '@' + at;
+      const t = C.trdPerson ? C.trdPerson(g, key) : null; if (!t || !t.n) return; if (ids.some(id => { const q = S(g).p[id]; return q && q.of && first(q.of.n) === first(t.n); })) return; /* мастер и торговец — один человек: супруг один */ const sex = t.sex === 'f' ? 'm' : 'f', tt = (C.TRD[role] || {}).t || 'торговец';
+      ids.push(mk(g, at, {id: 'tw:' + key, sex, kind: 'spouse', job: fx(sex, 'муж', 'жена') + ' ' + D(t.n, t.sex).g + ', ' + (t.sex === 'f' ? ((C.TRD[role] || {}).tf || tt) : tt), of: {type: 'trd', key, n: t.n, sex: t.sex, t: tt}}).id); }); } catch (e) {}
+    /* простой люд и знать */
+    const nW = 3 + h('nw') % 3; for (let i = 0; i < nW; i++) { const sex = h('ws' + i) % 3 === 0 ? 'f' : 'm'; ids.push(mk(g, at, {id: 'w:' + at + ':' + i, sex, kind: 'worker', job: pk(WORK[sex], at + i)}).id); }
+    if (N.kind === 'город') { const nN = 1 + h('nn') % 2; for (let i = 0; i < nN; i++) { const sex = h('ns' + i) % 3 === 0 ? 'f' : 'm'; ids.push(mk(g, at, {id: 'n:' + at + ':' + i, sex, kind: 'noble', job: pk(NOBLE[sex], at + 'n' + i)}).id); } }
+    Sx.at[at] = ids; }
+  /* мужья (жёны) знакомых — те самые, из g.kvLoc */
+  Object.values(g.kvLoc || {}).forEach(r => { if (!r || r.at !== at || r.st !== 'wife' || !r.hb || r.hb.dead) return; const id = 'hb:' + r.id;
+    if (!Sx.p[id]) { mk(g, at, {id, n: r.hb.n, sex: r.hb.sex || (r.sex === 'f' ? 'm' : 'f'), face: r.hb.face, ppl: r.ppl, kind: 'hb', job: fx(r.hb.sex || 'm', 'муж', 'жена') + ' ' + D(r.n, r.sex).g + (C.kvRankWord && C.kvRankWord(r, 'hb') ? ', ' + C.kvRankWord(r, 'hb') : ''), of: {type: 'kv', key: r.id, n: r.n, sex: r.sex}}); }
+    if (!Sx.at[at].includes(id)) Sx.at[at].push(id); });
+  return Sx.at[at].map(id => Sx.p[id]).filter(p => p && !p.dead && !(p.kind === 'hb' && hbGone(g, p))); };
+const hbGone = (g, p) => { const r = (g.kvLoc || {})[p.of && p.of.key]; return !r || r.st !== 'wife' || !r.hb || r.hb.dead; };
+const hbOf = (g, p) => { const r = p.kind === 'hb' && (g.kvLoc || {})[p.of.key]; return r || null; };
+
+/* ---------- где кто сейчас ---------- */
+/* Ник 7.12: утром едят дома и идут по делам, днём — работа и торг, вечером — корчма и баня, ночью — по домам */
+const SPOT = {tav: {m: [0, 0.06, 0.45, 0], f: [0, 0.02, 0.15, 0]}, bath: {m: [0, 0, 0.35, 0], f: [0, 0, 0.35, 0]}, torg: {m: [0.14, 0.18, 0, 0], f: [0.35, 0.4, 0, 0]}};
+C.sosedHere = function (g, spot, sex) { const at = g && g.loc; const L = C.sosedAt(g, at), t = (g.time || 0) % 4;
+  return L.filter(p => { if (spot === 'bath' && sex && p.sex !== sex) return false; let pr = (SPOT[spot] || SPOT.tav)[p.sex === 'f' ? 'f' : 'm'][t];
+    if (spot === 'torg' && p.kind === 'spouse') pr *= 1.6; if (spot === 'tav' && p.kind === 'noble') pr *= 0.4; if (spot === 'tav' && p.kind === 'worker') pr *= 1.3;
+    return (hsh(p.id + '|' + day(g) + '|' + t + '|' + spot) % 1000) / 1000 < pr; }).slice(0, 4); };
+
+/* ---------- о чём говорят между собой ---------- */
+const PAIR = {
+  tav: ['{A} и {B} спорят у стойки, чья корова больше даёт молока, и никак не могут переспорить.', '{A} жалуется {B_d} на тиуна: опять подать подняли, а дорогу так никто и не чинит.',
+    '{A} с {B_i} тянут вполголоса старую песню про перевоз и сбиваются на одном и том же месте.', '{A} рассказывает {B_d} про волков у брода; {B} сплёвывает через плечо и стучит по столу.',
+    '{A} и {B} играют в кости на щелбаны; {B} проигрывает и трёт лоб под общий хохот.', '{A} что-то шепчет {B_d} на ухо, и оба косятся в вашу сторону.',
+    '{A} ставит {B_d} кружку: «За твоего, чтоб рос здоровым». {B} растроганно кивает.', '{A} и {B} ругают купцов, а потом — погоду, а потом — друг друга.'],
+  bath: ['{A} сидит в предбаннике с ковшом кваса, распаренный, красный, и рассказывает {B_d} про покос.', '{A} и {B} лениво перебрасываются словами, завернувшись в простыни: цены, свадьбы, кто кого видел у колодца.',
+    '{A} охает на полке, а {B} подбавляет пару и смеётся: «Терпи — молодеть будешь».', '{A} жалуется {B_d} на спину; {B} советует барсучий жир и знахарку.'],
+  torg: ['{A} торгуется с коробейником за моток лент, а {B} стоит рядом и подзуживает: «Дорого! Не бери!»', '{A} и {B} перебирают яблоки у воза и судачат про чужую свадьбу.',
+    '{A} показывает {B_d} новый платок — гостинец с ярмарки. {B} вздыхает от зависти.', '{A} с {B_i} делят пополам мешок муки и спорят, кому сколько.'],
+};
+const SOLO = {tav: ['{A} сидит в углу один и пьёт молча.', '{A} доедает похлёбку и собирается домой.', '{A} пересказывает корчмарю вчерашние новости.'],
+  bath: ['{A} отдыхает в предбаннике с кружкой кваса.', '{A} выходит из парной, красный, как рак, и садится остыть.'],
+  torg: ['{A} ходит меж возов с корзиной.', '{A} приценивается к мёду и уходит, не купив.']};
+const lineOf = (g, spot, L, hero) => { const s = spot + day(g) + (g.time || 0) + (g.loc || '');
+  const hb = L.find(p => p.kind === 'hb' && hbOf(g, p) && hbOf(g, p).hb && hbOf(g, p).hb.knows && hero && hbOf(g, p).hid === hero.id);
+  if (hb) return `${first(hb.n)} — ${hb.job} — сидит у стены и смотрит на ${D(hero.name, hero.sex).a} тяжело, не мигая. Кружка у ${fx(hb.sex, 'него', 'неё')} в кулаке вот-вот треснет.`;
+  const tag = p => `${first(p.n)} (${p.job.split(',')[0]})`;
+  if (L.length >= 2) { const a = L[0], b = L[1]; return pk(PAIR[spot] || PAIR.tav, s).replace(/\{A\}/g, tag(a)).replace(/\{B_d\}/g, D(b.n, b.sex).d).replace(/\{B_i\}/g, D(b.n, b.sex).i).replace(/\{B\}/g, first(b.n)); }
+  if (L.length === 1) return pk(SOLO[spot] || SOLO.tav, s).replace(/\{A\}/g, tag(L[0]));
+  return ''; };
+
+/* ---------- разговор ---------- */
+const INTRO = {
+  spouse: p => `«${first(p.n)}. ${p.of ? (fx(p.sex, 'Муж', 'Жена') + ' ' + D(p.of.n, p.of.sex).g + ' — ' + (p.of.t || '')) : ''}. ${p.of && p.of.type === 'folk' ? fx(p.of.sex, 'Мой-то', 'Моя-то') + ' день и ночь при деле, а я — за двоих живу' : 'Лавка — ' + fx(p.of.sex, 'его', 'её') + ', а дом — на мне'}», — ${fx(p.sex, 'представляется он', 'представляется она')} и двигается, давая место.`,
+  worker: p => `«${first(p.n)}. ${p.job.charAt(0).toUpperCase() + p.job.slice(1)}. Кому что надо — тому и делаю», — ${fx(p.sex, 'он', 'она')} пожимает плечами.`,
+  noble: p => `«${first(p.n)}, — ${fx(p.sex, 'бросает он', 'бросает она')} через плечо, не вставая. — ${p.job.charAt(0).toUpperCase() + p.job.slice(1)} здешн${fx(p.sex, 'ий', 'яя')}. А ты кто ${fx(p.sex, 'будешь', 'будешь')}?» Но место всё же уступает.`,
+  hb: p => `«${first(p.n)}, — ${fx(p.sex, 'говорит он', 'говорит она')}. — ${p.job.charAt(0).toUpperCase() + p.job.slice(1)}. Садись, коли пришл${'{а}'}», — и подвигает кружку.`,
+};
+const GOSSIP = ['У брода опять видели огни по ночам. Старики говорят — к беде, молодые — к свадьбе.', 'Мельник с тиуном поругались — теперь муку возят за реку.', 'Говорят, в лесу за курганом кто-то воет не по-волчьи. Бабы детей к опушке не пускают.', 'Купеческий обоз ограбили на южной дороге. Говорят — свои же возчики навели.', 'У старосты корова отелилась двойней. Считай, к урожаю.'];
+const TOPIC = [
+  (g, p, h) => `«Соль опять подорожала. Купцы говорят — дороги неспокойные. Врут, небось: им всегда дороги неспокойные», — ворчит ${first(p.n)}.`,
+  (g, p, h) => { let r = ''; try { r = C.folkRumor ? String(C.folkRumor(g) || '') : ''; } catch (e) {} r = r.replace(/^[^«]*«/, '').replace(/»[^»]*$/, ''); if (/Гусляр|отмечено|карте/.test(r)) r = pk(GOSSIP, p.id + day(g)); return r ? `${first(p.n)} понижает голос: «Слыхал${'{а}'}? ${r}»` : `«Тихо у нас. Даже сплетничать не о чем», — вздыхает ${first(p.n)}.`; },
+  (g, p, h) => { const dd = (h && h.deeds) || []; const last = dd.length ? String(dd[dd.length - 1]) : ''; return last ? `${first(p.n)} прищуривается: «А я тебя знаю. Про тебя тут говорят — ${last.replace(/^./, c => c.toLowerCase())}. Правда, что ли?»` : `«Ты нездешн${'{ий|яя}'}. По сапогам видно — издалека», — замечает ${first(p.n)} без злобы.`; },
+  (g, p, h) => p.kind === 'spouse' && p.of ? (p.of.type === 'folk' ? `«${fx(p.of.sex, 'Мой', 'Моя')} ${first(p.of.n)} с утра до ночи при деле, слова не вытянешь. Зато крыша не течёт и дети сыты», — говорит ${first(p.n)}, и непонятно, жалуется или хвалится.` : `«Торговля нынче — что рыбалка: то густо, то пусто. ${first(p.of.n)} ${fx(p.of.sex, 'сам', 'сама')} не свой, когда возы не приходят», — говорит ${first(p.n)}.`)
+    : p.kind === 'noble' ? `«Смерды распустились, — морщится ${first(p.n)}. — При отце моём шапку ломали за версту. А теперь — гляди-ка, в корчме со мной за одним столом»` : `«Работы — много, платы — мало. Как всегда», — смеётся ${first(p.n)} и отхлёбывает.`,
+  (g, p, h) => { const L = C.sosedAt(g, p.at).filter(x => x.id !== p.id); if (!L.length) return `«У нас тут все друг друга знают. Даже скучно», — говорит ${first(p.n)}.`; const o = pk(L, p.id + day(g));
+    return pk([`${first(p.n)} кивает на дверь: «Видал${'{а}'} ${D(o.n, o.sex).a}? ${o.job.split(',')[0].replace(/^./, c => c.toUpperCase())}. ${fx(o.sex, 'Он', 'Она')} у нас тут каждому ${fx(o.sex, 'кум', 'кума')}, а за глаза про всех такое скажет — уши вянут»`,
+      `«${first(o.n)} — ${o.job.split(',')[0]} — опять в долг брал${fx(o.sex, '', 'а')} до осени. А осень у ${fx(o.sex, 'него', 'неё')} каждый год поздняя», — смеётся ${first(p.n)}.`,
+      `«Вон ${first(o.n)}, — шепчет ${first(p.n)}. — Говорят, ${fx(o.sex, 'он', 'она')} в молодости у разбойников ${fx(o.sex, 'был', 'была')}. Врут, конечно. Но ножом ${fx(o.sex, 'он', 'она')} режет хлеб — как-то уж больно ловко»`], p.id + 'g' + day(g)); },
+];
+const HB_KNOWS = [p => `«Сядешь рядом — встанешь без зубов», — цедит ${first(p.n)}, не поворачивая головы.`, p => `${first(p.n)} молча встаёт и пересаживается за другой стол. Пустая кружка остаётся на вашем.`];
+const HB_BLIND = [(p, r) => `«Жена моя, ${first(r.n)}, в последнее время сама не своя — поёт за работой, на меня глядит ласково, — рассказывает ${first(p.n)}. — Не знаю, что с ней. Может, весна»`,
+  (p, r) => `«Моя ${first(r.n)} — золото, — хвалится ${first(p.n)}. — Хозяйка, каких поискать. Только в последнее время всё к соседке бегает. Бабьи дела»`];
+const genderF = (h, t) => String(t).replace(/\{а\}/g, h && h.sex === 'f' ? 'а' : '').replace(/\{ий\|яя\}/g, h && h.sex === 'f' ? 'яя' : 'ий');
+C.sosedTalk = function (g, h, p) { p.met = 1; const first0 = !p.talks; p.talks = (p.talks || 0) + 1; p.talkDay = day(g);
+  const r = hbOf(g, p); if (r && r.hid === (h && h.id) && r.hb && r.hb.knows) return genderF(h, pk(HB_KNOWS, p.id + day(g))(p));
+  p.rel = Math.min(100, (p.rel || 0) + 6); if (first0) return genderF(h, INTRO[p.kind](p)); let t = '';
+  if (r && r.hid === (h && h.id) && !first0 && hsh(p.id + day(g)) % 2 === 0) t += (t ? ' ' : '') + pk(HB_BLIND, p.id + day(g))(p, r);
+  else t += (t ? ' ' : '') + pk(TOPIC, p.id + '|' + p.talks + '|' + day(g))(g, p, h);
+  return genderF(h, t); };
+
+/* ---------- в сценах ---------- */
+const spotOf = (id, sc) => (id === 'korchma' || id === 'folk_tavern' || (sc && (sc.bg === 'tavern' || (sc.raw && sc.raw.bg === 'tavern')))) ? 'tav' : id === 'kv_banya' ? 'bath' : (id === 'trd_hub' || id === 'trd') ? 'torg' : null;
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || !Array.isArray(sc.choices) || g.twalk && g.twalk.on) return sc; const spot = spotOf(id, sc); if (!spot) return sc;
+    const Sx = S(g), rep = Sx.reply && Sx.reply.id === id && Sx.reply.day === day(g) ? Sx.reply.t : null; if (Sx.reply) delete Sx.reply; const addRep = () => { if (rep) sc.lines = (sc.lines || []).concat([['n', rep]]); };
+    const hero = (C.alive ? C.alive(g) : g.heroes || []).find(h => h.kind !== 'merc') || (g.heroes || [])[0]; if (!hero) return sc;
+    const L = C.sosedHere(g, spot, spot === 'bath' ? hero.sex : null); if (!L.length) { addRep(); return sc; }
+    const ln = rep ? '' : lineOf(g, spot, L, hero); if (ln) sc.lines = (sc.lines || []).concat([['n', ln]]); addRep();
+    L.filter(p => p.talkDay !== day(g)).slice(0, K().MAX_TALK).forEach((p, j) => sc.choices.push({i: 980000 + j, sos: 1, t: `Подсесть к ${D(p.n, p.sex).d}${p.met ? '' : ' — ' + p.job.split(',')[0]}`, free: 1,
+      do: g2 => { const hh = (g2.heroes || []).find(x => x.id === hero.id) || hero, pp = S(g2).p[p.id] || p; S(g2).reply = {id, day: day(g2), t: C.sosedTalk(g2, hh, pp)}; return id; }}));
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* ---------- «Мои люди»: с кем говорил ---------- */
+if (C.myPeople) { const mp0 = C.myPeople; C.myPeople = function (g) { const out = mp0.apply(this, arguments);
+  try { const Sx = g.sosed; if (!Sx || !out || !Array.isArray(out.places)) return out; const N = nodes(g);
+    Object.values(Sx.p).forEach(p => { if (!p || !p.met || p.dead) return; if (p.kind === 'hb' && hbGone(g, p)) return;
+      let pl = out.places.find(x => x.at === p.at); if (!pl) { pl = {name: (N[p.at] || {}).name || p.at, at: p.at, rows: [], home: 0}; out.places.push(pl); }
+      pl.rows.push({n: p.n, w: p.job + ((p.rel || 0) >= 30 ? ', приятел' + fx(p.sex, 'ь', 'ьница') : ', сосед' + fx(p.sex, '', 'ка')), k: 'warm'}); }); } catch (e) {}
+  return out; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* day_rhythm.js */
+/* Колдовство — распорядок дня в жилых местах (Ник 7.12):
+   «сон в таверне — это просто +8 часов; сон дома — кнопка доступна только вечером, до вечера будь добр погуляй по городу;
+   публичный дом закрыт всё время, кроме вечера и ночи; баня работает вечером; торг — только утром и днём; храм работает всегда».
+   • Баня (kv_banya) — вечером; весёлый дом (kv_vesely) — вечером и ночью; торг и лавки в жилых местах (trd_hub / trd) — утром
+     и днём (коробейник на дороге — когда встретишь). Не в свой час — заперто: «Подождать до …» (часы идут) или уйти.
+     Река у бани — даром и всегда.
+   • «Остаться дома на ночь», «Остаться на ночь», «Заночевать у …» — только вечером и ночью.
+   • Ночлег в корчме (C.lodge) — восемь часов сна, а не «до утра».
+   • Люди места живут по тому же кругу (neighbors.js): утром едят дома и идут по делам, днём — работа и торг,
+     вечером — корчма и баня, ночью — по домам. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+const SETTLE = ['село', 'город', 'подворье', 'мельница', 'площадь', 'книжня', 'ворота'];
+const nodes = g => { try { return (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {}; } catch (e) { return {}; } };
+const tOf = g => ((g && g.time) || 0) % 4;
+const NAME = ['утра', 'дня', 'вечера', 'ночи'];
+/* вне браузера (старые проверки) распорядок выключен, свои проверки включают: C.DAYR.off = false */
+C.DAYR = Object.assign({off: (() => { try { return typeof localStorage === 'undefined' || !localStorage; } catch (e) { return true; } })()}, C.DAYR || {});
+const OPEN = {kv_banya: [2], kv_vesely: [2, 3], trd_hub: [0, 1], trd: [0, 1]};
+const SHUT = {kv_banya: 'Баню топят к вечеру. Сейчас дверь подпёрта колом, каменка холодная.',
+  kv_vesely: 'Весёлый дом днём спит: ставни закрыты, на крыльце зевает вышибала. «Вечером приходите».',
+  trd_hub: 'Торг разъехался: возы увезли, лавки закрыты ставнями. Торгуют утром и днём.', trd: 'Лавка закрыта. Торгуют утром и днём.'};
+C.placeOpen = function (g, id) { const O = OPEN[id]; if (!O || C.DAYR.off) return true;
+  if (id === 'trd' || id === 'trd_hub') { const at = g.trdAt || g.loc, n = nodes(g)[at]; if (!n || !SETTLE.includes(n.kind)) return true; }
+  return O.includes(tOf(g)); };
+const waitTo = (g, id) => { const O = OPEN[id], t = tOf(g); for (let k = 1; k <= 4; k++) if (O.includes((t + k) % 4)) return k; return 0; };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || !OPEN[id] || !Array.isArray(sc.choices) || C.placeOpen(g, id)) return sc;
+    const keep = sc.choices.filter(c => c && (c.end || /^(Уйти|Назад|Вернуться|Сходить на реку|К другим торговцам)/.test(String(c.label || c.t || ''))));
+    const k = waitTo(g, id), O = OPEN[id];
+    const wait = k ? [{i: 990001, t: `Подождать до ${NAME[O.find(x => x === (tOf(g) + k) % 4)]}`, free: 1, do: g2 => { if (C.passH) { const h0 = 6 - ((g2.walk || 0) % 6); C.passH(g2, h0 + (k - 1) * 6); } else C.pass(g2, k); return id; }}] : [];
+    return Object.assign({}, sc, {lines: [['n', SHUT[id]]], choices: wait.concat(keep.length ? keep : [{i: 990002, t: 'Уйти', end: 1, free: 1, do: () => g.scene && g.scene !== id ? g.scene : 'map'}])});
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+/* ночевать — с вечера */
+const NIGHT = /^(Остаться дома на ночь|Остаться на ночь|Заночевать у)/;
+const so1 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (sc && g && !C.DAYR.off && Array.isArray(sc.choices) && tOf(g) < 2) sc.choices = sc.choices.map(c => c && NIGHT.test(String(c.label || c.t || '')) && !c.dis ? Object.assign({}, c, {dis: 'ночуют с вечера — до вечера погуляйте', if: () => false, off: 'ночуют с вечера — до вечера погуляйте'}) : c); } catch (e) {}
+  return sc; };
+/* ночлег в корчме — восемь часов */
+if (C.lodge && C.rest) { const lo0 = C.lodge, re0 = C.rest;
+  C.rest = function (g, full) { if (g && g._sleep8 && full && !C.DAYR.off) { const p0 = C.pass; let r; C.pass = function () {}; try { r = re0.apply(this, arguments); } finally { C.pass = p0; } if (C.passH) C.passH(g, 8); else C.pass(g, 1); return r; } return re0.apply(this, arguments); };
+  C.lodge = function (g) { if (g) g._sleep8 = 1; try { return lo0.apply(this, arguments); } finally { if (g) delete g._sleep8; } }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
