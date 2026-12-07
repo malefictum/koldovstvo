@@ -52881,7 +52881,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071748"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071748"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071748"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071748"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071748"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071806"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071806"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071806"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071806"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071806"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57369,6 +57369,8 @@ function drawField0(noFollow) {
     const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a', dgHint: '#ff9a3a'}[x.wf.k] || '#fff'; ctx.save(); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(p0.x, p0.y + geo.s * 0.2, geo.s * 0.18, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(20,14,8,.8)'; ctx.stroke();
     const lb = x.wf.lb || {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: '?'}[x.wf.k]; ctx.font = `${x.wf.k === 'dgHint' ? '800 ' + Math.max(16, Math.round(geo.s * 0.6)) : '600 ' + Math.max(10, Math.round(geo.s * 0.27))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeText(lb, p0.x, p0.y + geo.s * 0.62); ctx.fillStyle = col; ctx.fillText(lb, p0.x, p0.y + geo.s * 0.62); ctx.restore(); });
   // дела на прогулке: «где-то здесь» — пунктирный круг на поле; за краем экрана — стрелка к нему (Ник 26.11: «нпс долго искал»)
+  /* круг шума вокруг того, чей ход: на сколько шагов его слышно (Ник 7.12: «где радиусы шумов?») */
+  try { const cu = B.current(S); if (S.walk && !S.walk.fight && cu && cu.side === 'party' && !cu.ai && C.walkNoiseR) { const nr = C.walkNoiseR(S, cu); if (nr > 0) { const p0 = hexXY(cu.c, cu.r), rr = (nr + 0.5) * geo.s * 1.73; ctx.save(); ctx.setLineDash([6, 6]); ctx.lineWidth = 2.6; ctx.strokeStyle = '#9fd3ff'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(p0.x, p0.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.8; ctx.font = `600 ${Math.max(10, Math.round(geo.s * 0.26))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#9fd3ff'; ctx.fillText('слышно', p0.x, p0.y + rr + 12); ctx.restore(); } } } catch (e) {}
   if (S.walk && !S.walk.fight && (S.walk.hints || []).length) S.walk.hints.forEach(H => { const p0 = hexXY(H.c, H.r), rr = (H.rad || 4) * geo.s * 1.6; ctx.save(); const col = H.col || '#ffd36a';
     const on = p0.x > -rr && p0.y > -rr && p0.x < geo.W + rr && p0.y < geo.H + rr;
     if (on) { ctx.setLineDash([10, 8]); ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(p0.x, p0.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -58603,7 +58605,7 @@ function drawPanel() {
       const html = top.map(ghtml).join('') + (!rest.length ? '' : fold ? `<details class="bmore" id="b-more2" ${BMORE2.open || restOn ? 'open' : ''}><summary>Ещё на поле</summary><div class="bmore-g">${rest.map(ghtml).join('')}</div></details>` : rest.map(ghtml).join(''));
       const box = document.createElement('div'); box.className = 'bfacts'; box.innerHTML = html; const foot = grp['Войско'] ? acts.querySelector('.grp') || acts.querySelector('.bfoot') : acts.querySelector('.bfoot'); if (foot) acts.insertBefore(box, foot); else acts.appendChild(box); // битва войск: приказы — сверху
       { const dm = box.querySelector('#b-more2'); if (dm) dm.ontoggle = () => { BMORE2.open = dm.open; }; }
-      box.querySelectorAll('[data-bfi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.bfi]; if (x.mode) { mode = mode === x.mode ? null : x.mode; redraw(); return; } go('bf', {k: x.k, t: x.t, p: x.p, pa: x.a, v: x.v, s: x.s}, !x.reset); }); } }
+      box.querySelectorAll('[data-bfi]').forEach(b => b.onclick = () => { const x = L[+b.dataset.bfi]; if (x.v === 'inv') { const hu = B.current(S); showParty(hu && hu.ref ? hu.ref.id : undefined); return; } /* сума и снаряжение на поле (Ник 7.12) */ if (x.mode) { mode = mode === x.mode ? null : x.mode; redraw(); return; } go('bf', {k: x.k, t: x.t, p: x.p, pa: x.a, v: x.v, s: x.s}, !x.reset); }); } }
     if (mode === 'bf_stone') { const h0 = acts.querySelector('.hint'); const t0 = 'Куда бросить камешек: клетка на виду, не дальше восьми шагов.'; if (h0) h0.textContent = t0; else acts.insertAdjacentHTML('afterbegin', `<div class="hint">${t0}</div>`); }
     else if (typeof mode === 'string' && B.bfHint && B.bfHint(mode)) { const h0 = acts.querySelector('.hint'), t0 = B.bfHint(mode); if (h0) h0.textContent = t0; else acts.insertAdjacentHTML('afterbegin', `<div class="hint">${esc(t0)}</div>`); }
     acts.querySelectorAll('[data-bcirc]').forEach(b => b.onclick = () => { BOOKSEL['c' + u.id] = +b.dataset.bcirc; mode = 'spells'; BOOKSEL['b' + u.id] = null; redraw(); });
@@ -58624,8 +58626,12 @@ function drawPanel() {
   if (wide) { if (sl.dataset.n !== String(S.log.length) + lh.length) { sl.innerHTML = lh; sl.dataset.n = String(S.log.length) + lh.length; sl.scrollTop = sl.scrollHeight; } log.innerHTML = ''; }
   else { log.innerHTML = lh; log.scrollTop = log.scrollHeight; }
 }
+/* разговор на поле — окном, а не только строкой в журнале (Ник 7.12: «пропали диалоги — выводить окно общения») */
+function walkTalkPop() { try { const W = battle && battle.walk, P = W && W.talkPop; if (!P || !$('#modal').hidden) return; W.talkPop = null;
+  openModal(`<div class="row" style="gap:12px;align-items:flex-start">${P.face ? heroFace({portrait: P.face}, 'face') : ''}<div style="min-width:0"><h3>${esc(P.name || 'Разговор')}</h3>${P.lines.map(t => `<p>${esc(t)}</p>`).join('')}</div></div><div class="row" style="justify-content:flex-end"><button class="btn" id="tp-ok">Дальше</button></div>`);
+  paintFaces($('#modal')); const b = $('#tp-ok'); if (b) b.onclick = () => closeModal(); } catch (e) { if (C.BF_DEBUG) console.error(e); } }
 function redraw() { if (battle && battle.over === 'walk' && battle.walk && !battle.walk.fight && !NETG()) return finishBattle(); // прогулка кончилась или ушли в лавку (town_walk.js)
-  drawField(); drawPanel(); renderTopLite(); if (NETH() && battle) publish(); battleSnapSave(); }
+  drawField(); drawPanel(); renderTopLite(); walkTalkPop(); if (NETH() && battle) publish(); battleSnapSave(); }
 /* бой сохраняется по ходу: обновил вкладку — вернулся в тот же круг, а не в начало боя (иначе смерть можно было «отмотать») */
 const BSNAP = () => SAVE_KEY + '-battle';
 let bsnapT = 0;

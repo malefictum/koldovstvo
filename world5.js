@@ -1078,7 +1078,7 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
         if (d > K.CAMP_CLOSE && !h.crouch && sneak(S, h) < 11 + Math.floor(lv / 2)) { hostileGrp(S, 'camp', h, `Под ногой у ${D(nameOf(h), h.ref && h.ref.sex).g} хрустит ветка — в стане вскакивают!`); break; } } }
     /* чужие ловушки */
     (Wk.jfTraps || []).forEach(T0 => { if (T0.done) return; hs.forEach(h => { const d = B.dist(h, T0); if (d === 1 && !T0.seen && !(T0.tried || {})[h.id]) { (T0.tried = T0.tried || {})[h.id] = 1; const c = ck(h, 'wis', 'Поиск', 11 + Math.floor(lv / 2)); if (c.ok || ['tat', 'lovchiy', 'dushegub'].includes((h.ref || {}).cls)) { T0.seen = 1; const x = B.cell(S, T0.c, T0.r); if (x) { x.wf = {k: 'find', id: 'jft', jf: 'trapF', lb: 'ловушка'}; S.wildSpots.push({c: T0.c, r: T0.r}); } lg(S, `${nameOf(h)}: «Стой! Жилка натянута — самострел». Ловушку видно.`, 'buff'); } }
-        if (d === 0 && !T0.seen) { T0.done = 1; const dd = Math.max(1, Math.min(R.d(8) + Math.floor(lv / 3), (h.hp || 1) - 1)); try { B.damage(S, h, dd, 'ловушка'); } catch (e) { h.hp = Math.max(1, h.hp - dd); } lg(S, `Щелчок под ногой — ${nameOf(h)} попадает в ловушку! Рана — ${dd}. Шум слышен далеко.`, 'bad'); hostileGrp(S, 'camp', h, 'В стане услышали.'); } }); });
+        if (d === 0) { T0.done = 1; const dd = Math.max(1, Math.min(R.d(8) + Math.floor(lv / 3), (h.hp || 1) - 1)); try { B.damage(S, h, dd, 'ловушка'); } catch (e) { h.hp = Math.max(1, h.hp - dd); } lg(S, `Щелчок под ногой — ${nameOf(h)} попадает в ловушку! Рана — ${dd}. Шум слышен далеко.`, 'bad'); hostileGrp(S, 'camp', h, 'В стане услышали.'); } }); });
     /* идущие следом (спасённый, провожаемый) */
     S.units.filter(u => u.civ && u.civ.jfFollow && B.active(u) && u.c != null).forEach(u => { const h = hs.find(x => x.id === u.civ.jfFollow) || hs[0]; if (!h || B.dist(u, h) <= 1 || (u.civ.jf === 'esc' && Wk.jfT && B.dist(u, Wk.jfT) <= 1)) return; const m0 = S.moved; try { S.moved = Math.max(0, (u.steps || 6) - 3); B.goNear(S, u, h); } catch (e) {} finally { S.moved = m0; } });
     if (!Wk.jfDone && j.kind === 'escort') { const e = S.units.find(u => u.civ && u.civ.jf === 'esc'); if (e && !B.active(e)) { Wk.jfDone = 'escLost'; lg(S, `${nameOf(e)} не дошёл до конца пути. Не уберегли.`, 'bad'); } else if (e && Wk.jfT && B.dist(e, Wk.jfT) <= 1) { Wk.jfDone = 'escort'; lg(S, `${nameOf(e)} на месте — цел${e.civ.sex === 'f' ? 'а' : ''} и невредим${e.civ.sex === 'f' ? 'а' : ''}. Дело сделано.`, 'round'); } }
@@ -1088,6 +1088,18 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
 /* свои ловушки: враг ступил — ранен и стоит */
+/* чужая ловушка срабатывает и на ходу — на любой клетке пути, а не только там, где встал (Ник 7.12: «прошёлся по ней — и всё равно»);
+   видел её и всё равно наступил — тоже срабатывает. Ловушка держит: дальше в этот ход не пройти. */
+const trapHit = (S, h, T0, lv, seen) => { T0.done = 1; const dd = Math.max(1, Math.min(R.d(8) + Math.floor(lv / 3), (h.hp || 1) - 1)); try { B.damage(S, h, dd, 'ловушка'); } catch (e) { h.hp = Math.max(1, h.hp - dd); }
+  const x = B.cell(S, T0.c, T0.r); if (x && x.wf) x.wf.done = 1;
+  lg(S, `Щелчок под ногой — ${nameOf(h)} ${seen ? 'всё-таки наступает в замеченную' : 'попадает в'} ловушку! Рана — ${dd}. Шум слышен далеко.`, 'bad'); hostileGrp(S, 'camp', h, 'В стане услышали.'); };
+const mvT = B.move;
+B.move = function (S, u, c, r) { let path = null;
+  try { if (S && S.walk && S.walk.jf && u && u.side === 'party' && (S.walk.jfTraps || []).some(T => !T.done)) { const RC = B.reach(S, u); let x = RC[B.key(c, r)]; if (x && x.path) path = x.path; else { path = []; let n = 0; while (x && n++ < 60) { path.unshift({c: x.c, r: x.r}); x = typeof x.prev === 'string' ? RC[x.prev] : null; } } } } catch (e) { path = null; }
+  const res = mvT.apply(this, arguments);
+  try { if (path && path.length) { const g = G_(), j = g ? JOB(g, S) : null, lv = j ? Q.lvl(g) : 1;
+      for (const p of path.slice(1)) { const T0 = (S.walk.jfTraps || []).find(T => !T.done && T.c === p.c && T.r === p.r); if (T0) { u.c = p.c; u.r = p.r; S.moved = u.steps; trapHit(S, u, T0, lv, !!T0.seen); break; } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return res; };
 const mv0 = B.move;
 B.move = function (S, u, c, r) { const res = mv0.apply(this, arguments);
   try { if (S && S.walk && S.walk.jf && u && (u.side === 'foe' || (u.civ && u.civ.k === 'jfoe'))) { const P = (S.walk.jfMine || []).find(t => !t.done && t.c === u.c && t.r === u.r);
@@ -1111,7 +1123,7 @@ C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.jf || u.l
     adj(S, u, t => t.civ && t.civ.jf === 'sus' && B.active(t)).slice(0, 1).forEach(t => { if (Wk.jfDone) return; const n = D(nameOf(t), t.civ.sex); if (!(t.civ.asked || {})[u.id]) add('jfSus', 'Расспросить ' + n.a, 'Проницательность: врёт или нет.', {t: t.id, dis: used}); add('jfAccuse', 'Обвинить ' + n.a, 'Ошибёшься — виноватый уйдёт, а слава подмокнет.', {t: t.id}); });
   }
   const near = B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).map(p => B.cell(S, p.c, p.r)).filter(x => x && x.wf && x.wf.jf && !x.wf.done);
-  near.slice(0, 1).forEach(x => { const p = key(x.c, x.r); if (x.wf.jf === 'take') add('jfTake', `Забрать из тайника: ${(j.v.item && j.v.item.a) || 'вещь'}`, 'Тихо — если стан не видит.', {p, dis: used}); if (x.wf.jf === 'herb') add('jfHerb', 'Сорвать разрыв-траву', 'Знахарство: сорвать так, чтобы сила не ушла.', {p, dis: used}); if (x.wf.jf === 'src') add('jfSrc', 'Очистить источник хвори', 'Знахарство или вера: вычистить, отчитать, засыпать солью и полынью.', {p, dis: used}); if (x.wf.jf === 'trapF') add('jfDisarm', 'Снять чужую ловушку', 'Ловкость рук: самострел — в мешок.', {p, dis: used}); });
+  near.forEach(x => { const p = key(x.c, x.r); /* у ловушки и тайника рядом — обе кнопки (Ник 7.12) */ if (x.wf.jf === 'take') add('jfTake', `Забрать из тайника: ${(j.v.item && j.v.item.a) || 'вещь'}`, 'Тихо — если стан не видит.', {p, dis: used}); if (x.wf.jf === 'herb') add('jfHerb', 'Сорвать разрыв-траву', 'Знахарство: сорвать так, чтобы сила не ушла.', {p, dis: used}); if (x.wf.jf === 'src') add('jfSrc', 'Очистить источник хвори', 'Знахарство или вера: вычистить, отчитать, засыпать солью и полынью.', {p, dis: used}); if (x.wf.jf === 'trapF') add('jfDisarm', 'Снять чужую ловушку', 'Ловкость рук: самострел — в мешок.', {p, dis: used}); });
   if (!Wk.fight) { const ref = u.ref || {}, can = ['lovchiy', 'tat', 'dushegub'].includes(ref.cls) || (C.profTier && (C.profTier(ref, 'lovushki') || C.profTier(ref, 'vyzhiv'))) || (ref.inv || []).some(id => /^verevka|kapkan|silok/.test(id));
     if (can && !(Wk.jfMine || []).some(t => t.c === u.c && t.r === u.r)) add('jfTrap', 'Поставить ловушку здесь', 'Петля, колья, натянутая верёвка: враг, что ступит сюда, ранен и застрянет.', {dis: used}); }
   if (Wk.jfDone) add('jfEnd', 'Дело сделано — закончить', 'За платой — как обычно.', {}); });
@@ -1697,8 +1709,8 @@ C.walkDoX.dwCall = function (S, u, a, t, g) { g = gOf(S, g); const m = (S.units 
   try { const Wk = S && S.walk; if (Wk && !Wk.fight && u && u.side === 'party' && u.ai && B.active(u)) {
       const hs = S.units.filter(x => x.side === 'party' && !x.ai && x.ref && B.active(x) && x.c != null); if (!hs.length) { S.acted = true; return; }
       const dg = !!(Wk.dg || (S.field && S.field.bf && S.field.bf.kind === 'dungeon')), FAR = dg ? 4 : 6, h = hs.slice().sort((a, b) => B.dist(a, u) - B.dist(b, u))[0], d = B.dist(h, u);
-      if (d > FAR) { const reach = B.reach(S, u), wd = B.walkDist(S, h); let best = null;
-        for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue; const w = wd[k] != null ? wd[k] : 900 + B.dist(x, h); const sc = Math.abs(w - 3) * 10 + (w < 2 ? 50 : 0) + x.cost;
+      if (d > FAR && (d > FAR + 4 || !((Wk.rnd || 0) % 2))) { const reach = B.reach(S, u); let best = null; /* без поиска пути по всему полю — по прямой к своему (лаги, Ник 7.12); идут через круг */
+        for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) && !(x.c === u.c && x.r === u.r)) continue; const w = B.dist(x, h); const sc = Math.abs(w - 3) * 10 + (w < 2 ? 50 : 0) + x.cost;
           if (!best || sc < best.sc) best = {c: x.c, r: x.r, sc}; }
         if (best && (best.c !== u.c || best.r !== u.r)) B.move(S, u, best.c, best.r); }
       else if (d <= 1) { const reach = B.reach(S, u); let best = null;
@@ -1861,4 +1873,80 @@ C.walkDoX.wcast = function (S, u, a, t, g) { g = gOf(g); const s = SP(a && a.p);
   try { const Wk = S.walk; if (!Wk.wild && !Wk.dg && C.walkWitness && !(u.fx && u.fx.veil)) { const ws = C.walkWitness(S, u); if (ws.length) { lg(S, `${nm(ws[0].f)} видит, как ${nm(u)} творит чары, — и отводит глаза, запоминая.`, 'bad'); Wk.sus = Wk.sus || {}; Wk.sus[u.id] = Wk.rnd; } } } catch (e) {}
   return ''; };
 G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* walk_ux.js */
+/* Колдовство — на поле прогулки и дела видно, куда идти и что творится (Ник 7.12: «не видно, куда идти; где значок Цель?
+   где радиусы шумов? нет меню инвентаря; пропали диалоги — выводить окно общения»).
+   • Цель: на месте дела — круг «где-то здесь» (примерно, шире самой цели: точно покажет свидетель); подозреваемые, главы
+     дворов, получатель — подписаны над головой кругом. За краем экрана — стрелка (как у прочих меток).
+   • Шум: C.walkNoiseR — на сколько шагов слышно того, кто ходит (ui рисует круг «слышно»): крадучись — шаг, шагом — три,
+     бегом — шесть; тяжёлый доспех — шаг лишний; «Тихий шаг» — тише.
+   • «Сума и снаряжение» — кнопка на поле: окно героя (ui).
+   • Разговор на поле (расспросить, надавить, заплатить, обвинить, мирить, передать) — окном с лицом собеседника (S.walk.talkPop).
+   Без DOM. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C, R = G.R;
+if (!B || !C || !C.walkActsX) return;
+C.walkNoiseR = function (S, u) { if (!u || !u.ref) return 0; let r = u.gait === 'run' ? 6 : (u.crouch || u.gait === 'sneak') ? 1 : 3;
+  try { const b = u.ref.eq && u.ref.eq.body && R.item(R.baseId(u.ref.eq.body)); if (b && b.def >= 5 && !u.ref.bare) r += 1; } catch (e) {}
+  if (u.ref._walkSilent) r = Math.max(0, r - 2); return r; };
+C.walkActsX.push((S, u, out) => { if (!S.walk || !u || u.ai || !u.ref || u.ref.kind === 'merc') return;
+  out.push({v: 'inv', label: 'Сума и снаряжение', title: 'Окно героя: переодеться, взять из сумы, поесть. В драке — только оружие и щит.', grp: 'Прогулка'}); });
+C.walkDoX = C.walkDoX || {}; C.walkDoX.inv = () => '';
+/* разговор — окном */
+const TALK = ['jfAsk', 'jfPay', 'jfPress', 'jfSus', 'jfAccuse', 'jfPeace', 'jfPeaceF', 'jfGive', 'jfFree', 'jfSick', 'sosTalk'];
+const wrapTalk = () => TALK.forEach(v => { const f0 = C.walkDoX[v]; if (!f0 || f0._tp) return; const f = function (S, u, a, t) { const L0 = (S.log || []).length; const r = f0.apply(this, arguments);
+    try { const tt = t || (a && a.t != null ? (S.units || []).find(x => x.id === a.t) : null); const lines = (S.log || []).slice(L0).map(x => x && x.t).filter(x => typeof x === 'string' && x.trim());
+      if (lines.length && S.walk) S.walk.talkPop = {name: tt ? String(tt.name || '').split(',')[0] : '', face: tt ? (tt.portrait || (tt.civ && tt.civ.face) || '') : '', lines}; } catch (e) {}
+    return r; }; f._tp = 1; C.walkDoX[v] = f; });
+wrapTalk(); if (C.walkDo) { const wd0 = C.walkDo; C.walkDo = function () { wrapTalk(); return wd0.apply(this, arguments); }; }
+/* цель на поле дела */
+if (C.jfSetup) { const js0 = C.jfSetup; C.jfSetup = function (S, g, j) { const r = js0.apply(this, arguments);
+  try { const W = S.walk; if (!W || !j) return r; const H = (x, label, col, rad) => { if (x) W.hints = (W.hints || []).filter(h => h.label !== label || h.c !== x.c || h.r !== x.r).concat([{c: x.c, r: x.r, rad: rad || 2, col: col || '#ffd36a', label}]); };
+    const who = {sus: 'подозреваемый', head: 'глава двора', rcp: 'получатель', sick: 'больной', vic: null};
+    (S.units || []).forEach(u => { const k = u.civ && u.civ.jf; if (k && who[k]) H(u, who[k], '#e8d8a0', 1); });
+    if (W.jfT && !['investigate', 'peace'].includes(j.kind)) { let q = (String(j.id).split('').reduce((a, ch) => a + ch.charCodeAt(0), 0)) % 7; const x = B.cell(S, W.jfT.c + (q % 3) - 1, W.jfT.r + ((q >> 1) % 3) - 1) || W.jfT; H(x, 'цель где-то здесь', '#ffd36a', 6); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+/* ---------- приказы своим на поле (Ник 7.12: «как попросить напарников атаковать или что-то подобное?») ----------
+   «Отряду: за мной» — идут следом (как обычно); «Отряду: стоять здесь» — ждут на месте; «Отряду: напасть на …» — ближний
+   видимый враг (стан, засада, зверь, нежить): свои бросаются в бой, и мирный ход становится дракой. Мирных так не тронуть. */
+const hostileT = x => x && !x.dead && x.c != null && B.active(x) && (x.side === 'foe' || (x.civ && (x.civ.k === 'jfoe' || x.civ.k === 'beast' || x.civ.hostile)));
+C.walkActsX.push((S, u, out) => { const W = S.walk; if (!W || !u || u.ai || !u.ref) return; const ms = (S.units || []).filter(x => x.side === 'party' && x.ai && x.ref && B.active(x)); if (!ms.length) return;
+  if (!W.fight) { const hold = ms.some(m => m.hold); out.push({v: 'ordHold', label: hold ? 'Отряду: за мной' : 'Отряду: стоять здесь', title: hold ? 'Наёмники снова идут следом.' : 'Наёмники ждут на месте, пока не позовёшь.', grp: 'Отряд', on: hold ? 1 : 0}); }
+  const vis = x => { try { return !(B.bfHidden && B.bfHidden(S, x)); } catch (e) { return true; } };
+  const T = (S.units || []).filter(x => hostileT(x) && vis(x) && B.dist(u, x) <= 14).sort((a, b) => B.dist(u, a) - B.dist(u, b))[0];
+  if (T) out.push({v: 'ordAtk', t: T.id, label: `Отряду: напасть на ${String(T.name || 'врага').split(',')[0].toLowerCase()}`, title: 'Свои бросаются на ближнего врага — и начинается драка.', grp: 'Отряд'}); });
+C.walkDoX.ordHold = (S, u) => { const ms = S.units.filter(x => x.side === 'party' && x.ai && x.ref); const on = !ms.some(m => m.hold); ms.forEach(m => { m.hold = on ? 1 : 0; });
+  try { B.log(S, on ? `${String(u.name).split(',')[0]}: «Стойте здесь. Ждите».` : `${String(u.name).split(',')[0]}: «За мной!»`, ''); } catch (e) {} return ''; };
+C.walkDoX.ordAtk = (S, u, a, t) => { const T = t || S.units.find(x => x.id === (a && a.t)); if (!hostileT(T)) return 'Некого.'; const W = S.walk;
+  const grp = T.civ && T.civ.grp; S.units.filter(x => x === T || (grp && x.civ && x.civ.k === 'jfoe' && x.civ.grp === grp && B.active(x) && x.c != null)).forEach(f => { f.side = 'foe'; f.ai = true; f.morale = true; if (f.civ) { f.civ.hostile = 1; delete f.civ.waiting; } if (S.order && !S.order.includes(f.id)) S.order.push(f.id); });
+  S.units.filter(x => x.side === 'party' && x.ai).forEach(m => { m.hold = 0; m.focus = T.id; });
+  W.alarm = W.alarm || (W.rnd || 0) + 1; W.hot = 1; W.fight = (W.rnd || 0) + 1;
+  try { B.log(S, `${String(u.name).split(',')[0]}: «Бей!» — и свои бросаются на ${String(T.name).split(',')[0].toLowerCase()}.`, 'bad'); } catch (e) {} return ''; };
+/* стоять — значит стоять; в драке — бить того, на кого указали, пока он жив */
+{ const ai0 = B.ai; B.ai = function (S, u) { try { if (S && S.walk && u && u.side === 'party' && u.ai) {
+      if (!S.walk.fight && u.hold) { S.acted = true; return; }
+      if (S.walk.fight && u.focus) { const T = S.units.find(x => x.id === u.focus); if (!T || !B.active(T)) delete u.focus; else if (B.dist(u, T) > 1 && B.goNear) { B.goNear(S, u, T); } } } } catch (e) {}
+  return ai0.apply(this, arguments); }; }
+/* ---------- отряд идёт цепочкой за героем, в такт, а не пошагово (Ник 7.12: «как в Ультиме 6 бегала четвёрка за героем —
+   это ж и лаги уберёт») ----------
+   На прогулке без драки: герой сделал ход — наёмники тут же встают на его след (через клетку друг от друга), без своих ходов
+   и без поиска пути. «Стоять здесь» — стоят. В драке — каждый сам, как в бою. */
+const CHAIN = {gap: 2};
+{ const mvC = B.move; B.move = function (S, u, c, r) { let path = null, from = null;
+    try { if (S && S.walk && !S.walk.fight && u && u.side === 'party' && !u.ai && u.ref) { from = {c: u.c, r: u.r}; const RC = B.reach(S, u), x = RC[B.key(c, r)]; path = x && x.path ? x.path : [from, {c, r}]; } } catch (e) { path = null; }
+    const res = mvC.apply(this, arguments);
+    try { if (path && S.walk && !S.walk.fight && (u.c !== from.c || u.r !== from.r)) { const W = S.walk; W.trail = (W.trail || []);
+        const stepped = path.slice(0, -1).filter(p => !(p.c === u.c && p.r === u.r)); for (const p of stepped) W.trail.unshift({c: p.c, r: p.r}); W.trail = W.trail.slice(0, 40);
+        const ms = S.units.filter(x => x.side === 'party' && x.ai && x.ref && B.active(x) && !x.hold && x.c != null).sort((a, b) => B.dist(a, from) - B.dist(b, from));
+        const taken = new Set([B.key(u.c, u.r)]); let k = CHAIN.gap - 1;
+        ms.forEach(m => { let spot = null;
+          for (; k < W.trail.length && !spot; k += 1) { const p = W.trail[k]; const key = B.key(p.c, p.r), oc = B.unitAt(S, p.c, p.r); if (taken.has(key) || (oc && oc !== m) || !B.passable(S, p.c, p.r)) continue; spot = p; }
+          if (!spot) return; taken.add(B.key(spot.c, spot.r)); m.c = spot.c; m.r = spot.r; m._chain = W.rnd || 0; m.face = u.face; k += CHAIN.gap - 1; });
+        try { if (B.BF && B.BF.touch) B.BF.touch(S); } catch (e) {} } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+    return res; }; }
+/* кто идёт цепочкой — своего хода на прогулке не тратит (ни пути, ни шагов — лагов нет) */
+{ const aiC = B.ai; B.ai = function (S, u) { try { if (S && S.walk && !S.walk.fight && u && u.side === 'party' && u.ai && u.ref && !u.hold && (S.walk.trail || []).length) { S.acted = true; return; } } catch (e) {} return aiC.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
