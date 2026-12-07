@@ -47410,8 +47410,13 @@ BF.dungeon = function (d, o) {
   const fight = d.fight || {}, at = fight.room != null ? fight.room : d.at, room = d.rooms[at];
   const gR = geo.rooms[at];
   const cx = gR.x + gR.w / 2, cy = gR.y + gR.h / 2;
-  let r0 = Math.round(cy * KY - H / 2); if (r0 & 1) r0--; const c0 = Math.round(cx * KX - W / 2);
-  const F = BF.blank(W, H, 'wall', o.bg || 'cave');
+  let r0 = Math.round(cy * KY - H / 2); if (r0 & 1) r0--; let c0 = Math.round(cx * KX - W / 2), FW = W, FH = H;
+  /* всё подземелье одним полем (прогулка, Ник 7.12: «отрисуй комнаты 1 в 1, как они на карте»): рамка — все каморы и ходы плана */
+  if (o.whole) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const grow = (a, b, c2, dd) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c2); y1 = Math.max(y1, dd); };
+    geo.rooms.forEach(q => { if (d.rooms[q.id].hidden && !d.seen[q.id]) return; grow(q.x, q.y, q.x + q.w, q.y + q.h); });
+    d.edges.forEach(e => { if (e.secret && !e.found) return; const cg = geo.cors[e.id]; if (cg) cg.cells.forEach(([x, y]) => grow(x, y, x + 1, y + 1)); });
+    c0 = Math.floor(x0 * KX) - 3; r0 = Math.floor(y0 * KY) - 3; if (r0 & 1) r0--; FW = Math.ceil(x1 * KX) + 4 - c0; FH = Math.ceil(y1 * KY) + 4 - r0; }
+  const F = BF.blank(FW, FH, 'wall', o.bg || 'cave'); if (o.whole) F.dgWhole = 1;
   F.base = 'floor'; F.night = true; F.noHorse = true; F.dense = false;
   F.bf = {kind: 'dungeon', room: at, exits: {}, c0, r0};
   const vis = e => !e.secret || e.found;
@@ -47422,7 +47427,7 @@ BF.dungeon = function (d, o) {
   const roomOf = (x, y, pad) => { for (const g of geo.rooms) { if (d.rooms[g.id].hidden && !d.seen[g.id]) continue; if (x >= g.x - pad && x < g.x + g.w + pad && y >= g.y - pad && y < g.y + g.h + pad) return g.id; } return null; };
   Object.values(F.cells).forEach(z => { const p = sz(z.c, z.r);
     let rid = roomOf(p.x, p.y, 0);
-    if (rid == null && cave) { const rr = roomOf(p.x, p.y, 0.45); if (rr != null && n1(z.c, z.r) < 0.42) rid = rr; } // пещера: неровные края наружу
+    if (rid == null && cave && !o.whole) { const rr = roomOf(p.x, p.y, 0.45); /* всё подземелье полем — без выпуклых краёв: соседние каморы не срастаются мимо ходов */ if (rr != null && n1(z.c, z.r) < 0.42) rid = rr; } // пещера: неровные края наружу
     if (rid != null) { z.t = 'floor'; z.room = rid;
       if (cave) { const g = geo.rooms[rid], m = Math.min(p.x - g.x, g.x + g.w - p.x, p.y - g.y, g.y + g.h - p.y); if (m < 0.55 && n1(z.c, z.r) > 0.64) { z.t = 'wall'; delete z.room; } }
       return; }
@@ -47432,7 +47437,9 @@ BF.dungeon = function (d, o) {
   // пещера: сталагмиты; курган: ниши; палаты: столпы
   const cellsOf = rid => Object.values(F.cells).filter(z => z.room === rid && z.t === 'floor');
   const onEdge = z => B.neigh(z.c, z.r).some(p => { const y = BF.at(F, p.c, p.r); return !y || y.t === 'wall'; });
-  const nearDoor = z => B.neigh(z.c, z.r).some(p => { const y = BF.at(F, p.c, p.r); return y && y.cor != null; }) || Object.values(F.cells).some(y => y.cor != null && B.dist(y, z) <= 2);
+  /* у хода — ближе двух шагов к клетке хода; заранее, одним проходом (всё подземелье полем — клеток много; прежде на каждую клетку — весь список) */
+  const NEARCOR = new Set(); Object.values(F.cells).forEach(y => { if (y.cor == null) return; NEARCOR.add(key(y.c, y.r)); B.neigh(y.c, y.r).forEach(p => { NEARCOR.add(key(p.c, p.r)); B.neigh(p.c, p.r).forEach(q => NEARCOR.add(key(q.c, q.r))); }); });
+  const nearDoor = z => NEARCOR.has(key(z.c, z.r));
   const visRooms = [...new Set(Object.values(F.cells).filter(z => z.room != null).map(z => z.room))];
   visRooms.forEach(rid => {
     const R0 = d.rooms[rid], cs = cellsOf(rid), g = geo.rooms[rid], main = rid === at;
@@ -48418,7 +48425,7 @@ BF.forBattle = function (g, spec, ctx) {
   if (spec.setupKey === 'dungeon') {
     if (!d || !Array.isArray(d.rooms) || !d.rooms.length || !C.dgGeom) return null;
     const f = d.fight || {}, rr = d.rooms[f.room != null ? f.room : d.at] || {}, API = C.DG_API || {}, fac = API.facById ? API.facById(d, rr.fac) : null, alarm = Math.max(fac ? fac.alarm || 0 : 0, d.alarm >= 5 ? d.alarm : 0);
-    const F = BF.dungeon(d, {bg: sf.bg, awake: alarm >= 2});
+    const F = BF.dungeon(d, {bg: sf.bg, awake: alarm >= 2, whole: !!spec.dgWhole}); // прогулка по подземелью — всё подземелье полем, 1 в 1 с картой (dg_walk.js)
     ctx.kind = 'dungeon'; ctx.d = d;
     const quiet = ['kazarma', 'zhiloe', 'karaul', 'kukhnya', 'sklad'].includes(rr.zone);
     ctx.stealth = !f.pend && spec.ambush !== 'foe' && (spec.ambush === 'party' || (alarm < 3 && (quiet || R.rand() < 0.45)));
@@ -49947,7 +49954,7 @@ BF.growNeed = function (S) {
   return Object.keys(need);
 };
 BF.growCheck = function (S) {
-  if (!S || !S.field || !S.field.big || S.noGrow) return 0;
+  if (!S || !S.field || !S.field.big || S.noGrow || (S.walk && S.walk.dg)) return 0; // камора подземелья по карте — не дорастает выдуманными ходами: край хода ведёт в соседнюю камору (Ник 7.12, s79)
   if (!S.field.grow) BF.growInit(S);
   let n = 0;
   for (let guard = 0; guard < 8; guard++) { const need = BF.growNeed(S); if (!need.length) break; need.forEach(sd => { n += BF.grow(S, sd); }); }
@@ -52891,7 +52898,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071929"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071929"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071929"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071929"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071929"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612072139"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612072139"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612072139"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612072139"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612072139"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54836,7 +54843,7 @@ function afterLoad() {
   try { const rc = !NET() && !g.pendingBattle && C.recapDue && C.recapDue(g) ? C.recapLines(g) : null; if (rc && rc.length) setTimeout(() => showRecap(rc), 450); } catch (e) {}
   if (g.pendingCreate > 0 && !C.alive(g).length && !g.net) { if (!(C.kidsWipeHeir && C.kidsWipeHeir(g))) return emptyPick(); save(); }
   if (g.pendingBattle) { const spec = rebuildSpec(g.pendingBattle); const snap = !NET() && battleSnapLoad();
-    if (snap) { try { TALK_OK = false; bspec = spec; battle = unpackBattle(snap); mode = null; sel = null; renderTop(); drawBattleScreen(); runAI(); return; } catch (e) { battle = null; } }
+    if (snap) { try { TALK_OK = false; bspec = spec; battle = unpackBattle(snap); if (battle && battle.walk && battle.walk.dg && !battle.walk.fight && battle.field && battle.field.grow) { battle = null; throw new Error('камора доросла выдуманными ходами — поднять заново'); } /* Ник 7.12, s79 */ mode = null; sel = null; renderTop(); drawBattleScreen(); runAI(); return; } catch (e) { battle = null; } }
     return startBattle(spec); }
   if (g.carryDead && !/^carry_dead/.test(g.scene || '')) return showScene('carry_dead');
   if (g.scene === 'map') return showMap();
@@ -55644,13 +55651,19 @@ function showMercTalk(id, log, later) {
   if (!qs.length && !ts.length && V.left && log.length < 2) log.push({nar: 1, text: `О чём могли, вы с ${C.Q && C.Q.decl ? C.Q.decl(V.name, V.sex).i : V.name} уже переговорили. Новое придёт с новыми днями.`});
   draw(qs.concat(ts, [bye()]));
 }
+let SC_PREV = null, SC_CUR = null; // какая сцена была перед этой: на улицу — только прямо из того, куда отходили (Ник 7.12, сборка 663)
 function showScene(id, talk) {
-  TALK_OK = false;
+  TALK_OK = false; SC_PREV = SC_CUR; SC_CUR = id;
   if (!(battle && NET() && fwAwayOf(myPid()))) battle = null; // в сети отошёл с поля в дом или разговор — поле живёт дальше (free_walk)
   if (id === 'map') return showMap();
   // с прогулки отходил поговорить или по делу — дело кончилось, снова на улицу (Ник 25.11)
   try { if (id === 'tw_resume' && g && !NETG() && g.twalk && g.twalk.snap && C.walkSpec) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } } } catch (e) { if (C.BF_DEBUG) console.error(e); } /* бой на поле кончился — снова поле (Ник 7.12) */
-  try { if (g && !NETG() && g.twalk && g.twalk.ret && g.twalk.snap && C.walkPlaceId && id === C.walkPlaceId(g) && g.twalk.node === g.loc && C.walkSpec) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  /* поговорил / сходил в дом — назад на улицу (Ник 25.11), но только когда вернулся прямо оттуда, куда отходил. Пошёл дальше
+     (окно дела, торговые ряды, лавка из разговора) — в меню места, там «Вернуться на улицу» (Ник 7.12: «диалоги выкидывают в город»,
+     «уйти возвращает назад»: прежде любое позднее попадание в меню места снова поднимало прогулку) */
+  try { if (g && !NETG() && g.twalk && g.twalk.ret && g.twalk.snap && C.walkPlaceId && id === C.walkPlaceId(g) && g.twalk.node === g.loc && C.walkSpec) {
+      if (g.twalk.retTo == null || SC_PREV === g.twalk.retTo) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } }
+      g.twalk.ret = 0; } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   const view = NETG(); viewPurse();
   if (g && g.net) g._viewPid = myPid(); // кто смотрит: тринька за общим столом показывает каждому своё (trinka.js)
   const sc = talk !== undefined || view ? C.sceneOf(g, id) : C.enter(g, id); if (!sc) return showMap();
@@ -55945,6 +55958,8 @@ function showShop(back, local) {
 
 /* ---------- карта края ---------- */
 function showMap() {
+  try { if (g && !NETG() && g.twalk && !g.pendingBattle && !battle && C.walkDrop) C.walkDrop(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } // ушли на карту — прогулка кончилась (не поднимется сама)
+  SC_CUR = 'map';
   if (C.dgMapClose) C.dgMapClose(); // режим карты подземелья — не поверх карты края
   if (window.W && W.isHex(g)) return showHexMap();
   TALK_OK = true; setTimeout(showMail, 700); setTimeout(showCompTalk, 1100);
@@ -59023,7 +59038,9 @@ function finishBattle() {
   const S = battle, spec = bspec;
   try { if (S && S.walk && S.walk.away) Object.keys(S.walk.away).forEach(p => fwComeBack(S, p, true)); } catch (e) { console.error(e); } // кто отошёл в дом — со всеми
   // прогулка по месту (town_walk.js): не бой — без итогов боя, сразу туда, куда ушли (в место, в лавку, в разговор)
-  if (S && S.walk && !S.walk.fight && C.walkFinish) { const r = withPurse(null, () => C.walkFinish(g, S), true) || {}; g.pendingBattle = null; battle = null; battleSnapClear(); save(); renderTop();
+  if (S && S.walk && !S.walk.fight && C.walkFinish) { const r = withPurse(null, () => C.walkFinish(g, S), true) || {}; g.pendingBattle = null; battle = null; battleSnapClear();
+    if (g.twalk && g.twalk.ret) g.twalk.retTo = r.shop ? 'shop' : r.swap ? 'swap' : r.scene || null; if (r.shop) SC_CUR = 'shop'; else if (r.swap) SC_CUR = 'swap'; // куда отошли с улицы
+    save(); renderTop();
     if (r.battle) return startBattle(r.battle); if (r.shop) return showShop(r.back || g.scene || 'free_place'); if (r.swap) return showSwap(r.back || 'free_place'); if (r.map) return showMap(); return showScene(r.scene || 'free_place'); }
   const res = withPurse(null, () => C.battleEnd(g, S, spec), true); lastRes = res;
   g.pendingBattle = null; battle = null; battleSnapClear();

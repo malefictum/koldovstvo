@@ -2350,6 +2350,44 @@ C.walkDoX.dgJump = (S, u, a, t, g) => { g = gOf(g); const to = +a.p; const why =
 { const wa0 = C.walkActs; C.walkActs = function (S, u) { const out = wa0.apply(this, arguments); try { if (S && S.walk && S.walk.dg && !S.walk.fight && u && !u.ai) { const g = gOf(), d = DG(g); if (d) d.rooms.forEach(r => { if (r.id !== d.at && d.seen[r.id]) out.push({v: 'dgJump', p: String(r.id), label: '', hidden: 1, grp: '_'}); }); } } catch (e) {} return out; }; }
 { const bp0 = B.bfPanel; B.bfPanel = function () { const L = bp0.apply(this, arguments); return Array.isArray(L) ? L.filter(x => !(x.k === 'tw' && x.v === 'dgJump')) : L; }; }
 
+/* ---------- дошёл до края поля по ходу — дальше, в ту камору (Ник 7.12, s79: «карта не двигается»: дойдя до края, отряд
+   упирался в темноту — кнопки перехода не было, если край — пол соседней каморы или камора за ней) ---------- */
+const exitTo = (S, x) => { const F = S.field, ex = F.bf && F.bf.exits; if (!x || !ex) return null; const to = ex[key(x.c, x.r)]; return to == null ? null : +to; };
+const firstHop = (g, to) => { const d = DG(g), ok = e => (!e.secret || e.found); const prev = {[d.at]: null}, q = [d.at];
+  while (q.length) { const x = q.shift(); if (x === to) break; d.edges.forEach(e => { if (!ok(e) || (e.a !== x && e.b !== x)) return; const y = e.a === x ? e.b : e.a; if (y in prev) return; prev[y] = x; q.push(y); }); }
+  if (!(to in prev)) return null; let y = to; while (prev[y] != null && prev[y] !== d.at) y = prev[y]; return y; };
+const exitChoice = (S, g, x) => { const to = exitTo(S, x); if (to == null) return null; const hop = firstHop(g, to); if (hop == null) return null; let sc = null; try { sc = C.sceneOf(g, 'dungeon'); } catch (e) { return null; }
+  return (sc.choices || []).find(c => c.dgTo === hop) || (sc.choices || []).find(c => c.dgDoor === hop) || null; };
+C.walkActsX.push((S, u, out, g) => { const W = S.walk; if (!W || !W.dg || W.fight || !u || u.ai || (S.field && S.field.dgWhole)) return; g = gOf(g); if (!DG(g)) return;
+  const cs = [{c: u.c, r: u.r}].concat(B.neigh(u.c, u.r)).map(p => B.cell(S, p.c, p.r)); for (const x of cs) { const c = exitChoice(S, g, x); if (!c) continue;
+    if (!out.some(a => a.v === 'dgAct' && a.p === c.label)) out.push({v: 'dgAct', p: c.label, label: String(c.label).replace(/\s*\([^)]*\)\s*$/, ''), title: c.label, grp: 'Камора', dis: c.dis || (c.if && !c.if(g) ? c.off || 'нельзя' : '')}); break; } });
+/* в одиночной игре — шагнул на край по ходу: идём дальше сами; в сети — решает вожатый (кнопка) */
+C.walkSenseX = C.walkSenseX || [];
+C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.over || !u || u.ai || !u.ref) return; const g = gOf(); if (!DG(g)) return;
+  if (S.field && S.field.dgWhole) return; /* всё подземелье полем — переходы по входу в камору (ниже), не по краю */
+  const x = B.cell(S, u.c, u.r); if (exitTo(S, x) == null) return; const c = exitChoice(S, g, x); if (!c || c.dis || (c.if && !c.if(g))) return;
+  if (g.net && g.net.own && (g.net.own[u.ref.id] || 'p0') !== (g.net.leader || 'p0')) { if (!W._exitSaid) { W._exitSaid = 1; lg(S, 'Ход ведёт дальше — куда идти отряду, решает вожатый.', 'round'); } return; }
+  if (u.fwTo) delete u.fwTo; const e = C.walkDoX.dgAct(S, u, {v: 'dgAct', p: c.label}, null, g); if (e) lg(S, e, ''); });
+
+/* ---------- всё подземелье одним полем (Ник 7.12: «отрисуй комнаты 1 в 1, как они на карте»): вошёл ногами в другую камору —
+   отряд там (d.at), по правилам подземелья: переход (время, ловушка, тревога, стража у порога). Новая камора — окно каморы;
+   враги, ловушка, сюжет — окно подземелья или бой; знакомая тихая — идём дальше, не останавливаясь. В сети камору меняет вожатый. */
+C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.over || !u || u.ai || !u.ref || !S.field || !S.field.dgWhole) return; const g = gOf(), d = DG(g); if (!d) return;
+  const x = B.cell(S, u.c, u.r); if (!x || x.room == null || x.room === d.at) return; const to = x.room;
+  if (g.net && g.net.own && (g.net.own[u.ref.id] || 'p0') !== (g.net.leader || 'p0')) return; // камору отряда меняет вожатый
+  let sc = null; try { sc = C.sceneOf(g, 'dungeon'); } catch (e) { return; } const c = (sc.choices || []).find(q => q.dgTo === to);
+  const back = why => { const y = B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).filter(z => z && z.room !== to && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r))[0]; if (y) { u.c = y.c; u.r = y.r; } delete u.fwTo; lg(S, why, 'bad'); };
+  if (!c) { if (C.FW_DEBUG) console.log('нет перехода', d.at, '→', to, (sc.choices || []).map(q => q.label + (q.dgTo != null ? '→' + q.dgTo : '')).join(' | ')); return; } if (c.dis || (c.if && !c.if(g))) return back('Дальше нельзя: ' + (c.off || c.dis || 'путь закрыт') + '.');
+  const seen0 = !!d.seen[to]; let res; try { res = C.choose(g, 'dungeon', c.i); } catch (e) { if (C.BF_DEBUG) console.error(e); return; }
+  (d.msg || []).forEach(m => lg(S, Array.isArray(m) ? m[1] : m, '')); delete u.fwTo;
+  const live = r => (r.foes || []).length > 0 && !r.cleared && !r.friendly;
+  if (res && typeof res === 'object' && res.battle) { W.end = {k: 'dg', res}; S.over = 'walk'; return; }
+  if (res && typeof res === 'string' && res !== 'dungeon') { W.end = {k: 'dg', res}; S.over = 'walk'; return; }
+  if (!DG(g)) { W.end = {k: 'dg', res: 'map'}; S.over = 'walk'; return; }
+  if (d.pending || live(d.rooms[d.at] || {})) { W.end = {k: 'dg', res: 'dungeon'}; S.over = 'walk'; return; }
+  if (!seen0) { W.end = {k: 'dg', res: 'next', fresh: 1}; S.over = 'walk'; return; }
+  try { C.dgSpots(S, g); } catch (e) {} lg(S, `Отряд входит: ${(((d.rooms[d.at] || {}).name) || 'камора').toLowerCase()}.`, 'round'); });
+
 /* ---------- новая камора: сперва окно подземелья (карта и описание) ---------- */
 { const da0 = C.walkDoX.dgAct; if (da0) C.walkDoX.dgAct = function (S, u, a, t, g) { g = gOf(g); const d = DG(g), seen0 = d ? Object.assign({}, d.seen) : {}; const r = da0.apply(this, arguments);
     try { const E = S.walk && S.walk.end; if (E && E.k === 'dg' && E.res === 'next' && d && DG(g) && !seen0[DG(g).at]) E.fresh = 1; } catch (e) {} return r; }; }

@@ -29141,7 +29141,7 @@ C.dgWalkBegin = function (g) { const d = DG(g); if (!d || foesHere(d)) return nu
 
 /* поле — камора подземелья (как для боя в ней), без врагов */
 const fb0 = BF.forBattle;
-BF.forBattle = function (g, spec, ctx) { if (spec && spec.setupKey === 'walk' && spec.dg && DG(g)) { const d = DG(g); const keep = d.fight; d.fight = null; try { const s2 = Object.assign({}, spec, {setupKey: 'dungeon'}); delete s2.dg; return fb0.call(this, g, s2, ctx || {}); } finally { d.fight = keep; } } return fb0.apply(this, arguments); };
+BF.forBattle = function (g, spec, ctx) { if (spec && spec.setupKey === 'walk' && spec.dg && DG(g)) { const d = DG(g); const keep = d.fight; d.fight = null; try { const s2 = Object.assign({}, spec, {setupKey: 'dungeon', dgWhole: 1}); /* Ник 7.12: «отрисуй комнаты 1 в 1, как на карте» — всё подземелье одним полем */ delete s2.dg; return fb0.call(this, g, s2, ctx || {}); } finally { d.fight = keep; } } return fb0.apply(this, arguments); };
 
 /* ---------- метки: где что делать ---------- */
 const kindOf = lab => { const L = String(lab);
@@ -29152,7 +29152,10 @@ const kindOf = lab => { const L = String(lab);
   if (/^(Заночевать|Выбраться наружу|Короткий привал)/.test(L) && !/воды/.test(L)) return 'any';
   if (/Напасть|Биться|Подкрасться|Принять бой|Затаиться и пропустить|Увести погоню|договорит|Сойтись на|уговор|Стравить|засаду|Переждать в темноте|отчитать|выманить|Подбить/.test(L)) return 'any';
   return 'feat'; };
-const featCell = (S, lab, room) => { const L = String(lab), cs = Object.values(S.field.cells).filter(z => z.room === room);
+/* клетки каморы — один раз на поле и камору (поле прогулки — всё подземелье, Ник 7.12: прежде каждый расчёт кнопок шёл по всему полю) */
+const RCS = new WeakMap(); const roomCells = (S, room) => { let m = RCS.get(S); const v = S.bfTerrV || 0; if (!m || m.v !== v || m.F !== S.field) { m = {v, F: S.field, by: {}}; RCS.set(S, m); }
+  if (!m.by[room]) { const all = Object.values(S.field.cells).filter(z => z.room === room), fl = all.filter(z => z.t === 'floor'); const cx = fl.length ? fl.reduce((a, z) => a + z.c, 0) / fl.length : 0, cy = fl.length ? fl.reduce((a, z) => a + z.r, 0) / fl.length : 0; m.by[room] = {all, fl, cx, cy}; } return m.by[room]; };
+const featCell = (S, lab, room) => { const L = String(lab), cs = roomCells(S, room).all;
   const find = ts => cs.find(z => ts.includes(z.t));
   const ctr = (() => { const fl = cs.filter(z => z.t === 'floor'); if (!fl.length) return cs[0]; const cx = fl.reduce((s, z) => s + z.c, 0) / fl.length, cy = fl.reduce((s, z) => s + z.r, 0) / fl.length; return fl.sort((a, b) => Math.hypot(a.c - cx, a.r - cy) - Math.hypot(b.c - cx, b.r - cy))[0]; })();
   if (/сундук|сокровищ/.test(L)) return find(['crate', 'chest', 'barrels']) || ctr;
@@ -29163,7 +29166,7 @@ const featCell = (S, lab, room) => { const L = String(lab), cs = Object.values(S
   if (/череп|рычаг|повернуть|нажать|Повернуть|Нажать/.test(L)) return find(['idol', 'niche', 'altar', 'rubble']) || ctr;
   return ctr; };
 const short = lab => String(lab).replace(/\s*\([^)]*\)\s*$/, '').replace(/^[А-ЯЁ][а-яё]+: /, '');
-const sideOf = (S, x, room) => { const fl = Object.values(S.field.cells).filter(z => z.room === room && z.t === 'floor'); if (!fl.length) return null; const cx = fl.reduce((s, z) => s + z.c, 0) / fl.length, cy = fl.reduce((s, z) => s + z.r, 0) / fl.length;
+const sideOf = (S, x, room) => { const RC = roomCells(S, room), fl = RC.fl; if (!fl.length) return null; const cx = RC.cx, cy = RC.cy;
   const dx = x.c - cx, dy = (x.r - cy) * 1.15; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n'); };
 C.dgSpots = function (S, g) { const d = DG(g); if (!d) return; const room = d.at; S.wildSpots = []; let sc = null; try { sc = C.sceneOf(g, 'dungeon'); } catch (e) {} if (!sc) return;
   (sc.choices || []).forEach(c => { if (c.i === 9800) return; const k = kindOf(c.label); if (k !== 'feat') return; const x = featCell(S, c.label, room); if (!x) return; if (!x.wf) { x.wf = {k: 'dg', lb: short(c.label).toLowerCase().slice(0, 28), labs: []}; S.wildSpots.push({c: x.c, r: x.r}); } x.wf.labs.push(c.label); }); };
@@ -29209,9 +29212,14 @@ C.walkDoX.dgAct = (S, u, a, t, g) => { const d = DG(g); if (!d) return 'Подз
   try { C.dgSpots(S, g); } catch (e) {} return ''; };
 
 /* ---------- старт и конец ---------- */
+/* всё подземелье полем (Ник 7.12): прогулка по селу ставит своих посреди поля (у колодца, а нет его — в середину); в подземелье середина поля —
+   чужая камора или камень. Свои — назад к входу в эту камору, на места, что поле для них и готовило */
+const homeParty = S => { const F = S.field; if (!F || !F.dgWhole || !F.spawn) return; const L = (F.spawn.partyCells || []).map(([c, r]) => B.cell(S, c, r)).filter(z => z && B.passable(S, z.c, z.r));
+  const us = S.units.filter(u => u.side === 'party' && !u.dead && u.c != null); if (!L.length || !us.length) return; const keep = us.map(u => [u.c, u.r]); us.forEach(u => { u.c = -99; u.r = -99; });
+  us.forEach((u, i) => { const z = L.find(y => !B.unitAt(S, y.c, y.r)); if (z) { u.c = z.c; u.r = z.r; } else { u.c = keep[i][0]; u.r = keep[i][1]; } }); if (BF.touch) BF.touch(S); };
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
-  try { if (S && S.walk && spec && spec.dg && !S.walk._dgDone) { S.walk._dgDone = 1; S.walk.dg = 1; S.walk.wild = 0; S.field.fog = true; C.dgSpots(S, g); const d = DG(g);
+  try { if (S && S.walk && spec && spec.dg && !S.walk._dgDone) { S.walk._dgDone = 1; S.walk.dg = 1; S.walk.wild = 0; S.field.fog = true; homeParty(S); C.dgSpots(S, g); const d = DG(g);
       S.log.forEach(l => { if (typeof l.t === 'string') l.t = l.t.replace(/^Ночь, темень/, 'Под землёй темень').replace(/^Ночь\. /, 'Под землёй темно. '); }); lg(S, `Отряд расходится по каморе, светя под ноги.${(d.rooms[d.at] || {}).name ? ' Здесь — ' + (d.rooms[d.at].name || '').toLowerCase() + '.' : ''} Стены, ходы, всё, что лежит, — можно потрогать руками.`, 'round'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return S; };
 const wf0 = C.walkFinish;
