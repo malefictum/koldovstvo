@@ -1262,10 +1262,24 @@ G.B = B;
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.rollMagic || !C.magicId) return;
+/* чары из молитв и заклинаний, приспособленные под наряд (Ник 7.12: «обычных прибавок нет; спасброски, защита от типов урона,
+   регенерация — из нашего ассортимента молитв и заклинаний»). Только на нарядах, ложатся в начале каждого боя. */
+const RP = {
+  ob_shchit: {name: 'Чародейский щит', effect: 'Вражьи чары, направленные на носящего, иногда гаснут; чем выше ступень, тем чаще (как «Магический щит»).'},
+  ob_smert: {name: 'Оберег от смерти', flat: 1, effect: 'Раз в бой первый смертельный удар оставляет носящего с одним хитом (как «Защита от Смерти»).'},
+  ob_kamen: {name: 'Каменная кожа', effect: 'В начале боя кожа твердеет: удары оружием по носящему слабеют втрое, пока кожа не впитает свою меру урона; ступень — мера больше (как «Каменная кожа»).'},
+  ob_vihr: {name: 'Вихрь', effect: 'Ветер вокруг носящего сбивает стрелы, болты и метательное; ступень — сильнее (как «Воздушная броня», только от стрел).'},
+  ob_ogon: {name: 'Несгораемость', flat: 1, effect: 'Урон огнём по носящему вдвое меньше (как «Защита от Огня»).'},
+  ob_holod: {name: 'Нестужа', flat: 1, effect: 'Урон холодом по носящему вдвое меньше (как «Защита от Холода»).'},
+  ob_molniya: {name: 'Громоотвод', flat: 1, effect: 'Урон молнией по носящему вдвое меньше (как «Защита от Молнии»).'},
+  ob_otvar: {name: 'Отвар героя', effect: 'В начале боя у носящего временные хиты; ступень — больше (как «Отвар Героя»).'},
+};
+if (C.EN) Object.entries(RP).forEach(([id, x]) => { if (!C.EN[id]) C.EN[id] = {id, kind: 'свойство', name: x.name, effect: x.effect, robe: 1}; });
+const FLAT = new Set(Object.keys(RP).filter(k => RP[k].flat));
 const ROBE_P = ['sila_ogon', 'sila_holod', 'sila_molniya', 'sila_kislota', 'sila_smert', 'sila_yad', 'sila_sveta', 'zapas_sily', 'zapas_sily',
   'zashch_magiya', 'zashch_razuma', 'mudrost', 'razum', 'ocharovanie', 'udacha', 'udacha_mudryh', 'udacha_lovkih', 'udacha_stoykih',
   'zashch_ogon', 'zashch_holod', 'zashch_molniya', 'zashch_yad', 'zashch_kislota', 'zashch_smert', 'zashch_svet',
-  'krepost', 'regeneratsiya', 'maskirovka', 'nochnoe_zrenie', 'zdravie'];
+  'krepost', 'regeneratsiya', 'regeneratsiya', 'maskirovka', 'nochnoe_zrenie', 'zdravie'].concat(Object.keys(RP), Object.keys(RP));
 const dressBases = () => Object.keys(C.WEAR || {}).filter(id => C.WEAR[id] && C.WEAR[id].slot === 'dress' && R.item(id));
 C.robeBases = dressBases;
 const CURSES = () => Object.values(C.EN || {}).filter(x => x.kind === 'проклятое свойство').map(x => x.id);
@@ -1277,7 +1291,7 @@ C.rollRobe = function (L, opt) {
   /* под колдуна отряда: мужская рубаха ведьме ни к чему */
   let pool = B; try { const g = C.__g, cs = g && C.alive ? C.alive(g).filter(C.robeSees) : []; if (cs.length && C.dressSex) { const sx = R.pick(cs).sex || 'm'; const f = B.filter(id => { const s0 = C.dressSex(id); return !s0 || s0 === sx; }); if (f.length) pool = f; } } catch (e) {}
   const base = R.pick(pool), n = 1 + (L >= 5 && R.rand() < 0.35 ? 1 : 0) + (L >= 10 && R.rand() < 0.2 ? 1 : 0);
-  const props = R.shuffle([...new Set(ROBE_P)]).slice(0, n).map(id => ({id, lvl: Math.max(1, Math.min(cap, 5, 1 + Math.floor(R.rand() * Math.ceil(L / 4))))}));
+  const props = R.shuffle([...new Set(ROBE_P)]).slice(0, n).map(id => ({id, lvl: FLAT.has(id) ? 1 : Math.max(1, Math.min(cap, 5, 1 + Math.floor(R.rand() * Math.ceil(L / 4))))}));
   let special = '';
   if (R.rand() < 0.15 + L * 0.01) { const sp = R.pick((DATA.spells || []).filter(s => s.circle >= 1 && s.circle <= Math.min(4, 1 + Math.floor(L / 4)) && R.Spells && R.Spells.battleUsable(s))); if (sp) special = `v.${sp.id}.${2 + R.d(4)}`; }
   const curse = opt.noCurse ? '' : (R.rand() < (opt.curse != null ? opt.curse : 0.1) ? R.pick(CURSES()) : '');
@@ -1298,6 +1312,17 @@ R.item = function (id) { const x = item0.apply(this, arguments);
   try { if (x && !x._robeNote && C.isMagic && C.isMagic(id) && C.isRobe(id)) { x._robeNote = 1;
     x.notes = (x.notes ? x.notes + ' · ' : '') + 'Чары в наряде слышат только колдун и книжник; на другом это просто одежда.'; } } catch (e) {}
   return x; };
+/* в бою: чары наряда ложатся на носящего (sumProp видит наряд только у колдуна и книжника — magic.js) */
+const B = G.B;
+if (B && B.fromHero && C.sumProp) { const fh0 = B.fromHero; B.fromHero = function (h) { const u = fh0.apply(this, arguments);
+  try { if (u && h && C.robeSees(h) && h.eq && C.isMagic(h.eq.dress)) { const l = id => C.sumProp(h, id), LONG = 999; u.fx = u.fx || {};
+      if (l('ob_shchit')) u.fx.ward = {n: LONG, p: Math.min(0.6, 0.12 * l('ob_shchit')), robe: 1};
+      if (l('ob_smert')) u.fx.deathWard = {n: LONG, robe: 1};
+      if (l('ob_kamen')) u.fx.stone = {n: LONG, left: (4 + (h.level || 1)) * l('ob_kamen'), robe: 1};
+      if (l('ob_vihr')) u.fx.robeWind = {n: LONG, defR: 2 * l('ob_vihr'), robe: 1};
+      [['ob_ogon', 'fire'], ['ob_holod', 'ice'], ['ob_molniya', 'storm']].forEach(([k, e]) => { if (l(k)) u.fx['res_' + e] = {n: LONG, robe: 1}; });
+      if (l('ob_otvar')) u.thp = Math.max(u.thp || 0, R.dice(l('ob_otvar') + 'd6')); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return u; }; }
 /* стартовый набор книжника и чаровника: без стёганки — простой наряд */
 const CAST = ['knizhnik', 'charovnik'];
 const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls)) return; const b = h.eq.body; if (b && R.baseId(b) === 'steganka') { h.eq.body = null; const i = (h.inv || []).indexOf(b); if (i >= 0) h.inv.splice(i, 1); }
@@ -1320,10 +1345,24 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.rollMagic || !C.magicId) return;
+/* чары из молитв и заклинаний, приспособленные под наряд (Ник 7.12: «обычных прибавок нет; спасброски, защита от типов урона,
+   регенерация — из нашего ассортимента молитв и заклинаний»). Только на нарядах, ложатся в начале каждого боя. */
+const RP = {
+  ob_shchit: {name: 'Чародейский щит', effect: 'Вражьи чары, направленные на носящего, иногда гаснут; чем выше ступень, тем чаще (как «Магический щит»).'},
+  ob_smert: {name: 'Оберег от смерти', flat: 1, effect: 'Раз в бой первый смертельный удар оставляет носящего с одним хитом (как «Защита от Смерти»).'},
+  ob_kamen: {name: 'Каменная кожа', effect: 'В начале боя кожа твердеет: удары оружием по носящему слабеют втрое, пока кожа не впитает свою меру урона; ступень — мера больше (как «Каменная кожа»).'},
+  ob_vihr: {name: 'Вихрь', effect: 'Ветер вокруг носящего сбивает стрелы, болты и метательное; ступень — сильнее (как «Воздушная броня», только от стрел).'},
+  ob_ogon: {name: 'Несгораемость', flat: 1, effect: 'Урон огнём по носящему вдвое меньше (как «Защита от Огня»).'},
+  ob_holod: {name: 'Нестужа', flat: 1, effect: 'Урон холодом по носящему вдвое меньше (как «Защита от Холода»).'},
+  ob_molniya: {name: 'Громоотвод', flat: 1, effect: 'Урон молнией по носящему вдвое меньше (как «Защита от Молнии»).'},
+  ob_otvar: {name: 'Отвар героя', effect: 'В начале боя у носящего временные хиты; ступень — больше (как «Отвар Героя»).'},
+};
+if (C.EN) Object.entries(RP).forEach(([id, x]) => { if (!C.EN[id]) C.EN[id] = {id, kind: 'свойство', name: x.name, effect: x.effect, robe: 1}; });
+const FLAT = new Set(Object.keys(RP).filter(k => RP[k].flat));
 const ROBE_P = ['sila_ogon', 'sila_holod', 'sila_molniya', 'sila_kislota', 'sila_smert', 'sila_yad', 'sila_sveta', 'zapas_sily', 'zapas_sily',
   'zashch_magiya', 'zashch_razuma', 'mudrost', 'razum', 'ocharovanie', 'udacha', 'udacha_mudryh', 'udacha_lovkih', 'udacha_stoykih',
   'zashch_ogon', 'zashch_holod', 'zashch_molniya', 'zashch_yad', 'zashch_kislota', 'zashch_smert', 'zashch_svet',
-  'krepost', 'regeneratsiya', 'maskirovka', 'nochnoe_zrenie', 'zdravie'];
+  'krepost', 'regeneratsiya', 'regeneratsiya', 'maskirovka', 'nochnoe_zrenie', 'zdravie'].concat(Object.keys(RP), Object.keys(RP));
 const dressBases = () => Object.keys(C.WEAR || {}).filter(id => C.WEAR[id] && C.WEAR[id].slot === 'dress' && R.item(id));
 C.robeBases = dressBases;
 const CURSES = () => Object.values(C.EN || {}).filter(x => x.kind === 'проклятое свойство').map(x => x.id);
@@ -1335,7 +1374,7 @@ C.rollRobe = function (L, opt) {
   /* под колдуна отряда: мужская рубаха ведьме ни к чему */
   let pool = B; try { const g = C.__g, cs = g && C.alive ? C.alive(g).filter(C.robeSees) : []; if (cs.length && C.dressSex) { const sx = R.pick(cs).sex || 'm'; const f = B.filter(id => { const s0 = C.dressSex(id); return !s0 || s0 === sx; }); if (f.length) pool = f; } } catch (e) {}
   const base = R.pick(pool), n = 1 + (L >= 5 && R.rand() < 0.35 ? 1 : 0) + (L >= 10 && R.rand() < 0.2 ? 1 : 0);
-  const props = R.shuffle([...new Set(ROBE_P)]).slice(0, n).map(id => ({id, lvl: Math.max(1, Math.min(cap, 5, 1 + Math.floor(R.rand() * Math.ceil(L / 4))))}));
+  const props = R.shuffle([...new Set(ROBE_P)]).slice(0, n).map(id => ({id, lvl: FLAT.has(id) ? 1 : Math.max(1, Math.min(cap, 5, 1 + Math.floor(R.rand() * Math.ceil(L / 4))))}));
   let special = '';
   if (R.rand() < 0.15 + L * 0.01) { const sp = R.pick((DATA.spells || []).filter(s => s.circle >= 1 && s.circle <= Math.min(4, 1 + Math.floor(L / 4)) && R.Spells && R.Spells.battleUsable(s))); if (sp) special = `v.${sp.id}.${2 + R.d(4)}`; }
   const curse = opt.noCurse ? '' : (R.rand() < (opt.curse != null ? opt.curse : 0.1) ? R.pick(CURSES()) : '');
@@ -1356,6 +1395,17 @@ R.item = function (id) { const x = item0.apply(this, arguments);
   try { if (x && !x._robeNote && C.isMagic && C.isMagic(id) && C.isRobe(id)) { x._robeNote = 1;
     x.notes = (x.notes ? x.notes + ' · ' : '') + 'Чары в наряде слышат только колдун и книжник; на другом это просто одежда.'; } } catch (e) {}
   return x; };
+/* в бою: чары наряда ложатся на носящего (sumProp видит наряд только у колдуна и книжника — magic.js) */
+const B = G.B;
+if (B && B.fromHero && C.sumProp) { const fh0 = B.fromHero; B.fromHero = function (h) { const u = fh0.apply(this, arguments);
+  try { if (u && h && C.robeSees(h) && h.eq && C.isMagic(h.eq.dress)) { const l = id => C.sumProp(h, id), LONG = 999; u.fx = u.fx || {};
+      if (l('ob_shchit')) u.fx.ward = {n: LONG, p: Math.min(0.6, 0.12 * l('ob_shchit')), robe: 1};
+      if (l('ob_smert')) u.fx.deathWard = {n: LONG, robe: 1};
+      if (l('ob_kamen')) u.fx.stone = {n: LONG, left: (4 + (h.level || 1)) * l('ob_kamen'), robe: 1};
+      if (l('ob_vihr')) u.fx.robeWind = {n: LONG, defR: 2 * l('ob_vihr'), robe: 1};
+      [['ob_ogon', 'fire'], ['ob_holod', 'ice'], ['ob_molniya', 'storm']].forEach(([k, e]) => { if (l(k)) u.fx['res_' + e] = {n: LONG, robe: 1}; });
+      if (l('ob_otvar')) u.thp = Math.max(u.thp || 0, R.dice(l('ob_otvar') + 'd6')); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return u; }; }
 /* стартовый набор книжника и чаровника: без стёганки — простой наряд */
 const CAST = ['knizhnik', 'charovnik'];
 const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls)) return; const b = h.eq.body; if (b && R.baseId(b) === 'steganka') { h.eq.body = null; const i = (h.inv || []).indexOf(b); if (i >= 0) h.inv.splice(i, 1); }
