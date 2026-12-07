@@ -1,3 +1,64 @@
+/* item_prof.js */
+/* Колдовство — вещь в умелых руках (Ник 6.12: «у нас куча предметов и куча профессий. Распредели, какие предметы ты можешь
+   использовать от какого уровня профессии. А без них они эффективны на 25%»).
+   • У вещи — своя наука (C.IP). Нужная ступень — по выделке: простая и добротная — «обучен», мастерская — «профессионал»,
+     дивная — «мастер», чудесная — «эксперт». Ниже ступени — вещь даёт четверть своей пользы.
+   • Где сказывается: снасти (воровской набор, инструменты, знак веры, набор лекаря — tools.js), подходы с вещью (approach_vars.js),
+     седло и конская броня (profs.js, mounted.js, traders_more.js), котелок и пряности (items_alive.js), удочка и сеть (wild_walk.js),
+     точильный камень и меняльные весы (raw_a.js), печатка (wear.js), тетрадь (notebook.js — пергамент и чернила).
+   • Оружие и броня — по-старому: ими владеют по классу и науке оружия (Ник 6.12 согласился на раскладку без них). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+C.IP_LOW = C.IP_LOW || 0.25;
+/* вещь → наука */
+const IP = C.IP = Object.assign({
+  vorovskoy_nabor: 'vzlom', zamok_grubyy: 'zamki', zamok_dobryy: 'zamki', larets_s_zamkom: 'zamki',
+  gusli: 'muzyka', gudok_ili_dudka: 'muzyka', gusli_zvonchatye_masterskie: 'muzyka',
+  obereg_znak_boga: 'vera', znak_zvezdy: 'vera', svyatynya_idol_reznoy_znak: 'vera', svyataya_voda_flyaga: 'vera',
+  nabor_lekarya: 'medicina', tselebnyy_sbor_20_zavarok: 'medicina', bodryashchiy_sbor_20_zavarok: 'medicina',
+  verevka_penkovaya_15_m: 'alpinist', verevka_shelkovaya_15_m: 'alpinist', koshka_kryuk: 'alpinist', kryuk_skalnyy: 'alpinist', lestnitsa_verevochnaya_3_m: 'alpinist', blok_s_verevkami: 'alpinist',
+  udochka_s_kryuchkami: 'rybalka', set_rybolovnaya_3_3_m: 'rybalka',
+  kotelok_zheleznyy: 'povar', pryanosti_prostye: 'povar', pryanosti_zhguchie: 'povar', pryanosti_zamorskie_perets_shafran: 'povar', perets_chernyy: 'povar', izyum: 'povar',
+  sedlo_verhovoe: 'ezda', shpory: 'ezda', steganyy_konskiy_dospeh: 'ezda', kozhanyy_konskiy_dospeh: 'ezda', kolchuzhnaya_popona: 'ezda', cheshuychatyy_konskiy_dospeh_nepolnyy: 'ezda', cheshuychatyy_konskiy_dospeh: 'ezda', plastinchatyy_konskiy_dospeh: 'ezda',
+  tochilnyy_kamen: 'kuzn', vesy_menyalnye: 'torgovlya', persten_pechatka: 'diplomat',
+  pergament_list: 'rech', chernila_puzyrek: 'rech', pisalo_i_beresta_10_listov: 'rech',
+  sklyanka_steklyannaya: 'zelya', korchazhka_glinyanaya_pod_zele: 'zelya', kniga_char_pustaya_pergament: 'svitki',
+  maslo_goryuchee_grecheskiy_ogon: 'w_met'}, C.IP || {});
+const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const bonusOf = id => { try { if (C.isMagic && C.isMagic(id)) { const o = C.magicParse(id); return (o && o.bonus) || 0; } } catch (e) {} const b = base(id); return C.TOOL && C.TOOL[b] && C.TOOL[b].base ? C.TOOL[b].base : 0; };
+/* нужная ступень по выделке */
+C.ipNeed = id => { const b = bonusOf(id); return b >= 4 ? 4 : b >= 3 ? 3 : b >= 2 ? 2 : 1; };
+C.ipProf = id => IP[base(id)] || null;
+/* польза вещи в руках героя: 1 — в полную силу, C.IP_LOW — без науки */
+C.ipEff = function (h, id) { const p = C.ipProf(id); if (!p || !h) return 1; const t = C.profTier ? C.profTier(h, p) : 0; return t >= C.ipNeed(id) ? 1 : C.IP_LOW; };
+/* у отряда: лучшая рука из тех, у кого вещь есть (или у всех, если вещь общая) */
+C.ipEffG = function (g, id, any) { const L = (C.alive(g) || []).concat(g.mercs || []).filter(h => h && Array.isArray(h.inv)); const b = base(id);
+  const hold = L.filter(h => h.inv.some(x => base(x) === b)); const who = any || !hold.length ? L : hold; return who.reduce((m, h) => Math.max(m, C.ipEff(h, (h.inv.find(x => base(x) === b)) || id)), C.ipProf(id) ? C.IP_LOW : 1); };
+/* шанс, что вещь в неумелых руках сработала (для пользы «да или нет») */
+C.ipRoll = (eff) => eff >= 1 || R.rand() < eff;
+
+/* ---------- снасти: прибавка — по руке ---------- */
+const PK = {thief: 'vzlom', music: 'muzyka', holy: 'vera', heal: 'medicina'};
+if (C.heroTool) { const ht0 = C.heroTool; C.heroTool = function (h, kind) { const t = ht0.apply(this, arguments); if (!t || !h || !PK[kind]) return t;
+  const need = t.bonus >= 4 ? 4 : t.bonus >= 3 ? 3 : t.bonus >= 2 ? 2 : 1, tier = C.profTier ? C.profTier(h, PK[kind]) : 0; if (tier >= need) return t;
+  return Object.assign({}, t, {bonus: Math.floor(t.bonus * C.IP_LOW), props: C.IP_LOW >= 1 ? t.props : [], weak: 1}); }; }
+
+/* ---------- подписи к вещам: какая наука нужна ---------- */
+const NAME = id => (C.PROF && C.PROF[id] && C.PROF[id].name) || id;
+Object.keys(IP).forEach(id => { const x = DATA.items[id]; if (!x || x._ipNote) return; x._ipNote = 1; const nt = String(x.notes || '').trim();
+  x.notes = (nt ? nt + (/[.!?»]$/.test(nt) ? ' ' : '. ') : '') + `В руках без науки «${NAME(IP[id])}» — лишь малая доля пользы.`; });
+/* в «Состоянии» — что носит впустую */
+if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && Array.isArray(h.inv)) { const weak = [...new Set(h.inv.filter(id => C.ipProf(id) && C.ipEff(h, id) < 1).map(id => ((R.item(id) || {}).name || '').replace(/\s*\(.*\)/, '').replace(/,.*$/, '').replace(/\s*\d.*$/, '').toLowerCase()).filter(Boolean))].slice(0, 4);
+      if (weak.length) out.push({t: 'не по руке: ' + weak.join(', '), cls: '', why: 'Без нужной науки эти вещи дают лишь малую долю пользы. Учиться — у наставников.'}); } } catch (e) {}
+  return out; }; }
+/* стартовый лист и пузырёк каждому герою (Ник 6.12: «тетрадь — делаем») */
+if (R.giveKit) { const gk0 = R.giveKit; R.giveKit = function (h) { const r = gk0.apply(this, arguments); try { if (h && h.kind !== 'merc' && Array.isArray(h.inv)) { if (!h.inv.includes('pergament_list')) h.inv.push('pergament_list'); if (!h.inv.includes('chernila_puzyrek')) h.inv.push('chernila_puzyrek'); } } catch (e) {} return r; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* notebook.js */
 /* Колдовство — тетрадь: что не записал, то забыл (Ник 6.12: «Если твой герой не носит бумагу, он не может записать, где что видел.
    Подземелья и прочее станут видны, когда герой случайно зайдёт на эту клетку. Если ему говорили, что это, — видит название,

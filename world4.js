@@ -2296,6 +2296,14 @@ const fixFaces = g => { try { Object.values(g.bansh || {}).forEach(b => { if (b 
 { const so9 = C.sceneOf; C.sceneOf = function (g) { if (g && (g.bansh || g.kvLoc) && !g._faceFix) { g._faceFix = 1; fixFaces(g); } return so9.apply(this, arguments); }; }
 
 /* ломаная речь: пока не знаешь её языка, лесная говорит наполовину по-своему (Ник 28.11: «она говорит нормально — я что, знаю их язык?») */
+/* Ник 7.12: «в финале диалога косяки лесных спасённых для женского пола» — героине она подруга и сестра, не «мой сильный» */
+const FEM_SWAP = [[/Ты пришёл/g, 'Ты пришла'], [/ты пришёл/g, 'ты пришла'], [/\[moy:мой\]/g, '[moy:моя]'], [/\[moy:Мой\]/g, '[moy:Моя]'], [/\[silny:сильный\]/g, '[silny:сильная]'],
+  [/пришёл —/g, 'пришла —'], [/\] пришёл/g, '] пришла'], [/как ты молчал/g, 'как ты молчала'], [/наши мужчины/g, 'наши старшие женщины'], [/у меня муж не жадный/g, 'у меня сестра не жадная'],
+  [/ты кто ему\? Я говорю — его\. Они не понимают\. У вас „его“ — это корова/g, 'ты кто ей? Я говорю — её. Они не понимают. У вас „её“ — это корова'],
+  [/«\[ditya:Дитя\] хочу\. От тебя\. Не сейчас — когда \[solnce:солнце\] повернёт\. Травы знают, когда»/g, '«Ты меня из бани вывела — я тебе теперь сестра по Кругу. У нас такое до смерти помнят»'],
+  [/Ты меня балуешь/g, 'Ты меня балуешь, сестра']];
+const femFor = (h, p, t) => (h && h.sex === 'f' && p && p.sex === 'f') ? FEM_SWAP.reduce((x, [a, b]) => x.replace(a, b), String(t)) : t;
+C.forestFem = femFor;
 const BROKEN_G = ['«[horosho:Хорошо]! Ты пришёл… [moy:мой]», — {n} путает слова, половину говорит на своём и помогает себе руками.',
   '«[voda:Вода] — носить. Ты — [silny:сильный]. Помоги», — {n} суёт вам ведро и смеётся над вашим лицом.',
   '«[les:Лес] шумит — к гостю. [horosho:Хорошо]», — говорит {n}, а остальное договаривает глазами и пальцами.',
@@ -2303,7 +2311,7 @@ const BROKEN_G = ['«[horosho:Хорошо]! Ты пришёл… [moy:мой]»
   '«[ogon:Огонь] есть, [voda:вода] есть, ты — есть. [horosho:Хорошо]», — {n} перечисляет, загибая пальцы, и довольна.'];
 const knownOf = (h, ppl) => (h && h.wifeLang && h.wifeLang[ppl]) || (C.speaks && C.speaks(h, ppl)) ? 1 : Math.min(1, ((h && h.wifeTongue && h.wifeTongue[ppl]) || 0) / K().TONGUE);
 C.forestBroken = function (g, h, p, salt) { const ppl = p.ppl, known = knownOf(h, ppl); if (known >= 1) return null; const L = LEX[ppl] || LEX.loss; let i = 0;
-  return pk(BROKEN_G, salt).replace(/\{n\}/g, p.n).replace(/\[(\w+):([^\]]+)\]/g, (m, k, ru) => { i++; const own = (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; }); };
+  return femFor(h, p, pk(BROKEN_G, salt)).replace(/\{n\}/g, p.n).replace(/\[(\w+):([^\]]+)\]/g, (m, k, ru) => { i++; const own = (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; }); };
 { const so10 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so10.apply(this, arguments);
   try { if (sc && id === 'kv_local' && sc.lines && sc.lines.length) { const r = C.kvLocOf && C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid);
     if (r && h && (r.forest || r.fromBansh) && !r.junior) { const p = {n: String(r.n || '').split(' ')[0], sex: r.sex, ppl: r.banshPpl || r.ppl}, tr = C.interpreter ? C.interpreter(g, p.ppl) : null;
@@ -2325,7 +2333,7 @@ const FTALK = ['«Здесь [horosho:хорошо]. Крыша есть. Хле
   '«У нас говорят: [ogon:огонь] не спрашивает, чьи дрова. Я — не спрашиваю, где ты ночуешь. Приходи — и [horosho:хорошо]»',
   '{n} показывает вам пучок трав над дверью: «Это от лихорадки. Это — от серых. Это — чтобы ты [eshche:ещё] пришёл». Последний пучок — самый большой.'];
 const tokFill = (t, p, h, salt) => { const ppl = p.ppl, known = knownOf(h, ppl), L = LEX[ppl] || LEX.loss; let i = 0;
-  return t.replace(/\{n\}/g, p.n).replace(/\[(\w+):([^\]]+)\]/g, (m, k, ru) => { i++; const own = known < 1 && (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; }); };
+  return femFor(h, p, t).replace(/\{n\}/g, p.n).replace(/\[(\w+):([^\]]+)\]/g, (m, k, ru) => { i++; const own = known < 1 && (hsh(salt + '|' + i) % 100) >= known * 100; const w = L[k] || ru; return own ? (/^[А-ЯЁ]/.test(ru) ? cap(w) : w) : ru; }); };
 /* гостинец лесной жене (Ник 30.11): ей не стыдно и не страшно — она и так твоя; мало — не обида, много — «отнеси нашим» */
 const GIFT_F = {low: ['{n} вертит в пальцах простую ленточку и улыбается: «От тебя и нитка — подарок». Вплетает в косу тут же.', '{n} прячет гостинец за пазуху: «Маленькое — это хорошо. Маленькое не отнимут»'],
   cold: ['{n} благодарит кивком и убирает гостинец в сундук. «Спасибо. А посидишь со мной — будет ещё лучше».', '{n} гладит подарок ладонью: «Хорошо. Но тебя бы — подольше»'],
@@ -2343,7 +2351,7 @@ if (C.kvLocalWhy) { const lw2 = C.kvLocalWhy; C.kvLocalWhy = function (g, r, wha
         .map(c => (c.label === 'Поговорить' && !c._ft) ? Object.assign({}, c, {_ft: 1, dis: r.talkDay === day(g) ? 'сегодня уже говорили' : undefined, do: g2 => { const x = C.kvLocOf(g2, r.id), hh = heroById(g2, x.hid); x.talkDay = day(g2); x.ftN = (x.ftN || 0) + 1; g2.kvTopic = null;
           if (C.wifeNightLang) { const L0 = C.wifeNightLang(g2, hh, p.ppl, p.n); if (L0) C.note(g2, L0); }
           g2.kvLast = tokFill(FTALK[(x.ftN + hsh(x.id)) % FTALK.length], p, hh, x.id + x.ftN); return 'kv_local'; }}) : c)
-        .map(c => (c.label === 'Принести гостинец' && !c._fg) ? Object.assign({}, c, {_fg: 1, do: function (g2) { const res = c.do.apply(this, arguments); try { const t0 = String(g2.kvLast || ''), md = g2.kvGiftMood || (/поджимает губы|хмыкает|Обиделс/.test(t0) ? 'low' : /без огонька|И только/.test(t0) ? 'cold' : /с ума сошёл|Это слишком/.test(t0) ? 'much' : /в сундук|Угадала|подарок/.test(t0) ? 'ok' : ''); if (md && GIFT_F[md]) g2.kvLast = fillAll(pk(GIFT_F[md], r.id + day(g2)), p, heroById(g2, r.hid)); } catch (e) {} return res; }}) : c)
+        .map(c => (c.label === 'Принести гостинец' && !c._fg) ? Object.assign({}, c, {_fg: 1, do: function (g2) { const res = c.do.apply(this, arguments); try { const t0 = String(g2.kvLast || ''), md = g2.kvGiftMood || (/поджимает губы|хмыкает|Обиделс/.test(t0) ? 'low' : /без огонька|И только/.test(t0) ? 'cold' : /с ума сошёл|Это слишком/.test(t0) ? 'much' : /в сундук|Угадала|подарок/.test(t0) ? 'ok' : ''); if (md && GIFT_F[md]) { const hh0 = heroById(g2, r.hid); g2.kvLast = femFor(hh0, p, fillAll(pk(GIFT_F[md], r.id + day(g2)), p, hh0)); } } catch (e) {} return res; }}) : c)
         .map(c => (c.label === 'Остаться на ночь' && !c._fn) ? Object.assign({}, c, {_fn: 1, dis: r.nightDay === day(g) ? 'сегодня уже' : undefined, do: function (g2) {
           const T = C.KVT || {}, ns = T.nightSay, gm = T.guestMorning; T.nightSay = null; T.guestMorning = Object.assign({}, gm, {local: ['']}); // сельские «отец узнает» — не про неё
           try { return c.do.apply(this, arguments); } finally { T.nightSay = ns; T.guestMorning = gm; if (typeof g2.kvLast === 'string') g2.kvLast = g2.kvLast.replace(/\s{2,}/g, ' '); } }}) : c); } } } catch (e) {}
@@ -34472,66 +34480,5 @@ if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { c
   try { if (Array.isArray(out) && h && h.svProg) { const L = Object.keys(h.svProg).map(sid => DATA.spellById[sid]).filter(Boolean).slice(0, 4);
       if (L.length) out.push({t: 'недоучено: ' + L.map(s => `«${s.name}»`).join(', '), cls: '', why: L.map(s => `«${s.name}» — недостаёт ${NUM[left(h, s)] || left(h, s)} ${left(h, s) === 1 ? 'обрывка' : 'обрывков'}`).join('; ') + '. Ищи свитки и гримуары.'}); } } catch (e) {}
   return out; }; }
-G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* item_prof.js */
-/* Колдовство — вещь в умелых руках (Ник 6.12: «у нас куча предметов и куча профессий. Распредели, какие предметы ты можешь
-   использовать от какого уровня профессии. А без них они эффективны на 25%»).
-   • У вещи — своя наука (C.IP). Нужная ступень — по выделке: простая и добротная — «обучен», мастерская — «профессионал»,
-     дивная — «мастер», чудесная — «эксперт». Ниже ступени — вещь даёт четверть своей пользы.
-   • Где сказывается: снасти (воровской набор, инструменты, знак веры, набор лекаря — tools.js), подходы с вещью (approach_vars.js),
-     седло и конская броня (profs.js, mounted.js, traders_more.js), котелок и пряности (items_alive.js), удочка и сеть (wild_walk.js),
-     точильный камень и меняльные весы (raw_a.js), печатка (wear.js), тетрадь (notebook.js — пергамент и чернила).
-   • Оружие и броня — по-старому: ими владеют по классу и науке оружия (Ник 6.12 согласился на раскладку без них). Без DOM. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C;
-if (!R || !C) return;
-C.IP_LOW = C.IP_LOW || 0.25;
-/* вещь → наука */
-const IP = C.IP = Object.assign({
-  vorovskoy_nabor: 'vzlom', zamok_grubyy: 'zamki', zamok_dobryy: 'zamki', larets_s_zamkom: 'zamki',
-  gusli: 'muzyka', gudok_ili_dudka: 'muzyka', gusli_zvonchatye_masterskie: 'muzyka',
-  obereg_znak_boga: 'vera', znak_zvezdy: 'vera', svyatynya_idol_reznoy_znak: 'vera', svyataya_voda_flyaga: 'vera',
-  nabor_lekarya: 'medicina', tselebnyy_sbor_20_zavarok: 'medicina', bodryashchiy_sbor_20_zavarok: 'medicina',
-  verevka_penkovaya_15_m: 'alpinist', verevka_shelkovaya_15_m: 'alpinist', koshka_kryuk: 'alpinist', kryuk_skalnyy: 'alpinist', lestnitsa_verevochnaya_3_m: 'alpinist', blok_s_verevkami: 'alpinist',
-  udochka_s_kryuchkami: 'rybalka', set_rybolovnaya_3_3_m: 'rybalka',
-  kotelok_zheleznyy: 'povar', pryanosti_prostye: 'povar', pryanosti_zhguchie: 'povar', pryanosti_zamorskie_perets_shafran: 'povar', perets_chernyy: 'povar', izyum: 'povar',
-  sedlo_verhovoe: 'ezda', shpory: 'ezda', steganyy_konskiy_dospeh: 'ezda', kozhanyy_konskiy_dospeh: 'ezda', kolchuzhnaya_popona: 'ezda', cheshuychatyy_konskiy_dospeh_nepolnyy: 'ezda', cheshuychatyy_konskiy_dospeh: 'ezda', plastinchatyy_konskiy_dospeh: 'ezda',
-  tochilnyy_kamen: 'kuzn', vesy_menyalnye: 'torgovlya', persten_pechatka: 'diplomat',
-  pergament_list: 'rech', chernila_puzyrek: 'rech', pisalo_i_beresta_10_listov: 'rech',
-  sklyanka_steklyannaya: 'zelya', korchazhka_glinyanaya_pod_zele: 'zelya', kniga_char_pustaya_pergament: 'svitki',
-  maslo_goryuchee_grecheskiy_ogon: 'w_met'}, C.IP || {});
-const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
-const bonusOf = id => { try { if (C.isMagic && C.isMagic(id)) { const o = C.magicParse(id); return (o && o.bonus) || 0; } } catch (e) {} const b = base(id); return C.TOOL && C.TOOL[b] && C.TOOL[b].base ? C.TOOL[b].base : 0; };
-/* нужная ступень по выделке */
-C.ipNeed = id => { const b = bonusOf(id); return b >= 4 ? 4 : b >= 3 ? 3 : b >= 2 ? 2 : 1; };
-C.ipProf = id => IP[base(id)] || null;
-/* польза вещи в руках героя: 1 — в полную силу, C.IP_LOW — без науки */
-C.ipEff = function (h, id) { const p = C.ipProf(id); if (!p || !h) return 1; const t = C.profTier ? C.profTier(h, p) : 0; return t >= C.ipNeed(id) ? 1 : C.IP_LOW; };
-/* у отряда: лучшая рука из тех, у кого вещь есть (или у всех, если вещь общая) */
-C.ipEffG = function (g, id, any) { const L = (C.alive(g) || []).concat(g.mercs || []).filter(h => h && Array.isArray(h.inv)); const b = base(id);
-  const hold = L.filter(h => h.inv.some(x => base(x) === b)); const who = any || !hold.length ? L : hold; return who.reduce((m, h) => Math.max(m, C.ipEff(h, (h.inv.find(x => base(x) === b)) || id)), C.ipProf(id) ? C.IP_LOW : 1); };
-/* шанс, что вещь в неумелых руках сработала (для пользы «да или нет») */
-C.ipRoll = (eff) => eff >= 1 || R.rand() < eff;
-
-/* ---------- снасти: прибавка — по руке ---------- */
-const PK = {thief: 'vzlom', music: 'muzyka', holy: 'vera', heal: 'medicina'};
-if (C.heroTool) { const ht0 = C.heroTool; C.heroTool = function (h, kind) { const t = ht0.apply(this, arguments); if (!t || !h || !PK[kind]) return t;
-  const need = t.bonus >= 4 ? 4 : t.bonus >= 3 ? 3 : t.bonus >= 2 ? 2 : 1, tier = C.profTier ? C.profTier(h, PK[kind]) : 0; if (tier >= need) return t;
-  return Object.assign({}, t, {bonus: Math.floor(t.bonus * C.IP_LOW), props: C.IP_LOW >= 1 ? t.props : [], weak: 1}); }; }
-
-/* ---------- подписи к вещам: какая наука нужна ---------- */
-const NAME = id => (C.PROF && C.PROF[id] && C.PROF[id].name) || id;
-Object.keys(IP).forEach(id => { const x = DATA.items[id]; if (!x || x._ipNote) return; x._ipNote = 1; const nt = String(x.notes || '').trim();
-  x.notes = (nt ? nt + (/[.!?»]$/.test(nt) ? ' ' : '. ') : '') + `В руках без науки «${NAME(IP[id])}» — лишь малая доля пользы.`; });
-/* в «Состоянии» — что носит впустую */
-if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
-  try { if (Array.isArray(out) && h && Array.isArray(h.inv)) { const weak = [...new Set(h.inv.filter(id => C.ipProf(id) && C.ipEff(h, id) < 1).map(id => ((R.item(id) || {}).name || '').replace(/\s*\(.*\)/, '').replace(/,.*$/, '').replace(/\s*\d.*$/, '').toLowerCase()).filter(Boolean))].slice(0, 4);
-      if (weak.length) out.push({t: 'не по руке: ' + weak.join(', '), cls: '', why: 'Без нужной науки эти вещи дают лишь малую долю пользы. Учиться — у наставников.'}); } } catch (e) {}
-  return out; }; }
-/* стартовый лист и пузырёк каждому герою (Ник 6.12: «тетрадь — делаем») */
-if (R.giveKit) { const gk0 = R.giveKit; R.giveKit = function (h) { const r = gk0.apply(this, arguments); try { if (h && h.kind !== 'merc' && Array.isArray(h.inv)) { if (!h.inv.includes('pergament_list')) h.inv.push('pergament_list'); if (!h.inv.includes('chernila_puzyrek')) h.inv.push('chernila_puzyrek'); } } catch (e) {} return r; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
