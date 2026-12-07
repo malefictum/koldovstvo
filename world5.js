@@ -1461,7 +1461,8 @@ C.stripOf = function (u) {
     if (def >= 15 && R.rand() < 0.15) { const x = one('perchatki_kozh', 'ponozhi_kozh', def >= 17 ? 'rukavitsy_kolch' : 'perchatki_kozh'); if (x) out.push(x); }
   } else if (C.rollRobe && R.rand() < 0.12) { const r = C.rollRobe(L + 1, {unknown: true}); if (r) out.push(r); }
   /* одежда: раздеть до нитки */
-  if (R.rand() < 0.6) { const d = fem ? one('nar_f1', 'plate_rubaha_s_ponevoy') : one('nar_m1', 'rubaha_prostaya'); if (d) out.push(d); }
+  if (/ведьм|ведун/i.test(name) && has('rvanina_lesnaya') && R.rand() < 0.5) out.push('rvanina_lesnaya');
+  else if (R.rand() < 0.6) { const d = fem ? one('nar_f1', 'plate_rubaha_s_ponevoy') : one('nar_m1', 'rubaha_prostaya'); if (d) out.push(d); }
   if (R.rand() < 0.55) { const f = one('lapti', 'sapogi_tyazh', 'sapogi_sred', L >= 4 ? 'sapogi_myagk' : 'sapogi_sred'); if (f) out.push(f); }
   if (R.rand() < 0.3) { const b = one('remen_kozh', 'poyas_kozh'); if (b) out.push(b); }
   if (R.rand() < 0.2) { const c = one('plashch_pohodnyy_korzno_prostoe', 'mantiya_grubaya_votola'); if (c) out.push(c); }
@@ -1477,4 +1478,37 @@ C.dropOf = function (u, g) {
   return out;
 };
 G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* wear_look.js */
+/* Колдовство — износ наряда на кукле (Ник 7.12): «пятна, оторванные рукава, порезы, куски оторванной одежды —
+   чинить у швеи или портного». Доспехи не рвутся — «доспехи на то и доспехи».
+   • Тело-наряд (doll_wear.js) получает в облике метку look.wear = {t, s, k, u}:
+     t — рваньё по износу наряда (C.dressCond): как новый 0, поношенный 1 (порезы), потрёпанный 2 (дыры, рукав), лохмотья 3;
+     s — пятна по грязи героя (C.grimeStage) и крови после тяжёлого рванья; k — зерно узора (свой у каждого наряда, не мигает);
+     u — нижнее того же телосложения: оно видно в прорехах.
+   • Рисует ui.js (wearSprite). Починка у швеи и баня/купание убирают метку сами. Без DOM. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C, R = G.R;
+if (!B || !B.lookFor || !C) return;
+const hash = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return (x >>> 0) % 100000; };
+const ARMOR = /_(gambeson|leather|mail|scale|lamellar2?|barb_mail|barb_leather)$|^(m|f)_under_/;
+/* рванина лесной ведьмы (Ник 7.12: «лесные ведьмы вовсе могут ходить в лохмотьях — рванина на них»): наряд-лохмотья,
+   всегда в клочьях, тёмный, с мхом; чинить нечего. Падает с лесных ведьм; бывает и заговорённой (robes.js). */
+const I = (typeof DATA !== 'undefined' ? DATA : G.DATA || {}).items;
+if (I && !I.rvanina_lesnaya) I.rvanina_lesnaya = {_t: 'g', id: 'rvanina_lesnaya', category: 'одежда', name: 'Рванина лесная', price: 200, weight_kg: 1, dressSex: 'f',
+  notes: 'Когда-то это было платье. Теперь — лохмотья в мху и тине: подол клочьями, рукав оторван. Лесные ведьмы так и ходят.'};
+if (C.WEAR && !C.WEAR.rvanina_lesnaya) C.WEAR.rvanina_lesnaya = {slot: 'dress', sk: {Выживание: 1}, fx: 'лохмотья лесной ведьмы: +1 к Выживанию; добрые люди сторонятся'};
+if (C.DRESS_T) C.DRESS_T.rvanina_lesnaya = 1;
+const RAG = /^rvanina_/;
+const lf0 = B.lookFor;
+B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
+  try { if (!L || !h || !h.eq || !h.eq.dress || h.bare || (D && D.body) || ARMOR.test(L.base)) return L;
+    if (RAG.test(R.baseId(h.eq.dress))) return Object.assign({}, L, {base: h.sex === 'm' ? L.base : 'f_dress', tint: '#55503c', wear: {t: 4, s: Math.max(2, C.grimeStage ? C.grimeStage(h) : 0), k: hash((h.id || h.name) + ':rag'), u: C.dollUnder ? C.dollUnder(h) : '', moss: 1}});
+    const c = C.dressCond ? C.dressCond(h) : 100, t = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : 3, g = C.grimeStage ? C.grimeStage(h) : 0;
+    if (!t && !g) return L;
+    return Object.assign({}, L, {wear: {t, s: g, k: hash((h.id || h.name) + ':' + R.baseId(h.eq.dress)), u: C.dollUnder ? C.dollUnder(h) : ''}});
+  } catch (e) { return L; } };
+G.B = B;
 })(typeof window !== 'undefined' ? window : globalThis);

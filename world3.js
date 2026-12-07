@@ -27488,7 +27488,7 @@ C.kvRankWho = r => { if (!r) return 'peasant'; const RK = C.KV_RANK && C.KV_RANK
 C.DG.WEAR = {road: 3, rain: 5, downpour: 9, snow: 6, blizzard: 10, fog: 1, heat: 2, hit: 6, mend: 0.25};
 C.dressCond = h => { const id = h && h.eq && h.eq.dress; if (!id) return 100; h.dressCond = h.dressCond || {}; return h.dressCond[id] == null ? 100 : h.dressCond[id]; };
 C.dressCondWord = c => (c >= 80 ? 'как новый' : c >= 50 ? 'поношенный' : c >= 20 ? 'потрёпанный' : 'в лохмотьях');
-const wearDown = (h, d) => { const id = h && h.eq && h.eq.dress; if (!id || (C.DRESS_T[R.baseId ? R.baseId(id) : id] || 0) <= 1) return; h.dressCond = h.dressCond || {}; const c = C.dressCond(h), n = Math.max(0, c - d); h.dressCond[id] = n;
+const wearDown = (h, d) => { const id = h && h.eq && h.eq.dress; if (!id || (C.DRESS_T[R.baseId ? R.baseId(id) : id] || 0) < 1) return; /* и холщовое рвётся — видно на кукле (Ник 7.12) */ h.dressCond = h.dressCond || {}; const c = C.dressCond(h), n = Math.max(0, c - d); h.dressCond[id] = n;
   if (c >= 20 && n < 20 && h._g) C.note(h._g, `${h.name}: ${((I[id] || {}).name || 'наряд').toLowerCase()} в лохмотьях — в таком только огород пугать.`); };
 { const ct0 = C.dressTier; /* к нарядам — кокошник и шуба: в городе у швеи, готовые; на подарок (Ник 25.11) */
 if (!I.kokoshnik) I.kokoshnik = {_t: 'g', id: 'kokoshnik', category: 'одежда', name: 'Кокошник с жемчугом', price: 60 * ZM, weight_kg: 0.5, notes: 'Бархат, речной жемчуг, цветные камушки — убор замужней знатной женщины.'};
@@ -27523,7 +27523,7 @@ SC.dress_order = g => {
   hs.forEach(h => { const sx = h.sex === 'f' ? 'f' : 'm', cur = C.dressTier(h); for (let t = 1; t <= mx; t++) { if (t <= cur - 1) continue; const [id, n] = NAR[sx][t], pr = priceOf(g, t);
     ch.push({own: h.id, t: `${h.name}: ${n.toLowerCase()} — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; ords(g2).push({camp: g2.camp, at: g2.loc, id, hid: h.id, ready: day(g2) + K().DAYS[t]});
       g2.folkLast = `Швея снимает мерку с ${h.name}, шепчет что-то над лентой: «${K().DAYS[t] <= 1 ? 'Завтра заберёте' : `Через ${K().DAYS[t]} ${K().DAYS[t] < 5 ? 'дня' : 'дней'} приходите`}»`; return 'folk'; }}); } });
-  hs.forEach(h => { if (!h.eq || !h.eq.dress || C.dressCond(h) >= 95 || (C.DRESS_T[R.baseId ? R.baseId(h.eq.dress) : h.eq.dress] || 0) <= 1) return; const pr = mendPrice(g, h);
+  hs.forEach(h => { if (!h.eq || !h.eq.dress || C.dressCond(h) >= 95 || (C.DRESS_T[R.baseId ? R.baseId(h.eq.dress) : h.eq.dress] || 0) < 1) return; const pr = mendPrice(g, h);
     ch.unshift({own: h.id, t: `${h.name}: починить ${((I[h.eq.dress] || {}).name || 'наряд').toLowerCase()} (${C.dressCondWord(C.dressCond(h))}) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; h.dressCond[h.eq.dress] = 100;
       g2.folkLast = 'Швея цокает языком над прорехами, но к вечеру наряд как новый: «В дорогу в таком не ходят. Для дороги — холст»'; return 'folk'; }}); });
   if (town) [['kokoshnik', mx >= 5], ['shuba_sobolya', true]].forEach(([id, ok]) => { if (!ok || !I[id]) return; const pr = I[id].price, who = hs[0]; if (!who) return;

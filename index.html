@@ -52877,7 +52877,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071510"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071510"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071510"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071510"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071510"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071544"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071544"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071544"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071544"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071544"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57609,7 +57609,7 @@ function drawHero(u, p, H0) {
     const w0 = Math.max(an0.headW, 0.24) * Wd, cw = w0 * CLOAK.k, ch = cw * ca[3] / ca[2], hx = x0 + an0.head[0] * Wd;
     ctx.save(); if (CLOAK.flip) { ctx.translate(hx, 0); ctx.scale(-1, 1); ctx.translate(-hx, 0); }
     ctx.drawImage(IMG.cloaks, ca[0], ca[1], ca[2], ca[3], hx - cw * CLOAK.ox, y0 + an0.head[1] * H + w0 * CLOAK.oy, cw, Math.min(ch, H * CLOAK.maxh)); ctx.restore(); }
-  const tc = L.tint && TINT_BASE.test(L.base) ? tintSprite(fname, a, L.tint) : null;
+  const tc0 = L.tint && TINT_BASE.test(L.base) ? tintSprite(fname, a, L.tint) : null, tc = (L.wear && wearSprite(fname, a, tc0, L)) || tc0;
   const hc = headComp(u, L, fname, a, tc);
   const body = () => { if (hc) blitAt(hc.cv, [0, 0, hc.cv.width, hc.cv.height], x0 - hc.px * Wd / a[2], y0 - hc.py * H / a[3], hc.cv.width * Wd / a[2], hc.cv.height * H / a[3]);
     else if (tc) blitAt(tc, [0, 0, a[2], a[3]], x0, y0, Wd, H); else blitAt(IMG.heroes, a, x0, y0, Wd, H); };
@@ -57682,11 +57682,65 @@ function hairTile(hk, hair) {
   recolorHair(d.data, m.data, hair, (ATLAS.headlum && ATLAS.headlum.sheet) || 0.32); x.putImageData(d, 0, 0);
   cput(HAIR_CACHE, key, cv, 24 * MB); return cv;
 }
+/* износ наряда (wear_look.js, Ник 7.12): порезы, дыры с нижним в прорехах, оторванный рукав, пятна. Узор — от зерна наряда,
+   одинаковый от кадра к кадру; дыры и порезы — только по ткани спрайта. Кэш по кадру и метке. */
+const WEAR_CACHE = new Map();
+function wearSprite(fname, a, src, L) {
+  const W = L.wear; if (!W) return null; const key = fname + '|' + (L.tint || '') + '|' + W.t + W.s + (W.moss ? 'm' : '') + '|' + W.k + '|' + W.u; if (WEAR_CACHE.has(key)) return WEAR_CACHE.get(key);
+  let out = null;
+  try {
+    const w = a[2], h = a[3], mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const D = mk(), dx = D.getContext('2d'); if (src) dx.drawImage(src, 0, 0, w, h, 0, 0, w, h); else dx.drawImage(IMG.heroes, a[0], a[1], w, h, 0, 0, w, h);
+    let k = W.k * 9301 + 49297; const rnd = () => { k = (k * 9301 + 49297) % 233280; return k / 233280; };
+    const pose = fname.slice(L.base.length + 1), dead = pose === 'dead', an = (ATLAS.anchors || {})[fname] || {}, cx = an.cx != null ? an.cx : 0.5;
+    const head = an.head || [cx, 0.01], hw = an.headW || 0.4, hh = hw * w / h, top = head[1] + hh * 1.15; /* голова — сверху кадра, её высота ≈ ширине; ниже — ткань */
+    /* где ткань: берём точки только по непрозрачному */
+    const al = dx.getImageData(0, 0, w, h).data, onCloth = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h && al[(y * w + x) * 4 + 3] > 200; };
+    const spot = (y0, y1, sp) => { for (let i = 0; i < 24; i++) { const x = (cx + (rnd() * 2 - 1) * sp) * w, y = (y0 + rnd() * (y1 - y0)) * h; if (onCloth(x, y)) return [x, y]; } return null; };
+    const M = mk(), mx = M.getContext('2d'); mx.fillStyle = '#000'; mx.strokeStyle = '#000'; mx.lineCap = 'round';
+    const rag = (x, y, r, ky) => { mx.beginPath(); const n = 10 + Math.floor(rnd() * 6); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, rr = r * (0.35 + rnd() * 0.9); mx[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * rr, y + Math.sin(t) * rr * (ky || 1.8)); } mx.closePath(); mx.fill(); };
+    const slit = (x, y0, y1, wd) => { mx.beginPath(); mx.moveTo(x - wd, y0); let yy = y0; const st = (y1 - y0) / 5; for (let i = 1; i <= 5; i++) { yy = y0 + st * i; mx.lineTo(x - wd * (1 - i / 6) + (rnd() - 0.5) * wd, yy); } mx.lineTo(x + wd * 0.2, y1); for (let i = 5; i >= 0; i--) mx.lineTo(x + wd * (1 - i / 7) + (rnd() - 0.5) * wd, y0 + st * i); mx.closePath(); mx.fill(); };
+    const cut = (x, y, len) => { const ang = -0.9 + rnd() * 1.8; mx.lineWidth = Math.max(1.5, w * 0.012); mx.beginPath(); mx.moveTo(x, y); let px = x, py = y; for (let i = 1; i <= 4; i++) { px += Math.cos(ang) * len / 4 + (rnd() - 0.5) * len * 0.15; py += Math.sin(ang) * len / 4 + (rnd() - 0.5) * len * 0.15; mx.lineTo(px, py); } mx.stroke(); };
+    const t = W.t, U = w * 0.06;
+    if (!dead && t >= 1) for (let i = 0; i < 1 + t; i++) { const p = spot(top, 0.85, 0.22); if (p) cut(p[0], p[1], w * (0.08 + rnd() * 0.07)); }
+    if (!dead && t >= 2) { for (let i = 0; i < (t >= 3 ? 3 : 1); i++) { const p = spot(0.62, 0.86, 0.25); if (p) rag(p[0], p[1], U * (0.8 + rnd() * 0.7)); }
+      for (let i = 0; i < (t >= 4 ? 7 : t >= 3 ? 4 : 2); i++) { const x = (cx + (rnd() * 2 - 1) * 0.26) * w, y1 = (0.9 + rnd() * 0.05) * h; slit(x, y1 - h * (0.08 + rnd() * (t >= 3 ? 0.14 : 0.07)), y1, U * (0.5 + rnd() * 0.5)); }
+      for (let i = 0; i < (t >= 3 ? 2 : 1); i++) { const p = spot(top + 0.08, 0.66, 0.2); if (p) rag(p[0], p[1], U * (0.5 + rnd() * 0.5)); }
+      /* рукав: от кисти к локтю — ткань долой */
+      const hands = [an.hand, t >= 3 ? an.hand2 : null].filter(Boolean);
+      hands.forEach(hd => { const sh = [(hd[0] > cx ? Math.min(cx + 0.27, hd[0]) : Math.max(cx - 0.27, hd[0])) * w, (head[1] + hh * 1.55) * h]; const hx0 = hd[0] * w, hy0 = hd[1] * h, hx = hx0 + (sh[0] - hx0) * 0.2, hy = hy0 + (sh[1] - hy0) * 0.2, ex = hx0 + (sh[0] - hx0) * 0.6, ey = hy0 + (sh[1] - hy0) * 0.6; mx.lineWidth = w * 0.11; mx.beginPath(); mx.moveTo(hx, hy); mx.lineTo(ex, ey); mx.stroke(); rag(ex, ey, w * 0.045); });
+      }
+    /* прореха — только по ткани и ниже головы */
+    mx.globalCompositeOperation = 'destination-in'; mx.drawImage(D, 0, 0); mx.globalCompositeOperation = 'destination-out'; mx.fillRect(0, 0, w, Math.ceil(top * h)); mx.globalCompositeOperation = 'source-over';
+    /* нижнее в прорехах: то же телосложение, по голове и стопам */
+    let Ucv = null; const uf = W.u && !dead && ATLAS.heroes[W.u + '_' + pose], ua = uf && (ATLAS.anchors || {})[W.u + '_' + pose];
+    if (uf && ua && ua.head && an.head) { Ucv = mk(); const ux = Ucv.getContext('2d'), uh = ua.head[1] * uf[3], dh = head[1] * h, sc = (h - dh) / Math.max(1, uf[3] - uh);
+      const ox = cx * w - (ua.cx != null ? ua.cx : 0.5) * uf[2] * sc, oy = dh - uh * sc; ux.drawImage(IMG.heroes, uf[0], uf[1], uf[2], uf[3], ox, oy, uf[2] * sc, uf[3] * sc);
+      ux.globalCompositeOperation = 'destination-in'; ux.drawImage(M, 0, 0); ux.globalCompositeOperation = 'source-atop'; ux.fillStyle = 'rgba(28,16,8,.38)'; ux.fillRect(0, 0, w, h); }
+    /* тёмная бахрома по краю прорех */
+    if (t >= 1) { const E = mk(), ex = E.getContext('2d'); ex.filter = 'blur(' + Math.max(1, w * 0.008) + 'px)'; ex.drawImage(M, 0, 0); ex.filter = 'none'; ex.globalCompositeOperation = 'source-in'; ex.fillStyle = 'rgba(40,26,16,.75)'; ex.fillRect(0, 0, w, h);
+      dx.globalCompositeOperation = 'source-atop'; dx.drawImage(E, 0, 0); }
+    dx.globalCompositeOperation = 'destination-out'; dx.drawImage(M, 0, 0); dx.globalCompositeOperation = 'source-over';
+    if (Ucv) { dx.globalCompositeOperation = 'destination-over'; dx.drawImage(Ucv, 0, 0); dx.globalCompositeOperation = 'source-over'; }
+    /* пятна: грязь, у рванья — кровь */
+    const ns = W.s * 2 + (t >= 2 ? 1 : 0) + (t >= 3 ? 2 : 0);
+    dx.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < ns; i++) { const p = spot(top, 0.95, 0.28); if (!p) continue; const r = w * (0.03 + rnd() * 0.05) * (W.s >= 3 ? 1.4 : 1), blood = t >= 2 && i % 3 === 2;
+      const gr = dx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); const c0 = blood ? 'rgba(96,18,14,' : 'rgba(58,42,26,'; gr.addColorStop(0, c0 + (0.55 + W.s * 0.08) + ')'); gr.addColorStop(0.7, c0 + '0.3)'); gr.addColorStop(1, c0 + '0)');
+      dx.fillStyle = gr; dx.beginPath(); dx.ellipse(p[0], p[1], r * (0.8 + rnd() * 0.6), r * (0.7 + rnd() * 0.6), rnd() * 3, 0, Math.PI * 2); dx.fill(); }
+    /* мох и тина — у лесной рванины */
+    if (W.moss) for (let i = 0; i < 9; i++) { const p = spot(top, 0.95, 0.3); if (!p) continue; const r = w * (0.03 + rnd() * 0.06), c0 = i % 3 ? 'rgba(64,92,38,' : 'rgba(112,128,62,';
+      const gr = dx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); gr.addColorStop(0, c0 + '.75)'); gr.addColorStop(1, c0 + '0)'); dx.fillStyle = gr; dx.beginPath(); dx.ellipse(p[0], p[1], r, r * (1 + rnd()), rnd() * 3, 0, Math.PI * 2); dx.fill(); }
+    dx.globalCompositeOperation = 'source-over';
+    out = D;
+  } catch (e) { out = null; }
+  if (WEAR_CACHE.size > 400) WEAR_CACHE.clear(); WEAR_CACHE.set(key, out); return out;
+}
 function headComp(u, L, fname, a, tc) {
   const HF = ATLAS.headfit, HT = ATLAS.heads, fit = HF && HF[fname]; if (!fit || !IMG.heads || !window.HEADS || u.noHead) return null;
   const hp = window.HEADS.pick(u, L.base); if (!hp) return null;
   const pose = fname.slice(L.base.length + 1), hk = 'hd' + hp.row + '_' + pose, rf = ATLAS.headref[hk]; if (!rf || !HT[hk]) return null;
-  const key = fname + '|' + (tc ? L.tint : '') + '|' + hk + '|' + hp.hair; let hc = HEAD_CACHE.get(key); if (hc) return hc;
+  const key = fname + '|' + (tc ? L.tint : '') + '|' + (L.wear ? L.wear.t + '' + L.wear.s + L.wear.k : '') + '|' + hk + '|' + hp.hair; let hc = HEAD_CACHE.get(key); if (hc) return hc;
   try {
     const fw = a[2], fh = a[3], t = HT[hk], sc = fit[2] * fw / rf[2], hw = t[2] * sc, hh = t[3] * sc;
     const hx = fit[0] * fw - rf[0] * sc, hy = fit[1] * fh - rf[1] * sc;
