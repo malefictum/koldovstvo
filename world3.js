@@ -26437,9 +26437,11 @@ SC.cl_slip = g => {
       mm.kvDay = day(g2); mm.kvN = (mm.kvN || 0) + 1; if (C.mrBig) C.mrBig(g2, mm, 2); const P = mrOf(mm); P.n = (P.n || 0) + 1; P.pos = day(g2);
       if (C.spiritAdd) { C.spiritAdd(g2, 1, '', mm); C.spiritAdd(g2, 1, '', hh); }
       let txt = fill(pick(TX.yes[sx(mm)]), hh, mm);
+      /* сама ночь — из генератора ночей, как в бане и у знакомых (Ник 7.12: «тут типа генератор не запустился») */
+      let gen = ''; try { if (C.adultOn && C.adultOn()) { const o = {p: {n: mm.name, sex: mm.sex}, ref: mm, place: S.place === 'banya' ? 'banya' : S.place === 'camp' ? 'camp' : S.place}; gen = (C.nightHeat ? C.nightHeat(g2, hh, o) : '') || (C.nightGen ? C.nightGen(g2, hh, 'hot', o) : '') || ''; } } catch (e) { gen = ''; }
       const more = C.kvAfter(g2, hh, {kind: 'camp', p: {n: mm.name, sex: mm.sex}, m: mm, spirit: 1, know: 0.15}); if (more.length) txt += '\n' + more.join('\n');
       const keep = witnesses(g2, hh, mm, S.place); if (keep.length) { secrets(g2).push({id: 'cs' + day(g2) + '_' + mm.id, hid: hh.id, hn: hh.name, hs: hh.sex, mid: mm.id, mn: mm.name, ms: mm.sex, day: day(g2), place: S.place, keep}); txt += ` Наутро ${keep.length > 1 ? keep.map(k => k.n).join(', ') + ' делают вид' : keep[0].n + ' делает вид'}, что ничего не заметил${keep.length > 1 ? 'и' : keep[0].sex === 'f' ? 'а' : ''}. Тайна теперь не только ваша.`; }
-      C.note(g2, txt); return done(g2, txt); }},
+      C.note(g2, txt); return done(g2, gen ? gen + '\n' + txt.replace(/^.*?Ночь проходит…\s*/, '') : txt); }},
     {own: h.id, t: 'Мягко остановить', do: g2 => { const hh = heroById(g2, S.hid), mm = (g2.mercs || []).find(x => x.id === S.mid); if (!hh || !mm) return back(g2);
       mm.clNo = day(g2); if (C.mwAdd) C.mwAdd(g2, mm, -1); const txt = fill(pick(TX.stop[sx(mm)]), hh, mm); C.note(g2, txt); return done(g2, txt); }},
     {own: h.id, t: 'Обратить в шутку', do: g2 => { const hh = heroById(g2, S.hid), mm = (g2.mercs || []).find(x => x.id === S.mid); if (!hh || !mm) return back(g2);
