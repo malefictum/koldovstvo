@@ -4473,7 +4473,7 @@ Q.make = function (g, src, opt) {
   // Ник 25.11: «эти ивенты оооч часто повторяются» — не в каждом деле дорога с препятствием, и недавние препятствия реже
   const stages = [], seenOb = (g.qObSeen || []).slice(-8), fresh = L => { const f = L.filter(k => !seenOb.includes(k)); if (f.length) return f; const age = k => seenOb.lastIndexOf(k), m = Math.min(...L.map(age)); return L.filter(k => age(k) === m); }; // всё было — то, что было давнее всего
   const road = (Q.ROAD_OB[terr] || ['lost']).filter(k => Q.OB[k] && Q.obOk(k, terr));
-  if (R.rand() < (src === 'omen' ? 0.3 : 0.5) && road.length) stages.push(R.pick(fresh(road)));
+  if (R.rand() < (src === 'omen' ? 0.2 : 0.3) && road.length) stages.push(R.pick(fresh(road))); /* Ник 7.12: «плот, лодка, звери» — реже */
   // мёртвый свидетель — только в розыске и там, где убивают люди
   const mids0 = K.mid.filter(k => !stages.includes(k) && Q.obOk(k, terr) && (k !== 'deadwit' || kind === 'investigate' || T.human) && (k !== 'locked' || place.in) && (k !== 'guard' || T.human));
   const mids = mids0.length ? mids0 : ['witness'];
@@ -52874,7 +52874,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071024"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071024"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071024"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071024"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071024"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071323"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071323"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071323"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071323"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071323"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53958,6 +53958,7 @@ function showMenu() {
    ${perfOn() ? `<div class="mset"><span>Журнал медленных кадров</span><span class="seg"><button id="m-plog">выгрузить файлом</button><button id="m-plogc">скопировать</button></span></div>` : ''}
    <div class="mset"><span>Дождь и снег на экране</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(wfxOff() ? 'off' : 'on') === k ? 'on' : ''}" data-wfx="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span>Обозный шепчет (еда, жалованье, раны)</span><span class="seg">${[['on', 'показывать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-helper') === 'off'; } catch (e) { return false; } })() ? 'off' : 'on') === k ? 'on' : ''}" data-helper="${k}">${t}</button>`).join('')}</span></div>
+   <div class="mset"><span title="Каморы подземелий: отряд ходит по полю сам — простукивает стены, вскрывает двери, идёт в ходы. Или по-старому — кнопками в окне">Подземелья</span><span class="seg">${[['map', 'по карте'], ['text', 'кнопками']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-dgmap') === 'off'; } catch (e) { return false; } })() ? 'text' : 'map') === k ? 'on' : ''}" data-dgmap="${k}">${t}</button>`).join('')}</span></div>
    ${(dwScan(), C.adultUnlocked && C.adultUnlocked()) ? `<div class="mset"><span title="Ночи, ласки, взгляды и вольные речи — подробно. Без этого: короткое «ночь прошла»">Взрослый режим</span><span class="seg">${[['on', 'включён'], ['off', 'выключен']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-adult') === 'on'; } catch (e) { return false; } })() ? 'on' : 'off') === k ? 'on' : ''}" data-adult="${k}">${t}</button>`).join('')}</span></div>` : ''}
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span class="note">Игра сохраняется сама после каждой сцены, дороги и боя.${trialLevel() ? ` Новые герои садятся за стол сразу ${trialLevel()}-го уровня.` : ''}</span></div>
@@ -53973,6 +53974,7 @@ function showMenu() {
   $('#modal').querySelectorAll('[data-wfx]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-wfx', b.dataset.wfx); } catch (e) {} if (b.dataset.wfx === 'off' && WFX) { cancelAnimationFrame(WFX.raf); if (WFX.cv && WFX.cv.parentNode) WFX.cv.remove(); WFX = null; } showMenu(); });
   $('#modal').querySelectorAll('[data-helper]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-helper', b.dataset.helper); } catch (e) {} b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); try { renderHelper(); } catch (e) {} });
   $('#modal').querySelectorAll('[data-adult]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-adult', b.dataset.adult); } catch (e) {} showMenu(); });
+  $('#modal').querySelectorAll('[data-dgmap]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-dgmap', b.dataset.dgmap === 'text' ? 'off' : 'on'); } catch (e) {} showMenu(); });
   $('#modal').querySelectorAll('[data-tips]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-tips', b.dataset.tips); if (b.dataset.tips === 'on') localStorage.removeItem('kldv-tips-seen'); } catch (e) {} showMenu(); });
   $('#modal').querySelectorAll('[data-trial]').forEach(b => b.onclick = () => { try { localStorage.setItem('kldv-trial', b.dataset.trial); } catch (e) {} showMenu(); });
   $('#m-new').onclick = () => { if (confirmBox('m-new', 'Всё пройденное пропадёт. Нажмите ещё раз')) { try { saveDrop(SAVE_KEY); } catch (e) {} closeModal(); newGame(g ? g.camp : C.SAGA[0], loadChron()); } };
