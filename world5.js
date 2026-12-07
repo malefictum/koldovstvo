@@ -1247,3 +1247,184 @@ C.walkDoX.dwDress = (S, u) => { const h = u.ref; delete h.bare; if (u.look0) { u
 if (C.walkFinish) { const wf0 = C.walkFinish; C.walkFinish = function (g, S) { try { (S && S.units || []).forEach(u => { if (u.ref && u.ref.bare) { delete u.ref.bare; if (u.look0) { u.look = u.look0; delete u.look0; } } }); } catch (e) {} return wf0.apply(this, arguments); }; }
 G.B = B;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* robes.js */
+/* Колдовство — заговорённые наряды (Ник 7.12): «стёганку не могут носить маги и колдуны — она мешает их заклинаниям;
+   они не носят доспех вовсе, только наряды. Но у них могут быть ЗАЧАРОВАННЫЕ колдовством наряды — дропа таких нет вовсе;
+   в них может быть что угодно из колдовских пассивок. И работают они только для колдунов и магов — другие магии в них не видят».
+   • Наряд с чарами — та же волшебная вещь (magic.js, «m:основа:…»), основа — наряд из ячейки «Наряд».
+   • Свойства — колдовские: Сила стихий, Запас Силы, Защита от чар и разума, ум и ведовство, удача, защиты от стихий,
+     Крепость, Заживление, Морок, Ночное зрение, Здравие; изредка — вложенные чары с зарядами; бывает и проклятие.
+   • Чары наряда слышат только книжник и чаровник (C.robeSees в magic.js): на другом наряд — просто одежда,
+     ни прибавок, ни опознания при надевании.
+   • Падает с колдунов и ведьм чаще, с прочих — изредка. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.rollMagic || !C.magicId) return;
+const ROBE_P = ['sila_ogon', 'sila_holod', 'sila_molniya', 'sila_kislota', 'sila_smert', 'sila_yad', 'sila_sveta', 'zapas_sily', 'zapas_sily',
+  'zashch_magiya', 'zashch_razuma', 'mudrost', 'razum', 'ocharovanie', 'udacha', 'udacha_mudryh', 'udacha_lovkih', 'udacha_stoykih',
+  'zashch_ogon', 'zashch_holod', 'zashch_molniya', 'zashch_yad', 'zashch_kislota', 'zashch_smert', 'zashch_svet',
+  'krepost', 'regeneratsiya', 'maskirovka', 'nochnoe_zrenie', 'zdravie'];
+const dressBases = () => Object.keys(C.WEAR || {}).filter(id => C.WEAR[id] && C.WEAR[id].slot === 'dress' && R.item(id));
+C.robeBases = dressBases;
+const CURSES = () => Object.values(C.EN || {}).filter(x => x.kind === 'проклятое свойство').map(x => x.id);
+/* заговорённый наряд уровня L */
+C.rollRobe = function (L, opt) {
+  opt = opt || {}; L = Math.max(1, L || 1);
+  const B = dressBases(); if (!B.length) return null;
+  const cap = C.lootCap ? C.lootCap(C.__g) : 5;
+  /* под колдуна отряда: мужская рубаха ведьме ни к чему */
+  let pool = B; try { const g = C.__g, cs = g && C.alive ? C.alive(g).filter(C.robeSees) : []; if (cs.length && C.dressSex) { const sx = R.pick(cs).sex || 'm'; const f = B.filter(id => { const s0 = C.dressSex(id); return !s0 || s0 === sx; }); if (f.length) pool = f; } } catch (e) {}
+  const base = R.pick(pool), n = 1 + (L >= 5 && R.rand() < 0.35 ? 1 : 0) + (L >= 10 && R.rand() < 0.2 ? 1 : 0);
+  const props = R.shuffle([...new Set(ROBE_P)]).slice(0, n).map(id => ({id, lvl: Math.max(1, Math.min(cap, 5, 1 + Math.floor(R.rand() * Math.ceil(L / 4))))}));
+  let special = '';
+  if (R.rand() < 0.15 + L * 0.01) { const sp = R.pick((DATA.spells || []).filter(s => s.circle >= 1 && s.circle <= Math.min(4, 1 + Math.floor(L / 4)) && R.Spells && R.Spells.battleUsable(s))); if (sp) special = `v.${sp.id}.${2 + R.d(4)}`; }
+  const curse = opt.noCurse ? '' : (R.rand() < (opt.curse != null ? opt.curse : 0.1) ? R.pick(CURSES()) : '');
+  return C.magicId({unknown: opt.unknown !== false, base, bonus: 0, props, special, curse});
+};
+C.isRobe = id => { const o = C.magicParse && C.magicParse(id); return !!(o && C.WEAR && C.WEAR[o.base] && C.WEAR[o.base].slot === 'dress'); };
+/* в добычу: с колдунов — часто, с прочих — изредка; украшения (jewel) не трогаем */
+const rm0 = C.rollMagic;
+C.rollMagic = function (L, opt) {
+  const o = opt || {};
+  if (!o.jewel && !o.noRobe) { const p = o.src === 'caster' ? 0.3 : o.src === 'priest' || o.src === 'warrior' ? 0.04 : 0.1;
+    if (R.rand() < p) { const id = C.rollRobe(L, o); if (id) return id; } }
+  return rm0.apply(this, arguments);
+};
+/* подпись: чьи это чары */
+const item0 = R.item;
+R.item = function (id) { const x = item0.apply(this, arguments);
+  try { if (x && !x._robeNote && C.isMagic && C.isMagic(id) && C.isRobe(id)) { x._robeNote = 1;
+    x.notes = (x.notes ? x.notes + ' · ' : '') + 'Чары в наряде слышат только колдун и книжник; на другом это просто одежда.'; } } catch (e) {}
+  return x; };
+/* стартовый набор книжника и чаровника: без стёганки — простой наряд */
+const CAST = ['knizhnik', 'charovnik'];
+const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls)) return; const b = h.eq.body; if (b && R.baseId(b) === 'steganka') { h.eq.body = null; const i = (h.inv || []).indexOf(b); if (i >= 0) h.inv.splice(i, 1); }
+  if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); } } };
+if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* robes.js */
+/* Колдовство — заговорённые наряды (Ник 7.12): «стёганку не могут носить маги и колдуны — она мешает их заклинаниям;
+   они не носят доспех вовсе, только наряды. Но у них могут быть ЗАЧАРОВАННЫЕ колдовством наряды — дропа таких нет вовсе;
+   в них может быть что угодно из колдовских пассивок. И работают они только для колдунов и магов — другие магии в них не видят».
+   • Наряд с чарами — та же волшебная вещь (magic.js, «m:основа:…»), основа — наряд из ячейки «Наряд».
+   • Свойства — колдовские: Сила стихий, Запас Силы, Защита от чар и разума, ум и ведовство, удача, защиты от стихий,
+     Крепость, Заживление, Морок, Ночное зрение, Здравие; изредка — вложенные чары с зарядами; бывает и проклятие.
+   • Чары наряда слышат только книжник и чаровник (C.robeSees в magic.js): на другом наряд — просто одежда,
+     ни прибавок, ни опознания при надевании.
+   • Падает с колдунов и ведьм чаще, с прочих — изредка. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.rollMagic || !C.magicId) return;
+const ROBE_P = ['sila_ogon', 'sila_holod', 'sila_molniya', 'sila_kislota', 'sila_smert', 'sila_yad', 'sila_sveta', 'zapas_sily', 'zapas_sily',
+  'zashch_magiya', 'zashch_razuma', 'mudrost', 'razum', 'ocharovanie', 'udacha', 'udacha_mudryh', 'udacha_lovkih', 'udacha_stoykih',
+  'zashch_ogon', 'zashch_holod', 'zashch_molniya', 'zashch_yad', 'zashch_kislota', 'zashch_smert', 'zashch_svet',
+  'krepost', 'regeneratsiya', 'maskirovka', 'nochnoe_zrenie', 'zdravie'];
+const dressBases = () => Object.keys(C.WEAR || {}).filter(id => C.WEAR[id] && C.WEAR[id].slot === 'dress' && R.item(id));
+C.robeBases = dressBases;
+const CURSES = () => Object.values(C.EN || {}).filter(x => x.kind === 'проклятое свойство').map(x => x.id);
+/* заговорённый наряд уровня L */
+C.rollRobe = function (L, opt) {
+  opt = opt || {}; L = Math.max(1, L || 1);
+  const B = dressBases(); if (!B.length) return null;
+  const cap = C.lootCap ? C.lootCap(C.__g) : 5;
+  /* под колдуна отряда: мужская рубаха ведьме ни к чему */
+  let pool = B; try { const g = C.__g, cs = g && C.alive ? C.alive(g).filter(C.robeSees) : []; if (cs.length && C.dressSex) { const sx = R.pick(cs).sex || 'm'; const f = B.filter(id => { const s0 = C.dressSex(id); return !s0 || s0 === sx; }); if (f.length) pool = f; } } catch (e) {}
+  const base = R.pick(pool), n = 1 + (L >= 5 && R.rand() < 0.35 ? 1 : 0) + (L >= 10 && R.rand() < 0.2 ? 1 : 0);
+  const props = R.shuffle([...new Set(ROBE_P)]).slice(0, n).map(id => ({id, lvl: Math.max(1, Math.min(cap, 5, 1 + Math.floor(R.rand() * Math.ceil(L / 4))))}));
+  let special = '';
+  if (R.rand() < 0.15 + L * 0.01) { const sp = R.pick((DATA.spells || []).filter(s => s.circle >= 1 && s.circle <= Math.min(4, 1 + Math.floor(L / 4)) && R.Spells && R.Spells.battleUsable(s))); if (sp) special = `v.${sp.id}.${2 + R.d(4)}`; }
+  const curse = opt.noCurse ? '' : (R.rand() < (opt.curse != null ? opt.curse : 0.1) ? R.pick(CURSES()) : '');
+  return C.magicId({unknown: opt.unknown !== false, base, bonus: 0, props, special, curse});
+};
+C.isRobe = id => { const o = C.magicParse && C.magicParse(id); return !!(o && C.WEAR && C.WEAR[o.base] && C.WEAR[o.base].slot === 'dress'); };
+/* в добычу: с колдунов — часто, с прочих — изредка; украшения (jewel) не трогаем */
+const rm0 = C.rollMagic;
+C.rollMagic = function (L, opt) {
+  const o = opt || {};
+  if (!o.jewel && !o.noRobe) { const p = o.src === 'caster' ? 0.3 : o.src === 'priest' || o.src === 'warrior' ? 0.04 : 0.1;
+    if (R.rand() < p) { const id = C.rollRobe(L, o); if (id) return id; } }
+  return rm0.apply(this, arguments);
+};
+/* подпись: чьи это чары */
+const item0 = R.item;
+R.item = function (id) { const x = item0.apply(this, arguments);
+  try { if (x && !x._robeNote && C.isMagic && C.isMagic(id) && C.isRobe(id)) { x._robeNote = 1;
+    x.notes = (x.notes ? x.notes + ' · ' : '') + 'Чары в наряде слышат только колдун и книжник; на другом это просто одежда.'; } } catch (e) {}
+  return x; };
+/* стартовый набор книжника и чаровника: без стёганки — простой наряд */
+const CAST = ['knizhnik', 'charovnik'];
+const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls)) return; const b = h.eq.body; if (b && R.baseId(b) === 'steganka') { h.eq.body = null; const i = (h.inv || []).indexOf(b); if (i >= 0) h.inv.splice(i, 1); }
+  if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); } } };
+if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* loot_strip.js */
+/* Колдовство — обобрать до нитки (Ник 7.12): «убивая врагов, с них почти ничего не падает — ни оружия, ни стрел, ни доспехов,
+   ни одежды, ни экипировки. Игрок пусть сам потом выбрасывает лишнее. Обобрать до нитки — это раздеть именно».
+   С павших людей (разбойники, дикари, горцы, лесные, подземные) — то, что на них было:
+   • оружие — по их ударам из бестиария (нож, меч, топор, кистень, лук, самострел, посох…);
+   • стрелы и болты — к луку и самострелу;
+   • доспех — по их Защите (стёганка, кожа, кожа с бляхами, кольчуга), шлем или шапка, щит;
+   • одежда — рубаха с портами (у ведьм — платье), обувь, пояс, плащ, иногда рукавицы и поножи.
+   У колдунов и ведьм доспеха нет — зато бывает заговорённый наряд (robes.js). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.dropOf) return;
+const PEOPLE = /^(люди|степные дикари|лесные племена|народы-горцы|люди Подземья)/;
+const CASTER = /колдун|чародей|ведьм|шаман|ведун|заклинат|чаровни|кудесник|жрец|волхв/i;
+const FEM = /ведьм|ведун|колдунья|разбойница|девка|баба|женщин|ворожея|знахарка/i;
+const has = id => !!R.item(id);
+const one = (...ids) => { const x = ids.filter(has); return x.length ? R.pick(x) : null; };
+const WPN = [[/кистен/i, ['kisten']], [/дубин/i, ['dubina']], [/алебард|совн/i, ['sovnya']], [/двуруч/i, ['sekira_dvuruch']], [/секир/i, ['sekira']], [/топор/i, ['topor', 'sekira']],
+  [/сабл/i, ['sablya']], [/меч|длинный клинок|серебрян/i, ['mech']], [/скрамасакс|тесак/i, ['skramasaks']], [/копь|рогатин/i, ['kopyo', 'rogatina']], [/булав|палиц/i, ['bulava', 'palitsa']],
+  [/молот/i, ['molot']], [/цеп/i, ['tsep']], [/посох/i, ['posoh']], [/серп/i, ['serp']], [/вил/i, ['vily']], [/острог/i, ['ostroga']], [/сулиц|дротик/i, ['sulitsa', 'drotik']],
+  [/кинжал/i, ['kinzhal']], [/нож|клинок/i, ['nozh', 'kinzhal']],
+  [/самострел|ручной/i, ['samostrel']], [/степн.*лук/i, ['luk_stepnoy']], [/лук/i, ['luk_ohot', 'luk_sostavnoy']], [/праща/i, ['prashcha']]];
+const wpnOf = name => { const f = WPN.find(([rx]) => rx.test(name)); return f ? one(...f[1]) : null; };
+const AMMO = {luk: 'strely_legkie_12', samostrel: 'bolty_k_samostrelu_10', prashcha: 'svintsovye_shariki_k_prashche_10'};
+const kindOf = id => { const x = R.item(id); return x ? x._t === 'w' ? 'w' : x._t === 'a' ? (x.slot || 'a') : (C.WEAR && C.WEAR[R.baseId(id)] && C.WEAR[R.baseId(id)].slot) || 'g' : 'g'; };
+C.stripOf = function (u) {
+  const m = u.ref || {}, grp = m.group || u.group || '', name = (m.name || u.name || '') + ' ' + (m.id || '');
+  if (!PEOPLE.test(grp) || u.summonLeft != null) return [];
+  const out = [], caster = CASTER.test(name), fem = FEM.test(name) || u.sex === 'f', def = m.def || u.def || 12, L = Math.max(1, u.level || m.level || 1);
+  /* оружие и снаряды */
+  const atk = (m.attacks || []).map(a => String(a.name || '')); const seen = new Set();
+  atk.forEach((a, i) => { const id = wpnOf(a); if (!id || seen.has(id)) return; seen.add(id); if (R.rand() < (i ? 0.5 : 0.8)) out.push(id);
+    const w = R.item(id) || {}; const k = /самострел/i.test(w.name || '') ? 'samostrel' : /лук/i.test(w.name || '') ? 'luk' : /праща/i.test(w.name || '') ? 'prashcha' : null;
+    if (k && has(AMMO[k])) { const n = 1 + (R.rand() < 0.4 ? 1 : 0); for (let j = 0; j < n; j++) out.push(AMMO[k]); } });
+  if (!atk.length && R.rand() < 0.5) { const id = one('nozh', 'topor', 'dubina'); if (id) out.push(id); }
+  /* доспех — у тех, кто его носит; колдуны без брони */
+  if (!caster) {
+    const body = def >= 17 ? one('kolchuga_korot', L >= 6 ? 'kolchuga_dolgaya' : 'kolchuga_korot') : def >= 15 ? one('kozhanyi_blyahi', 'kozhanyi') : def >= 13 ? one('kozhanyi', 'steganka') : R.rand() < 0.4 ? 'steganka' : null;
+    if (body && R.rand() < 0.65) out.push(body);
+    const head = def >= 15 ? one('shelom', L >= 5 ? 'shlem_barmitsa' : 'shelom') : one('shapka', 'kapyushon');
+    if (head && R.rand() < (def >= 15 ? 0.4 : 0.3)) out.push(head);
+    const twoH = out.some(id => { const x = R.item(id); return x && x._t === 'w' && (x.hands === 2 || /лук|самострел/i.test(x.name || '')); });
+    if (!twoH && def >= 14 && R.rand() < 0.3) { const s = one('shchit_kruglyi', 'shchit_malyi', def >= 16 ? 'shchit_mindal' : 'shchit_kruglyi'); if (s) out.push(s); }
+    if (def >= 15 && R.rand() < 0.15) { const x = one('perchatki_kozh', 'ponozhi_kozh', def >= 17 ? 'rukavitsy_kolch' : 'perchatki_kozh'); if (x) out.push(x); }
+  } else if (C.rollRobe && R.rand() < 0.12) { const r = C.rollRobe(L + 1, {unknown: true}); if (r) out.push(r); }
+  /* одежда: раздеть до нитки */
+  if (R.rand() < 0.6) { const d = fem ? one('nar_f1', 'plate_rubaha_s_ponevoy') : one('nar_m1', 'rubaha_prostaya'); if (d) out.push(d); }
+  if (R.rand() < 0.55) { const f = one('lapti', 'sapogi_tyazh', 'sapogi_sred', L >= 4 ? 'sapogi_myagk' : 'sapogi_sred'); if (f) out.push(f); }
+  if (R.rand() < 0.3) { const b = one('remen_kozh', 'poyas_kozh'); if (b) out.push(b); }
+  if (R.rand() < 0.2) { const c = one('plashch_pohodnyy_korzno_prostoe', 'mantiya_grubaya_votola'); if (c) out.push(c); }
+  if (R.rand() < 0.2 && has('kolchan') && out.some(id => /luk/.test(id))) out.push('kolchan');
+  return out;
+};
+const d0 = C.dropOf;
+C.dropOf = function (u, g) {
+  const out = d0.apply(this, arguments) || [];
+  try { const extra = C.stripOf(u); if (extra.length) {
+      // что уже выпало прежним путём (оружие, доспех на тело) — второй раз того же рода не кладём
+      const got = new Set(out.map(kindOf)); extra.forEach(id => { const k = kindOf(id); if ((k === 'w' && got.has('w') && !/strel|bolt/.test(id)) || (k === 'тело' && got.has('тело'))) return; out.push(id); }); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return out;
+};
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);

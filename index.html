@@ -28905,10 +28905,10 @@ C.battleEnd = function (g, S, spec) {
   if (!res.won) return res;
   const hs = C.alive(g); if (!hs.length) return res;
   let items = []; S.units.filter(u => u.side === 'foe' && u.dead && u.kind === 'monster').forEach(u => { items = items.concat(C.dropOf(u, g)); });
-  items = items.slice(0, 8);
+  items = items.slice(0, 60); /* обобрать до нитки (Ник 7.12): брать всё, лишнее игрок выбросит сам */
   res.items = []; const got = new Map(hs.map(h => [h, 0]));
   items.forEach(id => { const h = C.lootTo(hs, id, got); got.set(h, got.get(h) + 1); h.inv.push(id); res.items.push({hero: h.name, id}); });
-  if (res.items.length) C.note(g, 'С поля боя подобрали: ' + res.items.map(x => R.item(x.id).name.toLowerCase() + ' (' + x.hero + ')').join(', ') + '.');
+  if (res.items.length) { const by = new Map(); res.items.forEach(x => { const k = R.item(x.id).name.toLowerCase() + ' (' + x.hero + ')'; by.set(k, (by.get(k) || 0) + 1); }); C.note(g, 'С поля боя подобрали: ' + [...by].map(([k, n]) => n > 1 ? k.replace(' (', ' ×' + n + ' (') : k).join(', ') + '.'); }
   return res;
 };
 /* свиток: заклинатель своей школы и доступного круга читает — и выбирает одно из заклинаний */
@@ -29697,7 +29697,7 @@ C.profNorm = g => { if (pn0) pn0(g); if (g) C.alive(g).concat(g.mercs || []).for
 
 /* gear.js */
 /* Колдовство — что кому носить (правила «Персонажи» и обычаи классов из стартовых наборов). Без DOM.
-   Маг и колдун (книжник, чаровник): без средней и тяжёлой брони, без тяжёлого оружия — стёганка, посох, нож, праща.
+   Маг и колдун (книжник, чаровник): без доспеха вовсе (Ник 7.12), без тяжёлого оружия — посох, нож, праща; защита — заговорённый наряд.
    Варвар (ярый) и ведьмак: до кольчуги. Ловчий: только броня, что не сбивает шаг. Тать, душегуб, гусляр: лёгкая броня.
    Брат Ока: дробящее и посох, без мечей и колющего. Волхв: без металла в броне, посох, серп, праща.
    Броня тяжелее, чем по Силе, — −2 к попаданию и шаг долой; в кольчуге и тяжелее — Скрытность и Ловкость рук хуже. */
@@ -29715,8 +29715,9 @@ C.GEAR = {
   guslyar: {body: LIGHT, shield: 1, why: 'гусляр без кольчуг'},
   chernets: {weapon: w => ['булава', 'посох', 'праща'].includes(w.group), why: 'брат Ока бьёт только дробящим и посохом — без мечей и колющего'},
   volhv: {bodyFn: a => ['steganka', 'kozhanyi'].includes(a.id), shield: 1, head: ['shapka', 'kapyushon'], weapon: w => ['posoh', 'serp', 'nozh', 'dubina', 'prashcha', 'prashcha_shest', 'kinzhal'].includes(w.id), why: 'волхв не носит металла: посох, серп, праща'},
-  knizhnik: {bodyFn: a => a.id === 'steganka', shield: 0, head: ['shapka', 'kapyushon'], weapon: w => !heavyW(w), why: 'книжник — без брони и тяжёлого оружия (стёганка допустима)'},
-  charovnik: {bodyFn: a => a.id === 'steganka', shield: 0, head: ['shapka', 'kapyushon'], weapon: w => !heavyW(w), why: 'чаровник — без брони и тяжёлого оружия (стёганка допустима)'},
+  /* книжник и чаровник доспеха не носят вовсе — даже стёганка глушит чары; их защита — заговорённый наряд (Ник 7.12) */
+  knizhnik: {bodyFn: () => false, shield: 0, head: ['shapka', 'kapyushon'], weapon: w => !heavyW(w), why: 'книжник не носит доспеха — даже стёганка глушит чары; его защита — заговорённый наряд'},
+  charovnik: {bodyFn: () => false, shield: 0, head: ['shapka', 'kapyushon'], weapon: w => !heavyW(w), why: 'колдун не носит доспеха — даже стёганка глушит чары; его защита — заговорённый наряд'},
 };
 /* можно ли надеть: '' — да, иначе причина */
 C.canEquip = function (h, x) {
@@ -29837,8 +29838,10 @@ C.MAGIC_PREM = {w: [0, 500, 5000, 25000, 60000, 120000], body: [0, 4000, 30000, 
 C.magicPremium = (b, n) => { if (!n || !b) return 0; const body = b._t === 'a' && b.slot === 'тело', t = (body ? C.MAGIC_PREM.body : C.MAGIC_PREM.w)[Math.min(5, n)] * 100;
   return /strel|bolt|drotik/.test(b.id) && !body ? t / 2 : t; };
 /* ---------- что на герое ---------- */
-const ALL_SLOTS = ['weapon', 'ranged', 'body', 'shield', 'head', 'hands', 'legs', 'feet', 'cloak', 'neck', 'ring1', 'ring2'];
-const wornMagic = h => ALL_SLOTS.map(k => h && h.eq && h.eq[k]).filter(id => C.isMagic(id)).map(id => ({id, o: C.magicParse(id), slot: ALL_SLOTS.find(k => h.eq[k] === id)}));
+const ALL_SLOTS = ['weapon', 'ranged', 'body', 'shield', 'head', 'hands', 'legs', 'feet', 'cloak', 'neck', 'ring1', 'ring2', 'dress'];
+/* заговорённый наряд (robes.js) — чары в нём слышат только колдун и книжник; на других это просто одежда (Ник 7.12) */
+C.robeSees = h => !!h && ['knizhnik', 'charovnik'].includes(h.cls);
+const wornMagic = h => ALL_SLOTS.filter(k => k !== 'dress' || C.robeSees(h)).map(k => h && h.eq && h.eq[k]).filter(id => C.isMagic(id)).map(id => ({id, o: C.magicParse(id), slot: ALL_SLOTS.find(k => h.eq[k] === id)}));
 C.wornMagic = wornMagic;
 const sumProp = (h, pid, onlySlots) => wornMagic(h).filter(w => !w.o.unknown || true).filter(w => !onlySlots || onlySlots.includes(w.slot)).reduce((s, w) => s + ((w.o.props.find(p => p.id === pid) || {}).lvl || 0), 0);
 const specials = h => wornMagic(h).map(w => ({w, sp: specialInfo(w.o.special)})).filter(x => x.sp);
@@ -29851,7 +29854,7 @@ C.maxProp = maxProp;
 /* надетое — опознано: неопознанная вещь при надевании открывает себя */
 C.magicNorm = function (g) {
   if (!g) return;
-  C.alive(g).concat(g.mercs || []).forEach(h => ALL_SLOTS.forEach(k => { const id = h.eq && h.eq[k]; if (!id || !/^m\?:/.test(id)) return; const known = id.replace(/^m\?:/, 'm:');
+  C.alive(g).concat(g.mercs || []).forEach(h => ALL_SLOTS.forEach(k => { const id = h.eq && h.eq[k]; if (!id || !/^m\?:/.test(id) || (k === 'dress' && !C.robeSees(h))) return; const known = id.replace(/^m\?:/, 'm:');
     const i = h.inv.indexOf(id); if (i >= 0) h.inv[i] = known; h.eq[k] = known; const it = R.item(known), o = C.magicParse(known);
     C.note(g, `${h.name} надевает — и узнаёт, что это: ${it.name}.${o.curse ? ` Поздно: на вещи проклятие — «${EN[o.curse].name}». Снять её теперь не выйдет.` : ''}`); }));
   C.alive(g).concat(g.mercs || []).forEach(C.statSync);
@@ -52874,7 +52877,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071452"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071452"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071452"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071452"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071452"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071505"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071505"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071505"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071505"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071505"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
