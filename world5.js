@@ -2691,3 +2691,62 @@ if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc 
   return sc; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* sky_spells.js */
+/* Колдовство — чары с неба и огонь по месту (Ник 8.12: «гроза не будет работать нормально: в лесу — молния может бить в деревья,
+   в пещерах — её там нет. То же смерч. А вот пожар в лесу будет гореть даже немного больше, и в пещере работает»).
+   • С неба — гроза, смерч, метеор, звездопад, огненный дождь, Перунова стрела, Громовой удар, падучая звезда: под землёй
+     (подземелье, пещера) не творятся вовсе — «под каменным сводом неба нет»; ИИ их там не выбирает.
+   • В лесу — молния, гроза и смерч слабее: кто стоит у деревьев, того молния обходит (бьёт в дерево — щепа, дым), вихрь гасят стволы.
+     Каждый у деревьев — через раз мимо; Перунова стрела и Громовой удар по цели у деревьев — через раз уходят в дерево.
+   • Пожар в лесу — жарче: деревья у тех, кого опалило, занимаются огнём (BF.burn, горит несколько кругов, жжёт стоящих),
+     и опалённым у деревьев — ещё огня сверху. В пещере пожар — как везде. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !B.Spells) return;
+const S_ = B.Spells;
+const SKY = new Set(['black_groza', 'black_smerch', 'astro_meteor', 'astro_zvezdopad', 'white_ognennyy_dozhd', 'druid_perunova_strela', 'druid_gromovoy_udar', 'astro_paduchaya_zvezda']);
+const BOLT = new Set(['black_groza', 'druid_perunova_strela', 'druid_gromovoy_udar']); // молния: бьёт в деревья
+const WIND = new Set(['black_smerch']);
+const FIRE = new Set(['black_pozhar']);
+const under = S => !!(S && S.field && ((S.field.bf && S.field.bf.kind === 'dungeon') || S.field.dgWhole || S.field.bg === 'cave' || S.field.kind === 'cave'));
+const isTree = x => !!(x && (x.t === 'tree' || x.t === 'brush'));
+const byTrees = (S, u) => { if (!u || u.c == null) return false; const x = B.cell(S, u.c, u.r); if (isTree(x)) return true; return B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).filter(isTree).length >= 2; };
+const woods = S => { try { const cs = Object.values(S.field.cells); return cs.filter(isTree).length >= cs.length * 0.12; } catch (e) { return false; } };
+C.skyWhy = (S, s) => (s && SKY.has(s.id) && under(S) ? 'под каменным сводом неба нет' : '');
+/* под землёй — не выбрать */
+if (S_.usableNow) { const un0 = S_.usableNow; S_.usableNow = function (S, u) { const L = un0.apply(this, arguments); return under(S) ? L.filter(s => !SKY.has(s.id)) : L; }; }
+const cast0 = S_.cast;
+S_.cast = function (S, u, s, target) {
+  if (s && SKY.has(s.id) && under(S)) { B.log(S, `${u.name} поднимает руки — но над головой камень: «${s.name}» под землёй не творится.`, 'miss', 'под каменным сводом неба нет'); return; }
+  /* одиночная молния в лесу: цель у деревьев — через раз в дерево */
+  if (s && BOLT.has(s.id) && S_.targetMode(s) === 'enemy' && target && target.c != null && woods(S) && byTrees(S, target) && R.rand() < 0.5) {
+    const cost = u.ref && u.ref.cls ? R.spellCost(u.ref, s) : s.cost; u.power -= cost; S.acted = true;
+    B.log(S, `Молния «${s.name}» сходит с неба — и бьёт в дерево рядом с ${target.name}: щепа, дым, а ${target.name} цел${target.sex === 'f' ? 'а' : ''}.`, 'miss', 'в лесу молния уходит в деревья');
+    return; }
+  return cast0.apply(this, arguments);
+};
+/* площадные: в лесу у деревьев — через раз мимо */
+const at0 = S_.areaTargets;
+S_.areaTargets = function (S, u, s, target) { let xs = at0.apply(this, arguments);
+  try { if (s && (BOLT.has(s.id) || WIND.has(s.id)) && woods(S)) { const miss = xs.filter(x => byTrees(S, x) && R.rand() < 0.5); if (miss.length) { xs = xs.filter(x => !miss.includes(x));
+      B.log(S, BOLT.has(s.id) ? `Молнии бьют в деревья: ${miss.map(x => x.name).join(', ')} — под кронами уцелели.` : `Стволы ломают вихрь: ${miss.map(x => x.name).join(', ')} устояли у деревьев.`, 'miss', 'в лесу деревья принимают удар'); } } } catch (e) {}
+  if (s && FIRE.has(s.id)) { try { S._pozhar = {s, xs: xs.slice()}; } catch (e) {} }
+  return xs; };
+/* пожар в лесу: деревья занимаются, у деревьев — жарче */
+const cast1 = S_.cast;
+S_.cast = function (S, u, s, target) { const r = cast1.apply(this, arguments);
+  try { if (s && FIRE.has(s.id) && S._pozhar && woods(S) && B.BF && B.BF.burn) { const P = S._pozhar; delete S._pozhar; let lit = 0;
+      const cen = target && target.c != null ? target : null; const cells = cen ? Object.values(S.field.cells).filter(x => isTree(x) && B.dist(x, cen) <= ((s.area && s.area.size) || 4)) : [];
+      cells.sort((a, b) => B.dist(a, cen) - B.dist(b, cen)).slice(0, 8).forEach(x => { if (B.BF.burn(S, x, 4, u)) lit++; });
+      P.xs.filter(x => x && !x.dead && x.hp > 0 && byTrees(S, x)).forEach(x => { const d = R.dice('1d6'); B.log(S, `${x.name}: горящие ветви сыплются сверху — ещё огня.`, 'bad', `огонь: ${d}`); B.damage(S, x, d, 'огонь', u); });
+      if (lit) B.log(S, 'Лес занимается: смола трещит, огонь бежит по кронам — и будет гореть ещё не один круг.', 'bad', 'в лесу пожар жарче'); }
+    else if (s && FIRE.has(s.id)) delete S._pozhar; } catch (e) { if (C && C.BF_DEBUG) console.error(e); }
+  return r; };
+/* описания */
+try { (DATA.spells || []).forEach(s => { if (!s || s.retired) return;
+  if (SKY.has(s.id) && !/под землёй/.test(s.effect || '')) s.effect = String(s.effect || '').replace(/\s*Под каменным сводом не достаёт\.?/, '') + ' Под землёй не творится — неба нет.' + (BOLT.has(s.id) ? ' В лесу молния часто уходит в деревья.' : WIND.has(s.id) ? ' В лесу вихрь ломают стволы.' : '');
+  if (FIRE.has(s.id) && !/В лесу/.test(s.effect || '')) s.effect = String(s.effect || '') + ' В лесу жарче: деревья занимаются и горят ещё несколько кругов.'; }); } catch (e) {}
+G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);
