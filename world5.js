@@ -2512,3 +2512,163 @@ DATA.spells.forEach(s => {
 });
 G.B = B;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* heroine_allure.js */
+/* Колдовство — фигура и наряд героини работают (Ник 8.12: «нарядил Малефикту в самые дорогие наряды — ни один мужик не соблазняется;
+   фигуристая дама — там должны уже слюни пускать; сделай особые варианты для телосложений с большой грудью и/или ягодицами —
+   не целует их никто и никуда; хотелось бы, чтобы кто-то меня в реке подловил; никого на реку увести не вышло, даже старого Мирона;
+   на колдунью с таким нарядом и фигурой чужие мужья должны приглашения на встречу кидать — если у них жёны страшные, — чтобы
+   уговорить сойтись и развестись»).
+   1. Телосложение в привлекательности (C.kvAttract): фигуристая — заметно, полногрудая, пышная, статная — побольше, ладная — чуть;
+      у мужчины — статный. Работает везде, где мерят привлекательность: сами заговаривают (kv_flirt), уловки, ночи.
+   2. Ночной генератор (C.nightGen): у кого из двоих женская пышная фигура — ему (ей) достаётся своя строка: грудь, бёдра, ягодицы —
+      поцелуи, ладони, восхищение. За героиню — он тебе; за героя — ты ей. Эротика, без органов.
+   3. «Позвать искупаться»: наёмники держатся поодаль (walk_dress.js) — звать можно в пределах видимости, позванный подходит сам.
+   4. Подловили в реке: героиня купается на прогулке в округе — на берег выходит мужчина (рыбак, пастух, проезжий кметь, бортник):
+      окно с его словами и кнопки — «Позвать в воду», «Прогнать», «Не замечать». Позвала — знакомый (kv_local) и ночь у реки
+      генератором. Раз за прогулку, шанс от привлекательности.
+   5. Чужой муж зовёт (событие места, C.TL_EV.kv_husband): женатый, у кого жена — не ровня ей (сварливая, рябая, постылая), тайком
+      зовёт встретиться. Согласилась — знакомый, женатый (раздор в селе: razdor.js — ночи с женатыми, ушёл от жены). После встреч,
+      когда он без памяти, просит: «Уйду от неё — будь со мной» — согласиться (он уходит от жены) или отказать.
+   Только взрослые и разнополые; не для обетниц Ока (C.vowChaste). Без чисел в словах. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B;
+if (!R || !C) return;
+C.ALLURE = Object.assign({BUILD: {figur: 1.5, polnogr: 1.3, pyshnaya: 1.3, statnaya: 1.3, ladnaya: 1.15, statny: 1.2}, RIVER_P: 0.05, RIVER_MAX: 0.25, HUSB_W: 1.1, ASK_MEETS: 3, ASK_REL: 70}, C.ALLURE || {});
+const K = () => C.ALLURE;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const chaste = h => !!(C.vowChaste && h && C.vowChaste(h));
+const adult = h => { if (!h) return false; let a = h.age; try { if (C.ageOf && h.kind !== 'merc') a = C.ageOf(h); } catch (e) {} return !(typeof a === 'number' && a < 18); };
+const buildOf = (g, x) => { try { return C.buildOf ? C.buildOf(g, x) : null; } catch (e) { return null; } };
+
+/* ---------- 1. телосложение в привлекательности ---------- */
+if (C.kvAttract) { const ka0 = C.kvAttract; C.kvAttract = function (g, h) { const v = ka0.apply(this, arguments);
+  try { const b = buildOf(g, h), m = b && K().BUILD[b]; if (m) return Math.round(v * m * 100) / 100; } catch (e) {} return v; }; }
+
+/* ---------- 2. ночной генератор: пышной фигуре — своё ---------- */
+const BUST = ['polnogr', 'figur', 'statnaya', 'pyshnaya'], HIPS = ['figur', 'pyshnaya', 'statnaya', 'ladnaya'];
+/* he — он тебе (героиня); you — ты ей (герой) */
+const ADORE = {
+  bust: {he: ['Он долго не может оторваться от твоей груди: целует её медленно, жадно, будто голодный, и ты слышишь, как он шепчет что-то бессвязное.',
+      'Он берёт твою грудь в ладони, взвешивает, как дорогое, и смеётся тихо, счастливо: «Боги… ну и богатство», — а потом целует, пока ты не выгибаешься ему навстречу.',
+      'Он зарывается лицом между твоих грудей и затихает там, как в тепле после мороза; ты чувствуешь его дыхание и улыбку.',
+      'Он не спешит: целует твою грудь по кругу, всё ближе, ближе, дразнит, пока ты сама не притягиваешь его за волосы.',
+      'Его губы скользят по тяжёлой груди, и ты видишь в полумраке его глаза — шальные, как у мальчишки, которому разрешили всё.'],
+    you: ['Ты не можешь оторваться от её груди — тяжёлой, тёплой; целуешь её, а она запускает пальцы тебе в волосы и смеётся: «Нравится?»',
+      'Её грудь едва помещается в ладонях; она сама подаётся навстречу твоим губам и тихо стонет, закусив губу.',
+      'Ты зарываешься лицом в её пышную грудь, и она обнимает тебя, прижимая к себе, как к печке в мороз.',
+      'Ты целуешь её грудь медленно, по кругу, и она дышит всё чаще, а потом сама направляет тебя: «Здесь… ещё».']},
+  hips: {he: ['Он ведёт ладонями по твоим бёдрам, по крутым ягодицам — и сжимает их так, что ты ахаешь, а он смеётся тебе в шею.',
+      'Он опускается ниже и целует твои бёдра, ягодицы — неторопливо, с благоговением, будто молится, — и ты уже сама не знаешь, где у тебя голос.',
+      'Его руки не уходят с твоих ягодиц всю ночь — держат, притягивают, гладят, — и он шепчет, что таких не видел ни у одной.',
+      'Он разворачивает тебя спиной и долго целует поясницу, ямочки над ягодицами, крутой изгиб бедра, — медленно, как пьёт мёд.',
+      'Он сжимает твои бёдра обеими руками и рычит, как медведь у борти: «Моя», — и ты смеёшься, а потом уже не до смеха.'],
+    you: ['Ты ведёшь ладонями по её крутым бёдрам, по налитым ягодицам — и сжимаешь их так, что она ахает и тут же притягивает тебя ближе.',
+      'Ты целуешь её бёдра, ямочки над ягодицами, изгиб поясницы — неторопливо, а она лежит, раскинувшись, и тихо смеётся от щекотки.',
+      'Твои руки всю ночь возвращаются к её ягодицам — тяжёлым, тёплым; она шепчет: «Ну и руки у тебя… не отпускай».',
+      'Она перекатывается на живот, подставляя спину и бёдра твоим губам, и вздрагивает от каждого поцелуя ниже поясницы.']}};
+if (C.nightGen) { const ng0 = C.nightGen; C.nightGen = function (g, h, mode, o) { const t = ng0.apply(this, arguments);
+  try { if (!t || !g || !h || mode === 'cold') return t; o = o || {}; const p = o.p || {};
+    const she = h.sex === 'f' ? h : (p.sex === 'f' ? Object.assign({}, o.ref || {}, {n: p.n, sex: 'f'}) : null); if (!she) return t;
+    const b = buildOf(g, she); if (!b || !(BUST.includes(b) || HIPS.includes(b))) return t;
+    const salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '') + '|adore', side = h.sex === 'f' ? 'he' : 'you';
+    const kind = BUST.includes(b) && HIPS.includes(b) ? (hsh(salt) % 2 ? 'bust' : 'hips') : BUST.includes(b) ? 'bust' : 'hips';
+    let line = pk(ADORE[kind][side], salt + kind); if (side === 'you') line = line.replace(/\{n\}/g, first(p.n));
+    /* в середину — после тела и ласк, до вершины: перед третьим с конца предложением */
+    const S = t.split(/(?<=[.!?…»])\s+/); const at = Math.max(1, S.length - 3); S.splice(at, 0, line); return S.join(' '); } catch (e) { return t; }
+  }; }
+
+/* ---------- 3. «Позвать искупаться» — в пределах видимости ---------- */
+const relCall = (S, u) => (S.units || []).filter(m => m !== u && m.side === 'party' && m.ref && !m.ref.bare && B.active(m) && m.c != null && B.dist(m, u) > 2 && B.dist(m, u) <= 7);
+if (C.walkActsX) C.walkActsX.push((S, u, out) => { const Wk = S.walk; if (!Wk || Wk.fight || !u.ref || !u.ref.bare) return;
+  const have = new Set(out.filter(a => a.v === 'dwCall').map(a => a.t)); relCall(S, u).filter(m => !have.has(m.id)).slice(0, 3).forEach(m =>
+    out.push({v: 'dwCall', t: m.id, label: `Позвать искупаться: ${String(m.name || '').split(',')[0]}`, title: 'Крикнуть с воды — подойдёт сам. Вода холодная, а вдвоём веселей.', grp: 'Округа'})); });
+if (C.walkDoX && C.walkDoX.dwCall) { const dc0 = C.walkDoX.dwCall; C.walkDoX.dwCall = function (S, u, a, t, g) {
+  try { const m = (S.units || []).find(x => x.id === (a && a.t)) || t; if (m && u && B.dist(m, u) > 2) { const near = B.neigh(u.c, u.r).map(q => B.cell(S, q.c, q.r)).filter(z => z && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r)).sort((x, y) => B.dist(x, m) - B.dist(y, m))[0]; if (near) { m.c = near.c; m.r = near.r; if (B.BF && B.BF.touch) B.BF.touch(S); } } } catch (e) {}
+  return dc0.apply(this, arguments); }; }
+
+/* ---------- 4. подловили в реке ---------- */
+const RIVER_MEN = [{t: 'рыбак', say: ['«Ох… я ж только сети проверить, — говорит он и не уходит. — Вода нынче тёплая, да?»', '«Рыбы сегодня не будет, — смеётся он, не сводя глаз. — Всю распугала, русалка».']},
+  {t: 'пастух', say: ['«Корову ищу… — говорит он, глядя совсем не на корову. — А нашёл вот… тебя».', '«Тут, говорят, русалки водятся. Брешут: русалки такими не бывают», — и садится на корточки у самой воды.']},
+  {t: 'проезжий кметь', say: ['«Коня напоить хотел, — он спешивается, не отводя глаз. — А теперь уж и не знаю, кому из нас жарче».', '«Я бы отвернулся, — говорит он честно, — да шея не слушается».']},
+  {t: 'бортник', say: ['«Медку не хочешь? — он смеётся и показывает туесок. — Хотя ты и сама будто медовая».', '«Я по пчёлам, — говорит он, присаживаясь на корягу. — Но такое увидеть — слаще мёда».']},
+  {t: 'молодой охотник', say: ['«Тише, — шепчет он, — я не со зла… просто глаз отвести не могу».', '«Я за уткой шёл, — говорит он, краснея до ушей, — а тут ты. Утка пусть живёт».']}];
+const bareHeroine = S => (S.units || []).find(u => u.side === 'party' && !u.ai && u.ref && u.ref.bare && u.ref.sex === 'f' && u.ref.kind !== 'merc' && B.active(u) && adult(u.ref) && !chaste(u.ref));
+if (C.walkTick) { const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments);
+  try { const W = S && S.walk; if (!W || W.fight || W.dg || W.rvDone || S.over || (C.isNet && C.isNet())) return r; const u = bareHeroine(S); if (!u) return r;
+    const g = C.__g || (C._walkG && C._walkG()); if (!g || g.net) return r; if ((C.isNight && C.isNight(g)) && R.rand() < 0.5) return r;
+    const p = Math.min(K().RIVER_MAX, K().RIVER_P * (C.kvAttract ? C.kvAttract(g, u.ref, 28) : 1)); if (R.rand() >= p) return r;
+    W.rvDone = 1; const seed = (g.day || 1) + '|' + (g.loc || '') + '|' + u.ref.id + '|rv', M = pk(RIVER_MEN, seed);
+    const who = C.tlPerson ? C.tlPerson(g, {seed}, {role: 'rv', sex: 'm', sub: M.t}) : {name: 'Ждан', sex: 'm', face: '', ppl: 'nolgrim'};
+    W.rvMan = {name: who.name, face: who.face, ppl: who.ppl, t: M.t, hid: u.ref.id, uid: u.id, st: pk(['maid', 'widow', 'wife'], seed + 'st')};
+    const lines = [{who: 'n', text: `На берег из ивняка выходит ${M.t} — ${first(who.name)} — и замирает, увидев ${u.ref.name} в воде.`}, {who: 'o', text: pk(M.say, seed + 's')}];
+    W.talkPop = {name: first(who.name), face: who.face || '', lines};
+    B.log(S, `На берегу — ${M.t} ${first(who.name)}: стоит и смотрит на ${u.ref.name} в воде.`, 'round'); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+if (C.walkActsX) C.walkActsX.push((S, u, out, g) => { const W = S.walk, M = W && W.rvMan; if (!M || W.fight || !u.ref || u.ref.id !== M.hid) return;
+  out.push({v: 'rvCall', label: `Позвать в воду: ${first(M.name)}`, title: 'Он сам этого хочет. Дальше — как сложится.', grp: 'Округа'},
+    {v: 'rvShoo', label: `Прогнать ${first(M.name)}`, title: 'Плеснуть водой и прикрикнуть.', grp: 'Округа'},
+    {v: 'rvIgnore', label: 'Не замечать', title: 'Пусть смотрит — от погляда не убудет.', grp: 'Округа'}); });
+if (C.walkDoX) {
+  C.walkDoX.rvShoo = (S, u) => { const W = S.walk, M = W.rvMan; if (!M) return ''; delete W.rvMan; B.log(S, pk([`Брызги, окрик — и ${first(M.name)} пятится в ивняк, смущённо смеясь.`, `«Иди, иди, — ${u.ref.name} плещет в него водой. — Насмотрелся». ${first(M.name)} уходит, оглядываясь.`], M.name + 'sh'), ''); return ''; };
+  C.walkDoX.rvIgnore = (S, u) => { const W = S.walk, M = W.rvMan; if (!M) return ''; delete W.rvMan; B.log(S, `${first(M.name)} ещё долго сидит на берегу, глядя на воду, потом вздыхает и уходит. Видно, вернётся сюда не раз.`, ''); return ''; };
+  C.walkDoX.rvCall = (S, u) => { const W = S.walk, M = W.rvMan; if (!M) return ''; const g = C.__g || (C._walkG && C._walkG()); delete W.rvMan; if (!g) return '';
+    const h = u.ref; let r = null;
+    try { r = C.kvMakeLoc(g, {at: g.loc, hid: h.id, n: M.name, sex: 'm', face: M.face, ppl: M.ppl || 'nolgrim', st: M.st, t: M.t}, 70); } catch (e) {}
+    const lines = [`${first(M.name)} не заставляет звать дважды: рубаха летит на траву, и он входит в воду, не сводя с ${h.name} глаз.`];
+    try { const o = {p: {n: M.name, sex: 'm'}, ref: r || {n: M.name, sex: 'm'}, place: 'reka', st: M.st, gapH: day(g) - (h.nhLast || 0)}; const mode = C.nightHeatMode ? (C.nightHeatMode(g, h, o) || 'usual') : 'usual';
+      const x = C.adultOn && !C.adultOn() ? null : (C.nightGen ? C.nightGen(g, h, mode, o) : null); if (x) lines.push(x); else lines.push('Вода тёплая, ивы клонятся низко, и до самых сумерек на этом берегу никого больше не бывает.');
+      h.nhLast = day(g); if (r) { r.nhLast = day(g); r.nights = (r.nights || 0) + 1; r.meets = (r.meets || 0) + 1; } } catch (e) {}
+    if (r && M.st === 'wife') lines.push(`Уходя, ${first(M.name)} оглядывается: «Дома жена… да что мне жена. Найди меня — я ${M.t}, меня тут всякий знает».`);
+    else lines.push(`Уходя, ${first(M.name)} оглядывается: «Найди меня. Я ${M.t}, меня тут всякий знает».`);
+    W.talkPop = {name: first(M.name), face: M.face || '', lines: lines.map((t, i) => ({who: i ? 'n' : 'n', text: t}))};
+    lines.forEach(t => B.log(S, t, 'round')); try { if (C.note) C.note(g, `${h.name}: ${M.t} ${first(M.name)} у реки.`); } catch (e) {}
+    S.walk.min = (S.walk.min || 0) + 60; try { if (C.spiritAdd) C.spiritAdd(g, 1, 'жаркий час у реки', h); } catch (e) {}
+    return ''; };
+}
+
+/* ---------- 5. чужой муж зовёт ---------- */
+const WIFE_BAD = ['жена у него — сварливая, на весь околоток слышно', 'жена у него рябая и злая, а ещё и скупая', 'жену ему сосватали за приданое — постылая, хоть волком вой',
+  'жена у него ворчит с утра до ночи и спину ему не греет', 'жена у него тощая, как жердь, и холодная, как колодезная вода'];
+const INVITE = ['«Приходи вечером к старой мельнице. Я буду ждать — хоть до утра».', '«В баню после захода. Там никого — я уговорился с банщиком».',
+  '«Комната над корчмой — моя на эту ночь. Хозяин не спросит, я заплатил вперёд».', '«За околицей, у трёх берёз. Приду с гостинцем — не пожалеешь».',
+  '«Завтра я на торг еду, а сегодня — свободен. Скажи только где».'];
+const MESSENGER = ['Мальчишка-посыльный суёт {h_d} в руку берестяную записку и убегает.', 'Служанка шепчет {h_d} на ухо, оглядываясь по сторонам.', 'Старуха у колодца, будто невзначай, передаёт {h_d} привет — от кого, ясно без слов.'];
+const heroinesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h && h.sex === 'f' && h.kind !== 'merc' && adult(h) && !chaste(h));
+if (C.TL_EV && C.kvMakeLoc) C.TL_EV.kv_husband = {id: 'kv_husband', grp: ['torg', 'ulica', 'korchma'], safe: 1,
+  ok: x => !!(x && x.g && heroinesOf(x.g).length && !x.g.net),
+  w: x => { const hs = heroinesOf(x.g); if (!hs.length) return 0; return K().HUSB_W * Math.max(...hs.map(h => C.kvAttract ? C.kvAttract(x.g, h, 35) : 1)) - (x.grime >= 3 ? 1 : 0); },
+  who: (g, E) => { const hs = heroinesOf(g).map(h => ({h, w: C.kvAttract ? C.kvAttract(g, h, 35) : 1})).sort((a, b) => b.w - a.w); const h = hs[0] && hs[0].h; if (!h) return null;
+    const t = pk(['кузнец', 'бондарь', 'мельник', 'лавочник', 'гончар', 'плотник', 'тиунов сын', 'кожевник'], E.seed + 't');
+    E.data.hid = h.id; E.data.t = t; E.data.bad = pk(WIFE_BAD, E.seed + 'w'); E.hid = h.id;
+    return C.tlPerson ? C.tlPerson(g, E, {role: 'kvhb', sex: 'm', sub: t}) : {name: 'Ждан', sex: 'm', face: ''}; },
+  open: (g, E) => { const h = heroinesOf(g).find(y => y.id === E.data.hid); if (!h) return; const fill = C.kvFill || ((s) => s);
+    E.log.push({who: 'n', text: fill(pk(MESSENGER, E.seed + 'm'), {h, p: {n: E.who.name, sex: 'm'}})});
+    E.log.push({who: 'n', text: `Зовёт ${E.data.t} ${first(E.who.name)} — женатый; по селу говорят, ${E.data.bad}. Он давно на тебя заглядывается.`});
+    E.log.push({who: 'o', text: pk(INVITE, E.seed + 'i')}); },
+  opts: (g, E) => { const h = heroinesOf(g).find(y => y.id === E.data.hid); if (!h) return [];
+    const mk = (g2, rel) => C.kvMakeLoc(g2, {hid: h.id, at: g2.loc, n: E.who.name, sex: 'm', face: E.who.face, ppl: E.who.ppl || 'nolgrim', st: 'wife', t: E.data.t}, rel);
+    return [
+      {t: `${h.name}: прийти`, k: 'yes', do: (g2, X) => { X.log.push({who: 'n', text: `Он ждёт там, где сказал, — и вспыхивает, увидев ${h.name}. Принёс гостинец, мнёт шапку в руках, как мальчишка.`});
+        const r = mk(g2, 60); r.husb = {ask: 0}; g2.kvCur = r.id; X.step = 'end'; X.after = {scene: 'kv_local'}; }},
+      {t: `${h.name}: посмеяться и не прийти`, k: 'joke', do: (g2, X) => { X.log.push({who: 'n', text: 'Записку ты отдаёшь обратно со смешком. Пусть помучается — может, оно ему и полезно.'}); mk(g2, 25).husb = {ask: 0}; X.step = 'end'; }},
+      {t: `${h.name}: отказать — у него жена`, k: 'no', do: (g2, X) => { X.log.push({who: 'n', text: 'Ты велишь передать: женатым — не к тебе. Посыльный пожимает плечами и уходит.'}); X.step = 'end'; }}]; },
+  stay: (g, E) => { E.log.push({who: 'n', text: 'Ты делаешь вид, что не поняла, о чём речь.'}); }};
+/* просит уйти от жены */
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (id !== 'kv_local' || !sc || !g || !Array.isArray(sc.choices) || !C.kvLocOf) return sc; const r = C.kvLocOf(g, g.kvCur); if (!r || !r.husb || r.sex !== 'm' || r.st !== 'wife') return sc;
+    const h = (g.heroes || []).find(x => x.id === r.hid); if (!h || h.sex !== 'f') return sc;
+    if (r.husb.ask || (r.meets || 0) < K().ASK_MEETS || (r.rel || 0) < K().ASK_REL) return sc;
+    (sc.lines = Array.isArray(sc.lines) ? sc.lines : []).push(['o', `«Не могу я так больше, — ${first(r.n)} берёт тебя за руки. — Прятаться, врать… Уйду от неё. Скажи только — и уйду. Будь со мной».`]);
+    let i = Math.max(960000, ...sc.choices.map(c => c.i || 0)) + 1;
+    sc.choices.splice(Math.max(0, sc.choices.length - 1), 0,
+      {i: i++, label: 'Сказать «уходи от неё»', t: 'Сказать «уходи от неё»', do: g2 => { const x = C.kvLocOf(g2, g2.kvCur); if (x) { x.husb.ask = 1; x.st = 'left'; x.leftDay = day(g2); x.rel = Math.min(100, (x.rel || 0) + 15); if (C.note) C.note(g2, `${first(x.n)} ушёл от жены — ради ${h.name}. Село гудит.`); } return 'kv_local'; }},
+      {i: i++, label: 'Отказать: «у тебя жена»', t: 'Отказать: «у тебя жена»', do: g2 => { const x = C.kvLocOf(g2, g2.kvCur); if (x) { x.husb.ask = 2; x.rel = Math.max(0, (x.rel || 0) - 10); if (C.note) C.note(g2, `${first(x.n)} просил уйти от жены — ${h.name} отказала.`); } return 'kv_local'; }});
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
