@@ -1229,7 +1229,7 @@ B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
     if (body) return L; const eq = h.eq || {};
     const dr = eq.dress && DRESS[f][baseId(eq.dress)]; if (dr && has(dr)) return Object.assign({}, L, {base: dr, tint: null});
     const ck = eq.cloak && CLOAK[f][baseId(eq.cloak)]; if (ck && has(ck)) return Object.assign({}, L, {base: ck, cloak: null, tint: null});
-    if (GENERIC.test(L.base) && !eq.dress) { const u = C.dollUnder(h); if (has(u)) return Object.assign({}, L, {base: u, tint: null}); }
+    if (!eq.dress) { /* ни доспеха, ни наряда — нижнее, у любого ремесла (Ник 7.12: «не показывает наши модели без одежды») */ const u = C.dollUnder(h); if (has(u)) return Object.assign({}, L, {base: u, tint: null}); }
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return L; };
 /* купание у воды на прогулке (Ник 7.12: «действие помыться в реке в свободном режиме») */
