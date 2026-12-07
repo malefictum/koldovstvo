@@ -52877,7 +52877,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071544"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071544"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071544"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071544"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071544"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071600"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071600"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071600"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071600"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071600"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55633,6 +55633,7 @@ function showScene(id, talk) {
   battle = null;
   if (id === 'map') return showMap();
   // с прогулки отходил поговорить или по делу — дело кончилось, снова на улицу (Ник 25.11)
+  try { if (id === 'tw_resume' && g && !NETG() && g.twalk && g.twalk.snap && C.walkSpec) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } } } catch (e) { if (C.BF_DEBUG) console.error(e); } /* бой на поле кончился — снова поле (Ник 7.12) */
   try { if (g && !NETG() && g.twalk && g.twalk.ret && g.twalk.snap && C.walkPlaceId && id === C.walkPlaceId(g) && g.twalk.node === g.loc && C.walkSpec) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   const view = NETG(); viewPurse();
   if (g && g.net) g._viewPid = myPid(); // кто смотрит: тринька за общим столом показывает каждому своё (trinka.js)

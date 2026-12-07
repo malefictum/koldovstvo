@@ -1166,6 +1166,10 @@ const wf0 = C.walkFinish;
 C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf; const done = Wk && Wk.jfDone; const r = wf0.apply(this, arguments);
   try { if (!id) return r; const j = Q.byId(g, id); if (!j || j.status !== 'open') return r; g.curJob = j.id;
     if (!done) { j.notes.push('Ушли с места, не доделав. Дело ждёт — и те, кто там, теперь насторожены.'); return {map: 1}; }
+    return C.jfFinish(g, j, done); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+/* развязка дела на месте: плата, опыт, слава (и с поля, и из сцены места — walk_resume.js) */
+C.jfFinish = function (g, j, done) { {
     const T = Q.THREAT[j.thr] || {}, v = j.v || {};
     const TXT = {kill: `${(T.n || 'Враг').charAt(0).toUpperCase() + (T.n || 'враг').slice(1)} — всё. Больше тут некому вредить.`, rescue: `${v.vic ? v.vic.n : 'Пропавший'} — живы и при вас. Дома будут слёзы и пироги.`,
       deliver: 'Дошло, отдано из рук в руки.', take: `${v.item ? v.item.n.charAt(0).toUpperCase() + v.item.n.slice(1) : 'Вещь'} — при вас. Те, кто её унёс, остались ни с чем.`, herb: 'Разрыв-трава — с корнем, при силе.', herbHalf: 'Разрыв-трава — взяли, хоть и неловко.',
@@ -1174,8 +1178,7 @@ C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf;
     const mul = done === 'wrong' ? 0.4 : done === 'herbHalf' || done === 'peaceHalf' ? 0.8 : done === 'peaceFail' || done === 'escLost' ? 0.2 : 1;
     if (['wrong', 'peaceFail', 'escLost'].includes(done)) g.fame = (g.fame || 0) - 1;
     Q.finish(g, j, TXT[done] || 'Дело сделано.', mul, ['wrong', 'peaceFail', 'escLost'].includes(done) ? {} : {fame: 1});
-    return {scene: 'q_done'}; } catch (e) { if (C.BF_DEBUG) console.error(e); }
-  return r; };
+    delete j.jfDone; return {scene: 'q_done'}; } };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1511,4 +1514,62 @@ B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
     return Object.assign({}, L, {wear: {t, s: g, k: hash((h.id || h.name) + ':' + R.baseId(h.eq.dress)), u: C.dollUnder ? C.dollUnder(h) : ''}});
   } catch (e) { return L; } };
 G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* walk_resume.js */
+/* Колдовство — бой на поле кончился — снова поле (Ник 7.12: «после боя выкинуло в Таррен окном, потом вернуло назад;
+   исход боя должен выкидывать на обычный режим без боя»).
+   • Прогулка за городом и место дела (wild_walk, job_field): победили — после итогов боя отряд снова стоит там же,
+     в мирном режиме; павшие лежат (добыча с них уже взята), дело можно доделать. Проиграли или бежали — как прежде.
+   • Прогулка по городу — как была: там после драки суд и стража (town_walk).
+   • Сцена tw_resume — мостик: ui.js сразу поднимает прогулку из снимка. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C, B = G.B;
+if (!C || !C.battleEnd || !C.walkPack) return;
+const be0 = C.battleEnd;
+C.battleEnd = function (g, S, spec) {
+  const Wk = S && S.walk, keep = !!(Wk && Wk.wild && g && g.twalk && !Wk.end);
+  if (!keep) return be0.apply(this, arguments);
+  const wc0 = C.walkClose; let res;
+  C.walkClose = function () { return null; }; /* не закрывать прогулку — ниже решим сами */
+  try { res = be0.apply(this, arguments); } finally { C.walkClose = wc0; }
+  try { const alive = (C.alive(g) || []).length;
+    if (res && res.won && alive) {
+      S.over = null; Wk.fight = 0; Wk.hot = 0; Wk.end = null;
+      (S.units || []).forEach(u => { if (u.side === 'foe' && (u.dead || u.down)) { u.side = 'civ'; u.looted = 1; if (u.civ) u.civ.hostile = 0; } if (u.side === 'party') { u.pose = 'stand'; } });
+      g.twalk.snap = C.walkPack(S); g.twalk.ret = 1;
+      try { B.log && B.log(S, 'Бой кончен. Отдышались — и дальше, по своим делам.', 'round'); } catch (e) {}
+      if (spec) { spec.win = 'tw_resume'; }
+    } else { const r = wc0(g, S, {lost: !!(res && !res.won && !res.fled && alive)}); if (spec && r && r.scene) { spec.win = r.scene; spec.lose = r.scene; } }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return res;
+};
+/* дело на поле: сделанное помнится на самом деле (j.jfDone), а не только на поле — бой, обрыв, выход в город его не теряют
+   (Ник 7.12: «квест надо досдать — я не могу его досдать»). На месте дела тогда сразу «Дело сделано — за платой». */
+const Q = C.Q, campDead = S => { const c = (S.units || []).filter(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp'); return c.length && !c.some(u => B.active(u) && u.c != null && !u.dead); };
+const keepDone = (g, S) => { try { const Wk = S && S.walk; if (!Wk || !Wk.jf || !g || !Q) return; const j = Q.byId(g, Wk.jf); if (!j || j.status !== 'open') return;
+  if (!Wk.jfDone && ['hunt', 'bandits', 'clear', 'haunt'].includes(j.kind) && campDead(S)) Wk.jfDone = 'kill';
+  if (Wk.jfDone) j.jfDone = Wk.jfDone; } catch (e) {} };
+if (C.walkTick) { const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); try { if (S && S.walk && S.walk.jf && S.walk.jfDone && C.__g) keepDone(C.__g, S); } catch (e) {} return r; }; }
+{ const be1 = C.battleEnd; C.battleEnd = function (g, S) { keepDone(g, S); return be1.apply(this, arguments); }; }
+if (C.walkClose) { const wc1 = C.walkClose; C.walkClose = function (g, S) { keepDone(g, S); return wc1.apply(this, arguments); }; }
+if (C.jfSetup) { const js0 = C.jfSetup; C.jfSetup = function (S, g, j) { const r = js0.apply(this, arguments);
+  try { if (j && j.jfDone && S && S.walk) { S.walk.jfDone = j.jfDone; if (j.jfDone === 'kill') S.units = S.units.filter(u => !(u.civ && u.civ.k === 'jfoe'));
+      B.log(S, 'Здесь вы уже управились. Осталось «Закончить» — и за платой.', 'round'); } } catch (e) {} return r; }; }
+if (C.sceneOf && Q) { const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (id === 'q_site' && sc && g) { const j = Q.byId(g, g.curJob); if (j && j.status === 'open' && j.jfDone && C.jfFinish) {
+      sc.choices = [{i: 990101, t: 'Дело сделано — за платой', label: 'Дело сделано — за платой', do: g2 => { const jj = Q.byId(g2, j.id); g2.twalk = null; const r = C.jfFinish(g2, jj, jj.jfDone); return r && r.scene ? r.scene : 'q_done'; }}].concat((sc.choices || []).filter(c => c.i !== 990100)); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; }; }
+/* мостик: если ui не подхватит снимок сам — кнопка «Дальше» */
+const SC = {tw_resume: g => ({title: 'После боя', bg: 'road', lines: [['n', 'Бой кончен. Отдышались, перевязали, что надо, — и снова оглядываетесь.']],
+  choices: [{t: 'Дальше', do: g2 => (g2.twalk && g2.twalk.snap && C.walkSpec ? {battle: C.walkSpec(g2)} : 'map')}, {t: 'Уйти', go: 'map'}]})};
+const reg = camp => { if (camp && camp.scenes && !camp.scenes.tw_resume) camp.scenes.tw_resume = SC.tw_resume; };
+Object.values(C.CAMPS || {}).forEach(reg);
+if (C.register) { const r0 = C.register; C.register = function (camp) { const r = r0.apply(this, arguments); reg(camp); return r; }; }
+/* кнопки без подписи (Ник 7.12: «вот такие кнопки — пустые „—“ — начали часто встречаться»): поверх сцены добавленные выборы
+   несут только t, а ui пишет label — подписываем сами */
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && Array.isArray(sc.choices)) sc.choices.forEach(c => { if (c && c.label == null && c.t != null) { try { c.label = typeof c.t === 'function' ? c.t(g, C.ctx ? C.ctx(g) : {}) : c.t; } catch (e) { c.label = ''; } } }); } catch (e) {}
+  return sc; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
