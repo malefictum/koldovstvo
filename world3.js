@@ -29205,6 +29205,11 @@ C.walkFinish = function (g, S) { if (!(S && S.walk && S.walk.dg)) return wf0.app
   const E = S.walk.end || {k: 'back'}; try { C.walkClose(g, S); } catch (e) {} delete g.twalk;
   if (E.k === 'dg') { const res = E.res; if (res && typeof res === 'object' && res.battle) return res; if (res === 'next' || res === 'again') return C.dgWalkBegin(g) || {scene: 'dungeon'}; if (res === 'map') return {map: 1}; return {scene: typeof res === 'string' ? res : 'dungeon'}; }
   return {scene: DG(g) ? 'dungeon' : 'map'}; };
+/* подземная прогулка — своё поле, а не лес (Ник 7.12: загрузка посреди каморы давала «Ночью: лес» под землёй) */
+{ const ws1 = C.walkSpec; C.walkSpec = function (g) { try { if (g && g.twalk && g.twalk.dg && DG(g)) { const d = DG(g), rn = ((d.rooms[d.at] || {}).name) || 'камора'; delete g.twalk.ret;
+    return {title: d.name + ': ' + rn, foes: [], field: {}, setupKey: 'walk', dg: 1, weather: 'clear', night: true, place: d.name, xpBonus: 0, win: 'dungeon', lose: 'dungeon_out'}; } } catch (e) {} return ws1.apply(this, arguments); }; }
+/* отложенный бой (сохранение посреди каморы) теряет метку dg — возвращаем: поле каморы, не лес */
+{ const bs1 = C.battleStart; C.battleStart = function (g, spec) { try { if (spec && spec.setupKey === 'walk' && !spec.dg && g && g.twalk && g.twalk.dg && DG(g)) { spec = Object.assign({}, spec, {dg: 1}); delete spec.wild; const a = [].slice.call(arguments); a[1] = spec; return bs1.apply(this, a); } } catch (e) {} return bs1.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* city.js */

@@ -49815,7 +49815,7 @@ const noise = (seed, salt, scale) => {
     return a + (b - a) * fx + (cc - a) * fy + (a - b - cc + d) * fx * fy; };
 };
 const NZ = new WeakMap();
-const nz = G0 => { let v = NZ.get(G0); if (!v) { v = {n1: noise(G0.seed, 1, 3.2), n2: noise(G0.seed, 2, 1.6), t1: noise(G0.seed, 3, 2.2), t2: noise(G0.seed, 4, 3.6)}; NZ.set(G0, v); } return v; };
+const nz = G0 => { let v = NZ.get(G0); if (!v) { v = {n1: noise(G0.seed, 1, 3.2), n2: noise(G0.seed, 2, 1.6), t1: noise(G0.seed, 3, 2.2), t2: noise(G0.seed, 4, 3.6), t3: noise(G0.seed, 5, BF.TUN.scale), t4: noise(G0.seed, 6, BF.TUN.cave)}; NZ.set(G0, v); } return v; };
 
 /* ---------- что было у исходного края: дорога, река, проход ---------- */
 const CAVE_DG = ['peshchera', 'shakhta'];
@@ -49861,7 +49861,11 @@ function genPlace(G0, c, r) {
   return x;
 }
 /* ---------- клетка за краем под землёй: ходы, полости, завалы ---------- */
-const tunOpen = (G0, c, r) => { const N = nz(G0); return Math.abs(N.t1(c, r) - 0.5) < 0.052 || N.t2(c, r) > (G0.cave ? 0.7 : 0.75); };
+/* ходы — по гребню крупного шума и раздуты на клетку: в два-три шага шириной, чтобы отряд проходил (Ник 7.12: «коридоры в одну клетку — ходить невозможно»);
+   полости — крупные пятна, без мелкой крошки */
+BF.TUN = {scale: 7, cave: 5, ridge: 0.045, hole: 0.76};
+const tunCore = (G0, c, r) => Math.abs(nz(G0).t3(c, r) - 0.5) < BF.TUN.ridge;
+const tunOpen = (G0, c, r) => tunCore(G0, c, r) || B.neigh(c, r).some(q => tunCore(G0, q.c, q.r)) || nz(G0).t4(c, r) > (G0.cave ? BF.TUN.hole - 0.04 : BF.TUN.hole);
 function genUnder(G0, c, r) {
   const x = {c, r, t: 'wall'};
   let open = tunOpen(G0, c, r);
@@ -52877,7 +52881,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071600"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071600"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071600"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071600"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071600"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612071633"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612071633"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612071633"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612071633"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612071633"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

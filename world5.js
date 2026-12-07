@@ -1549,7 +1549,7 @@ C.battleEnd = function (g, S, spec) {
    (Ник 7.12: «квест надо досдать — я не могу его досдать»). На месте дела тогда сразу «Дело сделано — за платой». */
 const Q = C.Q, campDead = S => { const c = (S.units || []).filter(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp'); return c.length && !c.some(u => B.active(u) && u.c != null && !u.dead); };
 const keepDone = (g, S) => { try { const Wk = S && S.walk; if (!Wk || !Wk.jf || !g || !Q) return; const j = Q.byId(g, Wk.jf); if (!j || j.status !== 'open') return;
-  if (!Wk.jfDone && ['hunt', 'bandits', 'clear', 'haunt'].includes(j.kind) && campDead(S)) Wk.jfDone = 'kill';
+  if (!Wk.jfDone && ['hunt', 'bandits', 'clear', 'haunt', 'ritual'].includes(j.kind) && campDead(S)) Wk.jfDone = 'kill';
   if (Wk.jfDone) j.jfDone = Wk.jfDone; } catch (e) {} };
 if (C.walkTick) { const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); try { if (S && S.walk && S.walk.jf && S.walk.jfDone && C.__g) keepDone(C.__g, S); } catch (e) {} return r; }; }
 { const be1 = C.battleEnd; C.battleEnd = function (g, S) { keepDone(g, S); return be1.apply(this, arguments); }; }
