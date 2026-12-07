@@ -2448,3 +2448,38 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* dg_torch.js */
+/* Колдовство — огни врагов под землёй (Ник 8.12: «захожу в камору, а там горят факелы, враги с факелами ходят — их же я из темноты
+   видеть должен, и что они освещают вокруг своим факелом»).
+   • В бою в подземелье (и ночью на поле) люди — разбойники, горцы, дикари, лесные, люди Подземья — не спящие и не видящие во тьме,
+     несут факел: часовой — всегда, из прочих бодрствующих — через одного. Факел светит вокруг несущего (BF.light), освещённое
+     видно издалека (bf_sight.js): отряд из темноты видит и врага, и то, что вокруг него.
+   • Спящие на лежанках факелов не держат: в казарме темно, разве что очаг или светильник на стене.
+   • Звери, нежить, твари Подземья видят во тьме — им огонь ни к чему.
+   • Факел и на кукле врага (look.torch). Пал несущий — огонь гаснет (BF.light берёт только живых). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !C || !C.battleStart) return;
+const PEOPLE = /^(люди|степные дикари|лесные племена|народы-горцы|люди Подземья)/;
+const dark = u => !!(B.darkSight && B.darkSight(u));
+const asleep = u => !!((u.conds && u.conds.sleep) || u.bfWatch === 'sleep');
+const grp = u => String(u.group || (u.ref && u.ref.group) || '');
+C.foeTorches = function (S) {
+  if (!S || !S.units || !S.field || (S.walk && !S.walk.fight)) return 0;
+  const under = !!(S.field.bf && S.field.bf.kind === 'dungeon'), night = !!(S.wx && S.wx.night);
+  if (!under && !night) return 0;
+  let n = 0, i = 0;
+  S.units.filter(u => u.side !== 'party' && u.side !== 'civ' && !u.dead && u.c != null && PEOPLE.test(grp(u)) && !dark(u) && !asleep(u) && !u.summonLeft)
+    .sort((a, b) => (b.bfWatch === 'post') - (a.bfWatch === 'post')).forEach(u => { // часовой — с огнём всегда
+    if (u.bfWatch === 'post' || i++ % 2 === 0) { u.torch = true; if (u.look) u.look = Object.assign({}, u.look, {torch: true}); n++; } });
+  if (n && B.BF && B.BF.touch) B.BF.touch(S);
+  return n;
+};
+const bs0 = C.battleStart;
+C.battleStart = function () { const S = bs0.apply(this, arguments);
+  try { const n = C.foeTorches(S); if (n && S.log) S.log.push({t: n > 1 ? 'У недругов огни: факелы в руках, и свет пляшет по стенам — их видно издалека, как и всё, что вокруг них.' : 'У одного из недругов в руке факел: свет пляшет по стенам — его видно издалека.', cls: '', round: S.round || 0, n: ''}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return S; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
