@@ -1005,7 +1005,8 @@ C.jfSetup = function (S, g, j) {
   let q = hsh('jf|' + j.id + '|' + g.day); const rnd = () => { q = Math.imul(q ^ (q >>> 15), 2246822507) >>> 0; return (q % 100000) / 100000; };
   const cells = Object.values(S.field.cells).filter(x => x.hb == null && okCell(S, x)), used = new Set();
   const h0 = hs[0], dH = x => Math.min(...hs.map(h => B.dist(h, x)));
-  const far = cells.filter(x => dH(x) >= 12).sort((a, b) => dH(b) - dH(a)); const tgt = far[Math.floor(rnd() * Math.min(8, far.length))] || cells.sort((a, b) => dH(b) - dH(a))[0]; if (!tgt) return;
+  const roomy = x => { const b = BF.bounds ? BF.bounds(S.field) : null; if (b && (x.c - b.c0 < 3 || b.c1 - x.c < 3 || x.r - b.r0 < 3 || b.r1 - x.r < 3)) return false; return B.neigh(x.c, x.r).filter(p => okCell(S, B.cell(S, p.c, p.r))).length >= 4; }; /* не в углу и не в чаще: подойти к цели должно быть можно (прогон дел 7.12) */
+  const far0 = cells.filter(x => dH(x) >= 12 && roomy(x)), far = (far0.length ? far0 : cells.filter(x => dH(x) >= 12)).sort((a, b) => dH(b) - dH(a)); const tgt = far[Math.floor(rnd() * Math.min(8, far.length))] || cells.sort((a, b) => dH(b) - dH(a))[0]; if (!tgt) return;
   Wk.jfT = {c: tgt.c, r: tgt.r}; used.add(key(tgt.c, tgt.r));
   /* цель */
   const foes = (() => { try { return Q.foes(g, j.thr, j.diff); } catch (e) { return []; } })();
