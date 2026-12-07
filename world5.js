@@ -2483,3 +2483,32 @@ C.battleStart = function () { const S = bs0.apply(this, arguments);
   return S; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* spell_range.js */
+/* Колдовство — дальность боевых чар (Ник 8.12: «а чем обусловлена дальность? три и пять клеток — это же мизер; ряд спеллов
+   можно пересмотреть, в основном те, что грозу кидают или стреляют чем-то; мою колдунью чуть не прирезали несколько раз»).
+   Дальности пришли из правил WitchCraft в метрах, клетка — два метра. Боевые чары-снаряды и чары с неба (молния, луч, искра,
+   стрела, шип, кнут, огонь с неба, звездопад) — дальше в полтора раза и не меньше двенадцати клеток (до двадцати);
+   касание, «вплотную», отнятие жизни, поддержка и чары на себя — как были. Алхимические склянки — бросок рукой, как были.
+   Текст описания («на 4 клетки») правится вместе с числом. Без DOM. */
+(function (G) {
+'use strict';
+const B = G.B, R = G.R;
+if (!B || !B.Spells || typeof DATA === 'undefined' || !DATA.spells) return;
+const S_ = B.Spells;
+const SKIP = /вплотную|касани|тянет из врага|из тела живой цели/i;
+DATA.spells.forEach(s => {
+  try {
+    if (!s || s.retired || s._rangeUp || s.school === 'alchem' || !S_.battleUsable(s)) return;
+    const tm = S_.targetMode(s); if (tm !== 'enemy' && tm !== 'area') return;
+    if (!(s.kind || []).includes('damage')) return;
+    if (s.area && s.area.shape === 'cone') return;
+    const r = S_.range(s); if (!(r >= 4 && r <= 12)) return;
+    if (SKIP.test(String(s.effect || '')) || /^(Порча|Хворь|Огневица)$/.test(s.name)) return; // порчу и хворь насылают, а не мечут
+    const n = Math.min(20, Math.max(12, Math.round(r * 1.5)));
+    s._range0 = s.range; s.range = n; s._rangeUp = 1;
+    if (s.effect) s.effect = String(s.effect).replace(new RegExp('на ' + r + ' клетк[иау]?'), 'на ' + n + ' клеток');
+  } catch (e) {}
+});
+G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);

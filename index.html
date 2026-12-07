@@ -33128,7 +33128,10 @@ B.rangeBand = function (u, t) { const r = rb0.apply(this, arguments); if (r === 
 S_.sees = (S, u, s, t) => { const tm = S_.targetMode(s); if (tm === 'self' || !t || (s && s.id === 'black_vrata_ada')) return true; return B.los(S, u, t); };
 const cast0 = S_.cast;
 S_.cast = function (S, u, s, target) {
-  if (target && target !== u && target.c != null && S && S.units && !(s.area && s.area.shape === 'cone') && !B.los(S, u, target)) {
+  /* чары на область — в клетку, куда прямая линия не упирается в стену, дерево или камень; темень не мешает: бьют на слух, по знаку «там кто-то есть»
+     (Ник 8.12: «грозу нельзя кинуть дальше, чем тебе видно»; «шум врагов, если они не видны, — можно колдовство на область кинуть») */
+  const areaOK = () => S_.targetMode(s) === 'area' && B.BF && B.BF.lineOK && B.BF.lineOK(S, u, target);
+  if (target && target !== u && target.c != null && S && S.units && !(s.area && s.area.shape === 'cone') && !B.los(S, u, target) && !areaOK()) {
     B.log(S, `${u.name} не видит цели — чары не наведёшь.`, 'miss', 'нет обзора: дерево, камень или стена'); return; }
   return cast0.apply(this, arguments);
 };
@@ -33185,6 +33188,10 @@ function aiSpot(S, u, s) {
   return best;
 }
 
+/* подчинённый враг — всё ещё враг: его можно добить, не дожидаясь, пока спадут чары (Ник 8.12: «зачаровал демона, перебил всех —
+   и мне надо ждать, пока чары спадут, а его добить надо»). Бьёт игрок сам, ИИ своих его не трогает. */
+B.thrallOf = (u, t) => !!(u && t && t.enthralled && !t.enthralled.own && t.enthralled.side0 && t.enthralled.side0 !== u.side && t.side === u.side);
+B.hostileTo = (u, t) => !!(u && t && (t.side !== u.side || B.thrallOf(u, t)));
 /* ---------- Контролировать Зло ---------- */
 B.enthrall = function (S, u, t, n) {
   if (!t.enthralled) t.enthralled = {side0: t.side, ai0: t.ai};
@@ -47304,8 +47311,8 @@ G.B = B;
 const R = G.R, B = G.B, C = G.C;
 if (!B || !B.BF) return;
 const BF = B.BF, key = BF.key;
-BF.SEE_DAY = 15; // в ясный день по открытому — на столько клеток
-BF.SEE_LIT = 12; // ночью до освещённого
+BF.SEE_DAY = 30; // в ясный день по открытому — на столько клеток (Ник 8.12: «видимость плохо работает» — было 15, лучник не видел мага в степи)
+BF.SEE_LIT = 20; // ночью до освещённого
 
 const isFog = S => !!(S && S.field && S.field.fog);
 B.bfFog = isFog;
@@ -47677,7 +47684,7 @@ BF.notice = function (S, f, x) {
   if (w === 'sleep') return d <= 1 ? -2 : null;
   if (d <= 1) return 4;
   const lit = BF.lit(S, x), night = dark(S), ds = f.undead || f.group === 'звери' || f.group === 'нежить' || f.group === 'духи';
-  let rng = night ? (lit ? BF.SEE_LIT : ds ? 8 : 5) : BF.SEE_DAY;
+  let rng = night ? (lit ? Math.min(BF.SEE_LIT, 12) : ds ? 8 : 5) : Math.min(BF.SEE_DAY, 15); // ничего не подозревающий враг замечает, как прежде (зоркость отряда выросла — Ник 8.12, — а часовых нет)
   if (w === 'fire' && night) rng = lit ? BF.SEE_LIT : 2; // у костра глаза не видят в темноту
   if (w === 'idle') rng = Math.min(rng, night ? rng : 10);
   if (d > rng) return null;
@@ -52959,7 +52966,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080056"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080056"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080056"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080056"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080056"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080116"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080116"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080116"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080116"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080116"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57449,7 +57456,7 @@ function drawField0(noFollow) {
     if (IMG.ui) ctx.drawImage(IMG.ui, 64, 0, 64, 64, p.x + s * 0.6 - s * 0.26, p.y - s * 1.2 - s * 0.26, s * 0.52, s * 0.52); ctx.restore(); });
   // цели
   if (cur && !cur.ai && !S.over) {
-    B.enemiesOf(S, cur).forEach(e => {
+    B.enemiesOf(S, cur).concat(S.units.filter(x => B.thrallOf && B.thrallOf(cur, x) && B.active(x))).forEach(e => {
       const p = hexXY(e.c, e.r); let ok = false;
       if (mode && mode.spell) ok = spellTargetOk(cur, mode.spell, e); else if (mode === 'shoot') ok = B.rangeBand(cur, e) !== null; else ok = B.dist(cur, e) === 1 || canReachAdj(cur, e, reach);
       if (ok && !S.acted) { hexPath(p.x, p.y, s * 0.9); ctx.strokeStyle = mode && mode.spell ? '#c9b0ff' : '#ff8a70'; ctx.lineWidth = 2.5; ctx.stroke(); }
@@ -58792,7 +58799,7 @@ function spellTargetOk(u, s, t) {
   const tm = B.Spells.targetMode(s), rg = Math.max(1, B.Spells.range(s));
   if (B.dist(u, t) > rg && tm !== 'area') return false;
   if (battle && B.los && t !== u && !(s.area && s.area.shape === 'cone') && !B.los(battle, u, t)) return false;
-  if (tm === 'enemy') return t.side !== u.side && !t.dead && !t.gone && (!B.Spells.vsUnholy(s) || t.nechist);
+  if (tm === 'enemy') return (t.side !== u.side || (B.thrallOf && B.thrallOf(u, t))) && !t.dead && !t.gone && (!B.Spells.vsUnholy(s) || t.nechist);
   if (tm === 'ally') return t.side === u.side && !t.dead && !t.gone;
   if (tm === 'area') return B.dist(u, t) <= rg + 1;
   return false;
@@ -58813,7 +58820,7 @@ function onField0(e) {
   { const r0 = cv.getBoundingClientRect(), h0 = pixToHex(e.clientX - r0.left, e.clientY - r0.top), o = h0 && B.unitAt(S, h0.c, h0.r);
     if (o && B.bfStealth && B.bfStealth(S) && o.side === 'party' && !o.ai && !o.dead && o !== B.current(S) && mineU(o) && !busy && !mode) { const cu = B.current(S); if (cu && cu.side === 'party' && !cu.ai && !S.moved && !S.acted) return bdo('bf', {k: 'switch', t: o.id}); }
     if (o && o.side === 'party' && !mode && !o.dead && !o.ai && mineU(o) && C.fwFree && C.fwFree(S, o) && o !== fwActor(S)) { FWSEL = o.id; redraw(); return; } // свободная ходьба: взять другого своего
-    if (o && o.side === 'party' && !mode && !o.dead) return fxPop(o); }
+    if (o && o.side === 'party' && !mode && !o.dead && !(B.thrallOf && B.thrallOf(B.current(S), o))) return fxPop(o); } // подчинённого врага — можно добить
   const FWF = !!(C.fwFree && C.fwFree(S, B.current(S)) && fwActor(S) === B.current(S));
   if (S.over || (busy && !FWF)) return;
   const u = B.current(S); if (!u || u.side !== 'party' || u.ai || !mineU(u)) return;
@@ -58830,7 +58837,7 @@ function onField0(e) {
       if (!B.passable(S, h.c, h.r) || B.unitAt(S, h.c, h.r)) return toast('Клетка занята.'); mode = null; bdo(op, Object.assign({s: s.id, c: h.c, r: h.r}, ex)); return; }
     if (tm === 'area') { const to = areaAim(S, u, s, h), lim = Math.max(1, B.Spells.range(s)) + 1;
       if (!to) return toast(`Слишком далеко: не дальше ${B.plural(lim, 'клетки', 'клеток', 'клеток')} от заклинателя.`);
-      if (B.los && !(s.area && s.area.shape === 'cone') && !B.los(S, u, to)) return toast('Туда не видно: мешает дерево, камень или стена.');
+      if (B.los && !(s.area && s.area.shape === 'cone') && !B.los(S, u, to) && !(B.BF && B.BF.lineOK && B.BF.lineOK(S, u, to))) return toast('Туда не видно: мешает дерево, камень или стена.'); // темень не мешает: на область — и вслепую, на слух
       mode = null; bdo(op, Object.assign({s: s.id, c: to.c, r: to.r}, ex)); return; }
     if (t && spellTargetOk(u, s, t)) { mode = null; bdo(op, Object.assign({s: s.id, t: t.id}, ex)); }
     return;
@@ -58855,7 +58862,7 @@ function onField0(e) {
     if (!t || t.side === u.side || t.dead || B.dist(u, t) !== 1) return toast('Нужен враг в соседней клетке.');
     const m = mode; mode = null; return bdo(m, {t: t.id});
   }
-  if (t && t.side !== u.side && !t.dead) {
+  if (t && (t.side !== u.side || (B.thrallOf && B.thrallOf(u, t))) && !t.dead) {
     if (S.acted) return toast('Действие уже потрачено в этот ход.');
     if (mode === 'shoot') { if (B.rangeBand(u, t) !== null) { mode = null; bdo('shoot', {t: t.id}); } else toast('Не достать.'); return; }
     mode = null; return bdo('hit', {t: t.id});
@@ -59037,7 +59044,7 @@ function bop0(op, a) {
       if (op === 'offhand' && !(u.cls === 'dushegub' || u.offhand)) return 'Во второй руке нет оружия.';
       B[op](S, u, t); break; }
     case 'shoot': { const t = T(a.t); if (S.acted) return 'Действие уже потрачено в этот ход.'; if (!t || t.dead || B.rangeBand(u, t) === null) return 'Не достать.'; B.attack(S, u, t, true); S.acted = true; break; }
-    case 'hit': { const t = T(a.t); if (!t || t.side === u.side || t.dead) return 'не та цель'; if (S.acted) return 'Действие уже потрачено в этот ход.';
+    case 'hit': { const t = T(a.t); if (!t || (t.side === u.side && !(B.thrallOf && B.thrallOf(u, t))) || t.dead) return 'не та цель'; if (S.acted) return 'Действие уже потрачено в этот ход.';
       if (B.dist(u, t) > 1) { const reach = B.reach(S, u); let best = null; for (const k in reach) { const x = reach[k]; if (!x.thick && B.dist(x, t) === 1 && (!best || x.cost < best.cost)) best = x; } if (!best) return 'Не дойти.'; B.move(S, u, best.c, best.r); }
       if (B.active(u) && B.dist(u, t) === 1) { B.attack(S, u, t, false); S.acted = true; } break; }
     case 'move': if (!B.move(S, u, a.c, a.r)) {
