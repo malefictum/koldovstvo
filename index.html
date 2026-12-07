@@ -37861,9 +37861,9 @@ const stepHours = (d, from, to) => {
 };
 function enter(g, d, to) {
   const from = d.at; d.at = to; d.from = from; d.seen[to] = 1; d.steps++; d.knock = null;
-  const hh = from == null ? 1 : stepHours(d, from, to);
-  C.passH(g, (C.HOURS.dungeonStep || 1) * hh);
-  if (hh > 1) { const ww = STEP_WHY[hh] || STEP_WHY[2]; say(d, d.rooms[to] && d.rooms[to].type === 'rodnik' && hh === 2 ? 'Последний отрезок пути шли по колено в ледяной воде. Часа два ушло на эти несколько саженей.' : ww[(from + to) % ww.length]); }
+  const hh = from == null ? 1 : stepHours(d, from, to), foot = !!g._dgFoot; // ногами по полю: время уже идёт шагами (dg_rooms.js)
+  if (!foot) C.passH(g, (C.HOURS.dungeonStep || 1) * hh);
+  if (hh > 1 && !foot) { const ww = STEP_WHY[hh] || STEP_WHY[2]; say(d, d.rooms[to] && d.rooms[to].type === 'rodnik' && hh === 2 ? 'Последний отрезок пути шли по колено в ледяной воде. Часа два ушло на эти несколько саженей.' : ww[(from + to) % ww.length]); }
   tick(g, d);
   stir(g, d);
   const r = room(d), L = d.lvl;
@@ -47404,8 +47404,23 @@ BF.KX = 2.4; BF.KY = 2.77; // клеток поля на сажень: по ши
 const CAVE = ['peshchera', 'shakhta'];
 const PEOPLE_T = ['vataga', 'kult', 'grabiteli', 'gortsy', 'podzemye'];
 
+BF.dgJoin = function (F, d) { const vis = e => !e.secret || e.found; const CW2 = ['wall', 'stalag', 'barrels', 'crate', 'table', 'wood', 'rubble', 'bed', 'column', 'urns', 'coffin', 'dslab', 'cairn', 'barrow', 'niche'];
+    let CC = BF.comps(F); const all = Object.values(F.cells), byRoom = {}; all.forEach(z => { if (z.room != null && z.t === 'floor') (byRoom[z.room] = byRoom[z.room] || []).push(z); });
+    d.edges.forEach(e => { if (!vis(e) || (e.lock && !e.open)) return; const cs = all.filter(z => z.cor === e.id && z.t === 'floor'); if (!cs.length) return;
+      [e.a, e.b].forEach(rid => { const rc = byRoom[rid]; if (!rc || !rc.length) return; let best = null, bd = 1e9;
+        cs.forEach(x => rc.forEach(y => { const k = B.dist(x, y); if (k < bd) { bd = k; best = [x, y]; } }));
+        if (!best) return; const id = q => CC.id[key(q.c, q.r)]; if (id(best[0]) != null && id(best[0]) === id(best[1])) return;
+        BF.carve(F, best[0], best[1], CW2); CC = BF.comps(F); }); });
+  /* и сама камора не рассыпана неровным краем на островки: каждый островок — к главному */
+  Object.keys(byRoom).forEach(rid => { for (let n = 0; n < 6; n++) { const rc = byRoom[rid].filter(z => z.t === 'floor'), groups = {};
+      rc.forEach(z => { const k = CC.id[key(z.c, z.r)]; (groups[k] = groups[k] || []).push(z); }); const ks = Object.keys(groups); if (ks.length < 2) break;
+      ks.sort((a, b) => groups[b].length - groups[a].length); const main = groups[ks[0]], other = groups[ks[1]]; let best = null, bd = 1e9;
+      other.forEach(x => main.forEach(y => { const k = B.dist(x, y); if (k < bd) { bd = k; best = [x, y]; } })); BF.carve(F, best[0], best[1], CW2); CC = BF.comps(F); } });
+  return F; };
 BF.dungeon = function (d, o) {
   o = o || {};
+  /* тайник виден, если там были или к нему уже нашли тайный ход (Ник 7.12: «открылся тайный проход — пройти не смог») */
+  const hid = id => { const q = d.rooms[id]; return !!(q && q.hidden && !d.seen[id] && !d.edges.some(e => e.secret && e.found && (e.a === id || e.b === id))); };
   const geo = C.dgGeom(d), W = BF.W, H = BF.H, KX = BF.KX, KY = BF.KY;
   const fight = d.fight || {}, at = fight.room != null ? fight.room : d.at, room = d.rooms[at];
   const gR = geo.rooms[at];
@@ -47413,7 +47428,7 @@ BF.dungeon = function (d, o) {
   let r0 = Math.round(cy * KY - H / 2); if (r0 & 1) r0--; let c0 = Math.round(cx * KX - W / 2), FW = W, FH = H;
   /* всё подземелье одним полем (прогулка, Ник 7.12: «отрисуй комнаты 1 в 1, как они на карте»): рамка — все каморы и ходы плана */
   if (o.whole) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const grow = (a, b, c2, dd) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c2); y1 = Math.max(y1, dd); };
-    geo.rooms.forEach(q => { if (d.rooms[q.id].hidden && !d.seen[q.id]) return; grow(q.x, q.y, q.x + q.w, q.y + q.h); });
+    geo.rooms.forEach(q => { if (hid(q.id)) return; grow(q.x, q.y, q.x + q.w, q.y + q.h); });
     d.edges.forEach(e => { if (e.secret && !e.found) return; const cg = geo.cors[e.id]; if (cg) cg.cells.forEach(([x, y]) => grow(x, y, x + 1, y + 1)); });
     c0 = Math.floor(x0 * KX) - 3; r0 = Math.floor(y0 * KY) - 3; if (r0 & 1) r0--; FW = Math.ceil(x1 * KX) + 4 - c0; FH = Math.ceil(y1 * KY) + 4 - r0; }
   const F = BF.blank(FW, FH, 'wall', o.bg || 'cave'); if (o.whole) F.dgWhole = 1;
@@ -47424,7 +47439,7 @@ BF.dungeon = function (d, o) {
   // клетки ходов (в саженях)
   const corAt = {}; d.edges.forEach(e => { if (!vis(e)) return; const cg = geo.cors[e.id]; if (!cg) return; cg.cells.forEach(([x, y], i) => { corAt[x + ',' + y] = {e, i, n: cg.cells.length}; }); });
   const sz = (c, r) => ({x: (c + c0 + 0.5 * ((r + r0) & 1) + 0.25) / KX, y: (r + r0 + 0.5) / KY});
-  const roomOf = (x, y, pad) => { for (const g of geo.rooms) { if (d.rooms[g.id].hidden && !d.seen[g.id]) continue; if (x >= g.x - pad && x < g.x + g.w + pad && y >= g.y - pad && y < g.y + g.h + pad) return g.id; } return null; };
+  const roomOf = (x, y, pad) => { for (const g of geo.rooms) { if (hid(g.id)) continue; if (x >= g.x - pad && x < g.x + g.w + pad && y >= g.y - pad && y < g.y + g.h + pad) return g.id; } return null; };
   Object.values(F.cells).forEach(z => { const p = sz(z.c, z.r);
     let rid = roomOf(p.x, p.y, 0);
     if (rid == null && cave && !o.whole) { const rr = roomOf(p.x, p.y, 0.45); /* всё подземелье полем — без выпуклых краёв: соседние каморы не срастаются мимо ходов */ if (rr != null && n1(z.c, z.r) < 0.42) rid = rr; } // пещера: неровные края наружу
@@ -47543,6 +47558,9 @@ BF.dungeon = function (d, o) {
       if (!BF.joined(F, pa, tg)) { BF.carve(F, ctr, tg, CW); if (!BF.joined(F, pa, ctr)) BF.carve(F, pa, ctr, CW); } });
     const C2 = BF.comps(F), id2 = C2.id[key(pa.c, pa.r)]; Object.keys(F.bf.exits).forEach(k => { if (C2.id[k] !== id2) delete F.bf.exits[k]; });
     fCells = fCells.filter(([c, r]) => C2.id[key(c, r)] === id2); void C0; void pid; }
+  /* всё подземелье полем: каждый открытый ход сходится с обеими своими каморами — неровный край пещеры или тайника не отрезает его
+     (Ник 7.12: «открылся тайный проход — но пройти в него я не смог») */
+  if (o.whole) BF.dgJoin(F, d);
   F.spawn = Object.assign({}, F.spawn, {party: pa.c, foe: ctr.c, mid: pa.r, partyCells: F.spawn.partyCells || pCells, foeCells: fCells});
   F.bf.pa = {c: pa.c, r: pa.r}; F.bf.fa = {c: ctr.c, r: ctr.r};
   // уйти всегда есть куда: вход с поверхности — ступени у двери; ход не дошёл до края — его дальний конец
@@ -52898,7 +52916,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612072139"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612072139"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612072139"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612072139"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612072139"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080007"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080007"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080007"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080007"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080007"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56827,10 +56845,16 @@ function drawMini() {
   let w = Math.min(190, Math.max(110, geo.W * 0.2)), h = w * U.Y / U.X; if (h > w * 1.2) { h = w * 1.2; w = h * U.X / U.Y; } const dpr = window.devicePixelRatio || 1;
   box.style.left = (cv.offsetLeft + cv.clientWidth - w - 10) + 'px'; box.style.top = (cv.offsetTop + 10) + 'px';
   mm.style.width = w + 'px'; mm.style.height = h + 'px'; if (mm.width !== Math.round(w * dpr)) { mm.width = w * dpr; mm.height = h * dpr; }
-  const x = mm.getContext('2d'), k = w / U.X; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = 'rgba(22,17,11,.82)'; x.fillRect(0, 0, w, h);
+  /* подложка (клетки, дома) — в запасной холст и не чаще раза в 0,4 с; точки и рамка — каждый кадр, вслед за камерой (Ник 8.12: «радар постоянно колбасит») */
+  const k = w / U.X, now = performance.now(); let BG = drawMini._bg; if (!BG) BG = drawMini._bg = document.createElement('canvas');
+  const stale = BG.width !== mm.width || BG.height !== mm.height || drawMini._F !== F || now - (drawMini._bt || 0) > 400;
+  let x = null; if (stale) { BG.width = mm.width; BG.height = mm.height; x = BG.getContext('2d'); drawMini._bt = now; drawMini._F = F; }
+  if (x) { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = 'rgba(22,17,11,.82)'; x.fillRect(0, 0, w, h);
   const COL = {tree: '#2f4a22', brush: '#4f6a32', rock: '#6a6458', wall: '#55504a', water: '#3f6a86', shallow: '#6f93a3', mud: '#4a3f26', house: '#8a6a44', fence: '#7a5f3c', log: '#6a4c2c', road: '#8a7a56', grave: '#6f6a5c', idol: '#9a7a4a', cart: '#7a5f3c', cart_over: '#7a5f3c', ruin: '#6a6458', uproot: '#4a3a24', hay: '#b8a050', wood: '#7a5a36', barrels: '#7a5a36', well: '#7a6a56', fire: '#d07030', shelter: '#3f5a2a', rye: '#b89a48', bridge: '#8a6a44'};
   Object.assign(COL, {floor: '#3a3128', hill: '#6f7a44', ravine: '#4a4030', reeds: '#5f6a3a', pool: '#3f6a86', column: '#6a6458', stalag: '#6a6458', bed: '#6a5232', table: '#6a5232', crate: '#7a5a36', cauldron: '#3a3a3a', door_shut: '#7a4a22', niche: '#2e2620', altar: '#8a7a6a', rubble: '#6a6458', blaze: '#e0702a', ash: '#4a4440', slick: '#2a2218', ice: '#b8d6e6', loft: '#b8a050', tar: '#3a2a1a', gong: '#a08040', lamp: '#e0a040', hive: '#a07a30', boulder: '#7a7468', kennel: '#6a4c2c', hitch: '#6a4c2c', hatch: '#5a4630', pit: '#1a1410', net: '#8a7a5a', door_open: '#5a4630', deep: '#2a4c66'});
-  if (F.big) { const dg = F.bf && F.bf.kind === 'dungeon'; Object.values(F.cells).forEach(c => { const fv = F.fog ? bfFogOf(battle, c) : 2; if (fv === 0) return; const col = c.t === 'wall' && dg ? '#1e1a16' : COL[c.t] || (dg ? '#3a3128' : '#4a5a32'); x.globalAlpha = fv === 1 ? 0.5 : 1; x.fillStyle = col; x.fillRect((SQ3 * (c.c + (c.r & 1) * 0.5) - U.X0) * k, (c.r * 1.5 + 0.25 - U.Y0) * k, SQ3 * k + 0.6, 1.5 * k + 0.6); }); x.globalAlpha = 1; }
+  /* всё подземелье полем: мини-карта — как «Карта подземелья»: пройденные каморы и знакомые ходы целиком, не только то, что сейчас в свете (Ник 8.12: «радар колбасит») */
+  let dgKnown = null; try { const d = g && g.dungeon; if (F.dgWhole && d) { const okE = {}; (d.edges || []).forEach(e => { if ((!e.secret || e.found) && (d.seen[e.a] || d.seen[e.b])) okE[e.id] = 1; }); dgKnown = c => (c.room != null && d.seen[c.room]) || (c.cor != null && okE[c.cor]); } } catch (e) {}
+  if (F.big) { const dg = F.bf && F.bf.kind === 'dungeon'; Object.values(F.cells).forEach(c => { let fv = F.fog ? bfFogOf(battle, c) : 2; if (dgKnown && fv === 0 && c.t !== 'wall' && dgKnown(c)) fv = 1; if (fv === 0 || (dgKnown && c.t === 'wall')) return; const col = dgKnown ? (fv === 2 ? '#9a8462' : '#5e5040') : c.t === 'wall' && dg ? '#1e1a16' : COL[c.t] || (dg ? '#3a3128' : '#4a5a32'); x.globalAlpha = dgKnown ? 1 : fv === 1 ? 0.5 : 1; x.fillStyle = col; x.fillRect((SQ3 * (c.c + (c.r & 1) * 0.5) - U.X0) * k, (c.r * 1.5 + 0.25 - U.Y0) * k, SQ3 * k + 0.6, 1.5 * k + 0.6); }); x.globalAlpha = 1; }
   else Object.values(F.cells).forEach(c => { const col = COL[c.t]; if (!col) return; x.fillStyle = col; x.fillRect((SQ3 * (c.c + (c.r & 1) * 0.5) - U.X0) * k, (c.r * 1.5 + 0.25 - U.Y0) * k, SQ3 * k + 0.6, 1.5 * k + 0.6); });
   // прогулка: разведанные дома — пятном своего цвета и буквой (Корчма, Лавка, Храм, Кузня, свой Дом…) — Ник 25.11
   if (battle.walk && B.BF && B.BF.houses) { try { const HC = {korchma: '#c08a3a', korchma_big: '#c08a3a', kupec: '#c9b04a', hram: '#e8e0c0', kuznya: '#c0603a', masterskaya: '#a07850', banya: '#6a8aa0', boyar: '#b07ad0', terem: '#b07ad0', starosta: '#d0a070'};
@@ -56842,6 +56866,8 @@ function drawMini() {
       const L = tg ? 'Ц' : own ? 'Д' : LET[h.k]; if (L && cs.length) { x.globalAlpha = 1; x.fillStyle = '#1a120a'; x.fillText(L, sx / cs.length + SQ3 * k / 2, sy / cs.length + 0.75 * k); }
       if (knM && cs.length && !own) { const nm = String(knM).split(' · ')[0], tx = sx / cs.length + SQ3 * k / 2, ty = sy / cs.length - 4; x.globalAlpha = 1; x.font = '700 8px Alegreya, Georgia, serif'; x.lineWidth = 2.5; x.strokeStyle = 'rgba(15,10,5,.9)'; x.strokeText(nm, tx, ty); x.fillStyle = '#9fd8f0'; x.fillText(nm, tx, ty); x.font = '700 9px "Alegreya SC", serif'; } });
     x.globalAlpha = 1; } catch (e) {} }
+  }
+  x = mm.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, mm.width, mm.height); x.drawImage(BG, 0, 0); x.setTransform(dpr, 0, 0, dpr, 0, 0);
   const vis = battle.units.filter(u => !u.gone && !u.dead && (u.side === 'party' || seenByParty(battle, u))), cur = B.current(battle);
   vis.forEach(u => { x.fillStyle = u.side === 'party' ? '#a6d38a' : u.side === 'civ' ? '#8fa6b8' : '#ff6a50'; x.beginPath(); x.arc((SQ3 * (u.c + 0.5 + (u.r & 1) * 0.5) - U.X0) * k, (1 + u.r * 1.5 - U.Y0) * k, u === cur ? 3.6 : 2.4, 0, 7); x.fill(); if (u === cur) { x.strokeStyle = '#fff3c4'; x.lineWidth = 1.2; x.stroke(); } });
   // прогулка: кто ищет помощи — жёлтое «!», куда идти по делу — пунктирный круг «где-то здесь» (Ник 26.11: «нпс долго искал»)
@@ -57408,7 +57434,7 @@ function drawField0(noFollow) {
   if (S.walk && S.walk.noise && S.walk.noise.rnd >= S.walk.rnd - 1) { const N = S.walk.noise, p0 = hexXY(N.c, N.r), rr = N.rad * geo.s * 1.6; ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
     ctx.strokeStyle = N.lv >= 2 ? 'rgba(255,110,80,.75)' : N.lv >= 1 ? 'rgba(255,190,90,.7)' : 'rgba(220,220,200,.55)'; ctx.beginPath(); ctx.arc(p0.x, p0.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = `600 ${Math.max(10, Math.round(geo.s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.fillStyle = ctx.strokeStyle; ctx.textAlign = 'center'; ctx.fillText(N.lv >= 2 ? 'грохот' : N.lv >= 1 ? 'шум' : 'шорох', p0.x, p0.y - rr - 4); ctx.restore(); }
-  drawFx(); drawPlayTop(); drawBubbles(); { const now = performance.now(); if (!(playActive() || (battle.fxq && battle.fxq.length) || fxRaf) || now - (drawMini._t || 0) > 350) { drawMini._t = now; drawMini(); } } FOGC = null; // во время хода миникарта — не каждый кадр (лаги при ходе) speedBtn(); auraTick(); playKick();
+  drawFx(); drawPlayTop(); drawBubbles(); drawMini(); FOGC = null; // во время хода миникарта — не каждый кадр (лаги при ходе) speedBtn(); auraTick(); playKick();
 }
 /* твари: старый лист beasts и новый beasts2 (люди-враги, нежить, духи, именные) */
 const beastRect = k => k ? (ATLAS.beasts && ATLAS.beasts[k]) || (ATLAS.beasts2 && ATLAS.beasts2[k]) || (ATLAS.figs2 && ATLAS.figs2[k]) || null : null;

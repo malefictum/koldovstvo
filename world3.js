@@ -25179,7 +25179,7 @@ C.battleStart = function (g, spec, auto) {
   if (!g.twalk || g.twalk.node !== g.loc) g.twalk = {v: 1, node: g.loc, night: !!C.isNight(g), who: null, day: g.day, time: g.time, snap: null, min: 0};
   G_ = g;
   if (g.twalk.snap) { let S = null; try { S = unpack(g, g.twalk.snap); } catch (e) { S = null; } g.twalk.snap = null;
-    if (S && S.walk) { S.over = null; S.walk.end = null; S.walk.min = 0; askRefresh(S, g); mood(g, S); return S; } }
+    if (S && S.walk) { S.over = null; S.walk.end = null; S.walk.min = 0; try { if (S.field && S.field.dgWhole && g.dungeon && BF.dgJoin) BF.dgJoin(S.field, g.dungeon); } catch (e) {} askRefresh(S, g); mood(g, S); return S; } }
   BF._twNow = 1; let S;
   try { S = bs0.apply(this, arguments); } finally { BF._twNow = 0; }
   g.battles = Math.max(0, (g.battles || 1) - 1); // прогулка — не бой

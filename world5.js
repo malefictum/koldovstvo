@@ -2378,7 +2378,7 @@ C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.
   let sc = null; try { sc = C.sceneOf(g, 'dungeon'); } catch (e) { return; } const c = (sc.choices || []).find(q => q.dgTo === to);
   const back = why => { const y = B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).filter(z => z && z.room !== to && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r))[0]; if (y) { u.c = y.c; u.r = y.r; } delete u.fwTo; lg(S, why, 'bad'); };
   if (!c) { if (C.FW_DEBUG) console.log('нет перехода', d.at, '→', to, (sc.choices || []).map(q => q.label + (q.dgTo != null ? '→' + q.dgTo : '')).join(' | ')); return; } if (c.dis || (c.if && !c.if(g))) return back('Дальше нельзя: ' + (c.off || c.dis || 'путь закрыт') + '.');
-  const seen0 = !!d.seen[to]; let res; try { res = C.choose(g, 'dungeon', c.i); } catch (e) { if (C.BF_DEBUG) console.error(e); return; }
+  const seen0 = !!d.seen[to], keep = u.fwTo; let res; g._dgFoot = 1; try { res = C.choose(g, 'dungeon', c.i); } catch (e) { if (C.BF_DEBUG) console.error(e); return; } finally { delete g._dgFoot; }
   (d.msg || []).forEach(m => lg(S, Array.isArray(m) ? m[1] : m, '')); delete u.fwTo;
   const live = r => (r.foes || []).length > 0 && !r.cleared && !r.friendly;
   if (res && typeof res === 'object' && res.battle) { W.end = {k: 'dg', res}; S.over = 'walk'; return; }
@@ -2386,7 +2386,10 @@ C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.
   if (!DG(g)) { W.end = {k: 'dg', res: 'map'}; S.over = 'walk'; return; }
   if (d.pending || live(d.rooms[d.at] || {})) { W.end = {k: 'dg', res: 'dungeon'}; S.over = 'walk'; return; }
   if (!seen0) { W.end = {k: 'dg', res: 'next', fresh: 1}; S.over = 'walk'; return; }
-  try { C.dgSpots(S, g); } catch (e) {} lg(S, `Отряд входит: ${(((d.rooms[d.at] || {}).name) || 'камора').toLowerCase()}.`, 'round'); });
+  d.msg = []; try { C.dgSpots(S, g); } catch (e) {}
+  /* знакомая тихая камора — идём дальше, куда шли; «входит» пишем, только если здесь давно не были */
+  if (keep && keep.path) u.fwTo = keep;
+  if (W._dgLastIn !== d.at) lg(S, `Отряд входит: ${(((d.rooms[d.at] || {}).name) || 'камора').toLowerCase()}.`, 'round'); W._dgLastIn = d.at; });
 
 /* ---------- новая камора: сперва окно подземелья (карта и описание) ---------- */
 { const da0 = C.walkDoX.dgAct; if (da0) C.walkDoX.dgAct = function (S, u, a, t, g) { g = gOf(g); const d = DG(g), seen0 = d ? Object.assign({}, d.seen) : {}; const r = da0.apply(this, arguments);
