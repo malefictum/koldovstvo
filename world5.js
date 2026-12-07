@@ -2750,3 +2750,101 @@ try { (DATA.spells || []).forEach(s => { if (!s || s.retired) return;
   if (FIRE.has(s.id) && !/В лесу/.test(s.effect || '')) s.effect = String(s.effect || '') + ' В лесу жарче: деревья занимаются и горят ещё несколько кругов.'; }); } catch (e) {}
 G.B = B;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* allure_gaze.js */
+/* Колдовство — на кого засматриваются и кого замечаешь сам (Ник 8.12: «прогони, как часто обращают внимание на такую героиню —
+   в таверне, в разговоре с мужиками; отмечают ли они твою фигуру, засматриваются ли. И наоборот: твой герой замечает красивых
+   женщин? В тексте рассказчика можно же. И когда женщиной играешь и видишь мужика — генератор даст описания одежды, фигуры
+   и харизмы?»).
+   Было: смотрели только знакомые и мастера, когда уже расположены (npc_look.js), и фигура с нарядом на это не влияли.
+   • Взгляд чужого (C.allureGaze): человек иного пола, взрослый, не служитель Ока — в разговоре с жителем (tf_talk), у мастера
+     ещё до дружбы (folk), за столом в корчме («Подсесть к…», C.sosedTalk). Шанс — от привлекательности героя (C.kvAttract: Обаяние,
+     наряд, фигура, личина-краса): простой — изредка, фигуристая в богатом — через раз. Что заметил — по её (его) фигуре: грудь,
+     бёдра, талия, плечи; по наряду; по лицу. Разное каждый раз.
+   • Что замечаешь сам (C.allureNotice): у жителя иного пола, молодого и видного (пышная, статная, фигуристая; статный, крепкий),
+     — строка рассказчика: твой взгляд сам задерживается. Героине о мужчине — одежда, стать, повадка («харизма»): описание
+     целиком при первой встрече (C.npcLook) и строка о том, как держится.
+   Только взрослые, только разнополые. Эротика без пошлости. Без чисел. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf) return;
+C.AGAZE = Object.assign({K: 0.13, B: 0.05, MAX: 0.75, NOTICE: 0.55}, C.AGAZE || {});
+const K = () => C.AGAZE;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').replace(/^(сестра|брат) /, '').split(' ')[0];
+const heroes = g => (C.alive ? C.alive(g) : g.heroes || []).filter(h => h && h.kind !== 'merc');
+const adultH = h => { try { return !(C.ageOf && C.ageOf(h) < 18); } catch (e) { return true; } };
+const AGEW = {young: 22, single: 24, mid: 35, old: 60, kid: 10};
+const ageOf = p => typeof p.age === 'number' ? p.age : AGEW[p.age] != null ? AGEW[p.age] : null;
+const buildOf = (g, x) => { try { return C.buildOf ? C.buildOf(g, x) : null; } catch (e) { return null; } };
+const rich = h => { try { return (C.dressTier ? C.dressTier(h) : 0) >= 3; } catch (e) { return false; } };
+const pOf = (g, h, viewerAge) => { const a = C.kvAttract ? C.kvAttract(g, h, viewerAge || 30) : 1; return Math.max(0, Math.min(K().MAX, K().K * a - K().B)); };
+
+/* ---------- что он замечает в ней (героиня) / она в нём (герой) ---------- */
+const HE = {bust: ['{n} невольно скользит взглядом по твоей груди — и краснеет до ушей, поймав себя.', '{n} говорит с тобой, а глаза у него то и дело сбегают ниже твоего лица — туда, где натянута рубаха.',
+    '{n} теряет нить разговора: взгляд его застрял где-то у тебя на груди, и он сам этого не замечает.'],
+  hips: ['Когда ты оборачиваешься, {n} провожает глазами твои бёдра — и спохватывается, кашлянув.', '{n} смотрит тебе вслед так, что ясно: смотрит он не на косу.',
+    '{n} невольно засматривается на изгиб твоего бедра под подолом и забывает, о чём спрашивал.'],
+  waist: ['{n} задерживает взгляд на твоей талии, перехваченной поясом, — тонкой, как у девчонки.', '{n} смотрит, как ты стоишь, — легко, прямо, — и не может отвести глаз.'],
+  dress: ['{n} оглядывает твой наряд и присвистывает: «Таких у нас и на ярмарке не видали».', '{n} смотрит на шитьё, на бусы у тебя на шее — и на шею тоже.', 'Наряд твой {n} замечает сразу — и глядит так, будто ты боярыня, а он тебе не ровня.'],
+  face: ['{n} смотрит тебе в глаза чуть дольше, чем принято у чужих.', '{n} улыбается, сам не зная чему, — просто потому, что ты рядом.', '{n} приглаживает волосы и расправляет плечи, едва ты подходишь.']};
+const SHE = {chest: ['{n} задерживает взгляд на твоих плечах и груди — и, поймав твой, улыбается, не отводя глаз.', '{n} оглядывает тебя с ног до головы, медленно, будто прикидывает обновку.'],
+  arms: ['{n} смотрит на твои руки — сильные, в жилах — и чуть заметно прикусывает губу.', 'Когда ты снимаешь шапку, {n} невольно поправляет волосы.'],
+  dress: ['{n} косится на твой кафтан, на пряжку пояса — и уже смотрит иначе, приветливей.', '{n} замечает твой наряд и вдруг начинает говорить тише и мягче.'],
+  face: ['{n} смотрит на тебя чуть дольше, чем принято у чужих, — и опускает ресницы.', '{n} смеётся твоей шутке громче, чем она того стоит, и щёки у неё розовеют.', '{n} поправляет платок и украдкой глядит на тебя из-под него.']};
+const BUST = ['polnogr', 'figur', 'statnaya', 'pyshnaya'], HIPS = ['figur', 'pyshnaya', 'statnaya', 'ladnaya'], WAIST = ['stroynaya', 'izyash', 'figur', 'podzhar'];
+C.allureGaze = function (g, h, p, salt) { if (!g || !h || !p || !p.sex || !h.sex || p.sex === h.sex || g.net || !adultH(h)) return '';
+  const a = ageOf(p); if (a != null && (a < 18 || a >= 58)) return ''; if (/жрец|служител|Ока/.test(String(p.t || p.job || ''))) return '';
+  const s = (salt || '') + '|' + day(g) + '|' + (p.id || p.n) + '|' + h.id; if ((hsh(s + 'gz') % 1000) / 1000 >= pOf(g, h, a || 30)) return '';
+  const nm = first(p.n || p.name), b = buildOf(g, h);
+  let pool;
+  if (h.sex === 'f') { const ks = []; if (BUST.includes(b)) ks.push('bust', 'bust'); if (HIPS.includes(b)) ks.push('hips'); if (WAIST.includes(b)) ks.push('waist'); if (rich(h)) ks.push('dress'); ks.push('face'); pool = HE[pk(ks, s + 'k')]; }
+  else { const ks = ['face']; if (['statny', 'krepky'].includes(b)) ks.push('chest', 'arms'); if (rich(h)) ks.push('dress'); pool = SHE[pk(ks, s + 'k')]; }
+  let t = pk(pool, s + 'l').replace(/\{n\}/g, nm); if (p.st === 'wife' || p.st === 'married') t += h.sex === 'f' ? ' Жена его, верно, этого бы не одобрила.' : ' Мужу её, верно, это бы не понравилось.';
+  return t; };
+
+/* ---------- что замечаешь сам ---------- */
+const FINE = {f: ['figur', 'polnogr', 'statnaya', 'pyshnaya', 'ladnaya', 'stroynaya'], m: ['statny', 'krepky']};
+const SEE_F = {figur: 'Ты ловишь себя на том, что смотришь, как {n} идёт: тонкая талия, крутые бёдра — на такую оборачиваются.', polnogr: 'Взгляд сам собой задерживается на {n}: рубаха на груди натянута так, что не заметить невозможно.',
+  statnaya: 'Ты невольно любуешься {n}: прямая спина, высокая грудь, голову держит, как княжна.', pyshnaya: '{n} — пышная, румяная, мягкая; ты ловишь себя на мысли, каково это — обнять такую.',
+  ladnaya: 'Ты отмечаешь про себя: {n} ладная — всё при ней, и улыбка тоже.', stroynaya: '{n} стройная и лёгкая — ты провожаешь её взглядом, пока она не замечает.'};
+const SEE_M = {statny: ['{n} широкоплечий и статный — ты невольно задерживаешь взгляд на его плечах.', 'Ты отмечаешь про себя: {n} высок и прям, а ладони у него большие, тёплые на вид.'],
+  krepky: ['{n} крепкий, весь из мышц — рубаха на плечах вот-вот треснет; ты отводишь глаза не сразу.', 'Ты замечаешь, как у {n} ходят под рубахой мышцы, когда он берётся за дело.']};
+/* повадка — «харизма» мужчины глазами героини */
+const MANNER = ['Держится он уверенно, говорит негромко, а смеётся — так, что хочется смеяться с ним.', 'Повадка у него лёгкая, глаза весёлые, наглые — привык, что девки сами на шею вешаются.',
+  'Говорит мало, смотрит прямо — от такого взгляда тепло под рёбрами.', 'В нём есть что-то медвежье: неторопливый, спокойный, надёжный, как печь зимой.',
+  'Балагур: шутит, подмигивает, а сам цепко примечает всё вокруг.', 'Застенчив, как отрок, хоть и вымахал под притолоку, — краснеет, когда ты на него глядишь.'];
+C.allureManner = (p, salt) => { const a = ageOf(p); if (!p || p.sex !== 'm' || (a != null && (a < 18 || a >= 58))) return ''; return pk(MANNER, (salt || '') + '|' + (p.id || p.n) + 'mn'); };
+C.allureNotice = function (g, h, p, salt) { if (!g || !h || !p || !p.sex || !h.sex || p.sex === h.sex || !adultH(h)) return '';
+  const a = ageOf(p); if (a != null && (a < 18 || a >= 45)) return ''; const b = buildOf(g, {n: p.n || p.name, sex: p.sex, id: p.id, face: p.face, ppl: p.ppl, age: a}); if (!FINE[p.sex === 'f' ? 'f' : 'm'].includes(b)) return '';
+  const s = (salt || '') + '|' + (p.id || p.n) + '|' + h.id; if ((hsh(s + 'nt' + Math.floor(day(g) / 7)) % 100) / 100 >= K().NOTICE) return '';
+  const nm = first(p.n || p.name); let t = p.sex === 'f' ? (SEE_F[b] || '') : pk(SEE_M[b], s);
+  t = t.replace(/\{n\}/g, nm); if (p.sex === 'm') t += ' ' + pk(MANNER, s + 'mn'); return t; };
+
+/* ---------- в сцены ---------- */
+const add = (sc, L) => { L = L.filter(Boolean); if (!L.length || !sc) return; sc.lines = Array.isArray(sc.lines) ? sc.lines : []; const at = Math.min(sc.lines.length, 1); sc.lines.splice(at, 0, ...L.map(t => ['n', t])); };
+const lead = (g, sex) => heroes(g).filter(h => h.sex && h.sex !== sex).sort((a, b) => (C.kvAttract ? C.kvAttract(g, b, 30) - C.kvAttract(g, a, 30) : 0))[0] || null;
+const seenK = (g, k) => { g.agSeen = g.agSeen && typeof g.agSeen === 'object' ? g.agSeen : {}; const v = g.agSeen[k]; g.agSeen[k] = day(g); return v; };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net) return sc;
+    if (id === 'tf_talk' && g.tfCur && C.tfPeople) { const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p || !p.sex) return sc; const h = (C.actorHero && C.actorHero(g)) || lead(g, p.sex); if (!h || h.sex === p.sex) return sc;
+      const L = [], k = 'tf:' + g.loc + ':' + p.id, was = seenK(g, k);
+      if (!was && C.npcLook && h.sex === 'f' && p.sex === 'm') { const x = {n: p.n, sex: p.sex, age: ageOf(p), st: p.st, ppl: p.ppl, face: p.face, id: p.id}; const lk = C.npcLook(g, x, {salt: p.id}); if (lk) L.push(lk + (C.allureManner(p, 'tf') && !C.allureNotice(g, h, p, 'tf') ? ' ' + C.allureManner(p, 'tf') : '')); }
+      if (was !== day(g)) { L.push(C.allureNotice(g, h, p, 'tf')); L.push(C.allureGaze(g, h, p, 'tf')); }
+      add(sc, L); }
+    else if (id === 'folk' && g.folkRole && C.folkPerson) { const at = g.folkAt || g.loc, p = C.folkPerson(g, g.folkRole, at); if (!p || !p.n) return sc; let r = null; try { r = C.relOf ? C.relOf(g, g.folkRole, at) : null; } catch (e) {}
+      if (r && (r.bond || (r.rep || 0) >= 50)) return sc; // дальше — свои взгляды (npc_look.js)
+      const h = lead(g, p.sex); if (!h) return sc; const k = 'fk:' + g.folkRole + '@' + at, was = seenK(g, k); if (was === day(g)) return sc;
+      const q = Object.assign({}, p, {id: g.folkRole + '@' + at}); add(sc, [C.allureNotice(g, h, q, 'fk'), C.allureGaze(g, h, q, 'fk')]); }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+/* за столом в корчме */
+if (C.sosedTalk) { const st0 = C.sosedTalk; C.sosedTalk = function (g, h, p) { const t = st0.apply(this, arguments);
+  try { if (!g || !h || !p || !p.sex || p.sex === h.sex) return t; const q = {id: p.id, n: p.n, sex: p.sex, age: p.age, st: p.st || (p.wife === 'wed' ? 'wife' : ''), t: p.job, face: p.face, ppl: p.ppl};
+    const x = [C.allureNotice(g, h, q, 'sd'), C.allureGaze(g, h, q, 'sd')].filter(Boolean); return x.length ? [t].concat(x).join(' ') : t; } catch (e) { return t; } }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
