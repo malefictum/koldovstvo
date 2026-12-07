@@ -30603,6 +30603,7 @@ C.nightHeatMode = function (g, h, o) { o = o || {}; const p = o.p || {}, salt = 
   if (o.cold) return 'cold';
   if (o.forest) return hsh(salt + 'ft') % 100 < K().TENDER * 100 ? 'forest' : null;
   if (o.temper === 'bespok' && hsh(salt + 'bh') % 100 < K().HOT_BESPOK * 100) return 'hot';
+  if (o.ref && o.ref.kind === 'merc') return 'usual'; /* со спутником ночь всегда со сценой (Ник 7.12: «переспал с Мироном Кривым в лагере, но генератора не было») */
   return hsh(salt + 'tp') % 100 < K().USUAL * 100 ? 'usual' : null; };
 C.nightHeat = function (g, h, o) { if (!g || !h || g.net) return null; o = o || {};
   try { if (!o.temper && C.temperOf) o.temper = C.temperOf(g, o.ref || o.p || {}); } catch (e) {}
