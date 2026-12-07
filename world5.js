@@ -1164,8 +1164,8 @@ C.walkDoX.jfEnd = (S) => { S.walk.end = {k: 'back'}; S.over = 'walk'; return '';
 
 /* ---------- конец: дело сделано — плата; нет — ждёт ---------- */
 const wf0 = C.walkFinish;
-C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf; const done = Wk && Wk.jfDone; const r = wf0.apply(this, arguments);
-  try { if (!id) return r; const j = Q.byId(g, id); if (!j || j.status !== 'open') return r; g.curJob = j.id;
+C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf; const done = Wk && Wk.jfDone; const ek = Wk && Wk.end && Wk.end.k; const r = wf0.apply(this, arguments);
+  try { if (!id) return r; if (ek === 'pause' && !done) return r; /* отошли поговорить — поле ждёт, а не «ушли, не доделав» (Ник 7.12: «заговорить с Гедасом — и выкинуло в начало») */ const j = Q.byId(g, id); if (!j || j.status !== 'open') return r; g.curJob = j.id;
     if (!done) { j.notes.push('Ушли с места, не доделав. Дело ждёт — и те, кто там, теперь насторожены.'); return {map: 1}; }
     return C.jfFinish(g, j, done); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
