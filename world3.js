@@ -29149,7 +29149,7 @@ const kindOf = lab => { const L = String(lab);
   if (/двер[ьи]? (на|к) /.test(L) || /двер[ьи] на (севере|юге|востоке|западе)/.test(L)) return 'door';
   if (/^Простукать стены/.test(L)) return 'knock';
   if (/^Прислушаться у ходов/.test(L)) return 'listen';
-  if (/^(Заночевать|Выбраться наружу|Короткий привал)/.test(L) && !/воды/.test(L)) return 'any';
+  if (/^(Заночевать|Выбраться наружу|Короткий привал|Короткий отдых)/.test(L) && !/воды/.test(L)) return 'any';
   if (/Напасть|Биться|Подкрасться|Принять бой|Затаиться и пропустить|Увести погоню|договорит|Сойтись на|уговор|Стравить|засаду|Переждать в темноте|отчитать|выманить|Подбить/.test(L)) return 'any';
   return 'feat'; };
 /* клетки каморы — один раз на поле и камору (поле прогулки — всё подземелье, Ник 7.12: прежде каждый расчёт кнопок шёл по всему полю) */
@@ -29162,7 +29162,7 @@ const featCell = (S, lab, room) => { const L = String(lab), cs = roomCells(S, ro
   if (/письмена|обряд|подношени|алтар|идол/.test(L)) return find(['altar', 'idol']) || ctr;
   if (/вод|плиту/.test(L)) return find(['pool', 'shallow']) || ctr;
   if (/павших/.test(L)) return ctr;
-  if (/тайник|по-воровски|лаз/.test(L)) { const w = cs.filter(z => z.t === 'floor' && B.neigh(z.c, z.r).some(p => { const y = B.cell(S, p.c, p.r); return y && (y.t === 'wall' || y.t === 'niche'); })); return w[Math.floor(w.length / 2)] || ctr; }
+  if (/тайник|по-воровски|лаз|ключ|ворот/.test(L)) { const w = cs.filter(z => z.t === 'floor' && B.neigh(z.c, z.r).some(p => { const y = B.cell(S, p.c, p.r); return y && (y.t === 'wall' || y.t === 'niche'); })); return w[Math.floor(w.length / 2)] || ctr; }
   if (/череп|рычаг|повернуть|нажать|Повернуть|Нажать/.test(L)) return find(['idol', 'niche', 'altar', 'rubble']) || ctr;
   return ctr; };
 const short = lab => String(lab).replace(/\s*\([^)]*\)\s*$/, '').replace(/^[А-ЯЁ][а-яё]+: /, '');
@@ -29182,8 +29182,8 @@ const DXY = {n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0]};
 const corSides = (S, u, d) => { const out = new Set(); [{c: u.c, r: u.r}].concat(B.neigh(u.c, u.r)).map(p => B.cell(S, p.c, p.r)).forEach(y => { if (!y || y.cor == null) return;
   const e = d.edges.find(q => q.id === y.cor); if (!e || (e.a !== d.at && e.b !== d.at)) return; const A = d.rooms[d.at], T = d.rooms[e.a === d.at ? e.b : e.a];
   const k = Object.keys(DXY).find(q => A.x + DXY[q][0] === T.x && A.y + DXY[q][1] === T.y); if (k) out.add(k); }); return out; };
-C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.dg || Wk.fight) return; const d = DG(g); if (!d) return; let sc = null; try { sc = C.sceneOf(g, 'dungeon'); } catch (e) {} if (!sc) return;
-  const room = d.at, add = (label, p, title, dis) => out.push({v: 'dgAct', p, label: short(label), title: title || label, grp: 'Камора', dis: dis || ''});
+C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.dg || Wk.fight) return; const d = DG(g); if (!d) return; let sc = null; try { g.dgBy = u && u.ref ? u.ref.id : null; sc = C.sceneOf(g, 'dungeon'); } catch (e) {} finally { delete g.dgBy; } if (!sc) return;
+  const room = d.at, add = (label, p, title, dis) => out.push({v: 'dgAct', p, label: (x => x ? x[0].toUpperCase() + x.slice(1) : x)(short(label)), title: title || label, grp: 'Камора', dis: dis || ''});
   const L = (sc.choices || []).filter(c => c.i !== 9800);
   const cor = corHere(S, u), sides = corSides(S, u, d); if (cor && !sides.size) { const s0 = sideOf(S, cor, room); if (s0) sides.add(s0); }
   const sideTo = to => { const A = d.rooms[room], T = d.rooms[to]; return A && T ? Object.keys(DXY).find(q => A.x + DXY[q][0] === T.x && A.y + DXY[q][1] === T.y) : null; };
@@ -29192,12 +29192,20 @@ C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.dg || Wk.
     else if ((k === 'exit' || k === 'door') && cor && sides.has(sideTo(c.dgTo != null ? c.dgTo : c.dgDoor))) add(c.label, c.label, '', dis);
     else if (k === 'listen' && cor) add('Прислушаться у хода', c.label, c.label, dis);
     else if (k === 'feat') { const x = featCell(S, c.label, room); if (x && B.dist(u, x) <= 2) add(c.label, c.label, '', dis); } });
+  // у двери с напарником: каждый может навалиться сам (Ник 8.12) — кнопка от его имени, бросает он
+  if (cor) { const doorSide = L.some(c => c.dgDoor != null && sides.has(sideTo(c.dgDoor)));
+    if (doorSide) S.units.filter(m => m !== u && m.side === 'party' && m.ref && !m.dead && !m.down && m.c != null && B.dist(u, m) <= 3 && (g.mercs || []).includes(m.ref)).forEach(m => {
+      let s2 = null; try { g.dgBy = m.ref.id; s2 = C.sceneOf(g, 'dungeon'); } catch (e) {} finally { delete g.dgBy; } if (!s2) return;
+      (s2.choices || []).filter(c => c.dgDoor != null && sides.has(sideTo(c.dgDoor)) && String(c.label).indexOf(m.ref.name + ':') === 0 && /выбить|вскрыть/.test(c.label)).forEach(c => {
+        const dis = c.dis || (c.if && !c.if(g) ? c.off || 'нельзя' : ''); out.push({v: 'dgAct', p: 'by:' + m.ref.id + '|' + c.label, label: String(c.label).replace(/\s*\([^)]*\)\s*$/, ''), title: c.label, grp: 'Камора', dis: dis || ''}); }); }); }
   // стены: стоишь у стены — простучать её
   const walls = atWall(S, u); if (walls.length && L.some(c => /^Простукать стены/.test(c.label))) { const can = knockable(g), r = d.rooms[room] || {}; const k = walls.map(w => sideOf(S, w, room)).find(q => q && can[q]); if (k) add('Простучать эту стену (' + SIDEW[k] + ', Поиск)', 'knock:' + k, 'Мудрость, Поиск: пустота за стеной — тайный ход.', r.kn && r.kn[k] ? 'эту стену уже простучали' : ''); } });
 
 /* выбрать в окне подземелья то же самое — и посмотреть, что вышло */
 const choose = (g, lab) => { const sc = C.sceneOf(g, 'dungeon'); const c = (sc.choices || []).find(x => x.label === lab); if (!c) return {err: 'Так уже нельзя.'}; if (c.dis || (c.if && !c.if(g))) return {err: c.off || c.dis || 'Нельзя.'}; return {res: C.choose(g, 'dungeon', c.i)}; };
-C.walkDoX.dgAct = (S, u, a, t, g) => { const d = DG(g); if (!d) return 'Подземелья нет.'; const at0 = d.at, vis0 = d.edges.filter(e => !e.secret || e.found).length; let r;
+C.walkDoX.dgAct = (S, u, a, t, g) => { const m = /^by:([^|]+)\|/.exec(String(a && a.p || '')); const by = m ? m[1] : (u && u.ref ? u.ref.id : null); if (m) a = Object.assign({}, a, {p: a.p.slice(m[0].length)});
+  if (!g) return dgAct0(S, u, a, t, g); g.dgBy = by; try { return dgAct0(S, u, a, t, g); } finally { delete g.dgBy; } };
+const dgAct0 = (S, u, a, t, g) => { const d = DG(g); if (!d) return 'Подземелья нет.'; const at0 = d.at, vis0 = d.edges.filter(e => !e.secret || e.found).length; let r;
   if (/^knock:/.test(a.p)) { const k = a.p.slice(6); d.knock = d.at; const sc = C.sceneOf(g, 'dungeon'); const c = (sc.choices || []).find(x => x.label === 'Простукать ' + (((C.DGT || {}).SIDE || {})[k] || {}).a); if (!c) { d.knock = null; return 'Эту стену не простучать.'; } r = {res: C.choose(g, 'dungeon', c.i)}; if (d.knock === d.at) d.knock = null; }
   else r = choose(g, a.p);
   if (r.err) return r.err;
@@ -29231,7 +29239,7 @@ const homeParty = S => { const F = S.field; if (!F || !F.dgWhole || !F.spawn) re
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
   try { if (S && S.walk && spec && spec.dg && !S.walk._dgDone) { S.walk._dgDone = 1; S.walk.dg = 1; S.walk.wild = 0; S.field.fog = true; if (!restoreSpot(S, g)) homeParty(S); C.dgSpots(S, g); const d = DG(g);
-      S.log.forEach(l => { if (typeof l.t === 'string') l.t = l.t.replace(/^Ночь, темень/, 'Под землёй темень').replace(/^Ночь\. /, 'Под землёй темно. '); }); lg(S, `Отряд расходится по каморе, светя под ноги.${(d.rooms[d.at] || {}).name ? ' Здесь — ' + (d.rooms[d.at].name || '').toLowerCase() + '.' : ''} Стены, ходы, всё, что лежит, — можно потрогать руками.`, 'round'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+      S.log.forEach(l => { if (typeof l.t === 'string') l.t = l.t.replace(/^Ночь, темень — дальше четырёх шагов не разглядеть\./, 'Под землёй кромешная тьма: без огня дальше пары шагов не разглядеть.').replace(/^Ночь, темень/, 'Под землёй темень').replace(/^Ночь\. /, 'Под землёй темно. '); }); lg(S, `Отряд расходится по каморе, светя под ноги.${(d.rooms[d.at] || {}).name ? ' Здесь — ' + (d.rooms[d.at].name || '').toLowerCase() + '.' : ''} Стены, ходы, всё, что лежит, — можно потрогать руками.`, 'round'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return S; };
 const wf0 = C.walkFinish;
 C.walkFinish = function (g, S) { if (!(S && S.walk && S.walk.dg)) return wf0.apply(this, arguments);

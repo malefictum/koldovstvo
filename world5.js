@@ -1222,7 +1222,11 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (id !== 'dungeon' || !sc || !g || !g.dungeon || g.twalk || !C.dgMapOn() || !Array.isArray(sc.choices)) return sc; const d = g.dungeon;
     if (d.pending || d.fight) return sc; const walk = sc.choices.find(c => c && c.i === 9800); if (!walk || walk.dis) return sc;
     const keep = sc.choices.filter(c => c && c.i !== 9800 && /^(Выбраться наружу|Выйти наружу|Покинуть подземелье)/.test(String(c.label || c.t || '')));
-    return Object.assign({}, sc, {choices: [Object.assign({}, walk, {t: 'Пройти по каморе', label: 'Пройти по каморе'})].concat(keep)});
+    /* Ник 8.12: «верни классический режим перемещения по тем кускам, где ты уже был: при входе всегда можно осмотреться
+       или перейти в уже открытые каморы; остальные кнопки можно не выводить» — ходы в знакомые каморы и короткий отдых */
+    const go = sc.choices.filter(c => c && c.dgTo != null && d.seen && d.seen[c.dgTo]);
+    const rest = sc.choices.filter(c => c && c.dgRest);
+    return Object.assign({}, sc, {choices: [Object.assign({}, walk, {t: 'Пройти по каморе', label: 'Пройти по каморе'})].concat(go, rest, keep)});
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 G.C = C;
@@ -2392,7 +2396,7 @@ C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.
   if (W._dgLastIn !== d.at) lg(S, `Отряд входит: ${(((d.rooms[d.at] || {}).name) || 'камора').toLowerCase()}.`, 'round'); W._dgLastIn = d.at; });
 
 /* ---------- новая камора: сперва окно подземелья (карта и описание) ---------- */
-{ const da0 = C.walkDoX.dgAct; if (da0) C.walkDoX.dgAct = function (S, u, a, t, g) { g = gOf(g); const d = DG(g), seen0 = d ? Object.assign({}, d.seen) : {}; const r = da0.apply(this, arguments);
+{ const da0 = C.walkDoX.dgAct; if (da0) C.walkDoX.dgAct = function (S, u, a, t, g) { g = gOf(g); const d = DG(g), seen0 = d ? Object.assign({}, d.seen) : {}; const r = da0.call(this, S, u, a, t, g);
     try { const E = S.walk && S.walk.end; if (E && E.k === 'dg' && E.res === 'next' && d && DG(g) && !seen0[DG(g).at]) E.fresh = 1; } catch (e) {} return r; }; }
 { const wf0 = C.walkFinish; C.walkFinish = function (g, S) { const E = S && S.walk && S.walk.dg && S.walk.end; if (E && E.k === 'dg' && E.res === 'next' && E.fresh) { try { C.walkClose(g, S); } catch (e) {} delete g.twalk; return {scene: 'dungeon'}; } return wf0.apply(this, arguments); }; }
 
@@ -2419,5 +2423,28 @@ C.dgFieldMapOpen = function (onPick) {
   side.querySelector('.dgbclose').onclick = e => { e.stopPropagation(); close(); }; side.onclick = e => e.stopPropagation(); wrap.onclick = close;
   requestAnimationFrame(paint); return ov;
 };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* no_wed.js */
+/* Колдовство — кому венца не бывает (Ник 8.12: «заслать сватов, наверно, не должно работать»): однополые — только дружба;
+   уведённая героиней из весёлого дома — спасти можно, в жёны нет («обожает тебя»). Снимает сватовство, сговор,
+   «взять в жёны», «повенчаться» у знакомой (kv_local) и у мастерицы (folk). Последней обёрткой sceneOf. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.sceneOf) return;
+const WED = /^(Посвататься|Взять в жёны|Взять в мужья|Заслать сватов|Принять сватов|Сговор|Повенчаться|Венчаться|Свадьб)|ответить «да»/i;
+const heroById = (g, id) => ((g && g.heroes) || []).find(h => h.id === id) || null;
+const who = (g, id) => { try {
+  if (id === 'kv_local') { const r = C.kvLocOf && C.kvLocOf(g, g.kvCur); if (!r) return null; return {sex: r.sex, h: heroById(g, r.hid) || (C.alive ? C.alive(g)[0] : null), paid: /весёлого дома|из бани/.test(String(r.t || '')) || !!r.ves}; }
+  if (id === 'folk' && g.folkRole && C.folkPerson) { const p = C.folkPerson(g, g.folkRole, g.loc); const r = C.relOf ? C.relOf(g, g.folkRole, g.loc) : null; if (!p) return null; return {sex: p.sex, h: heroById(g, r && r.who) || (C.alive ? C.alive(g)[0] : null), paid: false}; }
+  } catch (e) {} return null; };
+C.noWedWhy = (h, sex, paid) => !h || !sex ? '' : h.sex === sex ? 'same' : ''; /* уведённая героем из бани или весёлого дома — лесная жена по лесному закону (bansh_love.js): можно; героине — только дружба */
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || (id !== 'kv_local' && id !== 'folk') || !Array.isArray(sc.choices)) return sc; const w = who(g, id); if (!w) return sc;
+    if (!C.noWedWhy(w.h, w.sex, w.paid)) return sc; sc.choices = sc.choices.filter(c => !(c && WED.test(String(c.label || c.t || '')))); } catch (e) {}
+  return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

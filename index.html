@@ -37633,6 +37633,22 @@ const say = (d, t) => { d.msg.push(t); };
 /* реплики с лицом (dungeon_voice.js): [who, текст]; если сказать некому — слова рассказчика */
 const speak = (d, ls, fallback) => { if (ls && ls.length) ls.forEach(l => d.msg.push(l)); else if (fallback) d.msg.push(fallback); };
 const DV = (fn, ...a) => { try { return C.DGV && C.DGV[fn] ? C.DGV[fn](...a) || [] : []; } catch (e) { return []; } };
+/* секрет каждой запертой двери (Ник 8.12: «нужно где-то прятать секрет открытия двери каждого подземелья: в одной из случайных комнат
+   ключ на стене, переключатель или что-то такое»). Камора — та, до которой можно дойти от входа, не проходя саму дверь и другие
+   запертые; не логово хозяина, не тайник. Ключ — снять, им отпереть дверь тихо; рычаг/ворот — тянешь, и засов где-то отходит сам. */
+const KEYK = [{k: 'key', a: 'ключ на гвозде в стене', t: 'Снять ключ с гвоздя в стене'}, {k: 'key', a: 'ключ в пустой глазнице черепа на полке', t: 'Достать ключ из черепа на полке'},
+  {k: 'lever', a: 'железный рычаг в стене', t: 'Потянуть рычаг в стене'}, {k: 'lever', a: 'ворот с цепью, уходящей в камень', t: 'Повернуть ворот с цепью'}];
+const hkey = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+function dgKeys(d) { if (!d || !d.edges || !d.rooms) return;
+  const ent = (d.rooms.find(r => r.type === 'vhod') || d.rooms[0] || {}).id || 0;
+  d.edges.forEach(e => { if (!e.lock || e.open || e.keyRoom != null) return;
+    const seen = {[ent]: 1}, q = [ent];
+    while (q.length) { const x = q.shift(); d.edges.forEach(f => { if (f === e || (f.lock && !f.open) || f.secret) return; if (f.a !== x && f.b !== x) return; const o = f.a === x ? f.b : f.a; if (seen[o]) return; seen[o] = 1; q.push(o); }); }
+    let cand = Object.keys(seen).map(Number).filter(id => { const r = d.rooms[id]; return r && !r.hidden && !['boss', 'sokr'].includes(r.type) && id !== e.a && id !== e.b; });
+    if (!cand.length) cand = Object.keys(seen).map(Number).filter(id => d.rooms[id] && !d.rooms[id].hidden);
+    if (!cand.length) { e.keyRoom = -1; return; }
+    const hv = hkey(d.seed + ':' + e.id); e.keyRoom = cand[hv % cand.length]; e.keyK = (hv >>> 8) % KEYK.length; }); }
+C.dgKeys = dgKeys;
 const pickH = (g, score, ok) => { const hs = C.alive(g).filter(h => !ok || ok(h)); if (!hs.length) return null;
   const cl = g.claimHero && hs.find(h => h.id === g.claimHero); if (cl) return cl; return hs.slice().sort((a, b) => score(b) - score(a))[0]; };
 /* проверка выбранным героем: бонус ремесла вычитается из сложности, в окне показывается честный итог */
@@ -37640,6 +37656,13 @@ const chk = (g, h, stat, skill, dc, bonus) => { bonus = bonus || 0; g.claimHero 
 const hurt = (h, n) => { h.hp = Math.max(1, h.hp - n); };
 /* голос мастера (w2_fail.js): степень неудачи, правило повтора, развилка «успех с ценой» */
 const near = c => !!(C.failDeg && C.failOffer && C.failDeg(c) === 'near');
+/* весь отряд: герои и наёмники на ногах (Ник 8.12: «если ты с напарником — каждый может выбить дверь, стоя у двери; выбивает как бы он») */
+const crew = g => C.alive(g).concat((g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && m.stats && !m.pet && !m.kid));
+const pickC = (g, score, ok) => { const hs = crew(g).filter(h => !ok || ok(h)); if (!hs.length) return null;
+  if (g.dgBy) return hs.find(h => h.id === g.dgBy) || null; /* на поле — тот, кто стоит у двери */
+  const cl = g.claimHero && hs.find(h => h.id === g.claimHero); if (cl) return cl; return hs.slice().sort((a, b) => score(b) - score(a))[0]; };
+const isMerc = (g, h) => !!(h && (g.mercs || []).includes(h));
+const chkC = (g, h, stat, skill, dc, bonus) => { if (!isMerc(g, h)) return chk(g, h, stat, skill, dc, bonus); bonus = bonus || 0; const r = R.check(h, stat, skill, dc - bonus); r.dc = dc; r.total += bonus; r.hero = h; g.lastCheck = r; return r; };
 const tried = (g, k, h) => !!(h && C.failTried && C.failTried(g, k, h));
 const mark = (g, k, h) => { if (C.failMark && h) C.failMark(g, k, h); };
 const failMore = (g, c, skill) => { if (C.failHit) C.failHit(g, c, skill, {}); };
@@ -38160,7 +38183,21 @@ function SCN(g) {
       const pf = (dd.fac || []).filter(f => patLive(f)); if (pf.length) { pf.forEach(f => { f.pat.known = 1; }); say(dd, 'Есть и натоптанная тропа, по которой ходят взад-вперёд, как дозорные: её теперь не спутаешь.'); }
       if (dd.roam.length) say(dd, 'Есть и свежий след, поверх старых: кто-то бродит по ходам и на месте не сидит.');
       return null; })});
+    dgKeys(d); d.edges.forEach(e => { if (e.keyRoom !== r.id || e.open || e.keyGot) return; const K0 = KEYK[e.keyK || 0];
+      ch.push({t: K0.t, do: act((g2, dd) => { const ee = dd.edges[e.id]; if (!ee || ee.open) return null;
+        if (K0.k === 'key') { ee.keyGot = 1; say(dd, `Тяжёлый кованый ключ, бородка в ржавчине, — ${K0.a.replace(/^ключ /, '')}. Такие носят от дверей, что держат взаперти. Где-то здесь его скважина.`); C.giveXP(g2, 5 * dd.lvl, 'ключ'); }
+        else { ee.open = 1; ee.keyGot = 1; say(dd, `${K0.t.split(' ')[0] === 'Потянуть' ? 'Рычаг идёт туго, со скрежетом' : 'Ворот скрипит, цепь лязгает и уходит в камень'} — и где-то в ходах глухо отходит засов. Одна из запертых дверей теперь открыта.`); C.giveXP(g2, 5 * dd.lvl, 'засов'); alarm(g2, dd, 1, ''); }
+        return null; })}); });
     if (!r.knocked) ch.push({t: 'Простукать стены (Мудрость, Поиск)', do: act((g2, dd, rr) => { dd.knock = dd.at; return null; }, 1)});
+    // короткий отдых (Ник 8.12: «где кнопка короткий отдых в комнате? как раз переждать два часа»): часа два — перевести дух,
+    // перевязать раны; сам не лечит; бродячие твари выходят реже, чем на ночлеге
+    if (!['boss', 'sokr'].includes(r.type)) ch.push({t: 'Короткий отдых — часа два', dgRest: 1, do: act((g2, dd, rr) => {
+      C.passH(g2, 2); dd.steps += 1; tick(g2, dd);
+      const risk = Math.min(0.5, 0.06 + 0.05 * dd.alarm + (rr.type === 'rodnik' ? 0.05 : 0));
+      if (R.rand() < risk) { wanderTo(g2, dd, 0.6); say(dd, 'Едва присели, как из темноты доносятся шаги. Передышки не вышло.'); return null; }
+      let t = 'Сбросили сумы, сели спиной к стене, попили воды. Два часа тишины: только капель да собственное дыхание.';
+      try { if (C.bandageAll && C.bandageWhy) { const h = pickH(g2, x => st(x, 'wis') + R.skill(x, 'Медицина') + C.bandageKit(x)); if (h && !C.bandageWhy(g2, h)) { const b = C.bandageAll(g2, h); if (b && b.text) t += ' ' + b.text; } } } catch (e) {}
+      say(dd, t); return null; })});
     // ночлег в подземелье: полный отдых до утра, но на спящих могут выйти бродячие твари
     if (!['boss', 'sokr'].includes(r.type) && d.sleptDay !== g.day) {
       const deadEnd = d.edges.filter(e => e.a === r.id || e.b === r.id).length === 1;
@@ -38203,13 +38240,15 @@ function SCN(g) {
               else if (c.total < c.dc - 4) { say(dd, 'Рука дрогнула всего на волосок, но этого хватило.'); spring(g2, dd, fr, h); } else say(dd, `${h.name} отступает от двери: ловушка не далась. Можно попробовать ещё раз.`); return null; })});
             else lines.push(['n', `На двери ${DIRS[k][3]} стоит ловушка — ${TRAPS[e.trap.k].n}. Снять её некому: тут нужен тать или тот, кто учился взлому.`]); }
         }
+        if (!e.keyGot && e.keyRoom != null && e.keyRoom >= 0) lines.push(['n', KEYK[e.keyK || 0].k === 'key' ? `Дверь ${DIRS[k][3]} заперта на большой замок со скважиной под кованый ключ. Ключ от такой двери обычно держат где-то поблизости.` : `Дверь ${DIRS[k][3]} заперта засовом с той стороны: ни скважины, ни ручки. Его отводят откуда-то ещё — рычагом или воротом.`]);
+        if (e.keyGot) ch.push({t: `Отпереть дверь ${DIRS[k][3]} ключом`, do: act((g2, dd) => { const ee = dd.edges[e.id]; if (ee.trap && !ee.trap.off) spring(g2, dd, {trap: ee.trap}); ee.open = 1; say(dd, 'Ключ входит в скважину туго, с хрустом ржавчины, но проворачивается. Дверь открывается тихо, без грохота.'); return null; })});
         const lockOk = x => x.cls === 'tat' || T(x, 'zamki') >= 1, lockSc = x => st(x, 'dex') + R.skill(x, 'Ловкость рук') + 2 * T(x, 'zamki') + (x.cls === 'tat' ? 4 : 0), lk = tryKey(d, 'l', e.id);
-        const lp0 = pickH(g, lockSc, lockOk), lp = pickH(g, lockSc, x => lockOk(x) && !tried(g, lk, x));
+        const lp0 = pickC(g, lockSc, lockOk), lp = pickC(g, lockSc, x => lockOk(x) && !tried(g, lk, x));
         if (lp0 && !lp && (e.jam || 0) < 2) ch.push({t: `${lp0.name}: вскрыть замок двери ${DIRS[k][3]} (Ловкость, Знание замков)`, if: () => false, off: C.failAgain ? C.failAgain(lp0) : 'уже пробовали'});
         if (lp && (e.jam || 0) < 2) ch.push({t: `${lp.name}: вскрыть замок двери ${DIRS[k][3]} (Ловкость, Знание замков)`, do: act((g2, dd) => { const ee = dd.edges[e.id];
-          const h = pickH(g2, lockSc, x => lockOk(x) && !tried(g2, lk, x)) || lp;
+          const h = pickC(g2, lockSc, x => lockOk(x) && !tried(g2, lk, x)) || lp;
           if (ee.trap && !ee.trap.off) spring(g2, dd, {trap: ee.trap}, h);
-          const c = chk(g2, h, 'dex', 'Ловкость рук', 14 + Math.floor(dd.lvl / 2), 2 * T(h, 'zamki') + (h.cls === 'tat' ? 4 : 0));
+          const c = chkC(g2, h, 'dex', 'Ловкость рук', 14 + Math.floor(dd.lvl / 2), 2 * T(h, 'zamki') + (h.cls === 'tat' ? 4 : 0));
           if (c.ok) { ee.open = 1; say(dd, `${h.name} долго колдует отмычкой, пока в замке не щёлкает. Дверь подаётся без звука.`); C.giveXP(g2, 10 * dd.lvl, 'замок вскрыт'); }
           else if (near(c)) return C.failOffer(g2, 'dg_lock', {back: 'dungeon', bg: (K[dd.kind] || K.kurgan).bg, e: e.id, h: h.id, lk, text: `${C.failSay(g2, h, 'Ловкость рук', 'near')} Замок почти поддался. Можно дожать его силой — он откроется, но скрежет разнесётся по ходам.`, yes: 'Дожать замок, не таясь', no: 'Отступить от замка'});
           else { mark(g2, lk, h); ee.jam = (ee.jam || 0) + 1;
@@ -38217,12 +38256,12 @@ function SCN(g) {
             say(dd, ee.jam >= 2 ? 'Отмычка с хрустом ломается в скважине. Теперь эту дверь только выбивать.' : 'Замок тугой и ржавый, не поддался. Можно попробовать ещё раз.'); }
           return null; })});
         const brSc = x => st(x, 'str') + R.skill(x, 'Атлетика') + (x.cls === 'druzhinnik' ? 3 : x.cls === 'yaryi' ? 2 : 0), bk = tryKey(d, 'b', e.id);
-        const br0 = pickH(g, brSc), br = pickH(g, brSc, x => !tried(g, bk, x));
+        const br0 = pickC(g, brSc), br = pickC(g, brSc, x => !tried(g, bk, x));
         if (!br) ch.push({t: `${br0.name}: выбить дверь ${DIRS[k][3]} (Сила, Атлетика)`, if: () => false, off: C.failAgain ? C.failAgain(br0) : 'уже пробовали'});
         else ch.push({t: `${br.name}: выбить дверь ${DIRS[k][3]} (Сила, Атлетика)`, do: act((g2, dd) => { const ee = dd.edges[e.id];
-          const h = pickH(g2, brSc, x => !tried(g2, bk, x)) || br;
+          const h = pickC(g2, brSc, x => !tried(g2, bk, x)) || br;
           if (ee.trap && !ee.trap.off) spring(g2, dd, {trap: ee.trap}, h);
-          const c = chk(g2, h, 'str', 'Атлетика', 15 + Math.floor(dd.lvl / 3), h.cls === 'druzhinnik' ? 3 : h.cls === 'yaryi' ? 2 : 0);
+          const c = chkC(g2, h, 'str', 'Атлетика', 15 + Math.floor(dd.lvl / 3), h.cls === 'druzhinnik' ? 3 : h.cls === 'yaryi' ? 2 : 0);
           if (c.ok) { ee.open = 1; ee.broken = 1; alarm(g2, dd, 2, `${h.name} бьёт плечом раз, другой — дверь вылетает с петель. Грохот катится по ходам.`); }
           else if (near(c)) return C.failOffer(g2, 'dg_door', {back: 'dungeon', bg: (K[dd.kind] || K.kurgan).bg, e: e.id, h: h.id, bk, text: `${C.failSay(g2, h, 'Атлетика', 'near')} Петли уже подались. Ещё один удар со всей силы — и дверь вылетит, только плечу это даром не пройдёт.`, yes: 'Ударить ещё раз, не жалея плеча', no: 'Отступить от двери'});
           else { mark(g2, bk, h); alarm(g2, dd, 1, 'Дверь гудит от удара, но держит, а эхо катится по ходам далеко вглубь.'); }
@@ -38374,7 +38413,7 @@ C.dungeonEnter = function (g, kind, o) {
 
 /* развилки «успех с ценой» (w2_fail.js: сцена fail_fork) */
 C.FAIL_OFFER = C.FAIL_OFFER || {};
-const offH = (g, o) => C.alive(g).find(x => x.id === o.h) || C.alive(g)[0];
+const offH = (g, o) => crew(g).find(x => x.id === o.h) || C.alive(g)[0];
 Object.assign(C.FAIL_OFFER, {
   dg_lock: {yes: (g, o) => { const d = DG(g), e = d && d.edges[o.e]; if (!e) return 'dungeon'; d.msg = []; const h = offH(g, o); e.open = 1;
       alarm(g, d, 1, `${h ? h.name : 'Кто-то'} налегает на отмычку, и замок с визгом проворачивается. Дверь открыта, но скрежет ушёл по ходам далеко вглубь.`); C.giveXP(g, 10 * d.lvl, 'замок вскрыт'); return 'dungeon'; },
@@ -47270,6 +47309,7 @@ BF.SEE_LIT = 12; // ночью до освещённого
 
 const isFog = S => !!(S && S.field && S.field.fog);
 B.bfFog = isFog;
+const under = S => !!(S && S.field && ((S.field.bf && S.field.bf.kind === 'dungeon') || S.field.dgWhole));
 const dark = S => !!(S && S.field && (S.field.night || (S.wx && S.wx.night)));
 /* сырая линия видимости: деревья, камни, стены (как в sight.js) */
 const line = (S, a, t, e) => {
@@ -47295,7 +47335,7 @@ BF.light = function (S) {
   const L0 = LIGHT.get(S); if (L0 && L0.k === src) return L0.v;
   const v = {}, F = S.field, lamps = [];
   Object.values(F.cells).forEach(x => { if (x.t === 'fire') lamps.push([x, 3]); });
-  S.units.forEach(u => { if (u.torch && !u.dead && !u.gone && u.c != null) lamps.push([u, 2]); });
+  S.units.forEach(u => { if (u.torch && !u.dead && !u.gone && u.c != null) lamps.push([u, under(S) ? 5 : 2]); }); // под землёй факел — единственный свет: светит дальше
   lamps.forEach(([p, rad]) => { for (let dr = -rad; dr <= rad; dr++) for (let dc = -rad - 1; dc <= rad + 1; dc++) { const x = B.cell(S, p.c + dc, p.r + dr); if (x && B.dist(x, p) <= rad) v[key(x.c, x.r)] = 1; } });
   LIGHT.set(S, {k: src, v});
   return v;
@@ -47307,6 +47347,9 @@ BF.darkR = function (S, u) {
   if (!dark(S)) return BF.SEE_DAY;
   if (u.fx && u.fx.soulSight) return BF.SEE_DAY;
   let r = B.sightRange ? B.sightRange(S, u) : 4; if (!isFinite(r)) r = BF.SEE_LIT;
+  /* прогулка под землёй (Ник 8.12: «свет — что включай, что выключай, видимость одинаковая»): без огня — кромешная тьма, на шаг-другой
+     вокруг (кто видит во тьме — как прежде); с факелом видно всё, что он освещает (BF.light) */
+  if (under(S) && S.walk && !S.walk.fight && isFinite(B.sightRange ? B.sightRange(S, u) : 4) && !u.torch) r = Math.max(2, Math.min(r, u.nightSight || 0));
   if (S.wx && !S.wx.night) r = Math.max(r, 4 + (u.torch ? 2 : 0)); // подземелье без «ночи» в погоде
   return Math.min(BF.SEE_DAY, r);
 };
@@ -52916,7 +52959,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080023"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080023"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080023"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080023"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080023"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080046"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080046"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080046"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080046"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080046"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

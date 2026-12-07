@@ -4265,7 +4265,7 @@ if (C.carryHeroes) { const cr0 = C.carryHeroes; C.carryHeroes = function (g) { c
       m.dead = false; m.hp = m.hpMax || m.hp; if (R.powerMax) m.power = R.powerMax(m); delete m.fwComp; g.fcHome[k] = m; } } } catch (e) {} return n; }; }
 if (C.load) { const ld1 = C.load; C.load = function () { const g = ld1.apply(this, arguments); try { if (g && g.chron && !g.fcChronV) { g.fcChronV = 1; C.fcRestoreFromChron(g); } } catch (e) {} return g; }; }
 if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { C.fcRemake(g); } catch (e) {} return g; }; }
-C.fcTake = function (g, hid, key) {
+C.fcTake = function (g, hid, key) { { const h0 = heroById(g, hid); if (!h0 || h0.sex !== 'm') return null; }
   const h = heroById(g, hid), W = C.fcWives(g, h), w = W.find(x => x.key === key); if (!w || C.fcWhy(g, h, w)) return null;
   g.fcHome = g.fcHome || {}; let m = g.fcHome[key] ? JSON.parse(JSON.stringify(g.fcHome[key])) : null; delete g.fcHome[key];
   if (!m) { try { const id = 'merc_fw_' + String(w.key).replace(/[^A-Za-z0-9_]/g, '_'), ch = g.chron || {}; const old = (ch.fcKeep || {})[w.key] || Object.values(ch.mercs || {}).find(x => x && x.id === id);
@@ -4436,7 +4436,7 @@ const OTHER_AWAY = ['«{a} с тобой? [horosho:Хорошо]. Ей нужн�
   '{n} спрашивает первым делом не о вас — о {ad}: «Ест? Спит? Не мёрзнет?» Выслушивает и успокаивается: «Значит, [horosho:хорошо]».'];
 const backIx = sc => { const L = sc.choices || []; return L.length && /^(Уйти|Назад|На дорогу)/.test(L[L.length - 1].label || L[L.length - 1].t || '') ? L.length - 1 : L.length; };
 const nextI = sc => (sc.choices || []).length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0;
-const takeChoice = (g, sc, h, w, back) => { const why = C.fcWhy(g, h, w);
+const takeChoice = (g, sc, h, w, back) => { if (!h || h.sex !== 'm') return; /* Ник 8.12: «лесных жён брать в отряд может только мужик» */ const why = C.fcWhy(g, h, w);
   sc.choices.splice(backIx(sc), 0, {i: nextI(sc), own: h.id, label: `Взять ${Q.decl(first(w.n), 'f').a} с собой в поход`, dis: why || undefined, do: g2 => { const hh = heroById(g2, h.id), t = hh && C.fcTake(g2, hh.id, w.key);
     if (t) { if (back === 'folk') g2.folkLast = t; else g2.kvLast = t; } return back; }}); };
 const otherLine = (g, h, w, W) => { const a = W.find(x => x.key !== w.key && C.fcAway(g, x.key)); if (!a) return null;
