@@ -1200,3 +1200,50 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* doll_wear.js */
+/* Колдовство — что надето на кукле (Ник 7.12, листы 116–122): «зачем нужен голый герой — помыться в реке, ограбили и сняли
+   доспех, сняли проклятый доспех».
+   • Без доспеха — видно, что под ним: наряд из ячейки «Наряд» (рубаха крашеная, вышитая, кафтан, сарафан, летник, шуба…)
+     или плащ-телом (вотола, корзно, облачение). Ничего нет — нижнее: у мужчин рубаха-порты, у женщин сорочка, по телосложению
+     героя (C.buildOf): жилистый, статный, дородный, крепкий; худая … фигуристая.
+   • Купание (h.bare — «Искупаться» у воды на прогулке, wild_walk) — нижнее поверх всего, пока не оденется.
+   • Тела, которых нет в атласе (старый браузер, проверки), — прежние (m_shirt / f_dress). Без DOM. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C, R = G.R;
+if (!B || !B.lookFor || !C) return;
+const DRESS = {m: {nar_m1: 'm_shirt', rubaha_prostaya: 'm_shirt', nar_m2: 'm_nar2', nar_m3: 'm_nar3', rubaha_vyshitaya: 'm_nar3', nar_m4: 'm_nar4', nar_m5: 'm_nar5', kaftan_shelkovyy: 'm_kaftan_silk', svita_sherstyanaya: 'm_svita', shuba_sobolya: 'm_nar5'},
+  f: {nar_f1: 'f_dress', plate_rubaha_s_ponevoy: 'f_poneva', nar_f2: 'f_nar2', nar_f3: 'f_nar3', nar_f4: 'f_nar4', nar_f5: 'f_nar5', shuba_sobolya: 'f_shuba'}};
+const CLOAK = {m: {mantiya_grubaya_votola: 'm_votola', korzno_knyazheskoe: 'm_korzno', mantiya_rasshitaya_oblachenie: 'm_oblachenie'}, f: {mantiya_grubaya_votola: 'f_votola'}};
+const M_B = ['zhil', 'statny', 'dorodny', 'krepky'], F_B = ['hudaya', 'stroynaya', 'izyash', 'podzhar', 'krepkaya', 'ladnaya', 'polnogr', 'statnaya', 'pyshnaya', 'figur'];
+const has = base => { try { const A = (typeof window !== 'undefined' && window.ATLAS) || null; if (!A || !A.heroes) return C.DOLL_TEST !== false; return !!A.heroes[base + '_stand']; } catch (e) { return false; } };
+const baseId = id => { try { return R && R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const GENERIC = /^(m_shirt|f_dress)$/;
+C.dollUnder = function (h) { const f = h && h.sex === 'f'; let b = null; try { b = C.buildOf ? C.buildOf((C._walkG && C._walkG()) || null, h) : null; } catch (e) { try { b = C.buildOf({}, h); } catch (e2) {} }
+  const L = f ? F_B : M_B; if (!L.includes(b)) b = L[0]; return (f ? 'f_under_' : 'm_under_') + b; };
+const lf0 = B.lookFor;
+B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
+  try { if (!L || !h || h.kind === 'merc' && !h.eq) return L; const f = h.sex === 'f' ? 'f' : 'm', body = D && D.body;
+    if (h.bare) { const u = C.dollUnder(h); if (has(u)) return Object.assign({}, L, {base: u, cloak: null, helm: null}); return L; }
+    if (body) return L; const eq = h.eq || {};
+    const dr = eq.dress && DRESS[f][baseId(eq.dress)]; if (dr && has(dr)) return Object.assign({}, L, {base: dr, tint: null});
+    const ck = eq.cloak && CLOAK[f][baseId(eq.cloak)]; if (ck && has(ck)) return Object.assign({}, L, {base: ck, cloak: null, tint: null});
+    if (GENERIC.test(L.base) && !eq.dress) { const u = C.dollUnder(h); if (has(u)) return Object.assign({}, L, {base: u, tint: null}); }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return L; };
+/* купание у воды на прогулке (Ник 7.12: «действие помыться в реке в свободном режиме») */
+C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
+const waterNear = (S, u) => B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).some(p => { const x = B.cell(S, p.c, p.r); return x && (x.t === 'water' || x.t === 'ford' || x.t === 'shallow' || x.river); });
+C.walkActsX.push((S, u, out) => { const Wk = S.walk; if (!Wk || Wk.fight || u.lying || !u.ref || u.ref.kind === 'merc') return;
+  if (u.ref.bare) { out.push({v: 'dwDress', label: 'Одеться', title: 'Обратно в своё — с доспехом и оружием.', grp: 'Округа'}); return; }
+  if (Wk.wild && waterNear(S, u)) out.push({v: 'dwBathe', label: 'Искупаться', title: 'Смыть дорожную грязь. Доспех и оружие — на берегу: напасть сейчас — худшее время.', grp: 'Округа', dis: S.acted ? 'Основное действие уже потрачено.' : ''}); });
+const BARE = {weapon: null, wm: null, wr: null, off: null, shield: null, helm: null, cloak: null};
+C.walkDoX.dwBathe = (S, u) => { const h = u.ref; S.acted = true; h.bare = 1; u.look0 = u.look; u.look = Object.assign({}, u.look || {}, BARE, {base: C.dollUnder(h), tint: null}); S.walk.min += 20;
+  try { if (C.grimeWash) C.grimeWash(h); } catch (e) {}
+  B.log(S, `${String(u.name || h.name).split(',')[0]} скидывает доспех на берегу и лезет в воду — холодно, аж дух захватывает. Грязь дороги уходит по течению.`, 'buff'); return ''; };
+C.walkDoX.dwDress = (S, u) => { const h = u.ref; delete h.bare; if (u.look0) { u.look = u.look0; delete u.look0; } S.walk.min += 10; B.log(S, `${String(u.name || h.name).split(',')[0]} одевается — мокрые волосы под шапку, доспех на плечи.`, ''); return ''; };
+/* бой застал в воде — так и дерутся в нижнем; прогулка кончилась — оделись */
+if (C.walkFinish) { const wf0 = C.walkFinish; C.walkFinish = function (g, S) { try { (S && S.units || []).forEach(u => { if (u.ref && u.ref.bare) { delete u.ref.bare; if (u.look0) { u.look = u.look0; delete u.look0; } } }); } catch (e) {} return wf0.apply(this, arguments); }; }
+G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);
