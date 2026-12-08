@@ -40433,7 +40433,7 @@ C.drink = function (g, h, did) {
     let tier = d.t; if (tier < 5 && (R.mod(h.stats.cha) >= 2 || social(h) >= 3) && R.rand() < 0.1 * Math.max(1, R.mod(h.stats.cha) - 1) + 0.05 * social(h)) tier++;
     g.tavRum.n++; const t = C.rumorAt(g, tier); text += ' ' + t; C.note(g, 'Слух в корчме: ' + t);
   } else text += ' ' + rnd(['Пьют, смеются, спорят о пустом — ничего путного не услышать.', 'Корчмарь кивает, протирая кружку, но в разговор не лезет.', 'Песни, споры, кто-то лезет обниматься — и только.', 'Сосед по столу начинает было рассказывать что-то про старую мельницу, да засыпает на полуслове.', 'Возчики за длинным столом толкуют о своих лошадях и дорожных ямах — для вас в этом проку нет.', 'Какой-то старик долго жалуется на сына и невестку, а под конец просит угостить его ещё.']);
-  if (C.isDrunk(h) && (h.drunk - d.str) < C.drunkLimit(h)) text += ` ${h.name} пьянеет: в голове шумит, рука нетверда (−2 к проверкам и ударам), зато и море по колено.`;
+  if (C.isDrunk(h) && (h.drunk - d.str) < C.drunkLimit(h)) text += ` ${h.name} пьянеет: в голове шумит, рука нетверда — проверки и удары даются хуже, зато и море по колено.`;
   g.drinkLast = text; return {ok: true, text};
 };
 /* сцена: у стойки */
@@ -52992,7 +52992,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080701"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080701"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080701"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080701"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080701"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080824"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080824"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080824"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080824"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080824"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55281,12 +55281,12 @@ function choiceBtn(id, c) {
   return choiceBtn0(id, c);
 }
 function showRooms(id) {
-  const sc = C.sceneOf(g, id); if (!sc) return; const rooms = sc.choices.filter(c => c.inn), n = C.alive(g).length + (g.mercs || []).length;
+  const sc = C.sceneOf(g, id); if (!sc) return; const seen = new Set(), rooms = sc.choices.filter(c => c.inn).filter(c => { const k = c.inn.id + '|' + (c.inn.with || ''); if (seen.has(k)) return false; seen.add(k); return true; }), n = C.alive(g).length + (g.mercs || []).length;
   let sel = (rooms.find(c => !c.dis && c.inn.id === 'peasant') || rooms.find(c => !c.dis) || rooms[0]);
   const draw = () => { const t = C.INN_BY[sel.inn.id];
     openModal(`<h3 class="ttl"><span class="ui-i i-candles"></span>${esc(/ночлег/i.test(sc.title) ? sc.title : sc.title + ': ночлег')}</h3><div class="rooms"><div class="rgrid">${rooms.map(c => { const r = C.INN_BY[c.inn.id];
-      return `<button class="room ${c === sel ? 'on' : ''} ${c.dis ? 'off' : ''}" data-room="${c.i}" title="${esc(c.dis || '')}"><span class="rimg" style="background-image:url(img/${r.art}.webp)"></span><b>${esc(r.name)}</b><small>${esc(R.priceText(r.price))} с каждого</small></button>`; }).join('')}</div>
-      <div class="rside"><p class="rtxt">${esc(t.text)}</p><ul class="rfx"><li>Ужин: ${esc(t.foodRu)}</li><li>${t.heal === 'half' ? 'Хиты и Сила — наполовину' : 'Хиты и Сила — полностью'}</li>${t.spirit ? `<li>Дух: ${t.spirit >= 3 ? 'воодушевлён' : '+' + t.spirit}</li>` : ''}${t.safe ? '<li>Вещи в сохранности</li>' : t.id === 'poor' ? '<li>Могут обчистить</li>' : ''}</ul>
+      return `<button class="room ${c === sel ? 'on' : ''} ${c.dis ? 'off' : ''}" data-room="${c.i}" title="${esc(c.dis || '')}"><span class="rimg" style="background-image:url(img/${r.art}.webp)"></span><b>${esc(r.name)}${c.inn.withN ? '<br><i>' + esc(c.inn.withN) + '</i>' : ''}</b><small>${esc(R.priceText(r.price))} с каждого</small></button>`; }).join('')}</div>
+      <div class="rside"><p class="rtxt">${esc(t.text)}${sel.inn.withN ? ' ' + esc(sel.inn.withN[0].toUpperCase() + sel.inn.withN.slice(1)) + ': одна дверь, один засов.' : ''}</p><ul class="rfx"><li>Ужин: ${esc(t.foodRu)}</li><li>${t.heal === 'half' ? 'Хиты и Сила — наполовину' : 'Хиты и Сила — полностью'}</li>${t.spirit ? `<li>Дух: ${t.spirit >= 3 ? 'воодушевлён' : '+' + t.spirit}</li>` : ''}${t.safe ? '<li>Вещи в сохранности</li>' : t.id === 'poor' ? '<li>Могут обчистить</li>' : ''}</ul>
       <p class="rcost">За отряд (${n}): <b>${esc(R.priceText(t.price * n))}</b> · в кошеле ${esc(R.priceText(g.purse))}</p>${sel.dis ? `<p class="note warn">${esc(sel.dis)}</p>` : ''}
       <button class="btn primary" id="room-ok" ${sel.dis ? 'disabled' : ''}>Снять</button></div></div>`, 'md');
     $('#modal').querySelectorAll('[data-room]').forEach(b => b.onclick = () => { sel = rooms.find(c => c.i === +b.dataset.room); draw(); });

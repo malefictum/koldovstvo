@@ -16518,7 +16518,7 @@ C.DNDB_FLAWS = [
     say: '{name} садится у стены и ждёт, пока перестанут дрожать руки. Отряд ждёт рядом и ничего не говорит. Когда встаёт — страх отпускает, и вместо него приходит злая храбрость.', fit: {cls: ['knizhnik', 'guslyar', 'charovnik'], ppl: ['yuzhnober', 'parnass']}, deny: {cls: ['vedmak', 'obetnik']}},
   {id: 'lyubop', t: 'Любопытн{ый|ая} сверх меры', bg: ['cellar', 'cave', 'kurgan', 'shrine', 'ruins'], ch: 'сунуть нос, куда не просят', cost: {hurt: 1},
     say: '{name} лезет туда, куда никто не полез бы, и выбирается ободранн{ым|ой}, но довольн{ым|ой}: теперь-то {он|она} знает, что там было.', fit: {cls: ['knizhnik', 'charovnik', 'tat', 'vedmak'], ppl: ['parnass', 'loss']}},
-  {id: 'shchegol', t: 'Падок на красивое: обновы, украшения', bg: ['market', 'town'], ch: 'купить обнову не по нужде', cost: {coin: 30},
+  {id: 'shchegol', t: 'Пад{ок|ка} на красивое: обновы, украшения', bg: ['market', 'town'], ch: 'купить обнову не по нужде', cost: {coin: 30},
     say: '{name} уходит с торга с узорным поясом, который совсем не нужен. Зато идёт теперь, как княжий гость.', fit: {cls: ['charovnik', 'guslyar'], ppl: ['imperets', 'yuzhnober']}},
   {id: 'upryam', t: 'Упрям{|а}: решил{|а} — не свернёт', bg: ['road', 'ford'], ch: 'идти напрямик, как решил{|а}', cost: {time: 1, hurt: 1},
     say: '{name} не хочет обходить и ведёт отряд напрямик, через бурелом и овраг. Вышло дольше и больнее, но {name} доволен{|ьна}: по-{его|её} вышло.', fit: {cls: ['obetnik', 'lovchiy', 'yaryi'], ppl: ['gorets', 'terak']}},
@@ -24986,7 +24986,7 @@ C.TW_TX = {
   back: {day: 'Вернуться к отряду', all: 'Закончить прогулку', night: 'Вернуться к отряду'},
   enter: {korchma: 'Войти в корчму', kupec: 'Зайти в лавку', hram: 'Войти в храм Ока', kuznya: 'Зайти в кузню', masterskaya: 'Зайти в мастерскую', banya: 'Зайти в баню'},
   shut: 'Лавка закрыта до утра.',
-  light: {off: 'Погасить свет', on: 'Зажечь свет', offLog: '{h} гасит огонь — и пропадает в темноте.', onLog: '{h} зажигает огонь: теперь видно дорогу, а заодно и самого.'},
+  light: {off: 'Погасить свет', on: 'Зажечь свет', offLog: '{h} гасит огонь — и пропадает в темноте.', onLog: '{h} зажигает огонь: теперь видно дорогу — но и огонёк видно издалека.'},
   talkBtn: 'Заговорить: {n}',
   pick: 'Срезать кошель: {n}',
   chest: {chest: 'Открыть сундук', crate: 'Перерыть короба', bed: 'Пошарить под лежанкой', barrels: 'Заглянуть в бочки'},
@@ -29239,7 +29239,7 @@ const homeParty = S => { const F = S.field; if (!F || !F.dgWhole || !F.spawn) re
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
   try { if (S && S.walk && spec && spec.dg && !S.walk._dgDone) { S.walk._dgDone = 1; S.walk.dg = 1; S.walk.wild = 0; S.field.fog = true; if (!restoreSpot(S, g)) homeParty(S); C.dgSpots(S, g); const d = DG(g);
-      S.log.forEach(l => { if (typeof l.t === 'string') l.t = l.t.replace(/^Ночь, темень — дальше четырёх шагов не разглядеть\./, 'Под землёй кромешная тьма: без огня дальше пары шагов не разглядеть.').replace(/^Ночь, темень/, 'Под землёй темень').replace(/^Ночь\. /, 'Под землёй темно. '); }); lg(S, `Отряд расходится по каморе, светя под ноги.${(d.rooms[d.at] || {}).name ? ' Здесь — ' + (d.rooms[d.at].name || '').toLowerCase() + '.' : ''} Стены, ходы, всё, что лежит, — можно потрогать руками.`, 'round'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+      S.log.forEach(l => { if (typeof l.t === 'string') l.t = l.t.replace(/^Ночь, темень — дальше четырёх шагов не разглядеть\./, 'Под землёй кромешная тьма: без огня дальше пары шагов не разглядеть.').replace(/^Ночь, темень/, 'Под землёй темень').replace(/^Ночь\. /, 'Под землёй темно. '); }); lg(S, `Отряд расходится по каморе, ${(S.units || []).some(u => u && u.side === 'party' && u.torch) ? 'светя под ноги' : 'ощупью, держась за стены'}.${(d.rooms[d.at] || {}).name ? ' Здесь — ' + (d.rooms[d.at].name || '').toLowerCase() + '.' : ''} Стены, ходы, всё, что лежит, — можно потрогать руками.`, 'round'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return S; };
 const wf0 = C.walkFinish;
 C.walkFinish = function (g, S) { if (!(S && S.walk && S.walk.dg)) return wf0.apply(this, arguments);
