@@ -28989,7 +28989,9 @@ const GATHER = {summer: {forest: ['griby_1_funt', 'orehi_1_funt', 'ovoshchi_ili_
   spring: {forest: ['ovoshchi_ili_yaytsa_gorst'], marsh: ['ovoshchi_ili_yaytsa_gorst'], meadow: ['ovoshchi_ili_yaytsa_gorst'], hills: []}, winter: {forest: ['orehi_1_funt'], hills: [], meadow: [], marsh: []}};
 const HERBS = ['podorozhnik', 'zveroboy', 'polyn', 'myata', 'shipovnik', 'lipovyy_tsvet', 'oduvanchik', 'koren_paporotnika', 'smorodina', 'volchya_yagoda', 'bolegolov', 'durman'];
 const RARE = ['koren_mandragory_adamova_golova', 'kaplya_rosy', 'pahuchiy_tsvetok'];
-const GAME = {hare: {n: 'Заяц', meat: 2, hp: 3, steps: 9, skin: null}, deer: {n: 'Олень', meat: 8, hp: 14, steps: 9, skin: 'tr_shkura_zverya'}, boar: {n: 'Кабан', meat: 6, hp: 22, steps: 6, skin: 'tr_kabanyi_klyki', mon: 'kaban'}};
+const GAME = {hare: {n: 'Заяц', meat: 2, hp: 3, steps: 9, skin: null}, deer: {n: 'Олень', meat: 8, hp: 14, steps: 9, skin: 'tr_shkura_zverya'}, boar: {n: 'Кабан', meat: 6, hp: 22, steps: 6, skin: 'tr_kabanyi_klyki', mon: 'kaban'},
+  /* Ник 8.12: лист зверей нарисован — в лесу и лось, лиса, барсук */
+  elk: {n: 'Лось', meat: 12, hp: 20, steps: 8, skin: 'tr_shkura_zverya'}, fox: {n: 'Лиса', meat: 1, hp: 3, steps: 10, skin: 'tr_shkura_zverya'}, badger: {n: 'Барсук', meat: 2, hp: 6, steps: 5, skin: null}};
 const LABEL = {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: 'что-то лежит'};
 const nearT = (S, x, ts, r) => Object.values(S.field.cells).some(y => ts.includes(y.t) && B.dist(y, x) <= (r || 1));
 C.wildSetup = function (S, g) {
@@ -29002,7 +29004,7 @@ C.wildSetup = function (S, g) {
   const pool = (GATHER[season] || GATHER.summer)[terr === 'field' || terr === 'steppe' ? 'meadow' : terr] || []; if (pool.length) take(x => nearT(S, x, ['tree', 'brush'], 1), 2 + Math.floor(rnd() * 2), 'shroom', {pool});
   if (Object.values(S.field.cells).some(y => y.t === 'tree')) take(x => nearT(S, x, ['tree'], 1), 2, 'brush');
   // дичь и следы
-  const kinds = night ? [] : terr === 'forest' ? ['hare', 'deer', 'boar'] : terr === 'marsh' ? ['boar'] : ['meadow', 'field', 'steppe', 'hills'].includes(terr) ? ['hare', 'hare', 'deer'] : ['hare'];
+  const kinds = night ? [] : terr === 'forest' ? ['hare', 'deer', 'boar', 'elk', 'fox', 'badger'] : terr === 'marsh' ? ['boar', 'elk'] : ['meadow', 'field', 'steppe', 'hills'].includes(terr) ? ['hare', 'hare', 'deer', 'fox'] : ['hare'];
   const nG = kinds.length ? 1 + Math.floor(rnd() * 2) : 0;
   for (let i = 0; i < nG; i++) { const k = kinds[Math.floor(rnd() * kinds.length)], x = cells.filter(y => !B.unitAt(S, y.c, y.r) && hs.every(h => B.dist(h, y) >= 9))[Math.floor(rnd() * cells.length) % Math.max(1, cells.length)];
     if (x && okCell(S, x)) { spawnGame(S, k, x); const tx = cells.filter(y => !y.wf && B.dist(y, x) >= 3 && B.dist(y, x) <= 7 && far(y)); const t0 = tx[Math.floor(rnd() * tx.length)]; if (t0) { t0.wf = {k: 'track', id: 'tr' + i, beast: k}; S.wildSpots.push({c: t0.c, r: t0.r}); } } }
@@ -29041,7 +29043,7 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
     S.units.filter(u => u.civ && u.civ.k === 'beast' && B.active(u) && u.c != null).forEach(u => { const h = hs.slice().sort((a, b) => B.dist(a, u) - B.dist(b, u))[0]; if (!h) return; const m0 = S.moved;
       try { S.moved = 0;
         if (u.civ.game === 'boar' || u.civ.game === 'wolf') { if (B.dist(u, h) <= (u.civ.game === 'wolf' ? 6 : 2) && !(h.conds && h.conds.hidden)) { lg(S, u.civ.game === 'wolf' ? 'Из темноты — жёлтые глаза и рык: волки!' : 'Кабан фыркает, роет копытом землю — и кидается!', 'bad'); try { if (BF.civHostile) BF.civHostile(S, u); C.walkAlarm(S, 'beast', u, h); } catch (e) {} } return; }
-        if (u.civ.fled) return; if (sees(S, u, h)) { u.civ.fled = 1; lg(S, `${u.name} вскидывает голову — и стрелой уносится прочь!`, ''); const away = Object.values(S.field.cells).filter(x => okCell(S, x) && B.dist(x, h) >= B.dist(u, h) + 4).sort((a, b) => B.dist(b, h) - B.dist(a, h))[0]; if (away) { u.c = away.c; u.r = away.r; } u.civ.fled = 0; return; }
+        if (u.civ.fled) return; if (sees(S, u, h)) { u.civ.fled = 1; u.civ.ran = Wk.rnd + 2; lg(S, `${u.name} вскидывает голову — и стрелой уносится прочь!`, ''); const away = Object.values(S.field.cells).filter(x => okCell(S, x) && B.dist(x, h) >= B.dist(u, h) + 4).sort((a, b) => B.dist(b, h) - B.dist(a, h))[0]; if (away) { u.c = away.c; u.r = away.r; } u.civ.fled = 0; return; }
         if (Wk.rnd % 3 === 0) { const ns = B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).filter(x => okCell(S, x)); if (ns.length) { const x = ns[Math.floor(R.rand() * ns.length)]; B.move(S, u, x.c, x.r); } }
       } finally { S.moved = m0; } });
     // травы замечают (глазастый — Мудрость; знахарь, волхв, ведьмак — сразу)
@@ -29150,7 +29152,9 @@ const kindOf = lab => { const L = String(lab);
   if (/^Простукать стены/.test(L)) return 'knock';
   if (/^Прислушаться у ходов/.test(L)) return 'listen';
   if (/^(Заночевать|Выбраться наружу|Короткий привал|Короткий отдых)/.test(L) && !/воды/.test(L)) return 'any';
+  if (/^(Искать тайник|Стравить |Показать)/.test(L)) return 'any'; // не вещь на полу — замысел: где угодно (Ник 8.12: метки — только у вещей)
   if (/Напасть|Биться|Подкрасться|Принять бой|Затаиться и пропустить|Увести погоню|договорит|Сойтись на|уговор|Стравить|засаду|Переждать в темноте|отчитать|выманить|Подбить/.test(L)) return 'any';
+  if (C.fnIsThing && !C.fnIsThing(L) && !/дверь|двери/.test(L)) return 'any'; // не вещь каморы (удаль, замыслы) — кнопка где угодно, без метки
   return 'feat'; };
 /* клетки каморы — один раз на поле и камору (поле прогулки — всё подземелье, Ник 7.12: прежде каждый расчёт кнопок шёл по всему полю) */
 const RCS = new WeakMap(); const roomCells = (S, room) => { let m = RCS.get(S); const v = S.bfTerrV || 0; if (!m || m.v !== v || m.F !== S.field) { m = {v, F: S.field, by: {}}; RCS.set(S, m); }
