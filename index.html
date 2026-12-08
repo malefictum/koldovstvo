@@ -52998,7 +52998,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612082259"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612082259"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612082259"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612082259"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612082259"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612082359"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612082359"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612082359"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612082359"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612082359"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58245,6 +58245,10 @@ function bfOver(S, cur) {
     if (!bfOver.raf) bfOver.raf = setTimeout(() => { bfOver.raf = 0; if (battle && !PLAY.busy) drawField(true); }, Math.max(120, Math.min(700, (DRAW_MS || 0) * 5))); }); // подмога: пульс — не каждый кадр (на большом поле перерисовка тяжела)
   // дым
   (S.fogs || []).filter(f => f.smoke).forEach(f => { const p = hexXY(f.c, f.r), gr = X.createRadialGradient(p.x, p.y - s * 0.5, s * 0.2, p.x, p.y - s * 0.5, s * (f.rad + 0.8) * 1.6); gr.addColorStop(0, 'rgba(70,66,60,.55)'); gr.addColorStop(1, 'rgba(70,66,60,0)'); X.fillStyle = gr; X.beginPath(); X.arc(p.x, p.y - s * 0.5, s * (f.rad + 0.8) * 1.6, 0, 7); X.fill(); });
+  // гроза: тёмная туча кругом над полем (storm.js)
+  (S.bfStorms || []).forEach(z => { if (!(z.n > 0)) return; const p = hexXY(z.c, z.r), R1 = s * (z.rad + 0.6) * 1.75, gr = X.createRadialGradient(p.x, p.y, R1 * 0.2, p.x, p.y, R1);
+    gr.addColorStop(0, 'rgba(30,34,52,.30)'); gr.addColorStop(0.8, 'rgba(36,40,60,.22)'); gr.addColorStop(1, 'rgba(36,40,60,0)'); X.fillStyle = gr; X.beginPath(); X.arc(p.x, p.y, R1, 0, 7); X.fill();
+    X.strokeStyle = 'rgba(150,170,255,.35)'; X.setLineDash([s * 0.3, s * 0.25]); X.lineWidth = 1.5; X.beginPath(); X.arc(p.x, p.y, R1 * 0.92, 0, 7); X.stroke(); X.setLineDash([]); });
   // пчёлы
   (S.bfBees || []).forEach(b => { const p = hexXY(b.c, b.r); X.fillStyle = 'rgba(40,30,0,.8)'; for (let i = 0; i < 26; i++) { const a = (i * 2.4 + performance.now() / 300) % 6.28, d = s * (0.4 + (i % 5) * 0.45); X.fillRect(p.x + Math.cos(a) * d, p.y - s * 0.6 + Math.sin(a) * d * 0.6, 2, 2); } });
   X.restore();

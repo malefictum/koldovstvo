@@ -4927,3 +4927,128 @@ C.walkDoX.dgSteal = (S, u, a, t, g) => { g = g || G_(); const d = g && g.dungeon
 const wt1 = C.walkTick; C.walkTick = function (S) { const r = wt1.apply(this, arguments); try { const g = G_(), d = g && g.dungeon; if (S && S.walk && S.walk.dg && d) S.units.filter(f => f.keyE != null && !B.active(f)).forEach(f => { const e = d.edges[f.keyE]; if (e && !e.keyGot) { e.keyGot = 1; lg(S, `У ${first(f.name)} на поясе — ключ. Теперь он ваш.`, 'buff'); } delete f.keyE; }); } catch (e) {} return r; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* storm.js */
+/* Колдовство — «Гроза» как в описании (Ник 8.12: «если лупануть грозой втихаря по засаде — убьёт всех. Оно вешает грозу и она
+   случайно бьёт цель молнией раз в ход, а не всех сносит в хлам… если они не поняли, кто кастер, должны бегать в панике,
+   и если вас заметят — могут напасть»).
+   • Сотворить — тучи встают над кругом (радиус как в описании) до конца боя. Сразу никого не бьёт.
+   • Каждый новый круг — d6: на 5–6 молния бьёт одного случайного живого в круге, кроме заклинателя (своих тоже!),
+     Ловкость — половина. В лесу у деревьев молния через раз уходит в дерево. Один заклинатель — одна гроза: новая сносит старую.
+   • Втихую (скрытный подход): чары творятся шёпотом — тревоги нет. Кто из врагов в этот миг видит заклинателя — поднимает крик.
+     Прочие не знают, откуда беда: мечутся, бегут из-под туч, сбиваются в кучу поодаль. Скрытность идёт дальше —
+     заметят отряд, как обычно, — тревога и бой.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !B.Spells) return;
+const S_ = B.Spells, BF = B.BF || {};
+const ID = 'black_groza';
+const nm = u => String((u && u.name) || '').split(',')[0];
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const live = x => x && !x.dead && !x.gone && x.c != null && x.hp > 0;
+const stOn = S => !!(S && S.stealth && S.stealth.on && !S.stealth.alarm);
+const isTree = x => !!(x && (x.t === 'tree' || x.t === 'brush'));
+const byTrees = (S, u) => { try { const x = B.cell(S, u.c, u.r); if (isTree(x)) return true; return B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).filter(isTree).length >= 2; } catch (e) { return false; } };
+const woods = S => { try { const cs = Object.values(S.field.cells); return cs.filter(isTree).length >= cs.length * 0.12; } catch (e) { return false; } };
+const radOf = s => Math.max(1, Math.min(15, Math.round((s && s.area && s.area.size) || 10)));
+C.stormsOf = S => (S && S.bfStorms || []).filter(z => z.n > 0);
+
+/* пока творится — площадь пуста (гроза не бьёт сразу), тревоги и шума у заклинателя нет */
+const at0 = S_.areaTargets;
+S_.areaTargets = function (S, u, s) { if (S && S._grozaCast && s && s.id === ID) { S._grozaAT = 1; return []; } return at0.apply(this, arguments); };
+if (BF.alarm) { const al0 = BF.alarm; BF.alarm = function (S) { if (S && S._grozaCast) return; return al0.apply(this, arguments); }; }
+if (BF.noise) { const nz0 = BF.noise; BF.noise = function (S) { if (S && S._grozaCast) return; return nz0.apply(this, arguments); }; }
+/* ИИ: у кого гроза уже висит — второй раз не зовёт */
+if (S_.usableNow) { const un0 = S_.usableNow; S_.usableNow = function (S, u) { const L = un0.apply(this, arguments);
+  try { if (u && C.stormsOf(S).some(z => z.by === u.id)) return L.filter(s => s.id !== ID); } catch (e) {} return L; }; }
+
+const panic = (S, f, z) => { if (!f || f.side === 'party' || !f.bfUnaware || f.bfPanic) return false; f.bfPanic = {c: z.c, r: z.r, rad: z.rad};
+  if (f.bfWatch === 'sleep') { f.bfWatch = 'idle'; f.bfWoke = 1; if (f.conds) delete f.conds.sleep; } return true; };
+const PANIC = ['{n} озирается: «Откуда?! Кто?!» — и не видит никого.', '{n} пятится из-под туч, прикрывая голову руками.', '{n} кричит своим: «Уходим! Небо гневается!»',
+  '{n} мечется — молния бьёт рядом, а кто её наслал, не видно.', '{n} шарахается в сторону, не разбирая дороги.'];
+
+const cast0 = S_.cast;
+S_.cast = function (S, u, s, target) {
+  if (!s || s.id !== ID || !S || !S.units || !S.field) return cast0.apply(this, arguments);
+  const sneak = stOn(S), cen = target && target.c != null ? {c: target.c, r: target.r} : {c: u.c, r: u.r};
+  const nz = (S.bfNz || []).length, sn = (S.bfSnd || []).length, pw = u.power;
+  S._grozaCast = 1; delete S._grozaAT; let res;
+  try { res = cast0.apply(this, arguments); } finally { delete S._grozaCast; }
+  if (!S._grozaAT) return res; // не сотворилось: под землёй, сорвалось от раны
+  delete S._grozaAT;
+  /* то, что прозвучало при чарах, слышно из-под туч, а не от заклинателя */
+  try { (S.bfNz || []).slice(nz).forEach(n => { n.c = cen.c; n.r = cen.r; }); (S.bfSnd || []).slice(sn).forEach(n => { n.c = cen.c; n.r = cen.r; }); } catch (e) {}
+  const rad = radOf(s);
+  S.bfStorms = (S.bfStorms || []).filter(z => z.by !== u.id && z.n > 0);
+  const z = {c: cen.c, r: cen.r, rad, by: u.id, side: u.side, n: 600, sid: s.id};
+  S.bfStorms.push(z);
+  B.log(S, pick(['Небо над полем темнеет: тучи сходятся в тяжёлый круг, в них ворчит гром.', 'Ветер стихает, и над полем встаёт чёрная туча — низкая, тяжёлая, с синими прожилками.', 'Тучи наползают ниоткуда и встают над полем кругом; пахнет грозой.']), 'spell',
+    'гроза: каждый круг одна молния — в кого попало под тучей, кроме заклинателя; Ловкость — половина');
+  try { B.fx(S, {kind: 'cast', el: 'storm', from: {c: cen.c, r: cen.r}, to: {c: cen.c, r: cen.r}, shape: 'radius', size: rad}); } catch (e) {}
+  if (sneak && u.side === 'party') {
+    /* кто видит заклинателя — тот поднимает крик */
+    const cell = B.cell(S, u.c, u.r) || u, seen = [];
+    S.units.filter(f => f.side === 'foe' && f.bfUnaware && live(f) && f.bfWatch !== 'sleep').forEach(f => { let m = null; try { m = BF.notice ? BF.notice(S, f, cell) : null; } catch (e) {} if (m == null) return;
+      if (B.dist(f, u) <= 3) { seen.push(f); return; } // в трёх шагах шёпот и руки к небу не спрячешь
+      const ro = BF.sneakRoll ? BF.sneakRoll(S, u) : {r: R.d(20), tot: R.d(20)}; const v = ro.tot + (BF.cellHide ? BF.cellHide(S, u, cell) : 0);
+      if (ro.r === 1 || (ro.r !== 20 && v < (BF.passive ? BF.passive(S, f) : 10) + m + 2)) seen.push(f); });
+    if (seen.length && BF.alarm) { BF.alarm(S, seen, false, `${nm(seen[0])} видит, как ${nm(u)} поднимает руки к небу, — и кричит: «Вон он! Колдун!»`); return res; }
+    let k = 0; S.units.filter(f => live(f) && B.dist(f, z) <= rad + 3).forEach(f => { if (panic(S, f, z)) k++; });
+    if (k) B.log(S, 'Внизу переполох: гром над головой, а кто его позвал — не видно. Люди мечутся, глядят в небо.', '', 'не видели заклинателя — паника, отряд не ищут; заметят — нападут');
+  }
+  return res;
+};
+
+/* удар молнии: в начале каждого круга */
+const strike = (S, z) => {
+  if (R.d(6) < 5) return;
+  const by = S.units.find(x => x.id === z.by), sp = (G.DATA && DATA.spellById && DATA.spellById[z.sid]) || {name: 'Гроза', circle: 2, save: {kind: 'Ловкость', result: 'половина'}};
+  const xs = S.units.filter(x => live(x) && x.id !== z.by && B.dist(x, z) <= z.rad);
+  if (!xs.length) { B.log(S, pick(['Молния бьёт в пустую землю под тучей — дым и запах горелого.', 'Гром катится по полю; молния уходит в землю, никого не задев.']), 'miss'); return; }
+  const t = xs[Math.floor(R.rand() * xs.length)];
+  try { B.fx(S, {kind: 'cast', el: 'storm', from: {c: t.c, r: Math.max(0, t.r - 6)}, to: {c: t.c, r: t.r}}); } catch (e) {}
+  if (woods(S) && byTrees(S, t) && R.rand() < 0.5) { B.log(S, `Молния бьёт в дерево рядом с ${nm(t)}: щепа, дым, ветки сыплются — ${nm(t)} цел${t.sex === 'f' ? 'а' : ''}.`, 'miss', 'в лесу молния уходит в деревья');
+    if (t.side !== 'party') panic(S, t, z); return; }
+  let d = R.dice('2d6');
+  const dc = by && S_.dc ? S_.dc(sp, by) : 10 + 2 * (sp.circle || 2) + ((by && by.spellMod) || 0);
+  const sv = B.saveRoll ? B.saveRoll(t, 'Ловкость', dc) : false; if (sv) d = Math.max(1, Math.floor(d / 2));
+  B.log(S, sv ? pick([`Молния бьёт в ${nm(t)}, но ${nm(t)} успевает отпрянуть — задело краем.`, `Удар грома — ${nm(t)} падает наземь, и молния лишь опаляет.`])
+    : pick([`Молния с треском бьёт прямо в ${nm(t)}!`, `Из тучи падает огненная плеть — прямо в ${nm(t)}.`, `Вспышка, грохот — молния находит ${nm(t)}.`]), 'hit', `гроза: ${d} урона${sv ? ' (половина: увернулся)' : ''}`);
+  const quiet = stOn(S) && t.side !== 'party';
+  if (quiet) { const was = t.bfUnaware; S._grozaCast = 1; try { B.damage(S, t, d, sp.name, by && by.side !== t.side ? by : null); } finally { delete S._grozaCast; } if (was && live(t)) t.bfUnaware = 1; }
+  else B.damage(S, t, d, sp.name, by && by.side !== t.side ? by : null);
+  if (stOn(S)) { let k = 0; S.units.filter(f => live(f) && B.dist(f, z) <= z.rad + 2).forEach(f => { if (panic(S, f, z)) k++; });
+    const p = S.units.filter(f => f.bfPanic && live(f) && f.side !== 'party'); if (p.length && R.rand() < 0.6) B.log(S, pick(PANIC).replace('{n}', nm(pick(p))), '', ''); }
+  try { if (B.checkEnd) B.checkEnd(S); } catch (e) {}
+};
+const next0 = B.next;
+B.next = function (S) {
+  const r0 = S && S.round, st0 = S && S.stealth && S.stealth.on;
+  const res = next0.apply(this, arguments);
+  try { if (S && !S.over && (S.round !== r0 || (S.stealth && S.stealth.on) !== st0) && (S.bfStorms || []).length) {
+      S.bfStorms.forEach(z => { if (z.n > 0 && !S.over) { z.n--; strike(S, z); } }); S.bfStorms = S.bfStorms.filter(z => z.n > 0); } } catch (e) { if (C && C.BF_DEBUG) console.error(e); }
+  return res;
+};
+
+/* паника: не знают, кто наслал, — бегут из-под туч, потом жмутся поодаль; отряд замечают, как обычно */
+const ai0 = B.ai;
+B.ai = function (S, u) {
+  if (!u || !u.bfPanic || !stOn(S) || !u.bfUnaware || u.side === 'party' || !B.active(u)) return ai0.apply(this, arguments);
+  try { const P = u.bfPanic, d0 = B.dist(u, P);
+    if (d0 <= P.rad + 1) { const reach = B.reach(S, u); let best = null;
+      for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r)) continue; const v = B.dist(x, P) * 3 - (x.cost || 0) * 0.2 + R.rand(); if (!best || v > best.v) best = {c: x.c, r: x.r, v}; }
+      if (best && B.dist(best, P) > d0) B.move(S, u, best.c, best.r); }
+    u.bfLook = Math.floor(R.rand() * 6) * 60 - 180; // озирается
+    if (BF.sentry && B.active(u) && u.bfUnaware) BF.sentry(S, u);
+  } catch (e) { if (C && C.BF_DEBUG) console.error(e); }
+  S.acted = true; };
+/* тревога — паника кончилась, теперь знают, кого бить */
+if (BF.alarm) { const al1 = BF.alarm; BF.alarm = function (S) { const r = al1.apply(this, arguments); try { if (S && !S._grozaCast) S.units.forEach(f => { if (f.bfPanic && !f.bfUnaware) delete f.bfPanic; }); } catch (e) {} return r; }; }
+
+/* описание */
+try { const s = G.DATA && DATA.spellById && DATA.spellById[ID]; if (s && !/втихую/.test(s.effect || ''))
+  s.effect = String(s.effect || '') + ' Сразу не бьёт никого: тучи стоят до конца боя. Сотворённая втихую — враги не знают, кто её наслал, и мечутся в панике; заметят отряд — нападут.'; } catch (e) {}
+G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);
