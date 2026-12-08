@@ -4309,6 +4309,23 @@ C.walkDoX.foWell = (S, u, a, t, g) => { g = g || G_(); const x = at(S, a.p); if 
   else lg(S, 'Внизу — чёрная вода и холод. Больше ничего.', ''); return ''; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+/* провожаемый и спасённый идут за героем на каждом такте свободной ходьбы, а не раз в круг (Ник 8.12: «так он тупо не идёт»):
+   шаг за шагом по пути к ведущему; пока отстаёт — мир тикает дальше, даже если отряд стоит */
+(function (G) { const B = G.B, C = G.C; if (!B || !C || !C.fwBeat || !C.fwPath) return;
+  const fol = S => (S.units || []).filter(u => u.civ && u.civ.jfFollow && B.active(u) && u.c != null && !u.jfTied);
+  const lead = (S, u) => S.units.find(x => x.id === u.civ.jfFollow && B.active(x) && x.c != null) || S.units.find(x => x.side === 'party' && x.ref && B.active(x) && x.c != null);
+  const atDest = (S, u) => u.civ.jf === 'esc' && S.walk && S.walk.jfT && B.dist(u, S.walk.jfT) <= 1;
+  const b0 = C.fwBeat; C.fwBeat = function (S) { const out = b0.apply(this, arguments);
+    try { if (!S || !S.walk || S.walk.fight || S.over) return out; fol(S).forEach(u => { const h = lead(S, u); if (!h || B.dist(u, h) <= 1 || atDest(S, u)) return;
+        u._fm = (u._fm || 0) + 0.8; if (u._fm < 1) return; u._fm -= 1;
+        const p = C.fwPath(S, u, {c: h.c, r: h.r}, {near: 1}); if (!p || p.length < 2) return; const nx = p[1]; if (B.unitAt(S, nx.c, nx.r)) return; u.c = nx.c; u.r = nx.r; if (u.civ) u.civ.lag = 0; }); 
+      /* дошли — засчитать сразу, не дожидаясь круга */
+      const W0 = S.walk, e = S.units.find(x => x.civ && x.civ.jf === 'esc' && B.active(x) && x.c != null), hs = S.units.filter(x => x.side === 'party' && x.ref && B.active(x) && x.c != null);
+      if (W0.jf && !W0.jfDone && e && W0.jfT && (B.dist(e, W0.jfT) <= 2 || (hs.some(x => B.dist(x, W0.jfT) <= 1) && B.dist(e, W0.jfT) <= 4))) { W0.jfDone = 'escort'; B.log(S, `${String(e.name || '').split(',')[0]} на месте — цел${e.civ.sex === 'f' ? 'а' : ''} и невредим${e.civ.sex === 'f' ? 'а' : ''}. Дело сделано: «Закончить» — и за платой.`, 'round'); }
+    } catch (e) {}
+    return out; };
+  const bz0 = C.fwBusy; C.fwBusy = function (S) { if (bz0.apply(this, arguments)) return true; try { return !!(S && S.walk && !S.walk.fight && !S.over && fol(S).some(u => { const h = lead(S, u); return h && B.dist(u, h) > 2 && !atDest(S, u); })); } catch (e) { return false; } };
+})(typeof window !== 'undefined' ? window : globalThis);
 
 /* dg_tell.js */
 /* Колдовство — dg_tell: рассказчик описывает каждую камору подробно (Ник 8.12: «многие подземелья именные с историей своей…
