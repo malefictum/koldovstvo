@@ -52996,7 +52996,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081709"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081709"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081709"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081709"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081709"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081716"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081716"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081716"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081716"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081716"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58706,15 +58706,16 @@ function drawNarr() {
 }
 /* окно развязки дела: пергамент с финалом, платой и тем, к кому идти */
 function jfEndDialog() { const S = battle; if (!S || !S.walk || !S.walk.jf || !S.walk.jfDone) return; let info = null;
-  try { const j = C.Q.byId(g, S.walk.jf); info = j && C.jfDoneInfo ? C.jfDoneInfo(g, j, S.walk.jfDone) : null; } catch (e) {} info = info || {title: 'Дело', text: 'Дело сделано.'};
+  try { const j = C.Q.byId(g, S.walk.jf); info = j && C.jfDoneInfo ? C.jfDoneInfo(g, j, S.walk.jfDone) : null; } catch (e) {} info = info || {title: 'Дело', text: 'Дело сделано.'}; let vo = []; try { const j = C.Q.byId(g, S.walk.jf); vo = j && C.jfEndVoices ? C.jfEndVoices(g, j, S.walk.jfDone, S) : []; } catch (e) { vo = []; }
   const back = info.bad ? 'Сделали что смогли. Заказчик вряд ли обрадуется, но и молчать не станет.' : info.whoD ? `Осталось вернуться к ${esc(info.whoD)} — за платой${info.pay ? ': ' + esc(R.priceText ? R.priceText(info.pay) : String(info.pay)) : ''}.` : 'Осталось вернуться за платой.';
   openModal(`<div class="paper" style="max-width:520px;margin:0 auto;padding:22px 26px;background:radial-gradient(ellipse at center,#f1e4c2 0%,#e2cc98 75%,#cdb27a 100%);color:#2a1f16;border:1px solid #8a6a3c;border-radius:8px;box-shadow:inset 0 0 40px rgba(120,80,30,.35)">
     <div style="font-family:'Alegreya SC',serif;letter-spacing:.08em;font-size:.85em;color:#7a1a0a;text-align:center">Дело сделано</div>
     <h3 style="font-family:'Alegreya SC',serif;text-align:center;margin:.2em 0 .6em;font-size:1.5em;color:#3a2814">${esc(info.title)}</h3>
     <p style="font-style:italic;font-size:1.12em;line-height:1.5;text-align:center;margin:0 0 .8em">${esc(info.text)}</p>
+    ${vo.map(v => v.n ? `<div style="display:flex;gap:12px;align-items:flex-start;margin:0 0 .8em;${v.mate ? 'opacity:.9' : ''}">${v.face ? faceHTML(v.face, 'face') .replace('class="face"', 'class="face" style="width:56px;height:56px;border-radius:6px;border:1px solid #8a6a3c;flex:none"') : ''}<div style="min-width:0"><div style="font-family:'Alegreya SC',serif;font-size:.9em;color:#7a1a0a">${esc(v.n)}${v.mate ? ' · спутник' : ''}</div><div style="font-size:1.05em;line-height:1.45">«${esc(v.text)}»</div></div></div>` : `<p style="font-style:italic;text-align:center;margin:0 0 .8em;opacity:.9">${esc(v.text)}</p>`).join('')}
     <p style="text-align:center;opacity:.85;margin:0 0 1.1em">${back}</p>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="btn" data-jfe="stay">Ещё побыть здесь</button><button class="btn" data-jfe="end" style="background:linear-gradient(#7a1e10,#5a140a);color:#f3e2b8;border:1px solid #c9a050;padding:.5em 1.6em">Закончить</button></div></div>`, 'sm');
-  const m = $('#modal'); m.querySelectorAll('[data-jfe]').forEach(b => b.onclick = () => { const k = b.dataset.jfe; closeModal(); if (k === 'end') bdo('bf', {k: 'tw', v: 'jfEnd'}); }); }
+  const m = $('#modal'); try { paintFaces(m); } catch (e) {} m.querySelectorAll('[data-jfe]').forEach(b => b.onclick = () => { const k = b.dataset.jfe; closeModal(); if (k === 'end') bdo('bf', {k: 'tw', v: 'jfEnd'}); }); }
 function drawPanel0() {
   const S = battle, u = B.current(S);
   const card = $('#ucard'), acts = $('#acts'), log = $('#blog');

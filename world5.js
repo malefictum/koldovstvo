@@ -1192,7 +1192,7 @@ C.walkDoX.jfGive = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (
   lg(S, j.kind === 'message' ? `${nameOf(t)} слушает, не перебивая, кивает: «Понял. Передам, кому надо. А вас тут не было». Дело сделано.` : `${nameOf(t)} принимает ${(j.v.item && j.v.item.a) || 'груз'}, развязывает, проверяет — и выдыхает: «Дошло. Цело». Дело сделано.`, 'buff'); return ''; };
 C.walkDoX.jfSus = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; (t.civ.asked = t.civ.asked || {})[u.id] = 1; const c = ck(u, 'wis', 'Проницательность', dc(g, j)), guilty = t.civ.si === j.culprit;
   lg(S, !c.ok ? `${nameOf(t)} отвечает гладко — не понять, правда или нет.` : guilty ? `${nameOf(t)} путается: то «весь день дома был», то «у колодца стоял». Руки не знают, куда деться.` : `${nameOf(t)} говорит прямо, без запинки, и про других — без злобы. Похоже, не врёт.`, c.ok ? 'buff' : ''); return ''; };
-C.walkDoX.jfAccuse = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; const guilty = t.civ.si === j.culprit;
+C.walkDoX.jfAccuse = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfAcc = t.civ.si; const guilty = t.civ.si === j.culprit;
   if (guilty) { S.walk.jfDone = 'accuse'; lg(S, `«Ты», — говорит ${nameOf(u)}. ${nameOf(t)} бледнеет — и вдруг сникает: «Я… Не хотел я…» Виноватый найден.`, 'buff'); }
   else { S.walk.jfDone = 'wrong'; lg(S, `${nameOf(t)} вспыхивает: «Я?! Да вы что!» Люди качают головами. А настоящий виноватый тем временем тихо уходит со двора.`, 'bad'); } return ''; };
 C.walkDoX.jfTake = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); const x = at(S, a.p); if (!x || !j) return ''; S.acted = true; x.wf.done = 1; S.walk.jfDone = 'take'; lg(S, `${nameOf(u)} разгребает тайник — вот ${(j.v.item && j.v.item.n) || 'она'}. Теперь — уйти.`, 'buff'); return ''; };
@@ -3217,7 +3217,7 @@ function afterDeed(g, j, ex) { if (!j || j.qpDone || !j.v) return; j.qpDone = 1;
   const v = j.v;
   if ((j.kind === 'missing' || j.kind === 'escort') && v.vic && v.vic.n && j.twist !== 'cursed' && !ex.vicDead) {
     const at = j.kind === 'escort' ? (nearSettle(g, j.site) || j.qpAt) : (isSet(g, j.node) ? j.node : j.qpAt); if (!isSet(g, at)) return;
-    const o = {n: v.vic.n, sex: v.vic.sex || 'm', ppl: v.vic.ppl, t: fx(v.vic.sex, 'спасённый вами', 'спасённая вами'), why: j.kind === 'escort' ? fx(v.vic.sex, 'вы его проводили', 'вы её проводили') : fx(v.vic.sex, 'вы его спасли', 'вы её спасли')};
+    const o = {n: v.vic.n, sex: v.vic.sex || 'm', ppl: v.vic.ppl, face: v.vic.face, t: fx(v.vic.sex, 'спасённый вами', 'спасённая вами'), why: j.kind === 'escort' ? fx(v.vic.sex, 'вы его проводили', 'вы её проводили') : fx(v.vic.sex, 'вы его спасли', 'вы её спасли')};
     C.qpFriend(g, at, Object.assign({}, o, {job: j.kind === 'escort' ? 'живёт тут' : fx(o.sex, 'сын здешний', 'дочь здешняя'), rel: C.QP.REL_SAVED}));
     const H = C.qpHeart(g, at, o, C.QP.KV_SAVED);
     if (H) { const d = H.h.name; say(g, j, fill(pk(T.savedHeart[o.sex === 'f' ? 'f' : 'm'], j.id), {N: first(o.n), P: placeP(g, at), h: d, ha: D(d, H.h.sex).a, hg: D(d, H.h.sex).g})); }
@@ -3225,7 +3225,7 @@ function afterDeed(g, j, ex) { if (!j || j.qpDone || !j.v) return; j.qpDone = 1;
     return; }
   if ((j.kind === 'deliver' || j.kind === 'message') && v.rcp && v.rcp.n && ex.how !== 'other') {
     const at = nearSettle(g, j.site) || j.qpAt; if (!isSet(g, at)) return;
-    const o = {n: v.rcp.n, sex: v.rcp.sex || 'm', ppl: v.rcp.ppl, t: j.kind === 'message' ? fx(v.rcp.sex, 'тот, кому вы несли весть', 'та, кому вы несли весть') : fx(v.rcp.sex, 'тот, кому вы несли поклажу', 'та, кому вы несли поклажу'), why: j.kind === 'message' ? 'получил' + fx(v.rcp.sex, '', 'а') + ' от вас весть' : 'вы донесли ' + fx(v.rcp.sex, 'ему', 'ей') + ' поклажу'};
+    const o = {n: v.rcp.n, sex: v.rcp.sex || 'm', ppl: v.rcp.ppl, face: v.rcp.face, t: j.kind === 'message' ? fx(v.rcp.sex, 'тот, кому вы несли весть', 'та, кому вы несли весть') : fx(v.rcp.sex, 'тот, кому вы несли поклажу', 'та, кому вы несли поклажу'), why: j.kind === 'message' ? 'получил' + fx(v.rcp.sex, '', 'а') + ' от вас весть' : 'вы донесли ' + fx(v.rcp.sex, 'ему', 'ей') + ' поклажу'};
     C.qpFriend(g, at, Object.assign({}, o, {job: 'живёт тут', rel: C.QP.REL_RCP}));
     const I = j.kind === 'message' ? 'весть' : ((v.item && v.item.a) || 'поклажу');
     const H = C.qpHeart(g, at, o, C.QP.KV_RCP);
@@ -4515,5 +4515,137 @@ const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments); try { if (S && S.walk && S.walk.dg && spec && spec.dg) C.dgTell(S, g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return S; };
 C.walkSenseX = C.walkSenseX || [];
 C.walkSenseX.push((S, u) => { try { const W = S.walk; if (!W || !W.dg || W.fight || S.over) return; const g = gOf(), d = DG(g); if (!d || W._told === d.at) return; C.dgTell(S, g); } catch (e) {} });
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* jf_voices.js */
+/* Колдовство — jf_voices: голоса в деле на месте (Ник 8.12: «а реплик никаких не будет у рассказчика от имени НПС или чего-либо?»
+   — «конечно все 5, не делаем кусками»).
+   1. Окно развязки: реплика того, ради кого было дело (провожаемый, спасённая, получатель, глава двора, сознавшийся, свидетель,
+      больной), с его лицом; по исходу; женщине и мужчине — по-разному; во «Взрослом режиме» и при другом поле — взгляд.
+   2. Слово спутника (наёмника, жены) — одной строкой, по исходу.
+   3. В дороге провожаемый или спасённый говорит: у примет, у воды, когда рядом враг, когда далеко или уже близко, после драки.
+      Не болтливо: каждая строка — раз, между словами — пауза.
+   4. У цели — голоса с другой стороны: перекличка в стане, рык из логова, напев обряда, шёпот нежити, крик пленника, оклик
+      получателя, брань двух дворов, кашель больных; у тайника — «Эй, это не твоё!», если стан рядом.
+   5. Заказчик при плате говорит по исходу и по молве; довольный при доброй молве добавляет сверху, недовольный ворчит.
+   Лица: C.npcFaceFor по полу, народу и имени, запоминается в деле (j.v.vic.face …) — то же лицо потом у знакомого.
+   Без DOM: окно — ui.js (jfEndDialog) берёт C.jfEndVoices. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !C || !C.Q || !C.jfFinish) return;
+const Q = C.Q;
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, k) => (a && a.length ? a[hsh(k) % a.length] : '');
+const first = n => String(n || '').split(/[ ,(]/)[0];
+const fx = (sex, m, f) => (sex === 'f' ? f : m);
+const D = (n, sex) => { try { return Q.decl(first(n), sex || 'm') || {n, a: n, g: n, d: n, i: n}; } catch (e) { return {n, a: n, g: n, d: n, i: n}; } };
+const G_ = () => (C._walkG ? C._walkG() : null);
+const lead = g => { try { return (C.alive ? C.alive(g) : g.heroes || [])[0] || null; } catch (e) { return null; } };
+C.jfFace = (p, key) => { if (!p) return null; if (!p.face) { try { p.face = C.npcFaceFor ? C.npcFaceFor({sex: p.sex || 'm', ppl: p.ppl, n: p.n}, key || p.n) : null; } catch (e) {} } return p.face || null; };
+/* подстановки: {h} — имя героя, {h_d} — дательный, {ла} — окончание глагола по полу героя ({ла|л}), {N} — имя говорящего */
+const fill = (t, o) => String(t).replace(/\{h\}/g, o.h || '').replace(/\{h_d\}/g, o.hd || o.h || '').replace(/\{h_a\}/g, o.ha || o.h || '').replace(/\{h_g\}/g, o.hg || o.h || '')
+  .replace(/\{N\}/g, o.N || '').replace(/\{P\}/g, o.P || '').replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => (o.hs === 'f' ? b : a)).replace(/\{([^{}|]*)\/([^{}|]*)\}/g, (m, a, b) => (o.ns === 'f' ? b : a));
+
+/* ---------- 1. развязка: кто говорит и что ---------- */
+/* {а|б} — по полу героя (а — мужчина, б — женщина); {а/б} — по полу говорящего */
+const END = {
+  escort: {ok: ['Дошли… Я уж и не чаял{/а}, что доведётся. Спасибо тебе, {h}. Век не забуду.', 'Вот она, родная сторона. Без тебя, {h}, лежать бы мне в той канаве. Спасибо.', 'Жив{ой/ая}… Да что я — спасибо тебе! Ноги до сих пор трясутся.'],
+    lost: []},
+  rescue: {ok: ['Я думал{/а}, никто не придёт… А ты приш{ёл|ла}. Не знаю, как и благодарить.', 'Руки… руки затекли — не чувствую. Спасибо, {h}. Думал{/а}, там и помру.', 'Ты кто? Неважно. Ты приш{ёл|ла} — этого хватит. Уведи меня отсюда.']},
+  deliver: {ok: ['Дошло, значит. Не чаял{/а} уже. Спасибо, что не бросили по дороге.', 'Цело, всё цело. Честные вы люди — нынче такое редкость.']},
+  message: {ok: ['Весть принесли? Тише — не при чужих. …Спасибо. Это многое меняет.', 'Наконец-то. Я уж думал{/а}, гонца перехватили. Передайте: всё понял{/а}.']},
+  peace: {ok: ['Ладно. Мир так мир. Но межу я запомню — и сосед пусть помнит.', 'Чего уж… Соседи мы. Дед мой с его дедом в одной ладье ходил.'], half: ['Помирились, говоришь? Ну-ну. При тебе — помирились.', 'Мир под топором — это не мир, это перемирие. Но пусть.'],
+    fail: ['Нечего было лезть! Теперь не то что межу — дом не поделим.']},
+  accuse: {ok: ['Ну я это… я. Что уж теперь. Бес попутал.', 'Ладно. Признаю — при людях. Только не бейте.']},
+  wrong: {ok: ['Не я это! Люди, не я! За что?..', 'Да как же… Я ж всю жизнь тут. Ошиблись вы, ох ошиблись.']},
+  kill: {ok: ['Неужто всё? Ну, теперь хоть в лес ходить можно, не оглядываясь.', 'Сам{/а} видел{/а}, как вы их… Ох и страшно было. Спасибо.']},
+  cure: {ok: ['Жар спал… Вижу тебя, а то всё как в тумане было. Спасибо, {h}.', 'Дышится. Впервые за неделю дышится.']},
+  take: {ok: []}, herb: {ok: []}, herbHalf: {ok: []}};
+const WHO = (j, done, S) => { const v = j.v || {};
+  if (j.kind === 'escort' && done === 'escort') return v.vic; if (j.kind === 'missing' && done === 'rescue') return v.vic;
+  if ((j.kind === 'deliver' || j.kind === 'message') && done === 'deliver') return v.rcp;
+  if (j.kind === 'peace') return v.vic || {n: 'Глава двора', sex: 'm'};
+  if (done === 'accuse' || done === 'wrong') { const s = (j.suspects || [])[S && S.walk && S.walk.jfAcc != null ? S.walk.jfAcc : done === 'accuse' ? j.culprit : ((j.culprit || 0) + 1) % 3]; return s ? {n: s.n, sex: s.sex, ppl: s.ppl} : null; }
+  if (done === 'kill' && v.wit) return v.wit; if (done === 'cure') return {n: fx(hsh(j.id) % 2 ? 'm' : 'f', 'Больной мужик', 'Больная баба'), sex: hsh(j.id) % 2 ? 'm' : 'f', anon: 1};
+  return null; };
+const KEY = done => ({escort: 'escort', rescue: 'rescue', deliver: null, accuse: 'accuse', wrong: 'wrong', kill: 'kill', cure: 'cure', peace: 'peace', peaceHalf: 'peace', peaceFail: 'peace'}[done]);
+const MATE = {good: ['Чисто сделали. Можно и за платой.', 'Ну вот. А ты боял{ся|ась}.', 'Хорошо прошло. Так бы всегда.', 'Не впервой. Но и не в последний раз, чую.'],
+  hard: ['Могли и не успеть. Ещё бы чуть — и всё.', 'Ноги гудят. Но сделали.'],
+  bad: ['Ничего. Бывает. Всех не спасёшь.', 'Плохо вышло. Молчи — сам{|а} знаешь.', 'Не казни себя. Мы сделали что могли.']};
+const ADULT = {m: ['{N} задерживает на {h_g} взгляд — дольше, чем надо, и вдруг смущается.', '{N} провожает {h_a} глазами, будто запоминает.'], f: ['{N} опускает глаза, а потом всё же поднимает — и смотрит на {h_a} прямо, тепло.', '{N} поправляет волосы и улыбается {h_d} — уже не как спасителю.']};
+C.jfEndVoices = function (g, j, done, S) { const out = []; if (!g || !j) return out; const h = lead(g) || {name: 'путник', sex: 'm'}, hd = D(h.name, h.sex);
+  const o0 = {h: first(h.name), hd: hd.d, ha: hd.a, hg: hd.g, hs: h.sex};
+  const p = WHO(j, done, S), k = KEY(done), E = k ? END[k] : (done === 'deliver' ? END[j.kind === 'message' ? 'message' : 'deliver'] : null);
+  let L = E ? (done === 'peaceHalf' ? E.half : done === 'peaceFail' ? E.fail : E.ok) : null; if (done === 'deliver') L = END[j.kind === 'message' ? 'message' : 'deliver'].ok;
+  if (p && L && L.length) { const face = p.anon ? null : C.jfFace(p, j.id + '|' + (p.n || '')); out.push({n: first(p.n) || p.n, face, sex: p.sex, text: fill(pk(L, j.id + done), Object.assign({}, o0, {ns: p.sex}))});
+    try { if (C.adultOn && C.adultOn() && p.sex && h.sex && p.sex !== h.sex && !p.anon && ['escort', 'rescue', 'deliver', 'cure'].includes(done)) out.push({n: null, text: fill(pk(ADULT[p.sex], j.id + 'ad'), Object.assign({}, o0, {N: first(p.n)}))}); } catch (e) {} }
+  /* спутник */
+  try { const pool = (S && S.units ? S.units.filter(u => u.side === 'party' && u.ref && !u.pet && !u.dead).map(u => u.ref) : []).concat(C.alive ? C.alive(g) : [], g.mercs || []); const mates = pool.filter((x, i, a) => x && x !== h && x.name && x.name !== h.name && a.indexOf(x) === i); if (mates.length) { const m = mates[hsh(j.id + 'm') % mates.length], bad = ['escLost', 'wrong', 'peaceFail'].includes(done), hard = !bad && (done === 'herbHalf' || done === 'peaceHalf' || hsh(j.id) % 4 === 0);
+      out.push({n: first(m.name), face: m.portrait || null, sex: m.sex, mate: 1, text: fill(pk(bad ? MATE.bad : hard ? MATE.hard : MATE.good, j.id + 'mate'), Object.assign({}, o0, {ns: m.sex}))}); } } catch (e) {}
+  return out; };
+/* лицо — в деле: знакомый потом с тем же лицом (quest_people берёт o.face) */
+const fin0 = C.jfFinish; C.jfFinish = function (g, j, done) { try { j.jfOut = done; const v = j.v || {}; [v.vic, v.rcp].forEach(p => { if (p) C.jfFace(p, j.id + '|' + p.n); }); } catch (e) {} return fin0.apply(this, arguments); };
+
+/* ---------- 3. в дороге: провожаемый и спасённый говорят ---------- */
+const ROAD = {
+  sign: {human: ['Это они… Я помню эти сапоги. Шли тут, я слышал{/а} ночью.', 'Тут они и ходят. Тише, прошу.', 'Видишь зарубку? Это их знак. Значит, близко.'], beast: ['Тут зверь ходил. Я его ночью слышал{/а} — сопит, как кузнечный мех.', 'Шерсть… Это его. Пойдём скорее.'],
+    other: ['Не нравится мне это место. Пошли дальше.', 'Тут кто-то был. Недавно.']},
+  water: ['Не бросайте меня у воды — я плавать не умею.', 'Тут глубоко? Держи меня за руку, а?', 'Брод бы найти… Течение злое.'],
+  foe: ['Тише… Там кто-то есть.', 'Стой! Слышишь? Голоса.', 'Пригнись. Там, за деревьями.'],
+  far: ['Далеко ещё?', 'Ноги не идут… Но я иду, иду.', 'А если они нас ждут на дороге?'],
+  mid: ['Я уже узнаю эти места. Вон та сосна — у нас её «вдовой» зовут.', 'Скоро. Чую — скоро.'],
+  near: ['Вон там! Почти пришли!', 'Дошли почти… Не верится.'],
+  afterFight: ['Вы… вы их всех?.. Я глаза зажмурил{/а}.', 'Живы? Живы. Ох, как же я испугал{ся/ась}.', 'Спасибо. Если б не вы — меня бы первым{/ой}.']};
+const ttype = j => ((j.v || {}).ttype) || ((Q.THREAT[j.thr] || {}).human ? 'human' : (Q.THREAT[j.thr] || {}).beast ? 'beast' : 'other');
+const say = (S, u, text) => { const Wk = S.walk; u.say = {t: text, r: Wk.rnd}; try { B.log(S, `${first(u.name)}: «${text}»`, 'round'); } catch (e) {} };
+const roadTalk = (S, g, j) => { const Wk = S.walk; const u = S.units.find(x => x.civ && x.civ.jfFollow && B.active(x) && x.c != null && !x.jfTied); if (!u) return;
+  const V = Wk.jfV = Wk.jfV || {said: {}, last: -9, fight: 0}; const ns = u.civ.sex || 'm', o = {ns};
+  // после драки — сразу
+  if (V.fight && !Wk.fight) { V.fight = 0; if (!V.said.af) { V.said.af = 1; V.last = Wk.rnd; say(S, u, fill(pk(ROAD.afterFight, j.id + 'af'), o)); return; } }
+  if (Wk.fight) { V.fight = 1; return; } if (Wk.rnd - V.last < 3) return;
+  const once = (k, L) => { if (V.said[k]) return false; V.said[k] = 1; V.last = Wk.rnd; say(S, u, fill(pk(L, j.id + k), o)); return true; };
+  const foe = S.units.some(f => f.civ && f.civ.k === 'jfoe' && B.active(f) && f.c != null && f.side !== 'foe' && B.dist(f, u) <= 6); if (foe && once('foe', ROAD.foe)) return;
+  const sg = (S.wildSpots || []).map(q => B.cell(S, q.c, q.r)).find(x => x && x.wf && x.wf.k === 'jfs' && x.wf.seen && B.dist(x, u) <= 2); if (sg && once('sign' + sg.wf.i, ROAD.sign[ttype(j)] || ROAD.sign.other)) return;
+  const wet = B.neigh(u.c, u.r).some(p => { const x = B.cell(S, p.c, p.r); return x && (x.t === 'water' || x.river || x.t === 'ford'); }); if (wet && once('water', ROAD.water)) return;
+  if (!Wk.jfT || j.kind !== 'escort') return; const d = B.dist(u, Wk.jfT);
+  if (d <= 6) { once('near', ROAD.near); return; } if (d <= 14) { once('mid', ROAD.mid); return; } if (Wk.rnd % 9 === 4) once('far' + Math.floor(Wk.rnd / 18), ROAD.far); };
+
+/* ---------- 4. у цели: голоса с той стороны ---------- */
+const TGT = {
+  human: ['Из-за деревьев: «Эй, Жила! Твоя очередь в дозор!» — «Сам иди, я только сел…»', 'Голоса у костра: «…и делить будем поровну, а кто против — пусть скажет». Смех.', 'Кто-то насвистывает, бряцает котелок: «Каша скоро?» — «Погоди ты!»'],
+  beast: ['Из чащи — низкий рык, и сразу тишина.', 'Хруст костей впереди, тяжёлое сопение.'],
+  haunt: ['Шёпот — будто кто-то зовёт по имени. Ваше имя.', 'Холодом тянет оттуда, и где-то тихо плачут.'],
+  ritual: ['Напев — всё громче, всё ниже: «…возьми, возьми, возьми…»', 'Бубен — глухо, мерно, как сердце.'],
+  missing: ['Слабый голос: «Помогите… Кто там? Помогите!»', 'Стон — и тут же грубое: «Цыц, а то хуже будет!»'],
+  deliver: ['Кто-то машет из-за плетня: «Сюда! Я здесь! Это вы — от кого надо?»'], message: ['Шёпот из тени: «Сюда. Тихо. Вы — с вестью?»'],
+  cure: ['Кашель за плетнём — надрывный, долгий. Кто-то стонет.', 'Детский плач, и мать вполголоса: «Потерпи, потерпи, родной…»'],
+  peace: ['Брань: «Межа моя!» — «Твоя?! Мой дед её копал!» — «Да я тебе…»'],
+  herbs: ['Шорох у корней — будто кто-то стережёт разрыв-траву. И замер.'],
+  escort: []};
+const tgtTalk = (S, g, j) => { const Wk = S.walk; if (!Wk.jfT || Wk.fight) return; const V = Wk.jfV = Wk.jfV || {said: {}, last: -9, fight: 0}; if (V.said.tgt) return;
+  const hs = S.units.filter(x => x.side === 'party' && x.ref && B.active(x) && x.c != null); if (!hs.length) return; const d = Math.min(...hs.map(x => B.dist(x, Wk.jfT))); if (d > 8 || d < 2) return;
+  const kk = ['hunt', 'clear'].includes(j.kind) ? (ttype(j) === 'human' ? 'human' : 'beast') : j.kind === 'bandits' ? 'human' : j.kind; const L = TGT[kk]; if (!L || !L.length) return;
+  V.said.tgt = 1; try { B.log(S, pk(L, j.id + 'tgt'), 'round'); } catch (e) {} };
+C.jfVoiceTick = function (S) { try { const Wk = S && S.walk; if (!Wk || !Wk.jf || S.over) return; const g = G_(); const j = g && Q.byId(g, Wk.jf); if (!j) return; roadTalk(S, g, j); tgtTalk(S, g, j); } catch (e) { if (C.BF_DEBUG) console.error(e); } };
+const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); C.jfVoiceTick(S); return r; };
+/* у тайника: стан рядом — крик */
+if (C.walkDoX && C.walkDoX.jfTake) { const tk0 = C.walkDoX.jfTake; C.walkDoX.jfTake = function (S, u) { const r = tk0.apply(this, arguments);
+    try { const w = S.units.find(f => f.civ && f.civ.k === 'jfoe' && B.active(f) && f.c != null && f.side !== 'foe' && B.dist(f, u) <= 6); if (w) B.log(S, `${first(w.name) || 'Кто-то'}: «Эй! Это не твоё! А ну положи!»`, 'bad'); } catch (e) {} return r; }; }
+
+/* ---------- 5. заказчик при плате ---------- */
+const GIV = {good: ['«Слыхал{/а} уже, слыхал{/а}. Вот — как уговаривались. Заходите — для таких людей дело всегда найдётся».', '«Чисто сделано. Держите. И не пропадайте».'],
+  goodRep: ['«Про вас и раньше добрые слова шли — теперь вижу, не врут. Сверху вот — за честность».', '«Молва про вас хорошая, и дело под стать. Держите — и ещё немного, от меня».'],
+  half: ['«Сделали — и ладно. Не так бы, конечно… но сделали».', '«Ну, хоть так. Платы полной не ждите — сами понимаете».'],
+  bad: ['«Не уберегли… Плачу, что положено, — но больше ко мне с этим не ходите».', '«Ошиблись, говорите? За такие ошибки у нас головы теряют. Берите — и идите».', '«Не того, значит, обвинили. Люди теперь на меня косятся. Вот ваше — и прощайте».'],
+  badRep: ['«И молва про вас худая, и дело худое. Берите своё — и с глаз долой».']};
+const rp0 = Q.report; Q.report = function (g, j) { const p0 = g ? g.purse : 0; const r = rp0.apply(this, arguments);
+  try { const out = j && j.jfOut; if (!out || j.jfSaid || j.status !== 'paid') return r; j.jfSaid = 1; const gv = (j.v || {}).giver || {}, rep = C.repOf ? C.repOf(g, j.node) : 0;
+    const bad = ['escLost', 'wrong', 'peaceFail'].includes(out), half = ['herbHalf', 'peaceHalf'].includes(out); let L = bad ? (rep <= -2 ? GIV.badRep : GIV.bad) : half ? GIV.half : rep >= 2 ? GIV.goodRep : GIV.good;
+    let line = `${first(gv.n) || 'Заказчик'}: ${fill(pk(L, j.id + 'giv'), {ns: gv.sex})}`;
+    if (!bad && !half && rep >= 2 && (j.paid || 0) > 0) { const add = Math.max(10, Math.round(j.paid * 0.1 / 10) * 10); g.purse = (g.purse || 0) + add; j.paid += add; line += ` (сверху — ${R.priceText ? R.priceText(add) : add})`; }
+    C.note(g, line); (j.notes = j.notes || []).push(line); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
