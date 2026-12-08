@@ -37680,7 +37680,9 @@ function dgKeys(d) { if (!d || !d.edges || !d.rooms) return;
     let cand = Object.keys(seen).map(Number).filter(id => { const r = d.rooms[id]; return r && !r.hidden && !['boss', 'sokr'].includes(r.type) && id !== e.a && id !== e.b; });
     if (!cand.length) cand = Object.keys(seen).map(Number).filter(id => d.rooms[id] && !d.rooms[id].hidden);
     if (!cand.length) { e.keyRoom = -1; return; }
-    const hv = hkey(d.seed + ':' + e.id); e.keyRoom = cand[hv % cand.length]; e.keyK = (hv >>> 8) % KEYK.length; }); }
+    const hv = hkey(d.seed + ':' + e.id); e.keyRoom = cand[hv % cand.length]; e.keyK = (hv >>> 8) % KEYK.length;
+    /* Ник 8.12: ключ — иногда на поясе у сторожа каморы (quests_chain.js: стащить или взять с павшего) */
+    const kr = d.rooms[e.keyRoom]; e.keyCarry = kr && (kr.foes || []).length && !kr.cleared && kr.type !== 'boss' && hkey(d.seed + ':kc:' + e.id) % 10 < 5 ? 1 : 0; }); }
 C.dgKeys = dgKeys;
 const pickH = (g, score, ok) => { const hs = C.alive(g).filter(h => !ok || ok(h)); if (!hs.length) return null;
   const cl = g.claimHero && hs.find(h => h.id === g.claimHero); if (cl) return cl; return hs.slice().sort((a, b) => score(b) - score(a))[0]; };
@@ -38216,7 +38218,7 @@ function SCN(g) {
       const pf = (dd.fac || []).filter(f => patLive(f)); if (pf.length) { pf.forEach(f => { f.pat.known = 1; }); say(dd, 'Есть и натоптанная тропа, по которой ходят взад-вперёд, как дозорные: её теперь не спутаешь.'); }
       if (dd.roam.length) say(dd, 'Есть и свежий след, поверх старых: кто-то бродит по ходам и на месте не сидит.');
       return null; })});
-    dgKeys(d); d.edges.forEach(e => { if (e.keyRoom !== r.id || e.open || e.keyGot) return; const K0 = KEYK[e.keyK || 0];
+    dgKeys(d); d.edges.forEach(e => { if (e.keyRoom !== r.id || e.open || e.keyGot) return; if (e.keyCarry) { if (!(r.foes || []).length) { e.keyGot = 1; say(d, 'У одного из павших сторожей на поясе — ключ. Теперь он ваш.'); } return; } const K0 = KEYK[e.keyK || 0];
       ch.push({t: K0.t, do: act((g2, dd) => { const ee = dd.edges[e.id]; if (!ee || ee.open) return null;
         if (K0.k === 'key') { ee.keyGot = 1; say(dd, `Тяжёлый кованый ключ, бородка в ржавчине, — ${K0.a.replace(/^ключ /, '')}. Такие носят от дверей, что держат взаперти. Где-то здесь его скважина.`); C.giveXP(g2, 5 * dd.lvl, 'ключ'); }
         else { ee.open = 1; ee.keyGot = 1; say(dd, `${K0.t.split(' ')[0] === 'Потянуть' ? 'Рычаг идёт туго, со скрежетом' : 'Ворот скрипит, цепь лязгает и уходит в камень'} — и где-то в ходах глухо отходит засов. Одна из запертых дверей теперь открыта.`); C.giveXP(g2, 5 * dd.lvl, 'засов'); alarm(g2, dd, 1, ''); }
@@ -52996,7 +52998,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081720"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081720"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081720"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081720"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081720"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612082259"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612082259"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612082259"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612082259"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612082259"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56852,7 +56854,7 @@ function startBattle(spec) {
   bspec = spec;
   g.pendingBattle = {title: spec.title, foes: spec.foes, allies: spec.allies, setupKey: spec.setupKey, field: spec.field, ambush: spec.ambush, prep: spec.prep, hunt: spec.hunt, xpBonus: spec.xpBonus, win: spec.win, lose: spec.lose, place: spec.place};
   /* прогулка: дело на месте, округа, подземелье — их метки тоже (Ник 8.12, сейв дня 99: после загрузки дело «Проводить» шло без тумана и без конца пути) */
-  ['wild', 'jf', 'dg', 'night', 'weather', 'seedX', 'town'].forEach(k => { if (spec[k] != null && typeof spec[k] !== 'function') g.pendingBattle[k] = spec[k]; });
+  ['wild', 'jf', 'tq', 'dg', 'night', 'weather', 'seedX', 'town'].forEach(k => { if (spec[k] != null && typeof spec[k] !== 'function') g.pendingBattle[k] = spec[k]; });
   save(); battleSnapClear();
   battle = C.battleStart(g, spec, false);
   if (spec._splitBy && g.net) splitSpread(battle, spec._splitBy);
@@ -57568,9 +57570,10 @@ function drawField0(noFollow) {
   // округа: что заметили — травы, грибы, хворост, следы, находка (маленькая метка с подписью)
   /* рассказчик (field_narr.js, Ник 8.12): глаз — что видно, рука — что сделать рядом, ухо — что слышно из хода */
   let FNS = []; try { FNS = S.walk && !S.walk.fight && C.fnSpots ? C.fnSpots(S, g) : []; } catch (e) { FNS = []; }
+  FNS.filter(q => q.ch != null && q.chUnit != null && q.k !== 'ear').forEach(q => { const p0 = hexXY(q.c, q.r); fnGlyph(q.k, p0.x, p0.y - geo.s * 1.25, geo.s * 0.3, '#ffd36a'); });
   FNS.filter(q => q.town && q.k !== 'ear').forEach(q => { const xq = B.cell(S, q.c, q.r); if (F.fog && xq && bfFogOf(S, xq) < 1) return; const p0 = hexXY(q.c, q.r); fnGlyph(q.k, p0.x, p0.y - geo.s * 0.55, geo.s * 0.28, '#ffd36a'); });
   FNS.filter(q => q.k === 'ear').forEach(q => { const p0 = hexXY(q.c, q.r); fnGlyph('ear', p0.x, p0.y - geo.s * 0.15, geo.s * 0.34, '#9fd3ff'); });
-  if (S.walk && (S.walk.wild || S.walk.dg || S.walk.jf) && !S.walk.fight) (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || (x.wf.done && x.wf.k !== 'jfs' && x.wf.k !== 'fsp') || (x.wf.k === 'herb' && x.wf.seen !== 1) || (x.wf.k === 'jfs' && x.wf.seen !== 1)) return; if (F.fog && bfFogOf(S, x) < 2 && x.wf.k !== 'dgHint') return; /* замеченная стена (dg_hints) — видна и в темноте */
+  if (S.walk && (S.walk.wild || S.walk.dg || S.walk.jf || S.walk.tq) && !S.walk.fight) (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || (x.wf.done && x.wf.k !== 'jfs' && x.wf.k !== 'fsp') || (x.wf.k === 'herb' && x.wf.seen !== 1) || (x.wf.k === 'jfs' && x.wf.seen !== 1)) return; if (F.fog && bfFogOf(S, x) < 2 && x.wf.k !== 'dgHint') return; /* замеченная стена (dg_hints) — видна и в темноте */
     const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a', dgx: '#e7c983', dgHint: '#ff9a3a', jfs: '#e7c983', fsp: '#e7c983'}[x.wf.k] || '#fff'; const fsp = FNS.find(q => q.c === x.c && q.r === x.r && q.k !== 'ear'); ctx.save(); ctx.globalAlpha = 0.9;
     /* вещь с листа примет (field_open.js): рисунок на клетке — под меткой */
     const fim = C.foImgOf ? C.foImgOf(x.wf) : null, fa = fim && ATLAS.forest && IMG.forest ? ATLAS.forest[fim] : null;
@@ -58694,10 +58697,10 @@ function drawNarr() {
   const on = narrOn(); el.hidden = !on; tab.hidden = on;
   const place = x => { x.style.left = (cv.offsetLeft + 12) + 'px'; x.style.top = Math.max(cv.offsetTop + 8, cv.offsetTop + cv.clientHeight - x.offsetHeight - 12) + 'px'; };
   /* дело на месте сделано — большая кнопка «Закончить» прямо в блоке рассказчика (Ник 8.12: «а где большая красивая кнопочка ЗАКОНЧИТЬ») */
-  const jdone = !!(S.walk && S.walk.jf && S.walk.jfDone);
-  if (on) { const k = L.join('|') + (jdone ? '|done:' + S.walk.jfDone : '');
+  const jdone = !!(S.walk && ((S.walk.jf && S.walk.jfDone) || (S.walk.tq && S.walk.tqDone))); let chl = ''; try { chl = C.chLine ? C.chLine(S, g) : ''; } catch (e) {}
+  if (on) { const k = L.join('|') + (jdone ? '|done:' + (S.walk.jfDone || S.walk.tqDone) : '') + '|' + chl;
     if (k !== el._k) { const fresh = L[L.length - 1] !== NARR_LAST.split('|').pop(); NARR_LAST = L.join('|'); el._k = k; // новое окно поля — заново
-      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join('')
+      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + (chl ? `<div style="font-family:'Alegreya SC',serif;font-size:.85em;color:#7a1a0a;margin:-2px 0 6px">${esc(chl)}</div>` : '') + L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join('')
         + (jdone ? `<div style="text-align:center;margin:.5em 0 .2em"><button type="button" class="btn" data-jfend style="font-size:1.15em;padding:.55em 1.8em;background:linear-gradient(#7a1e10,#5a140a);color:#f3e2b8;border:1px solid #c9a050;box-shadow:0 0 14px rgba(201,160,80,.55);letter-spacing:.06em">Закончить дело</button></div>` : '');
       el.querySelector('[data-narr]').onclick = () => { narrSet(false); el._k = ''; drawNarr(); };
       const jb = el.querySelector('[data-jfend]'); if (jb) jb.onclick = () => jfEndDialog(); }
@@ -58705,8 +58708,9 @@ function drawNarr() {
   else { tab.onclick = () => { narrSet(true); el._k = ''; drawNarr(); }; place(tab); }
 }
 /* окно развязки дела: пергамент с финалом, платой и тем, к кому идти */
-function jfEndDialog() { const S = battle; if (!S || !S.walk || !S.walk.jf || !S.walk.jfDone) return; let info = null;
-  try { const j = C.Q.byId(g, S.walk.jf); info = j && C.jfDoneInfo ? C.jfDoneInfo(g, j, S.walk.jfDone) : null; } catch (e) {} info = info || {title: 'Дело', text: 'Дело сделано.'}; try { const hm = S.walk.foPlace && S.walk.foPlace.home; if (hm && S.walk.jfDone === 'escort') info.text = info.text.replace(/дошли\./, `дошли — вот и ${hm}.`); } catch (e) {} let vo = []; try { const j = C.Q.byId(g, S.walk.jf); vo = j && C.jfEndVoices ? C.jfEndVoices(g, j, S.walk.jfDone, S) : []; } catch (e) { vo = []; }
+function jfEndDialog() { const S = battle; if (!S || !S.walk) return; const TQ = !!(S.walk.tq && S.walk.tqDone); if (!TQ && !(S.walk.jf && S.walk.jfDone)) return; let info = null;
+  if (TQ) { try { const j = C.Q.byId(g, S.walk.tq); info = j && C.tqDoneInfo ? C.tqDoneInfo(g, j) : null; } catch (e) {} }
+  if (!TQ) try { const j = C.Q.byId(g, S.walk.jf); info = j && C.jfDoneInfo ? C.jfDoneInfo(g, j, S.walk.jfDone) : null; } catch (e) {} info = info || {title: 'Дело', text: 'Дело сделано.'}; try { const hm = S.walk.foPlace && S.walk.foPlace.home; if (hm && S.walk.jfDone === 'escort') info.text = info.text.replace(/дошли\./, `дошли — вот и ${hm}.`); } catch (e) {} let vo = []; try { const j = C.Q.byId(g, S.walk.jf || S.walk.tq); vo = j && C.jfEndVoices ? C.jfEndVoices(g, j, TQ ? 'tq' : S.walk.jfDone, S) : []; } catch (e) { vo = []; }
   const back = info.bad ? 'Сделали что смогли. Заказчик вряд ли обрадуется, но и молчать не станет.' : info.whoD ? `Осталось вернуться к ${esc(info.whoD)} — за платой${info.pay ? ': ' + esc(R.priceText ? R.priceText(info.pay) : String(info.pay)) : ''}.` : 'Осталось вернуться за платой.';
   openModal(`<div class="paper" style="max-width:520px;margin:0 auto;padding:22px 26px;background:radial-gradient(ellipse at center,#f1e4c2 0%,#e2cc98 75%,#cdb27a 100%);color:#2a1f16;border:1px solid #8a6a3c;border-radius:8px;box-shadow:inset 0 0 40px rgba(120,80,30,.35)">
     <div style="font-family:'Alegreya SC',serif;letter-spacing:.08em;font-size:.85em;color:#7a1a0a;text-align:center">Дело сделано</div>
@@ -58715,7 +58719,7 @@ function jfEndDialog() { const S = battle; if (!S || !S.walk || !S.walk.jf || !S
     ${vo.map(v => v.n ? `<div style="display:flex;gap:12px;align-items:flex-start;margin:0 0 .8em;${v.mate ? 'opacity:.9' : ''}">${v.face ? faceHTML(v.face, 'face') .replace('class="face"', 'class="face" style="width:56px;height:56px;border-radius:6px;border:1px solid #8a6a3c;flex:none"') : ''}<div style="min-width:0"><div style="font-family:'Alegreya SC',serif;font-size:.9em;color:#7a1a0a">${esc(v.n)}${v.mate ? ' · спутник' : ''}</div><div style="font-size:1.05em;line-height:1.45">«${esc(v.text)}»</div></div></div>` : `<p style="font-style:italic;text-align:center;margin:0 0 .8em;opacity:.9">${esc(v.text)}</p>`).join('')}
     <p style="text-align:center;opacity:.85;margin:0 0 1.1em">${back}</p>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="btn" data-jfe="stay">Ещё побыть здесь</button><button class="btn" data-jfe="end" style="background:linear-gradient(#7a1e10,#5a140a);color:#f3e2b8;border:1px solid #c9a050;padding:.5em 1.6em">Закончить</button></div></div>`, 'sm');
-  const m = $('#modal'); try { paintFaces(m); } catch (e) {} m.querySelectorAll('[data-jfe]').forEach(b => b.onclick = () => { const k = b.dataset.jfe; closeModal(); if (k === 'end') bdo('bf', {k: 'tw', v: 'jfEnd'}); }); }
+  const m = $('#modal'); try { paintFaces(m); } catch (e) {} m.querySelectorAll('[data-jfe]').forEach(b => b.onclick = () => { const k = b.dataset.jfe; closeModal(); if (k === 'end') bdo('bf', {k: 'tw', v: TQ ? 'tqEnd' : 'jfEnd'}); }); }
 function drawPanel0() {
   const S = battle, u = B.current(S);
   const card = $('#ucard'), acts = $('#acts'), log = $('#blog');
