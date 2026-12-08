@@ -28991,7 +28991,20 @@ const HERBS = ['podorozhnik', 'zveroboy', 'polyn', 'myata', 'shipovnik', 'lipovy
 const RARE = ['koren_mandragory_adamova_golova', 'kaplya_rosy', 'pahuchiy_tsvetok'];
 const GAME = {hare: {n: 'Заяц', meat: 2, hp: 3, steps: 9, skin: null}, deer: {n: 'Олень', meat: 8, hp: 14, steps: 9, skin: 'tr_shkura_zverya'}, boar: {n: 'Кабан', meat: 6, hp: 22, steps: 6, skin: 'tr_kabanyi_klyki', mon: 'kaban'},
   /* Ник 8.12: лист зверей нарисован — в лесу и лось, лиса, барсук */
-  elk: {n: 'Лось', meat: 12, hp: 20, steps: 8, skin: 'tr_shkura_zverya'}, fox: {n: 'Лиса', meat: 1, hp: 3, steps: 10, skin: 'tr_shkura_zverya'}, badger: {n: 'Барсук', meat: 2, hp: 6, steps: 5, skin: null}};
+  elk: {n: 'Лось', meat: 12, hp: 20, steps: 8, skin: 'tr_shkura_zverya'}, fox: {n: 'Лиса', meat: 1, hp: 3, steps: 10, skin: 'tr_shkura_zverya'}, badger: {n: 'Барсук', meat: 2, hp: 6, steps: 5, skin: null},
+  /* Ник 8.12, лист 123: дичь и птица. charge — с какого шага кидается; mon — чьи силы в драке; water — только у воды; tiny — не добыча */
+  bear: {n: 'Медведь', meat: 14, hp: 26, steps: 7, skin: 'tr_shkura_zverya', mon: 'medved', charge: 2},
+  aurochs: {n: 'Тур', meat: 18, hp: 32, steps: 7, skin: 'tr_shkura_zverya', mon: 'kaban', charge: 2, big: 1},
+  bison: {n: 'Зубр', meat: 18, hp: 30, steps: 6, skin: 'tr_shkura_zverya', mon: 'kaban', charge: 2, big: 1},
+  boar_sow: {n: 'Кабаниха с поросятами', meat: 6, hp: 18, steps: 6, skin: 'tr_kabanyi_klyki', mon: 'kaban', charge: 3},
+  lynx: {n: 'Рысь', meat: 1, hp: 8, steps: 9, skin: 'tr_shkura_zverya'}, squirrel: {n: 'Белка', meat: 0, hp: 1, steps: 10, skin: null, tiny: 1},
+  hedgehog: {n: 'Ёж', meat: 0, hp: 2, steps: 2, skin: null, tiny: 1, calm: 1}, beaver: {n: 'Бобр', meat: 3, hp: 6, steps: 5, skin: 'tr_shkura_zverya', water: 1},
+  capercaillie: {n: 'Глухарь', meat: 3, hp: 3, steps: 9, skin: null, bird: 1}, blackgrouse: {n: 'Тетерев', meat: 2, hp: 2, steps: 9, skin: null, bird: 1},
+  hazelgrouse: {n: 'Рябчики', meat: 1, hp: 2, steps: 9, skin: null, bird: 1}, heron: {n: 'Цапля', meat: 1, hp: 3, steps: 9, skin: null, bird: 1, water: 1},
+  ducks: {n: 'Утки', meat: 2, hp: 2, steps: 9, skin: null, bird: 1, water: 1}, swans: {n: 'Лебеди', meat: 3, hp: 4, steps: 9, skin: null, bird: 1, water: 1},
+  otter: {n: 'Выдра', meat: 1, hp: 5, steps: 8, skin: 'tr_shkura_zverya', water: 1}};
+C.WILD_GAME = GAME;
+const CHG = k => (k === 'wolf' ? 6 : k === 'boar' ? 2 : (GAME[k] || {}).charge || 0);
 const LABEL = {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: 'что-то лежит'};
 const nearT = (S, x, ts, r) => Object.values(S.field.cells).some(y => ts.includes(y.t) && B.dist(y, x) <= (r || 1));
 C.wildSetup = function (S, g) {
@@ -29004,10 +29017,16 @@ C.wildSetup = function (S, g) {
   const pool = (GATHER[season] || GATHER.summer)[terr === 'field' || terr === 'steppe' ? 'meadow' : terr] || []; if (pool.length) take(x => nearT(S, x, ['tree', 'brush'], 1), 2 + Math.floor(rnd() * 2), 'shroom', {pool});
   if (Object.values(S.field.cells).some(y => y.t === 'tree')) take(x => nearT(S, x, ['tree'], 1), 2, 'brush');
   // дичь и следы
-  const kinds = night ? [] : terr === 'forest' ? ['hare', 'deer', 'boar', 'elk', 'fox', 'badger'] : terr === 'marsh' ? ['boar', 'elk'] : ['meadow', 'field', 'steppe', 'hills'].includes(terr) ? ['hare', 'hare', 'deer', 'fox'] : ['hare'];
-  const nG = kinds.length ? 1 + Math.floor(rnd() * 2) : 0;
-  for (let i = 0; i < nG; i++) { const k = kinds[Math.floor(rnd() * kinds.length)], x = cells.filter(y => !B.unitAt(S, y.c, y.r) && hs.every(h => B.dist(h, y) >= 9))[Math.floor(rnd() * cells.length) % Math.max(1, cells.length)];
-    if (x && okCell(S, x)) { spawnGame(S, k, x); const tx = cells.filter(y => !y.wf && B.dist(y, x) >= 3 && B.dist(y, x) <= 7 && far(y)); const t0 = tx[Math.floor(rnd() * tx.length)]; if (t0) { t0.wf = {k: 'track', id: 'tr' + i, beast: k}; S.wildSpots.push({c: t0.c, r: t0.r}); } } }
+  const wet = Object.values(S.field.cells).some(y => y.t === 'water' || y.t === 'ford' || y.river);
+  let kinds = night ? [] : terr === 'forest' ? ['hare', 'deer', 'boar', 'elk', 'fox', 'badger', 'bear', 'aurochs', 'bison', 'boar_sow', 'lynx', 'squirrel', 'hedgehog', 'capercaillie', 'blackgrouse', 'hazelgrouse']
+    : terr === 'marsh' ? ['boar', 'elk', 'heron', 'ducks', 'blackgrouse', 'beaver'] : ['meadow', 'field', 'steppe', 'hills'].includes(terr) ? ['hare', 'hare', 'deer', 'fox', 'blackgrouse', 'hedgehog', 'aurochs'] : terr === 'sand' || terr === 'water' ? ['heron', 'ducks', 'swans', 'otter', 'hare'] : ['hare'];
+  if (!night && wet) kinds = kinds.concat(['ducks', 'heron', 'beaver', 'otter', 'swans']); kinds = kinds.filter(k => !(GAME[k] || {}).water || wet);
+  if (night && terr === 'forest' && rnd() < 0.5) kinds = ['hedgehog']; // ночью в лесу — разве что ёж шуршит; филин — на суку
+  const nG = kinds.length ? 1 + Math.floor(rnd() * 2) + (terr === 'forest' && rnd() < 0.35 ? 1 : 0) : 0;
+  for (let i = 0; i < nG; i++) { const k = kinds[Math.floor(rnd() * kinds.length)], pool0 = cells.filter(y => !B.unitAt(S, y.c, y.r) && hs.every(h => B.dist(h, y) >= 9) && (!(GAME[k] || {}).water || nearT(S, y, ['water', 'ford'], 2))), x = pool0[Math.floor(rnd() * pool0.length)];
+    if (x && okCell(S, x)) { spawnGame(S, k, x); if ((GAME[k] || {}).tiny) continue; const tx = cells.filter(y => !y.wf && B.dist(y, x) >= 3 && B.dist(y, x) <= 7 && far(y)); const t0 = tx[Math.floor(rnd() * tx.length)]; if (t0) { t0.wf = {k: 'track', id: 'tr' + i, beast: k}; S.wildSpots.push({c: t0.c, r: t0.r}); } } }
+  // филин на суку — ночью в лесу видно глаза (не добыча)
+  if (night && terr === 'forest' && rnd() < 0.5) { const x = cells.find(y => nearT(S, y, ['tree'], 1) && hs.every(h => B.dist(h, y) >= 5)); if (x) { const u = spawnGame(S, 'owl', x); if (u) { u.civ.calm = 1; u.civ.owl = 1; } } }
   // ночью — волки (не всегда)
   if (night && ['forest', 'hills', 'steppe', 'meadow'].includes(terr) && rnd() < 0.35) { const x = cells.find(y => hs.every(h => B.dist(h, y) >= 10)); if (x) { const n = 2; for (let i = 0; i < n; i++) { const y = B.neigh(x.c, x.r).map(p => B.cell(S, p.c, p.r)).filter(z => okCell(S, z))[i] || x; spawnGame(S, 'wolf', y); } } }
   // находка — не всегда
@@ -29021,16 +29040,20 @@ const WILD_START = {forest: 'Лес обступает: стволы, папор
 const spawnGame = (S, k, x) => {
   if (k === 'wolf' || k === 'boar') { const m = C.beast ? C.beast(k === 'wolf' ? 'volk' : 'kaban') : null; if (!m) return null; const u = B.fromMonster(m, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.init = R.d(20);
     u.civ = {k: 'beast', game: k, home: null, hold: 1, wild: 1}; S.units.push(u); return u; }
-  const G0 = GAME[k]; const base = C.MON.civ_svinya || C.MON.civ_pyos; if (!base) return null; const u = B.fromMonster(base, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.init = R.d(20);
-  u.name = G0.n; u.hp = u.hpMax = G0.hp; u.steps = G0.steps; u.art = k; u.sprite = null; u.civ = {k: 'beast', game: k, home: null, hold: 1, wild: 1}; S.units.push(u); return u; };
+  if (GAME[k] && GAME[k].mon) { const m = C.beast ? C.beast(GAME[k].mon) : null; if (!m) return null; const G1 = GAME[k], u = B.fromMonster(m, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.init = R.d(20);
+    u.name = G1.n; if (G1.big) { u.hp = u.hpMax = G1.hp; } u.art = k; u.civ = {k: 'beast', game: k, home: null, hold: 1, wild: 1}; S.units.push(u); return u; }
+  const G0 = GAME[k] || (k === 'owl' ? {n: 'Филин', hp: 2, steps: 0} : null); const base = C.MON.civ_svinya || C.MON.civ_pyos; if (!base || !G0) return null; const u = B.fromMonster(base, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.init = R.d(20);
+  u.name = G0.n; u.hp = u.hpMax = G0.hp; u.steps = G0.steps; u.art = k; u.sprite = null; u.civ = {k: 'beast', game: k, home: null, hold: 1, wild: 1, calm: G0.calm ? 1 : 0}; S.units.push(u); return u; };
 
 /* ---------- ход: дичь пасётся и бежит; рыбалка идёт; травы замечают ---------- */
 const sees = (S, f, h) => { if (h.conds && h.conds.hidden) return false; const d = B.dist(f, h); if (d > K.FLEE_R + (h.gait === 'run' ? 2 : 0)) return false; if (h.crouch && d > 2) { const r = R.d(20) + (R.mod ? R.mod(h.ref ? h.ref.stats.dex : 10) : 0) + (h.ref && R.skill ? R.skill(h.ref, 'Скрытность') : 0); return r < 12; } return true; };
 /* на каждом шаге свободной ходьбы (free_walk.js): кабан и волки кидаются, как только подошли; травы замечают, проходя рядом
    (бросок за траву — один на всю прогулку, как и прежде); пугливая дичь — раз в круг, как прежде */
-const charge = (S, hs) => S.units.filter(u => u.civ && u.civ.k === 'beast' && (u.civ.game === 'boar' || u.civ.game === 'wolf') && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => {
+const ROAR = {wolf: 'Из темноты — жёлтые глаза и рык: волки!', boar: 'Кабан фыркает, роет копытом землю — и кидается!', bear: 'Медведь встаёт на дыбы, ревёт — и идёт на вас!',
+  aurochs: 'Тур опускает рога, бьёт копытом — земля дрожит: он кидается!', bison: 'Зубр мотает косматой головой — и срывается в бег, прямо на вас!', boar_sow: 'Кабаниха визжит, поросята — врассыпную, а она — на вас!'};
+const charge = (S, hs) => S.units.filter(u => u.civ && u.civ.k === 'beast' && CHG(u.civ.game) && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => {
   const h = hs.slice().sort((a, b) => B.dist(a, u) - B.dist(b, u))[0]; if (!h || S.walk.fight) return;
-  if (B.dist(u, h) <= (u.civ.game === 'wolf' ? 6 : 2) && !(h.conds && h.conds.hidden)) { lg(S, u.civ.game === 'wolf' ? 'Из темноты — жёлтые глаза и рык: волки!' : 'Кабан фыркает, роет копытом землю — и кидается!', 'bad'); try { if (BF.civHostile) BF.civHostile(S, u); C.walkAlarm(S, 'beast', u, h); } catch (e) {} } });
+  if (B.dist(u, h) <= CHG(u.civ.game) && !(h.conds && h.conds.hidden)) { lg(S, ROAR[u.civ.game] || ROAR.boar, 'bad'); try { if (BF.civHostile) BF.civHostile(S, u); C.walkAlarm(S, 'beast', u, h); } catch (e) {} } });
 const herbsSeen = (S, hs) => Object.values(S.field.cells).forEach(x => { if (!x.wf || x.wf.k !== 'herb' || x.wf.seen) return; const h = hs.find(y => B.dist(y, x) <= K.NOTICE_R); if (!h) return; const ref = h.ref || {};
   const auto = ['volhv', 'zhrets', 'vedmak'].includes(ref.cls) || T(ref, 'travy'); const ok = auto || (R.d(20) + (R.mod ? R.mod((ref.stats || {}).wis || 10) : 0) + (R.skill ? R.skill(ref, 'Знахарство') : 0)) >= K.HERB_DC;
   x.wf.seen = ok ? 1 : -1; if (ok) lg(S, `${nameOf(h)} замечает в траве знакомые листья — тут растёт что-то целебное.`, 'buff'); });
@@ -29042,8 +29065,8 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
     // дичь
     S.units.filter(u => u.civ && u.civ.k === 'beast' && B.active(u) && u.c != null).forEach(u => { const h = hs.slice().sort((a, b) => B.dist(a, u) - B.dist(b, u))[0]; if (!h) return; const m0 = S.moved;
       try { S.moved = 0;
-        if (u.civ.game === 'boar' || u.civ.game === 'wolf') { if (B.dist(u, h) <= (u.civ.game === 'wolf' ? 6 : 2) && !(h.conds && h.conds.hidden)) { lg(S, u.civ.game === 'wolf' ? 'Из темноты — жёлтые глаза и рык: волки!' : 'Кабан фыркает, роет копытом землю — и кидается!', 'bad'); try { if (BF.civHostile) BF.civHostile(S, u); C.walkAlarm(S, 'beast', u, h); } catch (e) {} } return; }
-        if (u.civ.fled) return; if (sees(S, u, h)) { u.civ.fled = 1; u.civ.ran = Wk.rnd + 2; lg(S, `${u.name} вскидывает голову — и стрелой уносится прочь!`, ''); const away = Object.values(S.field.cells).filter(x => okCell(S, x) && B.dist(x, h) >= B.dist(u, h) + 4).sort((a, b) => B.dist(b, h) - B.dist(a, h))[0]; if (away) { u.c = away.c; u.r = away.r; } u.civ.fled = 0; return; }
+        if (CHG(u.civ.game)) { if (B.dist(u, h) <= CHG(u.civ.game) && !(h.conds && h.conds.hidden)) { lg(S, ROAR[u.civ.game] || ROAR.boar, 'bad'); try { if (BF.civHostile) BF.civHostile(S, u); C.walkAlarm(S, 'beast', u, h); } catch (e) {} } return; }
+        if (u.civ.calm || u.civ.fled) return; if (sees(S, u, h)) { u.civ.fled = 1; u.civ.ran = Wk.rnd + 2; lg(S, (GAME[u.civ.game] || {}).bird ? `${u.name} — с шумом, хлопая крыльями, срывается и уходит над деревьями!` : `${u.name} вскидывает голову — и стрелой уносится прочь!`, ''); const away = Object.values(S.field.cells).filter(x => okCell(S, x) && B.dist(x, h) >= B.dist(u, h) + 4).sort((a, b) => B.dist(b, h) - B.dist(a, h))[0]; if (away) { u.c = away.c; u.r = away.r; } u.civ.fled = 0; return; }
         if (Wk.rnd % 3 === 0) { const ns = B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).filter(x => okCell(S, x)); if (ns.length) { const x = ns[Math.floor(R.rand() * ns.length)]; B.move(S, u, x.c, x.r); } }
       } finally { S.moved = m0; } });
     // травы замечают (глазастый — Мудрость; знахарь, волхв, ведьмак — сразу)
@@ -29067,7 +29090,7 @@ C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.wild || W
   spotsNear(S, u, 'track').slice(0, 1).forEach(x => add('wTrack', 'Прочесть следы', 'Выживание: чей след и куда ведёт — покажет на миникарте.', key(x.c, x.r), used));
   spotsNear(S, u, 'find').slice(0, 1).forEach(x => add('wFind', FIND[x.wf.f].btn, FIND[x.wf.f].tip, key(x.c, x.r), used));
   if (Wk.water && !u.fishing && B.neigh(u.c, u.r).some(p => { const x = B.cell(S, p.c, p.r); return x && (x.t === 'water' || x.t === 'ford' || x.river); })) add('wFish', 'Закинуть снасть', `Несколько кругов у воды: клюёт или нет — Рыбалка, удочка помогает.`, null, used);
-  B.neigh(u.c, u.r).map(p => B.unitAt(S, p.c, p.r)).filter(t => t && t.civ && t.civ.k === 'beast' && !B.active(t) && !t.civ.cut).concat(S.units.filter(t => t.civ && t.civ.k === 'beast' && !B.active(t) && !t.civ.cut && t.c != null && B.dist(t, u) <= 1)).slice(0, 1).forEach(t => out.push({v: 'wCut', t: t.id, label: 'Разделать тушу: ' + (GAME[t.civ.game] ? GAME[t.civ.game].n.toLowerCase() : 'зверь'), title: 'Мясо и шкура. Умение «Звероводство» — больше.', grp: 'Округа', dis: used})); });
+  B.neigh(u.c, u.r).map(p => B.unitAt(S, p.c, p.r)).filter(t => t && t.civ && t.civ.k === 'beast' && !B.active(t) && !t.civ.cut && !(GAME[t.civ.game] || {}).tiny).concat(S.units.filter(t => t.civ && t.civ.k === 'beast' && !B.active(t) && !t.civ.cut && !(GAME[t.civ.game] || {}).tiny && t.c != null && B.dist(t, u) <= 1)).slice(0, 1).forEach(t => out.push({v: 'wCut', t: t.id, label: 'Разделать тушу: ' + (GAME[t.civ.game] ? GAME[t.civ.game].n.toLowerCase() : 'зверь'), title: 'Мясо и шкура. Умение «Звероводство» — больше.', grp: 'Округа', dis: used})); });
 const FIND = {ash: {btn: 'Осмотреть кострище', tip: 'Кто тут сидел и давно ли.'}, cache: {btn: 'Пошарить под камнем', tip: 'Под камнем что-то спрятано? Поиск.'}, cart: {btn: 'Обыскать брошенную телегу', tip: 'Колесо сломано, рогожа истлела.'}, grave: {btn: 'Постоять у могилки', tip: 'Безымянный холмик, знак из веток. Помянуть.'}};
 const at = (S, p) => { if (!p) return null; const [c, r] = String(p).split(',').map(Number); return B.cell(S, c, r); };
 const ck = (u, stat, skill, dc) => { const h = u.ref || u, r = R.d(20), tot = r + (R.mod ? R.mod((h.stats || {})[stat] || 10) : 0) + (R.skill ? R.skill(h, skill) : 0); return {ok: r === 20 || (r !== 1 && tot >= dc), r, tot}; };
@@ -29079,7 +29102,8 @@ C.walkDoX.wGather = (S, u, a, t, g) => { const x = at(S, a.p); if (!x || !x.wf) 
 C.walkDoX.wBrush = (S, u, a) => { const x = at(S, a.p); if (!x || !x.wf) return 'Тут ничего.'; S.acted = true; x.wf.done = 1; S.walk.min += 15; give(u, 'drova_vyazanka'); lg(S, `${nameOf(u)} собирает сушняк и стягивает вязанку — дрова на ночь есть.`, 'buff'); return ''; };
 C.walkDoX.wTrack = (S, u, a) => { const x = at(S, a.p); if (!x || !x.wf) return 'Тут ничего.'; S.acted = true; x.wf.done = 1; const c = ck(u, 'wis', 'Выживание', 12); const b = S.units.find(t => t.civ && t.civ.game === x.wf.beast && B.active(t));
   if (!c.ok || !b) { lg(S, `${nameOf(u)} разглядывает примятую траву — след старый, путаный.`, ''); return ''; }
-  const N = {hare: 'заячий', deer: 'оленьи копыта', boar: 'кабан рыл — свежо'}; S.walk.hints = (S.walk.hints || []).filter(h => h.label !== 'зверь').concat([{c: b.c + (hsh(b.id) % 3) - 1, r: b.r + 1, rad: 3, col: '#9fd36a', label: 'зверь'}]);
+  const N = {hare: 'заячий', deer: 'оленьи копыта', boar: 'кабан рыл — свежо', elk: 'лосиные копыта, глубоко', fox: 'лисий, цепочкой', badger: 'барсучья тропка к норе', bear: 'медвежья лапа — огромная, свежая', aurochs: 'тур прошёл — копыта с ладонь', bison: 'зубр — шерсть на коре, копыта глубоко',
+    boar_sow: 'кабаниха с выводком — следочки мелкие рядом', lynx: 'рысь — мягкий круглый след, без когтей', beaver: 'бобр — тропа от воды, огрызки', otter: 'выдра — скат к воде, рыбья чешуя', capercaillie: 'глухарь — крестики лап, порхалище', blackgrouse: 'тетерев — крестики лап', hazelgrouse: 'рябчики — мелкие крестики', heron: 'цапля — длинные пальцы в иле', ducks: 'утки — перепонки в иле', swans: 'лебеди — перья у воды'}; S.walk.hints = (S.walk.hints || []).filter(h => h.label !== 'зверь').concat([{c: b.c + (hsh(b.id) % 3) - 1, r: b.r + 1, rad: 3, col: '#9fd36a', label: 'зверь'}]);
   lg(S, `${nameOf(u)} читает след: ${N[x.wf.beast] || 'зверь'}. Ушёл вон туда — круг на миникарте.`, 'buff'); return ''; };
 C.walkDoX.wFish = (S, u) => { u.fishing = {n: K.FISH_RND, got: 0}; S.acted = true; lg(S, `${nameOf(u)} садится у воды и закидывает снасть.`, ''); return ''; };
 C.walkDoX.wCut = (S, u, a, t) => { if (!t) return 'Нечего.'; S.acted = true; t.civ.cut = 1; S.walk.min += 20; const G0 = GAME[t.civ.game] || {meat: 4}, zt = T(u.ref || {}, 'zhivotn'), k = [0.5, 0.7, 0.85, 1, 1][zt] || 1, n = Math.max(1, Math.round((G0.meat || (t.civ.game === 'wolf' ? 0 : 3)) * k));

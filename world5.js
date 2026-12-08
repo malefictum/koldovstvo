@@ -3958,3 +3958,314 @@ C.fnSay = function (S, g, u, spot) { if (!spot) return null; const near = u && u
   return {title: L.t, text: t, ins, acts, go: near ? null : {c: spot.c, r: spot.r}}; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* field_open.js */
+/* Колдовство — field_open: рассказчик на открытой местности и в селе (Ник 8.12: «аналогично потом рассказчика надо запилить
+   для открытой местности… открытый участок леса должен грузиться под существующую задачу… квест из цепочки действий… ложится
+   на карту открытой местности с нужными объектами»; «и потом рассказчика добавить в прогулки по деревням — единый экспириенс»).
+   То же, что в подземелье (field_narr.js): на поле — глаз (что видно издали), рука (подошёл — что сделать), ухо (что слышно);
+   клик — плашка рассказчика с текстом, кнопками и догадками отряда по скрытым броскам (навыки и ремёсла).
+   • Лес и луг («Осмотреться», wild_walk.js): травы, грибы, хворост, следы, находки — теперь вещи с описанием; плюс сама
+     округа — приметы с листа 124: муравейник, выворотень, бортное дерево, старый идол, лабаз, брошенный колодец, бобровая
+     плотина, перья, кости. У борти — «Добыть мёд», у идола — «Оставить требу», у лабаза и колодца — заглянуть.
+   • Дело на месте (job_field.js): от отряда к цели ложится цепочка примет по делу — следы сапог, зарубка, кострище, клок
+     шерсти, сломанная ветка, вешка из камней… Первая видна сразу, дальше — по скрытому броску (Поиск, Выживание) или когда
+     наткнёшься. «Прочесть приметы» — куда ведёт: круг на поле у следующей; последняя указывает на цель. У цели — её облик:
+     стан (палатка, шалаш, кострище), логово (выворотень, кости), землянка, лабаз, идол, заимка.
+   • Ухо в лесу: стан за деревьями (голоса), крупный зверь в чаще (треск) — по скрытому броску Внимательности.
+   • Село и город (town_walk.js): глаз у дверей кузни, корчмы, храма, лавки, старосты, бани, мельницы; колодец; ухо —
+     разговор двоих у плетня (о чём — по молве места). Догадки — по ремеслу и навыкам.
+   Без DOM. Числа — C.FO. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C, W = G.W;
+if (!R || !B || !C || !B.BF || !C.fnSay || !C.fnSpots) return;
+const Q = C.Q;
+const K = C.FO = Object.assign({EYE: 11, NEAR: 1, EAR: 12, SIGN_SEE: 6, SIGN_DC: 11, READ_DC: 11, TOWN_N: 7}, C.FO || {});
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const key = (c, r) => c + ',' + r;
+const at = (S, p) => { if (!p) return null; const [c, r] = String(p).split(',').map(Number); return B.cell(S, c, r); };
+const nameOf = u => String((u && u.name) || '').split(',')[0];
+const lg = (S, t, cls, tip) => { if (t) try { B.log(S, t, cls || '', tip); } catch (e) {} };
+const fem = (sex, m, f) => (sex === 'f' ? f : m);
+const heroes = S => S.units.filter(u => u.side === 'party' && !u.pet && B.active(u) && u.c != null);
+const party = (S, g) => { const L = heroes(S).map(u => u.ref).filter(Boolean); return L.length ? L : (C.alive ? C.alive(g) : []); };
+const dH = (S, x) => { const hs = heroes(S); return hs.length ? Math.min(...hs.map(h => B.dist(h, x))) : 99; };
+const pk = (a, s) => (a && a.length ? a[hsh(s) % a.length] : '');
+const prT = (h, id) => (C.profTier ? C.profTier(h, id) : 0) || 0;
+const statM = (h, st) => (R.mod ? R.mod(((h && h.stats) || {})[st] || 10) : 0);
+const skl = (h, sk) => { try { return sk && R.skill ? R.skill(h, sk) || 0 : 0; } catch (e) { return 0; } };
+const okCell = (S, x) => x && B.passable(S, x.c, x.r) && !B.unitAt(S, x.c, x.r) && !(B.TERRAIN[x.t] || {}).block;
+const lvlOf = g => { try { return Q && Q.lvl ? Q.lvl(g) : 1; } catch (e) { return 1; } };
+const G_ = () => (C._walkG ? C._walkG() : null);
+
+/* скрытый бросок отряда на поле прогулки — лучший решает, кэш на прогулку (S.walk.foR) */
+C.foRoll = function (S, g, k, dc, stat, skill, bonus) { const Wk = S.walk || (S.walk = {}); Wk.foR = Wk.foR || {}; const KK = k + '|' + dc; if (Wk.foR[KK]) return Wk.foR[KK];
+  let best = null; party(S, g).forEach(h => { const r = 1 + (hsh(`${(g && g.day) || 0}|${k}|${h.id}`) % 20); const tot = r + statM(h, stat) + skl(h, skill) + (bonus ? bonus(h) : 0) + (h.cls === 'tat' && skill === 'Поиск' ? 2 : 0);
+    if (!best || tot > best.tot) best = {tot, h}; });
+  const out = best ? {ok: best.tot >= dc, who: best.h.name, sex: best.h.sex, tot: best.tot} : {ok: false}; Wk.foR[KK] = out; return out; };
+
+/* ---------- что видно: вещи открытой местности ---------- */
+const LK = {
+  herb: {t: 'Травы', far: ['В траве у кустов — знакомые листья: тут растёт что-то целебное.'], near: ['Листья мятые, пахнут горько и свежо. Брать — с корнем или без, знает знахарь.']},
+  shroom: {t: 'Грибы, ягоды', far: ['Под деревьями пестреет: шляпки, ягоды в траве.'], near: ['Грибы крепкие, не червивые; ягоды тёмные, спелые. Набрать в подол — дело недолгое.']},
+  brush: {t: 'Хворост', far: ['Под деревьями — сушняк, ветки ломкие, серые.'], near: ['Сухо, трещит под ногой. На ночь хватит, если стянуть вязанку.']},
+  track: {t: 'Следы', far: ['На земле что-то натоптано — отсюда не разобрать.'], near: ['Трава примята, земля взрыта. Свежо или нет — скажет тот, кто читает следы.']},
+  ash: {t: 'Старое кострище', far: ['Чёрный круг камней — тут кто-то ночевал.'], near: ['Зола слежалась, угли холодные. Рядом — колышки, обрывок верёвки.']},
+  cache: {t: 'Вешка из камней', far: ['Три камня один на другом — не сами же они так легли.'], near: ['Камни поставлены рукой. Под нижним земля рыхлая — что-то прятали.']},
+  cart: {t: 'Брошенная телега', far: ['В стороне — телега без лошади, колесо набок.'], near: ['Рогожа истлела, оглобля сломана. Давно стоит — или бросили в спешке?']},
+  grave: {t: 'Могилка', far: ['Холмик, а на нём — знак из веток.'], near: ['Безымянный холмик, травой затянут. Кто-то всё же поправлял знак.']},
+  anthill: {t: 'Муравейник', far: ['У пня — муравейник выше пояса.'], near: ['Муравьи текут ручьями; пахнет кислым. Сторона, где муравейник положе, — полдень.']},
+  windfall: {t: 'Выворотень', far: ['Великан-дерево лежит, корни выворотило стеной земли.'], near: ['Под корнями — яма, сухо и темно. Хорошее место переждать дождь. Или для лёжки.']},
+  beetree: {t: 'Бортное дерево', far: ['Старый дуб с дуплом — и на дупле дверца. Борть.'], near: ['Гудит внутри — пчёлы. Чья-то борть: на коре знак хозяина.']},
+  idol: {t: 'Старый идол', far: ['Меж деревьев — серый столб с лицом, плющом обвит.'], near: ['Дерево потрескалось, лицо стёрто дождями. У подножия — давние требы: бусина, ржавый нож.']},
+  labaz: {t: 'Лабаз', far: ['На четырёх высоких столбах — избушка-кладовая.'], near: ['Лестница приставлена. Охотники держат тут припас от зверя.']},
+  well: {t: 'Брошенный колодец', far: ['Сруб колодца, журавль сломан.'], near: ['Сруб гнилой, вода далеко внизу, черна. Ведра нет.']},
+  dam: {t: 'Бобровая плотина', far: ['Поперёк протоки — завал из веток.'], near: ['Ветки обгрызены ровно, конусами. Бобры. Вода выше плотины стоит, ниже — по колено.']},
+  feathers: {t: 'Перья', far: ['На траве — серые перья, много.'], near: ['Перья рваные, пух клочьями: тут кого-то взяли — лиса или ястреб.']},
+  bones: {t: 'Кости', far: ['Белеют кости — большие.'], near: ['Обглодано дочиста, череп рогатый. Зверь был крупный, а кто его взял — ещё крупнее.']},
+  woodpile: {t: 'Поленница', far: ['Под навесом — поленница, дрова колоты.'], near: ['Дрова сухие, сложены ровно — дровосеки близко живут.']},
+  cabin: {t: 'Заимка', far: ['Изба под дёрном, дверь низкая.'], near: ['Охотничья заимка: у двери — колода для рубки, на стене — растянутая шкурка.']},
+  dugout: {t: 'Землянка', far: ['Холм дёрна с дверью — землянка.'], near: ['Дым тянется из дыры в крыше — кто-то тут живёт. Или жил недавно.']},
+  tent: {t: 'Палатка', far: ['Шкуры на жердях — палатка, одна сторона завалилась.'], near: ['Внутри лежанка из лапника, обглоданная кость. Бросили недавно.']},
+  leanto: {t: 'Шалаш', far: ['Шалаш из еловых лап.'], near: ['Лапник свежий, ещё пахнет смолой. Тут ночевали — двое, не больше.']},
+  fire: {t: 'Кострище', far: ['Кострище с рогатинами для вертела.'], near: ['Угли тёплые под золой. Ушли — сегодня.']}};
+/* приметы дела: что за знак и как его читать */
+const SIGN = {
+  tr_boots: {t: 'Следы сапог', sk: 'Выживание', pr: 'ohotnik', far: ['В грязи — отпечатки сапог, цепочкой.'], near: ['Каблуки подбиты, шаг широкий. Шли не таясь.']},
+  tr_bear: {t: 'Медвежьи следы', sk: 'Выживание', pr: 'ohotnik', far: ['В грязи — следы лап, огромные.'], near: ['Когти глубоко, пятка шире ладони. Зверь тяжёлый.']},
+  tr_cart: {t: 'Колея', sk: 'Выживание', pr: 'mestnost', far: ['По земле — колея, копыта.'], near: ['Колесо одно вихляет — телега гружёная, лошадь хромает на заднюю.']},
+  tr_grass: {t: 'Примятая трава', sk: 'Выживание', pr: 'ohotnik', far: ['Трава примята полосой, стебли сломаны.'], near: ['Стебли сломаны в одну сторону — туда и ушли.']},
+  tr_wolf: {t: 'Волчьи следы', sk: 'Выживание', pr: 'ohotnik', far: ['На снегу — лапы, цепочкой.'], near: ['След в след — волки, и не один.']},
+  blaze: {t: 'Зарубка', sk: 'Поиск', pr: 'poisk_puti', far: ['На берёзе — свежая зарубка.'], near: ['Затёс топором, сок ещё не высох. Метят дорогу.']},
+  arrow: {t: 'Знак на сосне', sk: 'Поиск', pr: 'poisk_puti', far: ['На сосне вырезана стрелка.'], near: ['Стрелка ножом, смола свежая. Кто-то показывает своим дорогу.']},
+  branch: {t: 'Сломанная ветка', sk: 'Поиск', pr: 'obnaruzh', far: ['Ветка надломлена, висит на лыке.'], near: ['Сломана на высоте плеча — человеком, на ходу.']},
+  cairn: {t: 'Вешка из камней', sk: 'Поиск', pr: 'mestnost', far: ['Три камня столбиком.'], near: ['Камни сложены нарочно — вешка. Кто знает, тот поймёт.']},
+  wool: {t: 'Клок шерсти', sk: 'Выживание', pr: 'ohotnik', far: ['На колючем кусте — серый клок.'], near: ['Шерсть грубая, с подшёрстком. Зацепился — и прошёл дальше.']},
+  fire: {t: 'Кострище', sk: 'Выживание', pr: 'vyzhiv', far: ['Кострище, рогатины над ним.'], near: ['Зола ещё тёплая. Сидели долго, ели — кости в огне.']},
+  bones: {t: 'Кости', sk: 'Выживание', pr: 'ohotnik', far: ['Белеют обглоданные кости.'], near: ['Погрызено свежо. Тот, кто ел, сыт — и где-то рядом спит.']},
+  feathers: {t: 'Перья', sk: 'Выживание', pr: 'ohotnik', far: ['Перья, рассыпанные по траве.'], near: ['Чёрные перья, вороньи. Их выщипали — так делают для обряда.']},
+  anthill: {t: 'Муравейник', sk: 'Знахарство', pr: 'travy', far: ['Муравейник у пня.'], near: ['Солнечная сторона — там, за ним, светлее и суше.']},
+  windfall: {t: 'Выворотень', sk: 'Выживание', pr: 'ohotnik', far: ['Выворотень — корни стеной.'], near: ['Под корнями сухо — тут ночевали или лежал зверь.']},
+  idol: {t: 'Старый идол', sk: 'Вера', pr: 'religiya', far: ['Серый столб с лицом.'], near: ['У подножия — свежая кровь на камне? Нет — сок брусники. Всё же кто-то приходил.']},
+  well: {t: 'Колодец', sk: 'Поиск', pr: 'obnaruzh', far: ['Старый колодец.'], near: ['Из сруба тянет холодом и гнилью.']}};
+/* куда ведут приметы — по делу (последняя строка указывает на цель) */
+const READ = {
+  hunt: ['След свежий, зверь шёл не спеша — к воде, потом в чащу.', 'Тут он ел и катался — шерсть, помёт. Лёжка недалеко.', 'Всё сходится вон туда: там его логово.'],
+  bandits: ['Сапоги, четверо-пятеро, шли гуськом. Не таятся — чувствуют себя хозяевами.', 'Метят дорогу своим: от знака — прямо, не сворачивая.', 'Стан — вон там, за деревьями: оттуда и тянет дымом.'],
+  missing: ['Тут шли двое, один упирался — каблуки бороздят землю.', 'Ветка сломана на ходу: кто-то хватался за неё — или оставлял знак.', 'Дальше — вон туда: там и держат.'],
+  retrieve: ['Колея гружёной телеги — вещь везли, а не несли.', 'Вешка — так метят схрон, чтобы вернуться.', 'Схрон — вон там: место приметное, если знать.'],
+  haunt: ['Перья выщипаны и разбросаны кругом — недоброе место.', 'Кости старые, но разложены, не брошены. Кто-то здесь хозяйничает.', 'Холод тянет оттуда — вон туда и идти.'],
+  clear: ['Натоптано: туда ходят, оттуда не возвращаются.', 'Кости — звериные. Пока звериные.', 'Гнездо — вон там.'],
+  ritual: ['Знаки резаны недавно — тропа к месту обряда.', 'Вешка: дальше чужим ходу нет.', 'Напев доносится оттуда — вон туда и идти.'],
+  herbs: ['Трава примята — к разрыв-траве ходили до вас. Не все вернулись.', 'Солнечная сторона — разрыв-трава любит тень, значит, дальше в низину.', 'Растёт вон там, под корнями.'],
+  deliver: ['Колея к заимке, по ней ездят часто.', 'Зарубки — дорога к жилью.', 'Заимка — вон там.'],
+  message: ['Колея — по ней сюда и ездят.', 'Знак для своих — тайный, но понятный.', 'Связной ждёт вон там.'],
+  escort: ['Дорога натоптана — тут ездят.', 'Вешка у развилки: вам туда.', 'Конец пути — вон там.'],
+  cure: ['Перья больной птицы — мор шёл отсюда.', 'Вода тут пахнет гнилью.', 'Начало хвори — вон там.']};
+/* цепочка примет и облик цели по делу */
+const TRAIL = {hunt: ['tr_grass', 'wool', 'bones'], bandits: ['tr_boots', 'blaze', 'fire'], missing: ['tr_grass', 'branch', 'tr_boots'], retrieve: ['tr_cart', 'cairn', 'arrow'],
+  haunt: ['feathers', 'bones', 'idol'], clear: ['tr_grass', 'bones', 'branch'], ritual: ['arrow', 'cairn', 'feathers'], herbs: ['tr_grass', 'anthill', 'windfall'],
+  deliver: ['tr_cart', 'blaze'], message: ['tr_cart', 'arrow'], escort: ['tr_cart', 'cairn'], cure: ['feathers', 'well']};
+const DECO = {hunt: ['windfall', 'bones'], bandits: ['tent', 'leanto'], missing: ['dugout'], retrieve: ['labaz'], haunt: ['well'], clear: ['dugout'], ritual: ['idol'], herbs: ['windfall'],
+  deliver: ['cabin'], message: ['cabin'], cure: ['well']};
+const IMG_OF = f => 'fs_' + ({tr_boots: 'tr_boots', tr_bear: 'tr_bear', tr_cart: 'tr_cart', tr_grass: 'tr_grass', tr_wolf: 'tr_wolf', ash: 'fire', cache: 'cairn'}[f] || f);
+C.foImg = IMG_OF;
+/* картинка вещи на поле (ui.js): приметы, округа, находки, следы зверя */
+C.foImgOf = wf => { if (!wf) return null; if (wf.img) return wf.img; if (wf.k === 'find' && !wf.jf) return {ash: 'fs_fire', cache: 'fs_cairn'}[wf.f] || null;
+  if (wf.k === 'track') return wf.beast === 'bear' ? 'fs_tr_bear' : wf.beast === 'wolf' ? 'fs_tr_wolf' : /deer|elk|aurochs|bison|boar/.test(wf.beast || '') ? 'fs_tr_grass' : null; return null; };
+const freeNb = (S, u) => B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r)).find(x => x && B.passable(S, x.c, x.r) && !B.unitAt(S, x.c, x.r)) || u;
+
+/* ---------- догадки отряда (пул навыков и ремёсел) для открытой местности и села ---------- */
+const INS = {
+  o_herb: [{st: 'wis', sk: 'Знахарство', pr: 'travy', dc: 11, txt: () => 'это зверобой с подорожником, а у корней — что-то редкое. Брать с корнем.'}, {st: 'int', pr: 'zelya', need: 1, dc: 10, txt: () => 'из этих листьев выйдет отвар от жара — если сушить в тени.'}],
+  o_shroom: [{st: 'wis', sk: 'Знахарство', pr: 'travy', dc: 11, txt: () => 'один гриб тут ложный — с белыми пластинками. Его не брать.'}, {st: 'wis', pr: 'povar', need: 1, dc: 9, txt: () => 'грибы на похлёбку — лучше не найти. Ягоды — к утренней каше.'}],
+  o_track: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 11, txt: () => 'след утренний, роса в нём не стоит — зверь недалеко.'}, {st: 'wis', pr: 'yaz_zver', need: 1, dc: 9, txt: () => 'зверь шёл спокойно, кормился. Не гонят его.'}],
+  o_ash: [{st: 'wis', sk: 'Выживание', pr: 'vyzhiv', dc: 12, txt: () => 'костёр жгли по-воински — ямкой, чтоб не видно издали. Не простые путники.'}, {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 13, txt: () => 'в золе — обгорелый край грамотки. Кто-то жёг письмо.'}],
+  o_cache: [{st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 12, txt: () => 'нижний камень сдвигали недавно — мох содран.'}, {st: 'wis', pr: 'mestnost', need: 1, dc: 10, txt: () => 'так метят свои схроны лесные люди — внутри обычно медь да кремень.'}],
+  o_cart: [{st: 'int', pr: 'kuzn', need: 1, dc: 9, txt: () => 'шкворень вытащен — телегу не бросили, её разули, чтоб не увели.'}, {st: 'cha', sk: 'Торговля', pr: 'torgovlya', dc: 12, txt: () => 'купеческая, с городским клеймом. Хозяин, верно, в беде.'}],
+  o_grave: [{st: 'wis', sk: 'Вера', pr: 'religiya', dc: 12, txt: () => 'знак из веток — навий: хоронили по старому обычаю, без огня.'}, {st: 'int', pr: 'school_necro', need: 1, dc: 10, txt: () => 'лежит спокойно. Не встанет.'}],
+  o_anthill: [{st: 'wis', sk: 'Поиск пути', pr: 'poisk_puti', dc: 10, txt: () => 'по муравейнику видно, где полдень: дорогу к жилью легко держать.'}, {st: 'wis', pr: 'travy', need: 1, dc: 9, txt: () => 'муравьиный спирт — от ломоты в костях. Набрать бы горсть мурашей.'}],
+  o_windfall: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 12, txt: () => 'под корнями шерсть и вмятина: лёжка. Хозяин придёт к ночи.'}, {st: 'wis', pr: 'mestnost', need: 1, dc: 10, txt: () => 'весной тут прошла буря — дальше будет бурелом, обходить по ручью.'}],
+  o_beetree: [{st: 'wis', sk: 'Выживание', pr: 'zhivotn', dc: 12, txt: () => 'пчёлы злые — сперва дымом, иначе зажалят.'}, {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 12, txt: () => 'знак на коре — родовой знамень бортника. Брать чужой мёд — ссора с родом.'}],
+  o_idol: [{st: 'wis', sk: 'Вера', pr: 'religiya', dc: 11, txt: () => 'это Велес — скотий бог. Ему кладут хлеб и молоко, не кровь.'}, {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 13, txt: () => 'идол старше всех сёл в округе — его ставили, когда Ока тут не знали.'},
+    {st: 'int', pr: 'charodeystvo', need: 1, dc: 10, txt: () => 'в дереве ещё тлеет сила — требу тут примут.'}],
+  o_labaz: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 11, txt: () => 'лестница приставлена — хозяин близко, далеко бы не оставил.'}, {st: 'str', sk: 'Атлетика', pr: 'alpinist', dc: 10, txt: () => 'столбы ошкурены, чтоб зверь не залез. Человеку — по лестнице, и тихо.'}],
+  o_well: [{st: 'wis', sk: 'Знахарство', pr: 'travy', dc: 11, txt: () => 'вода мёртвая — пить нельзя, только кипятить.'}, {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 13, txt: () => 'на дне что-то блестит — монета или пряжка.'}],
+  o_dam: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 11, txt: () => 'бобры тут живут — шкурки дорогие, а хатка вон за плотиной.'}, {st: 'con', sk: 'Атлетика', pr: 'plavanie', dc: 11, txt: () => 'ниже плотины — брод: перейти можно, не замочив пояса.'}],
+  o_bones: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 11, txt: () => 'лося задрал медведь — удар по хребту, так берёт только он.'}, {st: 'int', sk: 'Медицина', pr: 'medicina', dc: 12, txt: () => 'кости погрызены после — сперва его задушили.'}],
+  o_feathers: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 11, txt: () => 'тетерева взял ястреб — перья срезаны, не выдраны.'}],
+  o_woodpile: [{st: 'str', pr: 'kuzn', need: 1, dc: 9, txt: () => 'колото доброй рукой — топор острый, хозяин работящий.'}],
+  o_cabin: [{st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 11, txt: () => 'из трубы — ни дымка, но дверь подпёрта изнутри. Кто-то есть.'}, {st: 'wis', pr: 'ohotnik', need: 1, dc: 9, txt: () => 'шкурки на стене свежие — охотник ходил на этой неделе.'}],
+  o_dugout: [{st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 11, txt: () => 'у двери натоптано, но следы уходят только внутрь.'}, {st: 'cha', pr: 'taktika', need: 1, dc: 10, txt: () => 'дверь одна, окон нет: выход — только через вас.'}],
+  o_tent: [{st: 'wis', sk: 'Выживание', pr: 'vyzhiv', dc: 11, txt: () => 'шкуры не выделаны — степняки или беглые, не охотники.'}, {st: 'cha', pr: 'taktika', need: 1, dc: 10, txt: () => 'стан ставили в спешке, дозора нет — подойти можно с ветра.'}],
+  o_leanto: [{st: 'wis', sk: 'Выживание', pr: 'vyzhiv', dc: 11, txt: () => 'лапник уложен с умом: тот, кто ставил, ночевал в лесу не раз.'}],
+  o_fire: [{st: 'wis', sk: 'Выживание', pr: 'vyzhiv', dc: 11, txt: () => 'ели мясо, пили брагу — сидели долго и не боялись.'}, {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 12, txt: () => 'на рогатине — зарубки: считали дни. Их шесть.'}],
+  sign: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 12, txt: () => 'и ещё: прошли тут сегодня утром, роса сбита.'}, {st: 'wis', pr: 'poisk_puti', need: 1, dc: 10, txt: () => 'они знают лес — идут низом, где не видно с холмов.'}],
+  e_camp: [{st: 'int', sk: 'Знание языков', pr: 'yazyki', dc: 11, txt: () => 'разбирает речь: спорят о добыче, не о вас.'}, {st: 'cha', pr: 'taktika', need: 1, dc: 10, txt: () => 'голоса в одном месте, у огня. Дозорный, если есть, — молчит.'}],
+  e_beast: [{st: 'wis', pr: 'yaz_zver', need: 1, dc: 9, txt: () => 'зверь не голоден и не зол — не лезть к нему, и он не полезет.'}, {st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 11, txt: () => 'идёт по ветру к вам — скоро учует.'}],
+  /* село и город */
+  t_kuznya: [{st: 'int', pr: 'kuzn', need: 1, dc: 9, txt: () => 'по звону: куют подковы, работа наспех — у кузнеца заказ большой.'}, {st: 'cha', sk: 'Торговля', pr: 'torgovlya', dc: 12, txt: () => 'железо привозное, дорогое — цены будут кусаться.'}],
+  t_korchma: [{st: 'wis', pr: 'povar', need: 1, dc: 9, txt: () => 'пахнет щами и свежим хлебом — кормят тут честно.'}, {st: 'cha', sk: 'Дипломатия', pr: 'diplomat', dc: 12, txt: () => 'у крыльца двое приезжих — в корчме сегодня будут новости.'}],
+  t_hram: [{st: 'wis', sk: 'Вера', pr: 'religiya', dc: 11, txt: () => 'на двери свежие знаки Ока — здесь служат строго.'}, {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 12, txt: () => 'камни у основания — старше стен: храм поставили на месте капища.'}],
+  t_kupec: [{st: 'cha', sk: 'Торговля', pr: 'torgovlya', dc: 11, txt: () => 'товар на прилавке залежался — купец уступит, если поторговаться.'}, {st: 'wis', pr: 'tkach', need: 1, dc: 9, txt: () => 'сукно на прилавке — заморское, но крашено плохо: полиняет.'}],
+  t_starosta: [{st: 'cha', sk: 'Дипломатия', pr: 'diplomat', dc: 11, txt: () => 'у старосты дверь нараспашку — ждёт кого-то; с просьбой сейчас самое время.'}],
+  t_banya: [{st: 'wis', pr: 'travy', need: 1, dc: 9, txt: () => 'веники берёзовые с мятой — парят тут с толком.'}],
+  t_melnitsa: [{st: 'wis', pr: 'zemled', need: 1, dc: 9, txt: () => 'мука серая — зерно прошлогоднее. Урожай нынче худой.'}],
+  t_masterskaya: [{st: 'dex', pr: 'rezba', need: 1, dc: 9, txt: () => 'резьба на ставнях тонкая — мастер толковый.'}],
+  t_well: [{st: 'wis', sk: 'Знахарство', pr: 'travy', dc: 11, txt: () => 'вода чистая, студёная — колодец недавно чистили.'}, {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 12, txt: () => 'у сруба — свежие следы: сюда ходят и ночью.'}],
+  t_talk: [{st: 'cha', sk: 'Дипломатия', pr: 'diplomat', dc: 11, txt: (h, x) => x.bad ? 'по голосам — не со зла судачат, а от скуки; молва ещё выправится.' : 'говорят по-свойски — здесь чужих принимают.'}, {st: 'int', pr: 'yazyki', need: 1, dc: 9, txt: () => 'говор не здешний у одного — пришлый, с севера.'}]};
+C.FO_INS = INS;
+const insOf = function (S, g, spot, tag, ctx) { const L = INS[tag] || []; if (!L.length) return []; const lv = lvlOf(g), out = [];
+  L.forEach((q, i) => { if (q.if && !q.if(ctx)) return; const dc = q.dc + Math.floor(lv / 3);
+    const bonus = h => (q.pr ? 2 * prT(h, q.pr) : 0) + (q.need && !(q.pr && prT(h, q.pr) >= q.need) ? -99 : 0);
+    const rl = C.foRoll(S, g, `ins|${spot.c},${spot.r}|${tag}|${i}`, dc, q.st, q.sk || null, bonus); if (!rl.ok) return;
+    const who = party(S, g).find(h => h.name === rl.who) || {sex: rl.sex};
+    const lab = q.need || (q.pr && prT(who, q.pr)) ? ((C.PROF && C.PROF[q.pr] && C.PROF[q.pr].name) || q.sk) : q.sk;
+    out.push({t: `${rl.who} (${lab}): ${q.txt(who, ctx || {})}`, m: rl.tot - dc}); });
+  return out.sort((a, b) => b.m - a.m).slice(0, 3).map(x => x.t); };
+C.foInsights = insOf;
+
+/* ---------- округа: приметы и вещи с листа 124 ---------- */
+const PROPS = {forest: ['anthill', 'windfall', 'beetree', 'idol', 'labaz', 'feathers', 'bones', 'woodpile'], marsh: ['windfall', 'feathers', 'bones', 'dam'], meadow: ['idol', 'well', 'cairn0', 'anthill'],
+  field: ['well', 'woodpile', 'cairn0'], hills: ['cairn0', 'bones', 'idol'], steppe: ['bones', 'cairn0'], sand: ['dam', 'feathers']};
+const ACTP = {beetree: 1, idol: 1, labaz: 1, well: 1};
+C.foScenery = function (S, g, terr) { const Wk = S.walk; if (!Wk || Wk.foScn) return; Wk.foScn = 1; let q = hsh('fo|' + (g.pos ? g.pos.c + ',' + g.pos.r : '') + '|' + g.day); const rnd = () => { q = Math.imul(q ^ (q >>> 15), 2246822507) >>> 0; return (q % 100000) / 100000; };
+  const wet = Object.values(S.field.cells).some(y => y.t === 'water' || y.t === 'ford' || y.river); let L = (PROPS[terr] || PROPS.meadow).slice(); if (wet && !L.includes('dam')) L.push('dam'); if (!wet) L = L.filter(k => k !== 'dam');
+  const cells = Object.values(S.field.cells).filter(x => x.hb == null && okCell(S, x) && !x.wf && dH(S, x) >= 5); const n = 1 + Math.floor(rnd() * 2) + (terr === 'forest' ? 1 : 0); S.wildSpots = S.wildSpots || [];
+  for (let i = 0; i < n && cells.length && L.length; i++) { const f0 = L.splice(Math.floor(rnd() * L.length), 1)[0], f = f0 === 'cairn0' ? 'cairn' : f0;
+    const ok = cells.filter(x => (f !== 'dam' || Object.values(S.field.cells).some(y => (y.t === 'water' || y.t === 'ford') && B.dist(y, x) <= 1)) && (f !== 'beetree' || B.neigh(x.c, x.r).some(p => (B.cell(S, p.c, p.r) || {}).t === 'tree')));
+    const x = ok[Math.floor(rnd() * ok.length)]; if (!x) continue; cells.splice(cells.indexOf(x), 1); x.wf = {k: 'fsp', id: 'fsp' + i, f, img: IMG_OF(f), lb: (LK[f] || {t: f}).t.toLowerCase()}; S.wildSpots.push({c: x.c, r: x.r}); } };
+/* дело: цепочка примет от отряда к цели и облик цели */
+C.foTrail = function (S, g, j) { const Wk = S.walk; if (!Wk || !j || !Wk.jfT || Wk.foTrail) return; const L = TRAIL[j.kind]; if (!L) return; Wk.foTrail = {kind: j.kind, n: L.length};
+  let q = hsh('trail|' + j.id + '|' + g.day); const rnd = () => { q = Math.imul(q ^ (q >>> 15), 2246822507) >>> 0; return (q % 100000) / 100000; };
+  const hs = heroes(S); if (!hs.length) return; const H = {c: hs.reduce((a, h) => a + h.c, 0) / hs.length, r: hs.reduce((a, h) => a + h.r, 0) / hs.length}, T = Wk.jfT; S.wildSpots = S.wildSpots || [];
+  const thr = (Q && Q.THREAT && Q.THREAT[j.thr]) || {}, bear = /медвед/i.test(thr.n || ''), winter = C.seasonOf && C.seasonOf(g) === 'winter';
+  const used = new Set(); const free = x => okCell(S, x) && !x.wf && x.hb == null && !used.has(key(x.c, x.r)) && B.neigh(x.c, x.r).filter(p => { const y = B.cell(S, p.c, p.r); return y && B.passable(S, y.c, y.r); }).length >= 3;
+  L.forEach((f0, i) => { let f = f0; if (bear && /^tr_/.test(f)) f = 'tr_bear'; if (winter && f === 'tr_grass' && j.kind === 'hunt' && !bear) f = 'tr_wolf';
+    const fr = (i + 1) / (L.length + 1), cx = H.c + (T.c - H.c) * fr, cy = H.r + (T.r - H.r) * fr, jit = (rnd() - 0.5) * 4;
+    const x = Object.values(S.field.cells).filter(free).sort((a, b) => Math.hypot(a.c - cx - jit, a.r - cy) - Math.hypot(b.c - cx - jit, b.r - cy))[0]; if (!x) return; used.add(key(x.c, x.r));
+    x.wf = {k: 'jfs', id: 'jfs' + i, i, f, img: IMG_OF(f), lb: (SIGN[f] || {t: f}).t.toLowerCase(), seen: i === 0 ? 1 : 0, read: 0}; S.wildSpots.push({c: x.c, r: x.r}); });
+  const D0 = DECO[j.kind]; if (D0) { const t0 = B.cell(S, T.c, T.r); const ring = Object.values(S.field.cells).filter(y => B.dist(y, T) >= 1 && B.dist(y, T) <= 2 && free(y)).sort(() => rnd() - 0.5);
+    D0.forEach((f, i) => { const y = i === 0 && t0 && !t0.wf && !B.unitAt(S, t0.c, t0.r) && okCell(S, t0) ? t0 : ring[i]; if (!y) return; used.add(key(y.c, y.r)); y.wf = {k: 'fsp', id: 'deco' + i, f, img: IMG_OF(f), lb: (LK[f] || {t: f}).t.toLowerCase(), deco: 1}; S.wildSpots.push({c: y.c, r: y.r}); }); } };
+const bs0 = C.battleStart;
+C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
+  try { if (S && S.walk && spec && (spec.wild || spec.jf) && !S.walk.dg && !S.walk._foDone) { S.walk._foDone = 1; const cell = (() => { try { const w = W.world(g); return g.pos ? w.cells[W.key(g.pos.c, g.pos.r)] : null; } catch (e) { return null; } })() || {};
+      const j = spec.jf && Q ? Q.byId(g, spec.jf) : null; B.BF.ownRng(g, Object.assign({}, spec, {seedX: 'fo'}), () => { if (j) C.foTrail(S, g, j); C.foScenery(S, g, cell.t || 'meadow'); }); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return S; };
+
+/* ---------- видимость примет дела: первая — сразу, дальше — заметили (скрытый бросок) или наткнулись ---------- */
+const signSeen = (S, g, x) => { const wf = x.wf; if (wf.seen) return true; const d = dH(S, x); if (d <= 2) { wf.seen = 1; return true; } if (d > K.SIGN_SEE) return false;
+  const sg = SIGN[wf.f] || {}; const rl = C.foRoll(S, g, `sign|${x.c},${x.r}`, K.SIGN_DC + Math.floor(lvlOf(g) / 3), 'wis', sg.sk === 'Выживание' ? 'Выживание' : 'Поиск', h => 2 * prT(h, sg.pr || 'ohotnik'));
+  if (!rl.ok) return false; wf.seen = 1; wf.who = rl.who; wf.sex = rl.sex; lg(S, `${rl.who} ${fem(rl.sex, 'замечает', 'замечает')}: ${String((sg.far || [''])[0]).replace(/^./, c => c.toLowerCase())}`, 'buff', 'скрытая проверка: заметил' + fem(rl.sex, '', 'а')); return true; };
+
+/* ---------- метки: лес и поле ---------- */
+const TAGW = {herb: 'o_herb', shroom: 'o_shroom', track: 'o_track', brush: null};
+const wildSpots = function (S, g) { const out = []; (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done && x.wf.k !== 'jfs') return; const wf = x.wf, d = dH(S, x);
+    if (d > K.EYE) return; let L, tag, f = wf.f;
+    if (wf.k === 'herb') { if (wf.seen !== 1) return; L = LK.herb; tag = 'o_herb'; }
+    else if (wf.k === 'shroom' || wf.k === 'brush' || wf.k === 'track') { L = LK[wf.k]; tag = TAGW[wf.k]; }
+    else if (wf.k === 'find' && !wf.jf && LK[f]) { L = LK[f]; tag = 'o_' + f; }
+    else if (wf.k === 'fsp') { L = LK[f]; tag = 'o_' + f; }
+    else if (wf.k === 'jfs') { if (!signSeen(S, g, x)) return; L = SIGN[f]; tag = 'sign'; }
+    else return; if (!L) return;
+    out.push({open: 1, k: d <= K.NEAR ? 'hand' : 'eye', c: x.c, r: x.r, t: L.t, L, tag, f, p: key(x.c, x.r), sign: wf.k === 'jfs' ? wf.i : null, who: wf.who || null, sex: wf.sex}); });
+  /* ухо: стан за деревьями, крупный зверь в чаще */
+  const hs = heroes(S); if (hs.length) {
+    const camp = S.units.filter(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp' && B.active(u) && u.c != null && u.side !== 'foe');
+    if (camp.length) { const cx = Math.round(camp.reduce((a, u) => a + u.c, 0) / camp.length), cy = Math.round(camp.reduce((a, u) => a + u.r, 0) / camp.length), x = B.cell(S, cx, cy) || camp[0], d = dH(S, x);
+      if (d >= 4 && d <= K.EAR) { const beast = camp.some(u => u.civ.beast || (u.mon && /zver|beast/.test(u.mon.type || ''))) || !camp.some(u => /разбой|тать|лихо|люд|воин/i.test(u.name || '')); const rl = C.foRoll(S, g, `ear|camp|${Math.min(12, d)}`, 7 + d, 'wis', 'Внимательность');
+        if (rl.ok) out.push({open: 1, k: 'ear', c: x.c, r: x.r, t: 'Слышно впереди', ear: beast ? 'den' : 'camp', n: camp.length, who: rl.who, sex: rl.sex, tag: beast ? 'e_beast' : 'e_camp'}); } }
+    S.units.filter(u => u.civ && u.civ.k === 'beast' && u.civ.wild && B.active(u) && u.c != null && (C.WILD_GAME && (C.WILD_GAME[u.civ.game] || {}).charge || u.civ.game === 'boar' || u.civ.game === 'wolf')).forEach(u => { const d = dH(S, u); if (d < 4 || d > 10) return;
+      const rl = C.foRoll(S, g, `ear|b|${u.id}|${Math.min(10, d)}`, 6 + d, 'wis', 'Внимательность'); if (rl.ok) { const y = freeNb(S, u); out.push({open: 1, k: 'ear', c: y.c, r: y.r, t: 'Треск в чаще', ear: 'big', game: u.civ.game, who: rl.who, sex: rl.sex, tag: 'e_beast'}); } }); }
+  return out; };
+
+/* ---------- метки: село и город ---------- */
+const TOWN = {
+  kuznya: {t: 'Кузня', day: ['Из кузни — звон молота, искры летят в дверь.', 'Кузнец гремит у горна; пахнет углём и окалиной.'], night: ['Кузня тёмная, горн присыпан — только угли рдеют в щели.'], near: ['Жар бьёт в лицо. У двери — подковы связками, сломанный серп ждёт починки.']},
+  korchma: {t: 'Корчма', day: ['Корчма: на крыльце сидят, из двери тянет щами.', 'У корчмы — привязаны кони, слышен смех.'], night: ['В корчме ещё горит свет, гудят голоса.'], near: ['За дверью — стук кружек, кто-то тянет песню. Корчмарь кричит на мальчишку.']},
+  hram: {t: 'Храм Ока', day: ['Храм — белёный, над дверью восьмиконечная звезда.'], night: ['Храм тёмен, у двери — лампада.'], near: ['Тихо, пахнет воском. На пороге — следы многих ног: ходят часто.']},
+  kupec: {t: 'Лавка', day: ['Лавка: на прилавке — сукно, горшки, связки лука. Купец зазывает.'], night: ['Лавка закрыта, ставни на засове.'], near: ['Товар разложен напоказ; купец косится — на кошель больше, чем на лицо.']},
+  starosta: {t: 'Двор старосты', day: ['Двор старосты — самый крепкий в селе, ворота резные.'], night: ['У старосты темно, только пёс бренчит цепью.'], near: ['На крыльце — лавка для просителей. Сейчас пусто.']},
+  boyar: {t: 'Хоромы', day: ['Хоромы — с гульбищем, у ворот гридни.'], night: ['В хоромах свет в верхних окнах, у ворот — факел.'], near: ['Гридни у ворот смотрят мимо вас — пока не подойдёте.']},
+  banya: {t: 'Баня', day: ['Баня у воды; из оконца — пар.'], night: ['Баня остыла.'], near: ['Пахнет вениками и дымом. Банщик носит воду.']},
+  melnitsa: {t: 'Мельница', day: ['Мельница машет крыльями, скрипит.'], night: ['Мельница стоит, крылья неподвижны.'], near: ['Мучная пыль везде; мельник в белом, как привидение.']},
+  masterskaya: {t: 'Мастерская', day: ['Мастерская: стружка у порога, стук долота.'], night: ['Мастерская заперта.'], near: ['Внутри — колодки, недоделанная прялка, запах клея.']}};
+const TAGT = {kuznya: 't_kuznya', korchma: 't_korchma', korchma_big: 't_korchma', hram: 't_hram', kupec: 't_kupec', starosta: 't_starosta', boyar: 't_starosta', terem: 't_starosta', banya: 't_banya', melnitsa: 't_melnitsa', masterskaya: 't_masterskaya'};
+const TALK = {good: ['Две бабы у плетня: у кого корова отелилась, кто к кому сватается.', 'Мужики спорят, когда сеять: старики говорят — по черёмухе.', 'Судачат о ярмарке: соль подорожала, а холсты подешевели.'],
+  bad: ['Шепчутся и косятся в вашу сторону: «…это тот, про кого говорили…»', 'Два мужика у плетня: «…таких гнать бы со двора…» — и замолкают, увидев вас.'],
+  oko: ['Говорят вполголоса о служителях Ока: кого-то увели вчера, и не вернули.'], night: ['Кто-то шепчется за углом — слов не разобрать.']};
+const townSpots = function (S, g) { const out = [], Wk = S.walk, hs = heroes(S); if (!hs.length || !S.field) return out; const night = !!Wk.night;
+  const nh = (S.field.houses || []).filter(h => TOWN[h.k === 'korchma_big' ? 'korchma' : h.k === 'terem' ? 'boyar' : h.k] && (h.doors || []).some(d => !d.inner)).map(h => { const d = h.doors.find(z => !z.inner); return {h, d, dist: dH(S, d)}; })
+    .filter(o => o.dist <= K.EYE && (!night || o.h.lit || /korchma/.test(o.h.k))).sort((a, b) => a.dist - b.dist).slice(0, K.TOWN_N);
+  nh.forEach(({h, d, dist}) => { const T0 = TOWN[h.k === 'korchma_big' ? 'korchma' : h.k === 'terem' ? 'boyar' : h.k]; out.push({open: 1, town: 1, k: dist <= 2 ? 'hand' : 'eye', c: d.c, r: d.r, t: T0.t, T: T0, house: h.id, tag: TAGT[h.k], night}); });
+  Object.values(S.field.cells).filter(x => x.t === 'well').forEach(x => { const dist = dH(S, x); if (dist > K.EYE || out.length > K.TOWN_N + 2) return;
+    out.push({open: 1, town: 1, k: dist <= 1 ? 'hand' : 'eye', c: x.c, r: x.r, t: 'Колодец', T: {day: ['Колодец с журавлём; у сруба — бабы с вёдрами.'], night: ['Колодец, журавль чернеет на небе.'], near: ['Вода студёная, ведро на цепи. У колодца узнают все новости первыми.']}, well: 1, tag: 't_well', night}); });
+  /* ухо: двое беседуют поодаль */
+  const pairs = [], PPL = ['muzhik', 'baba', 'starik', 'trader', 'worker'], pp = u => u.side === 'civ' && u.civ && PPL.includes(u.civ.k) && B.active(u) && u.c != null && !u.civ.sleep && !u.gone;
+  const L = S.units.filter(pp), took = new Set(); L.forEach(u => { if (took.has(u.id)) return; const P = u.civ.dpost || u.civ.plan, m0 = P && P.n === 'chat' && P.mate != null && B.U ? B.U(S, P.mate) : null;
+    const m = m0 && pp(m0) && B.dist(u, m0) <= 1 ? m0 : L.find(v => v !== u && !took.has(v.id) && B.dist(u, v) <= 1); if (m) { took.add(u.id); took.add(m.id); pairs.push(u.id < m.id ? [u, m] : [m, u]); } });
+  pairs.forEach(([a, b]) => { const d = dH(S, a); if (d < 3 || d > K.EAR - 2) return; const rl = C.foRoll(S, g, `talk|${a.id}|${Math.min(10, d)}`, 6 + d + (night ? 3 : 0), 'wis', 'Внимательность');
+    if (rl.ok) { const y = freeNb(S, a); out.push({open: 1, town: 1, k: 'ear', c: y.c, r: y.r, t: 'Разговор', ear: 'talk', a: a.id, b: b.id, who: rl.who, sex: rl.sex, tag: 't_talk', night}); } });
+  return out; };
+
+/* ---------- общий вход: в подземелье — как было, на прогулке — эти метки ---------- */
+const fs0 = C.fnSpots;
+C.fnSpots = function (S, g) { if (!S || !S.walk || S.walk.fight || !S.field) return []; if (S.walk.dg) return fs0.apply(this, arguments);
+  try { return S.walk.wild || S.walk.jf ? wildSpots(S, g) : townSpots(S, g); } catch (e) { if (C.BF_DEBUG) console.error(e); return []; } };
+const say0 = C.fnSay;
+C.fnSay = function (S, g, u, spot) { if (!spot || !spot.open) return say0.apply(this, arguments); g = g || G_();
+  const acts0 = () => { try { return C.walkActs ? C.walkActs(S, u) : []; } catch (e) { return []; } };
+  const near = u && u.c != null && B.dist(u, spot) <= (spot.town ? 2 : K.NEAR);
+  let text = '', title = spot.t, acts = [], ctx = {};
+  if (spot.k === 'ear') {
+    if (spot.ear === 'talk') { const bad = C.repOf ? C.repOf(g) <= -2 : false; ctx.bad = bad; const why = bad && C.qpRepWhy ? C.qpRepWhy(g) : [];
+      text = spot.night ? pk(TALK.night, spot.a) : bad ? pk(TALK.bad, spot.a) + (why.length ? ` Слышно: «…${why[why.length - 1]}…»` : '') : (g && g.okoZeal && hsh(spot.a) % 3 === 0 ? pk(TALK.oko, spot.a) : pk(TALK.good, spot.a));
+      text += ` (Прислушал${fem(spot.sex, 'ся', 'ась')} ${spot.who}.)`; }
+    else if (spot.ear === 'camp') text = `Голоса за деревьями, стук котелка, смех. ${spot.n <= 2 ? 'Двое, не больше.' : spot.n <= 4 ? 'Человек пять.' : 'Много — целый стан.'} (Прислушал${fem(spot.sex, 'ся', 'ась')} ${spot.who}.)`;
+    else if (spot.ear === 'den') text = `Из чащи — ворчание и хруст костей. Логово рядом. (Прислушал${fem(spot.sex, 'ся', 'ась')} ${spot.who}.)`;
+    else text = `${{bear: 'Тяжёлый треск, сопение — по чаще идёт кто-то большой.', aurochs: 'Земля вздрагивает: тяжёлые копыта, фырканье.', bison: 'Хруст сучьев, низкое мычание — кто-то огромный пасётся.', boar_sow: 'Хрюканье и визг поросят — кабаниха с выводком, к ней лучше не соваться.', wolf: 'Подвывание, перекличка — волки.', boar: 'Чавканье и хрюканье — кабан роет.'}[spot.game] || 'Треск в чаще.'} (Прислушал${fem(spot.sex, 'ся', 'ась')} ${spot.who}.)`;
+    const ins = insOf(S, g, spot, spot.tag, ctx); return {title, text, ins, acts: [], go: B.dist(u, spot) <= 3 ? null : {c: spot.c, r: spot.r}}; }
+  if (spot.town) { const T0 = spot.T; text = pk(near ? T0.near : spot.night ? T0.night : T0.day, `${spot.c},${spot.r}|${g && g.day}|${near ? 'n' : 'f'}`);
+    if (near) acts = acts0().filter(a => (a.v === 'enter' && a.p === spot.house) || (a.v === 'menu' && a.grp === 'Здесь')).slice(0, 5).map(a => ({label: a.label, p: a.p, v: a.v, dis: a.dis}));
+    const ins = insOf(S, g, spot, spot.tag, ctx); return {title, text, ins, acts, go: near ? null : {c: spot.c, r: spot.r}}; }
+  const L = spot.L || {}; text = pk(near ? L.near : L.far, `${spot.c},${spot.r}|${near ? 'n' : 'f'}`);
+  if (spot.sign != null) { const x = B.cell(S, spot.c, spot.r); if (x && x.wf && x.wf.read) text += ' ' + ((READ[(S.walk.foTrail || {}).kind] || [])[spot.sign] || ''); if (spot.who && !near) text += ` (Заметил${fem(spot.sex, '', 'а')} ${spot.who}.)`; }
+  if (near) acts = acts0().filter(a => a.p === spot.p).map(a => ({label: a.label, p: a.p, v: a.v, dis: a.dis}));
+  const ins = near ? insOf(S, g, spot, spot.tag, ctx) : []; return {title, text, ins, acts, go: near ? null : {c: spot.c, r: spot.r}}; };
+
+/* ---------- действия: прочесть приметы, борть, идол, лабаз, колодец ---------- */
+C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
+C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || Wk.fight || Wk.dg || !(Wk.wild || Wk.jf) || u.lying) return; const used = S.acted ? 'Основное действие уже потрачено.' : '';
+  const cs = [B.cell(S, u.c, u.r)].concat(B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r))).filter(x => x && x.wf);
+  cs.filter(x => x.wf.k === 'jfs' && !x.wf.read && x.wf.seen).slice(0, 2).forEach(x => { const tried = (x.wf.tried || {})[u.id]; out.push({v: 'foRead', p: key(x.c, x.r), label: 'Прочесть приметы', title: `${(SIGN[x.wf.f] || {}).sk || 'Выживание'}: куда ведут.`, grp: 'Дело', dis: used || (tried ? 'Уже пробовал' + fem((u.ref || {}).sex, '', 'а') + ' — пусть посмотрит другой.' : '')}); });
+  cs.filter(x => x.wf.k === 'fsp' && ACTP[x.wf.f] && !x.wf.done).slice(0, 1).forEach(x => { const f = x.wf.f, p = key(x.c, x.r);
+    if (f === 'beetree') out.push({v: 'foHoney', p, label: 'Добыть мёд из борти', title: 'Выживание: дымом выкурить пчёл. Чужая борть — если хозяин узнает, обида.', grp: 'Округа', dis: used});
+    if (f === 'idol') out.push({v: 'foTreba', p, label: 'Оставить требу', title: 'Кусок хлеба, горсть ягод — старому богу. Дух бодрее.', grp: 'Округа', dis: used});
+    if (f === 'labaz') out.push({v: 'foLabaz', p, label: 'Заглянуть в лабаз', title: 'Припас охотника. Взять — значит украсть.', grp: 'Округа', dis: used});
+    if (f === 'well') out.push({v: 'foWell', p, label: 'Заглянуть в колодец', title: 'Поиск: что там на дне.', grp: 'Округа', dis: used}); }); });
+const ck = (u, stat, skill, dc, bonus) => { const h = u.ref || u, r = R.d(20), tot = r + statM(h, stat) + skl(h, skill) + (bonus || 0); return {ok: r === 20 || (r !== 1 && tot >= dc), r, tot}; };
+const give = (u, id, n) => { if (!u.ref || !R.item(id)) return 0; u.ref.inv = u.ref.inv || []; for (let i = 0; i < (n || 1); i++) u.ref.inv.push(id); return n || 1; };
+C.walkDoX.foRead = (S, u, a, t, g) => { g = g || G_(); const x = at(S, a.p); if (!x || !x.wf || x.wf.k !== 'jfs') return 'Тут ничего.'; S.acted = true; const sg = SIGN[x.wf.f] || {}, h = u.ref || {};
+  (x.wf.tried = x.wf.tried || {})[u.id] = 1; let dc0 = K.READ_DC + Math.floor(lvlOf(g) / 3); try { if (Q && Q.dc) { const j = Q.byId(g, S.walk.jf); if (j) dc0 = Q.dc(g, j, -1); } } catch (e) {}
+  const c = ck(u, sg.sk === 'Вера' ? 'wis' : 'wis', sg.sk || 'Выживание', dc0, 2 * prT(h, sg.pr || 'ohotnik'));
+  if (!c.ok) { lg(S, `${nameOf(u)} ${fem(h.sex, 'разглядывает', 'разглядывает')} ${String(sg.t || 'приметы').toLowerCase()} — не разобрать, куда дальше.`, ''); return ''; }
+  x.wf.read = 1; const tr = S.walk.foTrail || {}, line = (READ[tr.kind] || [])[x.wf.i] || 'Дальше — туда.'; lg(S, `${nameOf(u)} читает приметы: ${line}`, 'buff');
+  const next = (S.wildSpots || []).map(q => B.cell(S, q.c, q.r)).find(y => y && y.wf && y.wf.k === 'jfs' && y.wf.i === x.wf.i + 1);
+  const tgt = next || (S.walk.jfT ? B.cell(S, S.walk.jfT.c, S.walk.jfT.r) : null);
+  if (tgt) { if (next) next.wf.seen = 1; S.walk.hints = (S.walk.hints || []).filter(H => H.label !== 'примета' && H.label !== 'цель').concat([{c: tgt.c, r: tgt.r, rad: next ? 2 : 3, col: next ? '#e7c983' : '#ffd36a', label: next ? 'примета' : 'цель'}]); }
+  return ''; };
+C.walkDoX.foHoney = (S, u, a, t, g) => { const x = at(S, a.p); if (!x || !x.wf) return ''; S.acted = true; x.wf.done = 1; S.walk.min = (S.walk.min || 0) + 20; const h = u.ref || {};
+  const c = ck(u, 'wis', 'Выживание', 13, 2 * prT(h, 'zhivotn') + (h.inv || []).some(id => /fakel|kremen/.test(id)) * 2);
+  if (c.ok) { const n = give(u, 'med', 1 + (c.tot >= 18 ? 1 : 0)); lg(S, `${nameOf(u)} выкуривает пчёл дымом и вынимает соты — ${n ? 'мёд в суме' : 'да сот почти пусты'}.`, 'buff'); }
+  else { const dd = Math.max(1, Math.min(R.d(4), (u.hp || 2) - 1)); try { B.damage(S, u, dd, 'пчёлы'); } catch (e) { u.hp = Math.max(1, (u.hp || 2) - dd); } lg(S, `Пчёлы поднимаются тучей — ${nameOf(u)} отскакивает, искусан${fem(h.sex, '', 'а')}, без мёда.`, 'bad'); }
+  return ''; };
+C.walkDoX.foTreba = (S, u, a, t, g) => { g = g || G_(); const x = at(S, a.p); if (!x || !x.wf) return ''; S.acted = true; x.wf.done = 1; const h = u.ref || {};
+  lg(S, `${nameOf(u)} кладёт у подножия идола кусок хлеба. Ветер шевелит плющ — будто кивнули.`, 'buff'); try { if (C.spiritAdd && g) C.spiritAdd(g, 1, 'треба старому богу'); } catch (e) {} return ''; };
+C.walkDoX.foLabaz = (S, u, a, t, g) => { const x = at(S, a.p); if (!x || !x.wf) return ''; S.acted = true; x.wf.done = 1; const id = ['vyalenoe_myaso', 'myaso_1_funt', 'ryba_svezhaya_1_funt', 'griby_1_funt', 'orehi_1_funt'].find(i => R.item(i));
+  if (id && R.rand() < 0.75) { give(u, id, 2); lg(S, `В лабазе — связки припаса. ${nameOf(u)} берёт немного: охотник не досчитается.`, ''); } else lg(S, 'Лабаз пуст — хозяин подъел припас.', ''); return ''; };
+C.walkDoX.foWell = (S, u, a, t, g) => { g = g || G_(); const x = at(S, a.p); if (!x || !x.wf) return ''; S.acted = true; x.wf.done = 1; const c = ck(u, 'wis', 'Поиск', 13);
+  if (c.ok) { const m = 5 + Math.floor(R.rand() * 25); if (g) g.purse = (g.purse || 0) + m; lg(S, `${nameOf(u)} достаёт со дна, зацепив крюком, позеленевший кошель: ${R.priceText ? R.priceText(m) : m}.`, 'buff'); }
+  else lg(S, 'Внизу — чёрная вода и холод. Больше ничего.', ''); return ''; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
