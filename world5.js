@@ -995,10 +995,20 @@ const JOB = (g, S) => { const id = S && S.walk && S.walk.jf; return id ? Q.byId(
 const G_ = () => (C._walkG ? C._walkG() : null);
 const dc = (g, j, add) => { try { return Q.dc(g, j, add || 0); } catch (e) { return 12 + (add || 0); } };
 
-/* ---------- на месте дела: поле или слова ---------- */
+/* ---------- на месте дела: поле или слова ----------
+   Ник 8.12: «чуток больше текстовых — но тех, где события в текстовой части по логике дела ложатся лучше». Поле — где надо
+   выслеживать, красться, драться, искать на земле; слова — где дело в разговоре и в дороге: примирить, вылечить, разузнать,
+   передать весть; доставка и проводы — посередине. Место подправляет: в доме (в сарае, в избе) и за рекой — переправа, сени,
+   разговор через порог — словам сподручнее. */
+K.KIND_P = Object.assign({hunt: 0.92, bandits: 0.92, haunt: 0.9, clear: 0.9, ritual: 0.88, missing: 0.88, retrieve: 0.85, herbs: 0.85,
+  deliver: 0.55, escort: 0.6, investigate: 0.4, message: 0.35, cure: 0.3, peace: 0.25}, K.KIND_P || {});
+C.jfChance = function (j) { if (!j) return K.P; let p = K.KIND_P[j.kind] != null ? K.KIND_P[j.kind] : K.P; const pl = (j.v && j.v.place) || {};
+  if (pl.in) p -= 0.12; if (/за рекой|на острове|за болотом/.test(String(pl.at || ''))) p -= 0.12;
+  return Math.max(0.1, Math.min(0.95, p)); };
+
 C.jfOk = function (g, j) { if (!g || !j || j.status !== 'open' || !KINDS.includes(j.kind) || !j.site || !W.isHex || !W.isHex(g) || !g.pos) return false;
   if (g.pos.c !== j.site.c || g.pos.r !== j.site.r) return false; if (j.stage > 0 && !j.jfField) return false; // начали словами — словами и кончим
-  if (j.jfField == null) j.jfField = (hsh(j.id + '|jf|' + g.camp) % 1000) / 1000 < K.P ? 1 : 0;
+  if (j.jfField == null) j.jfField = (hsh(j.id + '|jf|' + g.camp) % 1000) / 1000 < C.jfChance(j) ? 1 : 0;
   return !!j.jfField; };
 C.jfBegin = function (g, j) { g.curJob = j.id;
   g.twalk = {v: 1, node: g.loc, wild: {c: g.pos.c, r: g.pos.r}, night: !!C.isNight(g), who: null, day: g.day, time: g.time, snap: null, min: 0, jf: j.id};
