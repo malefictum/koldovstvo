@@ -3239,9 +3239,31 @@ if (C.myPeople) { const mp0 = C.myPeople; C.myPeople = function (g) { const out 
 if (Q.giverName) { const gn0 = Q.giverName; Q.giverName = function (j) { try { if (j && j.v && j.v.giver && j.v.giver.tt && !(Q.GIVER[j.giverId] || {}).omen) { const t = j.v.giver.tt || ''; if (t) return `${j.v.giver.n}, ${t}`; } } catch (e) {} return gn0.apply(this, arguments); }; }
 /* хозяин корчмы — тот самый, что за стойкой (town_chains.js: C.tcPerson 'korchmar') */
 const korch = g => { try { const p = C.tcPerson && C.tcPerson(g, 'korchmar'); if (p && p.n) return p; } catch (e) {} return {n: '', sex: 'm', t: 'корчмарь'}; };
-const femK = t => String(t).replace(/Корчмарь (разводит|кивает|качает|ставит|наливает|протирает|подаёт|смеётся|хмурится|вздыхает|пожимает)/g, 'Корчмарка $1').replace(/корчмарь (разводит|кивает|качает|ставит|наливает|протирает|подаёт|смеётся|хмурится|вздыхает|пожимает)/g, 'корчмарка $1').replace(/за спиной корчмаря/g, 'за спиной корчмарки').replace(/у корчмаря/g, 'у корчмарки').replace(/корчмарю/g, 'корчмарке');
+const femK = t => String(t).replace(/Корчмарь (кладёт|разводит|кивает|качает|ставит|наливает|протирает|подаёт|смеётся|хмурится|вздыхает|пожимает)/g, 'Корчмарка $1').replace(/корчмарь (кладёт|разводит|кивает|качает|ставит|наливает|протирает|подаёт|смеётся|хмурится|вздыхает|пожимает)/g, 'корчмарка $1').replace(/за спиной корчмаря/g, 'за спиной корчмарки').replace(/у корчмаря/g, 'у корчмарки').replace(/корчмарю/g, 'корчмарке');
 C.qpFemK = (g, t) => korch(g).sex === 'f' ? femK(t) : t;
 const KW = g => { const p = korch(g); return (p.sex === 'f' ? 'Корчмарка' : 'Корчмарь') + (p.n ? ' ' + first(p.n) : ''); };
+
+/* ---------- чёрная работа без платы (Ник 8.12: «если молва совсем плохая — пусть предложит какое-то мусорное задание без награды,
+   чтобы немного репутацию в глазах исправить») ---------- */
+C.QP.CHORE_GAP = C.QP.CHORE_GAP || 3;
+/* за что молва: последние худые слова места (чтобы игрок знал, чем испортил) */
+if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
+  try { if (g && node && d < 0 && why) { g.repWhy = g.repWhy || {}; const L = g.repWhy[node] = (g.repWhy[node] || []).filter(x => x !== why); L.push(why); if (L.length > 4) L.shift(); } } catch (e) {} return r; }; }
+C.qpRepWhy = (g, at) => ((g.repWhy || {})[at || g.loc] || []).slice(-3);
+const CHORES = [
+  {t: 'Вычистить хлев у корчмы', say: 'Полдня вилами и лопатой: навоз, гнилая солома, крысиные гнёзда. К вечеру хлев чист, а от вас несёт так, что собаки чихают.'},
+  {t: 'Натаскать воды и дров на всю корчму', say: 'Колодец, вёдра, колода, топор — и снова колодец. Спина ноет, руки в мозолях. Люди смотрят из окон и молчат, но уже без прежней злобы.'},
+  {t: 'Вычерпать выгребную яму', say: 'Работа, за которую никто не берётся, — и вы берётесь. Вонь такая, что слезятся глаза. Зато на вас впервые смотрят без презрения: так не делают те, кто задирает нос.'},
+  {t: 'Разобрать завал у моста', say: 'Брёвна, камни, тина — до темноты. Мужики сперва смотрят издали, потом один молча берётся за другой конец бревна. Потом второй.'},
+  {t: 'Поправить ограду у вдовьей избы', say: 'Колья, лыко, топор. Вдова выносит квасу, ничего не говорит, только смотрит долго. К вечеру об этом знает всё село.'},
+  {t: 'Помочь похоронить старика-бобыля', say: 'Некому было рыть. Вы роете — в мёрзлой, каменистой земле, до кровавых мозолей. Над могилой стоят только вы да собака старика.'}];
+C.qpChoreOk = (g, at) => { at = at || g.loc; if (!C.repOf || C.repOf(g, at) > -2) return ''; const L = (g.qpChore || {})[g.camp + '|' + at]; if (L != null && (g.day || 1) - L < C.QP.CHORE_GAP) return 'на сегодня работы нет'; return 'ok'; };
+C.qpChore = function (g) { const at = g.loc; if (C.qpChoreOk(g, at) !== 'ok') return null; const c = pk(CHORES, `${at}|${g.day}`);
+  g.qpChore = g.qpChore || {}; g.qpChore[g.camp + '|' + at] = g.day || 1;
+  try { if (C.passH) C.passH(g, 6); else if (C.pass) C.pass(g, 1); } catch (e) {}
+  try { (C.alive ? C.alive(g) : g.heroes || []).forEach(h => { if (C.grimeAdd) C.grimeAdd(h, 2); }); } catch (e) {}
+  try { C.repAdd(g, at, 1, 'взялись за чёрную работу задаром'); } catch (e) {}
+  const t = `${c.t} — без платы. ${c.say}`; try { C.note(g, t); } catch (e) {} g._qpChoreSay = {t, d: g.day}; return t; };
 /* ---------- корчмарь: кто оставил дело, где его искать ---------- */
 const WHERE = {starosta: 'изба старосты — против колодца', tiun: 'тиунов двор — с резными воротами', zhritsa: 'у капища, за околицей', okovets: 'у дома Ока — знак на воротах не спутаешь',
   vdova: 'вдовья изба на краю', korchmar: ''};
@@ -3265,7 +3287,10 @@ const regQP = camp => { if (camp && camp.scenes) Object.keys(QP_SC).forEach(k =>
 Object.values(C.CAMPS).forEach(regQP);
 if (C.register) { const rg0 = C.register; C.register = function (camp) { const r = rg0.apply(this, arguments); regQP(camp); return r; }; }
 if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
-  try { if (id === 'q_board' && sc && sc.lines && sc.lines.length) { const offers = Q.board(g) || []; if (!offers.length && C.repOf && C.repOf(g) <= -3) { sc.lines[0] = ['n', KW(g) + ' протирает кружку и не поднимает глаз: «Нет для вас ничего. После того, что было, люди вам своих дел не доверят. Поправьте молву — тогда приходите»']; } const kk = offers.filter(j => j.viaKorch).length; if (kk) sc.lines[0] = ['n', (kk === 1 ? KW(g) + ' кивает на стойку: «Есть одно дело — человек оставил, сам ушёл. Глянете?»' : `${KW(g)} выкладывает на стойку бирки с зарубками: «Люди дела оставили — сами по своим заботам разошлись. ${kk === 2 ? 'Два' : kk === 3 ? 'Три' : 'Несколько'} нынче. Глядите, кому что»`) + (kk < offers.length ? ' А кое-кто ждёт вас и сам — вон, за дальним столом.' : '')]; } } catch (e) {}
+  try { if (id === 'q_board' && sc && sc.lines && sc.lines.length) { const offers = Q.board(g) || []; if (g._qpChoreSay && g._qpChoreSay.d === g.day) sc.lines.splice(1, 0, ['n', g._qpChoreSay.t]); if (C.repOf && C.repOf(g) <= -2) { const ok = C.qpChoreOk(g); if (!offers.length) sc.lines[0] = ['n', KW(g) + ' протирает кружку и не поднимает глаз: «Нет для вас дел. После того, что было, люди вам своего не доверят.' + (ok === 'ok' ? ' Хотите, чтоб смотрели иначе, — есть чёрная работа. Задаром. Такую тут никто не берёт»' : ' Приходите через день-другой — может, найдётся чёрная работа»')];
+      if (ok === 'ok' && offers.length) sc.lines.push(['n', KW(g) + ' добавляет вполголоса: «А хотите, чтоб смотрели иначе, — есть чёрная работа. Задаром»']);
+      { const W = C.qpRepWhy(g); if (W.length) sc.lines.push(['n', `Люди помнят: ${W.join('; ')}.`]); }
+      if (ok === 'ok' && Array.isArray(sc.choices)) sc.choices.unshift({i: 990301, t: 'Взяться за чёрную работу — задаром', label: 'Взяться за чёрную работу — задаром', do: g2 => { C.qpChore(g2); return 'q_board'; }}); } const kk = offers.filter(j => j.viaKorch).length; if (kk) sc.lines[0] = ['n', (kk === 1 ? KW(g) + ' кивает на стойку: «Есть одно дело — человек оставил, сам ушёл. Глянете?»' : `${KW(g)} выкладывает на стойку бирки с зарубками: «Люди дела оставили — сами по своим заботам разошлись. ${kk === 2 ? 'Два' : kk === 3 ? 'Три' : 'Несколько'} нынче. Глядите, кому что»`) + (kk < offers.length ? ' А кое-кто ждёт вас и сам — вон, за дальним столом.' : '')]; } } catch (e) {}
   /* корчмарка — так и пишем: «за спиной корчмарки», «Корчмарка разводит руками» */
   try { if (sc && sc.bg === 'tavern' && Array.isArray(sc.lines) && korch(g).sex === 'f') sc.lines = sc.lines.map(l => Array.isArray(l) && typeof l[1] === 'string' ? [l[0], femK(l[1])] : l); } catch (e) {}
   try { if (id === 'q_offer' && sc && Array.isArray(sc.choices)) sc.choices = sc.choices.map(c => (c && /^Взяться$/.test(c.label || c.t || '') && typeof c.do === 'function') ? Object.assign({}, c, {do: function (g2) { const back = c.do.apply(this, arguments); if (g2 && g2._qpSay && !g2._qpSay.back) { g2._qpSay.back = back; return 'qp_korch'; } return back; }}) : c); } catch (e) {}
@@ -3278,8 +3303,8 @@ G.Q = Q; G.C = C;
    Рассказчика текста не видел»).
    • Ночь супругов под крышей (inn_spouse.js) и лесной жены (forest_companion.js) была только в записях — теперь она видна
      рассказом в начале следующей сцены (наутро).
-   • Спутник-любовник (близкие, ухаживание — те же, с кем можно уединиться на привале: C.campPairs, intimacy.js): у ночлега —
-     «Заночевать: горница на двоих — с …». Согласие — как на привале (нрав, вера); ночь — в горнице, а не у костра.
+   • Спутник-любовник (близкие, ухаживание — те же, с кем можно уединиться на привале: C.campPairs, intimacy.js): ночлег один —
+     «Снять», а потом спросят: лечь одной (одному) или позвать его (её) с собой. Согласие — как на привале (нрав, вера); ночь — в горнице, а не у костра.
    • Знакомая (знакомый) из места (kvLoc): кроме «Остаться на ночь» у неё — «Остаться на ночь — позвать в корчму»: горница на
      двоих за плату отряда. Мужней жене так спокойнее (муж не застанет), но корчма глазаста: изредка — пересуды и худая молва.
    Правила те же, что у ночи дома: однополых — нет, под чарами — нет (charms.js режет «Остаться на ночь…»), по времени —
@@ -3306,12 +3331,14 @@ if (C.fcNightAll) { const fc0 = C.fcNightAll; C.fcNightAll = function (g, where)
 /* ---------- спутник-любовник: горница на двоих ---------- */
 const FADE = ['В горнице гаснет лучина. {n} задвигает засов и оборачивается к {h_d}… Ночь проходит.', 'Внизу ещё гудит корчма, кто-то тянет песню. Здесь, наверху, — только двое. Ночь проходит…',
   'Корчмарь, ни о чём не спрашивая, подаёт один ключ на двоих. Ночь проходит…'];
-const MORN = ['Утром {n} спускается к общему столу, напевая под нос, и корчмарь прячет улыбку в бороду.', 'Наутро {n} и {h} выходят из горницы порознь — и всё равно весь отряд всё понимает.'];
+const MORN = ['Потом {n} спускается к общему столу, напевая под нос, и корчмарь прячет улыбку в бороду.', '{n} и {h} выходят из горницы порознь — и всё равно весь отряд всё понимает.'];
 const lo0 = C.lodge;
 C.lodge = function (g) { const want = g && g._innWith; if (g) delete g._innWith; const r = lo0.apply(this, arguments);
+  /* позвала сама — ночного стука в дверь (close_life: cl_slip) уже не будет */
+  try { if (want && g.clSlip && g.clSlip.place === 'inn' && !g.clSlip.shown) delete g.clSlip; } catch (e) {}
   try { if (want && C.kvCampNight) { const m = (g.mercs || []).find(x => x && x.id === want && !x.dead); if (m) { const K = C.KVT || {}, a = K.campFade, b = K.campMorning; K.campFade = FADE; K.campMorning = MORN; let res = null;
         g._innPlace = 1; try { res = C.kvCampNight(g, m); } finally { K.campFade = a; K.campMorning = b; delete g._innPlace; }
-        if (res && res.text) keep(g, res.text); else if (res && res.err) keep(g, `${m.name} этой ночью ночует отдельно.`); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        if (res && res.text) keep(g, res.text); else keep(g, `${m.name} качает головой: «Не сегодня». Ночует ${m.sex === 'f' ? 'она' : 'он'} отдельно.`); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
 
 /* ---------- знакомая из места: позвать в корчму ---------- */
@@ -3338,8 +3365,20 @@ C.innLoveNight = function (g, rid) { const r = C.kvLocOf && C.kvLocOf(g, rid); i
 /* ночь в корчме — и генератор ночи о корчме, а не об избе или костре */
 if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { try { if (g && g._innPlace && o && !o.place) o = Object.assign({}, o, {place: 'korchma'}); } catch (e) {} return ka0.call(this, g, h, o); }; }
 /* ---------- сцена: ночь вдвоём ---------- */
-const IN_SC = {inn_night: g => { const N0 = g._innNight || {L: []}; return {title: 'Ночь под крышей', bg: 'tavern', lines: N0.L.map(t => ['n', t]),
-  choices: [{t: 'Утро', do: g2 => { const b = (g2._innNight && g2._innNight.back) || 'map'; delete g2._innNight; return b; }}]}; }};
+const nameI = m => (C.Q && C.Q.decl ? C.Q.decl(first(m.name), m.sex).a : first(m.name));
+/* Ник 8.12: «не дубли комнат, а просто СНЯТЬ — и диалог: самому или предложить вместе; партнёр может отказаться или согласиться» */
+let PEND = null;
+const runPend = (g2, withId) => { const P = g2._innPend; delete g2._innPend; if (!P) return 'map'; let c = PEND && PEND.k === P.k ? PEND.c : null; PEND = null;
+  if (!c) { let sc = null; try { sc = C.sceneOf(g2, P.sc); } catch (e) { sc = null; } c = sc && sc.choices.find(x => x && x.inn && x.i === P.i); } if (!c) return P.sc || 'map'; g2._innAsk = 1; if (withId) g2._innWith = withId; let back; try { back = c.do(g2); } finally { delete g2._innAsk; }
+  const N0 = g2._innNight; if (back !== 'inn_night' && N0 && N0.L && N0.L.length) { N0.back = back; return 'inn_night'; } return back; };
+const IN_SC = {inn_ask: g => { const P = g._innPend || {}; let L = []; try { L = (C.campPairs(g) || []).filter(x => x && x.kv && x.m && x.hero); } catch (e) { L = []; }
+    const one = L.length === 1 ? L[0] : null;
+    return {title: 'Горница', bg: 'tavern', lines: [['n', one ? `Корчмарь кладёт на стойку ключ. ${one.hero.name} оглядывается: ${one.m.name} стоит рядом и делает вид, что смотрит на огонь.` : 'Корчмарь кладёт на стойку ключи. Кто с кем ночует — решайте сами.']],
+      choices: L.map((x, k) => ({i: 10 + k, t: `${x.hero.name}: позвать ${nameI(x.m)} с собой`, do: g2 => runPend(g2, x.m.id)}))
+        .concat([{i: 1, t: L.length > 1 ? 'Лечь каждому порознь' : `${one ? one.hero.name + ': лечь ' + (one.hero.sex === 'f' ? 'одной' : 'одному') : 'Лечь порознь'}`, do: g2 => runPend(g2, null)},
+          {i: 2, t: 'Передумать', do: g2 => { const b = (g2._innPend && g2._innPend.sc) || 'map'; delete g2._innPend; return b; }}])}; },
+  inn_night: g => { const N0 = g._innNight || {L: []}; return {title: 'Ночь под крышей', bg: 'tavern', lines: N0.L.map(t => ['n', t]),
+  choices: [{t: 'Проснуться', do: g2 => { const b = (g2._innNight && g2._innNight.back) || 'map'; delete g2._innNight; return b; }}]}; }};
 const regIN = camp => { if (camp && camp.scenes) Object.keys(IN_SC).forEach(k => { camp.scenes[k] = IN_SC[k]; }); };
 Object.values(C.CAMPS || {}).forEach(regIN);
 if (C.register) { const rg0 = C.register; C.register = function (camp) { const r = rg0.apply(this, arguments); regIN(camp); return r; }; }
@@ -3348,14 +3387,10 @@ const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!g || !sc || !Array.isArray(sc.choices)) return sc;
     /* ночлег: после «Снять» — своя короткая сцена с рассказом о ночи (следующую сцену место может подменить) */
-    if (sc.choices.some(c => c && c.inn)) sc.choices = sc.choices.map(c => (c && c.inn && typeof c.do === 'function' && !c._innWrap) ? Object.assign({}, c, {_innWrap: 1, do: function (g2) { const back = c.do.apply(this, arguments);
+    if (sc.choices.some(c => c && c.inn)) sc.choices = sc.choices.map(c => (c && c.inn && typeof c.do === 'function' && !c._innWrap) ? Object.assign({}, c, {_innWrap: 1, do: function (g2) {
+      try { if (g2 && !g2._innAsk && !g2.net && !c.dis && C.campPairs && (C.campPairs(g2) || []).some(x => x && x.kv && x.m && x.hero)) { const k = Date.now() + '' + Math.random(); PEND = {k, c}; g2._innPend = {sc: id, i: c.i, k}; return 'inn_ask'; } } catch (e) {}
+      const back = c.do.apply(this, arguments);
       try { const N0 = g2 && g2._innNight; if (N0 && N0.L && N0.L.length) { N0.back = back; return 'inn_night'; } } catch (e) {} return back; }}) : c);
-    /* горница на двоих с любовником-спутником */
-    const base = sc.choices.find(c => c && c.inn && c.inn.id === 'peasant');
-    if (base && C.campPairs && !g.net) { let P = []; try { P = (C.campPairs(g) || []).filter(x => x && x.kv && x.m && x.hero); } catch (e) { P = []; }
-      P.forEach((x, k) => sc.choices.splice(sc.choices.indexOf(base) + 1 + k, 0, Object.assign({}, base, {i: (base.i || 0) * 10 + 7 + k, inn: Object.assign({}, base.inn, {with: x.m.id, withN: `вдвоём с ${(C.Q && C.Q.decl ? C.Q.decl(first(x.m.name), x.m.sex).i : first(x.m.name))}`}),
-        label: `Заночевать: горница на двоих — ${x.hero.name} с ${(C.Q && C.Q.decl ? C.Q.decl(first(x.m.name), x.m.sex).i : first(x.m.name))}`, t: undefined,
-        do: (g2, ctx) => { g2._innWith = x.m.id; return base.do(g2, ctx); }}))); }
     /* знакомая из места: позвать в корчму */
     if (id === 'kv_local') { const r = C.kvLocOf && C.kvLocOf(g, g.kvCur); const ni = sc.choices.findIndex(c => c && /^Остаться на ночь$/.test(c.label || c.t || ''));
       if (r && ni >= 0) { const why = C.innLoveWhy(g, r); if (why !== 'корчмы тут нет') { const b = sc.choices[ni];
