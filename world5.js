@@ -3596,3 +3596,153 @@ if (C.dndbSheet) { const sh0 = C.dndbSheet; C.dndbSheet = function (g, h) { let 
   return s; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* bf_noise.js */
+/* Колдовство — шум и перекличка (Ник 8.12: «радиусы шумов должны быть тоже. Враги, если тебя услышали, могут начать
+   перекрикиваться. Нежити, например, не нужно вас видеть — она идёт и на шум». «Та всё можно сделать»).
+   Было: заметил один — тревога у всех разом (BF.alarm), а после тревоги каждый враг с порога знал, где отряд.
+   Стало (большое поле и подземелье одним полем):
+   • ТРЕВОГА НЕ ВЕЗДЕСУЩА. Знают о вас только заметившие и те, кто слышал их крик (двенадцать шагов; сквозь камень и стены —
+     вдвое хуже) или шум схватки. Прочие (дальняя камора, другой конец поля) остаются в неведении и стоят, как стояли.
+   • УСЛЫШАЛ — НЕ ЗНАЧИТ УВИДЕЛ. Шаги, удары, чары — у каждого свой радиус (bf_search: BF.noiseOf); сквозь стены — вдвое хуже.
+     Не ведавший враг, услышав, оборачивается и идёт проверить, где шумело. Человек при этом окликает своих («Слышал? Там
+     кто-то есть!») — и уже они идут туда же. Дошёл, никого не нашёл — постоит и успокоится.
+   • И ДО ТРЕВОГИ (скрытный подход): кто не на посту и не спит — услышав шаг, идёт глянуть (как на камешек); часовой —
+     оборачивается.
+   • НЕЖИТЬ — НА ЗВУК. Ей не нужен свет и не нужен взгляд: слышит в полтора раза дальше, живое тепло чует в двух шагах
+     сквозь любую тьму, идёт на шум сразу, не перекликается (молча). Против неё помогает тишина, а не темнота.
+   • ОТРЯД ТОЖЕ СЛЫШИТ. Крик за стеной — строка в рассказе и знак на поле там, откуда кричали; враг, что идёт в темноте, —
+     знак «там кто-то есть» (bf_search: BF.heardMarks). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !B.BF || !B.ai || !BF0()) return;
+function BF0() { return B.BF && B.BF.alarm && B.BF.sentry; }
+const BF = B.BF;
+BF.NZ = Object.assign({shout: 12, wall: 2, undead: 1.5, warm: 2, calm: 3, peek: 3}, BF.NZ || {});
+const K = () => BF.NZ;
+const big = S => !!(S && S.field && S.field.big);
+const tick = S => S.bfTick || 0;
+const pick = a => a[Math.floor(R.rand() * a.length)];
+const nameOf = u => String((u && u.name) || '').split(',')[0];
+const ends = u => (/а$|я$/.test(nameOf(u)) ? 'а' : '');
+const dead = u => !!(u && (u.undead || u.group === 'нежить' || (u.ref && u.ref.group === 'нежить')));
+const beast = u => !!(u && (u.group === 'звери' || (u.ref && u.ref.group === 'звери')));
+const asleep = f => !!((f.conds && f.conds.sleep) || f.bfWatch === 'sleep');
+const deaf = f => !!(f.conds && f.conds.deaf);
+const foes = S => S.units.filter(u => u.side === 'foe' && B.active(u) && u.c != null && !u.bfRout);
+const party = S => S.units.filter(u => u.side === 'party' && B.active(u) && u.c != null);
+/* слышимое расстояние: сквозь стену — вдвое дальше */
+BF.hearD = function (S, a, b) { const d = B.dist(a, b); let clear = true; try { clear = BF.lineOK ? BF.lineOK(S, a, b) : true; } catch (e) { clear = true; } return clear ? d : d * K().wall; };
+const earMul = f => (dead(f) ? K().undead : 1) * (f.cls === 'lovchiy' ? 1.2 : 1);
+const hears = (S, f, p, rad) => !deaf(f) && !(asleep(f) && !dead(f) && rad < 6) && BF.hearD(S, f, p) <= rad * earMul(f);
+/* видит ли не ведающий (bf_escape: BF.foeSees молчит, пока враг «не знает») */
+const seesRaw = (S, f, h) => { try { return BF.foeSees(S, Object.assign({}, f, {bfUnaware: 0}), h); } catch (e) { return false; } };
+/* нежить чует живое тепло вплотную, сквозь тьму */
+const warm = (S, f, h) => dead(f) && B.dist(f, h) <= K().warm && !(h.fx && h.fx.deathMask);
+
+/* ---------- шум отряда: пишем всегда (и в скрытности) ---------- */
+const nz = (S, p, rad, by) => { if (!S || !p || p.c == null || !rad) return; (S.bfNz = S.bfNz || []).push({c: p.c, r: p.r, rad, t: tick(S), round: S.round, by}); if (S.bfNz.length > 40) S.bfNz = S.bfNz.slice(-40); };
+const mv0 = B.move;
+B.move = function (S, u, c, r) { const from = u && u.c != null ? {c: u.c, r: u.r} : null; const res = mv0.apply(this, arguments);
+  try { if (big(S) && !S.walk && u && u.side === 'party' && from && (u.c !== from.c || u.r !== from.r)) nz(S, u, BF.stepRad ? BF.stepRad(S, u) : 2, u.id); } catch (e) {}
+  return res; };
+const at0 = B.attack;
+B.attack = function (S, u, t) { const res = at0.apply(this, arguments); try { if (big(S) && !S.walk && u && u.side === 'party') nz(S, t || u, (BF.SRCH && BF.SRCH.melee) || 6, u.id); } catch (e) {} return res; };
+if (B.Spells && B.Spells.cast) { const cs0 = B.Spells.cast; B.Spells.cast = function (S, u, s, target) { const res = cs0.apply(this, arguments);
+  try { if (big(S) && !S.walk && u && u.side === 'party') nz(S, target && target.c != null ? target : u, BF.spellNoise ? BF.spellNoise(s) : 8, u.id); } catch (e) {} return res; }; }
+const freshNz = (S, f, since) => (S.bfNz || []).filter(n => n.t >= since && hears(S, f, n, n.rad));
+const freshShout = (S, f, since) => (S.bfShout || []).filter(n => n.t >= since && n.by !== f.id && !deaf(f) && !dead(f) && BF.hearD(S, f, n) <= K().shout);
+
+/* ---------- крик: свои слышат, отряд — тоже ---------- */
+const CALL = {seen: ['«Вон он! Сюда!»', '«Здесь они! Ко мне!»', '«Чужие! Сюда, братцы!»'],
+  heard: ['«Слышал? Там кто-то есть!»', '«Тихо!.. Там, у хода, — шорох. Глянем?»', '«Эй! Кто там бродит?»', '«Слыхали? Будто ходит кто…»']};
+BF.callOut = function (S, f, p, why, quiet) { if (!f || dead(f) || f.bfCallR === S.round) return false; f.bfCallR = S.round; if (f.bfShoutR === S.round) quiet = true;
+  (S.bfShout = S.bfShout || []).push({by: f.id, c: p.c, r: p.r, t: tick(S)}); if (S.bfShout.length > 20) S.bfShout = S.bfShout.slice(-20);
+  const sees = party(S).some(h => B.dist(h, f) <= 1 || (BF.foeSees && BF.foeSees(S, Object.assign({}, h, {side: 'foe', bfRout: 0, bfUnaware: 0}), f)));
+  const say = beast(f) ? pick(['Протяжный вой — где-то отзываются.', 'Рык — и в темноте отвечают.']) : pick(CALL[why] || CALL.heard);
+  if (quiet) {}
+  else if (sees) B.log(S, `${nameOf(f)} кричит своим: ${say}`, '', 'крик: свои в двенадцати шагах слышат (сквозь стены — хуже)');
+  else if (party(S).some(h => BF.hearD(S, h, f) <= K().shout + 2)) { B.log(S, beast(f) ? say : `Где-то впереди, за стеной, кричат: ${say}`, 'bad', 'вы слышите крик — там враг');
+    try { S.bfHeard = (S.bfHeard || []).filter(m => m.id !== f.id).concat({id: f.id, c: f.c, r: f.r, t: tick(S), cry: 1}).slice(-20); } catch (e) {} }
+  return true; };
+
+/* ---------- тревога — по слуху, не везде ---------- */
+const al0 = BF.alarm;
+BF.alarm = function (S, who, first, why) {
+  const st = S && S.stealth; const was = st && st.on && !st.alarm;
+  const unaware = was ? foes(S).filter(f => f.bfUnaware).map(f => ({f, w: f.bfWatch})) : [];
+  const r = al0.apply(this, arguments);
+  try { if (!was || !S.field || !big(S)) return r;
+    const spot = party(S)[0]; const who0 = (who || []).filter(Boolean);
+    /* кто знает: заметившие; слышавшие их крик; слышавшие схватку и вспышку (вокруг отряда) */
+    const know = new Set(who0.map(f => f.id));
+    who0.forEach(f => { if (!dead(f)) BF.callOut(S, f, spot || f, 'seen', true); });
+    const loudR = first ? ((BF.SRCH && BF.SRCH.melee) || 6) : 3;
+    unaware.forEach(({f}) => { if (know.has(f.id)) return;
+      const byCry = who0.some(w => !dead(w) && !deaf(f) && !dead(f) && BF.hearD(S, f, w) <= K().shout);
+      const byFight = party(S).some(h => hears(S, f, h, loudR)) || (S.bfNz || []).filter(n => n.round >= S.round - 1).some(n => hears(S, f, n, n.rad));
+      if (byCry || byFight) know.add(f.id); });
+    unaware.forEach(({f, w}) => { if (know.has(f.id)) { f.bfSpot = spot ? {c: spot.c, r: spot.r} : f.bfSpot; f.bfSpot0 = 1; return; }
+      f.bfUnaware = 1; if (w) f.bfWatch = w; if (f.bfWoke && w === 'sleep') delete f.bfWoke; f.bfQuiet = 1; f.bfSpot0 = 1; });
+  } catch (e) { if (C && C.BF_DEBUG) console.error(e); }
+  return r; };
+
+/* конец скрытности (bf_stealth: BF.stealthEnd) снимает неведение со всех — кто не слышал, тот так и не знает */
+if (BF.stealthEnd) { const se1 = BF.stealthEnd; BF.stealthEnd = function (S) { const q = (S && S.units || []).filter(u => u.bfQuiet && u.bfUnaware).map(u => [u, u.bfWatch]);
+  const r = se1.apply(this, arguments); try { q.forEach(([u, w]) => { u.bfUnaware = 1; if (w) u.bfWatch = w; if (u.conds) delete u.conds.surprised; }); } catch (e) {} return r; }; }
+/* ---------- скрытный подход: услышал шаг — глянуть ---------- */
+const se0 = BF.sentry;
+BF.sentry = function (S, f) {
+  try { if (f && f.bfUnaware && !asleep(f) && S.stealth && S.stealth.on && !S.stealth.alarm) {
+      const since = f.bfHearT != null ? f.bfHearT : tick(S) - 1; f.bfHearT = tick(S);
+      const N = freshNz(S, f, since).filter(n => n.round >= S.round - 1).sort((a, b) => B.dist(a, f) - B.dist(b, f))[0];
+      if (N && !party(S).some(h => seesRaw(S, f, h))) { if (BF.lookAt) BF.lookAt(f, N);
+        if (dead(f) || f.bfWatch !== 'post') { const steps = dead(f) ? (f.steps || 4) : K().peek;
+          const reach = B.reach(S, f); let best = null; for (const k in reach) { const x = reach[k]; if (B.unitAt(S, x.c, x.r) || B.dist(x, f) > steps) continue; const d = B.dist(x, N); if (!best || d < best.d) best = {c: x.c, r: x.r, d}; }
+          if (best && (best.c !== f.c || best.r !== f.r)) { const keep = S.stealth.on; mv0.call(B, S, f, best.c, best.r); S.stealth.on = keep; }
+          if (!f.bfPeekSaid || f.bfPeekSaid < S.round - 2) { f.bfPeekSaid = S.round; if (party(S).some(h => BF.hearD(S, h, f) <= 10))
+            B.log(S, dead(f) ? pick([`${nameOf(f)} медленно поворачивает голову на звук — и идёт.`, `Что-то шаркает в темноте — на шум.`]) : pick([`${nameOf(f)} прислушивается и идёт глянуть, что там.`, `${nameOf(f)}: «Кто там?..» — и шаги в вашу сторону.`]), '', 'услышал шаг: идёт проверить, но ещё не знает о вас'); } }
+        if (party(S).some(h => seesRaw(S, f, h) || warm(S, f, h))) { const h = party(S).find(x => seesRaw(S, f, x) || warm(S, f, x)); BF.alarm(S, [f], false, dead(f) ? `${nameOf(f)} нащупывает живое тепло — и бросается!` : `${nameOf(f)} подходит — и видит ${nameOf(h)}. Крик!`); }
+        return; } } } catch (e) { if (C && C.BF_DEBUG) console.error(e); }
+  return se0.apply(this, arguments); };
+
+/* ---------- после тревоги: кто не знает — стоит, слушает; услышал — идёт глянуть и окликает своих ---------- */
+const ai0 = B.ai;
+B.ai = function (S, u) {
+  if (!u || u.side !== 'foe' || !u.bfUnaware || !big(S) || S.walk || (S.stealth && S.stealth.on && !S.stealth.alarm)) return ai0.apply(this, arguments);
+  try {
+    const since = u.bfHearT != null ? u.bfHearT : tick(S) - 1; u.bfHearT = tick(S);
+    const P = party(S), h = P.find(x => seesRaw(S, u, x) || warm(S, u, x));
+    if (h) { delete u.bfUnaware; delete u.bfQuiet; u.bfSpot = {c: h.c, r: h.r}; u.bfSpot0 = 1; BF.callOut(S, u, h, 'seen');
+      if (!dead(u)) B.log(S, pick([`${nameOf(u)} замечает вас.`, `${nameOf(u)} вскидывается: чужие!`]), 'bad', 'заметил');
+      return ai0.apply(this, arguments); }
+    if (asleep(u) && !dead(u)) { const loud = freshNz(S, u, since).filter(n => n.rad >= 8); if (!loud.length) { S.acted = true; return; } if (u.conds) delete u.conds.sleep; u.bfWatch = 'idle'; B.log(S, `${nameOf(u)} просыпается от шума.`, '', 'разбудил шум'); }
+    const N = freshNz(S, u, since).concat(freshShout(S, u, since)).sort((a, b) => BF.hearD(S, a, u) - BF.hearD(S, b, u))[0];
+    if (N) { delete u.bfUnaware; delete u.bfQuiet; u.bfSpot = {c: N.c, r: N.r}; u.bfSpot0 = 1; u.bfCalm = 0; if (BF.lookAt) BF.lookAt(u, N);
+      if (!dead(u)) BF.callOut(S, u, N, 'heard');
+      else if (P.some(x => BF.hearD(S, x, u) <= 10)) B.log(S, pick([`${nameOf(u)} поворачивается на звук и идёт — медленно, неотвратимо.`, 'В темноте что-то шаркает — на шум.']), 'bad', 'нежить идёт на звук');
+      else if (!u.bfHeardSaid) B.log(S, `${nameOf(u)} услышал${ends(u)} — и идёт на звук.`, '', 'услышал: идёт проверить');
+      B.goNear(S, u, u.bfSpot); S.acted = true; return; }
+    S.acted = true; return;
+  } catch (e) { if (C && C.BF_DEBUG) console.error(e); return ai0.apply(this, arguments); }
+};
+/* после тревоги: нежить идёт на шум (bf_search ведёт на шум тех, кто знает; нежить ещё и слышит дальше и чует тепло) */
+const ai1 = B.ai;
+B.ai = function (S, u) {
+  try { if (u && u.side === 'foe' && dead(u) && !u.bfUnaware && big(S) && !S.walk && !(S.stealth && S.stealth.on && !S.stealth.alarm)) {
+      const h = party(S).find(x => warm(S, u, x)); if (h) u.bfSpot = {c: h.c, r: h.r};
+      const since = u.bfDeadT != null ? u.bfDeadT : tick(S) - 1; u.bfDeadT = tick(S);
+      const N = freshNz(S, u, since).sort((a, b) => BF.hearD(S, a, u) - BF.hearD(S, b, u))[0];
+      if (N && !party(S).some(x => BF.foeSees(S, u, x))) { u.bfSpot = {c: N.c, r: N.r}; } } } catch (e) {}
+  return ai1.apply(this, arguments); };
+/* дошёл, никого — успокоился: через несколько кругов без шума и взгляда снова «не знает» */
+const nx0 = B.next;
+B.next = function (S) { const r = nx0.apply(this, arguments);
+  try { if (big(S) && !S.walk && !(S.stealth && S.stealth.on)) foes(S).forEach(f => { if (f.bfUnaware || !f.bfSpot0) return;
+      const seen = party(S).some(h => BF.foeSees(S, f, h) || warm(S, f, h)); const heard = (S.bfNz || []).some(n => n.t >= tick(S) - 2 && hears(S, f, n, n.rad));
+      if (seen || heard || B.dist(f, f.bfSpot || f) > 1) { f.bfCalm = 0; return; }
+      if (f.bfCalmR === S.round) return; f.bfCalmR = S.round; f.bfCalm = (f.bfCalm || 0) + 1; if (f.bfCalm >= K().calm) { f.bfUnaware = 1; f.bfCalm = 0; f.bfWatch = 'idle'; if (party(S).some(h => BF.hearD(S, h, f) <= 10) && !dead(f)) B.log(S, `${nameOf(f)} ворчит: «Почудилось», — и возвращается.`, '', 'никого не нашёл — успокоился'); } }); } catch (e) {}
+  return r; };
+G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);

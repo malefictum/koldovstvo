@@ -47700,6 +47700,10 @@ const loud = u => !!(u && u.look && /mail|scale|lamellar/.test(u.look.base || ''
 BF.loud = loud;
 const dark = S => !!(S.field.night || (S.wx && S.wx.night));
 const nameOf = u => String(u.name || '').split(',')[0];
+/* падежи имени: винительный (видит Мару), творительный (взглядом с Марой) */
+const decl = u => { try { const Q = C && (C.Q || G.Q); if (Q && Q.decl && u && u.side === 'party') { const n = nameOf(u), sp = n.split(' '); const d = Q.decl(sp[0], u.sex || (u.ref && u.ref.sex)); return d; } } catch (e) {} return null; };
+const accOf = u => { const d = decl(u); return d && d.a ? d.a : nameOf(u); };
+const insOf = u => { const d = decl(u); return d && d.i ? d.i : nameOf(u); };
 
 /* ---------- внимание врага ---------- */
 BF.passive = function (S, f) { let p = 10 + Math.floor((f.level || f.lvl || 1) / 2); if (f.group === 'звери') p += 2; if (f.bfWatch === 'idle') p -= 2; if (f.bfWatch === 'post') p += 1; return p; };
@@ -47813,7 +47817,7 @@ B.move = function (S, u, c, r) {
   let res; try { res = stop ? mv0.call(this, S, u, stop.c, stop.r) : mv0.apply(this, arguments); } finally { keep.forEach(([f, v]) => { f.reacted = v; }); }
   if (stop) { if (stop.c !== c || stop.r !== r) S.moved = u.steps; // замер на месте
     const f = by[0]; f.bfLook = (() => { const p = BF.px(f.c, f.r), q = BF.px(u.c, u.r); return Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI; })();
-    BF.alarm(S, by, false, f.bfWatch === 'sleep' ? `${nameOf(f)} просыпается от шороха — и видит ${nameOf(u)}!` : pick([`${nameOf(f)} вскидывает голову: «Кто там?!» — ${nameOf(u)} замечен.`, `Хрустнула ветка под ногой — ${nameOf(f)} оборачивается и видит ${nameOf(u)}.`, `${nameOf(f)} замечает движение и поднимает крик.`]));
+    BF.alarm(S, by, false, f.bfWatch === 'sleep' ? `${nameOf(f)} просыпается от шороха — и видит ${accOf(u)}!` : pick([`${nameOf(f)} вскидывает голову: «Кто там?!» — ${nameOf(u)} замечен.`, `Хрустнула ветка под ногой — ${nameOf(f)} оборачивается и видит ${accOf(u)}.`, `${nameOf(f)} замечает движение и поднимает крик.`]));
   }
   return res;
 };
@@ -47877,7 +47881,7 @@ BF.sentry = function (S, f) {
   else if (f.bfWatch === 'idle' && R.rand() < 0.4) f.bfLook = Math.floor(R.rand() * 6) * 60 - 180;
   // после хода часового — не видит ли он кого-то из отряда прямо сейчас
   const seen = S.units.filter(u => u.side === 'party' && B.active(u) && u.c != null).find(u => { const x = B.cell(S, u.c, u.r), m = BF.notice(S, f, x); if (m == null) return false; const v = 10 + (u.ref && u.ref.stats ? R.mod(u.ref.stats.dex) + R.skill(u.ref, 'Скрытность') : 0) + (SNEAKY.includes(u.cls) ? 2 : 0) + BF.cellHide(S, u, x) - (loud(u) ? 3 : 0); return v < BF.passive(S, f) + m; });
-  if (seen) BF.alarm(S, [f], false, pick([`${nameOf(f)} оборачивается — и встречается взглядом с ${nameOf(seen)}. Крик!`, `${nameOf(f)} замечает ${nameOf(seen)}: «Чужие!»`]));
+  if (seen) BF.alarm(S, [f], false, pick([`${nameOf(f)} оборачивается — и встречается взглядом с ${insOf(seen)}. Крик!`, `${nameOf(f)} замечает ${accOf(seen)}: «Чужие!»`]));
 };
 /* сменить героя, чей ход (в скрытности — свои ходят в любом порядке) */
 BF.switchTo = function (S, id) {
@@ -52992,7 +52996,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081045"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081045"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081045"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081045"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081045"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081401"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081401"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081401"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081401"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081401"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

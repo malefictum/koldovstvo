@@ -31768,6 +31768,7 @@ const shoutOf = f => { const m = f.ref || {}, ppl = String(m.people || m.ppl || 
 const shout = (S, f, h) => { if (f.bfShoutR === S.round || f.reacted) return; f.bfShoutR = S.round;
   const others = S.units.filter(x => x !== f && x.side === 'foe' && B.active(x) && !x.bfRout && B.dist(x, f) <= BF.SRCH.shout && !BF.foeSees(S, x, h)); if (!others.length) return;
   f.reacted = true; (S.bfShout = S.bfShout || []).push({by: f.id, c: h.c, r: h.r, t: tick(S)}); if (S.bfShout.length > 20) S.bfShout = S.bfShout.slice(-20);
+  if (f.bfShoutLog != null && S.round - f.bfShoutLog < 3) return; f.bfShoutLog = S.round; // Ник 8.12: не орать каждый круг — свои и так слышат
   B.log(S, `${nameOf(f)} кричит своим: ${shoutOf(f)}`, '', 'крик: свои в двенадцати шагах узнали, где герой (реакция)'); };
 /* ---------- ход врага ---------- */
 const ai0 = B.ai;
