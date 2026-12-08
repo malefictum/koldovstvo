@@ -3766,7 +3766,19 @@ if (!R || !B || !C || !B.BF) return;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
 const pk = (L, s) => L[hsh(s) % L.length];
 const DG = g => g && g.dungeon;
-C.FN = Object.assign({NEAR: 2, EAR: 9}, C.FN || {});
+C.FN = Object.assign({NEAR: 2, EAR: 9, EAR_SURE: 4, SUBTLE_DC: 12}, C.FN || {});
+/* скрытый бросок отряда (Ник 8.12: «некоторые подсказки срабатывают на скрытых бросках проверок команды»): у каждого свой d20
+   + черта + навык, лучший решает; бросок один на вещь (не перебрасывается, сколько ни щёлкай). Кто прошёл — того и имя. */
+const statM = (h, k) => { try { return R.mod((h.stats || {})[k] || 10); } catch (e) { return 0; } };
+const skl = (h, k) => { try { return R.skill ? R.skill(h, k) : 0; } catch (e) { return 0; } };
+const party = (S, g) => { const L = (S && S.units ? S.units.filter(u => u.side === 'party' && u.ref && !u.dead && !u.down).map(u => u.ref) : []); return L.length ? L : (C.alive ? C.alive(g) : []); };
+C.fnRoll = function (S, g, key, dc, stat, skill, bonus) { const d = DG(g) || g; d.fnR = d.fnR || {}; const K = `${key}|${dc}`; if (d.fnR[K]) return d.fnR[K];
+  let best = null; party(S, g).forEach(h => { const r = 1 + (hsh(`${(DG(g) || {}).seed || ''}|${key}|${h.id}`) % 20); const tot = r + statM(h, stat) + skl(h, skill) + (bonus ? bonus(h) : 0) + (h.cls === 'tat' && skill === 'Поиск' ? 2 : 0);
+    if (!best || tot > best.tot) best = {tot, h}; });
+  const out = best ? {ok: best.tot >= dc, who: best.h.name, sex: best.h.sex, tot: best.tot} : {ok: false}; d.fnR[K] = out; return out; };
+const fem = (sex, m, f) => (sex === 'f' ? f : m);
+/* тонкие вещи — видны, только если кто-то заметил */
+const SUBTLE = /ключ из черепа|конский череп|кольцо без копоти|натёк|смазанный ворот|плиту/;
 
 /* ---------- что видно: издали (far) и вблизи (near) ---------- */
 const LOOK = [
@@ -3818,21 +3830,131 @@ const earKind = (room) => { const F = room.foes || [], gs = F.map(grpOf).join(' 
   if (/люди|дикари|племена|горцы|Подземья/.test(gs)) return 'people'; if (/звери|нечисть/.test(gs)) return 'beast'; return 'other'; };
 C.fnSpots = function (S, g) { const out = []; if (!S || !S.walk || !S.walk.dg || S.walk.fight || !S.field) return out; const d = DG(g); if (!d) return out;
   (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done || x.wf.k !== 'dg' || !(x.wf.labs || []).length) return;
-    const L = lookOf(x.wf.labs[0]); out.push({k: nearHero(S, x) ? 'hand' : 'eye', c: x.c, r: x.r, t: L.t, labs: x.wf.labs.slice()}); });
+    const L = lookOf(x.wf.labs[0]); let who = null;
+    if (SUBTLE.test(x.wf.labs.join(' '))) { const rl = C.fnRoll(S, g, `see|${d.at}|${x.c},${x.r}`, C.FN.SUBTLE_DC + Math.floor((d.lvl || 1) / 3), 'wis', 'Поиск'); if (!rl.ok) return; who = rl.who; x.wf.fnSex = rl.sex;
+      if (!x.wf.fnSaid) { x.wf.fnSaid = 1; try { B.log(S, `${rl.who} ${fem(rl.sex, 'замечает', 'замечает')}: ${L.far[0].replace(/^./, c => c.toLowerCase())}`, 'buff', 'скрытая проверка Поиска: заметил' + fem(rl.sex, '', 'а')); } catch (e) {} } }
+    out.push({k: nearHero(S, x) ? 'hand' : 'eye', c: x.c, r: x.r, t: L.t, labs: x.wf.labs.slice(), who, sex: x.wf.fnSex}); });
   try { const vis = e => (!e.secret || e.found); d.edges.filter(e => vis(e) && (e.a === d.at || e.b === d.at)).forEach(e => { const o = d.rooms[e.a === d.at ? e.b : e.a]; if (!o || o.cleared || !(o.foes || []).length || o.friendly || o.paid) return;
       const cs = Object.values(S.field.cells).filter(z => z.cor === e.id); if (!cs.length) return; const fl = Object.values(S.field.cells).filter(z => z.room === d.at && z.t === 'floor'); if (!fl.length) return;
       const cx = fl.reduce((a, z) => a + z.c, 0) / fl.length, cy = fl.reduce((a, z) => a + z.r, 0) / fl.length; const x = cs.sort((a, b) => Math.hypot(a.c - cx, a.r - cy) - Math.hypot(b.c - cx, b.r - cy))[0];
-      if (!S.units.some(u => u.side === 'party' && !u.dead && u.c != null && B.dist(u, x) <= C.FN.EAR)) return;
-      out.push({k: 'ear', c: x.c, r: x.r, t: 'Слышно из хода', ear: earKind(o), room: o.id}); }); } catch (e) {}
+      const dist = Math.min(...S.units.filter(u => u.side === 'party' && !u.dead && u.c != null).map(u => B.dist(u, x))); if (dist > C.FN.EAR) return;
+      const ek = earKind(o), dc = 8 + dist + (ek === 'dead' || ek === 'spider' ? 4 : ek === 'sleep' ? -1 : 0); const rl = C.fnRoll(S, g, `ear|${o.id}|${Math.min(9, dist)}`, dc, 'wis', 'Внимательность');
+      if (!rl.ok && dist > C.FN.EAR_SURE) return;
+      out.push({k: 'ear', c: x.c, r: x.r, t: 'Слышно из хода', ear: rl.ok ? ek : 'other', room: o.id, n: (o.foes || []).length, who: rl.ok ? rl.who : null, sex: rl.sex}); }); } catch (e) {}
   return out; };
+/* ---------- скрытые броски всего отряда: навыки и профессии (Ник 8.12: «задействуй весь наш арсенал проверок и профессий
+   и расширь их пул для нарративного рассказчика») ----------
+   К каждой вещи и к каждому уху — пул догадок. Каждая — своя проверка: черта + навык (+ ступень профессии: обучен — +2 и т.д.);
+   иная требует профессии вовсе (Ювелирное дело, Кузнечное, Некромантия…). Бросает каждый в отряде скрытно, лучший решает,
+   бросок один на вещь. Прошёл — рассказчик добавляет строку от его имени: «Влада (Засечь ловушки): …». Не прошёл — молчание. */
+const prT = (h, id) => (C.profTier ? C.profTier(h, id) : 0) || 0;
+/* tag → [{st, sk, pr, need, dc, txt(h, ctx), if(ctx)}] ; txt получает имя и род */
+const A = (h, m, f) => (h.sex === 'f' ? f : m);
+const INS = {
+  chest: [
+    {st: 'wis', sk: 'Поиск', pr: 'lovushki_poisk', dc: 0, if: x => x.trap && x.trap.chest, txt: (h, x) => `у замка — тонкая жила, туго натянутая: ${x.trap.k === 'igla' ? 'в скважине игла с тёмным налётом' : 'внутри взведён самострел'}. Без осмотра не открывать.`},
+    {st: 'dex', sk: 'Ловкость рук', pr: 'zamki', dc: 12, txt: () => 'замок старый, с секретом, но поддастся — тут нужна отмычка, а не лом.'},
+    {st: 'cha', sk: 'Торговля', pr: 'torgovlya', dc: 12, txt: () => 'по ковке и петлям видно: сундук купеческий, в таких возили серебро.'},
+    {st: 'int', pr: 'kuzn', need: 1, dc: 10, txt: () => 'железо кованое на совесть, оковку не сбить — проще срезать петли.'},
+    {st: 'wis', pr: 'yuvelir', need: 1, dc: 10, txt: () => 'на крышке — следы позолоты, стёртой ладонями. Внутри, похоже, не пусто.'},
+    {st: 'str', sk: 'Атлетика', dc: 12, txt: h => `пробует крышку плечом: тяжёлая, но вдвоём поднять можно.`}],
+  offer: [
+    {st: 'wis', sk: 'Вера', pr: 'religiya', dc: 12, txt: () => 'это требы навьям: их кладут, чтобы мёртвые не выходили. Взять — значит открыть им дорогу.'},
+    {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 13, txt: () => 'монеты старые, чекан не нынешний — так клали ещё при дедах.'},
+    {st: 'wis', pr: 'povar', need: 1, dc: 9, txt: () => 'хлеб свежее, чем кажется: носили не больше седмицы назад. Кто-то здесь ходит.'},
+    {st: 'wis', pr: 'yuvelir', need: 1, dc: 10, txt: () => 'среди бусин одна — сердолик: стоит дороже всех медяков разом.'}],
+  crawl: [
+    {st: 'wis', sk: 'Поиск пути', pr: 'poisk_puti', dc: 12, txt: () => 'из лаза тянет воздухом: он выводит наружу или в большую пустоту.'},
+    {st: 'dex', sk: 'Атлетика', pr: 'akrob', dc: 12, txt: () => 'протиснуться можно, если снять доспех и сумы.'},
+    {st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 12, txt: () => 'на камне — шерсть и помёт: лазом ходит зверь, и немаленький.'},
+    {st: 'wis', pr: 'mestnost', need: 1, dc: 10, txt: () => 'по наклону и сырости ясно: дальше — вниз, к воде.'},
+    {st: 'str', pr: 'alpinist', need: 1, dc: 10, txt: () => 'за лазом уступ и обрыв — нужна верёвка, и крепить её есть за что.'}],
+  key: [
+    {st: 'wis', sk: 'Поиск', pr: 'lovushki_poisk', dc: 0, if: x => x.trap && !x.trap.off && !x.trap.chest, txt: () => 'под этим местом в полу — щель, и камень вокруг подогнан слишком ровно. Тронешь — сработает.'},
+    {st: 'dex', sk: 'Ловкость рук', pr: 'zamki', dc: 12, txt: () => 'по бородке видно: ключ к хитрому замку — к двери или к сундуку с секретом.'},
+    {st: 'wis', sk: 'Поиск', dc: 13, txt: () => 'ржавчина по шнурку, пыль нетронута: ключа не касались годами.'}],
+  skull: [
+    {st: 'int', pr: 'school_necro', need: 1, dc: 10, txt: () => 'на черепе — заговор: кто вынет ключ голой рукой, тому худо. Обмотать ладонь.'},
+    {st: 'int', sk: 'Медицина', pr: 'medicina', dc: 12, txt: () => 'череп мужской, старый, затылок проломлен — не своей смертью умер хозяин.'},
+    {st: 'wis', sk: 'Вера', pr: 'religiya', dc: 13, txt: () => 'от черепа тянет холодом — его заговорили стеречь.'}],
+  winch: [
+    {st: 'int', pr: 'kuzn', need: 1, dc: 10, txt: () => 'цепь толстая и идёт через блок — тянет что-то тяжёлое: решётку или плиту.'},
+    {st: 'str', sk: 'Атлетика', dc: 12, txt: h => `налегает плечом: сдвинуть можно, но вдвоём сподручнее.`},
+    {st: 'dex', pr: 'rezba', need: 1, dc: 10, txt: () => 'дерево свежее остального — ворот меняли, им пользуются.'},
+    {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 13, txt: () => 'зарубки у ворота — счёт оборотов: «три — открыть, пять — закрыть».'}],
+  lever: [
+    {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 12, txt: () => 'тяга уходит к стене напротив — там кладка новее.'},
+    {st: 'int', pr: 'kuzn', need: 1, dc: 10, txt: () => 'шарнир смазан и ходит легко — рычаг рабочий, не обманка.'},
+    {st: 'wis', sk: 'Поиск', pr: 'lovushki_poisk', dc: 0, if: x => x.trap && !x.trap.off && !x.trap.chest, txt: () => 'рычаг — приманка: тяга от него уходит в потолок, к грузу над входом.'}],
+  horse: [
+    {st: 'wis', sk: 'Вера', pr: 'religiya', dc: 12, txt: () => 'конские черепа вешали от нечисти. А повёрнутый — не оберег, а знак: ключ.'},
+    {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 12, txt: () => 'так в старину метили схроны: череп глядит туда, где спрятано.'},
+    {st: 'wis', pr: 'zhivotn', need: 1, dc: 9, txt: () => 'кони были степные, низкорослые — это не здешний обычай, а пришлый.'}],
+  plate: [
+    {st: 'con', sk: 'Атлетика', pr: 'plavanie', dc: 12, txt: () => 'вода уходит быстро — внизу ход; кто плавает, тот пройдёт.'},
+    {st: 'wis', pr: 'mestnost', need: 1, dc: 10, txt: () => 'под плитой подземный ручей, и он выводит наружу.'},
+    {st: 'wis', sk: 'Знахарство', pr: 'travy', dc: 12, txt: () => 'по краю плиты — белая плесень, из неё варят отвар от лихорадки.'}],
+  ring: [
+    {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 12, txt: () => 'камень вокруг протёрт — по форме ладони. Его дёргали часто.'},
+    {st: 'dex', sk: 'Ловкость рук', pr: 'zamki', dc: 12, txt: () => 'за кольцом — защёлка: тянуть надо резко и вниз.'}],
+  flow: [
+    {st: 'wis', pr: 'mestnost', need: 1, dc: 10, txt: () => 'натёк растёт веками, а этот гладкий — его трут руками не одно поколение.'},
+    {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 13, txt: () => 'под натёком — тонкая щель по кругу: это крышка.'}],
+  runes: [
+    {st: 'int', sk: 'Грамота', pr: 'istoriya', dc: 12, txt: () => 'резы читаются: «Здесь лёг… не будите». Старый оберег — не тронь, и тебя не тронут.'},
+    {st: 'wis', sk: 'Вера', pr: 'religiya', dc: 12, txt: () => 'знаки Чернобога: тут клали жертвы. Недоброе место.'},
+    {st: 'int', pr: 'charodeystvo', need: 1, dc: 10, txt: () => 'резы тянут силу — чары в них ещё живы.'},
+    {st: 'int', pr: 'volshebstvo', need: 1, dc: 10, txt: () => 'это не письмо, а печать: снять её можно, но не голыми словами.'},
+    {st: 'int', sk: 'Знание языков', pr: 'yazyki', dc: 12, txt: () => 'письмо северное, рунами: про клад и про проклятие тому, кто возьмёт.'}],
+  dead: [
+    {st: 'int', sk: 'Медицина', pr: 'medicina', dc: 12, txt: () => 'умерли не от ран: от удушья или от яда.'},
+    {st: 'int', pr: 'school_necro', need: 1, dc: 10, txt: () => 'эти мертвы по-настоящему — не встанут. Пока.'},
+    {st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 12, txt: () => 'кости погрызены: здесь ходят крысы или кто покрупнее.'},
+    {st: 'cha', sk: 'Торговля', pr: 'torgovlya', dc: 12, txt: () => 'сапоги на нём добрые, купеческие — а кошель срезан, не потерян.'},
+    {st: 'wis', pr: 'tkach', need: 1, dc: 9, txt: () => 'по ткани видно: северная шерсть, лет двадцать ей.'}],
+  people: [
+    {st: 'int', sk: 'Знание языков', pr: 'yazyki', dc: 11, txt: (h, x) => x.alarm ? 'разбирает речь: говорят о вас — видели огонь в ходу.' : 'разбирает речь: спорят о дележе — кто-то кого-то обсчитал. Им не до сторожбы.'},
+    {st: 'cha', pr: 'taktika', need: 1, dc: 10, txt: () => 'по голосам: сидят, оружие отложили. Ударить сейчас — самое время.'},
+    {st: 'wis', sk: 'Поиск', pr: 'obnaruzh', dc: 12, txt: () => 'один голос в стороне от прочих, у самого хода — там часовой.'}],
+  beast: [
+    {st: 'wis', pr: 'yaz_zver', need: 1, dc: 9, txt: () => 'рык сытый, ленивый: зверь не голоден — пройти мимо можно.'},
+    {st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 12, txt: () => 'по звуку — не один зверь, стая; и они в логове, а не на охоте.'}],
+  dead_ear: [
+    {st: 'wis', sk: 'Вера', pr: 'religiya', dc: 12, txt: () => 'холод нежити чувствуется сквозь камень.'},
+    {st: 'int', pr: 'school_necro', need: 1, dc: 10, txt: () => 'там поднятые мертвецы, а не духи — железо их возьмёт.'}],
+  sleep: [
+    {st: 'cha', pr: 'taktika', need: 1, dc: 9, txt: () => 'спят крепко, после браги — мимо можно пройти, если не греметь.'},
+    {st: 'dex', sk: 'Скрытность', pr: 'ten', dc: 12, txt: () => 'храп ровный: если идти в такт, шагов не услышат.'}],
+  spider: [{st: 'wis', sk: 'Выживание', pr: 'ohotnik', dc: 12, txt: () => 'паутина у хода свежая и толстая — пауки там большие.'}],
+  rat: [{st: 'wis', sk: 'Выживание', dc: 11, txt: () => 'крысы дерутся за еду — значит, там есть чем поживиться. Или кем.'}]};
+const TAG_OF = labs => { const L = labs.join(' '); return /сундук|сокровищ/.test(L) ? 'chest' : /подношени/.test(L) ? 'offer' : /лаз/.test(L) ? 'crawl' : /ключ из черепа/.test(L) ? 'skull' : /ключ/.test(L) ? 'key' : /ворот/.test(L) ? 'winch' : /рычаг/.test(L) ? 'lever'
+  : /конский череп/.test(L) ? 'horse' : /плиту|вод/.test(L) ? 'plate' : /кольцо/.test(L) ? 'ring' : /натёк/.test(L) ? 'flow' : /письмена|алтар|идол|обряд/.test(L) ? 'runes' : /павших/.test(L) ? 'dead' : null; };
+const EAR_TAG = {people: 'people', beast: 'beast', dead: 'dead_ear', sleep: 'sleep', spider: 'spider', rat: 'rat'};
+C.FN_INS = INS;
+C.fnInsights = function (S, g, spot, near) { const d = DG(g); if (!d) return []; const rm = d.rooms[d.at] || {}, lvl = d.lvl || 1;
+  const tag = spot.k === 'ear' ? EAR_TAG[spot.ear] : TAG_OF(spot.labs || []); const L = (tag && INS[tag]) || []; if (!L.length || (spot.k !== 'ear' && !near)) return [];
+  const ctx = {trap: rm.trap, alarm: d.alarm >= 2}; const out = [];
+  L.forEach((q, i) => { if (q.if && !q.if(ctx)) return; const key = `ins|${d.at}|${spot.c},${spot.r}|${tag}|${i}`;
+    const dc = q.dc ? q.dc + Math.floor(lvl / 3) : (ctx.trap ? ctx.trap.dc : 13);
+    const bonus = h => (q.pr ? 2 * prT(h, q.pr) : 0) + (q.need && !(q.pr && prT(h, q.pr) >= q.need) ? -99 : 0);
+    const rl = C.fnRoll(S, g, key, dc, q.st, q.sk || null, bonus); if (!rl.ok) return;
+    const who = party(S, g).find(h => h.name === rl.who) || {sex: rl.sex};
+    const lab = q.need || (q.pr && prT(who, q.pr)) ? ((C.PROF && C.PROF[q.pr] && C.PROF[q.pr].name) || q.sk) : (q.sk || (C.STAT_RU || {})[q.st]);
+    out.push({t: `${rl.who} (${lab}): ${q.txt(who, ctx)}`, m: rl.tot - dc}); });
+  return out.sort((a, b) => b.m - a.m).slice(0, 3).map(x => x.t); };
+
 C.fnSpotAt = (S, g, c, r) => C.fnSpots(S, g).find(p => p.c === c && p.r === r) || null;
 /* что говорит рассказчик и какие кнопки — {title, text, acts:[{label,p,dis}], go:{c,r}|null} */
 C.fnSay = function (S, g, u, spot) { if (!spot) return null; const near = u && u.c != null && B.dist(u, spot) <= C.FN.NEAR;
-  if (spot.k === 'ear') { const t = pk(EAR[spot.ear] || EAR.other, `${spot.room}|${g && g.day}`);
+  if (spot.k === 'ear') { let t = pk(EAR[spot.ear] || EAR.other, `${spot.room}|${g && g.day}`);
+    if (spot.who && spot.ear !== 'other') t += ` ${spot.who} прислушивается: ${spot.n <= 1 ? 'там, похоже, один' : spot.n <= 3 ? 'там двое-трое, не больше' : 'там их много — не меньше полудюжины'}.`;
     const acts = near ? (C.walkActs ? C.walkActs(S, u) : []).filter(a => a.v === 'dgAct' && /^Прислушаться/.test(a.label || '')).map(a => ({label: a.label, p: a.p, v: a.v, dis: a.dis})) : [];
-    return {title: spot.t, text: t + (near ? '' : ' Подойти ближе — услышать больше.'), acts, go: near ? null : {c: spot.c, r: spot.r}}; }
-  const L = lookOf(spot.labs[0]); const t = pk(near ? L.near : L.far, `${spot.c},${spot.r}|${near ? 'n' : 'f'}`);
+    let ins = []; try { ins = spot.ear !== 'other' ? C.fnInsights(S, g, spot, near) : []; } catch (e) { ins = []; }
+    return {title: spot.t, text: t + (near ? '' : ' Подойти ближе — услышать больше.'), ins, acts, go: near ? null : {c: spot.c, r: spot.r}}; }
+  const L = lookOf(spot.labs[0]); let t = pk(near ? L.near : L.far, `${spot.c},${spot.r}|${near ? 'n' : 'f'}`);
+  try {     if (spot.who && !near) t += ` (Заметил${fem(spot.sex, '', 'а')} ${spot.who}.)`; } catch (e) {}
   const acts = near ? (C.walkActs ? C.walkActs(S, u) : []).filter(a => a.v === 'dgAct' && spot.labs.includes(a.p)).map(a => ({label: a.label, p: a.p, v: a.v, dis: a.dis})) : [];
-  return {title: L.t, text: t, acts, go: near ? null : {c: spot.c, r: spot.r}}; };
+  let ins = []; try { ins = C.fnInsights(S, g, spot, near); } catch (e) { ins = []; }
+  return {title: L.t, text: t, ins, acts, go: near ? null : {c: spot.c, r: spot.r}}; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
