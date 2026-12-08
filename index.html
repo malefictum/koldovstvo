@@ -30430,6 +30430,8 @@ const T = (h, id) => C.profTier ? C.profTier(h, id) : 0;
 C.foodDays = h => Math.floor(((h.foodLeft || 0) + (h.inv || []).reduce((s, id) => s + (C.FOOD[id] || 0), 0)) * 10) / 10;
 /* съесть одну «еду»: сначала остаток, потом самое лёгкое и скоропортящееся (грибы, лесное), харч — напоследок */
 const ORDER = id => (id === 'harch_v_dorogu_na_den_suhari_vyalenoe_myaso' ? 9 : ['ryba_solenaya_10_kg', 'solonina_funt', 'ryba_solenaya_funt', 'syr_golovka'].includes(id) ? 8 : 0) + C.FOOD[id] / 20;
+/* Ник 8.12: среди скоропортящегося — сперва то, что испортится раньше (срок — camp_life.js: h.spoil) */
+const expOf = (h, id) => { const q = h && h.spoil && h.spoil[id]; return q && q.length ? q[0] : (C.SPOIL && C.SPOIL[id] ? 9e8 - 1000 + C.SPOIL[id] : 9e8); };
 /* поделиться едой: самое сытное из своей сумы — голодному товарищу */
 C.feedHero = function (g, from, to) {
   if (!from || !to || from === to) return {err: 'некого кормить'};
@@ -30442,7 +30444,7 @@ C.eatOne = function (h) {
   let need = 1;
   if (h.foodLeft) { const t = Math.min(need, h.foodLeft); h.foodLeft = Math.round((h.foodLeft - t) * 100) / 100; need -= t; }
   while (need > 0.001) {
-    const ids = h.inv.filter(id => C.FOOD[id]).sort((a, b) => ORDER(a) - ORDER(b)); if (!ids.length) break;
+    const ids = h.inv.filter(id => C.FOOD[id]).sort((a, b) => (Math.floor(ORDER(a)) - Math.floor(ORDER(b))) || (expOf(h, a) - expOf(h, b)) || (ORDER(a) - ORDER(b))); if (!ids.length) break;
     const id = ids[0]; h.inv.splice(h.inv.indexOf(id), 1); const v = C.FOOD[id];
     if (v >= need) { h.foodLeft = Math.round(((h.foodLeft || 0) + v - need) * 100) / 100; need = 0; } else need -= v;
   }
@@ -32851,6 +32853,27 @@ const pass0 = C.pass;
 C.pass = function (g, steps) { const d = g && g.day; const r = pass0.apply(this, arguments); if (g && g.heroes && g.day > d) for (let k = d + 1; k <= g.day; k++) { const keep = g.day; g.day = k; C.spoilTick(g); g.day = keep; } return r; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Ник 8.12: «едой, чья порча заканчивается, но ты не доешь её, — делишься с наёмником автоматом, за кадром».
+   Раз в сутки, до порчи: герой ест примерно одну еду в день, самое скорое — первым. Что он до срока не осилит, а испортится
+   через день-два, — молча уходит наёмнику, который успеет это съесть (у кого своего скоропортящегося меньше). Срок едет с едой. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.spoilTick || !C.SPOIL || !C.spoilSync) return;
+const soon = (h, day, within) => { let n = 0; Object.keys(h.spoil || {}).forEach(id => (h.spoil[id] || []).forEach(e => { if (e - day <= within) n += C.FOOD[id] || 1; })); return n; };
+C.spoilShare = function (g) { if (!g || !g.heroes) return 0; const mercs = (g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && m.inv); if (!mercs.length) return 0; let moved = 0;
+  mercs.forEach(m => C.spoilSync(g, m, g.day - 1));
+  (C.alive(g) || []).filter(h => h && h.kind !== 'merc' && h.inv).forEach(h => { C.spoilSync(g, h, g.day - 1);
+    const U = []; Object.keys(h.spoil || {}).forEach(id => { if (!C.FOOD[id]) return; (h.spoil[id] || []).forEach(e => U.push({id, e})); }); U.sort((a, b) => a.e - b.e);
+    let c = h.foodLeft || 0;
+    U.forEach(u => { const v = C.FOOD[u.id] || 1, left = u.e - g.day; if (c + v <= Math.max(0, left)) { c += v; return; }
+      if (left > 2) { c += v; return; } /* далеко до срока — ещё доест */
+      const m = mercs.filter(x => soon(x, g.day, left) + v <= Math.max(1, left)).sort((a, b) => soon(a, g.day, 2) - soon(b, g.day, 2))[0]; if (!m) { c += v; return; }
+      const j = h.inv.indexOf(u.id); if (j < 0) return; C.spoilGive(g, h, m, u.id); h.inv.splice(j, 1); m.inv.push(u.id); moved++; }); });
+  return moved; };
+const st0 = C.spoilTick;
+C.spoilTick = function (g) { try { C.spoilShare(g); } catch (e) {} return st0.apply(this, arguments); };
+})(typeof window !== 'undefined' ? window : globalThis);
 
 /* spirit.js */
 /* Колдовство — боевой дух героя. Без DOM.
@@ -52969,7 +52992,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080643"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080643"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080643"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080643"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080643"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080701"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080701"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080701"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080701"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080701"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
