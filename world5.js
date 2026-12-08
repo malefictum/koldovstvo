@@ -4003,6 +4003,7 @@ const fem = (sex, m, f) => (sex === 'f' ? f : m);
 const heroes = S => S.units.filter(u => u.side === 'party' && !u.pet && B.active(u) && u.c != null);
 const party = (S, g) => { const L = heroes(S).map(u => u.ref).filter(Boolean); return L.length ? L : (C.alive ? C.alive(g) : []); };
 const dH = (S, x) => { const hs = heroes(S); return hs.length ? Math.min(...hs.map(h => B.dist(h, x))) : 99; };
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const pk = (a, s) => (a && a.length ? a[hsh(s) % a.length] : '');
 const prT = (h, id) => (C.profTier ? C.profTier(h, id) : 0) || 0;
 const statM = (h, st) => (R.mod ? R.mod(((h && h.stats) || {})[st] || 10) : 0);
@@ -4081,6 +4082,23 @@ const TRAIL = {hunt: ['tr_grass', 'wool', 'bones'], bandits: ['tr_boots', 'blaze
   deliver: ['tr_cart', 'blaze'], message: ['tr_cart', 'arrow'], escort: ['tr_cart', 'cairn'], cure: ['feathers', 'well']};
 const DECO = {hunt: ['windfall', 'bones'], bandits: ['tent', 'leanto'], missing: ['dugout'], retrieve: ['labaz'], haunt: ['well'], clear: ['dugout'], ritual: ['idol'], herbs: ['windfall'],
   deliver: ['cabin'], message: ['cabin'], cure: ['well']};
+/* облик мест из слов дела (Q.PLACE): что стоит на поле у цели — первое из списка подписано именем места */
+const PLACE_SET = [[/три(х)? берёз/, ['blaze', 'blaze', 'windfall']], [/горел.. делянк/, ['woodpile', 'fire', 'bones']], [/засек/, ['windfall', 'windfall', 'arrow']], [/Медвеж/, ['windfall', 'tr_bear', 'bones']],
+  [/сухим дубом/, ['beetree', 'anthill']], [/смолокурн/, ['dugout', 'woodpile', 'fire']], [/бортн/, ['beetree', 'beetree', 'labaz']], [/сторожк/, ['cabin', 'woodpile']], [/гать/, ['cairn', 'windfall']],
+  [/кривой ивой/, ['windfall', 'feathers']], [/бобров/, ['dam', 'windfall']], [/клюквен/, ['cairn', 'feathers']], [/рыбачь/, ['dugout', 'tent']], [/Каменный лоб/, ['cairn', 'cairn']], [/штольн|рудная дыра/, ['dugout', 'woodpile']],
+  [/пастуш/, ['leanto', 'fire']], [/Волчий/, ['tr_wolf', 'bones']], [/сторожевой камень|межевой камень/, ['cairn', 'idol']], [/пещера под перевалом/, ['dugout', 'bones']], [/Орлин/, ['feathers', 'bones']],
+  [/брошенный хутор/, ['cabin', 'well', 'woodpile']], [/мельниц/, ['cabin', 'well', 'woodpile']], [/сенной сарай|овин/, ['labaz', 'woodpile']], [/пасек/, ['beetree', 'beetree', 'cabin']], [/полевой стан/, ['leanto', 'fire', 'tent']],
+  [/пепелищ/, ['fire', 'bones']], [/курганн/, ['cairn', 'cairn', 'idol']], [/высохший колодец/, ['well', 'bones']], [/горелая усадьба/, ['cabin', 'fire', 'bones']]];
+/* что там по делу — поверх облика места */
+const KIND_SET = {bandits: ['tent', 'fire', 'leanto'], hunt: ['bones', 'windfall'], clear: ['bones', 'dugout'], haunt: ['bones', 'idol'], ritual: ['idol', 'fire', 'feathers'], missing: ['leanto'], retrieve: ['cairn'],
+  herbs: ['windfall'], cure: ['well', 'cabin'], deliver: ['cabin'], message: ['cabin'], peace: ['cabin', 'cabin', 'woodpile'], investigate: ['cabin', 'woodpile']};
+const HOME_SET = ['cabin', 'well', 'woodpile', 'labaz'];
+C.foSetPiece = function (kind, placeN) { if (placeN === '__home') return HOME_SET.slice(); const P = (PLACE_SET.find(([rx]) => rx.test(String(placeN || ''))) || [null, []])[1], K = KIND_SET[kind] || [];
+  const out = []; P.concat(K).forEach(f => { if (out.length < 5 && (!out.includes(f) || f === 'blaze' || f === 'beetree' || f === 'cairn' || f === 'cabin')) out.push(f); }); return out; };
+/* дом провожаемого: ближнее к месту дела село (а не то, откуда вышли) — его околица на поле */
+C.foHomeOf = function (g, j) { try { const nodes = (C.CAMPS[g.camp].map || {}).nodes || {}, w = W.world(g), site = j.site || g.pos; let best = null, bd = 1e9;
+    Object.values(w.cells).forEach(x => { const n = x.node && nodes[x.node]; if (!n || !['село', 'город', 'подворье'].includes(n.kind) || x.node === j.node) return; const d = W.dist ? W.dist(x, site) : Math.hypot(x.c - site.c, x.r - site.r); if (d < bd) { bd = d; best = x.node; } });
+    const id = best || j.node, n = nodes[id] || {}, nm = n.name || 'село'; let pp = nm; try { const d = C.placeDecl && C.placeDecl(nm); if (d && d.p) pp = d.p; } catch (e) {} return {at: id, name: nm, p: pp}; } catch (e) { return {at: j.node, name: 'село'}; } };
 const IMG_OF = f => 'fs_' + ({tr_boots: 'tr_boots', tr_bear: 'tr_bear', tr_cart: 'tr_cart', tr_grass: 'tr_grass', tr_wolf: 'tr_wolf', ash: 'fire', cache: 'cairn'}[f] || f);
 C.foImg = IMG_OF;
 /* картинка вещи на поле (ui.js): приметы, округа, находки, следы зверя */
@@ -4158,10 +4176,18 @@ C.foTrail = function (S, g, j) { const Wk = S.walk; if (!Wk || !j || !Wk.jfT || 
     const fr = (i + 1) / (L.length + 1), cx = H.c + (T.c - H.c) * fr, cy = H.r + (T.r - H.r) * fr, jit = (rnd() - 0.5) * 4;
     const x = Object.values(S.field.cells).filter(free).sort((a, b) => Math.hypot(a.c - cx - jit, a.r - cy) - Math.hypot(b.c - cx - jit, b.r - cy))[0]; if (!x) return; used.add(key(x.c, x.r));
     x.wf = {k: 'jfs', id: 'jfs' + i, i, f, img: IMG_OF(f), lb: (SIGN[f] || {t: f}).t.toLowerCase(), seen: i === 0 ? 1 : 0, read: 0}; S.wildSpots.push({c: x.c, r: x.r}); });
-  const D0 = DECO[j.kind]; if (D0) { const t0 = B.cell(S, T.c, T.r); const ring = Object.values(S.field.cells).filter(y => B.dist(y, T) >= 1 && B.dist(y, T) <= 2 && free(y)).sort(() => rnd() - 0.5);
-    D0.forEach((f, i) => { const y = i === 0 && t0 && !t0.wf && !B.unitAt(S, t0.c, t0.r) && okCell(S, t0) ? t0 : ring[i]; if (!y) return; used.add(key(y.c, y.r)); y.wf = {k: 'fsp', id: 'deco' + i, f, img: IMG_OF(f), lb: (LK[f] || {t: f}).t.toLowerCase(), deco: 1}; S.wildSpots.push({c: y.c, r: y.r}); }); }
+  /* место дела на поле — по месту из слов дела и по делу (Ник 8.12: «куда я его проводил? … просто кусок у реки»; «касательно всех
+     квестов продумай, что должно быть на карте, куда идём»): облик места (хутор, смолокурня, пасека, засека, межевой камень…)
+     + что там по делу (стан, логово, обряд, схрон); провожаемого ведём не «к месту», а домой — к околице ближнего села, там ждёт родня */
+  const pl = (j.v && j.v.place) || {}, home = j.kind === 'escort' ? C.foHomeOf(g, j) : null; Wk.foPlace = home ? {n: 'околица: ' + home.name, home: home.name, at: home.at} : {n: pl.n || ''};
+  const D0 = C.foSetPiece(j.kind, home ? '__home' : pl.n); if (D0.length) { const t0 = B.cell(S, T.c, T.r); const ring = Object.values(S.field.cells).filter(y => B.dist(y, T) >= 1 && B.dist(y, T) <= 3 && free(y)).sort((a, b) => B.dist(a, T) - B.dist(b, T) || rnd() - 0.5);
+    D0.forEach((f, i) => { const y = i === 0 && t0 && !t0.wf && !B.unitAt(S, t0.c, t0.r) && okCell(S, t0) ? t0 : ring.shift(); if (!y) return; used.add(key(y.c, y.r)); y.wf = {k: 'fsp', id: 'deco' + i, f, img: IMG_OF(f), lb: i === 0 ? Wk.foPlace.n || (LK[f] || {t: f}).t.toLowerCase() : '', deco: 1, place: i === 0 ? Wk.foPlace.n : null}; S.wildSpots.push({c: y.c, r: y.r}); }); }
+  /* дома ждёт родня — встречает у околицы */
+  if (home) { try { const v = j.v || {}, vic = v.vic || {n: 'путник', sex: 'm', g: 'путника'}, rs = hsh(j.id) % 3, rel = [{n: 'Мать ' + (vic.g || vic.n), sex: 'f'}, {n: (vic.sex === 'f' ? 'Муж ' : 'Жена ') + (vic.g || vic.n), sex: vic.sex === 'f' ? 'm' : 'f'}, {n: (vic.sex === 'f' ? 'Брат ' : 'Сестра ') + (vic.g || vic.n), sex: vic.sex === 'f' ? 'm' : 'f'}][rs];
+      const y = Object.values(S.field.cells).filter(c => free(c) && B.dist(c, T) >= 1 && B.dist(c, T) <= 2)[0]; const m = C.MON[rel.sex === 'f' ? 'civ_baba' : 'civ_muzhik'];
+      if (y && m) { const u = B.fromMonster(m, 'civ', {}); u.c = y.c; u.r = y.r; u.ai = true; u.morale = false; u.init = R.d(20); u.name = rel.n; u.civ = {k: rel.sex === 'f' ? 'baba' : 'muzhik', sex: rel.sex, hold: 1, wild: 1, jf: 'kin_home'}; S.units.push(u); Wk.foKin = {id: u.id, n: rel.n, sex: rel.sex}; } } catch (e) {} }
   /* куда идти — как в словах дела: со слов заказчика (Ник 8.12: «не вижу подсказок, какие были бы, если бы квест был текстовым») */
-  try { const pl = j.v && j.v.place ? j.v.place.n : 'место', who = (j.v && j.v.giver && j.v.giver.g) || 'заказчика', at0 = {c: Math.round(H.c), r: Math.round(H.r)};
+  try { const pl = home ? `${(j.v.vic || {}).a || 'путника'} ждут в ${home.p || home.name}: околица` : j.v && j.v.place ? j.v.place.n : 'место', who = (j.v && j.v.giver && j.v.giver.g) || 'заказчика', at0 = {c: Math.round(H.c), r: Math.round(H.r)};
     lg(S, `По словам ${who}, ${pl} — ${C.foWhereText(S, at0, T, true)}. Ищите приметы по пути.`, 'round'); } catch (e) {} };
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
@@ -4178,9 +4204,9 @@ const signSeen = (S, g, x) => { const wf = x.wf; if (wf.seen) return true; const
 /* цель дела на поле: что это и что тут делать (Ник 8.12: «я стою на точке — а что делать дальше?») */
 const jobOf = (S, g) => { try { return S.walk && S.walk.jf && Q ? Q.byId(g || G_(), S.walk.jf) : null; } catch (e) { return null; } };
 const JFL = {
-  dest: (S, g) => { const j = jobOf(S, g), v = (j && j.v) || {}, n = v.vic ? v.vic.n : 'путник', a = v.vic ? v.vic.a : 'путника', pl = v.place ? v.place.n : 'конец пути';
+  dest: (S, g) => { const j = jobOf(S, g), v = (j && j.v) || {}, n = v.vic ? v.vic.n : 'путник', a = v.vic ? v.vic.a : 'путника', pl = (S.walk.foPlace && S.walk.foPlace.home) ? 'околица, а за ней — ' + S.walk.foPlace.home : v.place ? v.place.n : 'конец пути';
     const e = S.units.find(u => u.civ && u.civ.jf === 'esc' && B.active(u)), far = e && B.dist(e, S.walk.jfT || e) > 2;
-    return {t: 'Конец пути', far: [`Там — ${pl}: туда и надо довести ${a}.`], near: [far ? `Пришли — а ${n} отстал. Дождитесь: ему надо встать здесь же, рядом с вами.` : `${n} здесь — дошли. Дело сделано: «Закончить» — и за платой.`]}; },
+    return {t: S.walk.foPlace && S.walk.foPlace.home ? 'Околица: ' + S.walk.foPlace.home : 'Конец пути', far: [`Там — ${pl}: туда и надо довести ${a}.`], near: [far ? `Пришли — а ${n} отстал. Дождитесь: ему надо встать здесь же, рядом с вами.` : `${n} здесь — дошли. Дело сделано: «Закончить» — и за платой.`]}; },
   take: (S, g) => { const j = jobOf(S, g), it = j && j.v && j.v.item ? j.v.item.a : 'вещь'; return {t: 'Тайник', far: ['Там спрятано то, за чем пришли.'], near: [`Тайник: под камнем — ${it}. Забрать — пока не видят.`]}; },
   herb: () => ({t: 'Разрыв-трава', far: ['Там, в тени, — разрыв-трава.'], near: ['Цветок тусклый, листья с прожилками. Сорвать так, чтоб сила не ушла, — дело знахаря.']}),
   src: () => ({t: 'Источник хвори', far: ['Оттуда идёт хворь.'], near: ['Здесь гниль и дурная вода. Вычистить или отчитать — и мор отступит.']})};
@@ -4204,7 +4230,7 @@ const wildSpots = function (S, g) { const out = []; (S.wildSpots || []).forEach(
     else if (wf.k === 'shroom' || wf.k === 'brush' || wf.k === 'track') { L = LK[wf.k]; tag = TAGW[wf.k]; }
     else if (wf.k === 'find' && !wf.jf && LK[f]) { L = LK[f]; tag = 'o_' + f; }
     else if (wf.k === 'find' && wf.jf && JFL[wf.jf]) { L = JFL[wf.jf](S, g); tag = null; }
-    else if (wf.k === 'fsp') { L = LK[f]; tag = 'o_' + f; }
+    else if (wf.k === 'fsp') { L = LK[f]; tag = 'o_' + f; if (wf.place && L) { const P0 = cap(wf.place); L = {t: P0, far: [`Там — ${wf.place}.`], near: L.near}; } }
     else if (wf.k === 'jfs') { if (!signSeen(S, g, x)) return; L = SIGN[f]; tag = 'sign'; }
     else return; if (!L) return;
     out.push({open: 1, k: d <= K.NEAR ? 'hand' : 'eye', c: x.c, r: x.r, t: L.t, L, tag, f, p: key(x.c, x.r), sign: wf.k === 'jfs' ? wf.i : null, who: wf.who || null, sex: wf.sex}); });
@@ -4574,6 +4600,9 @@ const KEY = done => ({escort: 'escort', rescue: 'rescue', deliver: null, accuse:
 const MATE = {good: ['Чисто сделали. Можно и за платой.', 'Ну вот. А ты боял{ся|ась}.', 'Хорошо прошло. Так бы всегда.', 'Не впервой. Но и не в последний раз, чую.'],
   hard: ['Могли и не успеть. Ещё бы чуть — и всё.', 'Ноги гудят. Но сделали.'],
   bad: ['Ничего. Бывает. Всех не спасёшь.', 'Плохо вышло. Молчи — сам{|а} знаешь.', 'Не казни себя. Мы сделали что могли.']};
+const KIN = {mother: ['{N}! Дома… Дай обниму. Люди добрые, век помнить буду — заходите, накормлю, чем богаты.', 'Кровиночка моя… Я уж и платок чёрный достала. Спасибо вам, спасибо!'],
+  spouse: ['{N}! Ты дома… Я каждую ночь на дорогу смотрел{/а}. Спасибо, что довели.', 'Дома… Ну вот и дома. Спасибо вам. Будьте гостями.'],
+  sib: ['{N}, ну куда ж тебя понесло в одиночку! …Спасибо, что довели. Должник ваш.', 'Довели! Ох, мать обрадуется. Спасибо вам, правда.']};
 const ADULT = {m: ['{N} задерживает на {h_g} взгляд — дольше, чем надо, и вдруг смущается.', '{N} провожает {h_a} глазами, будто запоминает.'], f: ['{N} опускает глаза, а потом всё же поднимает — и смотрит на {h_a} прямо, тепло.', '{N} поправляет волосы и улыбается {h_d} — уже не как спасителю.']};
 C.jfEndVoices = function (g, j, done, S) { const out = []; if (!g || !j) return out; const h = lead(g) || {name: 'путник', sex: 'm'}, hd = D(h.name, h.sex);
   const o0 = {h: first(h.name), hd: hd.d, ha: hd.a, hg: hd.g, hs: h.sex};
@@ -4581,6 +4610,9 @@ C.jfEndVoices = function (g, j, done, S) { const out = []; if (!g || !j) return 
   let L = E ? (done === 'peaceHalf' ? E.half : done === 'peaceFail' ? E.fail : E.ok) : null; if (done === 'deliver') L = END[j.kind === 'message' ? 'message' : 'deliver'].ok;
   if (p && L && L.length) { const face = p.anon ? null : C.jfFace(p, j.id + '|' + (p.n || '')); out.push({n: first(p.n) || p.n, face, sex: p.sex, text: fill(pk(L, j.id + done), Object.assign({}, o0, {ns: p.sex}))});
     try { if (C.adultOn && C.adultOn() && p.sex && h.sex && p.sex !== h.sex && !p.anon && ['escort', 'rescue', 'deliver', 'cure'].includes(done)) out.push({n: null, text: fill(pk(ADULT[p.sex], j.id + 'ad'), Object.assign({}, o0, {N: first(p.n)}))}); } catch (e) {} }
+  /* дома встречает родня (field_open.js: околица) */
+  try { const K = S && S.walk && S.walk.foKin; if (K && done === 'escort') { const L2 = /^Мать/.test(K.n) ? KIN.mother : /^(Жена|Муж)/.test(K.n) ? KIN.spouse : KIN.sib;
+      out.splice(1, 0, {n: K.n, face: C.jfFace(K, j.id + '|kin'), sex: K.sex, text: fill(pk(L2, j.id + 'kin'), Object.assign({}, o0, {ns: K.sex, N: first((j.v.vic || {}).n)}))}); } } catch (e) {}
   /* спутник */
   try { const pool = (S && S.units ? S.units.filter(u => u.side === 'party' && u.ref && !u.pet && !u.dead).map(u => u.ref) : []).concat(C.alive ? C.alive(g) : [], g.mercs || []); const mates = pool.filter((x, i, a) => x && x !== h && x.name && x.name !== h.name && a.indexOf(x) === i); if (mates.length) { const m = mates[hsh(j.id + 'm') % mates.length], bad = ['escLost', 'wrong', 'peaceFail'].includes(done), hard = !bad && (done === 'herbHalf' || done === 'peaceHalf' || hsh(j.id) % 4 === 0);
       out.push({n: first(m.name), face: m.portrait || null, sex: m.sex, mate: 1, text: fill(pk(bad ? MATE.bad : hard ? MATE.hard : MATE.good, j.id + 'mate'), Object.assign({}, o0, {ns: m.sex}))}); } } catch (e) {}
