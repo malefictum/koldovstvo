@@ -29008,7 +29008,7 @@ const CHG = k => (k === 'wolf' ? 6 : k === 'boar' ? 2 : (GAME[k] || {}).charge |
 const LABEL = {herb: 'травы', shroom: 'грибы, ягоды', brush: 'хворост', track: 'следы', find: 'что-то лежит'};
 const nearT = (S, x, ts, r) => Object.values(S.field.cells).some(y => ts.includes(y.t) && B.dist(y, x) <= (r || 1));
 C.wildSetup = function (S, g) {
-  const Wk = S.walk; Wk.wild = 1; Wk.kind = 'wild'; S.wildSpots = []; const cell = cellHere(g) || {}, terr = cell.t || 'meadow', night = Wk.night, season = SEASON(g);
+  const Wk = S.walk; Wk.wild = 1; Wk.kind = 'wild'; S.wildSpots = []; S.field.fog = true; /* Ник 8.12: «почему так хорошо видно? деревья ничего не заслоняют?» — в округе и днём видно только то, что не за деревьями */ const cell = cellHere(g) || {}, terr = cell.t || 'meadow', night = Wk.night, season = SEASON(g);
   const seed = 'wild|' + (g.pos ? g.pos.c + ',' + g.pos.r : '') + '|' + g.day; let q = hsh(seed); const rnd = () => { q = Math.imul(q ^ (q >>> 15), 2246822507) >>> 0; return (q % 100000) / 100000; };
   const cells = Object.values(S.field.cells).filter(x => x.hb == null && okCell(S, x)); const hs = heroes(S), far = x => !hs.some(h => B.dist(h, x) < 4);
   const take = (f, n, k, ex) => { const L = cells.filter(x => !x.wf && f(x) && far(x)); for (let i = 0; i < n && L.length; i++) { const x = L.splice(Math.floor(rnd() * L.length), 1)[0]; x.wf = Object.assign({k, id: k + i}, ex || {}); S.wildSpots.push({c: x.c, r: x.r}); } };

@@ -52996,7 +52996,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081553"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081553"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081553"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081553"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081553"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081654"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081654"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081654"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081654"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081654"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56851,6 +56851,8 @@ function startBattle(spec) {
   TALK_OK = false;
   bspec = spec;
   g.pendingBattle = {title: spec.title, foes: spec.foes, allies: spec.allies, setupKey: spec.setupKey, field: spec.field, ambush: spec.ambush, prep: spec.prep, hunt: spec.hunt, xpBonus: spec.xpBonus, win: spec.win, lose: spec.lose, place: spec.place};
+  /* прогулка: дело на месте, округа, подземелье — их метки тоже (Ник 8.12, сейв дня 99: после загрузки дело «Проводить» шло без тумана и без конца пути) */
+  ['wild', 'jf', 'dg', 'night', 'weather', 'seedX', 'town'].forEach(k => { if (spec[k] != null && typeof spec[k] !== 'function') g.pendingBattle[k] = spec[k]; });
   save(); battleSnapClear();
   battle = C.battleStart(g, spec, false);
   if (spec._splitBy && g.net) splitSpread(battle, spec._splitBy);
@@ -56927,10 +56929,66 @@ function camWire() {
   const box = $('#bcam'); if (!box) return;
   box.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const z = +b.dataset.z; if (z) camZoom(z); else { CAM.z = 1; layout(); camFollow(B.current(battle), true); } });
   const mm = $('#bmini'); const go = e => { const r = mm.getBoundingClientRect(), U = fieldUnits(battle.field); CAM.cx = U.X0 + (e.clientX - r.left) / r.width * U.X; CAM.cy = U.Y0 + (e.clientY - r.top) / r.height * U.Y; drawField(); };
-  mm.onpointerdown = e => { go(e); mm.onpointermove = ev => { if (ev.buttons) go(ev); }; };
+  /* Ник 8.12: «клик по карте выводил карту открытую в виде пергамента с отметками» — щелчок по мини-карте на прогулке открывает карту-пергамент; тянуть — двигать камеру, как было */
+  mm.onpointerdown = e => { const x0 = e.clientX, y0 = e.clientY; let drag = false; mm.onpointermove = ev => { if (!ev.buttons) return; if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 5) drag = true; if (drag) go(ev); };
+    mm.onpointerup = ev => { mm.onpointermove = null; mm.onpointerup = null; if (drag) return; if (battle && battle.walk && !battle.walk.fight) { if (battle.field && battle.field.dgWhole && C.dgFieldMapOpen) C.dgFieldMapOpen(id => bdo('bf', {k: 'tw', v: 'dgJump', p: String(id)})); else fieldParchment(); } else go(ev); }; };
 }
 const pdist = P => { const v = Object.values(P); return v.length > 1 ? Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) : 0; };
 /* всё поле в углу: свои — зелёные, враги — красные, рамка — что видно сейчас */
+/* ---------- карта поля на пергаменте (прогулка: лес, дело на месте, село) ----------
+   Только разведанное: лес — чернильными деревцами, вода — размывом с волной, дороги — пунктиром, дома — квадратами с буквой;
+   отметки — что заметили (приметы, травы, находки, конец пути), круги подсказок («цель», «туда», «примета»), свои и знакомые люди. */
+function fieldParchment() {
+  const S = battle; if (!S || !S.field) return; const F = S.field, U = fieldUnits(F);
+  const title = (S.walk && (S.walk.jf ? ((g && C.Q && C.Q.byId(g, S.walk.jf)) ? C.Q.title(C.Q.byId(g, S.walk.jf)) : 'дело') : null)) || (S.walk && S.walk.wild ? 'округа' : 'место');
+  openModal(`<h3 class="ttl"><span class="ui-i i-minimap"></span>Карта: ${esc(title)}</h3><div style="display:flex;justify-content:center"><canvas id="pmap" style="max-width:100%;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.5)"></canvas></div>
+    <p style="text-align:center;opacity:.75;font-size:.9em;margin:.6em 0 0">Видно только разведанное. Щёлкните по карте — отряд пойдёт туда.</p>`, 'md');
+  const cvp = $('#pmap'); if (!cvp) return; const maxW = Math.min(window.innerWidth * 0.86, 980), maxH = window.innerHeight * 0.7;
+  let w = maxW, h = w * U.Y / U.X; if (h > maxH) { h = maxH; w = h * U.X / U.Y; } const dpr = window.devicePixelRatio || 1; cvp.width = w * dpr; cvp.height = h * dpr; cvp.style.width = w + 'px'; cvp.style.height = h + 'px';
+  const x = cvp.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); const k = w / U.X, cx = c => (SQ3 * (c.c + 0.5 + (c.r & 1) * 0.5) - U.X0) * k, cy = c => (1 + c.r * 1.5 - U.Y0) * k;
+  const hs = (s0 => { let q = 0; for (const ch of String(s0)) q = (q * 31 + ch.charCodeAt(0)) >>> 0; return q; });
+  // пергамент
+  const gr = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.7); gr.addColorStop(0, '#efe2bf'); gr.addColorStop(1, '#c9ad7a'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { const q = hs('p' + i); x.fillStyle = `rgba(90,60,20,${0.03 + (q % 7) / 140})`; x.fillRect((q % 1000) / 1000 * w, ((q >> 10) % 1000) / 1000 * h, 1 + q % 2, 1); }
+  const known = c => !F.fog || bfFogOf(S, c) >= 1, INK = '#3a2814', R0 = Math.max(2.5, Math.min(6, k * 0.3));
+  const cells = Object.values(F.cells).filter(known);
+  // вода и брод — размыв
+  cells.forEach(c => { if (!(c.t === 'water' || c.t === 'ford' || c.t === 'shallow' || c.river)) return; x.fillStyle = c.t === 'water' || c.river ? 'rgba(70,110,130,.45)' : 'rgba(110,140,150,.3)'; x.beginPath(); x.arc(cx(c), cy(c), k * 1.05, 0, 7); x.fill(); });
+  cells.forEach(c => { if (!(c.t === 'water' || c.river) || hs(c.c + ',' + c.r) % 3) return; x.strokeStyle = 'rgba(40,70,90,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(cx(c) - k * 0.6, cy(c)); x.quadraticCurveTo(cx(c) - k * 0.3, cy(c) - k * 0.3, cx(c), cy(c)); x.quadraticCurveTo(cx(c) + k * 0.3, cy(c) + k * 0.3, cx(c) + k * 0.6, cy(c)); x.stroke(); });
+  // дороги — пунктир
+  cells.forEach(c => { if (c.t !== 'road' && c.t !== 'mud') return; x.fillStyle = c.t === 'road' ? 'rgba(140,100,50,.5)' : 'rgba(100,80,40,.35)'; x.beginPath(); x.arc(cx(c), cy(c), k * 0.35, 0, 7); x.fill(); });
+  // лес — деревца, кусты — точки, камни — штрих
+  x.lineCap = 'round'; cells.forEach(c => { const X = cx(c), Y = cy(c), q = hs(c.c + ':' + c.r);
+    if (c.t === 'tree') { x.strokeStyle = INK; x.lineWidth = Math.max(0.8, k * 0.12); if (q % 2) { x.fillStyle = 'rgba(70,90,40,.55)'; x.beginPath(); x.moveTo(X, Y - k * 0.9); x.lineTo(X - k * 0.55, Y + k * 0.3); x.lineTo(X + k * 0.55, Y + k * 0.3); x.closePath(); x.fill(); x.stroke(); }
+      else { x.fillStyle = 'rgba(90,110,50,.5)'; x.beginPath(); x.arc(X, Y - k * 0.3, k * 0.5, 0, 7); x.fill(); x.stroke(); } x.beginPath(); x.moveTo(X, Y + k * 0.2); x.lineTo(X, Y + k * 0.55); x.stroke(); }
+    else if (c.t === 'brush' || c.t === 'reeds') { x.fillStyle = 'rgba(60,70,30,.6)'; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(X + ((q >> i) % 5 - 2) * k * 0.18, Y + ((q >> (i + 3)) % 5 - 2) * k * 0.18, Math.max(0.8, k * 0.1), 0, 7); x.fill(); } }
+    else if (c.t === 'rock' || c.t === 'wall' || c.t === 'ruin' || c.t === 'stalag') { x.strokeStyle = 'rgba(60,50,40,.7)'; x.lineWidth = 1; for (let i = -1; i <= 1; i++) { x.beginPath(); x.moveTo(X - k * 0.4 + i * k * 0.25, Y + k * 0.4); x.lineTo(X + k * 0.1 + i * k * 0.25, Y - k * 0.4); x.stroke(); } }
+    else if (c.t === 'hill') { x.strokeStyle = 'rgba(90,70,40,.6)'; x.lineWidth = 1; x.beginPath(); x.arc(X, Y + k * 0.3, k * 0.6, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); } });
+  // дома
+  try { if (B.BF && B.BF.houses) { const LET = {korchma: 'К', korchma_big: 'К', kupec: 'Л', hram: 'Х', kuznya: 'Н', masterskaya: 'М', banya: 'Б', boyar: 'Т', terem: 'Т', starosta: 'С'};
+    B.BF.houses(F).forEach(hh => { const cs = B.BF.houseCells(hh).filter(p => { const c = B.cell(S, p.c, p.r); return c && known(c); }); if (!cs.length) return; x.fillStyle = 'rgba(150,110,60,.55)'; x.strokeStyle = INK; x.lineWidth = 1;
+      let sx = 0, sy = 0; cs.forEach(p => { const X = cx(p), Y = cy(p); sx += X; sy += Y; x.fillRect(X - k * 0.9, Y - k * 0.8, k * 1.8, k * 1.6); }); const L = LET[hh.k]; if (L) { x.fillStyle = INK; x.font = `700 ${Math.max(10, k * 1.6)}px "Alegreya SC", Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(L, sx / cs.length, sy / cs.length); } }); } } catch (e) {}
+  // отметки: что заметили
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; const lab = (t, X, Y, col) => { x.font = `600 ${Math.max(10, Math.min(14, k * 1.5))}px "Alegreya SC", Georgia, serif`; x.lineWidth = 3; x.strokeStyle = 'rgba(239,226,191,.9)'; x.strokeText(t, X, Y); x.fillStyle = col || INK; x.fillText(t, X, Y); };
+  (S.wildSpots || []).forEach(q => { const c = B.cell(S, q.c, q.r); if (!c || !c.wf || !known(c)) return; const wf = c.wf; if ((wf.k === 'herb' && wf.seen !== 1) || (wf.k === 'jfs' && wf.seen !== 1) || wf.k === 'dgHint') return; if (wf.done && wf.k !== 'jfs') return;
+    const lb = wf.lb || {herb: 'травы', shroom: 'грибы', brush: 'хворост', track: 'следы', find: 'находка'}[wf.k] || ''; const X = cx(c), Y = cy(c), key0 = wf.jf === 'dest' || wf.k === 'jfs';
+    x.fillStyle = key0 ? '#8a1e10' : '#5a3a14'; x.beginPath(); x.arc(X, Y, R0 * (key0 ? 1.4 : 1), 0, 7); x.fill(); if (wf.k === 'jfs' && wf.read) { x.strokeStyle = '#8a1e10'; x.lineWidth = 2; x.beginPath(); x.arc(X, Y, R0 * 2.4, 0, 7); x.stroke(); }
+    if (lb) lab(lb, X, Y - R0 * 2, key0 ? '#8a1e10' : INK); });
+  // приметы дела — пунктир между прочитанными
+  try { const sg = (S.wildSpots || []).map(q => B.cell(S, q.c, q.r)).filter(c => c && c.wf && c.wf.k === 'jfs' && c.wf.read).sort((a, b) => a.wf.i - b.wf.i); if (sg.length > 1) { x.save(); x.setLineDash([4, 4]); x.strokeStyle = 'rgba(138,30,16,.7)'; x.lineWidth = 1.6; x.beginPath(); sg.forEach((c, i) => (i ? x.lineTo(cx(c), cy(c)) : x.moveTo(cx(c), cy(c)))); x.stroke(); x.restore(); } } catch (e) {}
+  // подсказки: круги
+  (S.walk && S.walk.hints || []).forEach(H => { const X = cx(H), Y = cy(H), rr = Math.max(8, (H.rad || 4) * 1.5 * k); x.save(); x.setLineDash([6, 4]); x.strokeStyle = 'rgba(138,30,16,.85)'; x.lineWidth = 2; x.beginPath(); x.arc(X, Y, rr, 0, 7); x.stroke(); x.restore(); lab(H.label || '', X, Y - rr - 4, '#8a1e10'); });
+  // люди: свои — алым, знакомые и мирные рядом — синим, звери — чернью
+  S.units.filter(u => !u.gone && !u.dead && u.c != null && (u.side === 'party' || seenByParty(S, u))).forEach(u => { const X = cx(u), Y = cy(u); x.fillStyle = u.side === 'party' ? '#b02a14' : u.side === 'civ' ? (u.civ && u.civ.k === 'beast' ? '#2a2014' : '#2a4a7a') : '#5a1008'; x.beginPath(); x.arc(X, Y, u.side === 'party' ? R0 * 1.3 : R0, 0, 7); x.fill();
+    if (u.side === 'party' && u.ref && !u.ai || (u.civ && (u.civ.jf || u.civ.k === 'beast'))) lab(String(u.name || '').split(',')[0], X, Y + R0 * 4.2, u.side === 'party' ? '#7a1a0a' : INK); });
+  // роза ветров
+  { const X = w - 34, Y = 38; x.strokeStyle = INK; x.fillStyle = INK; x.lineWidth = 1.2; x.beginPath(); x.moveTo(X, Y - 22); x.lineTo(X + 6, Y); x.lineTo(X, Y + 22); x.lineTo(X - 6, Y); x.closePath(); x.stroke(); x.beginPath(); x.moveTo(X, Y - 22); x.lineTo(X + 6, Y); x.lineTo(X - 6, Y); x.closePath(); x.fill(); x.font = '700 14px "Alegreya SC", Georgia, serif'; x.textAlign = 'center'; x.fillText('С', X, Y - 26); }
+  // рамка
+  x.strokeStyle = 'rgba(80,50,20,.8)'; x.lineWidth = 3; x.strokeRect(4, 4, w - 8, h - 8); x.lineWidth = 1; x.strokeRect(9, 9, w - 18, h - 18);
+  // щелчок — идти туда (свободная ходьба)
+  cvp.onclick = e => { const r = cvp.getBoundingClientRect(), px = (e.clientX - r.left) / k + U.X0, py = (e.clientY - r.top) / k + U.Y0; let best = null, bd = 1e9; Object.values(F.cells).forEach(c => { const d = Math.hypot(SQ3 * (c.c + 0.5 + (c.r & 1) * 0.5) - px, 1 + c.r * 1.5 - py); if (d < bd) { bd = d; best = c; } });
+    if (!best) return; closeModal(); try { bdo('move', {c: best.c, r: best.r}); } catch (err) {} };
+}
 function drawMini() {
   const box = $('#bcam'), mm = $('#bmini'); if (!box || !mm) return;
   const F = battle.field, U = fieldUnits(F); box.hidden = !geo.zoomable; if (box.hidden) return;

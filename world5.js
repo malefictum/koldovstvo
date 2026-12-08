@@ -1120,8 +1120,12 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
   try { const Wk = S.walk, g = G_(); if (!Wk || !Wk.jf || S.over || !g) return r; const j = Q.byId(g, Wk.jf); if (!j) return r; const hs = heroes(S); const lv = Q.lvl(g);
     jfSense(S, g, j, false);
     /* идущие следом (спасённый, провожаемый) */
-    S.units.filter(u => u.civ && u.civ.jfFollow && B.active(u) && u.c != null).forEach(u => { const h = hs.find(x => x.id === u.civ.jfFollow) || hs[0]; if (!h || B.dist(u, h) <= 1 || (u.civ.jf === 'esc' && Wk.jfT && B.dist(u, Wk.jfT) <= 1)) return; const m0 = S.moved; try { S.moved = Math.max(0, (u.steps || 6) - 3); B.goNear(S, u, h); } catch (e) {} finally { S.moved = m0; } });
-    if (!Wk.jfDone && j.kind === 'escort') { const e = S.units.find(u => u.civ && u.civ.jf === 'esc'); if (e && !B.active(e)) { Wk.jfDone = 'escLost'; lg(S, `${nameOf(e)} не дошёл до конца пути. Не уберегли.`, 'bad'); } else if (e && Wk.jfT && B.dist(e, Wk.jfT) <= 1) { Wk.jfDone = 'escort'; lg(S, `${nameOf(e)} на месте — цел${e.civ.sex === 'f' ? 'а' : ''} и невредим${e.civ.sex === 'f' ? 'а' : ''}. Дело сделано.`, 'round'); } }
+    S.units.filter(u => u.civ && u.civ.jfFollow && B.active(u) && u.c != null).forEach(u => { const h = hs.find(x => x.id === u.civ.jfFollow) || hs[0]; if (!h || B.dist(u, h) <= 1 || (u.civ.jf === 'esc' && Wk.jfT && B.dist(u, Wk.jfT) <= 1)) { u.civ.lag = 0; return; } const d0 = B.dist(u, h), m0 = S.moved; try { S.moved = Math.max(0, (u.steps || 6) - 3); B.goNear(S, u, h); } catch (e) {} finally { S.moved = m0; }
+      /* застрял (река, чаща, бурелом) — догоняет сам, обходом (Ник 8.12: «я стою на точке — а что делать дальше?») */
+      if (B.dist(u, h) >= d0 && B.dist(u, h) > 2) u.civ.lag = (u.civ.lag || 0) + 1; else u.civ.lag = 0;
+      if (u.civ.lag >= 2) { const y = B.neigh(h.c, h.r).map(p => B.cell(S, p.c, p.r)).filter(z => z && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r) && !(B.TERRAIN[z.t] || {}).block).sort((a, b) => B.dist(a, u) - B.dist(b, u))[0];
+        if (y) { u.c = y.c; u.r = y.r; u.civ.lag = 0; lg(S, `${nameOf(u)} догоняет — обошёл${u.civ.sex === 'f' ? 'а' : ''} кругом, запыхавшись.`, 'round'); } } });
+    if (!Wk.jfDone && j.kind === 'escort') { const e = S.units.find(u => u.civ && u.civ.jf === 'esc'); if (e && !B.active(e)) { Wk.jfDone = 'escLost'; lg(S, `${nameOf(e)} не дошёл до конца пути. Не уберегли.`, 'bad'); } else if (e && Wk.jfT && (B.dist(e, Wk.jfT) <= 2 || (hs.some(h => B.dist(h, Wk.jfT) <= 1) && B.dist(e, Wk.jfT) <= 4))) { Wk.jfDone = 'escort'; lg(S, `${nameOf(e)} на месте — цел${e.civ.sex === 'f' ? 'а' : ''} и невредим${e.civ.sex === 'f' ? 'а' : ''}. Дело сделано.`, 'round'); } }
     /* дело: всех одолели */
     if (!Wk.jfDone && KILL.includes(j.kind)) { const left = S.units.some(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp' && B.active(u) && u.c != null); const any = S.units.some(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp');
       if (any && !left) { Wk.jfDone = 'kill'; lg(S, 'Дело сделано: больше тут некому вредить. Можно «Закончить» — и за платой.', 'round'); } }
@@ -2036,7 +2040,7 @@ C.fwPath = function (S, from, to, o) {
   if (!B.cell(S, from.c, from.r) || !to) return null;
   const goalCell = B.cell(S, to.c, to.r);
   const foeAt = {}; if (u && u.side === 'party') S.units.forEach(x => { if (x.side === 'foe' && act(x) && !x.down) foeAt[key(x.c, x.r)] = 1; });
-  const pass = x => x && !B.blockAt(S, x) && !foeAt[key(x.c, x.r)];
+  const pass = x => x && !B.blockAt(S, x) && !foeAt[key(x.c, x.r)] && !(o.avoid && o.avoid[key(x.c, x.r)]);
   const freeEnd = x => { const oc = B.unitAt(S, x.c, x.r); return !oc || oc === u; };
   let goals = null;
   if (o.near) { goals = new Set(B.neigh(to.c, to.r).map(p => B.cell(S, p.c, p.r)).filter(x => pass(x)).map(x => key(x.c, x.r))); if (goalCell && pass(goalCell)) goals.add(key(to.c, to.r)); }
@@ -2120,7 +2124,9 @@ function stepUnit(S, u, res) {
     while (k < T.path.length) { const o = occ(S, T.path[k], u); if (!o) break; if (!passable(S, o, u)) { blocked = true; break; } k++; }
     if (k >= T.path.length) { /* цель занята — дошли, встали рядом */ delete u.fwTo; return moved ? 'arrive' : 'arrive'; }
     const nx = T.path[k], cell = B.cell(S, nx.c, nx.r);
-    if (blocked || !cell || B.blockAt(S, cell)) { T.w = (T.w || 0) + 1; if (T.w > K.WAIT) { const p = C.fwPath(S, u, {c: T.c, r: T.r}, {unit: u}); if (!p || p.length < 2) { delete u.fwTo; return 'stop'; } Object.assign(T, {path: p, i: 0, w: 0}); } return moved ? 'step' : 'wait'; }
+    if (blocked || !cell || B.blockAt(S, cell)) { T.w = (T.w || 0) + 1; if (T.w > K.WAIT) { /* в обход занятой клетки; не вышло трижды — встать (Ник 8.12, сейв дня 99: «не могу ходить дальше» — «Идёт» без конца) */
+        T.av = Object.assign({}, T.av || {}, {[nx.c + ',' + nx.r]: 1}); T.rp = (T.rp || 0) + 1; if (T.rp > 3) { delete u.fwTo; res.why = res.why || ''; return 'stop'; }
+        const p = C.fwPath(S, u, {c: T.c, r: T.r}, {unit: u, avoid: T.av}); if (!p || p.length < 2) { delete u.fwTo; return 'stop'; } Object.assign(T, {path: p, i: 0, w: 0}); } return moved ? 'step' : 'wait'; }
     let cost = 0; for (let j = T.i + 1; j <= k; j++) { const y = B.cell(S, T.path[j].c, T.path[j].r); cost += (y && B.costAt(S, y)) || 1; }
     if (T.mv < Math.min(cost, 3)) break; // грязь, чаща: копим шаг
     const m0 = mark(S, u), from = {c: u.c, r: u.r}, n0 = S.fxn || 0;
@@ -2147,7 +2153,8 @@ C.fwBeat = function (S) {
   const walkers = S.units.filter(u => u.fwTo && C.fwFree(S, u));
   for (const u of walkers) { if (S.over) break; if (!u.fwTo || !C.fwFree(S, u)) continue;
     const T = u.fwTo, res = {}, r = stepUnit(S, u, res);
-    if (r === 'step' || r === 'arrive') out.moved++;
+    if (r === 'step' || r === 'arrive') { out.moved++; if (u.fwTo) u.fwTo.st = 0; }
+    if (r === 'wait' && u.fwTo && (u.fwTo.st = (u.fwTo.st || 0) + 1) > 24) { delete u.fwTo; out.stopped.push({u, why: ''}); B.log(S, `${String(u.name || '').split(',')[0]}: дальше не пройти — путь загорожен.`, ''); }
     if (r === 'arrive') out.arrived.push({u, act: T.act});
     if (r === 'stop') out.stopped.push({u, why: res.why || ''});
     if (W.fight && !W.fwFight) { out.fight = true; C.fwFightStart(S, u); } }
@@ -4147,7 +4154,10 @@ C.foTrail = function (S, g, j) { const Wk = S.walk; if (!Wk || !j || !Wk.jfT || 
     const x = Object.values(S.field.cells).filter(free).sort((a, b) => Math.hypot(a.c - cx - jit, a.r - cy) - Math.hypot(b.c - cx - jit, b.r - cy))[0]; if (!x) return; used.add(key(x.c, x.r));
     x.wf = {k: 'jfs', id: 'jfs' + i, i, f, img: IMG_OF(f), lb: (SIGN[f] || {t: f}).t.toLowerCase(), seen: i === 0 ? 1 : 0, read: 0}; S.wildSpots.push({c: x.c, r: x.r}); });
   const D0 = DECO[j.kind]; if (D0) { const t0 = B.cell(S, T.c, T.r); const ring = Object.values(S.field.cells).filter(y => B.dist(y, T) >= 1 && B.dist(y, T) <= 2 && free(y)).sort(() => rnd() - 0.5);
-    D0.forEach((f, i) => { const y = i === 0 && t0 && !t0.wf && !B.unitAt(S, t0.c, t0.r) && okCell(S, t0) ? t0 : ring[i]; if (!y) return; used.add(key(y.c, y.r)); y.wf = {k: 'fsp', id: 'deco' + i, f, img: IMG_OF(f), lb: (LK[f] || {t: f}).t.toLowerCase(), deco: 1}; S.wildSpots.push({c: y.c, r: y.r}); }); } };
+    D0.forEach((f, i) => { const y = i === 0 && t0 && !t0.wf && !B.unitAt(S, t0.c, t0.r) && okCell(S, t0) ? t0 : ring[i]; if (!y) return; used.add(key(y.c, y.r)); y.wf = {k: 'fsp', id: 'deco' + i, f, img: IMG_OF(f), lb: (LK[f] || {t: f}).t.toLowerCase(), deco: 1}; S.wildSpots.push({c: y.c, r: y.r}); }); }
+  /* куда идти — как в словах дела: со слов заказчика (Ник 8.12: «не вижу подсказок, какие были бы, если бы квест был текстовым») */
+  try { const pl = j.v && j.v.place ? j.v.place.n : 'место', who = (j.v && j.v.giver && j.v.giver.g) || 'заказчика', at0 = {c: Math.round(H.c), r: Math.round(H.r)};
+    lg(S, `По словам ${who}, ${pl} — ${C.foWhereText(S, at0, T, true)}. Ищите приметы по пути.`, 'round'); } catch (e) {} };
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
   try { if (S && S.walk && spec && (spec.wild || spec.jf) && !S.walk.dg && !S.walk._foDone) { S.walk._foDone = 1; const cell = (() => { try { const w = W.world(g); return g.pos ? w.cells[W.key(g.pos.c, g.pos.r)] : null; } catch (e) { return null; } })() || {};
@@ -4160,12 +4170,35 @@ const signSeen = (S, g, x) => { const wf = x.wf; if (wf.seen) return true; const
   if (!rl.ok) return false; wf.seen = 1; wf.who = rl.who; wf.sex = rl.sex; lg(S, `${rl.who} ${fem(rl.sex, 'замечает', 'замечает')}: ${String((sg.far || [''])[0]).replace(/^./, c => c.toLowerCase())}`, 'buff', 'скрытая проверка: заметил' + fem(rl.sex, '', 'а')); return true; };
 
 /* ---------- метки: лес и поле ---------- */
+/* цель дела на поле: что это и что тут делать (Ник 8.12: «я стою на точке — а что делать дальше?») */
+const jobOf = (S, g) => { try { return S.walk && S.walk.jf && Q ? Q.byId(g || G_(), S.walk.jf) : null; } catch (e) { return null; } };
+const JFL = {
+  dest: (S, g) => { const j = jobOf(S, g), v = (j && j.v) || {}, n = v.vic ? v.vic.n : 'путник', a = v.vic ? v.vic.a : 'путника', pl = v.place ? v.place.n : 'конец пути';
+    const e = S.units.find(u => u.civ && u.civ.jf === 'esc' && B.active(u)), far = e && B.dist(e, S.walk.jfT || e) > 2;
+    return {t: 'Конец пути', far: [`Там — ${pl}: туда и надо довести ${a}.`], near: [far ? `Пришли — а ${n} отстал. Дождитесь: ему надо встать здесь же, рядом с вами.` : `${n} здесь — дошли. Дело сделано: «Закончить» — и за платой.`]}; },
+  take: (S, g) => { const j = jobOf(S, g), it = j && j.v && j.v.item ? j.v.item.a : 'вещь'; return {t: 'Тайник', far: ['Там спрятано то, за чем пришли.'], near: [`Тайник: под камнем — ${it}. Забрать — пока не видят.`]}; },
+  herb: () => ({t: 'Разрыв-трава', far: ['Там, в тени, — разрыв-трава.'], near: ['Цветок тусклый, листья с прожилками. Сорвать так, чтоб сила не ушла, — дело знахаря.']}),
+  src: () => ({t: 'Источник хвори', far: ['Оттуда идёт хворь.'], near: ['Здесь гниль и дурная вода. Вычистить или отчитать — и мор отступит.']})};
+/* стороны света и расстояние — словами */
+const PX = p => ({x: p.c + (p.r & 1) * 0.5, y: p.r * 0.866});
+const DIR8 = ['на восток', 'на северо-восток', 'на север', 'на северо-запад', 'на запад', 'на юго-запад', 'на юг', 'на юго-восток'];
+const DIR4 = ['на восток', 'на север', 'на запад', 'на юг'];
+const dirW = (a, b, rough) => { const A = PX(a), Bp = PX(b), ang = Math.atan2(-(Bp.y - A.y), Bp.x - A.x), t = (ang + 2 * Math.PI) % (2 * Math.PI); return rough ? DIR4[Math.round(t / (Math.PI / 2)) % 4] : DIR8[Math.round(t / (Math.PI / 4)) % 8]; };
+const farW = d => (d <= 5 ? 'совсем рядом' : d <= 12 ? 'неподалёку' : d <= 22 ? 'подальше' : 'далеко');
+const WET = x => x && (x.t === 'water' || x.river);
+const crossWater = (S, a, b) => { const n = B.dist(a, b); if (n < 2) return null; let wet = 0; for (let i = 1; i < n; i++) { const k = i / n, c = Math.round(a.c + (b.c - a.c) * k), r = Math.round(a.r + (b.r - a.r) * k), x = B.cell(S, c, r); if (WET(x)) wet++; } if (!wet) return null;
+  const ford = Object.values(S.field.cells).filter(x => x.t === 'ford' || x.t === 'shallow' || x.t === 'bridge').sort((p, q) => B.dist(p, a) + B.dist(p, b) - B.dist(q, a) - B.dist(q, b))[0]; return {ford}; };
+C.foWhereText = function (S, from, to, rough) { const w = crossWater(S, from, to); let t = `${dirW(from, to, rough)}, ${farW(B.dist(from, to))}`;
+  if (w) t += w.ford ? `, за водой — брод ${dirW(from, w.ford, true)}, ${farW(B.dist(from, w.ford))}` : ', за водой — переходить вплавь или искать брод'; return t; };
+const nextGoal = S => { const L = (S.wildSpots || []).map(q => B.cell(S, q.c, q.r)).filter(y => y && y.wf && y.wf.k === 'jfs' && !y.wf.read).sort((a, b) => a.wf.i - b.wf.i);
+  return L[0] ? {x: L[0], sign: 1} : S.walk.jfT ? {x: B.cell(S, S.walk.jfT.c, S.walk.jfT.r) || S.walk.jfT, sign: 0} : null; };
 const TAGW = {herb: 'o_herb', shroom: 'o_shroom', track: 'o_track', brush: null};
 const wildSpots = function (S, g) { const out = []; (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done && x.wf.k !== 'jfs') return; const wf = x.wf, d = dH(S, x);
     if (d > K.EYE) return; let L, tag, f = wf.f;
     if (wf.k === 'herb') { if (wf.seen !== 1) return; L = LK.herb; tag = 'o_herb'; }
     else if (wf.k === 'shroom' || wf.k === 'brush' || wf.k === 'track') { L = LK[wf.k]; tag = TAGW[wf.k]; }
     else if (wf.k === 'find' && !wf.jf && LK[f]) { L = LK[f]; tag = 'o_' + f; }
+    else if (wf.k === 'find' && wf.jf && JFL[wf.jf]) { L = JFL[wf.jf](S, g); tag = null; }
     else if (wf.k === 'fsp') { L = LK[f]; tag = 'o_' + f; }
     else if (wf.k === 'jfs') { if (!signSeen(S, g, x)) return; L = SIGN[f]; tag = 'sign'; }
     else return; if (!L) return;
@@ -4238,6 +4271,7 @@ C.fnSay = function (S, g, u, spot) { if (!spot || !spot.open) return say0.apply(
 C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
 C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || Wk.fight || Wk.dg || !(Wk.wild || Wk.jf) || u.lying) return; const used = S.acted ? 'Основное действие уже потрачено.' : '';
   const cs = [B.cell(S, u.c, u.r)].concat(B.neigh(u.c, u.r).map(p => B.cell(S, p.c, p.r))).filter(x => x && x.wf);
+  if (Wk.jf && Wk.jfT && !Wk.jfDone) out.push({v: 'foWhere', label: 'Куда идти?', title: 'Поиск пути: оглядеться, свериться с солнцем и приметами — где цель или следующая примета.', grp: 'Дело', dis: used});
   cs.filter(x => x.wf.k === 'jfs' && !x.wf.read && x.wf.seen).slice(0, 2).forEach(x => { const tried = (x.wf.tried || {})[u.id]; out.push({v: 'foRead', p: key(x.c, x.r), label: 'Прочесть приметы', title: `${(SIGN[x.wf.f] || {}).sk || 'Выживание'}: куда ведут.`, grp: 'Дело', dis: used || (tried ? 'Уже пробовал' + fem((u.ref || {}).sex, '', 'а') + ' — пусть посмотрит другой.' : '')}); });
   cs.filter(x => x.wf.k === 'fsp' && ACTP[x.wf.f] && !x.wf.done).slice(0, 1).forEach(x => { const f = x.wf.f, p = key(x.c, x.r);
     if (f === 'beetree') out.push({v: 'foHoney', p, label: 'Добыть мёд из борти', title: 'Выживание: дымом выкурить пчёл. Чужая борть — если хозяин узнает, обида.', grp: 'Округа', dis: used});
@@ -4254,6 +4288,12 @@ C.walkDoX.foRead = (S, u, a, t, g) => { g = g || G_(); const x = at(S, a.p); if 
   const next = (S.wildSpots || []).map(q => B.cell(S, q.c, q.r)).find(y => y && y.wf && y.wf.k === 'jfs' && y.wf.i === x.wf.i + 1);
   const tgt = next || (S.walk.jfT ? B.cell(S, S.walk.jfT.c, S.walk.jfT.r) : null);
   if (tgt) { if (next) next.wf.seen = 1; S.walk.hints = (S.walk.hints || []).filter(H => H.label !== 'примета' && H.label !== 'цель').concat([{c: tgt.c, r: tgt.r, rad: next ? 2 : 3, col: next ? '#e7c983' : '#ffd36a', label: next ? 'примета' : 'цель'}]); }
+  return ''; };
+C.walkDoX.foWhere = (S, u, a, t, g) => { g = g || G_(); const G0 = nextGoal(S); if (!G0) return 'Идти некуда.'; S.acted = true; const h = u.ref || {};
+  const c = ck(u, 'wis', 'Поиск пути', 11 + Math.floor(lvlOf(g) / 3), 2 * Math.max(prT(h, 'poisk_puti'), prT(h, 'mestnost')));
+  const x = G0.x, what = G0.sign ? 'следующая примета' : ((jobOf(S, g) || {}).v || {}).place ? jobOf(S, g).v.place.n : 'цель';
+  if (c.ok) { lg(S, `${nameOf(u)} сверяется с солнцем и приметами: ${what} — ${C.foWhereText(S, u, x, false)}.`, 'round'); S.walk.hints = (S.walk.hints || []).filter(H => H.label !== 'туда').concat([{c: x.c, r: x.r, rad: 3, col: '#ffd36a', label: 'туда'}]); }
+  else { lg(S, `${nameOf(u)} оглядывается: кажется, ${what} — ${dirW(u, x, true)}. Но наверняка не сказать.`, ''); const o = {c: x.c + Math.round((R.rand() - 0.5) * 6), r: x.r + Math.round((R.rand() - 0.5) * 6)}; S.walk.hints = (S.walk.hints || []).filter(H => H.label !== 'туда').concat([{c: o.c, r: o.r, rad: 7, col: '#d8b070', label: 'туда'}]); }
   return ''; };
 C.walkDoX.foHoney = (S, u, a, t, g) => { const x = at(S, a.p); if (!x || !x.wf) return ''; S.acted = true; x.wf.done = 1; S.walk.min = (S.walk.min || 0) + 20; const h = u.ref || {};
   const c = ck(u, 'wis', 'Выживание', 13, 2 * prT(h, 'zhivotn') + (h.inv || []).some(id => /fakel|kremen/.test(id)) * 2);
