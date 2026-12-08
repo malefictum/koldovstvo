@@ -52996,7 +52996,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081704"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081704"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081704"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081704"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081704"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612081709"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612081709"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612081709"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612081709"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612081709"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58693,13 +58693,28 @@ function drawNarr() {
   if (!L.length) { el.hidden = true; tab.hidden = true; return; }
   const on = narrOn(); el.hidden = !on; tab.hidden = on;
   const place = x => { x.style.left = (cv.offsetLeft + 12) + 'px'; x.style.top = Math.max(cv.offsetTop + 8, cv.offsetTop + cv.clientHeight - x.offsetHeight - 12) + 'px'; };
-  if (on) { const k = L.join('|');
-    if (k !== el._k) { const fresh = L[L.length - 1] !== NARR_LAST.split('|').pop(); NARR_LAST = k; el._k = k; // новое окно поля — заново
-      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join('');
-      el.querySelector('[data-narr]').onclick = () => { narrSet(false); el._k = ''; drawNarr(); }; }
+  /* дело на месте сделано — большая кнопка «Закончить» прямо в блоке рассказчика (Ник 8.12: «а где большая красивая кнопочка ЗАКОНЧИТЬ») */
+  const jdone = !!(S.walk && S.walk.jf && S.walk.jfDone);
+  if (on) { const k = L.join('|') + (jdone ? '|done:' + S.walk.jfDone : '');
+    if (k !== el._k) { const fresh = L[L.length - 1] !== NARR_LAST.split('|').pop(); NARR_LAST = L.join('|'); el._k = k; // новое окно поля — заново
+      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join('')
+        + (jdone ? `<div style="text-align:center;margin:.5em 0 .2em"><button type="button" class="btn" data-jfend style="font-size:1.15em;padding:.55em 1.8em;background:linear-gradient(#7a1e10,#5a140a);color:#f3e2b8;border:1px solid #c9a050;box-shadow:0 0 14px rgba(201,160,80,.55);letter-spacing:.06em">Закончить дело</button></div>` : '');
+      el.querySelector('[data-narr]').onclick = () => { narrSet(false); el._k = ''; drawNarr(); };
+      const jb = el.querySelector('[data-jfend]'); if (jb) jb.onclick = () => jfEndDialog(); }
     place(el); }
   else { tab.onclick = () => { narrSet(true); el._k = ''; drawNarr(); }; place(tab); }
 }
+/* окно развязки дела: пергамент с финалом, платой и тем, к кому идти */
+function jfEndDialog() { const S = battle; if (!S || !S.walk || !S.walk.jf || !S.walk.jfDone) return; let info = null;
+  try { const j = C.Q.byId(g, S.walk.jf); info = j && C.jfDoneInfo ? C.jfDoneInfo(g, j, S.walk.jfDone) : null; } catch (e) {} info = info || {title: 'Дело', text: 'Дело сделано.'};
+  const back = info.bad ? 'Сделали что смогли. Заказчик вряд ли обрадуется, но и молчать не станет.' : info.whoD ? `Осталось вернуться к ${esc(info.whoD)} — за платой${info.pay ? ': ' + esc(R.priceText ? R.priceText(info.pay) : String(info.pay)) : ''}.` : 'Осталось вернуться за платой.';
+  openModal(`<div class="paper" style="max-width:520px;margin:0 auto;padding:22px 26px;background:radial-gradient(ellipse at center,#f1e4c2 0%,#e2cc98 75%,#cdb27a 100%);color:#2a1f16;border:1px solid #8a6a3c;border-radius:8px;box-shadow:inset 0 0 40px rgba(120,80,30,.35)">
+    <div style="font-family:'Alegreya SC',serif;letter-spacing:.08em;font-size:.85em;color:#7a1a0a;text-align:center">Дело сделано</div>
+    <h3 style="font-family:'Alegreya SC',serif;text-align:center;margin:.2em 0 .6em;font-size:1.5em;color:#3a2814">${esc(info.title)}</h3>
+    <p style="font-style:italic;font-size:1.12em;line-height:1.5;text-align:center;margin:0 0 .8em">${esc(info.text)}</p>
+    <p style="text-align:center;opacity:.85;margin:0 0 1.1em">${back}</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="btn" data-jfe="stay">Ещё побыть здесь</button><button class="btn" data-jfe="end" style="background:linear-gradient(#7a1e10,#5a140a);color:#f3e2b8;border:1px solid #c9a050;padding:.5em 1.6em">Закончить</button></div></div>`, 'sm');
+  const m = $('#modal'); m.querySelectorAll('[data-jfe]').forEach(b => b.onclick = () => { const k = b.dataset.jfe; closeModal(); if (k === 'end') bdo('bf', {k: 'tw', v: 'jfEnd'}); }); }
 function drawPanel0() {
   const S = battle, u = B.current(S);
   const card = $('#ucard'), acts = $('#acts'), log = $('#blog');

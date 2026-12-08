@@ -1225,13 +1225,18 @@ C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf;
     if (!done) { j.notes.push('Ушли с места, не доделав. Дело ждёт — и те, кто там, теперь насторожены.'); return {map: 1}; }
     return C.jfFinish(g, j, done); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
-/* развязка дела на месте: плата, опыт, слава (и с поля, и из сцены места — walk_resume.js) */
-C.jfFinish = function (g, j, done) { {
+/* слова развязки — и для окна «Дело сделано» на поле (ui.js) */
+const jfTxt = j => {
     const T = Q.THREAT[j.thr] || {}, v = j.v || {};
     const TXT = {kill: `${(T.n || 'Враг').charAt(0).toUpperCase() + (T.n || 'враг').slice(1)} — всё. Больше тут некому вредить.`, rescue: `${v.vic ? v.vic.n : 'Пропавший'} — живы и при вас. Дома будут слёзы и пироги.`,
       deliver: 'Дошло, отдано из рук в руки.', take: `${v.item ? v.item.n.charAt(0).toUpperCase() + v.item.n.slice(1) : 'Вещь'} — при вас. Те, кто её унёс, остались ни с чем.`, herb: 'Разрыв-трава — с корнем, при силе.', herbHalf: 'Разрыв-трава — взяли, хоть и неловко.',
       accuse: 'Виноватый найден и сознался при людях.', cure: 'Источник хвори вычищен. Жар спадёт, люди встанут.', peace: 'Два двора помирились — при людях, по-честному.', peaceHalf: 'Помирились — под угрозой. Надолго ли — неизвестно.',
       peaceFail: 'Мира не вышло: дворы сошлись стенка на стенку. За такое и платить не за что.', escort: `${v.vic ? v.vic.n : 'Путник'} — дошли. Цел${v.vic && v.vic.sex === 'f' ? 'а' : ''}.`, escLost: `${v.vic ? v.vic.n : 'Путник'} — не уберегли.`, wrong: 'Обвинили не того. Настоящий виноватый ушёл, а люди ещё долго будут об этом шептаться.'};
+    return TXT; };
+C.jfDoneInfo = (g, j, done) => { const v = j.v || {}; let pay = 0; try { pay = j.pay || 0; } catch (e) {} return {title: Q.title(j), text: jfTxt(j)[done] || 'Дело сделано.', who: v.giver ? v.giver.n : null, whoD: v.giver ? v.giver.d : null, pay, bad: ['wrong', 'peaceFail', 'escLost'].includes(done)}; };
+/* развязка дела на месте: плата, опыт, слава (и с поля, и из сцены места — walk_resume.js) */
+C.jfFinish = function (g, j, done) { {
+    const TXT = jfTxt(j);
     const mul = done === 'wrong' ? 0.4 : done === 'herbHalf' || done === 'peaceHalf' ? 0.8 : done === 'peaceFail' || done === 'escLost' ? 0.2 : 1;
     if (['wrong', 'peaceFail', 'escLost'].includes(done)) g.fame = (g.fame || 0) - 1;
     Q.finish(g, j, TXT[done] || 'Дело сделано.', mul, ['wrong', 'peaceFail', 'escLost'].includes(done) ? {} : {fame: 1});
