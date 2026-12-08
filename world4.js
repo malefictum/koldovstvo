@@ -17280,10 +17280,11 @@ if (C.mtView && C.mtAsk && C.mtReply) {
     if (!/^tt:/.test(String(qid))) return ma.apply(this, arguments);
     if (!C.mtCan || !C.mtCan(g, h) || off(g)) return {err: 'не сейчас'};
     if (qid === 'tt:lie') { const t = mercLieAnswer(g, h); if (!t) return {err: 'об этом не спросить'}; return {ok: true, q: 'Как думаешь, врёт?', text: t, repeat: false, mood: 'plain', opts: []}; }
-    const s = S(g), L = visible(g, null).filter(t => (s.ma[h.id + '|' + t.key] || 0) !== day(g)).slice(0, 9);
+    const s = S(g), L = visible(g, null).filter(t => (s.ma[h.id + '|' + t.key] || 0) !== day(g)).slice(0, 15);
     if (!L.length) return {ok: true, q: 'Поговорить о…', text: fill(pickH(['Наговорились уж сегодня. Завтра — ещё.', 'Хватит на сегодня, а? Голова пухнет.'], h.id + day(g)), mercP(g, h), hero(g), null), repeat: false, mood: 'plain', opts: []};
     return {ok: true, q: 'Поговорить о…', text: fill(pickH(['О ком? Спрашивай — что видел[|а], скажу.', 'Ну, давай. О чём думаешь?', 'Спрашивай. Только я не всё знаю, сам[|а] понимаешь.'], h.id + day(g) + 'm'), mercP(g, h), hero(g), null),
-      repeat: false, mood: 'plain', opts: L.map(t => ({k: 'tt:' + t.key, t: t.kind === 'goal' ? 'То, что ищем: ' + t.n : chipOf(t)}))}; };
+      repeat: false, mood: 'plain', opts: (() => { const GR = t => t.kind === 'goal' ? 'Что ищем' : t.kind === 'wanted' ? 'Кого ищут' : ['place', 'dungeon', 'lair', 'ruin'].includes(t.kind) ? 'Места' : t.kind === 'tale' ? 'Слухи и байки' : 'Люди', ORD = ['Что ищем', 'Люди', 'Кого ищут', 'Места', 'Слухи и байки']; /* по кучкам (Ник 8.12) */
+        return L.map(t => ({k: 'tt:' + t.key, t: t.kind === 'goal' ? t.n : chipOf(t), grp: GR(t)})).sort((a, b) => ORD.indexOf(a.grp) - ORD.indexOf(b.grp)); })()}; };
   const mr = C.mtReply; C.mtReply = function (g, h, k) {
     if (!/^tt:/.test(String(k))) return mr.apply(this, arguments);
     const s = S(g), t = s.t[String(k).slice(3)], hh = hero(g); if (!t || !h) return {err: 'отвечать уже поздно'};

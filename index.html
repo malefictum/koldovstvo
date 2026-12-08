@@ -856,6 +856,8 @@ body.hastip #modal{padding-bottom:var(--tiph,16px)}body.hastip #modal .paper{max
 .tk-rq{margin:6px 0 0;font:700 12px var(--t-label);letter-spacing:.06em;color:#8b6a3a;border-bottom:1px solid rgba(107,85,55,.25)}
 .tk-opts{flex:none;list-style:none;margin:12px 0 0;padding:8px 0 0;border-top:1px solid rgba(107,85,55,.35);display:flex;flex-direction:column;gap:2px;max-height:40vh;overflow:auto}
 .tk-o{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;border-radius:0 6px 6px 0;padding:7px 12px 7px 9px;font:17px/1.4 var(--t-text);color:#2a1d10;cursor:pointer}
+.tk-g{font:700 12px var(--t-label);letter-spacing:.08em;text-transform:uppercase;color:#8b6a3a;padding:8px 12px 2px;list-style:none}
+.tk-g:first-child{padding-top:0}
 .tk-o .tki{width:24px;height:24px;align-self:center;margin:-3px 0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .tk-o .n{flex:none;min-width:1.5em;font:700 15px var(--t-label);color:#8b6a3a}
 .tk-o:hover,.tk-o:focus-visible{background:rgba(120,90,50,.15);border-left-color:var(--brass);outline:none}.tk-o:hover .n{color:#6b4a22}
@@ -52967,7 +52969,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080545"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080545"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080545"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080545"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080545"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612080557"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612080557"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612080557"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612080557"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612080557"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54243,7 +54245,7 @@ function heroSheet(h) {
     ${(() => { if (!C.feedHero || battle || mineH(h) && h.kind !== 'merc') return ''; const hungry = (h.hunger || 0) > 0 || C.foodDays(h) < 1; if (!hungry) return '';
       const donors = (NET() ? myHeroes() : C.alive(g)).filter(x => x !== h && C.foodDays(x) >= 1); if (!donors.length) return '';
       return `<div class="info hunt">${esc(h.name)} ${(h.hunger || 0) > 0 ? 'голодает' : 'без еды'}. ${donors.map(x => `<button class="btn small" data-feed="${h.id}" data-from="${x.id}">Накормить из сумы ${esc(x.name)}</button>`).join(' ')}</div>`; })()}
-    ${C.ABIL_TEXT && (C.ABIL_TEXT[h.cls] || (C.abilOpts && C.abilOpts(g, h).length)) ? `<h4 class="jh">Умения вне боя</h4><p class="note" style="margin:0 0 4px">${esc(C.ABIL_TEXT[h.cls] || '')}</p>${(mineH(h) || hostMw(h)) && !battle ? `<div class="row" style="gap:4px;flex-wrap:wrap">${abilList(h).map(o => `<button class="btn small" data-abil="${esc(o.arg)}" data-h="${h.id}" ${o.why ? `disabled title="${esc(o.why)}"` : ''}>${esc(o.t)}${o.why ? ` — ${esc(o.why)}` : ''}</button>`).join('')}</div>` : ''}` : ''}
+    ${C.ABIL_TEXT && (C.ABIL_TEXT[h.cls] || (C.abilOpts && C.abilOpts(g, h).length)) ? `<h4 class="jh">Умения вне боя</h4><p class="note" style="margin:0 0 4px">${esc(C.ABIL_TEXT[h.cls] || '')}</p>${(mineH(h) || hostMw(h)) && !battle ? `<div class="row" style="gap:4px;flex-wrap:wrap">${abilList(h).filter(o => !(h.kind === 'merc' && SOCIAL_AB(o))).map(o => `<button class="btn small" data-abil="${esc(o.arg)}" data-h="${h.id}" ${o.why ? `disabled title="${esc(o.why)}"` : ''}>${esc(o.t)}${o.why ? ` — ${esc(o.why)}` : ''}</button>`).join('')}</div>` : ''}` : ''}
     ${C.RECIPES ? (() => { const rcps = [...new Set(h.inv.filter(x => /^rcp_/.test(x)))], ops = C.cookOpts(g, h), known = C.recipesOfHero(h).length;
       return `<h4 class="jh">Стряпня · рецептов ${known}</h4><p class="note" style="margin:0 0 4px">${C.fireHere(g) ? 'Костёр горит — можно готовить.' : 'Готовят у костра: «Встать на привал» на карте.'} Продуктов в суме: ${h.inv.filter(x => C.RAW[x]).length}.${C.keepText && C.keepText(g) ? ' ' + esc(C.keepText(g)) + '.' : ''}</p>${C.cookWhere ? `<p class="note" style="margin:0 0 4px">${esc(C.cookWhere())}</p>` : ''}
       ${mineH(h) && !battle ? `<div class="row" style="gap:4px;flex-wrap:wrap">${ops.map(o => `<button class="btn small" data-cook="${o.rid}" data-h="${h.id}" ${o.why ? `disabled title="${esc(o.why)}"` : ''}>${esc(o.t)}${o.why && C.fireHere(g) ? ` <small>— ${esc(o.why)}</small>` : ''}</button>`).join('')}${rcps.map(id => `<button class="btn small" data-rcp="${id}" data-h="${h.id}">Запомнить: ${esc(R.item(id).name.replace(/^Рецепт: /, ''))}</button>`).join('')}</div>` : ''}`; })() : ''}
@@ -54379,7 +54381,7 @@ function showParty(id, keep) {
   const all = C.alive(g).concat(g.mercs);
   const h = all.find(x => x.id === id) || all[0];
   if (!h) { openModal('<h3>Отряд</h3><p>В отряде никого.</p>'); return; }
-  openModal(`${all.length > 1 ? `<div class="htabs">${all.map(x => `<button class="btn small ${x === h ? 'on' : ''}" data-ph="${x.id}"${g.net && ownerOf(x.id) ? ` style="box-shadow:inset 0 -3px 0 ${pcol(ownerOf(x.id))}"` : ''}>${esc(x.name)}${(x.hunger || 0) > 0 ? ' <small>· голод</small>' : ''}</button>`).join('')}</div>` : ''}${g.net && ownerOf(h.id) ? `<p class="note">Герой игрока ${esc(pname(ownerOf(h.id)))} · в кошеле ${esc(R.priceText(h.gold || 0))}${mineH(h) ? ' · <button class="btn small" id="p-trade">Обмен</button>' : ''}</p>` : ''}${h.kind === 'merc' && amLeader() && (NET() ? myHeroes() : C.alive(g)).length ? `<p class="note"><button class="btn small" id="p-gift">Дать наёмнику вещь</button>${!NET() && !battle && !(C.mercKeep && C.mercKeep(g, h)) ? ` <button class="btn small" id="p-bye">${esc(C.mercByeLabel ? C.mercByeLabel(g, h) : 'Распрощаться')}</button><span id="p-bye-q" hidden> ${esc(C.mercByeText ? C.mercByeText(g, h) : `${h.name} уйдёт в корчму со всем, что при ${h.sex === 'f' ? 'ней' : 'нём'}, и будет ждать там.`)} <button class="btn small" id="p-bye-y">Да, отпустить</button> <button class="btn small" id="p-bye-n">Нет</button></span>` : ''}</p>` : ''}${heroSheet(h)}
+  openModal(`${all.length > 1 ? `<div class="htabs">${all.map(x => `<button class="btn small ${x === h ? 'on' : ''}" data-ph="${x.id}"${g.net && ownerOf(x.id) ? ` style="box-shadow:inset 0 -3px 0 ${pcol(ownerOf(x.id))}"` : ''}>${esc(x.name)}${(x.hunger || 0) > 0 ? ' <small>· голод</small>' : ''}</button>`).join('')}</div>` : ''}${g.net && ownerOf(h.id) ? `<p class="note">Герой игрока ${esc(pname(ownerOf(h.id)))} · в кошеле ${esc(R.priceText(h.gold || 0))}${mineH(h) ? ' · <button class="btn small" id="p-trade">Обмен</button>' : ''}</p>` : ''}${h.kind === 'merc' && amLeader() && (NET() ? myHeroes() : C.alive(g)).length ? `<p class="note"><button class="btn small" id="p-gift">Дать наёмнику вещь</button>${!battle && (mineH(h) || hostMw(h)) && C.abilOpts ? abilList(h).filter(SOCIAL_AB).map(o => ` <button class="btn small" data-abil="${esc(o.arg)}" data-h="${h.id}" ${o.why ? `disabled title="${esc(o.why)}"` : ''}>${esc(o.t)}</button>`).join('') : ''}${!NET() && !battle && !(C.mercKeep && C.mercKeep(g, h)) ? ` <button class="btn small" id="p-bye">${esc(C.mercByeLabel ? C.mercByeLabel(g, h) : 'Распрощаться')}</button><span id="p-bye-q" hidden> ${esc(C.mercByeText ? C.mercByeText(g, h) : `${h.name} уйдёт в корчму со всем, что при ${h.sex === 'f' ? 'ней' : 'нём'}, и будет ждать там.`)} <button class="btn small" id="p-bye-y">Да, отпустить</button> <button class="btn small" id="p-bye-n">Нет</button></span>` : ''}</p>` : ''}${heroSheet(h)}
    ${(() => { try { /* дети — во «Быт», а не в шапке на всех вкладках (Ник 3.12) */ const D = (C.heroLoreLines && h.kind !== 'merc' ? C.heroLoreLines(g, h) : []).filter(t => /^Дети( вне брака)?:/.test(t));
       return D.map(t => { const m = /^([^:]+):\s*(.*?)\.?$/.exec(t); const L = m ? m[2].split(/;\s*/) : [t]; const by = new Map(); L.forEach(x => { const q = /^(.+?)\s*\((?:вне брака,\s*)?(.+)\)$/.exec(x); const nm = q ? q[1] : x, par = q ? q[2] : ''; if (!by.has(par)) by.set(par, []); by.get(par).push(nm); });
       return `<h4 class="jh">${esc(m ? m[1] : 'Дети')} (${L.length})</h4><ul class="jold">${[...by].map(([par, ns]) => `<li><b>${esc(ns.join(', '))}</b>${par ? ' — ' + esc(par) : ''}</li>`).join('')}</ul>`; }).join(''); } catch (e) { return ''; } })()}
@@ -55587,7 +55589,7 @@ function talkWin(o) {
     <div class="tk-main">
       ${rc.length ? `<details class="tk-recall"><summary>Вспомнить разговор</summary><div class="tk-rc">${rc.map(r => `<p class="tk-rq">${esc(r.t)}</p>${r.lines.map((x, i) => ln(x, r.lines[i - 1])).join('')}`).join('')}</div></details>` : ''}
       <div class="tk-log" id="tk-log">${lines.map((x, i) => ln(x, lines[i - 1])).join('')}</div>
-      <ol class="tk-opts">${opts.map((x, i) => `<li><button type="button" class="tk-o${x.nar ? ' nar' : ''}${x.end ? ' end' : ''}" data-tk="${i}" ${x.attr || ''}${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}><span class="n">${i + 1}.</span>${(() => { const k = kindOf({label: String(x.t || '')}); return k && !['next', 'steps', 'keep', 'scales'].includes(k) ? `<span class="ui-i i-${k} tki"></span>` : ''; })()}<span class="t">${esc(x.t)}</span></button></li>`).join('')}</ol>
+      <ol class="tk-opts">${opts.map((x, i) => `${x.grp && (!opts[i - 1] || opts[i - 1].grp !== x.grp) ? `<li class="tk-g">${esc(x.grp)}</li>` : ''}<li><button type="button" class="tk-o${x.nar ? ' nar' : ''}${x.end ? ' end' : ''}" data-tk="${i}" ${x.attr || ''}${x.dis ? ` disabled title="${esc(x.dis)}"` : ''}><span class="n">${i + 1}.</span>${(() => { const k = kindOf({label: String(x.t || '')}); return k && !['next', 'steps', 'keep', 'scales'].includes(k) ? `<span class="ui-i i-${k} tki"></span>` : ''; })()}<span class="t">${esc(x.t)}</span></button></li>`).join('')}</ol>
     </div></div>`, 'md', {sticky: true});
   const pp = $('#modal .paper'); pp.classList.add('tkp'); pp.classList.remove('scrolls');
   const lg = $('#tk-log'); if (lg) lg.scrollTop = lg.scrollHeight;
@@ -55711,14 +55713,26 @@ function showMercTalk(id, log, later) {
   const ask = q => () => { const r = C.mtAsk(g, h, q.id); if (r.err) return toast(r.err); save();
     const qt = mem[q.id] && !q.asked ? sx(MT_BACK[q.id.split(':')[0]] || r.q) : r.q;
     log.push({who: 'h', text: qt}, {who: 'm', text: r.text}); keep(q.id, r.q, [{who: 'h', text: qt}, {who: 'm', text: r.text}]);
-    if (r.opts && r.opts.length) return draw(r.opts.map(o => ({t: o.t, nar: 1, attr: `data-mtr="${esc(o.k)}"`, on: () => { const p = C.mtReply(g, h, o.k); if (p.err) return toast(p.err); save(); renderTop();
+    if (r.opts && r.opts.length) return draw(r.opts.map(o => ({t: o.t, nar: o.grp ? 0 : 1, grp: o.grp, attr: `data-mtr="${esc(o.k)}"`, on: () => { const p = C.mtReply(g, h, o.k); if (p.err) return toast(p.err); save(); renderTop();
       const add = (p.hero ? [p.hero.nar ? {nar: 1, text: p.hero.text} : {who: 'h', text: p.hero.text}] : []).concat([{who: 'm', text: p.react}]);
       log.push(...add); keep(q.id, r.q, add); showMercTalk(id, log, later); }})).concat([bye('Ничего не ответить и отойти.', 1)]), false);
     showMercTalk(id, log, later); };
-  const qs = V.qs.filter(q => !q.asked && !q.dis).map(q => ({t: mem[q.id] ? sx(MT_BACK[q.id.split(':')[0]] || q.t) : q.t, attr: `data-mtq="${esc(q.id)}"`, on: ask(q)}));
-  const ts = (V.trials || []).map(t => ({t: t.t, attr: `data-mtt="${esc(t.id)}"`, on: () => { const r = C.msStart(g, h, t.id); if (r.err) return toast(r.err); save(); tk(r, t.id, t.t); draw(topts(r, t.id, t.t)); }}));
+  /* разбор по кучкам, как у людей в домах (Ник 8.12: «у разговора нет опций романтики и удобной сортировки; награды и прочее —
+     в чарах, неудобно»): расспросить · о людях · всерьёз · сердечное · дела · уйти */
+  const PEOPLE = /^Что скажешь о |^Поговорить о…|^А что /;
+  const qs = V.qs.filter(q => !q.asked && !q.dis).map(q => ({t: mem[q.id] ? sx(MT_BACK[q.id.split(':')[0]] || q.t) : q.t, attr: `data-mtq="${esc(q.id)}"`, on: ask(q), grp: PEOPLE.test(q.t) ? 'О людях' : 'Расспросить'}));
+  const ts = (V.trials || []).map(t => ({t: t.t, attr: `data-mtt="${esc(t.id)}"`, grp: 'Всерьёз', on: () => { const r = C.msStart(g, h, t.id); if (r.err) return toast(r.err); save(); tk(r, t.id, t.t); draw(topts(r, t.id, t.t)); }}));
+  /* кнопки окна наёмника — прямо в разговор: ответ ложится в беседу */
+  const ab = o => () => { if (o.arg === 'mw_giftpick') return showTrade(h.id, null, {gift: 1}); const r = C.abil(g, h, o.arg); if (!r || r.err) return toast((r && r.err) || 'нельзя'); save(); renderTop();
+    if (r.talk) return sayWin(r.talk, () => showMercTalk(id, log, later)); log.push({who: 'h', text: o.t.replace(/: .*$/, '').replace(/…$/, '')}, {nar: 1, text: r.text || ''}); showMercTalk(id, log, later); };
+  const HEART = /^mw_(ans|svat|wed|mr)/, DEAL = /^(comp_|mw_giftpick|mw_brat|mw_home)/;
+  const AB = (!NET() && C.abilOpts && !h.dead) ? C.abilOpts(g, h).filter(o => HEART.test(String(o.arg)) || DEAL.test(String(o.arg))) : [];
+  const fl = V.flirt ? [{t: V.flirt.t, attr: 'data-mtq="mf:flirt"', grp: 'Сердечное', dis: V.flirt.dis, on: ask({id: 'mf:flirt', t: V.flirt.t})}] : [];
+  const heart = fl.concat(AB.filter(o => HEART.test(String(o.arg))).map(o => ({t: o.t, grp: 'Сердечное', dis: o.why || '', attr: `data-mab="${esc(o.arg)}"`, on: ab(o)})));
+  const deals = AB.filter(o => DEAL.test(String(o.arg))).map(o => ({t: o.t, grp: 'Дела', dis: o.why || '', attr: `data-mab="${esc(o.arg)}"`, on: ab(o)}));
+  const ord = L => L.filter(x => x.grp === 'Расспросить').concat(L.filter(x => x.grp === 'О людях'));
   if (!qs.length && !ts.length && V.left && log.length < 2) log.push({nar: 1, text: `О чём могли, вы с ${C.Q && C.Q.decl ? C.Q.decl(V.name, V.sex).i : V.name} уже переговорили. Новое придёт с новыми днями.`});
-  draw(qs.concat(ts, [bye()]));
+  draw(ord(qs).concat(ts, heart, deals, [bye()]));
 }
 let SC_PREV = null, SC_CUR = null; // какая сцена была перед этой: на улицу — только прямо из того, куда отходили (Ник 7.12, сборка 663)
 function showScene(id, talk) {
@@ -59229,6 +59243,8 @@ const mineH = h => !NET() || (!!h && ownerOf(h.id) === myPid());
 const hostMw = h => NET() && NETH() && !!h && h.kind === 'merc' && (g.mercs || []).includes(h);
 const netMwOk = (h, o) => { if (!/^mw_/.test(o.arg || '')) return false; const p = o.arg.split(':'), ids = /^mw_gift:/.test(o.arg) ? [p[2]] : p[1] ? [p[1]] : [];
   if (h.mw && h.mw.who && /^mw_(wed|fire)$/.test(o.arg)) ids.push(h.mw.who); return ids.every(id => ownerOf(id) === myPid()); };
+/* наёмнику: разговор, награды, подарки, сердечное — не в «Чарах», а наверху окна и в разговоре (Ник 8.12) */
+const SOCIAL_AB = o => /^(comp_|mw_|mt_|fc_|vc_|mr_|wt_)/.test(String(o && o.arg));
 const abilList = h => { const L0 = C.abilOpts ? C.abilOpts(g, h) : []; return hostMw(h) ? L0.filter(o => netMwOk(h, o)) : L0; };
 const mineU = u => !NET() || (!!u && !!u.ref && ownerOf(u.ref.id) === myPid());
 const leader = () => { const l = g && g.net && g.net.leader; return l && isOnline(l) ? l : 'p0'; };
