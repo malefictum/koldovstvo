@@ -43958,13 +43958,32 @@ const LT = {
     brat: ['Будь здоров{hs:|а}.', 'Не пропадай.', '{ns:Твой побратим|Твоя посестра}, {N}.'],
   },
 };
+/* Ник 9.12: «мужики влюблённые разговаривают как бабы» — у мужчины своё письмо: короче, проще, о деле и о том, что ждёт */
+const LT_M = {
+  open: {
+    love: ['{h}, здравствуй.', '{h}! Пишу, как обещал.', 'Здравствуй, {h}. Писать не мастак, так что коротко.', '{h}, это я. Гонец торопит.'],
+    wed: ['{hs:Муж мой|Жена моя}, здравствуй.', 'Здравствуй, {h}. Дома всё ладно.', '{h}, здравствуй. Кланяюсь тебе.'],
+  },
+  feel: {
+    love: ['Думаю о тебе чаще, чем следовало бы мужику при деле.', 'Работа из рук валится — всё на дорогу гляжу.', 'Ты там голову береги. Мне без тебя никак.', 'Мужики смеются, что я как пришибленный хожу. Пусть смеются.', 'Сплю плохо. Знаю почему.'],
+    wed: ['Дом держу, как обещал. Тебя только не хватает.', 'Вечером сяду у печи — и тихо так, что слышно, как тебя нет.', 'Не лезь на рожон. Вернись цел{hs:ым|ой} — больше ничего не прошу.', 'Соседи спрашивают — отвечаю: скоро.'],
+  },
+  gift: {
+    love: ['Положил тебе кое-что. Не спорь.', 'Шлю, что смог. Пригодится.', 'В свёртке — тебе. Бери и не отказывайся.'],
+    wed: ['Шлю к дорожному столу. Ешь, не раздавай.', 'Положил, что нужно в дороге.'],
+  },
+  close: {
+    love: ['Возвращайся. Жду.', 'Береги себя.', 'Приезжай — договорим.', '{N}.'],
+    wed: ['Возвращайся домой.', 'Жду. {N}.', 'Твой муж, {N}.'],
+  },
+};
 const lpick = (r, part, L, salt) => { r.lt = r.lt || {}; const used = r.lt[part] || []; const fresh = L.map((_, i) => i).filter(i => !used.includes(i)); const ix = fresh.length ? fresh : L.map((_, i) => i);
   const i = ix[hh(salt + part) % ix.length]; r.lt[part] = used.filter(x => x !== i).concat(i).slice(-Math.max(1, L.length - 1)); return L[i]; };
-const composeLetter = (r, kind, role, salt) => { const k = LT.open[kind] ? kind : 'brat', rl = role.replace(/^sp_/, '');
+const composeLetter = (r, kind, role, salt, male) => { const k = LT.open[kind] ? kind : 'brat', rl = role.replace(/^sp_/, ''), M = male && LT_M.open[k] ? LT_M : null, Lof = part => (M && M[part] && M[part][k]) || LT[part][k];
   const news = (LT.news[rl] && hh(salt + 'w') % 3 !== 0) ? lpick(r, 'n_' + rl, LT.news[rl], salt) : lpick(r, 'home', LT.news.home, salt);
-  const parts = [lpick(r, 'o' + k, LT.open[k], salt), news];
+  const parts = [lpick(r, 'o' + k + (M ? 'm' : ''), Lof('open'), salt), news];
   if (hh(salt + 'x') % 2 === 0) parts.push(lpick(r, 'home2', LT.news.home, salt + 'h'));
-  parts.push(lpick(r, 'f' + k, LT.feel[k], salt), lpick(r, 'g' + k, LT.gift[k], salt), lpick(r, 'c' + k, LT.close[k], salt));
+  parts.push(lpick(r, 'f' + k + (M ? 'm' : ''), Lof('feel'), salt), lpick(r, 'g' + k + (M ? 'm' : ''), Lof('gift'), salt), lpick(r, 'c' + k + (M ? 'm' : ''), Lof('close'), salt));
   const out = []; parts.forEach(t => { if (t && !out.includes(t)) out.push(t); }); return '«' + out.join(' ') + '»'; };
 const LETTER_GIFT = {herb: ['zele_lecheniya'], trade: ['coin'], jewel: ['coin'], forge: ['coin'], hunt: ['kopchenoe_myaso', 'dish_pirog'], weave: ['dish_pirog', 'coin'], war: ['zele_lecheniya', 'coin'],
   temple: ['zele_lecheniya'], song: ['coin', 'dish_pirog'], book: ['coin'], thief: ['coin'], charm: ['coin', 'zele_lecheniya']};
@@ -44111,7 +44130,7 @@ const letters = g => {
     if (g.loc === at && !g.folkAt) { r.letterAt = g.day; return; }
     r.letterAt = r.letterAt == null ? g.day : r.letterAt; if (g.day - r.letterAt < 5 + hh(k + r.letterAt) % 5) return; r.letterAt = g.day; // раз в 5–9 дней, не через день
     const p = C.folkPerson(g, role, at), kind = r.bond === 'wed' ? 'wed' : r.bond === 'kin' ? 'kin' : r.bond ? 'brat' : 'love';
-    const text = fill(composeLetter(r, kind, role, k + g.day), p, h);
+    const text = fill(composeLetter(r, kind, role, k + g.day, p && p.sex === 'm'), p, h);
     let gift = R.pick(LETTER_GIFT[role.replace(/^sp_/, '')] || ['coin']), giftText;
     if (gift !== 'coin' && !R.item(gift)) gift = 'coin';
     if (gift === 'coin') { const sum = (3 + hash(k + g.day) % 8) * 100; g.purse += sum; giftText = R.priceText(sum); }
@@ -53015,7 +53034,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091625"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091625"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091625"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091625"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091625"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091639"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091639"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091639"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091639"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091639"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54185,8 +54204,12 @@ function plogFrame(dt) { if (!PERF) return; const c = PLOG.cur; PLOG.cur = {}; i
   const S = battle, where = S ? `бой «${S.title || ''}», круг ${S.round || 0}, поле ${S.field ? S.field.w + '×' + S.field.h : '?'}, бойцов ${S.units ? S.units.filter(u => !u.dead && !u.gone).length : 0}` : g && g.scene === 'map' ? 'карта края' : 'сцена ' + ((g && g.scene) || '');
   PLOG.rows.push(`${new Date().toLocaleTimeString()} · день ${g ? g.day : '?'} · ${where} · кадр ${Math.round(dt)} мс${PLOG.op && performance.now() - PLOG.opT < 3000 ? ' · после «' + PLOG.op + '»' : ''}${PLAY && PLAY.busy ? ' · идёт показ' : ''} · игра: ${parts.join(', ') || 'частей игры не было (браузер: перерисовка, сборка мусора)'}`);
   if (PLOG.rows.length > 400) PLOG.rows.shift(); }
+/* какая видеокарта рисует и рисует ли вообще видеокарта (Ник 9.12: тормоза на его машине — понять по журналу) */
+function gpuInfo() { try { const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl'); if (!gl) return 'нет WebGL — рисует процессор';
+  const ext = gl.getExtension('WEBGL_debug_renderer_info'), r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); const soft = /swiftshader|software|llvmpipe|basic render/i.test(String(r));
+  try { const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) {} return String(r).slice(0, 140) + (soft ? ' — ВНИМАНИЕ: рисует процессор, ускорение видеокарты выключено' : ''); } catch (e) { return 'не узнать'; } }
 function plogText() { const nav = navigator.userAgent, scr = `${screen.width}×${screen.height} @${window.devicePixelRatio || 1}`, mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' МБ' : '';
-  return `Колдовство — журнал медленных кадров\nВерсия: ${(((document.querySelector('script[src*="world.js?v="]') || {}).src || '').split('v=')[1] || '')}\nБраузер: ${nav}\nЭкран: ${scr}${mem ? '\nПамять игры: ' + mem : ''}\nЗаписей: ${PLOG.rows.length} (кадры дольше 70 мс)\n\n${PLOG.rows.join('\n')}\n`; }
+  return `Колдовство — журнал медленных кадров\nВерсия: ${(((document.querySelector('script[src*="world.js?v="]') || {}).src || '').split('v=')[1] || '')}\nБраузер: ${nav}\nВидеокарта: ${gpuInfo()}\nЭкран: ${scr}${mem ? '\nПамять игры: ' + mem : ''}\nЗаписей: ${PLOG.rows.length} (кадры дольше 70 мс)\n\n${PLOG.rows.join('\n')}\n`; }
 
 const wfxOff = () => { try { return localStorage.getItem('kldv-wfx') === 'off'; } catch (e) { return false; } };
 const tipsOff = () => { try { return localStorage.getItem('kldv-tips') !== 'on'; } catch (e) { return true; } }; // Ник 29.11: «Игра не должна водить человека за ручку» — советы и «первые шаги» только по желанию (Меню → Советы бывалого)
@@ -57381,7 +57404,7 @@ function drawFx() {
 /* большое поле (город — тысячи клеток): земля рисуется кусками в свои холсты и дальше кладётся готовой;
    кусок перерисовывается, только если поменялся масштаб, ночь или что-то на его клетках. Дома, туман, подсветка — поверх, каждый раз. */
 const gtWarmLater = () => { if (GT.wt || typeof window === 'undefined') return; const ric = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 8}), 120));
-  GT.wt = ric(function go(d) { GT.wt = 0; if (!battle || !cv || !cv.isConnected || playActive()) { if (battle && cv && cv.isConnected) GT.wt = ric(go, {timeout: 1500}); return; } let more = false; try { more = GT.warm && GT.warm(); } catch (e) { more = false; } if (more) GT.wt = ric(go, {timeout: 1500}); }, {timeout: 1500}); };
+  GT.wt = ric(function go(d) { GT.wt = 0; if (!battle || !cv || !cv.isConnected || playActive() || (d && d.timeRemaining && (d.didTimeout || d.timeRemaining() < 15))) { /* куски земли впрок — только в настоящем простое */ if (battle && cv && cv.isConnected) GT.wt = ric(go, {timeout: 1500}); return; } let more = false; try { more = GT.warm && GT.warm(); } catch (e) { more = false; } if (more) GT.wt = ric(go, {timeout: 1500}); }, {timeout: 1500}); };
 /* холст, нарисованный впрок, браузер растрирует не сразу, а при первом drawImage — то есть в тот самый кадр, когда камера до него доехала.
    Кладём его в холстик 1×1: растр случается здесь, в простое, а не в первом кадре поездки (замер 29.11: первые 3–5 кадров хода по 100–800 мс) */
 const gtRaster = t => { try { if (t && t.cv && typeof document !== 'undefined') { const R = GT.r1 || (GT.r1 = document.createElement('canvas').getContext('2d')); R.drawImage(t.cv, 0, 0, 1, 1); } } catch (e) {} return t; };
@@ -57452,7 +57475,9 @@ function warmKick() { if (!battle || !cv || !battle.field || !battle.field.big |
   if (WARM.t || (WARM.pts && WARM.i >= WARM.pts.length)) return;
   WARM.t = (window.requestIdleCallback || (f => setTimeout(f, 200)))(warmStep, {timeout: 1500}) || 1; }
 function warmStep(dl) { WARM.t = 0; if (!battle || !cv || !cv.isConnected || battle.over || !geo || !geo.s) return;
-  if (PLAY.busy || playActive() || busy || (dl && dl.timeRemaining && dl.timeRemaining() < 8 && !dl.didTimeout)) { warmKick(); return; }
+  /* прогрев — целая отрисовка поля в стороне; на прогулке не греем вовсе, в бою — только в настоящем простое (Ник 9.12: подлаги даже стоя) */
+  if (battle.walk && !battle.walk.fight) return;
+  if (PLAY.busy || playActive() || busy || (dl && dl.timeRemaining && (dl.didTimeout || dl.timeRemaining() < 30))) { warmKick(); return; }
   if (!WARM.pts) { const U = fieldUnits(battle.field), vw = geo.W / geo.s * 0.7, vh = geo.H / geo.s * 0.7, pts = [];
     for (let y = U.Y0 + vh / 2; y < U.Y0 + U.Y + vh / 2; y += vh) for (let x = U.X0 + vw / 2; x < U.X0 + U.X + vw / 2; x += vw) pts.push({x, y});
     const cx = CAM.cx || 0, cy = CAM.cy || 0; pts.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)); WARM.pts = pts.slice(0, 24); WARM.i = 0; }
@@ -57650,7 +57675,7 @@ function drawField0(noFollow) {
   if (S.walk && S.walk.noise && S.walk.noise.rnd >= S.walk.rnd - 1) { const N = S.walk.noise, p0 = hexXY(N.c, N.r), rr = N.rad * geo.s * 1.6; ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
     ctx.strokeStyle = N.lv >= 2 ? 'rgba(255,110,80,.75)' : N.lv >= 1 ? 'rgba(255,190,90,.7)' : 'rgba(220,220,200,.55)'; ctx.beginPath(); ctx.arc(p0.x, p0.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = `600 ${Math.max(10, Math.round(geo.s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.fillStyle = ctx.strokeStyle; ctx.textAlign = 'center'; ctx.fillText(N.lv >= 2 ? 'грохот' : N.lv >= 1 ? 'шум' : 'шорох', p0.x, p0.y - rr - 4); ctx.restore(); }
-  drawFx(); drawPlayTop(); drawBubbles(); drawMini(); FOGC = null; // во время хода миникарта — не каждый кадр (лаги при ходе) speedBtn(); auraTick(); playKick();
+  drawFx(); drawPlayTop(); drawBubbles(); if (!WARM.on) drawMini(); FOGC = null; /* прогрев чужих мест камеры не рисует рамку на мини-карте (Ник 9.12: «квадратик кидает из угла в угол») */ // во время хода миникарта — не каждый кадр (лаги при ходе) speedBtn(); auraTick(); playKick();
 }
 /* твари: старый лист beasts и новый beasts2 (люди-враги, нежить, духи, именные) */
 const beastRect = k => k ? (ATLAS.beasts && ATLAS.beasts[k]) || (ATLAS.beasts2 && ATLAS.beasts2[k]) || (ATLAS.figs2 && ATLAS.figs2[k]) || null : null;

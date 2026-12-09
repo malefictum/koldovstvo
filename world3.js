@@ -29130,6 +29130,9 @@ const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
   try { if (S && S.walk && spec && spec.wild && !S.walk._wildDone) { S.walk._wildDone = 1; BF.ownRng(g, spec, () => C.wildSetup(S, g)); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return S; };
+/* зверь на прогулке — не «мирный селянин»: дичь бьют и колдуют без вопроса (Ник 9.12: «олень не селянин») */
+if (B.civAsk && !B.civAsk._beast) { const ca0 = B.civAsk; B.civAsk = function (S, op, a) { try { const t = a && a.t ? B.U(S, a.t) : null; if (t && t.civ && t.civ.k === 'beast') return null;
+    if (op === 'spell' && a && a.c != null && !a.t) { const r = ca0.apply(this, arguments); return r; } } catch (e) {} return ca0.apply(this, arguments); }; B.civAsk._beast = 1; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* dg_walk.js */
