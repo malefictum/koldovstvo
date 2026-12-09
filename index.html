@@ -4495,7 +4495,7 @@ Q.make = function (g, src, opt) {
   let site = null, terr = R.pick(T.terr);
   if (hex) {
     const w = W().world(g), here = W().pos(g);
-    const far = opt.far || (src === 'town' ? [3, 9] : [2, 6]); // opt.far — дальность от ранга дела (folk_rank.js)
+    const far0 = opt.far || (src === 'town' ? [5, 12] : [4, 9]), far = [Math.max(4, far0[0]), Math.max(far0[1], Math.max(4, far0[0]) + 3)]; // opt.far — дальность от ранга дела (folk_rank.js); Ник 9.12: «хотя бы в приличном расстоянии от точки появления»
     let cand = Object.values(w.cells).filter(x => !x.node && x.t !== 'water' && !x.poi && W().dist(x, here) >= far[0] && W().dist(x, here) <= far[1] && !(g.jobs || []).some(j => j.site && j.site.c === x.c && j.site.r === x.r));
     const pref = cand.filter(x => T.terr.includes(x.t));
     if (pref.length) cand = pref;
@@ -53223,7 +53223,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092153"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092153"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092153"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092153"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092153"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092211"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092211"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092211"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092211"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092211"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -59058,7 +59058,10 @@ function drawPanel0() {
       leftW = n => n <= 0 ? 'нет' : n <= 1 ? 'последний раз' : n <= 3 ? 'на исходе' : 'вдоволь', dcW2 = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc);
     const bandB = suck ? btn('b-band', 'Выгнать яд: ' + esc(fallen[0].name), A, tip(usedA, `Надрезать, высосать и прижечь: Медицина (${dcW2(fallen[0].conds.dot.dc || 12)}) — яд уходит`))
       : btn('b-band', (B.hasPotion(u) ? 'Зелье' : 'Перевязать') + (fallen.length ? ': ' + esc(fallen[0].name) : ''), A || !fallen.length, tip(fallen.length ? usedA : 'Рядом нет упавших союзников.', B.hasPotion(u) ? 'Влить зелье упавшему соседу: поднимет и подлечит' : 'Перевязать упавшего соседа, чтобы не истёк кровью: Медицина (легко)'));
-    const rare = [u.mount ? btn('b-unmount', 'Спешиться', false, `Слезть с коня: ${esc(u.mount.name || 'коня')} уведут за край поля, после боя он снова с вами; шаги — пешие`) : '', btn('b-dash', 'Рывок', A, tip(usedA, 'Ещё столько же шагов в этот ход')), btn('b-dis', 'Отход', A, tip(usedA, 'До конца хода уходишь из сшибки без ударов вдогонку')),
+    /* Ник 9.12: «взял под контроль — не могу его поразить; добавить опцию снять контроль свободным действием» */
+    const thralls = (S.units || []).filter(x => x && x.enthralled && x.enthralled.by === u.id && !x.dead && !x.gone);
+    const relB = thralls.map(x => `<button class="btn small" data-unthrall="${x.id}" title="Свободное действие: отпустить чары — ${esc(x.name)} снова станет врагом, и по нему можно бить">Отпустить: ${esc(String(x.name).split(',')[0])}</button>`).join('');
+    const rare = [relB, u.mount ? btn('b-unmount', 'Спешиться', false, `Слезть с коня: ${esc(u.mount.name || 'коня')} уведут за край поля, после боя он снова с вами; шаги — пешие`) : '', btn('b-dash', 'Рывок', A, tip(usedA, 'Ещё столько же шагов в этот ход')), btn('b-dis', 'Отход', A, tip(usedA, 'До конца хода уходишь из сшибки без ударов вдогонку')),
       
       B.fleeWhy ? (() => { const fw = B.fleeWhy(S, u); if (S.field && S.field.big && fw === '' && B.bfPanel) return ''; /* скрылся — «Сбежать» уже стоит на виду (bf_escape.js), второй такой кнопки в «Ещё приёмах» не нужно (QA 29.11) */ return S.field && S.field.big ? btn('b-flee', 'Сбежать', !!fw, tip(fw, 'Основное действие: скрылся с глаз, рядом никого, враги не ближе шести шагов — уйти. Упавшего соседа унесёшь с собой. Когда уйдут все — бой кончен; видели, куда ушли, — пойдут по следу')) : btn('b-flee', 'Уйти с поля', !!fw, tip(fw, 'Покинуть бой. Упавшего соседа унесёшь с собой. Когда уйдут все — бой кончен, а уцелевшие враги пойдут по следу')); })() : '',
       btn('b-help', 'Помощь', A || !adjE.length, tip(adjWhy || usedA, 'Отвлечь врага рядом: следующий удар своих по нему — с преимуществом'), mode === 'help' ? 'on' : ''),
@@ -59142,6 +59145,7 @@ function drawPanel0() {
     on('#b-def', () => go('def'));
     on('#b-dash', () => go('dash', {}, true));
     on('#b-unmount', () => go('unmount', {}, true));
+    acts.querySelectorAll('[data-unthrall]').forEach(el => el.onclick = () => go('unthrall', {t: el.dataset.unthrall}, true));
     on('#b-dis', () => go('dis', {}, true));
     on('#b-hide', () => go('hide', {}, true));
     on('#b-flee', () => go('flee'));
@@ -59472,6 +59476,7 @@ function bop0(op, a) {
     case 'def': B.defend(S, u); break;
     case 'dash': B.dash(S, u, !!a.cun); break;
     case 'unmount': { const w = B.dismountAct && B.dismountAct(S, u); if (w) return w; break; }
+    case 'unthrall': { const t = (S.units || []).find(x => x && String(x.id) === String(a.t)); if (!t || !t.enthralled || t.enthralled.by !== u.id || !B.unthrall) return 'отпускать некого'; B.unthrall(S, t, `отпущен${t.sex === 'f' ? 'а' : ''} волей ${u.name}`); break; }
     case 'dis': B.disengage(S, u, !!a.cun); break;
     case 'hide': B.hide(S, u, !!a.cun); break;
     case 'flee': { const w = B.fleeWhy(S, u); if (w) return w; B.flee(S, u); end = true; break; }

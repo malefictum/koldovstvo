@@ -1669,6 +1669,10 @@ C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
 
 /* ---------- ход ---------- */
 const sneak = (S, h, add) => { const s = ck(h, 'dex', 'Скрытность', 0); return s.tot + (C.walkStealthMod ? C.walkStealthMod(S, h) : 0) + (add || 0); };
+/* ударил по затаившимся или по стану — чарами ли, стрелой ли — вскакивают все разом: бой (Ник 9.12: «могу их массовой магией убить, пока они нейтралы») */
+{ const dmJ = B.damage; B.damage = function (S, t, d, src, by) { const grp = t && t.civ && t.civ.k === 'jfoe' && t.side !== 'foe' ? t.civ.grp : null; const r = dmJ.apply(this, arguments);
+  try { if (grp && S && S.walk && by && by.side === 'party' && !(S.walk._jfHot && S.walk._jfHot[grp])) { (S.walk._jfHot = S.walk._jfHot || {})[grp] = 1; hostileGrp(S, grp, by, grp === 'amb' ? 'Засада раскрыта — враги вскакивают с оружием!' : 'В стане крик — хватаются за оружие!'); } } catch (e) {}
+  return r; }; }
 const hostileGrp = (S, grp, h, why) => { const L = S.units.filter(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === grp && B.active(u) && u.c != null && u.side !== 'foe'); if (!L.length) return; lg(S, why, 'bad');
   const Wk = S.walk; Wk.alarm = Wk.alarm || Wk.rnd + 1; Wk.hot = 1; Wk.fight = Wk.rnd + 1; /* свой бой: без стражи и мужиков с кольями (C.walkAlarm — для сёл) */
   S.units.filter(f => f.civ && f.civ.k === 'jfoe' && B.active(f) && f.c != null && (f.civ.grp === grp || f.side === 'foe')).forEach(f => { f.side = 'foe'; f.ai = true; f.morale = true; f.civ.hostile = 1; delete f.civ.waiting; if (!S.order.includes(f.id)) S.order.push(f.id); });
@@ -1687,7 +1691,8 @@ function jfSense(S, g, j, step) {
         hit.forEach(u => { const t = hs[Math.floor(R.rand() * hs.length)]; if (!t) return; const d = Math.max(1, Math.min(R.d(6) + Math.floor(lv / 3), (t.hp || 1) - 1)); try { B.damage(S, t, d, 'засада', u); } catch (e) { t.hp = Math.max(1, (t.hp || 1) - d); } lg(S, `${nameOf(t)} ранен${t.ref && t.ref.sex === 'f' ? 'а' : ''} — ${d}.`, 'bad'); });
         hostileGrp(S, 'amb', h, 'Бой!'); } } }
   /* ждущая засада: подошёл вплотную — бой */
-  S.units.filter(u => u.civ && u.civ.grp === 'amb' && u.civ.waiting && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => { const h = hs.find(x => B.dist(x, u) <= 1); if (h) { hostileGrp(S, 'amb', h, `${nameOf(u)} вскакивает — заметили!`); } });
+  /* Ник 9.12: «я их вижу, а они нейтралы» — затаившиеся тоже смотрят: подошёл вплотную — бой; в трёх шагах и не крадёшься — заметят */
+  S.units.filter(u => u.civ && u.civ.grp === 'amb' && u.civ.waiting && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => { if (u.side === 'foe') return; const h = hs.find(x => B.dist(x, u) <= 1) || hs.find(x => B.dist(x, u) <= 3 && !x.crouch); if (h) { hostileGrp(S, 'amb', h, `${nameOf(u)} вскакивает — заметили!`); } });
   /* стан замечает */
   if (!Wk.fight) { const campU = S.units.filter(u => u.civ && u.civ.grp === 'camp' && B.active(u) && u.c != null && u.side !== 'foe');
     for (const h of hs) { const d = Math.min(...campU.map(u => B.dist(u, h)), 99); if (d > K.CAMP_SEE) { delete h._jfCampD; continue; }
