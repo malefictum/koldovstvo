@@ -3620,7 +3620,7 @@ G.C = C;
 /* heroine_charm.js */
 /* Колдовство — права женщин (Ник 29.11: «сори, права женщин такие: придумай им зелья защиты от беременности у знахарок и торговцев,
    и дай больше способов соблазнения мужчин»).
-   • Отвар пустоцвета: у знахарки, у хозяйки весёлого дома, у банщика, у травника на городском торгу. Героиня выпьет — луну не понесёт
+   • Отвар пустоцвета: у знахарки, у хозяйки весёлого дома, у банщика, у травника на городском торгу. Героиня выпьет — дня три не понесёт
      (ни от знакомого, ни от мужа дома, ни на привале). Мужчине — только горечь. Сколько осталось — словами: «действует», «на исходе».
    • Уловки героини у знакомого мужчины: каждый день — одна-две из многих (взгляд, танец, наливка, баня вдвоём, коса, починить рубаху,
      песня, загадка, «помоги с застёжкой»…). Тайный бросок по Обаянию с её привлекательностью; вышло — он сам зовёт остаться.
@@ -3629,21 +3629,23 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C, Q = C && C.Q;
 if (!R || !C) return;
-C.HCH = Object.assign({ID: 'otvar_pustocveta', PRICE: 300, DAYS: 28, DC: 12}, C.HCH || {});
+C.HCH = Object.assign({ID: 'otvar_pustocveta', PRICE: 300, DAYS: 3, DC: 12}, C.HCH || {}); // Ник 9.12: три дня (было луна)
 const K = () => C.HCH;
 const day = g => g.day || 1;
 const hsh = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const heroById = (g, id) => (g.heroes || []).find(h => h.id === id) || null;
 const first = n => String(n || '').split(' ')[0];
-try { const I = G.DATA && G.DATA.items; if (I && !I[K().ID]) I[K().ID] = {_t: 'g', id: K().ID, category: 'зелья', name: 'Отвар пустоцвета', price: K().PRICE, weight_kg: 0.2, notes: 'Пижма, руta, горькая полынь и ещё что-то, о чём знахарки молчат. Женщине — луну не понести. Мужчине — только горечь во рту.'.replace('руta', 'рута')}; } catch (e) {}
-C.heroineSafe = (g, h) => !!(h && h.sex === 'f' && h.noKidTo && day(g) <= h.noKidTo);
-C.heroineSafeWord = (g, h) => !C.heroineSafe(g, h) ? '' : h.noKidTo - day(g) <= 5 ? 'отвар пустоцвета на исходе' : 'отвар пустоцвета действует';
+try { const I = G.DATA && G.DATA.items; if (I && !I[K().ID]) I[K().ID] = {_t: 'g', id: K().ID, category: 'зелья', name: 'Отвар пустоцвета', price: K().PRICE, weight_kg: 0.2, notes: 'Пижма, рута, горькая полынь и ещё что-то, о чём знахарки молчат. Женщине — дня три не понести. Мужчине — только горечь во рту.'.replace('руta', 'рута')}; } catch (e) {}
+/* Ник 9.12: «забаговался между главами» — срок помнит главу: в новой главе счёт дней с начала, старый срок не тянется */
+C.cupOn = (g, h) => { if (!h || !h.noKidTo || !g) return false; if ((h.noKidCamp && h.noKidCamp !== g.camp) || h.noKidTo - day(g) > K().DAYS) { delete h.noKidTo; delete h.noKidCamp; return false; } return day(g) <= h.noKidTo; };
+C.heroineSafe = (g, h) => !!(h && h.sex === 'f' && C.cupOn(g, h));
+C.heroineSafeWord = (g, h) => !C.heroineSafe(g, h) ? '' : h.noKidTo - day(g) <= 0 ? 'отвар пустоцвета на исходе' : 'отвар пустоцвета действует';
 /* выпить */
 { const dk0 = C.drinkableOut; C.drinkableOut = id => id === K().ID || (dk0 ? dk0(id) : false);
   const out0 = C.drinkOut; C.drinkOut = function (g, h, id) { if (id !== K().ID) return out0 ? out0.apply(this, arguments) : {err: 'нельзя'};
     const i = (h.inv || []).indexOf(id); if (i < 0) return {err: 'отвара нет'}; h.inv.splice(i, 1);
     if (h.sex !== 'f') { const t = `${h.name} морщится: горечь страшная, а толку мужчине никакого.`; C.note(g, t); return {ok: true, text: t}; }
-    h.noKidTo = day(g) + K().DAYS; const t = `${h.name} пьёт отвар пустоцвета — горький, до слёз. Луну можно не бояться.`; C.note(g, t); return {ok: true, text: t}; }; }
+    h.noKidTo = day(g) + K().DAYS; h.noKidCamp = g.camp; const t = `${h.name} пьёт отвар пустоцвета — горький, до слёз. Дня три можно не бояться.`; C.note(g, t); return {ok: true, text: t}; }; }
 /* защита: от знакомого и на привале — C.kvMaybeKid; дома — C.kidsNight */
 if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { if (C.heroineSafe(g, h)) return null; return mk0.apply(this, arguments); }; }
 if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { try { const r = (g.folkRel || {})[key], h = r && heroById(g, r.who); if (C.heroineSafe(g, h)) { const kr = C.kidsRand; C.kidsRand = () => 0.999999; try { return kn0.apply(this, arguments); } finally { C.kidsRand = kr; } } } catch (e) {} return kn0.apply(this, arguments); }; }
@@ -8622,7 +8624,7 @@ if (C.TL_EV && C.TL_EV.zadira) { const E = C.TL_EV.zadira, w0 = E.w; E.w = funct
 /* ===== героиня-ярая бережётся сама ===== */
 const skilled = h => isYar(h) && h.sex === 'f' && !h.yrKid;
 if (C.heroineSafe) { const hs0 = C.heroineSafe; C.heroineSafe = function (g, h) { return hs0.apply(this, arguments) || skilled(h); }; }
-if (C.heroineSafeWord) { const hw0 = C.heroineSafeWord; C.heroineSafeWord = function (g, h) { if (skilled(h) && !(h.noKidTo && day(g) <= h.noKidTo)) return ''; return hw0.apply(this, arguments); }; }
+if (C.heroineSafeWord) { const hw0 = C.heroineSafeWord; C.heroineSafeWord = function (g, h) { if (skilled(h) && !((C.cupOn ? C.cupOn(g, h) : h.noKidTo && day(g) <= h.noKidTo))) return ''; return hw0.apply(this, arguments); }; }
 const kidCh = (g, h, back) => ({own: h.id, label: h.yrKid ? `${h.name}: снова беречься` : `${h.name}: не беречься — пусть будет дитя`, yrKid: 1, do: g2 => { const hh = heroById(g2, h.id); if (!hh) return back;
   hh.yrKid = hh.yrKid ? 0 : 1; const t = hh.yrKid ? `${hh.name} больше не бережётся. Будет дитя — значит, будет: богатырихе и это по плечу.` : `${hh.name} снова бережётся — по-своему, как умеют только знающие женщины. Без отваров и без знахарок.`;
   if (back === 'folk') g2.folkLast = t; else g2.kvLast = t; return back; }});
@@ -8703,7 +8705,7 @@ if (C.heroStatus) { const hs1 = C.heroStatus; C.heroStatus = function (g, h) { c
   try { if (Array.isArray(out) && isYar(h)) { grab(g); const w = C.yrWord(h); if (w) out.push({t: w, cls: '', why: 'слава ярого — его главное богатство: чем громче имя, тем охотнее заговаривают, тем охотнее идут за него'});
       if (C.yrHappy(g, h) >= 4 && !(C.kvLong && C.kvLong(g, h))) out.push({t: fx(h, 'счастлив', 'счастлива'), cls: '', why: 'славен и любим — дух держится высоко'});
       if (C.yrGlory(h) >= 3) out.push({t: 'не знает страха', cls: '', why: 'громкая слава: страх в бою не берёт, слабые не смеют напасть'});
-      if (h.sex === 'f' && !(h.noKidTo && day(g) <= h.noKidTo)) out.push({t: h.yrKid ? 'не бережётся' : 'бережётся сама', cls: '', why: h.yrKid ? 'хочет дитя — будет, коли судьба' : 'умеет так, что не понесёт, пока сама не захочет'}); } } catch (e) {}
+      if (h.sex === 'f' && !((C.cupOn ? C.cupOn(g, h) : h.noKidTo && day(g) <= h.noKidTo))) out.push({t: h.yrKid ? 'не бережётся' : 'бережётся сама', cls: '', why: h.yrKid ? 'хочет дитя — будет, коли судьба' : 'умеет так, что не понесёт, пока сама не захочет'}); } } catch (e) {}
   return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -31621,9 +31623,9 @@ const NO = ['В последний миг он отстраняется, как 
 const MISS = ['Он не успевает. Ты чувствуешь это раньше, чем он сам понимает, — горячо, глубоко, — и замираешь. «Прости», — шепчет он, белый как мел. Ты долго смотришь в темноту, положив ладонь на живот. Что будет — то будет.',
   '«Сейчас… сейчас…» — и не успевает: вздрагивает в тебе и замирает, виноватый, как мальчишка. Ты не ругаешься. Только считаешь про себя дни до новой луны.'];
 C.hkEnding = function (g, h, p, t, n, salt) { DAYG = g || DAYG; if (!g || !h || h.sex !== 'f') return ''; const w = wishOf(h); if (w === 'fate') return '';
-  const safeCup = C.heroineSafe && h.noKidTo && day(g) <= h.noKidTo;
+  const safeCup = C.heroineSafe && (C.cupOn ? C.cupOn(g, h) : h.noKidTo && day(g) <= h.noKidTo);
   const pre = h._hk && h._hk.d === day(g) ? h._hk : null;
-  if (w === 'yes') { h._hk = {d: day(g), safe: false, yes: true}; return pick(YES, salt + 'hky') + (safeCup ? ' Только отвар пустоцвета ещё в тебе — эту луну он не пустит. Ты знаешь это и всё равно держишь его.' : ''); }
+  if (w === 'yes') { h._hk = {d: day(g), safe: false, yes: true}; return pick(YES, salt + 'hky') + (safeCup ? ' Только отвар пустоцвета ещё в тебе — эти дни он не пустит. Ты знаешь это и всё равно держишь его.' : ''); }
   /* беречься: быстрый и пылкий иногда не успевает */
   const miss = pre ? !pre.safe : t === 'quick' && hsh(salt + 'miss') % 4 === 0;
   h._hk = {d: day(g), safe: !miss, yes: false}; return pick(miss ? MISS : NO, salt + 'hkn'); };
