@@ -32762,7 +32762,7 @@ const stashAmu = g => { try { return (C.stash ? C.stash(g) : g.stash || []).some
 const start = (g, why, o) => { const s = S(g); if (s.cur) return null; const N = nodes(g), from = o.at && N[o.at] ? o.at : g.loc, sex = hsh(from + day(g)) % 2 ? 'f' : 'm';
   let p = null; try { p = Q.person ? Q.person(g, sex, (N[from] || {}).ppl || 'nolgrim') : null; } catch (e) {} const n = (p && p.n) || (sex === 'f' ? 'Ведана' : 'Кудеяр');
   const W = {id: 'wf' + day(g) + '_' + (hsh(from + n) % 1000), why, n, sex, from, lair: lairNear(g, from), hirer: o.hirer || null, foe: o.foe || null, st: 'hex', day: day(g),
-    severe: o.severe ? 1 : 0, face: p && p.face};
+    severe: o.severe ? 1 : 0, face: (p && p.face) || (C.fightFace ? C.fightFace(sex, from + n) : '')};
   s.cur = W; const hs = heroes(g); const h = hs.find(x => okoSign(x)) || hs[0]; if (!h) return null; W.hid = h.id; hexHero(g, W, h);
   if (W.severe) { if (stashAmu(g)) C.note(g, 'Из дома весть: ночью оберег в сундуке потемнел и треснул — будто принял на себя чей-то удар. Дома все целы.');
     else { W.family = day(g); try { const sp = h.spouse; if (sp && sp.role) { const fr = (g.folkRel || {})[sp.role + '@' + sp.at]; if (fr) fr.ill = day(g); } } catch (e) {}
@@ -32811,7 +32811,7 @@ SC.wf_won = g => { const W = end(g, 'killed'); try { if (C.trust && g.chron) { C
 SC.wf_after = g => ({title: 'Откуп', bg: 'forest', lines: [['n', g.wfLast || '']], choices: [{t: 'Уйти', free: 1, go: 'map'}]});
 SC.wf_join = g => { const W = S(g).cur; const lines = [['n', g.wfLast || '']];
   const ch = [{t: 'Позвать с собой в отряд', if: g2 => !C.MERC_ROOM || C.MERC_ROOM(g2) > 0, off: 'в отряде нет места', do: g2 => { const W2 = S(g2).cur; if (!W2) return 'map';
-      const m = R.newHero({id: 'merc_wf_' + W2.id, name: W2.n, portrait: W2.face, level: Math.max(1, lvl(g2) - 1), cls: 'charovnik', people: 'nolgrim', sex: W2.sex, school: W2.sex === 'f' ? 'black' : 'necro', stats: {cha: 14, int: 15, wis: 14, dex: 12, str: 10, con: 12}});
+      const m = R.newHero({id: 'merc_wf_' + W2.id, name: W2.n, portrait: W2.face || (C.fightFace ? C.fightFace(W2.sex, W2.id + W2.n) : ''), level: Math.max(1, lvl(g2) - 1), cls: 'charovnik', people: 'nolgrim', sex: W2.sex, school: W2.sex === 'f' ? 'black' : 'necro', stats: {cha: 14, int: 15, wis: 14, dex: 12, str: 10, con: 12}});
       Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g2), mercId: 'wf_' + W2.id, dead: false, wfAlly: 1}); m.hp = m.hpMax; try { m.power = R.powerMax(m); } catch (e) {}
       g2.mercs = g2.mercs || []; g2.mercs.push(m); end(g2, 'joined'); C.note(g2, `${W2.n} идёт с отрядом.`); g2.wfLast = `${first(W2.n)} закидывает за спину суму с травами и костями: «Веди. Только звезду свою спрячь — смотреть тошно».`; return 'wf_after'; }},
     {t: 'Пусть остаётся у себя — будет продавать зелья и обереги', do: g2 => { const W2 = S(g2).cur; if (!W2) return 'map'; const s = S(g2); s.ally = {n: W2.n, sex: W2.sex, at: W2.lair, face: W2.face, day: day(g2)}; end(g2, 'ally');
@@ -32846,6 +32846,9 @@ C.sceneOf = function (g, id) { try { tick(g); } catch (e) {} const sc = so0.appl
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 G.C = C;
+/* Ник 9.12 «портретики пропадают»: у ведьмы, перешедшей в отряд, могло не быть лица — даём лицо по имени (одно и то же навсегда) */
+{ const so = C.sceneOf; C.sceneOf = function (g) { try { if (g && C.fightFace) [].concat(g.mercs || [], g.heroes || []).forEach(h => { if (h && !h.portrait) h.portrait = C.fightFace(h.sex, h.id + h.name); });
+  const W = g && g.wfoe; if (W && W.cur && !W.cur.face && C.fightFace) W.cur.face = C.fightFace(W.cur.sex, W.cur.id + W.cur.n); } catch (e) {} return so.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* black_witch.js */
