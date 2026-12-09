@@ -5608,7 +5608,7 @@ const CAT = {lost: 'way', river: 'way', climb: 'way', marshgo: 'way', trap: 'way
   locked: 'gate', guard: 'gate', keyholder: 'gate', t_key: 'gate', t_shed: 'gate', sick: 'ill', curse: 'ill', blight: 'ill',
   chase: 'end', t_confront: 'end', t_find: 'end', t_hand: 'end'};
 const RANK = {way: 1, ask: 2, trail: 3, body: 4, ill: 4, gate: 5, end: 6};
-Q.gmOrder = j => { if (!j || !Array.isArray(j.stages) || j.stage) return j; const r = k => RANK[CAT[k]] || 3; j.stages = j.stages.map((k, i) => [k, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]); return j; };
+Q.gmOrder = j => { if (!j || !Array.isArray(j.stages) || j.stage || j.site) return j; /* дело на поле — порядок задаёт само поле */ const r = k => RANK[CAT[k]] || 3; j.stages = j.stages.map((k, i) => [k, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]); return j; };
 /* о ком/о чём дело — одной фразой, в нужном падеже */
 const subj = (v, c) => { const k = v && v.kind; const P = x => (x && x[c]) || (x && x.n) || '';
   if (k === 'missing' || k === 'tw_lost') return P(v.vic); if (k === 'retrieve' || k === 'deliver' || k === 'message' || k === 'tw_thief') return P(v.item);
@@ -53109,7 +53109,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092034"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092034"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092034"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092034"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092034"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=mxggzjtq"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=mxggzjtq"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=mxggzjtq"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=mxggzjtq"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=mxggzjtq"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
