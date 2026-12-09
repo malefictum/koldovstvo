@@ -6836,7 +6836,7 @@ const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.leng
    где и как нашли, чтобы дела не повторяли друг друга слово в слово */
 const TR = {
   foot: {vals: ['лапти', 'сапоги', 'поршни'], has: {лапти: 'в лаптях', сапоги: 'в сапогах с подковкой', поршни: 'в мягких поршнях'},
-    clue: {лапти: ['Под окном — плетёный след: виноватый ходит в лаптях.', 'В грязи у колоды — отпечаток лаптя, лыко врезалось ясно.', 'На свежем снегу у задней калитки — лапотный след, ступня косолапит внутрь.'],
+    clue: {лапти: ['Под окном — плетёный след: виноватый ходит в лаптях.', 'В грязи у колоды — отпечаток лаптя, лыко врезалось ясно.', 'У задней калитки, в мокрой земле, — лапотный след, ступня косолапит внутрь.'],
       сапоги: ['У порога — след каблука с подковкой: виноватый ходит в сапогах.', 'На ступеньке — царапина от подковки на каблуке.', 'В глине у колодца — глубокий след сапога: подковка на каблуке стёрта с одного бока.'],
       поршни: ['Следы мягкие, без каблука: виноватый ходит в поршнях.', 'У плетня — след кожаной обувки без подошвы, ремешок отпечатался петлёй.', 'На мокрой доске — след мягкий, как от босой ноги, но с ремешком: поршни.']}},
   col: {vals: ['синее', 'бурое', 'некрашеное'], has: {синее: 'носит синее', бурое: 'носит бурое', некрашеное: 'носит некрашеное полотно'},
@@ -6873,9 +6873,15 @@ C.dcMake = function (g, j) { if (!j || j.dcase || !Array.isArray(j.suspects) || 
   const order = KEYS.slice().sort((a, b) => hsh(s + a) - hsh(s + b)); if (order[2] === empty) { order[2] = order[1]; order[1] = empty; }
   const liar = (j.twist === 'liar' || hsh(s + 'l') % 10 < 4) ? {who: j.culprit, wit: (j.v && j.v.wit && j.v.wit.n) || ''} : null;
   j.dcase = {deed, traits, order, got: [], liar, empty, keys, v: hsh(s + 'v')}; j.cleared = []; return j.dcase; };
-const gotLine = (j, k) => { const L = TR[k].clue[j.dcase.deed[k]]; return Array.isArray(L) ? L[((j.dcase.v || 0) + k.length) % L.length] : L; };
+/* где нашли — по месту шага: в избе и у дверей — одно, на тропе и в овраге — другое (Ник 9.12: «привязать места находок к сцене») */
+const IN_RE = /окн|порог|двер|засов|сундук|сен(ях|и)|подоконник|лавк|притолок|полк|подушк|косяк|ставн|ручке|ступен/i, OUT_RE = /снег|колод|глин|троп|плетн|забор|сучк|грязи|шаг между следами|выгон|калитк|кустах|доске/i;
+const IN_ST = /^(search|locked|keyholder|witness|contact|t_shed|t_key|t_ask|t_lie|sick|curse|lore|crowd)$/;
+const envOf = j => { const k = j && j.stages && j.stages[Math.max(0, Math.min(j.stages.length - 1, (j.stage || 1) - 1))]; return k && IN_ST.test(k) ? 'in' : 'out'; };
+const gotLine = (j, k, env) => { const L = TR[k].clue[j.dcase.deed[k]]; if (!Array.isArray(L)) return L;
+  const e = env || (j.dcase.gotE || {})[k]; const M = e ? L.filter(x => e === 'in' ? IN_RE.test(x) && !OUT_RE.test(x) : OUT_RE.test(x) || !IN_RE.test(x)) : L;
+  const P = M.length ? M : L; return P[((j.dcase.v || 0) + k.length) % P.length]; };
 C.dcHas = (j, k) => { try { return hasW(TR[k].has[j.dcase.deed[k]], 'm'); } catch (e) { return ''; } };
-C.dcGive = function (g, j) { const d = C.dcMake(g, j); if (!d) return ''; const k = d.order.find(x => !d.got.includes(x)); if (!k) return ''; d.got.push(k); return 'Улика: ' + gotLine(j, k).replace(/^./, c => c.toLowerCase()); };
+C.dcGive = function (g, j, env) { const d = C.dcMake(g, j); if (!d) return ''; const k = d.order.find(x => !d.got.includes(x)); if (!k) return ''; d.got.push(k); const e = env || envOf(j); (d.gotE = d.gotE || {})[k] = e; return 'Улика: ' + gotLine(j, k, e).replace(/^./, c => c.toLowerCase()); };
 /* кого улики уже исключают */
 C.dcOut = j => { const d = j && j.dcase; if (!d) return []; return [0, 1, 2].filter(i => d.got.some(k => d.traits[i][k] !== d.deed[k])); };
 C.dcSheet = function (j) { const d = j && j.dcase; if (!d) return ''; const S = j.suspects || [];
@@ -53217,7 +53223,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092146"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092146"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092146"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092146"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092146"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092153"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092153"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092153"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092153"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092153"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56597,8 +56603,8 @@ function showPaperMap() {
     /* дела: куда сказали идти — значок «примерно»: круг поиска со сдвигом, а не точная клетка (Ник 9.12) */
     try { (g.jobs || []).filter(j => j.status === 'open' && j.site && j.site.c != null).forEach(j => { const kk = Math.min(K0, 22);
       let hsh = 0; String(j.id || j.title || '').split('').forEach(ch => { hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0; });
-      const here = g.pos && g.pos.c === j.site.c && g.pos.r === j.site.r, ang = (hsh % 360) * Math.PI / 180, off = here ? 0 : K0 * (0.6 + (hsh >>> 9) % 10 / 10) * 1.4;
-      const p0 = P(j.site.c, j.site.r), p = {x: p0.x + Math.cos(ang) * off, y: p0.y + Math.sin(ang) * off}, rr = K0 * 2.6;
+      const here = g.pos && g.pos.c === j.site.c && g.pos.r === j.site.r, ang = (hsh % 360) * Math.PI / 180, off = here || j.leadSite ? 0 : K0 * (0.6 + (hsh >>> 9) % 10 / 10) * 1.4;
+      const p0 = P(j.site.c, j.site.r), p = {x: p0.x + Math.cos(ang) * off, y: p0.y + Math.sin(ang) * off}, rr = K0 * (j.leadSite ? 1.1 : 2.6);
       x.fillStyle = 'rgba(155,50,38,.10)'; x.strokeStyle = 'rgba(155,50,38,.55)'; x.lineWidth = 1.5; x.setLineDash([Math.max(3, kk * 0.4), Math.max(3, kk * 0.3)]); x.beginPath(); x.arc(p.x, p.y, rr, 0, Math.PI * 2); x.fill(); x.stroke(); x.setLineDash([]);
       x.beginPath(); x.arc(p.x, p.y, kk * 0.75, 0, Math.PI * 2); x.fillStyle = '#9b3226'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#f3e3bd'; x.stroke();
       x.fillStyle = '#f3e3bd'; x.font = `700 ${Math.min(22, Math.max(10, kk * 1.1))}px Alegreya, serif`; x.textAlign = 'center'; x.fillText('!', p.x, p.y + kk * 0.38);
