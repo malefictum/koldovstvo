@@ -2045,7 +2045,9 @@ C.sceneOf = function (g, id) {
       if (r && h && r.junior) { const p = {n: String(r.n || '').split(' ')[0], sex: r.sex, ppl: r.banshPpl || r.ppl};
         sc.lines = [['n', fillAll(pk(r.sex === 'f' ? JUN_F : JUN_M, (r.id || r.n) + day(g) + (g.time || 0)), p, h)]].concat(sc.lines || []); }
       if (r && h && (r.forest || r.fromBansh) && C.forestFirst(h)) sc.choices = sc.choices.filter(c => !/лесному закону/.test(c.label || '') && !(r.junior && /^Посвататься|^Сватать|свадьб|Пообещать посвататься/i.test(c.label || '')));
-      if (r && h && !r.forest && !r.fromBansh && C.forestTaken(g, h) && sc.choices.some(c => /свата|Посвататься/i.test(c.label || ''))) sc.lines = (sc.lines || []).concat([['n', C.okoAvoid(h, r, r.id)]]); }
+      /* отказ «за такую не посватаюсь» — ответом на попытку посвататься, а не строкой в каждом разговоре (Ник 9.12: он сам про сватов спрашивает — и тут же «не посватаюсь») */
+      if (r && h && !r.forest && !r.fromBansh && C.forestTaken(g, h)) sc.choices = sc.choices.map(c => { if (!c || !c.do || !/^(Посвататься|Пообещать посвататься|Сватать)/i.test(c.label || c.t || '')) return c;
+        return Object.assign({}, c, {do: g2 => { const rr = C.kvLocOf && C.kvLocOf(g2, g2.kvCur), hh = rr && heroById(g2, rr.hid); try { C.note(g2, `${String((rr && rr.n) || '').split(' ')[0]}: ${C.okoAvoid(hh, rr, (rr && rr.id) + day(g2))}`); } catch (e) {} return 'kv_local'; }}); }); }
   } catch (e) {}
   return sc;
 };
@@ -33866,7 +33868,8 @@ if (Q && Q.finish) { const fi0 = Q.finish; Q.finish = function (g, j, text, mul,
   return r; }; }
 if (C.crimeAdd) { const ca0 = C.crimeAdd; C.crimeAdd = function (g, h, kind, ctx) { const r = ca0.apply(this, arguments);
   try { const W0 = {murder: 'убил<|а> человека', sacrilege: 'поднял<|а> руку на служителя Ока', arson: 'пустил<|а> красного петуха', theft: 'украл<|а>', rob: 'ограбил<|а>'};
-    if (g && h && W0[kind]) C.molvaAdd(g, {txt: W0[kind] + (ctx && ctx.why ? ': ' + ctx.why : ''), hid: h.id, tone: kind === 'sacrilege' ? 'dark_big' : 'dark', seen: !!(ctx && ctx.seen !== false), src: 'crime'}); } catch (e) {}
+    const why = ctx && ctx.why && !/^убит/.test(ctx.why) ? ' — ' + ctx.why : ''; /* «убила человека: убит Наёмный убийца» — коряво; просто «убила человека» */
+    if (g && h && W0[kind]) C.molvaAdd(g, {txt: W0[kind] + why, hid: h.id, tone: kind === 'sacrilege' ? 'dark_big' : 'dark', seen: !!(ctx && ctx.seen !== false), src: 'crime'}); } catch (e) {}
   return r; }; }
 
 /* ---------- кто знает ---------- */

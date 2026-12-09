@@ -712,7 +712,7 @@ const shift = (g, P, d) => { if (!d) return; try { if (P.kind === 'kv' && P.r) P
     else if (P.kind === 'wife' && C.spiritAdd) C.spiritAdd(g, d > 0 ? 1 : d < -1 ? -1 : 0, d > 0 ? 'Тёплый разговор дома.' : 'Размолвка дома.', P.h); } catch (e) {} };
 const pickQ = (g, P) => { const lastK = (A(g).lastK || {})[P.key]; const L = KEYS.filter(k => k !== lastK && Q[k].who.includes(P.ctx) && Q[k].t[P.ctx] && (() => { try { return Q[k].when(g, P.h, P); } catch (e) { return false; } })());
   if (!L.length) return null; const pri = ['hurt', 'other', 'rumor', 'long', 'merc_dead']; const top = L.filter(k => pri.includes(k)); return pk(top.length && hsh(P.key + day(g) + 'p') % 3 ? top : L, P.key + day(g)); };
-const sayQ = (g, P, k) => { let t = Q[k].t[P.ctx]; if (k === 'rumor') { const e = rumorOf(g, P.h, P); t = t.replace('{r}', fx(P.h, (e && e.txt) || 'чудил{|а}')); }
+const sayQ = (g, P, k) => { let t = Q[k].t[P.ctx]; if (k === 'rumor') { const e = rumorOf(g, P.h, P); t = t.replace('{r}', fx(P.h, String((e && e.txt) || 'чудил{|а}').replace(/<([^>|]*)\|([^>]*)>/g, (_, m, f) => P.h && P.h.sex === 'f' ? f : m).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, m, f) => P.sex === 'f' ? f : m))); } /* молва хранит «взял<ся|ась>» — заполнить по полу (Ник 9.12) */
   if (k === 'merc_dead') { const f = (g.fallen || []).slice().reverse().find(x => x && day(g) - (x.day || 0) <= 5); t = t.replace('{d}', f ? first(f.name || f.n) : 'его'); }
   t = fx(P.h, t.replace(/\{([^|}]*)\|([^}]*)\}/g, '[$1|$2]')); const who = P.kind === 'tav' && (k === 'purse' || k === 'first') ? 'Корчмарь' : P.speaker || P.n; return spk(P, `${who}${P.kind === 'merc' ? ' отводит тебя в сторону' : P.kind === 'tav' ? ' ставит перед тобой кружку' : ''}: ${t}`); };
 
@@ -3650,6 +3650,16 @@ C.lodge = function (g) { const want = g && g._innWith; if (g) delete g._innWith;
 /* ---------- знакомая из места: позвать в корчму ---------- */
 const INN_T = {f: ['В горнице над корчмой тесно и жарко натоплено. {n} входит последней, оглядывается на лестницу и задвигает засов. Ночь проходит…', 'За стеной гуляют чужие люди, внизу стучат кружки. {n} смеётся шёпотом: «Как воры, право слово». Ночь проходит…'],
   m: ['В горнице над корчмой тесно и жарко натоплено. {n} поднимается следом, оглядывается на лестницу и задвигает засов. Ночь проходит…', 'За стеной гуляют чужие люди, внизу стучат кружки. {n} смеётся шёпотом: «Как воры, право слово». Ночь проходит…']};
+/* утро в горнице: кто с кем проснулся; {n} — знакомец, {h} — героиня/герой */
+C.INN_SAY = {
+  f: ['Утро. Внизу уже гремят посудой. {n} одевается торопливо, путается в рукаве и смеётся: «Корчмарь глаза отведёт, а его жена — нет. Иди первым»',
+    'Утро серое, в оконце бьётся муха. {n} лежит, натянув одеяло до носа: «Ещё чуть-чуть. Внизу всё равно никто не встал». Внизу уже все встали.',
+    'Утро. {n} сидит на краю лавки уже одетая, косу заплетает на ощупь: «Чужая горница, чужое одеяло — а хорошо. Странно, да?»',
+    'Под утро за стеной кто-то ругается из-за счёта. {n} прячет лицо у {h_g} на плече и тихо смеётся: «Вот и колыбельная»'],
+  m: ['Утро. Внизу уже гремят посудой. {n} натягивает рубаху и косится на дверь: «Я первым спущусь, будто за квасом. А ты — погодя»',
+    'Утро серое, в оконце бьётся муха. {n} лежит, заложив руки за голову: «Горница, конечно, не изба. Да и ладно. Хорошо же было»',
+    'Утро. {n} уже одет, сидит на краю лавки и смотрит, как ты просыпаешься: «Не торопись. За горницу уплачено до обеда»',
+    'Под утро за стеной кто-то храпит, как кузнечный мех. {n} хмыкает: «Вот и вся тайна. Весь этаж слышал, а утром никто не признается»']};
 const HOME_RX = /^(Огонь в печи прогорает, лучина гаснет\.|За окном шумит ветер, в избе тепло\.) Ночь проходит…/;
 const priceOf = g => { const t = (C.INN_BY && C.INN_BY.peasant) || {price: 20}; return t.price * (party(g).length + 1); };
 C.innLoveWhy = function (g, r) { if (!g || !r) return 'нельзя'; const N = nodes(g)[g.loc]; if (!N || !SETTLE.includes(N.kind) || r.at !== g.loc) return 'корчмы тут нет';
@@ -3659,7 +3669,9 @@ C.innLoveNight = function (g, rid) { const r = C.kvLocOf && C.kvLocOf(g, rid); i
   const cost = priceOf(g); g.purse -= cost; const hb = r.hb; let nx;
   r.hb = null; g._innPlace = 1; try { nx = C.kvLocalNight(g, rid); } finally { r.hb = hb; delete g._innPlace; }
   const t = pk(INN_T[r.sex === 'f' ? 'f' : 'm'], r.id + day(g)).replace(/\{n\}/g, first(r.n));
-  if (typeof g.kvLast === 'string') g.kvLast = HOME_RX.test(g.kvLast) ? g.kvLast.replace(HOME_RX, t) : t + ' ' + g.kvLast;
+  /* «Ночь проходит…» — отдельным абзацем, утро — своим (Ник 9.12: «тут типа прошла ночь?») */
+  if (typeof g.kvLast === 'string') g.kvLast = HOME_RX.test(g.kvLast) ? g.kvLast.replace(HOME_RX, t + '\n') : t + '\n' + g.kvLast;
+  g.innMorn = day(g); /* наутро в горнице — без «встречи у порога» (kv_bed.js) */
   g.kvArt = 'morning_after';
   if (r.st === 'wife' && hb && !hb.dead && R.rand() < C.INNLOVE.GOSSIP) { r.husbHint = (r.husbHint || 0) + 1;
     try { if (C.repAdd) C.repAdd(g, g.loc, -1, `чужая жена в вашей горнице`); } catch (e) {}

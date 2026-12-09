@@ -21064,7 +21064,7 @@ C.kvLocalWed = function (g, r) {
 SC.kv_local = g => {
   const r = C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid);
   if (!r || !h || !activeLoc(r)) return {title: placeName(g), bg: 'village', lines: [['n', 'В избе пусто. Печь остыла, на лавке лежит забытый платок, а хозяев не видать: то ли в поле ушли, то ли к соседям. Стоять тут больше незачем.']], choices: [{t: 'Уйти', do: g2 => { g2.kvLast = null; return nodeScene(g2); }}]};
-  const p = {n: r.n, sex: r.sex}, lines = [['n', fill(greetOf(r), {h, p})]];
+  const p = {n: r.n, sex: r.sex}, lines = [['n', g.innMorn === day(g) && g.kvLast ? 'Горница над корчмой. Утро.' : fill(greetOf(r), {h, p})]]; /* наутро в корчме — не «встреча у калитки» (Ник 9.12) */
   const pr = pregWith(g, r); if (pr && pr.told && !g.kvLast) lines.push(['n', r.sex === 'f' ? `${r.n} то и дело кладёт ладонь на живот, будто проверяет, на месте ли.` : `${r.n} не сводит глаз с ${decl(h.name, h.sex).g} и подкладывает ей подушку под спину.`]);
   if (g.kvLast) lines.push(['n', g.kvLast]);
   const ch = [], d = day(g), back = g2 => { g2.kvLast = null; return nodeScene(g2); };
@@ -21193,9 +21193,12 @@ C.kvLocalNight = function (g2, rid, force) {
     freeNight(g2, 'peasant', placeName(g2, x.at));
     const caught = !!(x.hb && x.st === 'wife' && R.rand() < Math.min(K().HUSB_MAX, K().HUSB + K().HUSB_N * (x.nights - 1) + 0.05 * (x.husbHint || 0) + (x.hb.knows ? K().HUSB_KNOWS : 0))); // ушла от мужа — муж больше не ходит (Ник 25.11); и при живом муже не каждую ночь
     const say = T.nightSay && T.nightSay[x.st] && T.nightSay[x.st][x.sex === 'f' ? 'f' : 'm']; // у каждой — свои слова ночью (Ник 25.11)
-    let txt = pick(T.nightLocal) + (caught ? '' : ' ' + fill(pick(say && say.length ? say : T.guestMorning.local), {h: hh, p, hb: x.hb || {n: x.sex === 'f' ? 'муж' : 'жена', sex: x.sex === 'f' ? 'm' : 'f'}}));
+    const inn = g2._innPlace && C.INN_SAY ? C.INN_SAY[x.sex === 'f' ? 'f' : 'm'] : null; /* в горнице над корчмой — своё утро, без сеновала и печи (Ник 9.12) */
+    const innMorn = inn ? fill(pick(inn), {h: hh, p, hb: x.hb || {n: x.sex === 'f' ? 'муж' : 'жена', sex: x.sex === 'f' ? 'm' : 'f'}}) : '';
+    let txt = inn ? '' : pick(T.nightLocal) + (caught ? '' : ' ' + fill(pick(say && say.length ? say : T.guestMorning.local), {h: hh, p, hb: x.hb || {n: x.sex === 'f' ? 'муж' : 'жена', sex: x.sex === 'f' ? 'm' : 'f'}}));
     if (NC.text) txt += '\n' + NC.text;
     const more = C.kvAfter(g2, hh, {kind: 'local', p, spirit: 1, loc: x.id}); if (more.length) txt += '\n' + more.join('\n');
+    if (innMorn) txt = (txt ? txt.replace(/^\n+/, '') + '\n' : '') + innMorn; /* утро в горнице — после ночи, последним абзацем */
     g2.kvLast = txt; g2.kvArt = x.st === 'maid' ? 'hayloft' : 'morning_after';
     if (caught) { g2.kvHusb = x.id; return 'kv_husb'; }
     return 'kv_local'; };
@@ -25485,12 +25488,13 @@ B.attack = function (S, u, t) {
 const dm0 = B.damage;
 B.damage = function (S, t, d, src, by) {
   const was = t && B.active(t);
+  try { if (by && by.civ && t && t.side === 'party') by.civ.aggr = 1; } catch (e) {} /* напал первым — убить его не убийство мирного (Ник 9.12: «убила человека: убит Наёмный убийца») */
   const r = dm0.apply(this, arguments);
   try { if (S && S.walk && t && t.civ && t.civ.k !== 'beast' && by && by.side === 'party' && !by.ai && d > 0 && was) { /* дичь — не преступление */
     const Wk = S.walk, died = !B.active(t), hid = by.ref ? by.ref.id : by.id;
     if (died) { Wk.seen = Wk.seen.filter(s2 => s2.uid !== t.id); const ws = C.walkWitness(S, by, t), wit = witWord(ws);
       if (t.civ.k === 'tgt' && t.civ.jid) Wk.tgtDead = {jid: t.civ.jid, hid, wit, r: Wk.rnd, how: Wk._quiet ? 'sleep' : 'blade'};
-      else if (t.civ.k !== 'dog' && t.civ.k !== 'pig') Wk.crimes.push({hid, kind: 'murder', why: `убит ${nameOf(t)}`, r: Wk.rnd, wit, val: 0});
+      else if (t.civ.k !== 'dog' && t.civ.k !== 'pig' && t.civ.k !== 'jfoe' && !t.civ.aggr) Wk.crimes.push({hid, kind: 'murder', why: `убит ${nameOf(t)}`, r: Wk.rnd, wit, val: 0});
       Wk.sus[hid] = Wk.rnd;
       if (wit && !Wk.fight) C.walkAlarm(S, 'kill', ws[0].f, by); }
     else if (!Wk.fight && people(t)) { Wk.sus[hid] = Wk.rnd; if (t.side === 'foe' && !t.civ.hostile) { t.side = 'civ'; t.ai = true; } const ws = C.walkWitness(S, by, t);
@@ -32597,7 +32601,7 @@ C.kvBedText = function (g, r, h) { if (!r || !h) return ''; const p = {n: String
 const SC = C.KV_SC, sc0 = SC.kv_local;
 const sc = function (g) { const out = sc0.apply(this, arguments);
   try { if (!out || !out.choices) return out;
-    { const r = C.kvLocOf(g, g.kvCur), h = r && (g.heroes ? C.alive(g) : []).find(x => x.id === r.hid); if (r && h && out.lines && out.lines[0] && !g.kvTopic) { if (r.grDay !== g.day) { r.grDay = g.day; r.grTxt = C.kvGreet(r, h); } if (!r.cold && !r.newHome && (r.rel || 0) >= 40 && !/живот|двоих|распашонк|толкался|повитух/.test(out.lines[0][1])) out.lines[0] = ['n', r.grTxt]; } } const c = out.choices.find(x => x.t === 'Остаться на ночь'); if (c && !c._bed) { c._bed = 1; const d0 = c.do; c.do = function (g2) { const res = d0.apply(this, arguments);
+    { const r = C.kvLocOf(g, g.kvCur), h = r && (g.heroes ? C.alive(g) : []).find(x => x.id === r.hid); if (r && h && out.lines && out.lines[0] && !g.kvTopic && g.innMorn !== g.day) { if (r.grDay !== g.day) { r.grDay = g.day; r.grTxt = C.kvGreet(r, h); } if (!r.cold && !r.newHome && (r.rel || 0) >= 40 && !/живот|двоих|распашонк|толкался|повитух/.test(out.lines[0][1])) out.lines[0] = ['n', r.grTxt]; } } const c = out.choices.find(x => x.t === 'Остаться на ночь'); if (c && !c._bed) { c._bed = 1; const d0 = c.do; c.do = function (g2) { const res = d0.apply(this, arguments);
       try { const r = C.kvLocOf(g2, g2.kvCur), h = r && (g2.heroes ? C.alive(g2) : []).find(x => x.id === r.hid); if (r && h && res !== 'kv_husb') { const t = C.kvBedText(g2, r, h); if (t) g2.kvLast = (g2.kvLast ? g2.kvLast + '\n' : '') + t; } } catch (e) {}
       return res; }; } } catch (e) {}
   return out; };
