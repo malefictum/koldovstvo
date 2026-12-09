@@ -52998,7 +52998,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091448"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091448"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091448"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091448"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091448"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091452"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091452"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091452"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091452"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091452"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -59117,7 +59117,9 @@ function fwOp(S, u, op, a) {
 }
 /* такты: у хозяина (и в одиночной игре) — пока кто-то идёт, ждёт или удит рыбу */
 function fwPump() { if (FWP || NETG() || !battle) return; const S = battle;
-  FWP = (async () => { let n = 0;
+  /* метка ставится ДО запуска: если такт кончился, не дойдя до первого ожидания, finally сбросил бы метку раньше, чем её присвоили, —
+     и FWP навсегда оставался «занят»: «жму идти — герой стоит» (Ник 9.12) */
+  const tok = {}; FWP = tok; (async () => { let n = 0;
     try { for (let i = 0; i < 20000; i++) {
         if (battle !== S || S.over || !C.fwBusy(S)) break;
         const tb = performance.now(), me = fwActor(S), p0 = me ? me.c + ',' + me.r : '';
@@ -59130,7 +59132,7 @@ function fwPump() { if (FWP || NETG() || !battle) return; const S = battle;
         if (NETH() && (n % 2 === 0 || (o.stopped || []).length || o.tick)) publish();
         battleSnapSave();
         await new Promise(r => setTimeout(r, Math.max(15, (BSPEED === 'off' ? 25 : STEP_MS * pk()) - (performance.now() - tb)))); // такт — ровный, отрисовка в нём
-      } } finally { FWP = null; }
+      } } finally { if (FWP === tok) FWP = null; }
     if (battle === S) redraw(); })(); }
 /* сеть: разговор, дом, лавка — у одного игрока; остальные гуляют дальше (Ник 7.12). Герой «отходит» с поля (u.c = null),
    его сцены считает хозяин в его своём контексте (как город порознь, net_split.js); вернулся — встаёт, где стоял. */
