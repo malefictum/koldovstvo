@@ -17701,7 +17701,7 @@ C.ttPost = postScene;
   const mkTop = f => { if (!f || f._ttTop) return f; const T = function (g, id) { depth++; let sc; try { sc = f.apply(this, arguments); } finally { depth--; }
     if (!depth && !IN_CHOOSE) { try { postScene(g, id, sc); } catch (e) { if (C.BF_DEBUG) console.error(e); } } return sc; }; T._ttTop = 1; return T; };
   let cur = mkTop(C.sceneOf);
-  try { Object.defineProperty(C, 'sceneOf', {configurable: true, enumerable: true, get: () => cur, set: f => { cur = mkTop(f); }}); } catch (e) { C.sceneOf = cur; } })();
+  try { Object.defineProperty(C, 'sceneOf', {configurable: true, enumerable: true, get: () => cur, set: f => { cur = mkTop(C._scOrdWrap ? C._scOrdWrap(f) : f); }}); } catch (e) { C.sceneOf = cur; } })(); /* порядок строк (campaign.js) — и для обёрток после этой */
 
 /* ---------- контекст человека: восстановить перед тем, как заглянуть в его сцену ---------- */
 const CTX_K = ['trdKey', 'trdSolo', 'folkRole', 'folkAt', 'tfCur', 'kvCur', 'w2pplCur'];
@@ -33915,7 +33915,7 @@ const VIEW = {
   gossip: ['Бабы только об этом и судачат.', 'Ну, дело твоё. Люди поговорят и забудут.']};
 const fillP = (t, P, h) => String(t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, a, b) => P.sex === 'f' ? b : a).replace(/<([^>|]*)\|([^>]*)>/g, (_, a, b) => h && h.sex === 'f' ? b : a);
 C.molvaLine = function (g, P, e, salt) { const h = heroes(g).find(x => x.id === e.hid) || heroes(g)[0], v = C.molvaView(g, P, e), sw = !!P.merc, s = (salt || '') + e.id + (P.pid || P.n);
-  const d = fillP(e.txt, P, h); const a = pk(sw ? SAW : (e.tone === 'oko' || e.tone === 'dark_big') ? HEARD_BIG : HEARD, s + 'h').replace('{d}', d.replace(/«(.+)»$/, '«$1»'));
+  const d = fillP(String(e.txt).replace(/: убит[а]? [^.»]*$/, ''), P, h); /* старые записи «убила человека: убит Наёмный убийца» — без хвоста */ const a = pk(sw ? SAW : (e.tone === 'oko' || e.tone === 'dark_big') ? HEARD_BIG : HEARD, s + 'h').replace('{d}', d.replace(/«(.+)»$/, '«$1»'));
   return {t: fillP(a + ' ' + pk(VIEW[v] && VIEW[v].length ? VIEW[v] : VIEW.good, s + 'v'), P, h), v}; };
 const relD = v => ({good: K().REL.good, savior: K().REL.good + 2, mercy: K().REL.mercy, scorn: K().REL.scorn, gold: K().REL.gold, proud: K().REL.oko, horror: K().REL.horror, fear: K().REL.fear, dark: K().REL.dark, jeal: K().REL.jeal, gossip: 0})[v] || 0;
 const applyRel = (g, P, v) => { const d = relD(v); if (!d) return; try {

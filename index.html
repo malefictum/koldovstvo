@@ -3115,6 +3115,33 @@ C.sceneOf = function (g, id) {
     if (l[0] !== 'n') seen.add(l[0]); } }
   return {id, title: sc.title, bg: sc.bg, lines, choices, people, raw: sc};
 };
+/* ---------- порядок строк сцены (Ник 9.12: «диалоги в неправильном порядке, текст встраивается между») ----------
+   Сцену собирает основа, а потом десятки обёрток дописывают свои строки куда придётся (молва, одежда, взгляд, вопросы при встрече).
+   Каждая обёртка C.sceneOf здесь помечается: что она добавила — «вставка». Вставка, что легла перед первой строкой основы, — шапка (остаётся сверху);
+   прочие вставки — после основы, в порядке добавления. Основа (обстановка, встреча, результат действия, цепочка реплик) не разрывается.
+   Строка-якорь (l._at) остаётся, где её поставили. Выключить: C.SC_ORDER = false. */
+C.SC_ORDER = !(typeof process !== 'undefined' && process.env && process.env.KLDV_NO_ORD);
+{ let depth = 0; const BASE = new Map(); /* id → строки основы (что вернула сама сцена главы, до обёрток) */
+  const txt = l => Array.isArray(l) ? String(l[1] == null ? '' : l[1]) + '\u0001' + String(l[0]) : String(l);
+  const order = (sc, id) => { const B0 = BASE.get(id); if (!B0 || !Array.isArray(sc.lines)) return; const L = sc.lines; if (L.length < 2) return;
+    if (L.some(l => l && l._at)) return; /* есть якорь — не трогаем */
+    const cnt = new Map(); B0.forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1));
+    const T = L.map(txt), isCore = T.map(t => { const c = cnt.get(t) || 0; if (c > 0) { cnt.set(t, c - 1); return true; } return false; });
+    /* строку основы поправили на месте (окончание, имя) — всё ещё основа: ставим на место пропавшей, если пропавших столько же */
+    const missing = [...cnt.entries()].filter(([, c]) => c > 0).reduce((a, [, c]) => a + c, 0);
+    if (missing) { let left = missing; for (let i = 0; i < L.length && left; i++) if (!isCore[i] && B0[i] != null && !T.includes(B0[i]) && (cnt.get(B0[i]) || 0) > 0) { isCore[i] = true; cnt.set(B0[i], cnt.get(B0[i]) - 1); left--; } }
+    const fc = isCore.indexOf(true); if (fc < 0) return;
+    const pre = [], core = [], post = []; L.forEach((l, i) => (isCore[i] ? core : i < fc ? pre : post).push(l));
+    /* из вставок — сперва обстановка и взгляды (без речи), потом речь */
+    const isQ = l => /«/.test(Array.isArray(l) ? String(l[1] || '') : String(l)) || (Array.isArray(l) && l[0] !== 'n');
+    const out = pre.concat(core, post.filter(l => !isQ(l)), post.filter(isQ)); if (out.some((l, i) => l !== L[i])) sc.lines = out; };
+  const wrap = f => { if (!f || f._scOrd) return f; const W = function (g, id) { depth++; let sc; try { sc = f.apply(this, arguments); } finally { depth--; }
+      if (C.SC_ORDER === false || !sc) return sc;
+      try { if (f._base) { if (Array.isArray(sc.lines)) BASE.set(id, sc.lines.map(txt)); } else if (!depth) { order(sc, id); BASE.delete(id); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+      return sc; }; W._scOrd = 1; return W; };
+  const base = C.sceneOf; base._base = 1; let cur = wrap(base);
+  C._scOrdWrap = wrap;
+  try { Object.defineProperty(C, 'sceneOf', {configurable: true, enumerable: true, get: () => cur, set: f => { cur = wrap(f); }}); } catch (e) { C.sceneOf = cur; } }
 /* реплика «на чужака» — это приветствие: ставим её перед первой речью того, кто говорит, а не в середину его просьбы,
    и предваряем словами рассказчика — к кому из отряда он обращается */
 C.placeReact = function (g, lines) {
@@ -51357,7 +51384,7 @@ const pin = (P, p, c, s, cells) => { if (!P || !P.setTransform || typeof DOMMatr
 const SPRC = new WeakMap(); let SPRN = 0;
 const sprCv = (img, a, name, pw, ph, cut) => { if (typeof document === 'undefined' || pw < 2 || ph < 2 || pw > 1400 || ph > 1400) return null; let M = SPRC.get(img); if (!M) { M = new Map(); SPRC.set(img, M); }
   const k = name + '|' + pw + '|' + ph + '|' + cut; let cv = M.get(k); if (cv) return cv;
-  if (SPRN > 1500) { M.clear(); SPRN = 0; } cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+  if (SPRN > 600) { M.clear(); SPRN = 0; } cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
   c.drawImage(img, a[0], a[1] + a[3] * cut, a[2], a[3] * (1 - cut), 0, 0, pw, ph); M.set(k, cv); SPRN++; return cv; };
 const spr = (X, img, name, x, y, w, o) => { const a = AT() && AT()[name]; if (!a || !img) return false; o = o || {};
   const h = (o.h != null ? o.h : w * a[3] / a[2]) * (o.squash || 1), cut = o.cut || 0; // cut — доля сверху, что не рисуется
@@ -53034,7 +53061,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091732"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091732"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091732"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091732"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091732"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091806"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091806"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091806"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091806"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091806"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53750,15 +53777,21 @@ const GROUND2 = ['steppe', 'beach', 'sea', 'cave', 'paved', 'vineyard'];
 const ready = Promise.all([loadImg('heroes', 'img/heroes.webp'), loadImg('heads', 'img/heads.webp'), loadImg('cloaks', 'img/cloaks.webp'), loadImg('units', 'img/units.webp'), loadImg('portraits', 'img/portraits.webp'), loadImg('spr', 'img/spr.webp'), loadImg('props', 'img/props.webp'), loadImg('world', 'img/world.webp'), loadImg('icons', 'img/icons.webp'), loadImg('ui', 'img/ui.webp'), loadImg('items', 'img/items.webp'), loadImg('beasts', 'img/beasts.webp'), loadImg('items2', 'img/items2.webp'), loadImg('beasts2', 'img/beasts2.webp'), loadImg('mounts', 'img/mounts.webp'), loadImg('bard', 'img/bard.webp'), loadImg('field', 'img/field.webp'), loadImg('house', 'img/house.webp'), loadImg('world2', 'img/world2.webp'), loadImg('figs2', 'img/figs2.webp'), loadImg('mapsym', 'img/mapsym.webp'), loadImg('animals', 'img/animals.webp'), loadImg('animals2', 'img/animals2.webp'), loadImg('forest', 'img/forest.webp')].concat(GROUND.concat(GROUND2).map(gname => loadImg('g_' + gname, 'img/g_' + gname + '.webp'))));
 function face(id, size) {
   const c = document.createElement('canvas'); c.width = c.height = size || 64;
-  const p = ATLAS.portraits[id];
-  if (p && IMG.portraits) c.getContext('2d').drawImage(IMG.portraits, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height);
+  const p = ATLAS.portraits[faceId(id)];
+  if (p && IMG.portraits) c.getContext('2d', {willReadFrequently: true}).drawImage(IMG.portraits, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height);
   else { const x = c.getContext('2d'); x.fillStyle = '#3a2d1f'; x.fillRect(0, 0, c.width, c.height); }
   return c;
 }
 function faceHTML(id, cls) { return `<canvas class="${cls || 'face'}" data-face="${esc(id || '')}" width="96" height="96"></canvas>`; }
 const PH = {fur: 'ph_fur', conical: 'ph_conical', aventail: 'ph_aventail', mask: 'ph_mask', cap: 'ph_cap'};
+/* Ник 9.12 «портретики пропадают»: лица рисуются один раз, а холст на видеокарте при нехватке её памяти браузер стирает
+   (потеря контекста) — лицо исчезает навсегда. Лица держим на холсте в обычной памяти и перерисовываем при восстановлении;
+   неизвестное лицо — не пустой квадрат, а подходящее лицо из общего набора */
+const FACE_SEX = id => (C.PORTRAITS_M || []).includes(id) ? 'm' : 'f';
+function faceId(id) { if (!id || ATLAS.portraits[id]) return id; try { return C.fightFace ? C.fightFace(/^m/.test(id) ? 'm' : FACE_SEX(id), id) : id; } catch (e) { return id; } }
+function faceCtx(c) { if (!c.__fx) { c.__fx = c.getContext('2d', {willReadFrequently: true}); try { c.addEventListener('contextrestored', () => paintFaces(c.parentNode)); } catch (e) {} } return c.__fx; }
 function paintFaces(root) { (root || document).querySelectorAll('canvas[data-face]').forEach(c => {
-  const p = ATLAS.portraits[c.dataset.face]; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+  const p = ATLAS.portraits[faceId(c.dataset.face)]; const x = faceCtx(c); x.clearRect(0, 0, c.width, c.height);
   if (p && IMG.portraits) x.drawImage(IMG.portraits, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); else { x.fillStyle = '#3a2d1f'; x.fillRect(0, 0, c.width, c.height); }
   const hg = c.dataset.helm && ATLAS.heroes['ph_' + c.dataset.helm] ? ATLAS.heroes['ph_' + c.dataset.helm] : null;
   if (false && hg) { const w = c.width * 0.74, h = w * hg[3] / hg[2]; x.drawImage(IMG.heroes, hg[0], hg[1], hg[2], hg[3], (c.width - w) / 2 - c.width * 0.02, -h * 0.12, w, h); }
