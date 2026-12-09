@@ -53224,7 +53224,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092214"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092214"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092214"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092214"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092214"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092216"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092216"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092216"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092216"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092216"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58763,7 +58763,7 @@ function fnGlyph(k, x, y, r, col) { ctx.save(); ctx.lineJoin = 'round'; ctx.line
   ctx.restore(); }
 /* Ник 8.12: звери и скотина — с листа 112 (заяц сидит или бежит, олень или олениха, лось, лиса, барсук, свинья) */
 const ANIM_SH = id => (ATLAS.animals && ATLAS.animals[id] && IMG.animals ? 'animals' : ATLAS.animals2 && ATLAS.animals2[id] && IMG.animals2 ? 'animals2' : null);
-const ANIM_OF = u => { if (!ATLAS.animals && !ATLAS.animals2) return null; const k = u.art || (u.civ && u.civ.k === 'pig' ? 'pig' : null); if (!k) return null;
+const ANIM_OF = u => { if (!ATLAS.animals && !ATLAS.animals2) return null; if (!u.civ) return null; /* Ник 9.12: боевые волки — своим листом, с падением и полоской хитов; живностью рисуем только дичь и скотину */ const k = u.art || (u.civ && u.civ.k === 'pig' ? 'pig' : null); if (!k) return null;
   const run = u.civ && u.civ.ran != null && battle && battle.walk && battle.walk.rnd <= u.civ.ran;
   const id = k === 'hare' ? (run ? 'an_hare_run' : 'an_hare_sit') : k === 'deer' ? ((String(u.id).length + String(u.id).charCodeAt(String(u.id).length - 1)) % 2 ? 'an_stag' : 'an_doe') : 'an_' + k;
   return ANIM_SH(k === 'owl' ? 'an_owl' : id) ? (k === 'owl' ? 'an_owl' : id) : null; };
@@ -58774,7 +58774,9 @@ function drawAnimal(u, id) { const sh = ANIM_SH(id), a = ATLAS[sh][id], p = unit
   ctx.save(); ctx.translate(p.x, p.y + s * 0.42); if (dead) { ctx.rotate(dir * 0.5); ctx.globalAlpha = 0.85; } ctx.scale(dir, 1);
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.38, s * 0.12, 0, 0, 7); ctx.fill();
   ctx.drawImage(IMG[sh], a[0], a[1], a[2], a[3], -w / 2, -h, w, h); ctx.restore();
-  if (!dead && u.art) { ctx.save(); ctx.font = `600 ${Math.max(10, Math.round(s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,10,6,.8)'; ctx.strokeText(u.name, p.x, p.y + s * 0.42 - h - 4); ctx.fillStyle = '#f0e2c0'; ctx.fillText(u.name, p.x, p.y + s * 0.42 - h - 4); ctx.restore(); } }
+  if (!dead && u.art) { ctx.save(); ctx.font = `600 ${Math.max(10, Math.round(s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,10,6,.8)'; ctx.strokeText(u.name, p.x, p.y + s * 0.42 - h - 4); ctx.fillStyle = '#f0e2c0'; ctx.fillText(u.name, p.x, p.y + s * 0.42 - h - 4); ctx.restore(); }
+  /* зверь в драке или раненый — полоска хитов, как у всех */
+  if (!dead && u.hpMax && (u.side === 'foe' || u.hp < u.hpMax)) { const bw = s * 1.1, bx = p.x - bw / 2, by = p.y + s * 0.42 - h - 18; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(bx, by, bw, 5); ctx.fillStyle = u.side === 'foe' ? '#d0573f' : '#8fa6b8'; ctx.fillRect(bx, by, bw * Math.max(0, u.hp) / u.hpMax, 5); } }
 function drawGame(u) {
   const p = unitXY(u), s = geo.s, dead = !B.active(u), dir = mirrorOf(u) ? -1 : 1; ctx.save(); ctx.translate(p.x, p.y + s * 0.35); ctx.scale(dir, 1); if (dead) { ctx.rotate(0.25); ctx.globalAlpha = 0.85; }
   ctx.fillStyle = u.art === 'deer' ? '#8a5a32' : '#9a8a72'; ctx.strokeStyle = 'rgba(30,20,10,.85)'; ctx.lineWidth = Math.max(1, s * 0.04);
