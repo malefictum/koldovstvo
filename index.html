@@ -5608,7 +5608,7 @@ const CAT = {lost: 'way', river: 'way', climb: 'way', marshgo: 'way', trap: 'way
   locked: 'gate', guard: 'gate', keyholder: 'gate', t_key: 'gate', t_shed: 'gate', sick: 'ill', curse: 'ill', blight: 'ill',
   chase: 'end', t_confront: 'end', t_find: 'end', t_hand: 'end'};
 const RANK = {way: 1, ask: 2, trail: 3, body: 4, ill: 4, gate: 5, end: 6};
-Q.gmOrder = j => { if (!j || !Array.isArray(j.stages) || j.stage || j.site) return j; /* дело на поле — порядок задаёт само поле */ const r = k => RANK[CAT[k]] || 3; j.stages = j.stages.map((k, i) => [k, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]); return j; };
+Q.gmOrder = j => { if (!j || !Array.isArray(j.stages) || j.stage || (j.site && !j.tq && !/^tw_/.test(j.kind || ''))) return j; /* дело на поле — порядок задаёт само поле */ const r = k => RANK[CAT[k]] || 3; j.stages = j.stages.map((k, i) => [k, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map(x => x[0]); return j; };
 /* о ком/о чём дело — одной фразой, в нужном падеже */
 const subj = (v, c) => { const k = v && v.kind; const P = x => (x && x[c]) || (x && x.n) || '';
   if (k === 'missing' || k === 'tw_lost') return P(v.vic); if (k === 'retrieve' || k === 'deliver' || k === 'message' || k === 'tw_thief') return P(v.item);
@@ -5625,10 +5625,10 @@ const LINK = {
   'way>gate': ['Дорога позади — и упираешься в то, ради чего шли: туда, куда нужно, не пускают.'],
   'way>ill': ['Добрались — и беда тут виднее, чем в рассказах.'], 'way>body': ['Дорога вывела туда, куда никто не хотел бы выйти.'], 'way>end': ['Дорога позади — дальше только то, за чем шли.'],
   'way>way': ['Одна трудность позади, а впереди уже другая — такова здешняя дорога.'],
-  'ask>trail': ['{wit.n} рассказал{wit~|а} немного, но главное: где искать. Теперь — по следу.', v => `Из того, что удалось вытянуть у {wit.g}, ясно одно: ${subj(v, 'n')} — не выдумка, и след должен быть рядом.`],
-  'ask>way': ['{wit.n} показал{wit~|а}, куда идти, — и путь этот неблизкий.'], 'ask>gate': ['{wit.n} назвал{wit~|а} место — осталось туда попасть, а это не так просто.'],
-  'ask>body': ['{wit.n} говорил{wit~|а} о том, кого видели последним, — и это слово привело к худшему.'], 'ask>ill': ['Слова {wit.g} сходятся в одном: всё началось отсюда.'],
-  'ask>end': ['Того, что рассказал{wit~|а} {wit.n}, хватает: теперь ясно, кто и где.'], 'ask>ask': ['Одни слова тянут за собой другие — и вот ещё один человек, которого надо разговорить.'],
+  'ask>trail': ['Слово сказано — теперь проверить его на месте, по следам.', '{wit.n} рассказал{wit~|а} немного, но главное: где искать. Теперь — по следу.', v => `Из того, что удалось вытянуть у {wit.g}, ясно одно: ${subj(v, 'n')} — не выдумка, и след должен быть рядом.`],
+  'ask>way': ['Сказанное ведёт дальше — и путь туда непростой.', '{wit.n} показал{wit~|а}, куда идти, — и путь этот неблизкий.'], 'ask>gate': ['Теперь известно, где искать, — осталось туда попасть.', '{wit.n} назвал{wit~|а} место — осталось туда попасть, а это не так просто.'],
+  'ask>body': ['Расспросы привели к худшему.', '{wit.n} говорил{wit~|а} о том, кого видели последним, — и это слово привело к худшему.'], 'ask>ill': ['Все рассказы сходятся в одном месте.', 'Слова {wit.g} сходятся в одном: всё началось отсюда.'],
+  'ask>end': ['Теперь ясно, кто это сделал. Осталось сказать это ему в лицо.', 'Того, что рассказал{wit~|а} {wit.n}, хватает: теперь ясно, кто и где.'], 'ask>ask': ['Одни слова тянут за собой другие — и вот ещё один человек, которого надо разговорить.'],
   'trail>gate': ['След обрывается у порога, куда так просто не войти.', 'Следы ведут прямо туда — за запертое и стерегомое.'], 'trail>body': ['След привёл туда, где кончается надежда.'],
   'trail>end': ['След свежий — тот, кого ищете, где-то совсем близко.'], 'trail>way': ['След уводит дальше — через новое трудное место.'], 'trail>ask': ['Следы путаются; без чужого слова дальше не разобраться.'], 'trail>ill': ['След приводит к тому, что и есть корень беды.'],
   'body>trail': ['Мёртвые молчат, но то, что осталось рядом, говорит за них — по этому и пойдём.'], 'body>end': ['Теперь ясно, с кем имеете дело. Осталось его настигнуть.'], 'body>gate': ['Увиденное тянет дальше — туда, куда не пускают.'], 'body>ask': ['После такой находки молчать никто не станет — пора спрашивать.'],
@@ -5637,7 +5637,11 @@ const LINK = {
 const linkLine = (g, j) => { try { if (!j || !j.stages) return ''; const st = j.stage || 0, cur = CAT[j.stages[st]] || 'trail', prev = st ? (CAT[j.stages[st - 1]] || 'trail') : 'giver';
   if (st === 0 && !(j.v && j.v.giver && j.v.giver.sex)) return ''; /* знамение (ворон, огонёк) — без слов дающего */
   const L = LINK[prev + '>' + cur] || (st ? null : null); if (!L || !L.length) return '';
-  Q._gmG = g; Q._gmJ = j; const t = L[(j.hook || 0) % L.length]; return fill(t, j.v); } catch (e) { return ''; } };
+  /* о ком связка: человек прошлого шага (соседка, ключник, свидетель), а не случайный */
+  const PF = {witness: 'wit', deadwit: 'wit', contact: 'rcp', keyholder: 'kh', t_ask: 'ta', t_lie: 'tl', t_key: 'kh', t_confront: 'tc', t_hand: 'rcp'};
+  const pf = st ? PF[j.stages[st - 1]] : null, pv = pf && j.v && j.v[pf];
+  if (st && /\{wit[.~]/.test(String(L[(j.hook || 0) % L.length])) && !pv && !/^(witness|deadwit)$/.test(j.stages[st - 1])) return fill(LINK[prev + '>' + cur].find(x => typeof x === 'string' && !/\{wit[.~]/.test(x)) || '', j.v) || '';
+  Q._gmG = g; Q._gmJ = j; const t = L[(j.hook || 0) % L.length]; return fill(t, pv ? Object.assign({}, j.v, {wit: pv}) : j.v); } catch (e) { return ''; } };
 Q.gmLink = linkLine;
 const make1 = Q.make;
 if (make1) Q.make = function (g) { const j = make1.apply(this, arguments); try { Q.gmOrder(j); } catch (e) {} return j; };
@@ -53109,7 +53113,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=mxggzjtq"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=mxggzjtq"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=mxggzjtq"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=mxggzjtq"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=mxggzjtq"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092039"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092039"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092039"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092039"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092039"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
