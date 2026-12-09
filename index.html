@@ -4496,7 +4496,8 @@ Q.make = function (g, src, opt) {
   if (hex) {
     const w = W().world(g), here = W().pos(g);
     const far0 = opt.far || (src === 'town' ? [5, 12] : [4, 9]), far = [Math.max(4, far0[0]), Math.max(far0[1], Math.max(4, far0[0]) + 3)]; // opt.far — дальность от ранга дела (folk_rank.js); Ник 9.12: «хотя бы в приличном расстоянии от точки появления»
-    let cand = Object.values(w.cells).filter(x => !x.node && x.t !== 'water' && !x.poi && W().dist(x, here) >= far[0] && W().dist(x, here) <= far[1] && !(g.jobs || []).some(j => j.site && j.site.c === x.c && j.site.r === x.r));
+    const candIn = F => Object.values(w.cells).filter(x => !x.node && x.t !== 'water' && !x.poi && W().dist(x, here) >= F[0] && W().dist(x, here) <= F[1] && !(g.jobs || []).some(j => j.site && j.site.c === x.c && j.site.r === x.r));
+    let cand = candIn(far); if (!cand.length) cand = candIn(opt.far || (src === 'town' ? [3, 9] : [2, 6])); /* маленькая карта — как прежде */
     const pref = cand.filter(x => T.terr.includes(x.t));
     if (pref.length) cand = pref;
     const cell = cand.length ? R.pick(cand) : null;
@@ -53223,7 +53224,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092211"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092211"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092211"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092211"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092211"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092214"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092214"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092214"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092214"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092214"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56486,7 +56487,7 @@ function showHexMap() {
     const s0 = Math.min(Wc / (Math.sqrt(3) * (w.cols + 0.5)), Hc / (1.5 * w.rows + 0.5));
     // масштаб — от постоянного размера клетки (14 px × ступень приближения); холст не меньше рамки. «Вся карта» — только на бумажной карте края (Ник 3.12)
     const sCover = window.innerWidth >= 1280 ? Math.max(Wc / (Math.sqrt(3) * (w.cols + 0.5)), Hc / (1.5 * w.rows + 0.5)) : s0;
-    const s = Math.max(sCover, Math.min(70, 14 * WM.zoom)); WM.s = s;
+    const s = Math.max(sCover, Math.min(100, 14 * WM.zoom)); WM.s = s; /* Ник 9.12: «зум на большой карте можно ближе» */
     const pw = Math.sqrt(3) * s * (w.cols + 0.5), ph = 1.5 * s * w.rows + 0.5 * s;
     cv.width = Math.round(pw * dpr); cv.height = Math.round(ph * dpr); cv.style.height = ph + 'px'; cv.style.width = pw + 'px'; WM.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); WM.ox = v ? -Math.sqrt(3) * s * v.c0 : 0; WM.oy = v ? -1.5 * s * v.r0 : 0;
     WM.bcv = WM.bcv || document.createElement('canvas'); WM.bcv.width = cv.width; WM.bcv.height = cv.height; WM.bctx = WM.bcv.getContext('2d'); WM.bctx.setTransform(dpr, 0, 0, dpr, 0, 0); WM.dpr = dpr; WM.tok = null; WM.seasonK = SEASON(); drawWorld();

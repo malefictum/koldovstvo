@@ -29296,7 +29296,7 @@ C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
 'use strict';
 const R = G.R, C = G.C, W = G.W, Q = (C && C.Q) || G.Q;
 if (!C || !W || !Q) return;
-const EX = C.EX = {WALK_R: 2, KEEN_R: 3, SCOUT_R: 4, SCOUT_KEEN_R: 5, ZOOMS: [1.2, 1.8, 2.6], V: 1};
+const EX = C.EX = {WALK_R: 2, KEEN_R: 3, SCOUT_R: 4, SCOUT_KEEN_R: 5, ZOOMS: [1.2, 1.8, 2.6, 3.6, 5, 7], V: 1};
 
 /* ---------- ступени приближения ---------- */
 C.exZoomSnap = z => { z = +z; if (!isFinite(z) || z <= 0) z = 1.8; let b = EX.ZOOMS[0]; EX.ZOOMS.forEach(s => { if (Math.abs(Math.log(s / z)) < Math.abs(Math.log(b / z))) b = s; }); return b; };
