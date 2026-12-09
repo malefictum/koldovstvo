@@ -51334,8 +51334,16 @@ const pattern = (X, img, name) => {
 const pin = (P, p, c, s, cells) => { if (!P || !P.setTransform || typeof DOMMatrix === 'undefined') return P;
   const ox = p.x - SQ3 * s * (c.c + 0.5 + (c.r & 1) * 0.5), oy = p.y - s * (1 + 1.5 * c.r), k = s * (cells || 2.4) / 256;
   P.setTransform(new DOMMatrix().translateSelf(ox, oy).scaleSelf(k, k)); return P; };
+/* спрайт — заранее ужатой картинкой под нынешний размер (Ник 9.12: тормоза): из большого листа каждый кадр — тяжело и процессору, и видеокарте */
+const SPRC = new WeakMap(); let SPRN = 0;
+const sprCv = (img, a, name, pw, ph, cut) => { if (typeof document === 'undefined' || pw < 2 || ph < 2 || pw > 1400 || ph > 1400) return null; let M = SPRC.get(img); if (!M) { M = new Map(); SPRC.set(img, M); }
+  const k = name + '|' + pw + '|' + ph + '|' + cut; let cv = M.get(k); if (cv) return cv;
+  if (SPRN > 1500) { M.clear(); SPRN = 0; } cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+  c.drawImage(img, a[0], a[1] + a[3] * cut, a[2], a[3] * (1 - cut), 0, 0, pw, ph); M.set(k, cv); SPRN++; return cv; };
 const spr = (X, img, name, x, y, w, o) => { const a = AT() && AT()[name]; if (!a || !img) return false; o = o || {};
   const h = (o.h != null ? o.h : w * a[3] / a[2]) * (o.squash || 1), cut = o.cut || 0; // cut — доля сверху, что не рисуется
+  try { const m = X.getTransform ? X.getTransform() : null; if (m && !m.b && !m.c && img.complete !== false) { const kx = Math.abs(m.a), ky = Math.abs(m.d), pw = Math.round(w * kx), ph = Math.round(h * (1 - cut) * ky); const cv = sprCv(img, a, name, pw, ph, cut);
+      if (cv) { X.drawImage(cv, x - w / 2, y - h * (1 - cut), w, h * (1 - cut)); return true; } } } catch (e) {}
   X.drawImage(img, a[0], a[1] + a[3] * cut, a[2], a[3] * (1 - cut), x - w / 2, y - h * (1 - cut), w, h * (1 - cut)); return true; };
 const WALL_SQ = 0.92, PRISM_H = 1.0, ROOF_LIFT = 1.3;
 
@@ -53007,7 +53015,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091603"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091603"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091603"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091603"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091603"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091625"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091625"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091625"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091625"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091625"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57842,21 +57850,27 @@ const MB = 1024 * 1024;
 window.__kldvGT = () => ({built: GT.m.size, all: GT.all && GT.all.m.size, key: GT.key});
 window.__kldvMem = () => { const o = {}; CBYTES.forEach((v, m) => { o[m === HEROC ? 'heroes' : m === SCALEC ? 'scaled' : m === HEAD_CACHE ? 'heads' : m === HAIR_CACHE ? 'hair' : 'other'] = Math.round(v / MB); }); o.ground = GT.m.size; return o; };
 const HEROC = new Map(); let HEROC_IN = false;
+let HC_REC = null;
 function heroCached(u, p, H0) {
   const m = ctx.getTransform ? ctx.getTransform() : null; if (!m || m.b || m.c || typeof document === 'undefined') return null;
   const sc = Math.abs(m.a), s = geo.s, flip = (u.face || (u.side === 'foe' ? -1 : 1)) < 0;
   const key = JSON.stringify(u.look) + '|' + (u.pose || '') + (u._atkAlt ? 'A' : '') + '|' + (flip ? 1 : 0) + '|' + Math.round(H0 * sc) + '|' + Math.round(s * sc);
   let e = HEROC.get(key);
   if (!e) { const W = Math.ceil(H0 * 2.4 * sc), Hh = Math.ceil(H0 * 1.7 * sc), cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
-    const c2 = cv.getContext('2d'), keep = ctx; c2.setTransform(sc, 0, 0, sc, 0, 0); ctx = c2; HEROC_IN = true; let ok = false;
-    try { c2.save(); ok = drawHero(u, {x: W / 2 / sc, y: Hh * 0.86 / sc - s * 0.5}, H0); c2.restore(); } finally { ctx = keep; HEROC_IN = false; }
-    e = {cv, ok, W: W / sc, H: Hh / sc}; cput(HEROC, key, e, 160 * MB); }
+    const c2 = cv.getContext('2d'), keep = ctx; c2.setTransform(sc, 0, 0, sc, 0, 0); ctx = c2; HEROC_IN = true; HC_REC = {}; let ok = false, rec = null;
+    try { c2.save(); ok = drawHero(u, {x: W / 2 / sc, y: Hh * 0.86 / sc - s * 0.5}, H0); c2.restore(); } finally { ctx = keep; HEROC_IN = false; rec = HC_REC; HC_REC = null; }
+    e = {cv, ok, W: W / sc, H: Hh / sc, sc, glow: rec && rec.g}; cput(HEROC, key, e, 160 * MB); }
   if (!e.ok) return false;
-  ctx.drawImage(e.cv, p.x - e.W / 2, p.y + s * 0.5 - e.H * 0.86, e.W, e.H); return true;
+  const dx = p.x - e.W / 2, dy = p.y + s * 0.5 - e.H * 0.86; ctx.drawImage(e.cv, dx, dy, e.W, e.H);
+  if (e.glow && typeof DOMMatrix !== 'undefined') { try { const G0 = e.glow, t = performance.now() / 180, gr = G0.H * (0.5 + 0.04 * Math.sin(t)); ctx.save();
+      ctx.setTransform(ctx.getTransform().translate(dx, dy).scale(1 / e.sc, 1 / e.sc).multiply(G0.m));
+      const gg = ctx.createRadialGradient(G0.fx, G0.fy, 0, G0.fx, G0.fy, gr); gg.addColorStop(0, 'rgba(255,196,100,.62)'); gg.addColorStop(0.35, 'rgba(255,160,60,.22)'); gg.addColorStop(1, 'rgba(255,140,40,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(G0.fx, G0.fy, gr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } catch (x) {} }
+  return true;
 }
 function drawHero(u, p, H0) {
   const POST = !u.dead && !u.down && (!u.pose || u.pose === 'stand' || u.pose === 'walk') && u.look ? (u.sit ? 'sit' : (u.crouch || u.gait === 'sneak') ? 'kneel' : null) : null, postOk = POST && ATLAS.heroes[u.look.base + '_' + POST]; /* сидит на лавке, присел крадучись (лист 114) */
-  if (!postOk && !HEROC_IN && !window.__kldvNoHC && !u.dead && !u.down && !(u._red > 0.02) && ((u.civ && u.side !== 'party' && (!u.pose || u.pose === 'stand' || u.pose === 'walk')) || (!u.pose || ['stand', 'walk', 'atk', 'cast'].includes(u.pose)) && u.look && !u.look.torch)) { /* и в шаге, замахе, чарах — кадр из готовых (Ник 28.11: лаги при ходе и стрельбе) */ /* стоящий герой (и враг) — готовой картинкой, не из слоёв каждый кадр (Ник 27.11: подлагивает) */ const r = heroCached(u, p, H0); if (r != null) return r; }
+  if (!postOk && !HEROC_IN && !window.__kldvNoHC && !u.dead && !u.down && !(u._red > 0.02) && ((u.civ && u.side !== 'party' && (!u.pose || u.pose === 'stand' || u.pose === 'walk')) || (!u.pose || ['stand', 'walk', 'atk', 'cast'].includes(u.pose)) && u.look)) { /* и в шаге, замахе, чарах — кадр из готовых (Ник 28.11: лаги при ходе и стрельбе) */ /* стоящий герой (и враг) — готовой картинкой, не из слоёв каждый кадр (Ник 27.11: подлагивает) */ const r = heroCached(u, p, H0); if (r != null) return r; }
   const L = u.look, A = ATLAS.heroes, s = geo.s;
   const dead = u.dead || u.down;
   let pose = dead ? 'dead' : (u.pose === 'cast' ? 'cast' : u.pose === 'atk' ? 'atk' : u.pose === 'walk' ? 'walk' : 'stand');
@@ -57897,8 +57911,11 @@ function drawHero(u, p, H0) {
     ctx.save(); if (an.hand2) ctx.translate(x0 + an.hand2[0] * Wd, y0 + an.hand2[1] * H); else ctx.translate(x0 + Wd * 0.16, y0 + H * 0.56); ctx.rotate(-0.62);
     ctx.drawImage(IMG.items, fa[0], fa[1], fa[2], fa[3], -0.18 * fw, -0.88 * fh, fw, fh);
     const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 180, fx = 0.62 * fw, fy = -0.8 * fh, gr = H * (0.5 + 0.04 * Math.sin(t));
+    /* герой с факелом — тоже готовой картинкой (Ник 9.12: тормоза в подземелье); пламя дрожит — его свечение кладём поверх каждый кадр */
+    if (HEROC_IN && HC_REC) { try { HC_REC.g = {m: ctx.getTransform(), fx, fy, H}; } catch (e) {} ctx.restore(); }
+    else {
     const gg = ctx.createRadialGradient(fx, fy, 0, fx, fy, gr); gg.addColorStop(0, 'rgba(255,196,100,.62)'); gg.addColorStop(0.35, 'rgba(255,160,60,.22)'); gg.addColorStop(1, 'rgba(255,140,40,0)');
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(fx, fy, gr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(fx, fy, gr, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } }
   if (L.weapon) { /* книжник и ведунья тоже держат своё оружие: точки рук у их тел выверены (HAND_FIX) */
     const wa = A['w_' + L.weapon + '_rest'];
     if (wa) {
