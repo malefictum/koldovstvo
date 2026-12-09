@@ -53034,7 +53034,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091639"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091639"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091639"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091639"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091639"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091644"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091644"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091644"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091644"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091644"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53719,7 +53719,11 @@ function saveChron(ch) { try { localStorage.setItem(CHRON_KEY, JSON.stringify(ch
 
 /* ---------- картинки ---------- */
 const IMG = {};
-function loadImg(name, src) { return new Promise(res => { const im = new Image(); im.onload = () => { IMG[name] = im; res(); }; im.onerror = () => res(); im.src = src; }); }
+/* листы картинок — сразу в готовые расжатые картинки (ImageBitmap): обычную картинку браузер при нехватке памяти выбрасывает из расжатого вида
+   и при следующем рисовании расжимает весь лист заново — на листе героев это сотни миллисекунд (Ник 9.12: рывки «браузер: перерисовка» на встроенной видеокарте) */
+function loadImg(name, src) { return new Promise(res => { const im = new Image(); im.onload = () => {
+    if (typeof createImageBitmap === 'function' && !window.__kldvNoBitmap) createImageBitmap(im).then(bm => { IMG[name] = bm; res(); }).catch(() => { IMG[name] = im; res(); });
+    else { IMG[name] = im; res(); } }; im.onerror = () => res(); im.src = src; }); }
 /* сезон кампании: земля и природа «Королевства» на все четыре времени года */
 const SEASON = () => { if (g && C.seasonOf) return C.seasonOf(g); const c = g && C.CAMPS[g.camp]; return (c && c.season) || 'summer'; };
 const FREE_SEASON = () => g && C.SEASON_NAME && C.CAMPS[g.camp] && C.CAMPS[g.camp].free ? C.SEASON_NAME[SEASON()] : '';
