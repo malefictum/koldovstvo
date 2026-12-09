@@ -31640,7 +31640,7 @@ if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { DA
   if (hh && noKid(g, hh)) { const kr = C.kidsRand; C.kidsRand = () => 0.999999; try { return kn0.apply(this, arguments); } finally { C.kidsRand = kr; } }
   const r = kn0.apply(this, arguments); try { const rr = (g.folkRel || {})[key], h = rr && (g.heroes || []).find(x => x.id === rr.who); if (!r && wantKid(g, h)) return kn0.apply(this, arguments); } catch (e) {} return r; }; }
 /* ---------- кнопка в сцене, где ночь ---------- */
-const NIGHT = /^(Остаться на ночь|Остаться дома на ночь|Провести ночь|Заночевать у|[^:]{1,30}: позвать молодца|[^:]{1,30}: к знатным гулякам|[^:]{1,30}: к вышибале)/;
+const NIGHT = /^(Остаться на ночь|Остаться дома на ночь|Провести ночь|Заночевать у|Пойти с ним|[^:]{1,30}: позвать молодца|[^:]{1,30}: к знатным гулякам|[^:]{1,30}: к вышибале|[^:]{1,30}: заиграть с банщиком)/; /* Ник 9.12: и у банщика, и с гостем из корчмы */
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { DAYG = g || DAYG; const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || !Array.isArray(sc.choices) || !sc.choices.some(c => c && NIGHT.test(c.label || c.t || ''))) return sc;
