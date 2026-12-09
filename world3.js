@@ -29252,9 +29252,9 @@ const dgAct0 = (S, u, a, t, g) => { const d = DG(g); if (!d) return 'Подзе�
    чужая камора или камень. Свои — назад к входу в эту камору, на места, что поле для них и готовило */
 /* поле перестраивается (нашли тайный ход): отряд остаётся, где стоял, разведанное — разведанным (Ник 8.12: «после простукивания стены телепортирует») */
 const spotSig = d => d ? String(d.seed || '') + '|' + String(d.name || '') : '';
-const spotOf = (S, g) => { const F = S.field, d = DG(g); if (!F || !F.dgWhole || !F.bf || !d) return null; const pos = {}; S.units.forEach(u => { if (u.side === 'party' && u.ref && u.c != null && !u.dead) pos[u.ref.id] = [u.c, u.r]; });
-  if (!Object.keys(pos).length) return null; if (BF.vis) BF.vis(S); return {sig: spotSig(d), at: d.at, c0: F.bf.c0, r0: F.bf.r0, w: F.w, fc0: F.c0 || 0, fr0: F.r0 || 0, pos, ex: typeof S.bfEx === 'string' ? S.bfEx : ''}; };
-const keepSpot = (S, g) => { try { const K = spotOf(S, g); if (K) g._dgKeep = K; } catch (e) { if (C.BF_DEBUG) console.error(e); } };
+const spotOf = (S, g, full) => { const F = S.field, d = DG(g); if (!F || !F.dgWhole || !F.bf || !d) return null; const pos = {}; S.units.forEach(u => { if (u.side === 'party' && u.ref && u.c != null && !u.dead) pos[u.ref.id] = [u.c, u.r]; });
+  if (!Object.keys(pos).length) return null; if (full && BF.vis) BF.vis(S); return {sig: spotSig(d), at: d.at, c0: F.bf.c0, r0: F.bf.r0, w: F.w, fc0: F.c0 || 0, fr0: F.r0 || 0, pos, ex: typeof S.bfEx === 'string' ? S.bfEx : ''}; };
+const keepSpot = (S, g) => { try { const K = spotOf(S, g, true); if (K) g._dgKeep = K; } catch (e) { if (C.BF_DEBUG) console.error(e); } };
 /* где стоит отряд — и в сохранении (Ник 9.12: «нажал кнопку — телепортировало на перекрёсток»): после загрузки, после тайного хода — там же, где стоял */
 C.dgSpotSave = (S, g) => { try { g = g || (C._walkG && C._walkG()) || C.__g || null; if (!g || !S || !S.walk || !S.walk.dg || S.walk.fight) return; const K = spotOf(S, g); if (K) g.dgSpot = K; } catch (e) { if (C.BF_DEBUG) console.error(e); } };
 const restoreSpot = (S, g) => { const d = DG(g); let K = g._dgKeep; delete g._dgKeep;

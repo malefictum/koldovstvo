@@ -3780,6 +3780,12 @@ if (!R || !B || !C || !B.BF) return;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
 const pk = (L, s) => L[hsh(s) % L.length];
 const DG = g => g && g.dungeon;
+/* указатель клеток поля: ходы, полы камор, колодцы — один раз на поле, а не перебором всех клеток каждый кадр (Ник 9.12: рывки) */
+const FIDX = new WeakMap();
+C.fieldIdx = S => { const cells = S && S.field && S.field.cells; if (!cells) return {cor: {}, floor: {}, well: []}; let m = FIDX.get(cells); const n = S.bfTerrV || 0;
+  if (m && m.n === n) return m; m = {n, cor: {}, floor: {}, well: []};
+  for (const k in cells) { const z = cells[k]; if (z.cor != null) (m.cor[z.cor] = m.cor[z.cor] || []).push(z); if (z.room != null && z.t === 'floor') (m.floor[z.room] = m.floor[z.room] || []).push(z); if (z.t === 'well') m.well.push(z); }
+  FIDX.set(cells, m); return m; };
 C.FN = Object.assign({NEAR: 2, EAR: 9, EAR_SURE: 4, SUBTLE_DC: 12}, C.FN || {});
 /* скрытый бросок отряда (Ник 8.12: «некоторые подсказки срабатывают на скрытых бросках проверок команды»): у каждого свой d20
    + черта + навык, лучший решает; бросок один на вещь (не перебрасывается, сколько ни щёлкай). Кто прошёл — того и имя. */
@@ -3849,7 +3855,7 @@ C.fnSpots = function (S, g) { const out = []; if (!S || !S.walk || !S.walk.dg ||
       if (!x.wf.fnSaid) { x.wf.fnSaid = 1; try { B.log(S, `${rl.who} ${fem(rl.sex, 'замечает', 'замечает')}: ${L.far[0].replace(/^./, c => c.toLowerCase())}`, 'buff', 'скрытая проверка Поиска: заметил' + fem(rl.sex, '', 'а')); } catch (e) {} } }
     out.push({k: nearHero(S, x) ? 'hand' : 'eye', c: x.c, r: x.r, t: L.t, labs: x.wf.labs.slice(), who, sex: x.wf.fnSex}); });
   try { const vis = e => (!e.secret || e.found); d.edges.filter(e => vis(e) && (e.a === d.at || e.b === d.at)).forEach(e => { const o = d.rooms[e.a === d.at ? e.b : e.a]; if (!o || o.cleared || !(o.foes || []).length || o.friendly || o.paid) return;
-      const cs = Object.values(S.field.cells).filter(z => z.cor === e.id); if (!cs.length) return; const fl = Object.values(S.field.cells).filter(z => z.room === d.at && z.t === 'floor'); if (!fl.length) return;
+      const FI = C.fieldIdx(S), cs = (FI.cor[e.id] || []).slice(); if (!cs.length) return; const fl = FI.floor[d.at] || []; if (!fl.length) return;
       const cx = fl.reduce((a, z) => a + z.c, 0) / fl.length, cy = fl.reduce((a, z) => a + z.r, 0) / fl.length; const x = cs.sort((a, b) => Math.hypot(a.c - cx, a.r - cy) - Math.hypot(b.c - cx, b.r - cy))[0];
       const dist = Math.min(...S.units.filter(u => u.side === 'party' && !u.dead && u.c != null).map(u => B.dist(u, x))); if (dist > C.FN.EAR) return;
       const ek = earKind(o), dc = 8 + dist + (ek === 'dead' || ek === 'spider' ? 4 : ek === 'sleep' ? -1 : 0); const rl = C.fnRoll(S, g, `ear|${o.id}|${Math.min(9, dist)}`, dc, 'wis', 'Внимательность');
@@ -4265,7 +4271,7 @@ const townSpots = function (S, g) { const out = [], Wk = S.walk, hs = heroes(S);
   const nh = (S.field.houses || []).filter(h => TOWN[h.k === 'korchma_big' ? 'korchma' : h.k === 'terem' ? 'boyar' : h.k] && (h.doors || []).some(d => !d.inner)).map(h => { const d = h.doors.find(z => !z.inner); return {h, d, dist: dH(S, d)}; })
     .filter(o => o.dist <= K.EYE && (!night || o.h.lit || /korchma/.test(o.h.k))).sort((a, b) => a.dist - b.dist).slice(0, K.TOWN_N);
   nh.forEach(({h, d, dist}) => { const T0 = TOWN[h.k === 'korchma_big' ? 'korchma' : h.k === 'terem' ? 'boyar' : h.k]; out.push({open: 1, town: 1, k: dist <= 2 ? 'hand' : 'eye', c: d.c, r: d.r, t: T0.t, T: T0, house: h.id, tag: TAGT[h.k], night}); });
-  Object.values(S.field.cells).filter(x => x.t === 'well').forEach(x => { const dist = dH(S, x); if (dist > K.EYE || out.length > K.TOWN_N + 2) return;
+  (C.fieldIdx ? C.fieldIdx(S).well : Object.values(S.field.cells).filter(x => x.t === 'well')).forEach(x => { const dist = dH(S, x); if (dist > K.EYE || out.length > K.TOWN_N + 2) return;
     out.push({open: 1, town: 1, k: dist <= 1 ? 'hand' : 'eye', c: x.c, r: x.r, t: 'Колодец', T: {day: ['Колодец с журавлём; у сруба — бабы с вёдрами.'], night: ['Колодец, журавль чернеет на небе.'], near: ['Вода студёная, ведро на цепи. У колодца узнают все новости первыми.']}, well: 1, tag: 't_well', night}); });
   /* ухо: двое беседуют поодаль */
   const pairs = [], PPL = ['muzhik', 'baba', 'starik', 'trader', 'worker'], pp = u => u.side === 'civ' && u.civ && PPL.includes(u.civ.k) && B.active(u) && u.c != null && !u.civ.sleep && !u.gone;

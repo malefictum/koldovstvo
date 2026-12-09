@@ -47363,13 +47363,15 @@ const line = (S, a, t, e) => {
 BF.lineOK = (S, a, t) => B.dist(a, t) <= 1 || line(S, a, t, 1e-6) || line(S, a, t, -1e-6);
 
 /* свет: кто и что светит. Днём (не подземелье, не ночь) — всё освещено: null */
-const LIGHT = new WeakMap();
+const LIGHT = new WeakMap(), FIRES = new WeakMap();
 BF.light = function (S) {
   if (!isFog(S) || !dark(S)) return null;
   const src = S.units.filter(u => u.torch && !u.dead && !u.gone && u.c != null).map(u => u.c + ',' + u.r).join(';') + '|' + (S.bfTerrV || 0) + '|' + (S.field.props || []).filter(p => p.st).length;
   const L0 = LIGHT.get(S); if (L0 && L0.k === src) return L0.v;
   const v = {}, F = S.field, lamps = [];
-  Object.values(F.cells).forEach(x => { if (x.t === 'fire') lamps.push([x, 3]); });
+  /* костры — списком на поле (раньше каждый шаг факельщика перебирал все клетки, Ник 9.12: рывки) */
+  let FR = FIRES.get(F.cells); if (!FR || FR.v !== (S.bfTerrV || 0)) { FR = {v: S.bfTerrV || 0, a: []}; for (const k in F.cells) if (F.cells[k].t === 'fire') FR.a.push(F.cells[k]); FIRES.set(F.cells, FR); }
+  FR.a.forEach(x => lamps.push([x, 3]));
   S.units.forEach(u => { if (u.torch && !u.dead && !u.gone && u.c != null) lamps.push([u, under(S) ? 5 : 2]); }); // под землёй факел — единственный свет: светит дальше
   lamps.forEach(([p, rad]) => { for (let dr = -rad; dr <= rad; dr++) for (let dc = -rad - 1; dc <= rad + 1; dc++) { const x = B.cell(S, p.c + dc, p.r + dr); if (x && B.dist(x, p) <= rad) v[key(x.c, x.r)] = 1; } });
   LIGHT.set(S, {k: src, v});
@@ -47408,8 +47410,15 @@ BF.vis = function (S) {
   const stamp = ps.map(u => u.c + ',' + u.r + (u.torch ? 't' : '') + (u.conds && u.conds.blind ? 'b' : '')).join(';') + '|' + (S.wx ? S.wx.night : '') + '|' + Object.keys(BF.light(S) || {}).length + '|' + (S.fogs || []).length + '|' + S.field.w + 'x' + S.field.h + ',' + (S.field.c0 || 0) + ',' + (S.field.r0 || 0) + '|' + (S.bfTerrV || 0);
   const V0 = VIS.get(S); if (V0 && V0.k === stamp) return V0.v;
   const v = {}, F = S.field, seen = {}, outdoor = !(F.bf && F.bf.kind === 'dungeon') && F.bg !== 'cave'; /* seen — в пределах взгляда, но за деревьями/стеной: местность разведана, кто там — не видно */
-  ps.forEach(u => { const rad = Math.max(BF.SEE_DAY + 2, 0);
+  /* в темноте дальше света и своего тёмного взгляда не увидишь: не перебираем всё вокруг на дневную дальность (Ник 9.12: рывки на большом поле) */
+  const LT = dark(S) ? BF.light(S) : null, litC = LT ? Object.keys(LT).map(k => k.split(',').map(Number)) : null;
+  const radOf = u => { if (!dark(S) || (S.wx && S.wx.kind === 'fog') || (u.fx && u.fx.soulSight)) return BF.SEE_DAY + 2; let r = BF.darkR(S, u) + 2;
+    if (litC) for (const [c, rr] of litC) { const d = B.dist(u, {c, r: rr}); if (d > r && d <= BF.SEE_LIT + 3) r = d; } return Math.min(BF.SEE_DAY + 2, r); };
+  const LT1 = BF.light(S), lit0 = BF.lit; BF.lit = (S2, x) => S2 === S ? (!LT1 || !!LT1[key(x.c, x.r)]) : lit0(S2, x); /* свет — один раз на весь расчёт, а не на каждую клетку */
+  try {
+  ps.forEach(u => { const rad = Math.max(radOf(u), 0);
     for (let dr = -rad; dr <= rad; dr++) for (let dc = -rad - 1; dc <= rad + 1; dc++) { const x = B.cell(S, u.c + dc, u.r + dr); if (!x || v[key(x.c, x.r)]) continue; if (B.dist(u, x) > rad) continue; if (BF.sees(S, u, x)) v[key(x.c, x.r)] = 1; else if (outdoor && x.hb == null && B.dist(u, x) <= 8 && BF.sees(S, u, x, true)) seen[key(x.c, x.r)] = 1; } });
+  } finally { BF.lit = lit0; }
   // стены у видимого пола тоже видны (иначе комната без стен)
   Object.keys(v).forEach(k => { const [c, r] = k.split(',').map(Number); B.neigh(c, r).forEach(p => { const y = B.cell(S, p.c, p.r); if (y && B.LOS_BLOCK[y.t] && !v[key(p.c, p.r)]) v[key(p.c, p.r)] = 2; }); });
   // разведанное
@@ -52998,7 +53007,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091452"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091452"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091452"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091452"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091452"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091550"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091550"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091550"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091550"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091550"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55215,7 +55224,7 @@ function typeLines(root, key) {
   const html = tgt.map(t => t.innerHTML), text = tgt.map(t => t.textContent);
   const cps = sp === 'fast' ? 90 : 45; // знаков в секунду
   items.forEach(l => { l.hidden = true; }); ch.classList.add('waiting');
-  let i = 0, n = 0, last = performance.now(), raf = 0, pause = 0;
+  let i = 0, n = 0, last = performance.now(), raf = 0, pause = 0, sk = 0;
   const done = () => { cancelAnimationFrame(raf); items.forEach((l, k) => { l.hidden = false; tgt[k].innerHTML = html[k]; }); ch.classList.remove('waiting'); TYPING = null; box.removeEventListener('click', finish); try { sceneScrollNew(); } catch (e) {} };
   const finish = () => done();
   const step = now => {
@@ -55225,7 +55234,7 @@ function typeLines(root, key) {
     items[i].hidden = false; n += dt * cps / 1000; const k = Math.min(text[i].length, Math.floor(n));
     tgt[i].textContent = text[i].slice(0, k);
     if (k >= text[i].length) { tgt[i].innerHTML = html[i]; i++; n = 0; pause = 260; if (i >= items.length) return done(); }
-    box.scrollTop = box.scrollHeight;
+    if ((++sk & 7) === 0 || pause > 0) box.scrollTop = box.scrollHeight; /* прокрутка — раз в несколько кадров: каждая заставляет браузер пересчитать раскладку страницы */
     raf = requestAnimationFrame(step);
   };
   TYPING = {finish}; box.addEventListener('click', finish);
@@ -55317,6 +55326,13 @@ function chkSmall(stat, skill, dc, who, bonus, all) { const sn = C.STAT_NAME[sta
 const QM_T = {story: 'сюжет главы', chain: 'поручение горожан', job: 'дело'};
 const qmHTML = c => { const m = c && c.mark; if (!m || !m.k) return ''; const cl = QM_T[m.c] ? m.c : 'job';
   return `<span class="qm ${cl}${m.goal && m.k !== '?' ? ' goal' : ''}" title="${esc((m.k === '?' ? 'Сдать: ' : m.goal ? 'Сюда ведёт: ' : 'Даёт дело: ') + QM_T[cl])}">${m.k === '?' ? '?' : m.goal ? '›' : '!'}</span>`; };
+/* предпросмотр проверки — копия всей игры на каждую кнопку, и по два раза за отрисовку сцены (Ник 9.12: «всё медленно»).
+   Запоминаем ответ до первого действия: любой выбор (C.choose), смена дня, часа, кошеля, героев — и считаем заново */
+let PV_GEN = 0; const PV_MEMO = new Map();
+if (C.choose && !C.choose._pv) { const ch0 = C.choose; C.choose = function () { PV_GEN++; return ch0.apply(this, arguments); }; C.choose._pv = 1; }
+if (C.checkPreview && !C.checkPreview._pv) { const cp0 = C.checkPreview; C.checkPreview = function (gg, sid, idx) {
+    let k = ''; try { k = [PV_GEN, sid, idx, gg.day, gg.time, gg.purse, gg.claimHero || '', (gg.journal || []).length, gg.scene || '', (gg.heroes || []).map(h => h.id + ':' + h.hp + ':' + h.level + ':' + (h.inv || []).length).join(',')].join('|'); } catch (e) { k = ''; }
+    if (k && PV_MEMO.has(k)) return PV_MEMO.get(k); const r = cp0.apply(this, arguments); if (k) { if (PV_MEMO.size > 400) PV_MEMO.clear(); PV_MEMO.set(k, r); } return r; }; C.checkPreview._pv = 1; }
 function choiceBtn0(id, c) {
   let label = c.label, chk = ''; const cl0 = g.claimHero; if (NET() && CLAIM && myHeroes().some(h => h.id === CLAIM)) g.claimHero = CLAIM; let pv; try { pv = C.checkPreview(g, id, c.i); } finally { g.claimHero = cl0; }
   // проверка — отдельной строкой под действием: само действие читается первым
@@ -57353,7 +57369,9 @@ const gtWarmLater = () => { if (GT.wt || typeof window === 'undefined') return; 
    Кладём его в холстик 1×1: растр случается здесь, в простое, а не в первом кадре поездки (замер 29.11: первые 3–5 кадров хода по 100–800 мс) */
 const gtRaster = t => { try { if (t && t.cv && typeof document !== 'undefined') { const R = GT.r1 || (GT.r1 = document.createElement('canvas').getContext('2d')); R.drawImage(t.cv, 0, 0, 1, 1); } } catch (e) {} return t; };
 const GT = {key: '', m: new Map()}, GT_PX = 512, GL = {key: '', cv: null}, SCN = {key: '', cv: null};
-function sortedCells(F) { const n = Object.keys(F.cells).length; let sc = F._sortC; if (!sc || sc.n !== n || sc.cells !== F.cells) { sc = {n, cells: F.cells, a: Object.values(F.cells).sort((a, b) => a.r - b.r || a.c - b.c)}; try { Object.defineProperty(F, '_sortC', {value: sc, writable: true, configurable: true, enumerable: false}); } catch (e) {} } return sc.a; }
+try { if (B.BF && B.BF.touch && !B.BF.touch._sc) { const t0 = B.BF.touch; B.BF.touch = function (S) { const r = t0.apply(this, arguments); try { if (S && S.field && S.field._sortC) S.field._sortC.k = 49; } catch (e) {} return r; }; B.BF.touch._sc = 1; } } catch (e) {}
+function sortedCells(F) { let sc = F._sortC; /* число клеток — не каждый кадр (Object.keys по девяти тысячам клеток — заметно), а раз в полсотни кадров */
+  if (sc && sc.cells === F.cells && (++sc.k % 50)) return sc.a; const n = Object.keys(F.cells).length; if (sc && sc.cells === F.cells && sc.n === n) return sc.a; if (!sc || sc.n !== n || sc.cells !== F.cells) { sc = {n, k: 0, cells: F.cells, a: Object.values(F.cells).sort((a, b) => a.r - b.r || a.c - b.c)}; try { Object.defineProperty(F, '_sortC', {value: sc, writable: true, configurable: true, enumerable: false}); } catch (e) {} } return sc.a; }
 const cellSig = c => (c.t || '') + '.' + (c.vy || '') + '.' + (c.hb != null ? c.hb : '') + '.' + (c.hyard != null ? c.hyard : '') + (c.hd != null ? 'd' + c.hd : '') + ';';
 const isDynCell = c => c.hb != null; // дом: подсветка дверей у того, чей ход — рисуем каждый раз
 function groundTiles(S, F, s, cells, off, cellBase, cellOver, UNK) {
@@ -58188,9 +58206,12 @@ function bfFogOf0(S, c) { const BF = B.BF;
   let Z = FOGC && FOGC.S === S && FOGC.ex === (S.bfEx || '') ? FOGC : null;
   if (!Z) { const sig = fogSig(S); if (FOGL && FOGL.S === S && FOGL.ex === (S.bfEx || '') && FOGL.sig === sig) Z = FOGL; // видимость не менялась — не считаем заново (большое поле: BF.vis тяжёл)
     else { const v = BF.vis(S); Z = FOGL = {S, v, sig, ex: S.bfEx || '', w: S.field.w, c0: S.field.c0 || 0, r0: S.field.r0 || 0, view: BF.viewMine && BF.visView ? BF.visView(S) : null}; } if (FOGC === false) FOGC = Z; }
-  const kk = c.c + ',' + c.r, exp = () => (!BF.explored || Z.ex[(c.r - Z.r0) * Z.w + (c.c - Z.c0)] === '1') ? 1 : 0;
-  if (c.hb != null && Z.view && !Z.view[kk]) return exp(); // внутри дома — как видят мои герои
-  if (Z.v && Z.v[kk]) return 2; return exp(); }
+  /* видимое — числовым массивом по номеру клетки (строка «c,r» на каждую клетку каждый кадр — заметно на большом поле, Ник 9.12) */
+  if (Z.vi === undefined) { Z.vi = null; try { if (Z.v && Z.w) { const H = Math.ceil((S.bfEx || '').length / Z.w) || (S.field.h || 0); const A = new Uint8Array(Z.w * Math.max(1, H)); for (const k in Z.v) { const q = k.indexOf(','), cc = +k.slice(0, q), rr = +k.slice(q + 1), i = (rr - Z.r0) * Z.w + (cc - Z.c0); if (i >= 0 && i < A.length && cc - Z.c0 < Z.w && cc >= Z.c0) A[i] = 1; } Z.vi = A; } } catch (e) { Z.vi = null; } }
+  const ix = (c.r - Z.r0) * Z.w + (c.c - Z.c0), exp = () => (!BF.explored || Z.ex[ix] === '1') ? 1 : 0;
+  if (c.hb != null && Z.view && !Z.view[c.c + ',' + c.r]) return exp(); // внутри дома — как видят мои герои
+  if (Z.vi && c.c >= Z.c0 && c.c - Z.c0 < Z.w && ix >= 0 && ix < Z.vi.length) return Z.vi[ix] ? 2 : exp();
+  if (Z.v && Z.v[c.c + ',' + c.r]) return 2; return exp(); }
 function bfCell(c, p, s, F, k, tex) {
   const dg = F.bf && F.bf.kind === 'dungeon';
   if (dg && B.BF.dgGround && c.t !== 'wall' && !['pool', 'shallow', 'deep', 'water', 'ice', 'blaze'].includes(c.t) && B.BF.dgGround(ctx, c, p, s, F, IMG.house)) { if (c.t === 'rubble') { ctx.fillStyle = 'rgba(90,82,70,.3)'; ctx.fill(); } return; }
@@ -58944,7 +58965,8 @@ const BSNAP = () => SAVE_KEY + '-battle';
 let bsnapT = 0;
 function battleSnapSave(force) {
   if (!battle || !g || NETG() || battle.over) return;
-  const now = Date.now(); if (!force && now - bsnapT < 800) { clearTimeout(battleSnapSave.tm); battleSnapSave.tm = setTimeout(() => battleSnapSave('idle'), 900); return; }
+  const now = Date.now(), gap = battle.walk && !battle.walk.fight ? 5000 : 2500; /* прогулка — раз в пять секунд, бой — в две с половиной; уход со страницы — сразу */
+  if (!force && now - bsnapT < gap) { clearTimeout(battleSnapSave.tm); battleSnapSave.tm = setTimeout(() => battleSnapSave('idle'), gap - (now - bsnapT) + 50); return; }
   bsnapT = now;
   /* упаковка боя и запись сохранения — 15–40 мс; в ходе врагов это шло в той же задаче, что и ход и отрисовка (замер 29.11).
      Пишем в простое (не позже чем через секунду); при уходе со страницы (force === true) — сразу, как было */
@@ -58954,7 +58976,7 @@ function battleSnapSave(force) {
 }
 function battleSnapWrite() {
   if (!battle || !g || NETG() || battle.over) return;
-  try { localStorage.setItem(BSNAP(), JSON.stringify({t: (g.pendingBattle || {}).title || '', day: g.day, time: g.time, s: packBattle(battle)})); localStorage.setItem(SAVE_KEY, C.save(g)); } catch (e) {}
+  try { localStorage.setItem(BSNAP(), JSON.stringify({t: (g.pendingBattle || {}).title || '', day: g.day, time: g.time, s: packBattle(battle)})); saveWrite(SAVE_KEY, g); } catch (e) {} /* частями, как save(): раньше тут писалось всё сохранение целиком (~650 КБ) раз в секунду — рывки и сборка мусора (Ник 9.12) */
 }
 function battleSnapClear() { try { localStorage.removeItem(BSNAP()); } catch (e) {} }
 function battleSnapLoad() { try { const o = JSON.parse(localStorage.getItem(BSNAP()) || 'null'); if (!o || !g || !g.pendingBattle) return null;
@@ -59556,8 +59578,8 @@ function deadRec(f, camp, h0) {
 /* одиночная игра: свои герои тоже живут в «Моих героях» — с уровнем, вещами и судьбой */
 function soloPool() {
   const L = poolLoad(); let ch = false; const nm = (C.CAMPS[g.camp] || {}).name;
-  C.alive(g).filter(h => h.kind !== 'merc' && !h._trial).forEach(h => { const i = L.findIndex(x => x.id === h.id); const e = Object.assign(hcopy(h), {_camp: nm, _at: Date.now()}); try { if (C.famSnapSig) e._famSig = C.famSnapSig(g, h); } catch (x) {}
-    if (i < 0 || L[i].dead || L[i].level !== h.level || L[i].xp !== h.xp || (L[i].inv || []).length !== (h.inv || []).length || (C.famSnapSig && C.famSnapSig(g, h) !== L[i]._famSig)) { if (i >= 0) L[i] = e; else L.push(e); ch = true; } });
+  C.alive(g).filter(h => h.kind !== 'merc' && !h._trial).forEach(h => { const i = L.findIndex(x => x.id === h.id); let fs = ''; try { fs = C.famSnapSig ? C.famSnapSig(g, h) : ''; } catch (x) {}
+    if (i < 0 || L[i].dead || L[i].level !== h.level || L[i].xp !== h.xp || (L[i].inv || []).length !== (h.inv || []).length || (C.famSnapSig && fs !== L[i]._famSig)) { const e = Object.assign(hcopy(h), {_camp: nm, _at: Date.now()}); e._famSig = fs; if (i >= 0) L[i] = e; else L.push(e); ch = true; } });
   (g.fallen || []).filter(f => !f.raised && !(g.bodies || []).some(b => b.id === f.id)).forEach(f => { const i = L.findIndex(x => x.id === f.id); if (i >= 0 && !L[i].dead) { L[i].dead = true; L[i]._dead = deadRec(f, nm, L[i]); ch = true; } });
   if (ch) poolSave(L);
 }
@@ -59573,9 +59595,13 @@ function poolSync() {
   if (ch) poolSave(L);
 }
 /* одиночная игра тоже кладёт героев в «Мои герои»: новая сага их не сотрёт, с ними можно сесть за чужой стол */
+const POOL_SIG = {};
 function poolSolo() {
   const L = poolLoad(), hs = C.alive(g).filter(h => h.kind !== 'merc'), share = Math.floor((g.purse || 0) / Math.max(1, hs.length)); let ch = false;
-  hs.forEach(h => { const i = L.findIndex(x => x.id === h.id), e = Object.assign(hcopy(h), {gold: (h.gold || 0) + share, _camp: CAMP_OF().name, _at: Date.now()}, g.trial ? {_trial: 1} : {}); if (i >= 0) L[i] = e; else L.push(e); ch = true; });
+  /* копия героя (со снимком семьи — это копия всей игры) — только если герой изменился: раньше на КАЖДОМ сохранении по копии игры на героя (Ник 9.12: рывки) */
+  hs.forEach(h => { const i = L.findIndex(x => x.id === h.id); let sig = ''; try { sig = JSON.stringify(h) + '|' + share + '|' + (C.famSnapSig ? C.famSnapSig(g, h) : '') + '|' + (g.trial ? 1 : 0) + '|' + CAMP_OF().name; } catch (x) {}
+    if (i >= 0 && sig && POOL_SIG[h.id] === sig && !L[i].dead) return; POOL_SIG[h.id] = sig;
+    const e = Object.assign(hcopy(h), {gold: (h.gold || 0) + share, _camp: CAMP_OF().name, _at: Date.now()}, g.trial ? {_trial: 1} : {}); if (i >= 0) L[i] = e; else L.push(e); ch = true; });
   (g.fallen || []).filter(f => !f.raised && !(g.bodies || []).some(b => b.id === f.id)).forEach(f => { const i = L.findIndex(x => x.id === f.id); if (i >= 0 && !L[i]._dead) { L[i].dead = true; L[i]._dead = deadRec(f, CAMP_OF().name, L[i]); ch = true; } });
   // ушедшие на покой (возраст): в списке остаются, но за стол больше не садятся
   ((g.chron && g.chron.retired) || []).forEach(r => { const i = L.findIndex(x => x.id === r.id); if (i >= 0 && !L[i]._retired) { L[i]._retired = {age: r.age, camp: CAMP_OF().name}; ch = true; } });
