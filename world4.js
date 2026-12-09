@@ -3505,7 +3505,7 @@ const HOT = ['Этой ночью она другая — будто ей рас
   'Она встречает тебя у порога, не дав снять сапог, и до утра не отпускает — жадно, гордо, как своего. «Это за них, — говорит она в темноте. — За тех, кто не вышел. И за тех, кто выйдет»',
   'В эту ночь она не прячет ни голоса, ни рук. Огонь в печи давно прогорел, а ей всё мало. Под утро, обессиленная, она смеётся тихо: «Наши бы позавидовали. Наши и позавидуют — когда ты их приведёшь»'];
 const tip = (g, h) => { try { const N = nodes(g), keys = Object.keys(N), L = [];
-    keys.forEach(k => { const n = N[k]; if (!n || (n.if && !n.if(g, C.ctx ? C.ctx(g) : {}))) return; const isC = ['город', 'крепость'].includes(n.kind), sx = h.sex === 'f' ? 'm' : 'f';
+    keys.forEach(k => { const n = N[k]; if (!n || (n.if && !n.if(g, C.ctx ? C.ctx(g) : {}))) return; const isC = ['город', 'крепость'].includes(n.kind), sx = 'f'; /* Ник 9.12: «наши» — сёстры по лесному роду, всегда девицы; у героини раньше смотрело в мужской дом */
       const key = g.camp + '|' + k + '|' + sx + (isC ? '|ves' : ''), b = (g.bansh || {})[key]; if (b && (b.closed || (g.banshRun || {})[key])) return; if (!isC && (n.kind !== 'село' || !(C.banshSpecial && C.banshSpecial(g, k)))) return; if (k === g.loc) return; L.push({k, isC, nm: n.name}); });
     if (!L.length) return ''; const x = L[hsh(h.id + day(g)) % L.length];
     return x.isC ? `«${(t0 => t0[0].toUpperCase() + t0.slice(1))(inCase(x.nm))} в весёлом доме есть наша. Лучшая в доме — значит, ей скоро за дверь. Не опоздай»` : `«${(t0 => t0[0].toUpperCase() + t0.slice(1))(inCase(x.nm))}, в бане, — наша. Хозяин её держит на дровах и на полке. Узнаешь по говору»`; } catch (e) { return ''; } };
@@ -30054,7 +30054,7 @@ const whoOf = (g, key) => { const P = C.pillowOn(g, key); if (!P) return null; c
     return {key, n, sex: sx, face: (p && p.face) || s.face, t: (p && p.t) || s.t, role, at, wife: fr.bond === 'wed' && fr.who === h.id, rel: fr, h, ref: {role, at}, master: !!(C.FOLK && C.FOLK[role]) && !/^sp_/.test(role)}; }
   if (/^merc:/.test(key)) { const m = (g.mercs || []).find(x => x && x.id === key.slice(5)); return m ? {key, n: m.name, sex: m.sex, face: m.portrait, t: '', m, h, ref: m, wife: !!((m.mw && m.mw.tier === 'wed') || (m.fwComp) || (m.vcComp && m.vcComp.wed))} : null; }
   if (P.gen) return {key, n: P.n, sex: P.sex, face: P.face, t: P.t, h, ref: P.ref || {n: P.n}, tf: P.tf || null, master: false, rel: null};
-  if (/^bv:/.test(key)) { const W = {key, n: P.n, sex: P.sex, t: P.ves ? 'девица из весёлого дома' : 'банщица', paid: 1, ves: P.ves, h, ref: {n: P.n}};
+  if (/^bv:/.test(key)) { const W = {key, n: P.n, sex: P.sex, t: P.ves ? 'девица из весёлого дома' : P.sex === 'm' ? 'банщик' : 'банщица', paid: 1, ves: P.ves, h, ref: {n: P.n}};
     try { const b = (g.bansh || {})[g.camp + '|' + key.slice(3) + '|' + P.sex + (P.ves ? '|ves' : '')]; if (b && !b.closed && !(g.banshRun || {})[b.key] && (P.ves ? (P.sp || 1) >= 2 : C.banshSpecial && C.banshSpecial(g, key.slice(3))) && !(C.banshOpen && !C.banshOpen(g, h))) { const BB = (g.banshB = g.banshB || {}), bk = b.key + '|' + h.id; W.sav = {b, B: (BB[bk] = BB[bk] || {n: 0})}; W.n = b.n; W.ref = {n: b.n}; } } catch (e) {}
     return W; }
   return null; };

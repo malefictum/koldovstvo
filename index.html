@@ -53061,7 +53061,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091809"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091809"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091809"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091809"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091809"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091825"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091825"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091825"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091825"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091825"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53775,10 +53775,13 @@ const GROUND = ['meadow', 'forest', 'marsh', 'plain', 'road', 'rock', 'wasteland
 // земля дальних краёв — одна на все времена года
 const GROUND2 = ['steppe', 'beach', 'sea', 'cave', 'paved', 'vineyard'];
 const ready = Promise.all([loadImg('heroes', 'img/heroes.webp'), loadImg('heads', 'img/heads.webp'), loadImg('cloaks', 'img/cloaks.webp'), loadImg('units', 'img/units.webp'), loadImg('portraits', 'img/portraits.webp'), loadImg('spr', 'img/spr.webp'), loadImg('props', 'img/props.webp'), loadImg('world', 'img/world.webp'), loadImg('icons', 'img/icons.webp'), loadImg('ui', 'img/ui.webp'), loadImg('items', 'img/items.webp'), loadImg('beasts', 'img/beasts.webp'), loadImg('items2', 'img/items2.webp'), loadImg('beasts2', 'img/beasts2.webp'), loadImg('mounts', 'img/mounts.webp'), loadImg('bard', 'img/bard.webp'), loadImg('field', 'img/field.webp'), loadImg('house', 'img/house.webp'), loadImg('world2', 'img/world2.webp'), loadImg('figs2', 'img/figs2.webp'), loadImg('mapsym', 'img/mapsym.webp'), loadImg('animals', 'img/animals.webp'), loadImg('animals2', 'img/animals2.webp'), loadImg('forest', 'img/forest.webp')].concat(GROUND.concat(GROUND2).map(gname => loadImg('g_' + gname, 'img/g_' + gname + '.webp'))));
+/* лица с другим цветом волос — второй лист (faces_hue.js), грузится после старта, чтобы не задерживать загрузку */
+const PIMG = p => (p && p[4] ? IMG.portraits_v : IMG.portraits);
+ready.then(() => setTimeout(() => loadImg('portraits_v', 'img/portraits_v.webp').then(() => { try { paintFaces(document); if (battle && cv) drawField(); } catch (e) {} }), 300));
 function face(id, size) {
   const c = document.createElement('canvas'); c.width = c.height = size || 64;
   const p = ATLAS.portraits[faceId(id)];
-  if (p && IMG.portraits) c.getContext('2d', {willReadFrequently: true}).drawImage(IMG.portraits, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height);
+  if (p && PIMG(p)) c.getContext('2d', {willReadFrequently: true}).drawImage(PIMG(p), p[0], p[1], p[2], p[3], 0, 0, c.width, c.height);
   else { const x = c.getContext('2d'); x.fillStyle = '#3a2d1f'; x.fillRect(0, 0, c.width, c.height); }
   return c;
 }
@@ -53792,7 +53795,7 @@ function faceId(id) { if (!id || ATLAS.portraits[id]) return id; try { return C.
 function faceCtx(c) { if (!c.__fx) { c.__fx = c.getContext('2d', {willReadFrequently: true}); try { c.addEventListener('contextrestored', () => paintFaces(c.parentNode)); } catch (e) {} } return c.__fx; }
 function paintFaces(root) { (root || document).querySelectorAll('canvas[data-face]').forEach(c => {
   const p = ATLAS.portraits[faceId(c.dataset.face)]; const x = faceCtx(c); x.clearRect(0, 0, c.width, c.height);
-  if (p && IMG.portraits) x.drawImage(IMG.portraits, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); else { x.fillStyle = '#3a2d1f'; x.fillRect(0, 0, c.width, c.height); }
+  if (p && PIMG(p)) x.drawImage(PIMG(p), p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); else { x.fillStyle = '#3a2d1f'; x.fillRect(0, 0, c.width, c.height); }
   const hg = c.dataset.helm && ATLAS.heroes['ph_' + c.dataset.helm] ? ATLAS.heroes['ph_' + c.dataset.helm] : null;
   if (false && hg) { const w = c.width * 0.74, h = w * hg[3] / hg[2]; x.drawImage(IMG.heroes, hg[0], hg[1], hg[2], hg[3], (c.width - w) / 2 - c.width * 0.02, -h * 0.12, w, h); }
 }); }
@@ -56758,10 +56761,10 @@ function presentWorld() {
   if (tk) { const th = s * 2.4, tw = th * tk[2] / tk[3]; x2.save(); x2.translate(pp.x, pp.y + s * 0.6); if ((WM.face || 1) < 0) x2.scale(-1, 1); x2.drawImage(IMG.items2, tk[0], tk[1], tk[2], tk[3], -tw / 2, -th, tw, th); x2.restore();
     const bx = pp.x + (WM.face < 0 ? -1 : 1) * (tw * 0.5 + s * 0.2), by = pp.y + s * 0.6 - th * 0.4, br = s * 0.34;
     x2.beginPath(); x2.arc(bx, by, br, 0, Math.PI * 2); x2.fillStyle = '#9b3226'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = '#e7c983'; x2.stroke();
-    if (pt && IMG.portraits) { x2.save(); x2.beginPath(); x2.arc(bx, by, br * 0.84, 0, Math.PI * 2); x2.clip(); x2.drawImage(IMG.portraits, pt[0], pt[1], pt[2], pt[3], bx - br * 0.84, by - br * 0.84, br * 1.68, br * 1.68); x2.restore(); } }
+    if (pt && PIMG(pt)) { x2.save(); x2.beginPath(); x2.arc(bx, by, br * 0.84, 0, Math.PI * 2); x2.clip(); x2.drawImage(PIMG(pt), pt[0], pt[1], pt[2], pt[3], bx - br * 0.84, by - br * 0.84, br * 1.68, br * 1.68); x2.restore(); } }
   else {
   x2.beginPath(); x2.arc(pp.x, pp.y, s * 0.62, 0, Math.PI * 2); x2.fillStyle = '#9b3226'; x2.fill(); x2.lineWidth = 2.5; x2.strokeStyle = '#e7c983'; x2.stroke();
-  if (pt && IMG.portraits) { x2.save(); x2.beginPath(); x2.arc(pp.x, pp.y, s * 0.52, 0, Math.PI * 2); x2.clip(); x2.drawImage(IMG.portraits, pt[0], pt[1], pt[2], pt[3], pp.x - s * 0.52, pp.y - s * 0.52, s * 1.04, s * 1.04); x2.restore(); } } }
+  if (pt && PIMG(pt)) { x2.save(); x2.beginPath(); x2.arc(pp.x, pp.y, s * 0.52, 0, Math.PI * 2); x2.clip(); x2.drawImage(PIMG(pt), pt[0], pt[1], pt[2], pt[3], pp.x - s * 0.52, pp.y - s * 0.52, s * 1.04, s * 1.04); x2.restore(); } } }
   // камера следит за отрядом в пути
   const box = $('#wbox'); if (box && (WM.walking || moving)) { const mx = box.clientWidth * 0.22, my = box.clientHeight * 0.22, l = box.scrollLeft, tp = box.scrollTop;
     if (pp.x - l < mx || pp.x - l > box.clientWidth - mx) box.scrollLeft += (pp.x - l - box.clientWidth / 2) * 0.08;
