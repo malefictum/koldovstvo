@@ -4753,6 +4753,9 @@ C.innSpouseNight = function (g, tierId) { const out = []; if (!g || !g.heroes ||
     const pHot = (K().HOT[tid] || 0) + (bold ? 0.15 : 0) - (shy ? 0.25 : 0); const hot = pHot > 0 && (hsh(m.id + day(g) + 'hot') % 100) / 100 < pHot;
     const L = tid === 'poor' ? T.poor : tid === 'peasant' ? T.peasant : hot ? (tid === 'noble' ? T.noble : T.rich) : T.calm;
     let t = pick(L, m.id + day(g) + tid); t = t.replace('мой{ma2}', sx(h, 'мой', 'моя')); t = fill2(t, h, m);
+    /* Ник 9.12: во взрослом режиме — и здесь сцена из генератора: жаркая — полная, обычная — короткая; в общей избе — без сцены */
+    try { if (tid !== 'poor' && C.adultOn && C.adultOn()) { const o = {p: {n: m.name, sex: m.sex}, ref: m, place: tid === 'peasant' ? 'korchma' : 'svetlica'}; m.nhLast = day(g); h.nhLast = day(g);
+      const x = hot && C.nightGen ? C.nightGen(g, h, 'hot', o) : C.nightShort ? C.nightShort(g, h, o) : ''; if (x) t += '\n' + x; } } catch (e) {}
     try { if (C.spiritAdd) { C.spiritAdd(g, hot ? 2 : 1, hot ? 'Ночь, о которой не рассказывают.' : 'Ночь вдвоём под крышей.', h); C.spiritAdd(g, 1, 'Ночь вдвоём.', m); } } catch (e) {}
     try { if (C.mwAdd && hot) C.mwAdd(g, m, 1); } catch (e) {}
     try { if (C.heCupAdd && M.key) C.heCupAdd(g, M.key, -((C.HE || {}).CUP_CARE || 1) * (hot ? 2 : 1), hot ? 'жаркая ночь в корчме' : 'ночь вдвоём в корчме'); } catch (e) {}
@@ -30892,6 +30895,29 @@ C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {}, salt =
   BAN_PL = PB;
   return fill(parts.filter(Boolean).map(x => /»$/.test(x) ? x + '.' : x).join(' '), h, p); };
 
+/* ================= короткая ночь (Ник 9.12: «более простой для обычной ночи — поцелуи и что-то короткое в одну позицию») =================
+   Обычные ночи — коротко: поцелуи, ласка, одна поза, засыпаете. Полная ночь — событие: первая, после разлуки, жаркая, весёлый дом. */
+const SHORT_KISS = ['{n} целует тебя долго и неторопливо, будто вспоминает вкус твоих губ.', 'Вы целуетесь в темноте — сперва нежно, потом всё жаднее, пока не перехватывает дыхание.',
+  '{n} обнимает тебя за шею и целует в уголок губ, потом в шею, потом снова в губы.', 'Поцелуй выходит тёплым и сонным, с привкусом мёда и дыма.',
+  '{n} прижимается к тебе всем телом и целует — коротко, часто, смеясь в губы.', 'Ты целуешь {n_a} в висок, в щёку, в губы — и чувствуешь, как [он улыбается|она улыбается].'];
+const SHORT_TOUCH = {f: ['Твоя ладонь скользит под рубаху, по тёплой спине, и она выгибается навстречу.', 'Она берёт твою руку и кладёт себе на грудь, не отрывая губ.',
+    'Ты гладишь её бедро, и она тихо вздыхает, придвигаясь ближе.', 'Она тянет с тебя рубаху и проводит ладонями по груди и плечам.'],
+  m: ['Его ладони медленно гладят тебя по спине, по бёдрам, и ты придвигаешься ближе.', 'Он целует тебе плечо и шею, а руки его уже под рубахой.']};
+const SHORT_POSE = {f: ['Она ложится на спину и тянет тебя к себе, обвив руками; вы двигаетесь медленно, в одном дыхании, лоб ко лбу.',
+    'Вы лежите на боку, лицом к лицу, и она двигается тебе навстречу, не размыкая объятий.', 'Она садится сверху, наклоняется, касаясь тебя волосами, и движется неспешно, глядя в глаза.',
+    'Ты прижимаешь её к себе со спины, на боку, и вы двигаетесь неторопливо, как качает лодку.'],
+  m: ['Он укладывает тебя на спину и нависает над тобой, двигаясь медленно и глубоко, а ты держишь его за плечи.', 'Вы лежите на боку, сплетясь, и он движется неспешно, целуя тебя в затылок.']};
+const SHORT_END = ['Потом вы лежите, не размыкая рук, и засыпаете под одним одеялом.', '{n} засыпает [первым|первой], уткнувшись тебе в плечо.', 'Под утро вы просыпаетесь всё так же — рядом.',
+  '«Спи», — шепчет {n}, и вы засыпаете почти сразу.', 'Тихо, тепло, недолго — и сладко. Сон приходит сам.'];
+C.NHEAT_SHORT = {kiss: SHORT_KISS, touch: SHORT_TOUCH, pose: SHORT_POSE, end: SHORT_END};
+C.nightShort = function (g, h, o) { o = o || {}; const p = o.p || {}; if (!g || !h || !p.n || (p.sex && h.sex === p.sex)) return null;
+  if (h.sex === 'f' && C.femShort) { const r = C.femShort(g, h, o); if (r) return r; }
+  const sx = p.sex === 'm' ? 'm' : 'f', salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '') + '|short', place = o.place || 'izba';
+  BAN_PL = ({koster: /порог|очаг|постел|печ|лавк|подушк|свеч|лучин|одеял/i, reka: /порог|очаг|постел|печ|лавк|подушк|свеч|лучин|одеял/i})[place] || null;
+  const PL = PLACE[place] || PLACE.izba, cold = seasonCold(g) && PL.cold, pl = cold ? PL.cold : PL.warm;
+  const parts = [hsh(salt + 'pl') % 2 ? pickU(g, pl, 'P' + place + (cold ? 'c' : 'w'), salt) : null, pickU(g, SHORT_KISS, 'SK', salt), pickU(g, SHORT_TOUCH[sx], 'ST' + sx, salt), pickU(g, SHORT_POSE[sx], 'SP' + sx, salt), pickU(g, SHORT_END, 'SE', salt)];
+  BAN_PL = null;
+  return fill(parts.filter(Boolean).join(' '), h, p); };
 /* ================= какой будет ночь ================= */
 const lastOf = (g, h) => { let L = h.nhLast || 0; Object.values(g.pillow || {}).forEach(P => { if (P && P.hid === h.id && P.d > L) L = P.d; }); return L; };
 const HUNGRY_ST = ['widow', 'wife', 'left', 'freed'];
@@ -30903,13 +30929,14 @@ C.nightHeatMode = function (g, h, o) { o = o || {}; const p = o.p || {}, salt = 
   if (gapH > K().ABST) return 'hot';
   if (o.paid) return null; // баня и весёлый дом — у них своё
   if (o.cold) return 'cold';
-  if (o.forest) return hsh(salt + 'ft') % 100 < K().TENDER * 100 ? 'forest' : null;
+  if (o.forest) return hsh(salt + 'ft') % 100 < K().TENDER * 100 ? 'forest' : 'short';
   if (o.temper === 'bespok' && hsh(salt + 'bh') % 100 < K().HOT_BESPOK * 100) return 'hot';
-  if (o.ref && o.ref.kind === 'merc') return 'usual'; /* со спутником ночь всегда со сценой (Ник 7.12: «переспал с Мироном Кривым в лагере, но генератора не было») */
-  return hsh(salt + 'tp') % 100 < K().USUAL * 100 ? 'usual' : null; };
+  if (o.gapP == null && !o.home) return 'usual'; /* первая ночь с этим человеком — полная */
+  if (o.full) return 'usual';
+  return 'short'; /* Ник 9.12: обычная ночь — короткая, но всегда есть (раньше часть ночей проходила без сцены) */ };
 C.nightHeat = function (g, h, o) { if (!g || !h || g.net) return null; o = o || {};
   try { if (!o.temper && C.temperOf) o.temper = C.temperOf(g, o.ref || o.p || {}); } catch (e) {}
-  let mode = C.nightHeatMode(g, h, o); if (mode === 'hot' && o.forest) mode = 'wild'; return mode ? C.nightGen(g, h, mode, o) : null; };
+  let mode = C.nightHeatMode(g, h, o); if (mode === 'hot' && o.forest) mode = 'wild'; if (mode === 'short') return C.nightShort(g, h, o); return mode ? C.nightGen(g, h, mode, o) : null; };
 
 /* холодная: обижена, остыла, знает про измену */
 const coldOf = (g, h, r) => { try { if (r && (r.cold || r.st === 'gone')) return true; const s = h && h.spouse; if (r && s && r.n && first(r.n) === first(s.n)) { const fr = (g.folkRel || {})[s.role + '@' + s.at]; if (fr && fr.kvBetray && day(g) - fr.kvBetray <= K().COLD_BETRAY) return true; } } catch (e) {} return false; };
@@ -31140,6 +31167,17 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   (h.manKnow0 = h.manKnow0 || {})[first(p.n)] = 1; P.push(pick(n ? END.good : END.meh, s + 'e'));
   return {text: fixPlace(P.filter(Boolean).join(' '), o.place), t, n, ok: n > 0}; };
 const ng0 = C.nightGen;
+/* короткая ночь героини (Ник 9.12): поцелуи, ласка, одна поза, одна волна (или нет), засыпаете. Дух — мягче, чем от полной */
+C.femShort = function (g, h, o) { o = o || {}; const p = o.p || {}; if (!h || h.sex !== 'f' || p.sex !== 'm') return null;
+  const m = first(p.n), s = (p.n || '') + '|' + day(g) + '|' + h.id + '|short', who = Object.assign({}, o.ref || {}, {n: p.n, sex: 'm'}), t = C.manLove(g, who); learn(g, h, p, t);
+  const fl = x => String(x).replace(/\{m\}/g, m).replace(/\{mA\}/g, decl(m, 'a'));
+  const P = [hsh(s + 'pl') % 2 ? placeLine(g, o.place || 'izba', s) : null, fl(pick(OPEN.usual, s + 'o')), pick(TOUCH, s + 't1')];
+  try { const FP = C.FEM_POSE || {}, no = (C.FEM_POSE_NO || {})[o.place || 'izba'] || [], L = ((C.FEM_POSE_BY || {})[t] || Object.keys(FP)).filter(k => FP[k] && !no.includes(k)); if (L.length) P.push(FP[L[hsh(s + 'ps') % L.length]]); } catch (e) {}
+  const n = Math.min(1, waves(t, s, false));
+  if (n) { P.push(pick(WAVE[0], s + 'w0')); P.push(pick(AFTER, s + 'af')); } else P.push(pick(AFTER0, s + 'a0'));
+  try { const kx = C.hkEnding ? C.hkEnding(g, h, p, t, n, s) : ''; if (kx) P.splice(P.length - 1, 0, kx); } catch (e) {}
+  try { if (!n && t === 'quick' && C.spiritAdd) C.spiritAdd(g, -1, 'Ночь ни о чём.', h); } catch (e) {}
+  return P.filter(Boolean).join(' '); };
 C.nightGen = function (g, h, mode, o) { o = o || {}; const p = o.p || {};
   if (!h || h.sex !== 'f' || p.sex !== 'm') return ng0.apply(this, arguments);
   let r = null; try { r = femNight(g, h, mode, o); } catch (e) { if (C.BF_DEBUG) console.error(e); }
