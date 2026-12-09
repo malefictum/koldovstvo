@@ -29251,27 +29251,37 @@ const dgAct0 = (S, u, a, t, g) => { const d = DG(g); if (!d) return 'Подзе�
 /* всё подземелье полем (Ник 7.12): прогулка по селу ставит своих посреди поля (у колодца, а нет его — в середину); в подземелье середина поля —
    чужая камора или камень. Свои — назад к входу в эту камору, на места, что поле для них и готовило */
 /* поле перестраивается (нашли тайный ход): отряд остаётся, где стоял, разведанное — разведанным (Ник 8.12: «после простукивания стены телепортирует») */
-const keepSpot = (S, g) => { try { const F = S.field; if (!F || !F.dgWhole || !F.bf) return; const pos = {}; S.units.forEach(u => { if (u.side === 'party' && u.ref && u.c != null && !u.dead) pos[u.ref.id] = [u.c, u.r]; });
-    const ex = []; if (BF.vis) BF.vis(S); const E = S.bfEx || ''; for (let i = 0; i < E.length; i++) if (E[i] === '1') ex.push([i % F.w + (F.c0 || 0), Math.floor(i / F.w) + (F.r0 || 0)]);
-    g._dgKeep = {at: DG(g).at, c0: F.bf.c0, r0: F.bf.r0, pos, ex}; } catch (e) { if (C.BF_DEBUG) console.error(e); } };
-const restoreSpot = (S, g) => { const K = g._dgKeep; delete g._dgKeep; const F = S.field; if (!K || !F || !F.dgWhole || !F.bf || K.at !== DG(g).at) return false;
+const spotSig = d => d ? String(d.seed || '') + '|' + String(d.name || '') : '';
+const spotOf = (S, g) => { const F = S.field, d = DG(g); if (!F || !F.dgWhole || !F.bf || !d) return null; const pos = {}; S.units.forEach(u => { if (u.side === 'party' && u.ref && u.c != null && !u.dead) pos[u.ref.id] = [u.c, u.r]; });
+  if (!Object.keys(pos).length) return null; if (BF.vis) BF.vis(S); return {sig: spotSig(d), at: d.at, c0: F.bf.c0, r0: F.bf.r0, w: F.w, fc0: F.c0 || 0, fr0: F.r0 || 0, pos, ex: typeof S.bfEx === 'string' ? S.bfEx : ''}; };
+const keepSpot = (S, g) => { try { const K = spotOf(S, g); if (K) g._dgKeep = K; } catch (e) { if (C.BF_DEBUG) console.error(e); } };
+/* где стоит отряд — и в сохранении (Ник 9.12: «нажал кнопку — телепортировало на перекрёсток»): после загрузки, после тайного хода — там же, где стоял */
+C.dgSpotSave = (S, g) => { try { g = g || (C._walkG && C._walkG()) || C.__g || null; if (!g || !S || !S.walk || !S.walk.dg || S.walk.fight) return; const K = spotOf(S, g); if (K) g.dgSpot = K; } catch (e) { if (C.BF_DEBUG) console.error(e); } };
+const restoreSpot = (S, g) => { const d = DG(g); let K = g._dgKeep; delete g._dgKeep;
+  if (K && K.sig && K.sig !== spotSig(d)) K = null;
+  if (!K && g.dgSpot && g.dgSpot.sig === spotSig(d) && g.dgSpot.at === d.at) K = g.dgSpot; /* из сохранения — только если камора та же (прошли дверью — к её входу) */
+  const F = S.field; if (!K || !F || !F.dgWhole || !F.bf) return false;
   const dc = K.c0 - F.bf.c0, dr = K.r0 - F.bf.r0; const us = S.units.filter(u => u.side === 'party' && u.ref && K.pos[u.ref.id] && !u.dead); if (!us.length) return false;
   const old = us.map(u => [u.c, u.r]); us.forEach(u => { u.c = -99; u.r = -99; }); let ok = 0;
-  us.forEach((u, i) => { const [c, r] = K.pos[u.ref.id], z = B.cell(S, c + dc, r + dr); if (z && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r)) { u.c = z.c; u.r = z.r; ok++; } else { u.c = old[i][0]; u.r = old[i][1]; } });
-  if (!ok) return false;
-  try { if (BF.vis) BF.vis(S); if (typeof S.bfEx === 'string') { const A = S.bfEx.split(''); K.ex.forEach(([c, r]) => { const cc = c + dc - (F.c0 || 0), rr = r + dr - (F.r0 || 0); if (cc >= 0 && rr >= 0 && cc < F.w && rr < F.h) A[rr * F.w + cc] = '1'; }); S.bfEx = A.join(''); } } catch (e) {}
+  const free = z => z && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r);
+  us.forEach((u, i) => { const [c, r] = K.pos[u.ref.id]; let z = B.cell(S, c + dc, r + dr);
+    if (!free(z) && z) { let fr = [z], seen = {}; seen[z.c + ',' + z.r] = 1; z = null; for (let k = 0; k < 3 && !z; k++) { const nx = []; fr.forEach(y => B.neigh(y.c, y.r).forEach(q => { const key = q.c + ',' + q.r; if (seen[key]) return; seen[key] = 1; const y2 = B.cell(S, q.c, q.r); if (!y2) return; if (free(y2) && !z) z = y2; nx.push(y2); })); fr = nx; } }
+    if (free(z)) { u.c = z.c; u.r = z.r; ok++; } else { u.c = old[i][0]; u.r = old[i][1]; } });
+  if (!ok) { us.forEach((u, i) => { u.c = old[i][0]; u.r = old[i][1]; }); return false; }
+  try { if (BF.vis) BF.vis(S); if (typeof S.bfEx === 'string' && K.ex && K.w) { const A = S.bfEx.split(''); for (let n = 0; n < K.ex.length; n++) { if (K.ex[n] !== '1') continue; const c = n % K.w + K.fc0, r = Math.floor(n / K.w) + K.fr0; const cc = c + dc - (F.c0 || 0), rr = r + dr - (F.r0 || 0); if (cc >= 0 && rr >= 0 && cc < F.w && rr < F.h) A[rr * F.w + cc] = '1'; } S.bfEx = A.join(''); } } catch (e) {}
   if (BF.touch) BF.touch(S); return true; };
+C.walkSenseX = C.walkSenseX || []; C.walkSenseX.push((S, u) => { if (S && S.walk && S.walk.dg && S.field && S.field.dgWhole && u && u.side === 'party') C.dgSpotSave(S); });
 const homeParty = S => { const F = S.field; if (!F || !F.dgWhole || !F.spawn) return; const L = (F.spawn.partyCells || []).map(([c, r]) => B.cell(S, c, r)).filter(z => z && B.passable(S, z.c, z.r));
   const us = S.units.filter(u => u.side === 'party' && !u.dead && u.c != null); if (!L.length || !us.length) return; const keep = us.map(u => [u.c, u.r]); us.forEach(u => { u.c = -99; u.r = -99; });
   us.forEach((u, i) => { const z = L.find(y => !B.unitAt(S, y.c, y.r)); if (z) { u.c = z.c; u.r = z.r; } else { u.c = keep[i][0]; u.r = keep[i][1]; } }); if (BF.touch) BF.touch(S); };
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
-  try { if (S && S.walk && spec && spec.dg && !S.walk._dgDone) { S.walk._dgDone = 1; S.walk.dg = 1; S.walk.wild = 0; S.field.fog = true; if (!restoreSpot(S, g)) homeParty(S); C.dgSpots(S, g); const d = DG(g);
+  try { if (S && S.walk && spec && spec.dg && !S.walk._dgDone) { S.walk._dgDone = 1; S.walk.dg = 1; S.walk.wild = 0; S.field.fog = true; if (!restoreSpot(S, g)) homeParty(S); C.dgSpotSave(S, g); C.dgSpots(S, g); const d = DG(g);
       S.log.forEach(l => { if (typeof l.t === 'string') l.t = l.t.replace(/^Ночь, темень — дальше четырёх шагов не разглядеть\./, 'Под землёй кромешная тьма: без огня дальше пары шагов не разглядеть.').replace(/^Ночь, темень/, 'Под землёй темень').replace(/^Ночь\. /, 'Под землёй темно. '); }); lg(S, `Отряд расходится по каморе, ${(S.units || []).some(u => u && u.side === 'party' && u.torch) ? 'светя под ноги' : 'ощупью, держась за стены'}.${(d.rooms[d.at] || {}).name ? ' Здесь — ' + (d.rooms[d.at].name || '').toLowerCase() + '.' : ''} Стены, ходы, всё, что лежит, — можно потрогать руками.`, 'round'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return S; };
 const wf0 = C.walkFinish;
 C.walkFinish = function (g, S) { if (!(S && S.walk && S.walk.dg)) return wf0.apply(this, arguments);
-  const E = S.walk.end || {k: 'back'}; try { C.walkClose(g, S); } catch (e) {} delete g.twalk;
+  const E = S.walk.end || {k: 'back'}; try { C.walkClose(g, S); } catch (e) {} delete g.twalk; if (!(E.k === 'dg' && E.res === 'again')) delete g.dgSpot;
   if (E.k === 'dg') { const res = E.res; if (res && typeof res === 'object' && res.battle) return res; if (res === 'next' || res === 'again') return C.dgWalkBegin(g) || {scene: 'dungeon'}; if (res === 'map') return {map: 1}; return {scene: typeof res === 'string' ? res : 'dungeon'}; }
   return {scene: DG(g) ? 'dungeon' : 'map'}; };
 /* подземная прогулка — своё поле, а не лес (Ник 7.12: загрузка посреди каморы давала «Ночью: лес» под землёй) */
