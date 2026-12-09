@@ -2925,7 +2925,7 @@ const P = (n, sex, role) => Object.assign(Q.decl(n, sex), {sex, role: role || ''
 /* ===== 1. «Голос матери» — сказ лесной жены ===== */
 QT.T.navgolos = {id: 'navgolos', title: 'Голос матери', manual: 1, multi: 1, start: 'g1',
   cast: {she: {sex: 'f', role: ''}, mat: {sex: 'f', role: 'мать'}, syn: {sex: 'm', role: 'сын'}},
-  steps: {g1: {title: 'Голос матери', giver: 'she', vic: 'mat', wit: 'she', kind: 'haunt', thr: 'ghost', stages: ['night', 'deadwit'], pay: 0.2,
+  steps: {g1: {title: 'Голос матери', giver: 'she', vic: 'mat', wit: 'syn', kind: 'haunt', thr: 'ghost', stages: ['night', 'deadwit'], pay: 0.2,
     place: {n: 'опушка за селом', at: 'на опушке за селом'},
     obsBy: {night: c => `Ночью с опушки зовут: «Ма-а-ам…» — тонко, по-детски. ${c.mat.n} уже стоит у плетня в одной рубахе. Её держат двое соседей — она вырывается.`,
       deadwit: c => `У старой ели — детские следы. Они уходят в чащу и не возвращаются. Снег вокруг не тает, хотя ночь тёплая.`},
@@ -3391,7 +3391,7 @@ QT.T.stklad = {id: 'stklad', title: 'Серебро под грушей', manual
 /* ===== 2. Под мельничной плотиной — убитый ===== */
 QT.T.stubit = {id: 'stubit', title: 'Под плотиной', manual: 1, multi: 1, start: 'u1',
   cast: {she: {sex: 'f', role: ''}, pro: {sex: 'm', role: 'пропавший возчик'}, bra: {sex: 'm', role: 'его брат'}, vd: {sex: 'f', role: 'жена пропавшего'}},
-  steps: {u1: {title: 'Под плотиной', giver: 'she', vic: 'pro', wit: 'vd', kind: 'missing', thr: 'bandits', stages: ['tracks', 'deadwit'], pay: 0,
+  steps: {u1: {title: 'Под плотиной', giver: 'she', vic: 'pro', wit: 'pro', kind: 'missing', thr: 'bandits', stages: ['tracks', 'deadwit'], pay: 0,
     place: c => ({n: 'старая мельничная плотина', at: 'у старой плотины'}),
     obsBy: {tracks: c => `${c.vd.n} второй год ждёт мужа: «Уехал с обозом — и не вернулся. Брат его говорит — в Таррен ушёл, к другой». Но телега ${c.pro.g} стоит у брата в сарае — вы её видите через щель.`,
       deadwit: c => `У плотины вода стоит тёмная, и рыбаки сюда не ходят: «тут сеть цепляет». Под сваями — что-то тяжёлое, завёрнутое в рогожу.`},
