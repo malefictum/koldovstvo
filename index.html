@@ -52998,7 +52998,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091047"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091047"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091047"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091047"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091047"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091229"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091229"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091229"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091229"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091229"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56298,7 +56298,7 @@ function showPaperMap() {
   openModal(`<h3 class="ttl"><span class="ui-i i-minimap"></span>Карта: ${esc(camp.map.title || camp.name)}</h3>
     <div class="pmap-bar"><button class="btn sm" id="pm-out" title="Дальше">−</button><button class="btn sm" id="pm-in" title="Ближе">+</button><button class="btn sm" id="pm-me">Где мы</button></div>
     <div class="pmap-wrap"><div id="pm-sp" style="position:relative;overflow:hidden"><canvas id="pmap" style="position:absolute;left:0;top:0;display:block"></canvas></div></div>
-    <p class="note" id="pm-hint">Видно только то, где бывали и что разглядели. Нажмите на знакомое место — отряд пойдёт туда.</p>`, 'lg');
+    <p class="note" id="pm-hint">Видно только то, где бывали и что разглядели. Нажмите на знакомое место — отряд пойдёт туда. Красный круг — где примерно искать дело, о котором вам сказали.</p>`, 'lg');
   const cv = $('#pmap'), sp = $('#pm-sp'), wrap = sp.parentElement, dpr = Math.min(2, window.devicePixelRatio || 1);
   // масштаб: колесом мыши или кнопками; помнится между открытиями (Ник 26.11: «зум для карты — ближе, дальше»)
   let Z = 1; try { Z = +localStorage.getItem('kldv-pmz') || 1; } catch (e) {}
@@ -56344,6 +56344,16 @@ function showPaperMap() {
       x.beginPath(); x.arc(p.x, p.y - k * 1.2, k * 0.75, 0, Math.PI * 2); x.fillStyle = E.heart ? '#2a1a0a' : '#3f6e4a'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#f3e3bd'; x.stroke();
       x.fillStyle = E.heart ? '#5fd06e' : '#f3e3bd'; x.font = `700 ${Math.min(22, Math.max(10, k * 1.1))}px Alegreya, serif`; x.textAlign = 'center'; x.fillText(E.heart ? '♥' : '!', p.x, p.y - k * 0.85);
       if (!W.visibleNode(g, c) || !seen[W.key(c.c, c.r)]) { x.font = `600 ${Math.min(22, Math.max(10, k * 1.05))}px Alegreya, serif`; x.textAlign = 'left'; x.lineWidth = 3; x.strokeStyle = 'rgba(232,220,192,.9)'; x.strokeText(nm, p.x + k * 0.9, p.y - k * 0.9); x.fillStyle = '#2b4a30'; x.fillText(nm, p.x + k * 0.9, p.y - k * 0.9); } }); } catch (e) {}
+    /* дела: куда сказали идти — значок «примерно»: круг поиска со сдвигом, а не точная клетка (Ник 9.12) */
+    try { (g.jobs || []).filter(j => j.status === 'open' && j.site && j.site.c != null).forEach(j => { const kk = Math.min(K0, 22);
+      let hsh = 0; String(j.id || j.title || '').split('').forEach(ch => { hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0; });
+      const here = g.pos && g.pos.c === j.site.c && g.pos.r === j.site.r, ang = (hsh % 360) * Math.PI / 180, off = here ? 0 : K0 * (0.6 + (hsh >>> 9) % 10 / 10) * 1.4;
+      const p0 = P(j.site.c, j.site.r), p = {x: p0.x + Math.cos(ang) * off, y: p0.y + Math.sin(ang) * off}, rr = K0 * 2.6;
+      x.fillStyle = 'rgba(155,50,38,.10)'; x.strokeStyle = 'rgba(155,50,38,.55)'; x.lineWidth = 1.5; x.setLineDash([Math.max(3, kk * 0.4), Math.max(3, kk * 0.3)]); x.beginPath(); x.arc(p.x, p.y, rr, 0, Math.PI * 2); x.fill(); x.stroke(); x.setLineDash([]);
+      x.beginPath(); x.arc(p.x, p.y, kk * 0.75, 0, Math.PI * 2); x.fillStyle = '#9b3226'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#f3e3bd'; x.stroke();
+      x.fillStyle = '#f3e3bd'; x.font = `700 ${Math.min(22, Math.max(10, kk * 1.1))}px Alegreya, serif`; x.textAlign = 'center'; x.fillText('!', p.x, p.y + kk * 0.38);
+      let nm = ''; try { nm = Q.title(j) || ''; } catch (e) {} if (nm.length > 34) nm = nm.slice(0, 32) + '…';
+      if (nm) { x.font = `600 italic ${Math.min(18, Math.max(10, kk * 0.95))}px Alegreya, serif`; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(232,220,192,.9)'; x.strokeText(nm, p.x, p.y + kk * 1.9); x.fillStyle = '#7a2418'; x.fillText(nm, p.x, p.y + kk * 1.9); } }); } catch (e) {}
     // вы здесь
     if (g.pos) { const p = P(g.pos.c, g.pos.r), k = Math.min(K0, 22); x.strokeStyle = '#9b1d12'; x.lineWidth = 2.5; x.beginPath(); x.arc(p.x, p.y, k * 1.3, 0, Math.PI * 2); x.stroke(); x.fillStyle = '#9b1d12'; x.beginPath(); x.arc(p.x, p.y, k * 0.4, 0, Math.PI * 2); x.fill();
       x.font = `700 ${Math.min(22, Math.max(10, k * 1.1))}px Alegreya, serif`; x.textAlign = 'center'; x.fillText('вы здесь', p.x, p.y - k * 1.6); }
@@ -56700,12 +56710,12 @@ function drawWorld() {
   const seen = c => g.seen && g.seen[W.key(c.c, c.r)];
   const MKON = c => !C.exMarkOn || C.exMarkOn(g, c); // «?» и «!» — только когда отряд подошёл (explore.js, Ник 3.12)
   if (!statHit) {
-  cells.forEach(c => { const p = wxy(c.c, c.r); hex(p, s * 1.01); x2.fillStyle = pat(c.ford ? 'shallow' : WG[c.t] || 'meadow'); x2.fill();
+  cells.forEach(c => { const p = wxy(c.c, c.r); hex(p, s * 1.01); if (!seen(c)) { x2.fillStyle = '#e8dcc0'; x2.fill(); return; } x2.fillStyle = pat(c.ford ? 'shallow' : WG[c.t] || 'meadow'); x2.fill();
     if (c.t === 'mountains' && snow) { x2.fillStyle = 'rgba(235,240,245,.18)'; x2.fill(); }
     if (c.t === 'cavewall') { x2.fillStyle = 'rgba(12,10,14,.72)'; x2.fill(); } else if (c.t === 'cave') { x2.fillStyle = 'rgba(10,12,22,.22)'; x2.fill(); } else if (c.t === 'water' && c.reg === 'pod') { x2.fillStyle = 'rgba(5,8,12,.6)'; x2.fill(); } });
   // дороги
   x2.strokeStyle = 'rgba(122,92,52,.85)'; x2.lineWidth = Math.max(1.5, s * 0.22); x2.lineCap = 'round';
-  cells.filter(c => c.road).forEach(c => { const a = wxy(c.c, c.r); W.neigh(c.c, c.r).forEach(n => { const d = w.cells[W.key(n.c, n.r)]; if (d && d.road && (d.r > c.r || (d.r === c.r && d.c > c.c))) { const b = wxy(d.c, d.r); x2.beginPath(); x2.moveTo(a.x, a.y); x2.lineTo(b.x, b.y); x2.stroke(); } }); });
+  cells.filter(c => c.road && seen(c)).forEach(c => { const a = wxy(c.c, c.r); W.neigh(c.c, c.r).forEach(n => { const d = w.cells[W.key(n.c, n.r)]; if (d && d.road && (d.r > c.r || (d.r === c.r && d.c > c.c))) { const b = wxy(d.c, d.r); x2.beginPath(); x2.moveTo(a.x, a.y); x2.lineTo(b.x, b.y); x2.stroke(); } }); });
   const Hx = camp.map.hex;
   // спрайты по глубине
   cells.forEach(c => { if (!seen(c)) return; const p = wxy(c.c, c.r), k = c.h, node = W.visibleNode(g, c);
@@ -56803,9 +56813,13 @@ function drawWorld() {
       const tw = (p, rr) => { x2.beginPath(); x2.arc(p.x, p.y, rr, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); };
       runs.forEach(r => { if (r.length < 3) return; tw(r[0].p, s * 0.26); tw(r[r.length - 1].p, s * 0.26); for (let k = 6; k < r.length - 3; k += 7) tw(r[k].p, s * 0.2); }); }); } catch (e) {}
   // туман
-  // туман глухой (Ник 9.12: «на карте рельеф виден» — под туманом не видно ни гор, ни рек, как на пергаменте); кромка сот — чуть светлее
-  cells.forEach(c => { if (!seen(c)) { const p = wxy(c.c, c.r); hex(p, s * 1.03); x2.fillStyle = '#211a13'; x2.fill(); } });
-  x2.strokeStyle = 'rgba(78,62,44,.55)'; x2.lineWidth = 1; cells.forEach(c => { if (!seen(c)) { hex(wxy(c.c, c.r), s * 0.98); x2.stroke(); } });
+  /* неразведанное — чистый пергамент, как на векторной карте (Ник 9.12): ни рельефа, ни картинок, грузить нечего.
+     У кромки разведанного — светлее, дальше от «радиуса» — затемнение густеет */
+  { const D = {}; let fr = cells.filter(c => seen(c)).map(c => W.key(c.c, c.r)); fr.forEach(k => { D[k] = 0; });
+    for (let d = 1; d <= 3 && fr.length; d++) { const nx = []; fr.forEach(k => { const c = w.cells[k]; W.neigh(c.c, c.r).forEach(n => { const kk = W.key(n.c, n.r); if (D[kk] == null && w.cells[kk]) { D[kk] = d; nx.push(kk); } }); }); fr = nx; }
+    const AL = [0, 0.18, 0.34, 0.5], AF = 0.62;
+    cells.forEach(c => { if (seen(c)) return; const d = D[W.key(c.c, c.r)], p = wxy(c.c, c.r); hex(p, s * 1.03); x2.fillStyle = `rgba(28,21,14,${d == null ? AF : AL[d]})`; x2.fill(); });
+    x2.strokeStyle = 'rgba(120,96,64,.35)'; x2.lineWidth = 1; cells.forEach(c => { if (!seen(c)) { hex(wxy(c.c, c.r), s * 0.98); x2.stroke(); } }); }
   if (C.isNight(g)) { x2.fillStyle = 'rgba(10,14,40,.28)'; x2.fillRect(0, 0, WM.cv.width, WM.cv.height); }
   x2 = xMain; WM.sKey = SK; x2.save(); x2.setTransform(1, 0, 0, 1, 0, 0); x2.drawImage(WM.scv, 0, 0); x2.restore(); }
   // путь
