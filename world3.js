@@ -22931,7 +22931,11 @@ const askText = (g, E) => { const D = defOf(E); if (!D) return ''; const open = 
   const body = (E.who.sex === 'm' && D.askM) ? D.askM : D.ask;
   return fill(D.noOpen ? body : `${open} ${body}`, ctxOf(g, E)).replace(/…\s+/, '… '); };
 const wifeWord = E => (E.who.sex === 'f' ? 'жены' : 'мужа');
-const errTitle = (g, E) => `Поручение ${wifeWord(E)}: ${E.thing} — ${nodeName(g, E.at)}`;
+/* Ник 9.12: «хер пойми что делать» — в записи: кто просит, что, где, у кого и что потом */
+const errTitle = (g, E) => { let x = {}; try { x = ctxOf(g, E); } catch (e) {} const pl = nodeName(g, E.at), who = E.who && E.who.n ? ` (${String(E.who.n).split(' ')[0]})` : '';
+  const at = x.trn ? `${pl}, ${x.trt ? x.trt + ' ' : ''}${x.trn}` : x.kin ? `${pl}, ${x.kinw_d || ''} ${x.kin_d || x.kin}`.replace(/\s+/g, ' ') : pl;
+  const what = E.kind === 'buy' || E.kind === 'mbuy' ? `купить и ${E.merc || E.kind === 'mbuy' ? 'отдать в отряде' : 'принести домой'}` : E.kind === 'carry' || E.kind === 'mkin' ? 'отнести и вернуться' : 'сделать и вернуться домой';
+  return `Поручение ${wifeWord(E)}${who}: ${E.thing} — ${at}; ${what}`; };
 
 /* ---------- поручения от супруга(и) дома ---------- */
 const mkE = (g, o, kind, def, extra) => Object.assign({key: o.key, hero: o.h.id, who: {n: o.p.n, sex: o.p.sex, face: o.p.face}, kind, def, day: day(g), st: 'open'}, extra);
