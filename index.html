@@ -6815,6 +6815,84 @@ Q.gmAdd('search', {
 });
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* detective.js */
+/* Колдовство — «Найти виноватого»: настоящее расследование (Ник 9.12: «квесты на выяснение, кто виноват, ну очень очевидные… даже нет элемента
+   детектива» — «и это делать»).
+   • У дела есть приметы виноватого: обувь (след), цвет одежды (нитка, клок), рука (откуда удар). У каждого из троих подозреваемых — свои
+     приметы, их видно сразу (лист дела). Виноватый совпадает со всеми приметами; каждый невиновный расходится только в одной — поэтому
+     ни одна улика сама по себе дела не решает, их надо сложить.
+   • Каждый пройденный шаг дела даёт улику — одну примету виноватого (а не «снимает подозрение» само). Одна из улик бывает пустой:
+     все трое по ней одинаковы — улика есть, а толку нет.
+   • Свидетель может лгать: ручается, что подозреваемый всю ночь был с ним. Слово — не след: в листе оно помечено «со слов».
+   • Развязка: обвинить любого из троих; не хватает улик — «выложить, что есть, и смотреть, кто дрогнет» (Мудрость, Проницательность):
+     удача даёт недостающую примету, неудача — подозреваемые настороже. Ошибся — невиновный опозорен, плата урезана, молва худая.
+   Только слова, без чисел. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !Q.SCENES) return;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+const TR = {
+  foot: {vals: ['лапти', 'сапоги', 'поршни'], has: {лапти: 'в лаптях', сапоги: 'в сапогах с подковкой', поршни: 'в мягких поршнях'},
+    clue: {лапти: 'Под окном — плетёный след: виноватый ходит в лаптях.', сапоги: 'У порога — след каблука с подковкой: виноватый ходит в сапогах.', поршни: 'Следы мягкие, без каблука: виноватый ходит в поршнях.'}},
+  col: {vals: ['синее', 'бурое', 'некрашеное'], has: {синее: 'носит синее', бурое: 'носит бурое', некрашеное: 'носит некрашеное полотно'},
+    clue: {синее: 'На гвозде у двери — синяя нитка: виноватый был в синем.', бурое: 'На сучке у плетня — клок бурой шерсти: виноватый был в буром.', некрашеное: 'На щепе у двери — серая некрашеная нитка: виноватый был в простом полотне.'}},
+  hand: {vals: ['левша', 'правша'], has: {левша: 'левша', правша: 'правша'},
+    clue: {левша: 'Засов сбит слева, замах шёл с левой руки: виноватый — левша.', правша: 'Замах шёл справа: виноватый — правша.'}}};
+const KEYS = ['foot', 'col', 'hand'];
+/* дело: приметы виноватого; у каждого невиновного одна примета не сходится, а «пустая» примета у всех одна */
+C.dcMake = function (g, j) { if (!j || j.dcase || !Array.isArray(j.suspects) || j.culprit == null) return j && j.dcase;
+  const s = hsh(j.id + '|dc'), pick = (L, k) => L[hsh(s + k) % L.length];
+  const deed = {}; KEYS.forEach(k => { deed[k] = pick(TR[k].vals, k); });
+  const empty = KEYS[s % 3], disc = KEYS.filter(k => k !== empty), inno = [0, 1, 2].filter(i => i !== j.culprit);
+  const traits = [0, 1, 2].map(() => Object.assign({}, deed));
+  inno.forEach((i, n) => { const k = disc[n], other = TR[k].vals.filter(v => v !== deed[k]); traits[i][k] = other[hsh(s + 'o' + n) % other.length]; });
+  /* порядок улик: пустая — не последней, чтобы дело не решилось ею */
+  const order = KEYS.slice().sort((a, b) => hsh(s + a) - hsh(s + b)); if (order[2] === empty) { order[2] = order[1]; order[1] = empty; }
+  const liar = (j.twist === 'liar' || hsh(s + 'l') % 10 < 4) ? {who: j.culprit, wit: (j.v && j.v.wit && j.v.wit.n) || ''} : null;
+  j.dcase = {deed, traits, order, got: [], liar, empty}; j.cleared = []; return j.dcase; };
+const gotLine = (j, k) => TR[k].clue[j.dcase.deed[k]];
+C.dcGive = function (g, j) { const d = C.dcMake(g, j); if (!d) return ''; const k = d.order.find(x => !d.got.includes(x)); if (!k) return ''; d.got.push(k); return 'Улика: ' + gotLine(j, k).replace(/^./, c => c.toLowerCase()); };
+/* кого улики уже исключают */
+C.dcOut = j => { const d = j && j.dcase; if (!d) return []; return [0, 1, 2].filter(i => d.got.some(k => d.traits[i][k] !== d.deed[k])); };
+C.dcSheet = function (j) { const d = j && j.dcase; if (!d) return ''; const S = j.suspects || [];
+  const who = S.map((p, i) => `${p.n}, ${p.role}: ${KEYS.map(k => TR[k].has[d.traits[i][k]]).join(', ')}`).join('; ');
+  const clues = d.got.map(k => gotLine(j, k)).join(' ');
+  const lie = d.liar && d.liar.wit && S[d.liar.who] ? ` Со слов ${d.liar.wit}: ${S[d.liar.who].n} всю ту ночь ${S[d.liar.who].sex === 'f' ? 'была' : 'был'} на виду. Слово — не след.` : '';
+  return `Лист дела. Подозреваемые — ${who}.` + (clues ? ' Что нашли: ' + clues : ' Улик пока нет.') + lie; };
+/* шаг пройден — улика вместо «снимает подозрение» */
+const EVID = /сапог|подковк|лапт|поршн|нитк|левш|левой рук|правш|клок/i;
+if (Q.GMCLUE) Q.GMCLUE.investigate = [];
+const res0 = Q.resolve;
+Q.resolve = function (g, j, o) { const st = j ? j.stage : 0, n0 = j && j.notes ? j.notes.length : 0; const r = res0.apply(this, arguments);
+  try { if (j && j.kind === 'investigate' && j.suspects) { C.dcMake(g, j); j.cleared = [];
+      /* чужие «улики» с приметами (сапог с подковкой, нитка…) спорили бы с делом — в расследовании их не берём */
+      for (let i = j.notes.length - 1; i >= n0; i--) if (EVID.test(j.notes[i]) && !/^Улика:/.test(j.notes[i])) j.notes.splice(i, 1);
+      for (let i = j.notes.length - 1; i >= n0; i--) if (/^Новая улика снимает подозрение/.test(j.notes[i])) j.notes.splice(i, 1);
+      if (j.stage > st && j.lastOk) { const t = C.dcGive(g, j); if (t) j.notes.push(t); } } } catch (e) {}
+  return r; };
+/* развязка: обвинить любого; «смотреть, кто дрогнет»; лист дела — в каждой сцене дела */
+const fc0 = Q.finChoices;
+Q.finChoices = function (g, j) { const out = fc0.apply(this, arguments);
+  try { if (j && j.kind === 'investigate' && j.dcase) { const d = j.dcase; j.cleared = [];
+      if (d.got.length < 3 && !j.dcPress) out.unshift({t: 'Выложить, что есть, и смотреть, кто дрогнет (Мудрость, Проницательность)', do: g2 => { const jj = Q.byId(g2, j.id) || j; jj.dcPress = 1;
+        const r = C.bestCheck(g2, 'wis', 'Проницательность', Q.dc(g2, jj, 1)); g2.lastCheck = r;
+        if (r.ok) { const t = C.dcGive(g2, jj); jj.notes.push('Под вашим взглядом кто-то из троих отводит глаза. ' + (t || 'Больше ничего не узнать.')); }
+        else jj.notes.push('Все трое смотрят прямо — и каждый теперь настороже. Решать придётся по тому, что есть.');
+        return 'q_site'; }}); } } catch (e) {}
+  return out; };
+const qs0 = Q.SCENES.q_site;
+Q.SCENES.q_site = function (g) { const sc = qs0.apply(this, arguments);
+  try { const j = Q.byId(g, g.curJob); if (j && j.kind === 'investigate' && j.suspects && sc && Array.isArray(sc.lines)) { C.dcMake(g, j); const t = C.dcSheet(j); if (t) sc.lines.push(['n', t]); } } catch (e) {}
+  return sc; };
+Object.values(C.CAMPS || {}).forEach(cm => { if (cm.scenes && cm.scenes.q_site === qs0) cm.scenes.q_site = Q.SCENES.q_site; });
+/* «Улики сошлись на одном» — по настоящим уликам */
+Q.accuseLine = j => { if (!j.suspects) return ''; const out = C.dcOut(j), left = j.suspects.filter((p, i) => !out.includes(i)), who = p => `${p.n}, ${p.role}`;
+  /* вывод — за игроком: лист дела перед глазами, мастер не подсказывает (Ник 9.12: «очень очевидные») */
+  return (j.dcase && j.dcase.got.length >= 2 ? 'Пора назвать виноватого. Всё, что нашли, — в листе дела: сложите приметы.' : 'Улик мало, а назвать виноватого всё равно придётся — с риском ошибиться.') + ` Под подозрением: ${j.suspects.map(who).join('; ')}.`; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* qgm_clues.js */
 /* Колдовство — речь мастера: улики по ходу дела (Q.gmClue). После пройденного препятствия движок иногда вставляет одну, каждую не больше раза за дело.
    Улика — намёк, а не ответ: развязку не раскрывает и с поворотами (Q.TWIST) не спорит. Формат и метки — в quests_gm.js. */
@@ -53113,7 +53191,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092039"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092039"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092039"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092039"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092039"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092043"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092043"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092043"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092043"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092043"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
