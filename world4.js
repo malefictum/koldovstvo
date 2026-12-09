@@ -30227,6 +30227,51 @@ if (C.mtView && C.mtAsk) {
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ves_run.js */
+/* Колдовство — простая девица уходит с тобой (Ник 9.12: «если она призналась в имени, есть доверие и ты не связан близко с Оком —
+   такая может сбежать; но так как она никто — она сама присоединится к отряду, не прося денег. Первого уровня»).
+   • Своя девица в весёлом доме (kv_regular.js: с третьего раза называет имя), и ходишь к ней дальше — доверие (C.VRUN.TRUST визитов).
+   • Герой не связан близко с Оком: не служитель Ока и не носит его знак.
+   • Выбор в весёлом доме: «позвать с собой». Она уходит ночью, хозяйке — худая молва; в отряд — первым уровнем, без платы.
+   Без DOM. Числа — C.VRUN. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !Q || !C.kvRegOf) return;
+C.VRUN = Object.assign({TRUST: 6}, C.VRUN || {});
+const K = () => C.VRUN;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+const heroById = (g, id) => (g.heroes || []).find(h => h && h.id === id) || null;
+const okoClose = h => { try { if (C.faithOf && C.faithOf(h) === 'oko') return true; if (h.eq && h.eq.neck && C.signFaith && C.signFaith(h.eq.neck) === 'oko') return true; } catch (e) {} return false; };
+const CLS = ['tat', 'lovchiy', 'guslyar'];
+const STATS = {tat: {dex: 15, cha: 13, wis: 11, int: 11, str: 10, con: 12}, lovchiy: {dex: 15, wis: 13, con: 12, str: 11, int: 10, cha: 12}, guslyar: {cha: 15, dex: 13, int: 12, wis: 11, str: 10, con: 11}};
+C.vesRunOk = (g, h, r) => !!(r && h && h.kind !== 'merc' && r.at === g.loc && r.camp === g.camp && (r.visits || 0) >= K().TRUST && !okoClose(h) && !r.done && !r.cold);
+C.vesRunGo = function (g, h, r) {
+  const cls = CLS[hsh(r.key + 'cls') % CLS.length];
+  const m = R.newHero({id: 'merc_vr_' + (hsh(r.key + day(g)) % 1e9).toString(36), name: r.n, portrait: r.face || (C.fightFace ? C.fightFace(r.sex || 'f', r.key + r.n) : ''), level: 1, cls, people: r.ppl || 'nolgrim', sex: r.sex || 'f', stats: STATS[cls]});
+  Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g), mercId: 'vr_' + r.key, dead: false, vesRun: 1}); m.hp = m.hpMax; try { m.power = R.powerMax(m); } catch (e) {}
+  g.mercs = g.mercs || []; g.mercs.push(m); r.done = 'run'; r.runDay = day(g);
+  try { if (C.repAdd) C.repAdd(g, g.loc, -1, 'увели девицу из весёлого дома'); } catch (e) {}
+  const f = r.sex !== 'm';
+  C.note(g, `${r.n} ${f ? 'ушла' : 'ушёл'} из весёлого дома за ${Q.decl(h.name, h.sex).i} и идёт с отрядом.`);
+  return `Ночью ${r.n} ${f ? 'выходит' : 'выходит'} к коновязи с узелком — всё ${f ? 'её' : 'его'} добро. «Денег мне не надо, — говорит ${f ? 'она' : 'он'}. — Я никто, и звать меня никак. Возьмёте с собой — пойду куда скажете. Только не назад». Хозяйка утром недосчитается одной — и молва в месте будет худая.`; };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so0.apply(this, arguments);
+  try {
+    if (sc && id === 'kv_vesely' && g && g.heroes && Array.isArray(sc.choices)) {
+      let i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0; const add = [];
+      (g.heroes || []).filter(h => h && !h.dead && h.kind !== 'merc').forEach(h => { const r = C.kvRegOf(g, h, 'vesely'); if (!C.vesRunOk(g, h, r)) return;
+        add.push({i: i++, own: h.id, label: `${h.name}: позвать ${Q.decl(r.n, r.sex || 'f').a} с собой — уйти из дома и идти с отрядом`, t: '', dis: C.MERC_ROOM && C.MERC_ROOM(g) <= 0 ? 'в отряде нет места' : undefined,
+          do: g2 => { const hh = heroById(g2, h.id), rr = hh && C.kvRegOf(g2, hh, 'vesely'); if (!hh || !C.vesRunOk(g2, hh, rr) || (C.MERC_ROOM && C.MERC_ROOM(g2) <= 0)) return 'kv_vesely'; g2.kvLast = C.vesRunGo(g2, hh, rr); return 'kv_vesely'; }}); });
+      if (add.length) sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, ...add);
+    }
+  } catch (e) {}
+  return sc; };
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* preg_road.js */
 /* Колдовство — тяжесть в дороге (Ник 5.12: «сделай, чтобы беременная уходила не сразу, а на 90-й день. До этого она не понимает ещё,
    что тяжела… А лесные вообще с тобой ходят до последнего. Буквально до родов»).
