@@ -2108,7 +2108,7 @@ C.fwGo = function (S, u, c, r, o) {
   if (!path) { delete u.fwTo; return 'Туда не пройти.'; }
   if (path.length < 2) { delete u.fwTo; return ''; }
   const end = path[path.length - 1];
-  u.fwTo = {c: end.c, r: end.r, path, i: 0, mv: 0, w: 0, act: (o && o.act) || null};
+  u.fwTo = {c: end.c, r: end.r, path, i: 0, mv: 1 - Math.min(0.999, pace(u)), /* первый шаг — в тот же такт, что клик (Ник 9.12: «после клика долго») */ w: 0, act: (o && o.act) || null};
   S.walk.fw = 1; S.walk.fwIdle = 0;
   return '';
 };

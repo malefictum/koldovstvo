@@ -53007,7 +53007,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091550"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091550"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091550"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091550"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091550"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612091603"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612091603"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612091603"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612091603"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612091603"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53738,8 +53738,16 @@ const BG = {village: 'cover', tavern: 'terem_1', hut: 'terem_1', graveyard: 'sce
 
 /* ---------- состояние ---------- */
 let g = null, battle = null, bspec = null, mode = null, sel = null, busy = false, lastRes = null;
-function save() {
-  if (NETG()) return;
+/* Ник 9.12: «сохранять раз в минуту, или при начале боя, или смерти». На поле (прогулка, бой) — запись раз в минуту;
+   смерть героя, уход со страницы, конец боя и всё вне поля — сразу */
+let SAVE_T = 0, SAVE_TM = 0, SAVE_ALIVE = -1;
+function save() { if (NETG()) return;
+  let alive = -1; try { alive = g ? C.alive(g).length : -1; } catch (e) {}
+  const death = alive >= 0 && SAVE_ALIVE >= 0 && alive < SAVE_ALIVE; SAVE_ALIVE = alive;
+  if (battle && !battle.over && !death && g && !g.net && Date.now() - SAVE_T < 60000) { if (!SAVE_TM) SAVE_TM = setTimeout(() => { SAVE_TM = 0; if (battle && !battle.over) save(); }, 60000 - (Date.now() - SAVE_T) + 50); return; }
+  saveNow(); }
+function saveNow() {
+  if (NETG()) return; SAVE_T = Date.now(); if (SAVE_TM) { clearTimeout(SAVE_TM); SAVE_TM = 0; }
   if (g && g.bodies && g.bodies.length) C.buryOld(g).forEach(b => { if (NETH()) Net.sysChat(`${b.name} предан${b.hero.sex === 'f' ? 'а' : ''} земле: срок вышел. Надетое ушло с ${b.hero.sex === 'f' ? 'ней' : 'ним'}, остальное добро и серебро отряд разделил поровну.`); });
   try { if (g && g.net && NETH()) g.net.table = Net.tableInfo(); if (g) saveWrite(SAVE_KEY, g); window.__kldvSaveWarn = 0; } catch (e) { if (!window.__kldvSaveWarn) { window.__kldvSaveWarn = 1; try { toast('Сохранить не удалось: память браузера переполнена. Удалите старые саги в меню — иначе ход игры не запишется.'); } catch (e2) {} } }
   if (g && !NETG()) try { sagaNote(); } catch (e) {}
@@ -56891,6 +56899,7 @@ function startBattle(spec) {
   /* прогулка: дело на месте, округа, подземелье — их метки тоже (Ник 8.12, сейв дня 99: после загрузки дело «Проводить» шло без тумана и без конца пути) */
   ['wild', 'jf', 'tq', 'dg', 'night', 'weather', 'seedX', 'town'].forEach(k => { if (spec[k] != null && typeof spec[k] !== 'function') g.pendingBattle[k] = spec[k]; });
   save(); battleSnapClear();
+  bsnapT = 0; SAVE_T = 0;
   battle = C.battleStart(g, spec, false);
   if (spec._splitBy && g.net) splitSpread(battle, spec._splitBy);
   mode = null; sel = null;
@@ -57275,7 +57284,7 @@ function playActive() { const now = performance.now(); return PLAY.busy || Objec
 /* ход и удары: поле перерисовываем не чаще ~30 раз в секунду — глазу хватает, процессору вдвое легче (Ник 26.11: «в боях подлагивает») */
 let PLAY_LAST = 0;
 function playKick() { if (PLAY.raf || !playActive() || typeof requestAnimationFrame !== 'function') return;
-  const tick = now => { if (now - PLAY_LAST < 31) { PLAY.raf = requestAnimationFrame(tick); return; } PLAY.raf = 0; PLAY_LAST = now; if (battle && cv && cv.isConnected) frameDraw(true, now); };
+  const tick = now => { if (now - PLAY_LAST < (battle && battle.walk && !battle.walk.fight ? 45 : 31)) { /* прогулка — около двадцати кадров в секунду: шаг глазу плавный, видеокарте вдвое легче */ PLAY.raf = requestAnimationFrame(tick); return; } PLAY.raf = 0; PLAY_LAST = now; if (battle && cv && cv.isConnected) frameDraw(true, now); };
   PLAY.raf = requestAnimationFrame(tick); }
 /* стрелка от бьющего к цели и цифры — поверх фигур */
 function drawPlayTop() {
@@ -58965,7 +58974,7 @@ const BSNAP = () => SAVE_KEY + '-battle';
 let bsnapT = 0;
 function battleSnapSave(force) {
   if (!battle || !g || NETG() || battle.over) return;
-  const now = Date.now(), gap = battle.walk && !battle.walk.fight ? 5000 : 2500; /* прогулка — раз в пять секунд, бой — в две с половиной; уход со страницы — сразу */
+  const now = Date.now(), gap = 60000; /* снимок поля — раз в минуту (Ник 9.12); уход со страницы — сразу */ /* прогулка — раз в пять секунд, бой — в две с половиной; уход со страницы — сразу */
   if (!force && now - bsnapT < gap) { clearTimeout(battleSnapSave.tm); battleSnapSave.tm = setTimeout(() => battleSnapSave('idle'), gap - (now - bsnapT) + 50); return; }
   bsnapT = now;
   /* упаковка боя и запись сохранения — 15–40 мс; в ходе врагов это шло в той же задаче, что и ход и отрисовка (замер 29.11).
@@ -59005,7 +59014,8 @@ function spellTargetOk(u, s, t) {
 }
 function afterAct() { mode = null; redraw(); if (battle.over) return; }
 function onHover(e) { if (!battle) return; return fwView(battle, () => onHover0(e)); }
-function onHover0(e) { const r = cv.getBoundingClientRect(); const h = pixToHex(e.clientX - r.left, e.clientY - r.top); if ((h && hover && h.c === hover.c && h.r === hover.r) || (!h && !hover)) return; hover = h; drawField(); foeInfo(h); }
+function onHover0(e) { const r = cv.getBoundingClientRect(); const h = pixToHex(e.clientX - r.left, e.clientY - r.top); if ((h && hover && h.c === hover.c && h.r === hover.r) || (!h && !hover)) return; hover = h; if (!FWP && !HOV_RAF) HOV_RAF = requestAnimationFrame(() => { HOV_RAF = 0; if (battle) drawField(); }); foeInfo(h); } /* наведение — отрисовка в ближайший кадр, а не на каждое движение мыши; пока идут — нарисует такт */
+let HOV_RAF = 0;
 /* наведи на врага — видно, что его берёт, а что нет */
 const sg = v => (v >= 0 ? '+' : '−') + Math.abs(v);
 function foeInfo(h) { const el = $('#finfo'); if (!el || !battle) return; let t = h && B.unitAt(battle, h.c, h.r); if (t && !seenByParty(battle, t)) t = null;
@@ -59123,7 +59133,7 @@ function fwView(S, fn) { const u = S && fwActor(S); if (!u || B.current(S) === u
 const fwUnit = (S, a) => { if (!S || !S.walk || !C.fwFree) return null; if (a && a.uid) { const u = B.U(S, a.uid); return u && !u.ai && C.fwFree(S, u) ? u : null; } return NETG() ? null : fwActor(S); };
 function fwOp(S, u, op, a) {
   const W = S.walk, T = id => id ? B.U(S, id) : null;
-  if (op === 'move') { const e = C.fwGo(S, u, a.c, a.r); if (e) return e; fwPump(); redraw(); return; }
+  if (op === 'move') { const e = C.fwGo(S, u, a.c, a.r); if (e) return e; fwPump(); if (!FWP) redraw(); else requestAnimationFrame(() => { try { if (battle === S) drawPanel(); } catch (x) {} }); return; } /* шаг — сразу в этом же клике (такт рисует поле), без лишней полной перерисовки (Ник 9.12: инпут-лаг) */
   if (op === 'stop') { C.fwStop(S, u); if (W) W.fwIdle = 0; redraw(); return; }
   if (op === 'next' || op === 'idle') { C.fwStop(S, u); const e = C.fwIdle(S); if (e) return e; fwPump(); redraw(); return; }
   if (op === 'hit') { const t = T(a.t); if (!t || t.dead) return 'не та цель'; if (B.dist(u, t) > 1) { const e = C.fwGo(S, u, t.c, t.r, {near: 1, act: {op: 'hit', t: t.id}}); if (e) return e; fwPump(); redraw(); return; } }
@@ -60740,7 +60750,7 @@ Object.assign(window.__kldv, {rest: kind => { closeModal(); const e = C.restOpen
   mtalk: id => { closeModal(); showMercTalk(id); }, say: (t, after) => { closeModal(); sayWin(t, after); }, mail: () => { closeModal(); showMail(); }});
 /* ---------- запуск ---------- */
 ready.then(() => { showTitle(); });
-window.addEventListener('pagehide', save);
+window.addEventListener('pagehide', () => saveNow()); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && g) try { saveNow(); } catch (e) {} });
 })();
 /* trinka_ui.js */
 /* Колдовство — тринька: сцена «Стол» в корчме (браузер). Логика и ИИ — trinka.js (сцена trk_table отдаёт raw.trk — вид стола).
