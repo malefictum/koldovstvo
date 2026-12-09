@@ -30246,10 +30246,20 @@ const heroById = (g, id) => (g.heroes || []).find(h => h && h.id === id) || null
 const okoClose = h => { try { if (C.faithOf && C.faithOf(h) === 'oko') return true; if (h.eq && h.eq.neck && C.signFaith && C.signFaith(h.eq.neck) === 'oko') return true; } catch (e) {} return false; };
 const CLS = ['tat', 'lovchiy', 'guslyar'];
 const STATS = {tat: {dex: 15, cha: 13, wis: 11, int: 11, str: 10, con: 12}, lovchiy: {dex: 15, wis: 13, con: 12, str: 11, int: 10, cha: 12}, guslyar: {cha: 15, dex: 13, int: 12, wis: 11, str: 10, con: 11}};
+/* юное лицо: ступень «юный» (C.FACE_AGE), не старуха и не дитя */
+C.youngFace = function (sex, key) { const all = (sex === 'f' ? C.PORTRAITS_F : C.PORTRAITS_M) || [], bad = (C.FACE_ELDER || []).concat(C.FACE_KID || []);
+  const L = all.filter(id => { const f = C.FACE_AGE && C.FACE_AGE[id]; return f && f.a === 1 && !bad.includes(id); }); return L.length ? L[hsh(key) % L.length] : ''; };
+const oldFace = id => { const f = C.FACE_AGE && C.FACE_AGE[id]; return !!((C.FACE_ELDER || []).includes(id) || (C.FACE_KID || []).includes(id) || (f && (f.a >= 3 || f.a === 0))); };
+/* старые сохранения: у постоянной девицы (банщицы) и у ушедшей с отрядом — юное лицо */
+C.youngFaceFix = function (g) { if (!g || !C.youngFace) return; try {
+  Object.values(g.kvReg || {}).forEach(r => { if (r && r.face && oldFace(r.face)) { const nf = C.youngFace(r.sex || 'f', r.key + r.n); if (nf) { const of = r.face; r.face = nf;
+    (g.mercs || []).forEach(m => { if (m && m.vesRun && m.name === r.n && m.portrait === of) m.portrait = nf; });
+    Object.values(g.kvLoc || {}).forEach(x => { if (x && x.n === r.n && x.face === of && x.at === r.at) x.face = nf; }); } } });
+  (g.mercs || []).forEach(m => { if (m && m.vesRun && oldFace(m.portrait)) m.portrait = C.youngFace(m.sex || 'f', m.mercId + m.name) || m.portrait; }); } catch (e) {} };
 C.vesRunOk = (g, h, r) => !!(r && h && h.kind !== 'merc' && r.at === g.loc && r.camp === g.camp && (r.visits || 0) >= K().TRUST && !okoClose(h) && !r.done && !r.cold);
 C.vesRunGo = function (g, h, r) {
   const cls = CLS[hsh(r.key + 'cls') % CLS.length];
-  const m = R.newHero({id: 'merc_vr_' + (hsh(r.key + day(g)) % 1e9).toString(36), name: r.n, portrait: r.face || (C.fightFace ? C.fightFace(r.sex || 'f', r.key + r.n) : ''), level: 1, cls, people: r.ppl || 'nolgrim', sex: r.sex || 'f', stats: STATS[cls]});
+  const m = R.newHero({id: 'merc_vr_' + (hsh(r.key + day(g)) % 1e9).toString(36), name: r.n, portrait: (r.face && !oldFace(r.face) ? r.face : C.youngFace(r.sex || 'f', r.key + r.n)) || (C.fightFace ? C.fightFace(r.sex || 'f', r.key + r.n) : ''), level: 1, cls, people: r.ppl || 'nolgrim', sex: r.sex || 'f', stats: STATS[cls]});
   Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g), mercId: 'vr_' + r.key, dead: false, vesRun: 1}); m.hp = m.hpMax; try { m.power = R.powerMax(m); } catch (e) {}
   g.mercs = g.mercs || []; g.mercs.push(m); r.done = 'run'; r.runDay = day(g);
   try { if (C.repAdd) C.repAdd(g, g.loc, -1, 'увели девицу из весёлого дома'); } catch (e) {}
@@ -30259,6 +30269,7 @@ C.vesRunGo = function (g, h, r) {
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) {
   const sc = so0.apply(this, arguments);
+  try { if (g && !g._yff) { g._yff = 1; C.youngFaceFix(g); } } catch (e) {}
   try {
     if (sc && id === 'kv_vesely' && g && g.heroes && Array.isArray(sc.choices)) {
       let i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0; const add = [];

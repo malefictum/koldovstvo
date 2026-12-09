@@ -26751,7 +26751,7 @@ C.kvAfter = function (g, h, o) {
     if (r.visits === K().VISITS && !r.n) {
       const sx = o.kind === 'vesely' && !o.guard ? 'f' : h.sex === 'f' ? 'm' : 'f'; /* Ник 6.12: в весёлом доме мальчиков нет */ let p = null; try { p = Q.person(g, sx, C.kvPpl ? C.kvPpl(g) : 'nolgrim'); } catch (e) {}
       r.n = (p && p.n) || (sx === 'f' ? 'Любава' : 'Ратша'); r.sex = sx; r.ppl = (p && p.ppl) || 'nolgrim';
-      try { const L = sx === 'f' ? (C.NEW_F || C.PORTRAITS_F || []) : (C.NEW_M || C.PORTRAITS_M || []); r.face = L.length ? L[(r.n.length * 7 + day(g)) % L.length] : ''; } catch (e) { r.face = ''; }
+      try { /* Ник 9.12: «она ж молодой должна быть» — лицо юное, не старухи */ r.face = C.youngFace ? C.youngFace(sx, r.key + r.n) : ''; if (!r.face) { const L = sx === 'f' ? (C.NEW_F || C.PORTRAITS_F || []) : (C.NEW_M || C.PORTRAITS_M || []); r.face = L.length ? L[(r.n.length * 7 + day(g)) % L.length] : ''; } } catch (e) { r.face = ''; }
       const t = fill(pick(sx === 'm' && o.kind === 'bansh' ? T.namedM : T.named[o.kind]), h, r); out.push(t); C.note(g, t);
     } else if (r.n) out.push(fill(pick(T.again), h, r));
   } } catch (e) { if (C.BF_DEBUG) console.error(e); }
