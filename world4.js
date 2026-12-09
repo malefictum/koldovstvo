@@ -31017,9 +31017,12 @@ const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.leng
 const pick = (L, s) => L[hsh(s) % L.length];
 const first = n => String(n || '').split(' ')[0];
 C.HK_LBL = {fate: 'как выйдет', no: 'беречься', yes: 'хочу ребёнка'};
-const wishOf = h => (h && ['fate', 'no', 'yes'].includes(h.kidWish) ? h.kidWish : 'fate');
+/* Ник 9.12: по умолчанию всегда «беречься»; другое — только выбрано в сцене с ночью и только на этот день */
+let DAYG = null;
+const wishOf = h => (h && ['fate', 'no', 'yes'].includes(h.kidWish) && h.kidWishDay != null && DAYG && h.kidWishDay === day(DAYG) ? h.kidWish : 'no');
 C.hkWish = wishOf;
-C.hkSet = (h, w) => { if (h && C.HK_LBL[w]) h.kidWish = w; };
+C.hkSet = (h, w, g) => { if (h && C.HK_LBL[w]) { h.kidWish = w; if (g) DAYG = g; h.kidWishDay = day(DAYG); } };
+C.hkDay = g => { if (g) DAYG = g; };
 /* ---------- окончания ---------- */
 const YES = ['Ты чувствуешь, что он вот-вот, — и обхватываешь его ногами, скрестив их у него на пояснице, не давая отстраниться: «Останься. Во мне». Он вздрагивает всем телом и отдаёт тебе себя до последней капли, глубоко, горячо, — и ты чувствуешь это тепло внутри, как глоток мёда, разливающийся по животу. Потом ты долго лежишь, не размыкая ног, подложив под бёдра свёрнутую рубаху, как учили бабки, и держишь ладонь на животе, будто там уже кто-то есть.',
   '«Хочу от тебя ребёнка», — шепчешь ты ему в самое ухо, и от этих слов он теряет голову: прижимает тебя к себе так, что трещат рёбра, и замирает глубоко в тебе, долго, с хриплым стоном. Ты чувствуешь каждый его толчок, каждую волну тепла — и держишь его, пока он не обмякнет. Потом он целует твой живот — осторожно, как святыню, — и вы засыпаете, а его ладонь так и лежит у тебя под пупком.',
@@ -31031,7 +31034,7 @@ const NO = ['В последний миг он отстраняется, как 
   'Ты сама отталкиваешь его в последний миг ладонями в грудь — «нельзя, помнишь?» — и он стонет, уткнувшись тебе в шею, а потом смеётся: «Строгая». Ты вытираешь живот краем рубахи и прячешь улыбку.'];
 const MISS = ['Он не успевает. Ты чувствуешь это раньше, чем он сам понимает, — горячо, глубоко, — и замираешь. «Прости», — шепчет он, белый как мел. Ты долго смотришь в темноту, положив ладонь на живот. Что будет — то будет.',
   '«Сейчас… сейчас…» — и не успевает: вздрагивает в тебе и замирает, виноватый, как мальчишка. Ты не ругаешься. Только считаешь про себя дни до новой луны.'];
-C.hkEnding = function (g, h, p, t, n, salt) { if (!g || !h || h.sex !== 'f') return ''; const w = wishOf(h); if (w === 'fate') return '';
+C.hkEnding = function (g, h, p, t, n, salt) { DAYG = g || DAYG; if (!g || !h || h.sex !== 'f') return ''; const w = wishOf(h); if (w === 'fate') return '';
   const safeCup = C.heroineSafe && h.noKidTo && day(g) <= h.noKidTo;
   const pre = h._hk && h._hk.d === day(g) ? h._hk : null;
   if (w === 'yes') { h._hk = {d: day(g), safe: false, yes: true}; return pick(YES, salt + 'hky') + (safeCup ? ' Только отвар пустоцвета ещё в тебе — эту луну он не пустит. Ты знаешь это и всё равно держишь его.' : ''); }
@@ -31043,28 +31046,28 @@ const today = (g, h) => h && h._hk && h._hk.d === day(g) ? h._hk : null;
 const noKid = (g, h) => { const x = today(g, h); return x ? !!x.safe : !!(h && h.sex === 'f' && wishOf(h) === 'no'); };
 const wantKid = (g, h) => { const x = today(g, h); return x ? !!x.yes : !!(h && h.sex === 'f' && wishOf(h) === 'yes'); };
 /* решить заранее — до того, как игра бросит кости на дитя (kvAfter → kvMaybeKid идёт раньше текста ночи) */
-if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { try { if (g && h && h.sex === 'f' && h.kind !== 'merc' && o && o.p && o.p.sex === 'm' && wishOf(h) !== 'fate') { const w = wishOf(h);
+if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { DAYG = g || DAYG; try { if (g && h && h.sex === 'f' && h.kind !== 'merc' && o && o.p && o.p.sex === 'm' && wishOf(h) !== 'fate') { const w = wishOf(h);
     const t = C.manLove ? C.manLove(g, Object.assign({}, o.ref || {}, {n: o.p.n, sex: 'm'})) : 'steady', miss = w === 'no' && t === 'quick' && hsh(String(o.p.n) + day(g) + h.id + 'miss') % 4 === 0;
     h._hk = {d: day(g), safe: w === 'no' && !miss, yes: w === 'yes'}; } } catch (e) {} return ka0.apply(this, arguments); }; }
-if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { if (noKid(g, h)) return null; const r = mk0.apply(this, arguments); if (!r && wantKid(g, h)) return mk0.apply(this, arguments); return r; }; }
-if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { let hh = null; try { const rr = (g.folkRel || {})[key]; hh = rr && (g.heroes || []).find(x => x.id === rr.who); } catch (e) {}
+if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { DAYG = g || DAYG; if (noKid(g, h)) return null; const r = mk0.apply(this, arguments); if (!r && wantKid(g, h)) return mk0.apply(this, arguments); return r; }; }
+if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { DAYG = g || DAYG; let hh = null; try { const rr = (g.folkRel || {})[key]; hh = rr && (g.heroes || []).find(x => x.id === rr.who); } catch (e) {}
   if (hh && noKid(g, hh)) { const kr = C.kidsRand; C.kidsRand = () => 0.999999; try { return kn0.apply(this, arguments); } finally { C.kidsRand = kr; } }
   const r = kn0.apply(this, arguments); try { const rr = (g.folkRel || {})[key], h = rr && (g.heroes || []).find(x => x.id === rr.who); if (!r && wantKid(g, h)) return kn0.apply(this, arguments); } catch (e) {} return r; }; }
 /* ---------- кнопка в сцене, где ночь ---------- */
 const NIGHT = /^(Остаться на ночь|Остаться дома на ночь|Провести ночь|Заночевать у|[^:]{1,30}: позвать молодца|[^:]{1,30}: к знатным гулякам|[^:]{1,30}: к вышибале)/;
 const so0 = C.sceneOf;
-C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+C.sceneOf = function (g, id) { DAYG = g || DAYG; const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || !Array.isArray(sc.choices) || !sc.choices.some(c => c && NIGHT.test(c.label || c.t || ''))) return sc;
     const W = (C.alive(g) || []).filter(h => h.sex === 'f' && h.kind !== 'merc' && !h.lich); if (!W.length) return sc;
     if (id === 'kv_local' && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur); if (r && r.sex !== 'm') return sc; } /* Ник 6.12: с подругой о детях не спрашивают */
     const at = sc.choices.findIndex(c => c && NIGHT.test(c.label || c.t || ''));
-    W.forEach((h, k) => { const w = wishOf(h), nx = w === 'fate' ? 'no' : w === 'no' ? 'yes' : 'fate';
+    W.forEach((h, k) => { const w = wishOf(h), nx = w === 'no' ? 'yes' : w === 'yes' ? 'fate' : 'no';
       sc.choices.splice(at + k + 1, 0, {i: 910000 + k, t: '', free: 1, own: h.id, label: `${W.length > 1 ? h.name + ': ' : ''}этой ночью — ${C.HK_LBL[w]} (сменить на «${C.HK_LBL[nx]}»)`,
-        do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); C.hkSet(hh, nx); C.note(g2, `${hh.name}: этой ночью — ${C.HK_LBL[nx]}.`); return id; }}); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); C.hkSet(hh, nx, g2); C.note(g2, `${hh.name}: этой ночью — ${C.HK_LBL[nx]}.`); return id; }}); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 /* в «Состоянии» героини — что решено */
-if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
-  try { if (Array.isArray(out) && h && h.sex === 'f' && h.kind !== 'merc' && wishOf(h) !== 'fate') out.push({t: 'ночью: ' + C.HK_LBL[wishOf(h)], cls: '', why: wishOf(h) === 'yes' ? 'Мужчина остаётся в ней до конца — понести вероятнее.' : 'Мужчина отстраняется в последний миг. Быстрый и пылкий иногда не успевает.'}); } catch (e) {}
+if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { DAYG = g || DAYG; const out = hst.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && h.sex === 'f' && h.kind !== 'merc' && wishOf(h) !== 'no') out.push({t: 'ночью: ' + C.HK_LBL[wishOf(h)], cls: '', why: wishOf(h) === 'yes' ? 'Мужчина остаётся в ней до конца — понести вероятнее.' : 'Мужчина отстраняется в последний миг. Быстрый и пылкий иногда не успевает.'}); } catch (e) {}
   return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
