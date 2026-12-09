@@ -6880,19 +6880,19 @@ C.dcGive = function (g, j) { const d = C.dcMake(g, j); if (!d) return ''; const 
 C.dcOut = j => { const d = j && j.dcase; if (!d) return []; return [0, 1, 2].filter(i => d.got.some(k => d.traits[i][k] !== d.deed[k])); };
 C.dcSheet = function (j) { const d = j && j.dcase; if (!d) return ''; const S = j.suspects || [];
   const KEYS = keysOf(j); const who = S.map((p, i) => `${p.n}, ${p.role}: ${KEYS.map(k => hasW(TR[k].has[d.traits[i][k]], p.sex)).join(', ')}`).join('; ');
-  const clues = d.got.map(k => gotLine(j, k)).join(' ');
+  const clues = d.got.map(k => hasW(TR[k].has[d.deed[k]], 'm')).join(', ');
   const lie = d.liar && d.liar.wit && S[d.liar.who] ? ` Со слов ${d.liar.wit}: ${S[d.liar.who].n} всю ту ночь ${S[d.liar.who].sex === 'f' ? 'была' : 'был'} на виду. Слово — не след.` : '';
-  return `Лист дела. Подозреваемые — ${who}.` + (clues ? ' Что нашли: ' + clues : ' Улик пока нет.') + lie; };
+  return `Лист дела. Подозреваемые — ${who}.` + (clues ? ` Что известно о виноватом: ${clues}.` : ' Улик пока нет.') + lie; };
 /* шаг пройден — улика вместо «снимает подозрение» */
 const EVID = /сапог|подковк|лапт|поршн|нитк|левш|левой рук|правш|клок|волос|дёгт|хрома/i;
 if (Q.GMCLUE) Q.GMCLUE.investigate = [];
 const res0 = Q.resolve;
-Q.resolve = function (g, j, o) { const st = j ? j.stage : 0, n0 = j && j.notes ? j.notes.length : 0; const r = res0.apply(this, arguments);
+Q.resolve = function (g, j, o) { const st = j ? j.stage : 0, n0 = j && j.notes ? j.notes.length : 0, self = this, args = arguments; const r = swapVic(j, () => res0.apply(self, args));
   try { if (j && j.kind === 'investigate' && j.suspects) { C.dcMake(g, j); j.cleared = [];
       /* чужие «улики» с приметами (сапог с подковкой, нитка…) спорили бы с делом — в расследовании их не берём */
       for (let i = j.notes.length - 1; i >= n0; i--) if (EVID.test(j.notes[i]) && !/^Улика:/.test(j.notes[i])) j.notes.splice(i, 1);
       for (let i = j.notes.length - 1; i >= n0; i--) if (/^Новая улика снимает подозрение/.test(j.notes[i])) j.notes.splice(i, 1);
-      if (j.stage > st && j.lastOk) { const t = C.dcGive(g, j); if (t) j.notes.push(t); } } } catch (e) {}
+      if (j.stage > st && j.lastOk) { const t = C.dcGive(g, j); if (t) { const a = (g.lastCheck && g.lastCheck.hero) || (C.alive ? C.alive(g)[0] : null), nm = a && a.name ? String(a.name).split(' ')[0] : ''; const c0 = t.replace(/^Улика:\s*/, ''), c1 = c0.charAt(0).toUpperCase() + c0.slice(1), lead = ['замечает то, мимо чего прошли бы другие.', 'останавливается и показывает: вот.', 'присматривается — и находит.'][(j.stage + (j.dcase.v || 0)) % 3]; j.notes.push(nm ? `${nm} ${lead} ${c1}` : t); } } } } catch (e) {}
   return r; };
 /* развязка: обвинить любого; «смотреть, кто дрогнет»; лист дела — в каждой сцене дела */
 const fc0 = Q.finChoices;
@@ -6904,8 +6904,11 @@ Q.finChoices = function (g, j) { const out = fc0.apply(this, arguments);
         else jj.notes.push('Все трое смотрят прямо — и каждый теперь настороже. Решать придётся по тому, что есть.');
         return 'q_site'; }}); } } catch (e) {}
   return out; };
+/* в расследовании «след» и «погоня» — за виноватым, а не за пострадавшим (тексты дел писаны про пропавшего) */
+const GUILTY = {n: 'виноватый', g: 'виноватого', d: 'виноватому', a: 'виноватого', i: 'виноватым', p: 'виноватом', sex: 'm'};
+const swapVic = (j, f) => { const k = j && j.kind === 'investigate' && j.stages && j.stages[j.stage]; if (!k || !/^(tracks|chase|search)$/.test(k) || !j.v) return f(); const v0 = j.v.vic; j.v.vic = GUILTY; try { return f(); } finally { j.v.vic = v0; } };
 const qs0 = Q.SCENES.q_site;
-Q.SCENES.q_site = function (g) { const sc = qs0.apply(this, arguments);
+Q.SCENES.q_site = function (g) { const self = this, args = arguments, jj = Q.byId(g, g.curJob); const sc = swapVic(jj, () => qs0.apply(self, args));
   try { const j = Q.byId(g, g.curJob); if (j && j.kind === 'investigate' && j.suspects && sc && Array.isArray(sc.lines)) { C.dcMake(g, j); const t = C.dcSheet(j); if (t) sc.lines.push(['n', t]); } } catch (e) {}
   return sc; };
 Object.values(C.CAMPS || {}).forEach(cm => { if (cm.scenes && cm.scenes.q_site === qs0) cm.scenes.q_site = Q.SCENES.q_site; });
@@ -53214,7 +53217,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092132"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092132"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092132"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092132"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092132"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092146"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092146"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092146"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092146"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092146"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
