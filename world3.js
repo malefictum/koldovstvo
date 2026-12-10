@@ -25943,7 +25943,7 @@ C.walkFinish = function (g, S) {
   /* Ник 10.12: «кнопки подождать до вечера перезагружают всё заново — способ обхода»: в поле и на месте дела ждём на месте —
      время идёт, темнеет или светает, а поле, враги, звенья и сделанное остаются как были (снимок) */
   if (E.k === 'wait' && Wk.wild && !Wk.dg && g.twalk && !E.sleep) { const t = g.time % 4, k = E.to === 'night' ? (3 - t + 4) % 4 : E.to === 'eve' ? (2 - t + 4) % 4 : (4 - t) % 4;
-    passMin(g, Wk); if (k) C.pass(g, k); const nt = !!C.isNight(g); S.over = null; Wk.end = null; Wk._roll = {}; Wk.night = nt; g.twalk.night = nt; g.twalk.time = g.time; g.twalk.day = g.day; if (S.field) S.field.night = nt;
+    passMin(g, Wk); if (k) C.pass(g, k); const nt = !!C.isNight(g); S.over = null; Wk.end = null; Wk._roll = {}; S.acted = false; S.bonus = false; S.moved = 0; Wk.night = nt; g.twalk.night = nt; g.twalk.time = g.time; g.twalk.day = g.day; if (S.field) S.field.night = nt;
     try { if (BF.touch) BF.touch(S); } catch (e) {}
     try { B.log(S, E.to === 'night' ? 'Пережидаете в укрытии до темноты. Сумерки густеют, лес затихает.' : E.to === 'eve' ? 'Пережидаете в тени до сумерек. Солнце садится за деревья.' : 'Ночь тянется долго; наконец светает.', 'round'); } catch (e) {}
     g.twalk.snap = pack(S); g.twalk.ret = 1; const sp = C.walkSpec(g); try { if (Wk.jf && C.Q) { const j = C.Q.byId(g, Wk.jf); if (j) { sp.jf = j.id; sp.title = C.Q.title(j); } } } catch (e) {} return {battle: sp}; }
@@ -29205,7 +29205,7 @@ C.walkDoX.wFind = (S, u, a, t, g) => { const x = at(S, a.p); if (!x || !x.wf) re
 const ce0 = B.checkEnd;
 B.checkEnd = function (S) {
   try { if (S && S.walk && S.walk.wild && S.walk.fight && !S.over) { const live = S.units.some(u => u.side === 'foe' && B.active(u) && u.c != null), mine = heroes(S).length;
-      if (mine && !live) { const Wk = S.walk; Wk.fight = 0; Wk.hot = 0; Wk.alarm = 0; S.order = (S.order || []).filter(id => { const u = B.U(S, id); return u && u.side === 'party'; });
+      if (mine && !live) { const Wk = S.walk; Wk.fight = 0; Wk.hot = 0; Wk.alarm = 0; S.acted = false; S.bonus = false; S.moved = 0; S.order = (S.order || []).filter(id => { const u = B.U(S, id); return u && u.side === 'party'; });
         S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); lg(S, 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.', 'round'); return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return ce0.apply(this, arguments);
 };

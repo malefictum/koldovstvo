@@ -2357,7 +2357,7 @@ C.battleEnd = function (g, S, spec) {
   try { res = be0.apply(this, arguments); } finally { C.walkClose = wc0; }
   try { const alive = (C.alive(g) || []).length;
     if (res && res.won && alive) {
-      S.over = null; Wk.fight = 0; Wk.hot = 0; Wk.end = null;
+      S.over = null; Wk.fight = 0; Wk.hot = 0; Wk.end = null; S.acted = false; S.bonus = false; S.moved = 0;
       (S.units || []).forEach(u => { if (u.side === 'foe' && (u.dead || u.down)) { u.side = 'civ'; u.looted = 1; if (u.civ) u.civ.hostile = 0; } if (u.side === 'party') { u.pose = 'stand'; } });
       g.twalk.snap = C.walkPack(S); g.twalk.ret = 1;
       try { B.log && B.log(S, 'Бой кончен. Отдышались — и дальше, по своим делам.', 'round'); } catch (e) {}
@@ -6581,7 +6581,9 @@ const C = G.C, B = G.B; if (!C || !B || !C.walkTick) return;
 const NM = {held: 'оковы', sleep: 'сон', fear: 'страх', charm: 'очарование'};
 const wt0 = C.walkTick;
 C.walkTick = function (S) { const r = wt0.apply(this, arguments);
-  try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) return r; const rn = Wk.rnd || 0; if (Wk._condR === rn) return r; const steps = Wk._condR == null ? 1 : Math.max(1, Math.min(10, rn - Wk._condR)); Wk._condR = rn;
+  try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) { if (Wk && Wk.fight) Wk._wasFight = 1; return r; }
+    /* Ник 10.12: после схватки «Основное действие уже потрачено» висело на всём — вне боя оно снова свободно */
+    if (Wk._wasFight) { Wk._wasFight = 0; S.acted = false; S.bonus = false; S.moved = 0; } const rn = Wk.rnd || 0; if (Wk._condR === rn) return r; if (S.acted && Wk._condR != null) { S.acted = false; S.bonus = false; } const steps = Wk._condR == null ? 1 : Math.max(1, Math.min(10, rn - Wk._condR)); Wk._condR = rn;
     (S.units || []).forEach(u => { const c = u.conds; if (!c || u.dead) return;
       for (const k of Object.keys(NM)) { const x = c[k]; if (!x || typeof x !== 'object' || x.n == null) continue;
         let gone = false; for (let i = 0; i < steps && !gone; i++) { if (x.each && B.saveRoll && B.saveRoll(u, x.save, x.dc)) gone = true; else { x.n--; if (x.n <= 0) gone = true; } }
