@@ -211,7 +211,7 @@ button{font:inherit;cursor:pointer}
 .bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .bi{display:grid;justify-items:center;gap:2px;padding:6px 4px;border:1px solid rgba(107,85,55,.5);border-radius:6px;background:rgba(43,33,23,.08);text-align:center;font-size:12px;line-height:1.2;color:var(--ink-2)}
 .bi.on{border-color:#b08a4a;background:rgba(201,163,92,.18)}
-.bi canvas{width:48px;height:48px}.bi{position:relative}.tlr-msg{margin:6px 0;padding:8px 12px;border-left:3px solid var(--gold,#b08a3e);font-style:italic}.bi canvas.ipw{position:absolute;top:3px;right:3px;width:18px;height:18px;opacity:.9}.hprose{margin:4px 0 6px;font:italic 14px/1.45 var(--t-text);color:var(--ink-2)}
+.bi canvas{width:48px;height:48px}.bi{position:relative}.checksay{border-left:2px solid #7a9a5a;padding-left:10px;margin:6px 0}.checksay.bad{border-left-color:#a04a3a}.checksay p,.checksay .ln{margin:4px 0}.tlr-msg{margin:6px 0;padding:8px 12px;border-left:3px solid var(--gold,#b08a3e);font-style:italic}.bi canvas.ipw{position:absolute;top:3px;right:3px;width:18px;height:18px;opacity:.9}.hprose{margin:4px 0 6px;font:italic 14px/1.45 var(--t-text);color:var(--ink-2)}
 .sico{width:36px;height:36px;vertical-align:middle;margin-right:6px}
 .grp2{font:700 10px var(--t-label);letter-spacing:.1em;text-transform:uppercase;color:var(--brass);opacity:.75;margin-top:4px}
 .march{display:flex;gap:6px;flex-wrap:wrap}.march .btn{flex:1;text-align:center}
@@ -53224,7 +53224,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612101849"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612101849"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612101849"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612101849"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612101849"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612101853"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612101853"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612101853"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612101853"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612101853"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55560,8 +55560,10 @@ const checkFull = chk => [checkText(chk)].concat(Array.isArray(chk.apvLines) ? c
 /* Ник 2.12: «результаты проверок не выглядят как часть нарратива — просто ярлык». Когда есть рассказ исхода (chk.say, apvLines),
    серую строку с бросками сводим к короткому слову (кто и чем кончилось), а числа оставляем во всплывающей подсказке */
 function checkHTML(chk) { const story = !!(chk.say || (Array.isArray(chk.apvLines) && chk.apvLines.length));
-  const short = chk.groupLine ? chk.groupLine : `${chk.hero ? chk.hero.name + ' — ' : ''}${chk.ok ? 'удалось' : 'не вышло'}${chk.helpSay ? '. ' + chk.helpSay : ''}`;
-  return `<div class="check ${chk.ok ? '' : 'bad'}" title="${esc(checkText(chk))}">${esc(story ? short : checkText(chk))}</div>${apvLinesHTML(chk)}${chk.say ? lineHTML(['n', chk.say]) : ''}`; }
+  /* Ник 10.12: «концовки не литературные» — когда исход рассказан словами, ярлыка «X — не вышло» нет: только рассказ, с тонкой чертой
+     удачи или неудачи слева; числа броска — во всплывающей подсказке */
+  if (story) return `<div class="checksay ${chk.ok ? 'ok' : 'bad'}" title="${esc(checkText(chk))}">${apvLinesHTML(chk)}${chk.say ? lineHTML(['n', chk.say]) : ''}${chk.helpSay ? lineHTML(['n', chk.helpSay]) : ''}</div>`;
+  return `<div class="check ${chk.ok ? '' : 'bad'}" title="${esc(checkText(chk))}">${esc(checkText(chk))}</div>`; }
 /* подпись проверки под кнопкой: навык, сложность, кто бросит — как в сценах мест */
 /* правило Ника: в интерфейсе только слова — сложность словом (C.dcWord), без числа прибавки бросающего */
 const dcW = dc => (C.dcWord ? C.dcWord(dc) : 'сложность ' + dc), uiW = t => (C.uiWords ? C.uiWords(t) : t);
@@ -56087,8 +56089,8 @@ function showScene(id, talk) {
   const lbox = !dmap && C.LEARN_SET && C.LEARN_SET[id] ? learnBox(id, sc) : '';
   if (lbox) lines = lines.filter(l => !/: очков профессий — |учится \(«/.test(l[1]));
   $('#main').innerHTML = `<div class="screen scene"><div class="bg${dmap ? ' dg' : ''}" style="background-image:${sceneBg(sc, bg)}">${dmap ? '<canvas class="dmap"></canvas>' : ''}<h2>${esc(sc.title)}</h2>${sface ? `<div class="sface">${faceHTML(sface.id, 'bigface').replace('width="96" height="96"', 'width="192" height="192"')}<div class="sfn"><b>${esc(sface.n || '')}</b>${sface.sub ? `<small>${esc(sface.sub)}</small>` : ''}${sface.mood ? `<em class="sfm">${esc(sface.mood)}</em>` : ''}</div></div>` : ''}</div>
-   <div class="body${lbox ? ' haslearn' : ''}"><div class="lines">${SPL ? splitBar() : ''}${voiceHTML(vce)}${newsHTML(nws, lines, chk)}${lines.map(lineHTML).join('')}${people}
-   ${chk ? checkHTML(chk) : ''}
+   <div class="body${lbox ? ' haslearn' : ''}"><div class="lines">${SPL ? splitBar() : ''}${voiceHTML(vce)}${newsHTML(nws, lines, chk)}${chk && chk.say ? checkHTML(chk) : ''}${lines.map(lineHTML).join('')}${people}
+   ${chk && !chk.say ? checkHTML(chk) : ''}
    ${ups.map(u => `<div class="check">${esc(u.hero)} достигает ${u.level}-го уровня (+${u.hp} хитов${u.profPts ? `, +${u.profPts} очк. профессий` : ''})${u.lesson ? `. Можно выучить новое заклинание — ${esc(C.teacherWhere ? C.teacherWhere(u.cls) : 'у наставника')}` : ''}.</div>`).join('')}
    ${SAYS.filter(x => x.sid === id).slice(-8).map(x => x.html).join('')}</div>${lbox}<div class="choices${lbox ? ' lchoices' : ''}">${NET() ? `<div class="votebar" id="votebar"></div>${myHeroes().length ? `<label class="claim note">Проверку бросает: <select id="claimSel"><option value="">лучший в отряде</option>${myHeroes().map(h => `<option value="${h.id}" ${CLAIM === h.id ? 'selected' : ''}>${esc(h.name)} — беру на себя</option>`).join('')}</select></label>` : `<div class="hint">${C.alive(g).length ? 'У вас нет героя за этим столом — можно смотреть и говорить.' : 'Отряд пал. Посадите нового героя.'}</div>`}` : ''}${hub && !who ? sc.people.map(p => `<button class="btn ch" data-talk="${p}"><span class="ui-i i-chat"></span><span class="ct">Подойти: ${esc(shortName(p))}</span></button>`).join('') : ''}${choices.filter(c => c.who).map(c => choiceBtn(id, c)).join('')}${hub && who ? `<button class="btn ch" data-talk=""><span class="ui-i i-steps"></span><span class="ct">Отойти</span></button>` : ''}${menuHTML(id, choices.filter(c => !c.who && !(lbox && c.learn)))}</div></div></div>`;
   paintFaces($('#main')); paintIcons($('#main')); bindFolds($('#main')); if (lbox) bindLearn(id, sc);

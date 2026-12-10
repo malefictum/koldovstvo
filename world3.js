@@ -34978,6 +34978,10 @@ const endDo = (j, k) => (g2) => {
   if (E.fight) { jj.fightFor = 'final'; if (E.thr && Q.THREAT[E.thr]) jj.thr = E.thr; jj.thread.fight = 1; return Q.battle(g2, jj, E.fight); }
   let ok = true;
   if (E.check) { const [stat, skill, add] = E.check; const r = C.bestCheck(g2, stat, skill, Q.dc(g2, jj, add || 0)); g2.lastCheck = r; ok = r.ok;
+    /* Ник 10.12: исход проверки — рассказом, а не ярлыком «не вышло» и общим «Складно говоришь, да не про то» */
+    try { const who = (c[x.S.giver] || c[x.S.vic] || {}), h = r.hero; if (h) { const nm = h.name, f = h.sex === 'f', wn = who.n ? String(who.n).split(' ')[0] : '';
+      if (!ok && E.bad) r.say = call(E.bad, c);
+      else if (ok) r.say = QT.okSay(skill, nm, f, wn, jj.id + '|' + k); r.apvLines = null; } } catch (e) {}
     if (!ok && E.failFight) { jj.fightFor = 'final'; jj.thread.fight = 1; jj.thread.ok = 0; jj.notes.push(call(E.bad, c)); return Q.battle(g2, jj, E.failFight); } }
   jj.thread.ok = ok ? 1 : 0;
   if (E.src) jj.src = E.src;
@@ -35005,6 +35009,15 @@ Q.finish = function (g, j, text, mul, ex) {
   if (!t || !E) return;
   QT.after(g, t, j, E, c);
 };
+const OKSAY = {
+  talk: ['{h} говорит негромко и долго, не торопя {w_a}, — и {w} наконец поднимает глаза.', 'Слова у {h_g} находятся нужные, простые, — {w} слушает и больше не спорит.', '{h} берёт {w_a} за руку и говорит то, что сказала бы родная душа.'],
+  faith: ['{h} шепчет старые слова — и воздух в избе становится легче.', 'Обряд {h} ведёт без запинки, будто делал{a} это всю жизнь.'],
+  wild: ['{h} ведёт так, как учила дорога: тихо, по приметам, не сбиваясь.', 'Руки у {h_g} знают своё дело — ни одного лишнего движения.'],
+  _: ['У {h_g} выходит — спокойно и наверняка.', '{h} делает всё как надо, и дело идёт.']};
+QT.okSay = (skill, nm, f, wn, salt) => { const k = /Дипломат|Убежд|Обман|Запуг|Выступ/.test(skill) && wn ? 'talk' : /Вера|Знахар|Магия/.test(skill) ? 'faith' : /Выжив|Скрыт|Атлет|Поиск/.test(skill) ? 'wild' : '_';
+  const L = OKSAY[k]; let x = 0; for (const ch of String(salt)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; let t = L[x % L.length];
+  const D = s => { try { return C.Q.decl(s, f ? 'f' : 'm'); } catch (e) { return {g: s, a: s}; } }, W = s => { try { return C.Q.decl(s, 'f'); } catch (e) { return {a: s}; } };
+  return t.replace(/\{h_g\}/g, D(nm).g || nm).replace(/\{h\}/g, nm).replace(/\{w_a\}/g, wn ? (W(wn).a || wn) : 'её').replace(/\{w\}/g, wn).replace(/\{a\}/g, f ? 'а' : ''); };
 const WON = {
   undead: ['Когда всё стихло, в избе пахнет воском и холодом. То, что держалось здесь, больше не встанет — но проводить по-доброму уже не вышло.', 'Мёртвое легло, как ему и положено. Только по-хорошему, словом, не получилось — пришлось железом.'],
   bandits: ['Слово не взяло — взяло железо. Когда всё кончено, на земле стонут раненые, а остальные разбежались.', 'Договориться не вышло — вышло отбиться. Дело сделано, но мирным его не назовёшь.'],
