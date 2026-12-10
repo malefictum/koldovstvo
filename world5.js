@@ -5705,7 +5705,7 @@ const HELLO = {
 const LIFE = ['«Сено нынче худое — дожди. Скотину чем кормить зимой, не знаю».', '«Волки к самым дворам подходят. Собак держим злых».', '«Мельник опять за помол цену поднял. Совести нет».',
   '«Сын в город подался. Пишет — хорошо. А кто его знает».', '«Пчёлы роятся рано — к тёплой осени, старики говорят».', '«Лес тут смирный, а за оврагом — не ходите в сумерки».'];
 
-const talkPop = (S, t, lines) => { S.walk.talkPop = {name: nm(t), face: t.portrait || (t.civ && t.civ.face) || '', lines}; };
+const talkPop = (S, t, lines) => { S.walk.talkPop = {name: nm(t), face: t.portrait || (t.civ && t.civ.face) || '', lines: lines.map(l => (typeof l === 'string' ? l : l.who === 'h' ? '— ' + l.text : l.text))}; }; /* окно ждёт строки (ui.js walkTalkPop) */
 
 /* ---------- кнопки: убрать лишнее, поставить своё ---------- */
 const wa0 = C.walkActs;
@@ -6055,4 +6055,39 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
 /* подсказка «где учат» — теперь в корчме */
 if (C.profWhere) { const pw0 = C.profWhere; C.profWhere = id => (id === 'povar' ? 'корчмарь (в городе — выше ступень)' : pw0(id)); }
 C.COOK_TEACH_WHO = WHO;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* gear_noise.js */
+/* Колдовство — вещи шумят (Ник 10.12: «учтены ли штрафы шума от предметов?»).
+   Было: шаг громче только от тяжёлого доспеха, обуви и коня (bf_search.js: BF.stepNoise); пояс, колокольчик, «бесшумность»
+   на доспехе влияли лишь на проверку Скрытности, а то, на сколько шагов тебя слышат враги, не меняли.
+   Стало — в шаге (на сколько шагов слышно):
+   • пояс: ратный с кольцами звякает, ремень поскрипывает (belt_slot.js: noise);
+   • железо на руках и ногах (кольчужные рукавицы, поножи), большой или окованный щит — бряцают;
+   • колокольчик в суме — звенит; гусли за спиной — гудят струнами;
+   • «Бесшумность» на доспехе или обуви — глушит шаг; мягкие сапоги — уже учтены.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !B.BF || !B.BF.stepNoise) return;
+const BF = B.BF, base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const it = id => { try { return id ? R.item(base(id)) : null; } catch (e) { return null; } };
+const METAL = /kolchuzh|plast|zhelez|kovan|stal|cheshu|bron|naruch/;
+C.gearNoise = function (h) { if (!h || !h.eq) return 0; let n = 0; const eq = h.eq;
+  try { if (C.beltNoise) n += C.beltNoise(h) * 0.5; } catch (e) {}
+  ['hands', 'legs'].forEach(k => { if (eq[k] && METAL.test(String(base(eq[k])))) n += 0.5; });
+  const sh = it(eq.shield); if (sh && ((sh.weight_kg || 0) >= 6 || METAL.test(String(sh.id)))) n += 0.5;
+  const inv = h.inv || []; if (inv.some(x => base(x) === 'bz_kolokolchik')) n += 1.5; if (inv.some(x => /^gusli/.test(String(base(x))))) n += 0.5;
+  try { if (C.sumProp) n -= C.sumProp(h, 'besshumnost', ['body', 'feet', 'legs']); } catch (e) {}
+  return n; };
+const sn0 = BF.stepNoise;
+BF.stepNoise = function (u) { const n = sn0.apply(this, arguments); try { return Math.max(1, n + C.gearNoise(u && u.ref)); } catch (e) { return n; } };
+/* круг шума на прогулке — из того же счёта */
+if (C.walkNoiseR) { const wn0 = C.walkNoiseR; C.walkNoiseR = function (S, u) { const r = wn0.apply(this, arguments); try { return Math.max(0, Math.round(r + C.gearNoise(u && u.ref))); } catch (e) { return r; } }; }
+/* и Скрытность: колокольчик и железо на руках-ногах мешают таиться (пояс и бесшумность — уже в belt_slot.js, magic.js) */
+{ const sk0 = R.skill; R.skill = function (h, skill) { let v = sk0.apply(this, arguments);
+  try { if ((skill === 'Скрытность' || skill === 'Бесшумность') && h && h.eq && h.kind !== 'merc') { const inv = h.inv || []; if (inv.some(x => base(x) === 'bz_kolokolchik')) v -= 1;
+    ['hands', 'legs'].forEach(k => { if (h.eq[k] && METAL.test(String(base(h.eq[k])))) v -= 1; }); } } catch (e) {}
+  return v; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
