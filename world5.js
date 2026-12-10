@@ -5946,6 +5946,25 @@ if (C.forestRags) { const fr0 = C.forestRags; C.forestRags = (g, h) => fr0(g, h)
       : `В селе на ${nm} глядят с жалостью. Какая-то баба качает головой: «Ох, горемык${many ? 'и' : 'а'}… И где ж ${many ? 'вас' : F(rag[0], 'тебя', 'тебя')} так обобрали?»`]]); } catch (e) {}
   return sc; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+/* ---------- переодевание (Ник 10.12: «защиту от дождя и холода учти — в открытой местности пусть герой переодевается»):
+   в пути в дождь, снег, метель — из сумы надевают наряд, что лучше греет (и плащ, если не надет); в селе и городе в погожий день —
+   обратно в прежний (наряд плясуньи, шелка, листья). Наёмники — так же. Без DOM. */
+(function (G) { const R = G.R, C = G.C; if (!R || !C || !C.pass || !C.coverOf) return;
+  const BAD = {rain: 1, downpour: 1, snow: 1, blizzard: 1};
+  const covWith = (h, id) => { const o = h.eq.dress; h.eq.dress = id; let c = 0; try { c = C.coverOf(h); } finally { h.eq.dress = o; } return c; };
+  const dressesIn = h => [...new Set((h.inv || []).filter(id => { try { return C.wearSlotOf && C.wearSlotOf(R.item(R.baseId ? R.baseId(id) : id)) === 'dress' && (!C.dressSex || !C.dressSex(id) || C.dressSex(id) === h.sex); } catch (e) { return false; } }))];
+  const wxOf = g => { try { return C.weather ? C.weather(g) : 'clear'; } catch (e) { return 'clear'; } };
+  const town = g => { try { const n = C.CAMPS[g.camp].map.nodes[g.loc]; return !!n && /город|село|подворье|стан|крепость/.test(n.kind || '') && !(g.pos && g.posNode !== g.loc); } catch (e) { return false; } };
+  C.coverSwap = function (g) { if (!g || g.net) return []; const out = [], wx = wxOf(g), team = (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead));
+    team.forEach(h => { if (!h.eq || h.bare) return; const cur = C.coverOf(h);
+      if (BAD[wx] && !town(g) && cur < 3) { let best = null, bc = cur; dressesIn(h).forEach(id => { if (id === h.eq.dress) return; const c = covWith(h, id); if (c > bc) { bc = c; best = id; } });
+        if (best) { if (!h.dressFair) h.dressFair = h.eq.dress || ''; h.eq.dress = best; out.push(`${h.name} ${h.sex === 'f' ? 'переоделась' : 'переоделся'}: ${(R.item(best) || {}).name || 'тёплое'} — в такую погоду иначе не дойти.`); }
+        if (!h.eq.cloak) { const ck = (h.inv || []).find(id => { try { return C.wearSlotOf && C.wearSlotOf(R.item(R.baseId ? R.baseId(id) : id)) === 'cloak'; } catch (e) { return false; } }); if (ck) { h.eq.cloak = ck; out.push(`${h.name} накидывает плащ.`); } }
+        return; }
+      if (h.dressFair != null && !BAD[wx] && town(g)) { const back = h.dressFair; delete h.dressFair; if (back && (h.inv || []).includes(back) && back !== h.eq.dress) { h.eq.dress = back; out.push(`${h.name} ${h.sex === 'f' ? 'снова надела' : 'снова надел'} ${((R.item(back) || {}).name || 'своё').toLowerCase()}.`); } } });
+    out.forEach(t => C.note(g, t)); return out; };
+  const ps0 = C.pass; C.pass = function (g) { try { C.coverSwap(g); } catch (e) {} const r = ps0.apply(this, arguments); try { C.coverSwap(g); } catch (e) {} return r; };
+})(typeof window !== 'undefined' ? window : globalThis);
 
 /* hero_prose.js */
 /* Колдовство — каким героя видно (Ник 10.12: «телосложение не пиши как есть, а красиво и литературно; там же пиши литературно
@@ -6240,7 +6259,8 @@ if (C.vesRunGo) { const vr0 = C.vesRunGo; C.vesRunGo = function (g, h, r) { cons
 const R = G.R, B = G.B, C = G.C, I = G.DATA && G.DATA.items;
 if (!R || !C || !I || !C.DRESS_T || !C.WEAR) return;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
-const adult = () => { try { return !!(C.adultOn && C.adultOn()); } catch (e) { return false; } };
+/* Ник 10.12: «чего ты решил, что они взрослые? Это часть мира» — видно всегда, без взрослого режима */
+const adult = () => true;
 const has = b => { try { const A = (typeof window !== 'undefined' && window.ATLAS) || G.ATLAS; if (!A || !A.heroes) return C.DOLL_TEST !== false; return !!A.heroes[b + '_stand']; } catch (e) { return false; } };
 const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
 const COURT = [['nar_court1', 'f_court_1', 'Наряд ночной бабочки, чёрный'], ['nar_court2', 'f_court_2', 'Наряд ночной бабочки, червлёный'], ['nar_court3', 'f_court_3', 'Наряд ночной бабочки, сливовый'],
@@ -6288,3 +6308,83 @@ if (C.vesRunGo) { const vr0 = C.vesRunGo; C.vesRunGo = function (g, h, r) { cons
         if (b === 'rvanina_lesnaya') { if (/лес|капище|болото|пуща/.test(kind)) { if (C.dressCond(h) < 100) { h.dressCond[id] = 100; } return; } h.dressCond[id] = Math.max(0, C.dressCond(h) - 2 * nd); return; }
         if ((C.COURT_DRESS || []).includes(b) || (C.DANCE_DRESS || []).includes(b)) { const lost = c0[h.id] - C.dressCond(h); if (lost > 0) h.dressCond[id] = Math.max(0, C.dressCond(h) - Math.round(lost * 0.5)); } });
     } catch (e) {} return r; }; })(typeof window !== 'undefined' ? window : globalThis);
+
+/* dress_shops.js */
+/* Колдовство — швеи шьют разное; наряды дают своё (Ник 10.12: «наряды все делает швея; разные швеи — разные; листья не покупаются.
+   Восточные дают бонусы к исполнению; плясуньи — к очарованию в хороводах и при общей ночи; куртизанки при общей ночи — выше подъём.
+   Значок — вырезать»).
+   • Готовыми в лавке их нет — только на заказ («Сшить наряд…»). У каждой швеи своё: одна шьёт заморское (в Поморье и Степи —
+     всякая), другая — плясуньям, третья (в городе) — шелка для дома приятных бесед; что именно — по швее, свой набор.
+   • Лесная рванина и листья — не продаются и не шьются.
+   • Восточный наряд: Выступление +1 (богатый и знатный — +2).
+   • Наряд плясуньи или куртизанки: в хороводе — к Убеждению (обаянию) +3; при общей ночи — дух выше: плясунья +1, куртизанка +2
+     (у всех, на ком такой наряд, и у того, с кем ночь).
+   • Значок у всех новых нарядов — вырезка из фигурки («doll:тело», ui.js paintIcons).
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C, I = G.DATA && G.DATA.items;
+if (!R || !C || !I || !C.DRESS_T || !C.WEAR) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
+const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const has = b => { try { const A = (typeof window !== 'undefined' && window.ATLAS) || G.ATLAS; if (!A || !A.heroes) return C.DOLL_TEST !== false; return !!A.heroes[b + '_stand']; } catch (e) { return false; } };
+const day = g => (g && g.day) || 1;
+/* ---------- ещё шестнадцать нарядов плясуний (листы 131–134) ---------- */
+const TN = {5: 'распашной, зелёный', 6: 'распашной, червлёный', 7: 'распашной, синий', 8: 'распашной, чёрный с золотом', 9: 'с лифом, зелёный', 10: 'с лифом, червлёный', 11: 'с лифом, синий', 12: 'с лифом, чёрный с золотом',
+  13: 'с монистами, изумрудный', 14: 'с монистами, травяной', 15: 'с монистами, червлёный', 16: 'с монистами, малиновый', 17: 'с покрывалом, медовый', 18: 'с покрывалом, розовый', 19: 'с покрывалом, чёрный', 20: 'с покрывалом, червлёный'};
+const BODY = {};
+Object.keys(TN).forEach(n => { const id = 'nar_tanc' + n; if (!I[id]) I[id] = {_t: 'g', id, category: 'одежда', name: 'Наряд плясуньи ' + TN[n], price: (n >= 13 ? 12 : 8) * 100, weight_kg: 1, dressSex: 'f',
+    notes: 'Лиф, пояс в бусинах и монетках, лёгкая юбка в разрезах. В таком пляшут на пирах, в весёлых домах и у костров караванщиков.'};
+  C.DRESS_T[id] = 2; C.WEAR[id] = {slot: 'dress', fx: 'наряд плясуньи: в хороводе глядят во все глаза'}; BODY[id] = 'f_dancer_' + n; });
+C.DANCE_DRESS = (C.DANCE_DRESS || []).concat(Object.keys(BODY).filter(id => !(C.DANCE_DRESS || []).includes(id)));
+if (B && B.lookFor) { const lf0 = B.lookFor; B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
+  try { if (!L || !h || h.bare || (D && D.body) || h.sex !== 'f') return L; const b = h.eq && h.eq.dress && BODY[base(h.eq.dress)]; if (b && has(b)) return Object.assign({}, L, {base: b, tint: null, wear: L.wear ? Object.assign({}, L.wear, {soft: 1}) : null}); } catch (e) {}
+  return L; }; }
+/* ---------- значки ---------- */
+const BODY_ALL = Object.assign({}, C.EAST_BODY || {}, BODY);
+(C.DANCE_DRESS || []).forEach((id, i) => { if (!BODY_ALL[id] && /^nar_tanc[1-4]$/.test(id)) BODY_ALL[id] = 'f_dancer_' + id.slice(8); });
+(C.COURT_DRESS || []).forEach(id => { BODY_ALL[id] = 'f_court_' + id.slice(9); });
+Object.keys(BODY_ALL).forEach(id => { if (I[id] && !I[id].ico) I[id].ico = 'doll:' + BODY_ALL[id]; });
+if (I.rvanina_lesnaya && !I.rvanina_lesnaya.ico) I.rvanina_lesnaya.ico = 'doll:f_leaf_1';
+/* ---------- лавка: готовыми не торгуют ---------- */
+const ORDER_ONLY = id => !!BODY_ALL[id] || id === 'rvanina_lesnaya';
+if (C.trdRolesOf) { const tr0 = C.trdRolesOf; C.trdRolesOf = function (x) { const r = tr0.apply(this, arguments); try { if (x && ORDER_ONLY(x.id)) return (r || []).filter(k => k !== 'shvea'); } catch (e) {} return r; }; }
+/* ---------- швея: у каждой своё ---------- */
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+C.shveaKind = function (g, at) { const n = nodes(g)[at] || {}, k = hsh((g.camp || '') + '|' + at + '|shvea'), town = n.kind === 'город', south = ['ber', 'step'].includes(n.reg || '');
+  const east = south || k % 2 === 0, dance = k % 5 < (town ? 3 : 2), court = town && (k >> 3) % 3 === 0;
+  const pick = (L, n2, salt) => L.slice().sort((a, b) => hsh(salt + a) - hsh(salt + b)).slice(0, n2);
+  return {east, eastSet: south ? null : pick(C.EAST_DRESS || [], 4, at + 'e'), dance, danceSet: dance ? pick(C.DANCE_DRESS || [], town ? 6 : 3, at + 'd') : [], court, courtSet: court ? pick(C.COURT_DRESS || [], 3, at + 'c') : []}; };
+{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || id !== 'dress_order' || !g || !Array.isArray(sc.choices)) return sc; const K = C.shveaKind(g, g.loc), DG = C.DG || {}, DAYS = DG.DAYS || {1: 1, 2: 2, 3: 3, 4: 5, 5: 8};
+    const n = nodes(g)[g.loc] || {}, town = n.kind === 'город';
+    /* заморское: только у той, что шьёт, и только её узоры */
+    sc.choices = sc.choices.filter(c => { const t = c.t || c.label || ''; if (!/заморский крой/.test(t)) return true; if (!K.east) return false; if (!K.eastSet) return true; return K.eastSet.some(eid => t.indexOf(I[eid].name.toLowerCase()) >= 0); });
+    const hs = (g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && h.sex === 'f'); const add = [];
+    const offer = (h, eid, what) => { const pr = Math.max(100, Math.round(I[eid].price * (town ? 1.2 : 1) / 100) * 100), t = C.DRESS_T[eid] || 2;
+      add.push({own: h.id, t: `${h.name}: ${I[eid].name.toLowerCase()} (${what}) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null,
+        do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; (g2.dressOrd = g2.dressOrd || []).push({camp: g2.camp, at: g2.loc, id: eid, hid: h.id, ready: day(g2) + (DAYS[t] || 2) + 1});
+          g2.folkLast = what === 'для дома приятных бесед' ? 'Швея понимающе кивает и прикрывает дверь: «Шёлк тонкий, шить долго. Мерку сниму сама — не стесняйся»' : 'Швея звенит монетками на нитке: «Пояс пришью, чтобы звенел в пляске. Будешь плясать — все глаза твои»'; return 'folk'; }}); };
+    hs.forEach(h => { K.danceSet.forEach(eid => offer(h, eid, 'для пляски')); K.courtSet.forEach(eid => offer(h, eid, 'для дома приятных бесед')); });
+    if (add.length) { const back = sc.choices.length && /^Назад/.test(sc.choices[sc.choices.length - 1].t || '') ? sc.choices.pop() : null; sc.choices.push(...add); if (back) sc.choices.push(back); }
+    const say = [K.east ? 'шьёт и заморское — южный крой, шаровары, антерии' : '', K.dance ? 'шьёт плясуньям' : '', K.court ? 'шьёт тонкий шёлк для дома приятных бесед' : ''].filter(Boolean);
+    if (say.length) sc.lines = (sc.lines || []).concat([['n', 'Эта швея ' + say.join('; ') + '.']]);
+  } catch (e) { if (C.BF_DEBUG) console.error(e); } return sc; }; }
+/* ---------- бонусы ---------- */
+const kindOf = h => { const id = h && h.eq && h.eq.dress && base(h.eq.dress); if (!id) return ''; if ((C.EAST_DRESS || []).includes(id)) return 'east'; if ((C.COURT_DRESS || []).includes(id)) return 'court'; if ((C.DANCE_DRESS || []).includes(id)) return 'dance'; return ''; };
+C.dressKind = kindOf;
+let DANCE_ON = null;
+{ const sk0 = R.skill; R.skill = function (h, skill) { let v = sk0.apply(this, arguments);
+  try { if (h && h.eq) { const k = kindOf(h);
+      if (skill === 'Выступление' && k === 'east') v += (C.DRESS_T[base(h.eq.dress)] || 1) >= 4 ? 2 : 1;
+      if (DANCE_ON === h && skill === 'Убеждение' && (k === 'dance' || k === 'court')) v += 3; } } catch (e) {}
+  return v; }; }
+if (C.tfFlirt) { const tf0 = C.tfFlirt; C.tfFlirt = function (g, hh) { const prev = DANCE_ON; if (hh && g && hh.tnDance === day(g)) DANCE_ON = hh; try { return tf0.apply(this, arguments); } finally { DANCE_ON = prev; } }; }
+if (C.fcNightAll) { const na0 = C.fcNightAll; C.fcNightAll = function (g) { const d = day(g), before = new Set(((g && g.mercs) || []).filter(m => m && m.fwComp && m.fwComp.night === d).map(m => m.id));
+  const out = na0.apply(this, arguments);
+  try { const by = {}; ((g && g.mercs) || []).forEach(m => { if (m && m.fwComp && m.fwComp.night === d && !before.has(m.id)) (by[m.fwComp.hero] = by[m.fwComp.hero] || []).push(m); });
+    for (const hid in by) { const L = by[hid]; if (L.length < 2) continue; const h = (g.heroes || []).find(x => x.id === hid); if (!h) continue;
+      const lift = Math.max(0, ...L.concat([h]).map(x => (kindOf(x) === 'court' ? 2 : kindOf(x) === 'dance' ? 1 : 0))); if (!lift) continue;
+      [h].concat(L).forEach(x => { try { C.spiritAdd && C.spiritAdd(g, lift, lift >= 2 ? 'Шёлк, жемчуг и долгая ночь.' : 'Монетки на поясах звенели до утра.', x); } catch (e) {} }); } } catch (e) {}
+  return out; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
