@@ -18462,6 +18462,8 @@ const folkScene = (g, sc) => {
   sc.lines = [['n', closed]].concat((sc.lines || []).slice(1));
   const TG = {'жрица': ['жрицы', 'жрицу'], 'служитель': ['служителя', 'служителя']}[p.t] || (p.sex === 'f' ? ['служительницы', 'служительницу'] : ['служителя', 'служителя']);
   const why = w === 'feast' ? 'праздник: мастерская на замке' : w === 'sluzhka' ? `${TG[0]} нет — у святыни служка` : (F.place || 'Мастерская') + ' — на замке до утра';
+  /* Ник 10.12: «проклятие никто не снимает в храмах» — днём жрица не у святыни, а кнопка гасла; теперь служка сам сбегает за ней (час) */
+  if (w === 'sluzhka') sc.choices.forEach(c => { if (c.go === 'svc_temple' && !c.dis) { delete c.go; c.do = g2 => { try { C.nsKnock(g2, key); } catch (e) {} return 'svc_temple'; }; c.title = 'Служка сбегает за ' + TG[0] + ' — подождать с час'; } });
   sc.choices.forEach(c => { if (c.dis || c.job) return; if (c.slShop || ['jeweler', 'svc_temple', 'study_oko', 'study_kap', 'study_book', 'r_temple'].includes(c.go) || FOLK_OFF.test(L(c))) c.dis = why; });
   const say = (g2, t) => { g2.folkLast = t; };
   if (w === 'korchma') insBack(sc, mk(NS0 + 10, `Найти ${decl(String(p.n).split(' ')[0], p.sex).a} в корчме`, g2 => { g2.nsCup = {key, back: 'folk'}; g2.folkLast = null; return 'ns_cups'; }));
