@@ -6134,7 +6134,7 @@ const EASTP = ['yuzhnober', 'stepnyak'];
 /* ---------- кукла: наряд → тело ---------- */
 if (B && B.lookFor) { const lf0 = B.lookFor; B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
   try { if (!L || !h || h.bare || (D && D.body) || h.sex !== 'f') return L; const eq = h.eq || {};
-    const b = eq.dress && BODY[base(eq.dress)]; if (b && has(b)) return Object.assign({}, L, {base: b, tint: null, wear: L.wear});
+    const b = eq.dress && BODY[base(eq.dress)]; if (b && has(b)) return Object.assign({}, L, {base: b, tint: null, wear: L.wear && /^f_dancer_/.test(b) ? Object.assign({}, L.wear, {soft: 1}) : L.wear});
     /* наёмница восточного народа без своего наряда — в своём */
     if (!eq.dress && h.kind === 'merc' && EASTP.includes(h.people) && /^f_(under_|dress)/.test(L.base || '')) { const t = Math.min(7, Math.floor(((h.level || 1) - 1) / 2)), eb = 'f_east_' + (1 + (hsh(h.id || h.name) % 2 ? Math.min(7, t) : Math.max(0, t - 1))); if (has(eb)) return Object.assign({}, L, {base: eb, tint: null}); }
   } catch (e) {} return L; }; }
@@ -6256,18 +6256,35 @@ const LEAF = n => 'f_leaf_' + (1 + n % 4);
 /* ---------- кукла ---------- */
 if (B && B.lookFor) { const lf0 = B.lookFor; B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
   try { if (!L || !h || h.bare || (D && D.body) || h.sex !== 'f') return L; const id = h.eq && h.eq.dress && base(h.eq.dress); if (!id) return L;
-    if (BODY[id]) { const b = adult() ? BODY[id] : SAFE[id]; if (has(b)) return Object.assign({}, L, {base: b, tint: null}); }
-    if (id === 'rvanina_lesnaya' && adult()) { const b = LEAF(hsh(h.id || h.name)); if (has(b)) return Object.assign({}, L, {base: b, tint: null, wear: null}); }
+    const soft = (L.wear ? Object.assign({}, L.wear, {soft: 1}) : null);
+    if (BODY[id]) { const b = adult() ? BODY[id] : SAFE[id]; if (has(b)) return Object.assign({}, L, {base: b, tint: null, wear: soft}); }
+    if (id === 'rvanina_lesnaya' && adult()) { const b = LEAF(hsh(h.id || h.name)); if (!has(b)) return L; const c = C.dressCond ? C.dressCond(h) : 100, t = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : c >= 6 ? 3 : 5, gs = C.grimeStage ? C.grimeStage(h) : 0;
+      /* листья жухнут: износ — бурые, сухие листья и оборванные плети (soft 2) */
+      return Object.assign({}, L, {base: b, tint: null, wear: t || gs ? {t, s: gs, k: hsh((h.id || h.name) + ':leaf'), u: '', soft: 2} : null}); }
   } catch (e) {} return L; }; }
+/* ---------- укрытость (cover.js): открытый наряд греет мало ---------- */
+if (C.coverOf) { const co0 = C.coverOf; C.coverOf = function (h) { let c = co0.apply(this, arguments); try { const id = h && h.eq && h.eq.dress && base(h.eq.dress); if (!id) return c;
+  const cap = BODY[id] || id === 'rvanina_lesnaya' ? 1 : (C.DANCE_DRESS || []).includes(id) ? 2 : 3; let v = Math.min(c, cap); if (v < 3 && h.eq.cloak && c >= cap) { const cc = C.gearCond ? C.gearCond(h, 'cloak') : 100; if (cc >= 30) v = Math.min(3, v + 1); } return v; } catch (e) { return c; } }; }
 /* ---------- на прогулке: девицы весёлого дома ---------- */
 const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
 if (C.walkSetup) { const ws0 = C.walkSetup; C.walkSetup = function (S, g) { const r = ws0.apply(this, arguments);
   try { if (!adult() || !g || !S || !S.units) return r; const town = (nodes(g)[g.loc] || {}).kind === 'город';
     S.units.forEach(u => { if (!u.civ || !u.look || u.side === 'foe' || u.civ.hostile) return; if (!/^f_dancer_[1-4]$/.test(u.look.base || '')) return; const k = hsh(u.name || u.id);
-      const b = town && k % 3 ? 'f_court_' + (5 + k % 4) : k % 2 ? 'f_court_' + (1 + k % 4) : 'f_dancer_' + (5 + k % 4); if (has(b)) u.look = Object.assign({}, u.look, {base: b, tint: null}); });
+      const b = town && k % 3 ? (k % 2 ? 'f_court_' + (5 + k % 4) : 'f_dancer_' + (9 + k % 12)) : k % 2 ? 'f_court_' + (1 + k % 4) : 'f_dancer_' + (5 + k % 16); if (has(b)) u.look = Object.assign({}, u.look, {base: b, tint: null}); });
   } catch (e) {} return r; }; }
 /* ---------- ушла с отрядом из весёлого дома — с ней и наряд для ночи ---------- */
 const give = (m, key) => { if (!m || m.sex !== 'f') return; const id = COURT[hsh(key) % COURT.length][0]; m.inv = m.inv || []; if (!m.inv.includes(id)) m.inv.push(id); };
 if (C.banshJoin) { const bj0 = C.banshJoin; C.banshJoin = function (g, h, b) { const m = bj0.apply(this, arguments); try { if (m && b && b.ves) give(m, b.key + b.n); } catch (e) {} return m; }; }
 if (C.vesRunGo) { const vr0 = C.vesRunGo; C.vesRunGo = function (g, h, r) { const t = vr0.apply(this, arguments); try { const m = (g.mercs || []).find(x => x && x.mercId === 'vr_' + r.key); give(m, r.key + r.n); } catch (e) {} return t; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+/* ---------- износ: шёлк для ночи тонок — в дороге рвётся быстрее; листья жухнут и в городе, а в лесу их сплетают заново ---------- */
+(function (G) { const R = G.R, C = G.C; if (!R || !C || !C.pass || !C.dressCond) return;
+  const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+  const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+  const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const c0 = {}; const team = g && g.heroes ? (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead)) : [];
+    team.forEach(h => { const id = h.eq && h.eq.dress; if (id) c0[h.id] = C.dressCond(h); }); const r = ps0.apply(this, arguments);
+    try { if (!g || g.day <= d0) return r; const nd = Math.min(30, g.day - d0), kind = (nodes(g)[g.loc] || {}).kind || '';
+      team.forEach(h => { const id = h.eq && h.eq.dress; if (!id || c0[h.id] == null) return; const b = base(id); h.dressCond = h.dressCond || {};
+        if (b === 'rvanina_lesnaya') { if (/лес|капище|болото|пуща/.test(kind)) { if (C.dressCond(h) < 100) { h.dressCond[id] = 100; } return; } h.dressCond[id] = Math.max(0, C.dressCond(h) - 2 * nd); return; }
+        if ((C.COURT_DRESS || []).includes(b) || (C.DANCE_DRESS || []).includes(b)) { const lost = c0[h.id] - C.dressCond(h); if (lost > 0) h.dressCond[id] = Math.max(0, C.dressCond(h) - Math.round(lost * 0.5)); } });
+    } catch (e) {} return r; }; })(typeof window !== 'undefined' ? window : globalThis);
