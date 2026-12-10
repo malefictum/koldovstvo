@@ -2409,7 +2409,7 @@ C.walkDoX = C.walkDoX || {}; C.walkDoX.dgNoop = () => '';
    В мирном ходе у героя с чарами — группа «Чары»: только то, что он знает, и только то, что в тишине к месту.
    • Свои и на себя из боевых (лечение, щиты, кожа, отвары, ускорение, оберег…) — творятся тем же путём, что в бою,
      на себя или на самого израненного своего рядом; что легло (щит, кожа, оберег) держится до конца прогулки.
-   • Чутьё (Засечь зло — у всех вер, Чувствовать животных, нежить, Гороскоп): круги на поле — где враг, засада, зверь, нежить.
+   • Чутьё (Засечь зло — у всех вер, Чувствовать животных, нежить, Гороскоп): отметки на миникарте — где враг, засада, зверь, нежить.
    • Чувствовать яд, Открыть секреты: ловушки — видны; в каморе — «!» у тайной стены без проверки.
    • Поиск трав, Найти потерянное, Гипноз: травы проявляются, нить — к тому, за чем пришли.
    • Ветер-разведчик, Звериная речь: округа видна на восемь шагов вокруг своих до конца прогулки.
@@ -2452,10 +2452,10 @@ const DEAD = x => x.undead || x.nechist || (x.ref && ['нежить', 'нечи�
 const markUnits = (S, u, f, d, label, col) => { const L = S.units.filter(x => x !== u && !x.dead && f(x) && within(u, x, d)); L.forEach(x => hint(S, posOf(x), label, col, 1)); return L.length; };
 const FX = {
   sense: (S, u, s, g) => { const id = s.id; let n = 0, what = '';
-    if (/zhivotnyh/.test(id)) { n = markUnits(S, u, BEAST, 50, 'зверь', '#c8a070'); (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (x && x.wf && x.wf.k === 'track') { hint(S, x, 'след', '#c8a070', 1); n++; } }); what = n ? `чует зверьё: ${n === 1 ? 'один' : 'несколько'} рядом — на поле круги` : 'зверья поблизости нет'; }
-    else if (/zrenie_dush/.test(id)) { n = markUnits(S, u, x => x.side !== 'party' && !x.undead, 15, 'живой', '#e8e0c0'); what = n ? 'видит живых сквозь стены и кусты — круги на поле' : 'живых рядом нет'; }
-    else if (/nezhit/.test(id)) { n = markUnits(S, u, DEAD, 15, 'нежить', '#a0a0ff'); what = n ? 'чует мёртвое — круги на поле' : 'мёртвых рядом нет'; }
-    else { n = markUnits(S, u, EVIL, 15, 'зло', '#ff7a5a'); what = n ? `чует недоброе: ${n === 1 ? 'кто-то один' : 'несколько'} — на поле круги` : 'дурного рядом никто не замышляет'; }
+    if (/zhivotnyh/.test(id)) { n = markUnits(S, u, BEAST, 50, 'зверь', '#c8a070'); (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (x && x.wf && x.wf.k === 'track') { hint(S, x, 'след', '#c8a070', 1); n++; } }); what = n ? `чует зверьё: ${n === 1 ? 'один' : 'несколько'} рядом — отметки на миникарте` : 'зверья поблизости нет'; }
+    else if (/zrenie_dush/.test(id)) { n = markUnits(S, u, x => x.side !== 'party' && !x.undead, 15, 'живой', '#e8e0c0'); what = n ? 'видит живых сквозь стены и кусты  — отметки на миникарте' : 'живых рядом нет'; }
+    else if (/nezhit/.test(id)) { n = markUnits(S, u, DEAD, 15, 'нежить', '#a0a0ff'); what = n ? 'чует мёртвое — отметки на миникарте' : 'мёртвых рядом нет'; }
+    else { n = markUnits(S, u, EVIL, 15, 'зло', '#ff7a5a'); what = n ? `чует недоброе: ${n === 1 ? 'кто-то один' : 'несколько'} — отметки на миникарте` : 'дурного рядом никто не замышляет'; }
     try { if (g) g.sense = Math.max(g.sense || 0, (g.day || 0) + 1); } catch (e) {} return what; },
   traps: (S, u) => { let n = 0; (S.walk.jfTraps || []).forEach(T => { if (T.done) return; T.seen = 1; const x = B.cell(S, T.c, T.r); if (x && !x.wf) { x.wf = {k: 'find', lb: 'ловушка', jf: 'trap'}; (S.wildSpots = S.wildSpots || []).push({c: x.c, r: x.r}); } hint(S, T, 'ловушка', '#ff9a3a', 1); n++; });
     Object.values(S.field.cells).forEach(x => { if (x.trap && !x.trapSeen && B.dist(u, x) <= 10) { x.trapSeen = 1; hint(S, x, 'ловушка', '#ff9a3a', 1); n++; } });
@@ -2472,7 +2472,7 @@ const FX = {
     if (!x) return 'нить вьётся и гаснет: здесь ничего не ждёт'; hint(S, x, 'нить', '#ffd36a', 2); return 'нить тянется — туда, где ждёт искомое'; },
   scout: (S, u) => { S.walk.scout = {rad: 8}; try { if (BF && BF.touch) BF.touch(S); } catch (e) {} return 'округа как на ладони — на восемь шагов вокруг своих'; },
   sense2: (S, u, s) => { if (/dalnee_zrenie/.test(s.id)) { S.walk.scout = {rad: Math.max(10, (S.walk.scout || {}).rad || 0)}; try { if (BF && BF.touch) BF.touch(S); } catch (e) {} return 'глаз видит вдвое дальше — округа открыта'; }
-    if (/zrenie_nezhiti/.test(s.id)) { const n = markUnits(S, u, x => x.side !== 'party', 15, 'кто-то', '#a0a0ff'); return n ? 'глазами мёртвых видит всех вокруг — круги на поле' : 'вокруг ни души'; }
+    if (/zrenie_nezhiti/.test(s.id)) { const n = markUnits(S, u, x => x.side !== 'party', 15, 'кто-то', '#a0a0ff'); return n ? 'глазами мёртвых видит всех вокруг  — отметки на миникарте' : 'вокруг ни души'; }
     (S.units || []).filter(x => x.side === 'party' && x.ref).forEach(x => { x.ref._walkSilent = 1; }); S.walk.silent = 1; return 'отряд идёт тенью: шаги не слышны'; },
   truth: (S, u, s, g) => { const j = g && C.Q && S.walk.jf ? C.Q.byId(g, S.walk.jf) : null; S.walk.truth = 1;
     if (j && j.kind === 'investigate') { const c = S.units.find(x => x.civ && x.civ.jf === 'sus' && x.civ.si === j.culprit); if (c && B.dist(u, c) <= 10) { hint(S, c, 'лжёт', '#ff7a5a', 1); return 'слышит ложь — один из троих врёт, знак над ним'; } return 'тот, кто врёт, далеко — подойти ближе'; }
@@ -5532,6 +5532,118 @@ C.walkDoX.dgSteal = (S, u, a, t, g) => { g = g || G_(); const d = g && g.dungeon
   lg(S, `Ключ звякает — ${first(f.name)} оборачивается!`, 'bad'); try { if (B.BF.alarm) B.BF.alarm(S, f, u); else { Wk.fight = Wk.rnd + 1; } } catch (e2) {} return ''; };
 const wt1 = C.walkTick; C.walkTick = function (S) { const r = wt1.apply(this, arguments); try { const g = G_(), d = g && g.dungeon; if (S && S.walk && S.walk.dg && d) S.units.filter(f => f.keyE != null && !B.active(f)).forEach(f => { const e = d.edges[f.keyE]; if (e && !e.keyGot) { e.keyGot = 1; lg(S, `У ${first(f.name)} на поясе — ключ. Теперь он ваш.`, 'buff'); } delete f.keyE; }); } catch (e) {} return r; };
 G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* field_talk.js */
+/* Колдовство — разговоры на поле вне села (Ник 10.12: «кнопка диалога справа и по клику по нпс выдают разные тексты,
+   причём первая может телепортировать в деревню»; «зачаровать зло предлагало на обычных людях, а не очарования»;
+   «количество опциональных диалогов в открытом мире продумай тщательнее»).
+   • Со зверем и с теми, кто засел в засаде или в стане, не разговаривают и кошель у них не срезают.
+   • У человека с делом (свидетель, подозреваемый, глава двора, получатель, больной, пленник) — только его кнопки дела.
+   • Прочим на поле (косарь, пастух, бортник) «Заговорить» отвечает на месте, окном с лицом. Прогулка не обрывается.
+     Отвечают один раз: приветствие и одно полезное — куда идти (если знает), что слышно на дорогах или что-то о жизни.
+   • Очарование, Очаровать персону: «Очаровать: имя» у человека рядом. Очарованный скажет всё, что знает о деле, а из засады —
+     опустит самострел. «Очаровать животное» — у зверя рядом: зверь уходит с миром.
+   Без DOM. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C, R = G.R;
+if (!B || !C || !C.walkActs || !C.walkDo) return;
+const Q = C.Q, gOf = () => C.__g || (C._walkG && C._walkG()) || null;
+const SP = id => (G.DATA && DATA.spellById && DATA.spellById[id]) || null;
+const nm = u => String((u && (u.name || (u.ref && u.ref.name))) || '').split(',')[0].trim();
+const hsh = s => { let h = 7; String(s).split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); return h; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const fem = (sx, m, f) => (sx === 'f' ? f : m);
+const sexOf = t => (t && ((t.civ && t.civ.sex) || t.sex || (t.ref && t.ref.sex))) || 'm';
+const lg = (S, t, k) => { try { B.log(S, t, k || ''); } catch (e) {} };
+const D = (n, sx) => { try { return Q.decl(n, sx); } catch (e) { return {a: n, d: n, g: n}; } };
+const isBeast = t => !!(t && t.civ && (t.civ.k === 'beast' || ['dog', 'pig', 'horse'].includes(t.civ.k)));
+const isFoe = t => !!(t && t.civ && (t.civ.k === 'jfoe' || t.civ.hostile));
+const JOBROLE = ['wit', 'sus', 'head', 'rcp', 'sick', 'vic'];
+const field = S => !!(S && S.walk && (S.walk.jf || S.walk.wild) && !S.walk.dg);
+const C_PERS = ['black_ocharovanie', 'astro_ocharovat_personu'], C_BEAST = 'druid_ocharovat_zhivotnoe';
+const cost = (h, s) => { try { return R.spellCost(h, s); } catch (e) { return s.cost || 1; } };
+const powOf = (u, h) => (u.power != null ? u.power : h.power || 0);
+
+/* куда идти — словами (без чисел) */
+const dirWord = (u, x) => { const dc = x.c - u.c, dr = x.r - u.r; const ax = Math.abs(dc) * 1.7, ay = Math.abs(dr) * 1.5;
+  const ns = dr < 0 ? 'полночь' : 'полдень', ew = dc > 0 ? 'восход' : 'закат';
+  const dir = ay > ax * 2 ? `на ${ns}` : ax > ay * 2 ? `на ${ew}` : `меж ${ns === 'полночь' ? 'полночью' : 'полднем'} и ${ew === 'восход' ? 'восходом' : 'закатом'}`;
+  const d = B.dist(u, x), far = d <= 8 ? 'недалеко' : d <= 18 ? 'порядочно идти' : 'далеко'; return {dir, far}; };
+
+/* что знает о деле: цель у дела на поле — S.walk.jfT (job_field.js) */
+const jobHint = (S, u, t, g, sure) => { const W = S.walk, T = W.jfT; if (!T || W.jfDone) return null; const j = g && Q && Q.byId(g, W.jf); if (!j) return null;
+  if (!sure && hsh(t.id + '|' + j.id) % 3 === 0) return null; // не всякий видал
+  const {dir, far} = dirWord(u, T); const what = {bandits: 'чужих людей с оружием', hunt: 'зверя', missing: 'чужих', cure: 'худую воду', escort: 'ваших', deliver: 'того, кто ждёт'}[j.kind] || 'чужих';
+  W.hints = (W.hints || []).filter(h => h.label !== 'где-то там').concat([{c: T.c, r: T.r, rad: sure ? 2 : 4, col: '#d8b070', label: sure ? 'цель' : 'где-то там'}]);
+  let s = `«${pk(['Видал', 'Встречал', 'Примечал'], t.id)} ${what} — ${dir}, ${far}».`;
+  if (sure && W.jfAmb && !W.jfAmb.sprung) { W.jfAmb.known = 1; W.hints.push({c: W.jfAmb.c, r: W.jfAmb.r, rad: 1, col: '#d8b070', label: 'засада'}); s += ` И тише: «На тропе ждут. Обойдите».`; }
+  return s + ' Отметка на миникарте.'; };
+
+const HELLO = {
+  day: ['Здорово, путники. Не часто тут чужие ходят.', 'Бог в помощь… а, вы не из наших. Чего ищете?', 'Ну, здравствуйте. Только недолго — работа стоит.', 'Добрый день. Откуда сами будете?'],
+  night: ['Кто тут шастает впотьмах? А… люди. Напугали.', 'Ночью добрые по полю не ходят. Ну, говорите, коли пришли.'],
+  bye: ['Всё, что знал, сказал. Ступайте своей дорогой.', 'Ну, будет. Мне работать надо.', 'Больше ничего не скажу — не знаю.']
+};
+const LIFE = ['«Сено нынче худое — дожди. Скотину чем кормить зимой, не знаю».', '«Волки к самым дворам подходят. Собак держим злых».', '«Мельник опять за помол цену поднял. Совести нет».',
+  '«Сын в город подался. Пишет — хорошо. А кто его знает».', '«Пчёлы роятся рано — к тёплой осени, старики говорят».', '«Лес тут смирный, а за оврагом — не ходите в сумерки».'];
+
+const talkPop = (S, t, lines) => { S.walk.talkPop = {name: nm(t), face: t.portrait || (t.civ && t.civ.face) || '', lines}; };
+
+/* ---------- кнопки: убрать лишнее, поставить своё ---------- */
+const wa0 = C.walkActs;
+C.walkActs = function (S, u) { let L = wa0.apply(this, arguments); try { if (!S || !S.walk || !u) return L; const U = id => (S.units || []).find(x => x.id === id);
+  L = L.filter(a => { if (!['talk', 'pick', 'kill', 'ask'].includes(a.v) || a.t == null) return true; const t = U(a.t); if (!t) return true;
+    if (isBeast(t)) return false; if (isFoe(t) && a.v !== 'kill') return false;
+    if (field(S) && a.v === 'talk' && t.civ && JOBROLE.includes(t.civ.jf)) return false;
+    if (a.v === 'pick' && t.civ && ['vic', 'sick', 'wit'].includes(t.civ.jf)) return false; // у пленника и больного кошель не режут // у человека с делом — его кнопки
+    return true; });
+  if (field(S)) L.forEach(a => { if (a.v === 'talk') a.v = 'ftalk'; });
+  /* чары на людях и зверях рядом */
+  const h = u.ref; if (h && !u.ai && !S.walk.fight && !S.walk.armed && !h.bare) { const sp = h.spells || [];
+    const ps = C_PERS.find(id => sp.includes(id) && SP(id)), bs = sp.includes(C_BEAST) && SP(C_BEAST) ? C_BEAST : null;
+    (S.units || []).filter(t => t !== u && t.side !== 'party' && t.civ && B.active(t) && t.c != null && B.dist(t, u) <= 2 && !(t.civ.fCharm) && !['vic', 'sick', 'rcp'].includes(t.civ.jf)).forEach(t => {
+      const sid = isBeast(t) ? bs : ps; if (!sid) return; const s = SP(sid), c = cost(h, s);
+      L.push({v: 'fcharm', t: t.id, p: sid, label: `${isBeast(t) ? 'Очаровать зверя' : 'Очаровать'}: ${nm(t)}`, title: `«${s.name}»: ${isBeast(t) ? 'зверь уходит с миром' : 'станет говорить как с другом — скажет, что знает'}. Воля — спасбросок.`, grp: 'Чары', dis: powOf(u, h) < c ? `нужно ${c} Силы` : S.acted ? 'Основное действие уже потрачено.' : ''}); }); }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); } return L; };
+
+/* ---------- «Заговорить» на поле — ответ на месте ---------- */
+C.walkDoX = C.walkDoX || {};
+C.walkDoX.ftalk = (S, u, a, t, g0) => { const g = g0 || gOf(); if (!t || !t.civ) return ''; const said = t.civ.fTalk || 0, night = !!S.walk.night, lines = [];
+  B.faceTo && B.faceTo(u, t); lines.push({who: 'h', text: pk(['Здравствуй, добрый человек.', 'Погоди, слово есть.', 'Не спеши — разговор есть.'], u.id + '|' + t.id)});
+  if (said >= 1 && !t.civ.fCharm) { lines.push({who: 'n', text: pk(HELLO.bye, t.id + '|' + said)}); talkPop(S, t, lines); t.civ.fTalk = said + 1; return ''; }
+  if (t.civ.wasFoe) { const W = S.walk, T = W.jfT; const dw = T ? dirWord(u, T) : null;
+    lines.push({who: 'n', text: pk(['«Да что там… Свои вы, вижу. Не трону».', '«Эх, и чего я за ними увязался… Слушай сюда».'], t.id)});
+    if (dw && !W.jfDone) { W.hints = (W.hints || []).filter(h => h.label !== 'где-то там').concat([{c: T.c, r: T.r, rad: 2, col: '#d8b070', label: 'цель'}]); lines.push({who: 'n', text: `«Наши — ${dw.dir}, ${dw.far}.${W.jfAmb && !W.jfAmb.sprung ? ' На тропе ещё сидят — обойдите стороной.' : ''}» Отметка на миникарте.`}); if (W.jfAmb && !W.jfAmb.sprung) W.jfAmb.known = 1; }
+    t.civ.fTalk = said + 1; talkPop(S, t, lines); return ''; }
+  if (t.civ.jf === 'sus' && t.civ.fCharm) { const j = g && Q.byId(g, S.walk.jf), guilty = j && t.civ.si === j.culprit;
+    lines.push({who: 'n', text: guilty ? pk(['«Ну… я это. Бес попутал. Только не сразу к старосте, а?»', '«Чего уж теперь таить — моих рук дело».'], t.id) : pk(['«Не я это, вот те слово. Сам бы того вора за шиворот взял».', '«Я? Да я в тот день и близко не был».'], t.id)});
+    (t.civ.asked = t.civ.asked || {})[u.id] = 1; t.civ.fTalk = said + 1; talkPop(S, t, lines); return ''; }
+  if (t.civ.jf === 'kin') lines.push({who: 'n', text: pk(['«Наши с ихними третий год не говорят. Из-за межи всё. Старшего уговорите — тогда и мы уймёмся».', '«Не лезли бы вы. Сами разберёмся… хотя кто разберётся-то».'], t.id)});
+  else { lines.push({who: 'n', text: pk(night ? HELLO.night : HELLO.day, t.id + '|' + (g && g.day))});
+    const jh = jobHint(S, u, t, g, !!t.civ.fCharm); if (jh) lines.push({who: 'n', text: jh});
+    else { let rn = ''; try { rn = C.roadNews ? C.roadNews(g, 'ft|' + t.id) : ''; } catch (e) {} lines.push({who: 'n', text: rn ? `«${String(rn).replace(/^«|»$/g, '')}»` : pk(LIFE, t.id)}); } }
+  if (t.civ.jf === 'wit' && t.civ.fCharm) t.civ.told = 1;
+  t.civ.fTalk = said + 1; talkPop(S, t, lines); return ''; };
+
+/* ---------- очарование ---------- */
+C.walkDoX.fcharm = (S, u, a, t) => { const h = u.ref, s = SP(a.p); if (!t || !h || !s) return ''; const c = cost(h, s); if (powOf(u, h) < c) return `Не хватает Силы: нужно ${c}.`;
+  h.power = Math.max(0, powOf(u, h) - c); if (u.power != null) u.power = h.power; S.acted = true; S.walk.min = (S.walk.min || 0) + 2;
+  let dc = 13; try { dc = B.Spells.dc ? B.Spells.dc(s, u) : 10 + Math.floor((h.level || 1) / 2) + Math.floor(((h.stats && h.stats.cha) || 10) / 2) - 5; } catch (e) {}
+  const save = B.saveRoll ? B.saveRoll(t, 'Воля', dc) : R.d(20) >= dc;
+  if (save) { lg(S, `${nm(u)} творит «${s.name}» — ${nm(t)} ${isBeast(t) ? 'встряхивается и рычит' : 'хмурится и отступает: чары не легли'}.`, 'bad'); if (!isBeast(t)) t.civ.fTalk = 9; return ''; }
+  t.civ.fCharm = 1;
+  if (isBeast(t)) { t.civ.hostile = 0; t.civ.calm = 1; lg(S, `${nm(u)} творит «${s.name}». ${nm(t)} опускает голову, нюхает воздух — и уходит в чащу с миром.`, 'buff'); try { t.gone = true; t.c = null; } catch (e) {} return ''; }
+  if (isFoe(t)) { t.civ.hostile = 0; t.civ.waiting = 0; t.civ.wasFoe = 1; t.civ.k = 'muzhik'; if (t.civ.grp) t.civ.grp0 = t.civ.grp, t.civ.grp = null; lg(S, `${nm(u)} творит «${s.name}». ${nm(t)} опускает оружие и улыбается, как старому знакомому.`, 'buff'); }
+  else lg(S, `${nm(u)} творит «${s.name}». ${nm(t)} теплеет лицом: ${fem(sexOf(t), 'рад', 'рада')} поговорить.`, 'buff');
+  t.civ.fTalk = 0; return C.walkDoX.ftalk(S, u, {v: 'ftalk', t: t.id}, t); };
+
+/* ---------- «talk» на поле — никогда не обрывает прогулку (раньше уводило в село) ---------- */
+const wd0 = C.walkDo;
+C.walkDo = function (S, u, a) { try { if (a && a.v === 'talk' && field(S)) a = Object.assign({}, a, {v: 'ftalk'}); } catch (e) {} return wd0.call(this, S, u, a); };
+
+C.FTALK = {JOBROLE, dirWord};
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* storm.js */

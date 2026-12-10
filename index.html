@@ -53224,7 +53224,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612092341"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612092341"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612092341"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612092341"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612092341"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612101028"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612101028"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612101028"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612101028"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612101028"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57852,8 +57852,8 @@ function drawField0(noFollow) {
   // округа: что заметили — травы, грибы, хворост, следы, находка (маленькая метка с подписью)
   /* рассказчик (field_narr.js, Ник 8.12): глаз — что видно, рука — что сделать рядом, ухо — что слышно из хода */
   let FNS = []; try { FNS = S.walk && !S.walk.fight && C.fnSpots ? C.fnSpots(S, g) : []; } catch (e) { FNS = []; }
-  FNS.filter(q => q.ch != null && q.chUnit != null && q.k !== 'ear').forEach(q => { const p0 = hexXY(q.c, q.r); fnGlyph(q.k, p0.x, p0.y - geo.s * 1.25, geo.s * 0.3, '#ffd36a'); });
-  FNS.filter(q => q.town && q.k !== 'ear').forEach(q => { const xq = B.cell(S, q.c, q.r); if (F.fog && xq && bfFogOf(S, xq) < 1) return; const p0 = hexXY(q.c, q.r); fnGlyph(q.k, p0.x, p0.y - geo.s * 0.55, geo.s * 0.28, '#ffd36a'); });
+  FNS.filter(q => q.ch != null && q.chUnit != null && q.k !== 'ear').forEach(q => { if (F.fog) { const xq = B.cell(S, q.c, q.r); if (xq && bfFogOf(S, xq) < 2) return; } const p0 = hexXY(q.c, q.r); fnGlyph(q.k, p0.x, p0.y - geo.s * 1.25, geo.s * 0.3, '#ffd36a'); });
+  FNS.filter(q => q.town && q.k !== 'ear').forEach(q => { const xq = B.cell(S, q.c, q.r); if (F.fog && xq && bfFogOf(S, xq) < 2) return; const p0 = hexXY(q.c, q.r); fnGlyph(q.k, p0.x, p0.y - geo.s * 0.55, geo.s * 0.28, '#ffd36a'); });
   FNS.filter(q => q.k === 'ear').forEach(q => { const p0 = hexXY(q.c, q.r); fnGlyph('ear', p0.x, p0.y - geo.s * 0.15, geo.s * 0.34, '#9fd3ff'); });
   if (S.walk && (S.walk.wild || S.walk.dg || S.walk.jf || S.walk.tq) && !S.walk.fight) (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || (x.wf.done && x.wf.k !== 'jfs' && x.wf.k !== 'fsp') || (x.wf.k === 'herb' && x.wf.seen !== 1) || (x.wf.k === 'jfs' && x.wf.seen !== 1)) return; if (F.fog && bfFogOf(S, x) < 2 && x.wf.k !== 'dgHint') return; /* замеченная стена (dg_hints) — видна и в темноте */
     const p0 = hexXY(x.c, x.r), col = {herb: '#7fd06a', shroom: '#e0a060', brush: '#c8a070', track: '#d8d0b0', find: '#ffd36a', dg: '#ffd36a', dgx: '#e7c983', dgHint: '#ff9a3a', jfs: '#e7c983', fsp: '#e7c983'}[x.wf.k] || '#fff'; const fsp = FNS.find(q => q.c === x.c && q.r === x.r && q.k !== 'ear'); ctx.save(); ctx.globalAlpha = 0.9;
@@ -57866,7 +57866,7 @@ function drawField0(noFollow) {
   // дела на прогулке: «где-то здесь» — пунктирный круг на поле; за краем экрана — стрелка к нему (Ник 26.11: «нпс долго искал»)
   /* круг шума вокруг того, чей ход: на сколько шагов его слышно (Ник 7.12: «где радиусы шумов?») */
   try { const cu = B.current(S); if (S.walk && !S.walk.fight && cu && cu.side === 'party' && !cu.ai && C.walkNoiseR) { const nr = C.walkNoiseR(S, cu); if (nr > 0) { const p0 = hexXY(cu.c, cu.r), rr = (nr + 0.5) * geo.s * 1.73; ctx.save(); ctx.setLineDash([6, 6]); ctx.lineWidth = 2.6; ctx.strokeStyle = '#9fd3ff'; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(p0.x, p0.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.8; ctx.font = `600 ${Math.max(10, Math.round(geo.s * 0.26))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#9fd3ff'; ctx.fillText('слышно', p0.x, p0.y + rr + 12); ctx.restore(); } } } catch (e) {}
-  if (S.walk && !S.walk.fight && (S.walk.hints || []).length) S.walk.hints.forEach(H => { const p0 = hexXY(H.c, H.r), rr = (H.rad || 4) * geo.s * 1.6; ctx.save(); const col = H.col || '#ffd36a';
+  /* Ник 10.12: «на карте больше не рисуй радиусы — только на мини-карте» */ if (false) (S.walk.hints || []).forEach(H => { const p0 = hexXY(H.c, H.r), rr = (H.rad || 4) * geo.s * 1.6; ctx.save(); const col = H.col || '#ffd36a';
     const on = p0.x > -rr && p0.y > -rr && p0.x < geo.W + rr && p0.y < geo.H + rr;
     if (on) { ctx.setLineDash([10, 8]); ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(p0.x, p0.y, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       if (H.label) { ctx.globalAlpha = 0.95; ctx.font = `700 ${Math.max(11, Math.round(geo.s * 0.34))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,14,8,.85)'; ctx.strokeText(H.label, p0.x, p0.y - rr - 6); ctx.fillStyle = col; ctx.fillText(H.label, p0.x, p0.y - rr - 6); } }
@@ -59258,6 +59258,8 @@ function spellTargetOk(u, s, t) {
   const tm = B.Spells.targetMode(s), rg = Math.max(1, B.Spells.range(s));
   if (B.dist(u, t) > rg && tm !== 'area') return false;
   if (battle && B.los && t !== u && !(s.area && s.area.shape === 'cone') && !B.los(battle, u, t)) return false;
+  if (s.id === 'black_kontrolirovat_zlo' && !(t.undead || t.nechist || /бес|демон/i.test(t.name || ''))) return false; /* Ник 10.12: только бесы и нежить, не люди */
+  if (s.id === 'druid_ocharovat_zhivotnoe' && !((t.civ && t.civ.k === 'beast') || (t.ref && t.ref.group === 'звери') || t.group === 'звери')) return false;
   if (tm === 'enemy') return (t.side !== u.side || (B.thrallOf && B.thrallOf(u, t))) && !t.dead && !t.gone && (!B.Spells.vsUnholy(s) || t.nechist);
   if (tm === 'ally') return t.side === u.side && !t.dead && !t.gone;
   if (tm === 'area') return B.dist(u, t) <= rg + 1;
