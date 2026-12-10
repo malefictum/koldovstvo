@@ -6388,3 +6388,60 @@ if (C.fcNightAll) { const na0 = C.fcNightAll; C.fcNightAll = function (g) { cons
       [h].concat(L).forEach(x => { try { C.spiritAdd && C.spiritAdd(g, lift, lift >= 2 ? 'Шёлк, жемчуг и долгая ночь.' : 'Монетки на поясах звенели до утра.', x); } catch (e) {} }); } } catch (e) {}
   return out; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* dress_night.js */
+/* Колдовство — раздевание по наряду (Ник 10.12: «в генератор сцен раздевания можно вплести, какой наряд снимает / снимаешь?» — «да»).
+   C.nhDressLine(g, h, p, sx, salt, lead) зовёт генератор ночей (night_heat.js) вместо общей строки «рубаха, понёва».
+   • Что на ней (на нём): наёмница или спутница — её надетый наряд; жена, знакомая, жительница — по народу и достатку
+     (южанка и степнячка — шаровары и кушак; купчиха, боярыня — летник и парча; лесная — листья; из весёлого дома — монисты).
+   • Что на тебе: доспех (кольчуга, пластины, кожа) или твой наряд — изредка, второй строкой.
+   • Не всякий раз: треть ночей — прежние общие строки, чтобы не приедалось. Только слова; живёт во взрослом режиме вместе с генератором.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const first = n => String(n || '').split(' ')[0];
+const F = {
+  east: ['Она развязывает кушак — долго, виток за витком, — и шаровары сами соскальзывают к щиколоткам; звякают серьги-кольца.', 'Застёжки антерия поддаются одна за другой под твоими пальцами, шёлк расходится, и под ним — тёплая кожа, пахнущая розовым маслом.', 'Она снимает расшитую шапочку, вытряхивает косы и только потом, глядя на тебя, распускает кушак.'],
+  dance: ['Монисты на поясе звенят при каждом её шаге — и замолкают, когда пояс падает на пол.', 'Она расстёгивает лиф на спине, не оборачиваясь, и юбка в разрезах соскальзывает следом, шурша бусинами.', 'Она пляшет, раздеваясь: лиф летит тебе в руки, монетки на бёдрах звенят всё тише — и стихают совсем.'],
+  court: ['Тонкий шёлк соскальзывает с её плеч, как вода; нитка жемчуга рвётся, и бусины катятся по полу во все углы.', 'Она снимает всё, кроме золотых цепочек, — они остаются на коже, холодные, и звенят, когда она тянется к тебе.', 'Шнуровка, лоскуты, прозрачная ткань — она развязывает их так ловко, что ты не успеваешь уследить, где кончается наряд.'],
+  leaf: ['Листья осыпаются с неё, как с осенней берёзы, — под ними ничего, только мох, застрявший за ухом.', 'Она обрывает плети плюща с груди и бёдер и бросает их в огонь — пахнет летом и дымом.'],
+  noble: ['Летник тяжёлый, парчовый, — без служанки его не снять, и ей помогаешь ты: крючок за крючком, до самого подола.', 'Она снимает жемчужный убор, бережно, как святыню, — а парча потом летит на лавку, как простая холстина.'],
+  rag: ['Снимать почти нечего: лохмотья расползаются под пальцами сами.', 'Она стягивает то, что осталось от наряда, — и смеётся: «Всё равно латать нечего».'],
+  plain: null
+};
+const M = {
+  east: ['Он разматывает кушак, и шаровары падают; на груди — шрам, а на шее — степной оберег.'],
+  noble: ['Кафтан с золотыми пуговицами он сбрасывает на пол, не глядя, — пусть слуги поднимают.'],
+  rag: ['Он стягивает рваную рубаху через голову — она трещит и остаётся у тебя в руках клочьями.'],
+  plain: null
+};
+const YOU = {
+  kolch: ['С тебя стягивают кольчугу, взявшись за ремни, — она падает на пол с тяжёлым звоном, и сразу становится легко дышать.'],
+  plast: ['Пряжки доспеха поддаются одна за другой; пластины звякают о пол, и ты наконец выпрямляешь плечи.'],
+  kozh: ['Кожаный доспех снимается со скрипом; под ним рубаха, мокрая насквозь.'],
+  east: ['С тебя разматывают кушак, смеясь: «Сколько ж его тут!»'], dance: ['Твои монисты звенят, пока ты их снимаешь, — и она слушает этот звон, как песню.'],
+  court: ['Твой шёлк она снимает бережно, как дорогую вещь, — и тут же забывает о нём.'], rag: ['Твоё рваньё она снимает двумя пальцами и бросает за порог: «Завтра новое сошьём»']
+};
+const kindOfDress = id => { id = base(id); if (!id) return ''; if ((C.EAST_DRESS || []).includes(id)) return 'east'; if ((C.COURT_DRESS || []).includes(id)) return 'court'; if ((C.DANCE_DRESS || []).includes(id)) return 'dance';
+  if (id === 'rvanina_lesnaya') return 'leaf'; if ((C.DRESS_T || {})[id] >= 4) return 'noble'; return 'plain'; };
+const wornKind = x => { if (!x || !x.eq || !x.eq.dress) return ''; let k = kindOfDress(x.eq.dress); try { if (C.dressCond && C.dressCond(x) < 20) k = 'rag'; } catch (e) {} return k; };
+/* кто она: живой человек в отряде — по надетому; иначе — по народу, достатку, роду */
+const partnerOf = (g, h, p) => { const n = first(p.n); if (!n) return null; const all = ((g && g.mercs) || []).concat((g && g.heroes) || []);
+  return all.find(x => x && x !== h && first(x.name) === n && (x.sex || 'f') === (p.sex || 'f')) || null; };
+const guessKind = (g, h, p) => { const ppl = p.ppl || (h.spouse && first(h.spouse.n) === first(p.n) ? h.spouse.ppl : null), rank = p.rank || '';
+  if (p.forest || p.lesn || /lesn|forest/.test(p.place || '')) return 'leaf'; if (p.ves || /ves/.test(p.st || '')) return 'dance';
+  if (['yuzhnober', 'stepnyak'].includes(ppl)) return 'east'; if (/boyar|nobl|kupec|merchant|noble/.test(rank)) return 'noble'; return 'plain'; };
+C.nhDressLine = function (g, h, p, sx, salt, lead) { try { if (!g || !h || !p) return null; if (hsh(salt + 'dr') % 3 === 0) return null;
+    const x = partnerOf(g, h, p), k = (x && wornKind(x)) || guessKind(g, h, p), L = (sx === 'm' ? M : F)[k];
+    let s = L ? pk(L, salt + 'dl') : null; if (!s) return null;
+    /* и с тебя: доспех или твой наряд — через раз */
+    if (hsh(salt + 'you') % 2 === 0) { const b = h.eq && h.eq.body ? base(h.eq.body) : '', yk = /kolch|kolchug/.test(b) ? 'kolch' : /plast|bron|cheshu|zertsal|kuyak/.test(b) ? 'plast' : /kozh|steg/.test(b) ? 'kozh' : '';
+      const k2 = yk || (h.eq && h.eq.dress ? wornKind(h) : ''); const Y = YOU[k2]; if (Y) s = (s ? s + ' ' : '') + pk(Y, salt + 'yl'); }
+    return s; } catch (e) { return null; } };
+C.nhDressKind = (g, h, p) => { const x = partnerOf(g, h, p); return (x && wornKind(x)) || guessKind(g, h, p); };
+})(typeof window !== 'undefined' ? window : globalThis);
