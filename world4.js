@@ -26945,7 +26945,7 @@ let LAST = null; // последняя показанная сцена: {g, id, 
     /* конец урока */
     if (who && sceneId === 'folk_learn' && g.profLast && g.profLast !== pl0 && /: «.+» — /.test(g.profLast)) { const t = C.tvLine(g, who, 'lesson', hero); if (t) g.profLast = g.profLast + ' ' + t; }
     /* исход проверки — словами */
-    const ck = g.lastCheck; if (ck && ck !== chk0 && typeof ck === 'object' && !ck.say && !ck.groupLine && !(Array.isArray(ck.apvLines) && ck.apvLines.length)) { const s = C.tvCheckSay(g, ck, sceneId + '|' + label + '|' + (g.day || 1), who); if (s) ck.say = s; }
+    const ck = g.lastCheck; if (ck && ck !== chk0 && typeof ck === 'object' && !ck.own && !ck.say && !ck.groupLine && !(Array.isArray(ck.apvLines) && ck.apvLines.length)) { const s = C.tvCheckSay(g, ck, sceneId + '|' + label + '|' + (g.day || 1), who); if (s) ck.say = s; }
   } catch (e) { if (C.TV.debug) console.error(e); }
   return res; }; }
 

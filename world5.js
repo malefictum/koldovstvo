@@ -1808,7 +1808,7 @@ const START = {hunt: (v, T) => `Здесь ходит ${T.n || 'зверь'}: о
   ritual: () => 'Ветер доносит обрывки напева — низкого, нечеловеческого. Обряд уже начался.', herbs: () => 'Разрыв-трава растёт там, куда лишний раз не ходят. Говорят, её стерегут.',
   cure: () => 'Над дворами — дым от можжевельника: так гонят хворь. Где-то здесь — её начало.', peace: () => 'Два двора, две родни. Каждый уверен, что прав, и каждый держит под рукой топор.',
   escort: (v) => `${v.vic ? v.vic.n : 'Путник'} — рядом, держится поближе. Дорога впереди, и на ней шалят.`,
-  investigate: () => 'Трое — и один из них врёт. Кто — надо понять самим: расспросить, присмотреться.'};
+  investigate: () => 'Трое на подозрении — и один из них врёт. Спросить каждого, где был в ту ночь и кто подтвердит, — а потом сверить.'};
 const bs0 = C.battleStart;
 C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments);
   try { if (S && S.walk && spec && spec.jf && !S.walk._jfDone) { S.walk._jfDone = 1; const j = Q.byId(g, spec.jf); if (j) BF.ownRng(g, Object.assign({}, spec, {seedX: 'jf'}), () => C.jfSetup(S, g, j)); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
@@ -1919,7 +1919,7 @@ C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.jf || u.l
     adj(S, u, t => t.civ && t.civ.jf === 'sick' && B.active(t) && !t.civ.helped).slice(0, 1).forEach(t => add('jfSick', 'Осмотреть ' + (t.civ.sex === 'f' ? 'больную' : 'больного'), 'Медицина: облегчить жар — и понять, откуда хворь.', {t: t.id, dis: used}));
     if (Wk.jfPeace) adj(S, u, t => t.civ && t.civ.jf === 'head' && B.active(t)).slice(0, 1).forEach(t => { if (Wk.jfDone || Wk.jfPeace.ok[t.civ.si]) return; const n = D(nameOf(t), t.civ.sex);
       add('jfPeace', 'Уговорить ' + n.a + ' мириться', 'Дипломатия: выслушать, рассудить, найти, что каждому уступить.', {t: t.id, dis: used}); add('jfPeaceF', 'Пригрозить ' + n.d, 'Запугивание: быстрее — но злоба останется.', {t: t.id, dis: used}); });
-    adj(S, u, t => t.civ && t.civ.jf === 'sus' && B.active(t)).slice(0, 1).forEach(t => { if (Wk.jfDone) return; const n = D(nameOf(t), t.civ.sex); if (!(t.civ.asked || {})[u.id]) add('jfSus', 'Расспросить ' + n.a, 'Проницательность: врёт или нет.', {t: t.id, dis: used}); add('jfAccuse', 'Обвинить ' + n.a, 'Ошибёшься — виноватый уйдёт, а слава подмокнет.', {t: t.id}); });
+    adj(S, u, t => t.civ && t.civ.jf === 'sus' && B.active(t)).slice(0, 1).forEach(t => { if (Wk.jfDone) return; const n = D(nameOf(t), t.civ.sex); if (!(t.civ.asked || {})[u.id]) add('jfSus', 'Спросить ' + n.a + ', где был' + (t.civ.sex === 'f' ? 'а' : '') + ' в ту ночь', 'Кто подтвердит — и не врёт ли. Проницательность подскажет, как держится.', {t: t.id, dis: used}); add('jfAccuse', 'Обвинить ' + n.a, 'Ошибёшься — виноватый уйдёт, а слава подмокнет.', {t: t.id}); });
   }
   const near = B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).map(p => B.cell(S, p.c, p.r)).filter(x => x && x.wf && x.wf.jf && !x.wf.done);
   near.forEach(x => { const p = key(x.c, x.r); /* у ловушки и тайника рядом — обе кнопки (Ник 7.12) */ if (x.wf.jf === 'take') add('jfTake', `Забрать из тайника: ${(j.v.item && j.v.item.a) || 'вещь'}`, 'Тихо — если стан не видит.', {p, dis: used}); if (x.wf.jf === 'herb') add('jfHerb', 'Сорвать разрыв-траву', 'Знахарство: сорвать так, чтобы сила не ушла.', {p, dis: used}); if (x.wf.jf === 'src') add('jfSrc', 'Очистить источник хвори', 'Знахарство или вера: вычистить, отчитать, засыпать солью и полынью.', {p, dis: used}); if (x.wf.jf === 'trapF') add('jfDisarm', 'Снять чужую ловушку', 'Ловкость рук: самострел — в мешок.', {p, dis: used}); });
@@ -1945,8 +1945,31 @@ C.walkDoX.jfFree = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (
   lg(S, `${nameOf(u)} режет верёвки. ${nameOf(t)} — ${t.civ.sex === 'f' ? 'живая' : 'живой'}, только ${t.civ.sex === 'f' ? 'бледная' : 'бледный'} и трясётся: «Вы… за мной?» Теперь — увести ${t.civ.sex === 'f' ? 'её' : 'его'} домой.`, 'buff'); return ''; };
 C.walkDoX.jfGive = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfDone = 'deliver'; t.civ.told = 1;
   lg(S, j.kind === 'message' ? `${nameOf(t)} слушает, не перебивая, кивает: «Понял. Передам, кому надо. А вас тут не было».` : `${nameOf(t)} принимает ${(j.v.item && j.v.item.a) || 'груз'}, развязывает, проверяет — и выдыхает: «Дошло. Цело. Спасибо вам».`, 'buff'); return ''; };
-C.walkDoX.jfSus = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; (t.civ.asked = t.civ.asked || {})[u.id] = 1; const c = ck(u, 'wis', 'Проницательность', dc(g, j)), guilty = t.civ.si === j.culprit;
-  lg(S, !c.ok ? `${nameOf(t)} отвечает гладко — не понять, правда или нет.` : guilty ? `${nameOf(t)} путается: то «весь день дома был», то «у колодца стоял». Руки не знают, куда деться.` : `${nameOf(t)} говорит прямо, без запинки, и про других — без злобы. Похоже, не врёт.`, c.ok ? 'buff' : ''); return ''; };
+/* Ник 10.12: «если хотел сделать детектив — не получилось: не понимаю, что я спросил и о чём они говорят».
+   Теперь допрос — вопрос и ответ словами: где был в ту ночь и кто подтвердит. Двое невиновных были вместе и друг за друга ручаются;
+   виноватый ссылается на одного из них — а тот его не видел. Проницательность добавляет, как человек держится. Обойди всех троих — и сложится. */
+const ACT = ['лучину щепали', 'шерсть пряли', 'сеть латали', 'брагу пили', 'лапти плели', 'репу перебирали'];
+const susOf = (S, j, i) => { const p = (j.suspects || [])[i] || {}; const u = S.units.find(x => x.civ && x.civ.jf === 'sus' && x.civ.si === i); return {n: String(p.n || (u && u.name) || '').split(' ')[0], sex: p.sex || (u && u.civ.sex) || 'm', role: p.role || ''}; };
+const susPlot = j => { const c = j.culprit | 0, inn = [0, 1, 2].filter(i => i !== c), lie = inn[hsh(j.id + 'lie') % 2], act = ACT[hsh(j.id + 'act') % ACT.length]; return {c, inn, lie, act}; };
+C.walkDoX.jfSus = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; (t.civ.asked = t.civ.asked || {})[u.id] = 1;
+  const c = ck(u, 'wis', 'Проницательность', dc(g, j)), i = t.civ.si, P = susPlot(j), me = susOf(S, j, i), v = j.v || {}, vg = (v.vic && v.vic.g) || 'хозяина';
+  const fem = me.sex === 'f', hf = (u.ref || {}).sex === 'f';
+  const q = (j.hook | 0) % 2 === 1 ? `Где ты был${fem ? 'а' : ''}, когда у ${vg} увели коня и унесли общинную казну?` : `Где ты был${fem ? 'а' : ''} в ту ночь, когда горел овин у ${vg}?`;
+  const lines = ['— ' + q]; let note = '';
+  if (i === P.c) { const o = susOf(S, j, P.lie), od = D(o.n, o.sex);
+    lines.push(`«У ${od.g} я был${fem ? 'а' : ''}, весь вечер — ${ACT[(ACT.indexOf(P.act) + 3) % ACT.length]}. Спроси ${od.a}, ${o.sex === 'f' ? 'она' : 'он'} скажет».`);
+    const askedL = S.units.some(x => x.civ && x.civ.jf === 'sus' && x.civ.si === P.lie && x.civ.asked && Object.keys(x.civ.asked).length && x !== t);
+    if (askedL) lines.push(`А ${o.n} говорил${o.sex === 'f' ? 'а' : ''}, что всю ночь был${o.sex === 'f' ? 'а' : ''} с ${D(susOf(S, j, P.inn.find(x => x !== P.lie)).n, susOf(S, j, P.inn.find(x => x !== P.lie)).sex).i} — и ${D(me.n, me.sex).g} там не видел${o.sex === 'f' ? 'а' : ''}.`);
+    note = c.ok ? `${me.n} отвечает слишком быстро, будто заучил${fem ? 'а' : ''}, и всё поглядывает на ${od.a}.` : ''; }
+  else { const other = P.inn.find(x => x !== i), o = susOf(S, j, other), od = D(o.n, o.sex);
+    lines.push(`«${/^[ЗзСсШшЖжВв][бвгджзклмнпрстфхцчшщ]/.test(od.i) ? 'Со' : 'С'} ${od.i} мы были, до самых петухов — ${P.act}. ${o.n} подтвердит».`);
+    const askedC = S.units.some(x => x.civ && x.civ.jf === 'sus' && x.civ.si === P.c && x.civ.asked && Object.keys(x.civ.asked).length);
+    if (i === P.lie && askedC) { const cc = susOf(S, j, P.c), cd = D(cc.n, cc.sex); lines.push(`— А ${cc.n}? ${cc.sex === 'f' ? 'Она' : 'Он'} говорит, что был${cc.sex === 'f' ? 'а' : ''} у тебя.`, `«${cc.n}? Ко мне? Не было ${cc.sex === 'f' ? 'её' : 'его'} у меня той ночью. С чего ${cc.sex === 'f' ? 'она' : 'он'} так говорит?»`); }
+    note = c.ok ? `${me.n} говорит прямо, не путается и на других не валит. Похоже, правда.` : ''; }
+  if (!c.ok) note = `${me.n} отвечает ровно — по лицу не прочесть, правда или нет.`;
+  if (note) lines.push(note);
+  lg(S, `${nameOf(u)} расспрашивает ${D(nameOf(t), me.sex).a}: ${lines.slice(1).join(' ')}`, c.ok ? 'buff' : '');
+  S.walk.talkPop = {name: nameOf(t), face: t.portrait || (t.civ && t.civ.face) || '', lines}; return ''; };
 C.walkDoX.jfAccuse = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfAcc = t.civ.si; const guilty = t.civ.si === j.culprit;
   if (guilty) { S.walk.jfDone = 'accuse'; lg(S, `«Ты», — говорит ${nameOf(u)}. ${nameOf(t)} бледнеет — и вдруг сникает: «Я… Не хотел я…» Люди вокруг молчат: все услышали.`, 'buff'); }
   else { S.walk.jfDone = 'wrong'; lg(S, `${nameOf(t)} вспыхивает: «Я?! Да вы что!» Люди качают головами. А настоящий виноватый тем временем тихо уходит со двора.`, 'bad'); } return ''; };
@@ -2705,8 +2728,8 @@ C.walkActsX.push((S, u, out) => { if (!S.walk || !u || u.ai || !u.ref || u.ref.k
 C.walkDoX = C.walkDoX || {}; C.walkDoX.inv = () => '';
 /* разговор — окном */
 const TALK = ['jfAsk', 'jfPay', 'jfPress', 'jfSus', 'jfAccuse', 'jfPeace', 'jfPeaceF', 'jfGive', 'jfFree', 'jfSick', 'sosTalk'];
-const wrapTalk = () => TALK.forEach(v => { const f0 = C.walkDoX[v]; if (!f0 || f0._tp) return; const f = function (S, u, a, t) { const L0 = (S.log || []).length; const r = f0.apply(this, arguments);
-    try { const tt = t || (a && a.t != null ? (S.units || []).find(x => x.id === a.t) : null); const lines = (S.log || []).slice(L0).map(x => x && x.t).filter(x => typeof x === 'string' && x.trim());
+const wrapTalk = () => TALK.forEach(v => { const f0 = C.walkDoX[v]; if (!f0 || f0._tp) return; const f = function (S, u, a, t) { const L0 = (S.log || []).length, tp0 = S.walk && S.walk.talkPop; if (S.walk) S.walk.talkPop = null; const r = f0.apply(this, arguments);
+    try { if (S.walk && S.walk.talkPop) return r; /* разговор сам собрал окно (вопрос — ответ) */ if (S.walk && !S.walk.talkPop && tp0 && false) S.walk.talkPop = tp0; const tt = t || (a && a.t != null ? (S.units || []).find(x => x.id === a.t) : null); const lines = (S.log || []).slice(L0).map(x => x && x.t).filter(x => typeof x === 'string' && x.trim());
       if (lines.length && S.walk) S.walk.talkPop = {name: tt ? String(tt.name || '').split(',')[0] : '', face: tt ? (tt.portrait || (tt.civ && tt.civ.face) || '') : '', lines}; } catch (e) {}
     return r; }; f._tp = 1; C.walkDoX[v] = f; });
 wrapTalk(); if (C.walkDo) { const wd0 = C.walkDo; C.walkDo = function () { wrapTalk(); return wd0.apply(this, arguments); }; }
@@ -6569,6 +6592,10 @@ C.tvCheckSay = function (g, chk, salt, who) { let s = tv0.apply(this, arguments)
   } catch (e) {} return s; };
 /* для ui.js: что угодно — словами */
 C.checkSayAny = function (g, chk, salt) { try { if (!chk || chk.groupLine || !chk.hero) return null; return C.tvCheckSay(g, chk, salt || [chk.tvSk || chk.tvSt || '', g && g.day, chk.roll, chk.total].join('|')); } catch (e) { return null; } };
+/* Ник 11.12: «что значит "дыхание раненого выравнивается" над мёртвым телом — некоторые блоки в этом режиме не нужны»:
+   у способа дела (Q.resolve) свой исход словами (ok/bad) — общий рассказчик проверки там лишний и не к месту */
+if (C.Q && C.Q.resolve) { const rs0 = C.Q.resolve; C.Q.resolve = function (g, j, o) { const lc0 = g && g.lastCheck; const r = rs0.apply(this, arguments);
+  try { const lc = g && g.lastCheck; if (lc && lc !== lc0 && o && o.w && (o.w.ok || o.w.bad)) { lc.own = 1; delete lc.say; } } catch (e) {} return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* walk_conds.js */
