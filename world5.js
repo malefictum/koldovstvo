@@ -3319,7 +3319,7 @@ const ADORE = {
       'Твои руки всю ночь возвращаются к её ягодицам — тяжёлым, тёплым; она шепчет: «Ну и руки у тебя… не отпускай».',
       'Она перекатывается на живот, подставляя спину и бёдра твоим губам, и вздрагивает от каждого поцелуя ниже поясницы.']}};
 if (C.nightGen) { const ng0 = C.nightGen; C.nightGen = function (g, h, mode, o) { const t = ng0.apply(this, arguments);
-  try { if (!t || !g || !h || mode === 'cold') return t; o = o || {}; const p = o.p || {};
+  try { if (!t || !g || !h || mode === 'cold' || (C.adultOn && !C.adultOn())) return t; /* Ник 10.12: без взрослого режима — молчит */ o = o || {}; const p = o.p || {};
     const she = h.sex === 'f' ? h : (p.sex === 'f' ? Object.assign({}, o.ref || {}, {n: p.n, sex: 'f'}) : null); if (!she) return t;
     const b = buildOf(g, she); if (!b || !(BUST.includes(b) || HIPS.includes(b))) return t;
     const salt = (p.n || '') + '|' + day(g) + '|' + (h.id || '') + '|adore', side = h.sex === 'f' ? 'he' : 'you';
