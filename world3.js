@@ -25197,6 +25197,11 @@ const bs0 = C.battleStart;
 /* вернулись на улицу: у кого дело уже взято или кончилось — тот просто здешний, с ним можно поговорить (Ник 25.11) */
 const askRefresh = (S, g) => { try { const L = new Set(((C.placeFull(g) || {}).choices || []).filter(c => c && !c.dis).map(c => c.label));
   (S.units || []).forEach(u => { if (!u.civ || !u.civ.ask) return; const left = (u.civ.asks || [u.civ.ask]).filter(q => L.has(q)); if (left.length) { u.civ.asks = left; u.civ.ask = left[0]; } else { delete u.civ.ask; delete u.civ.asks; } }); } catch (e) {} };
+const keepApply = (g, S) => { const K0 = g._twKeep; delete g._twKeep; if (!K0 || K0.node !== g.loc || !S.walk) return; const Wk = S.walk;
+  ['opened', 'picked', 'said', 'hail', 'bark'].forEach(k => { Wk[k] = Object.assign(Wk[k] || {}, K0[k] || {}); });
+  ((S.field && S.field.houses) || []).forEach(h => (h.doors || []).forEach(d => { if (K0.doors.includes(key(d.c, d.r))) { d.st = 'broken'; d.lock = 0; const c = B.cell(S, d.c, d.r); if (c) c.t = 'hdoor_o'; } }));
+  K0.pos.forEach(p => { const u = S.units.find(x => x.id === p.id && x.side === 'party'); if (!u) return; const o = B.unitAt(S, p.c, p.r); if (o && o !== u) return; if (!B.cell(S, p.c, p.r) || !B.passable(S, p.c, p.r)) return; u.c = p.c; u.r = p.r; });
+  if (BF.touch) BF.touch(S); };
 C.battleStart = function (g, spec, auto) {
   if (!spec || spec.setupKey !== 'walk' || !g) return bs0.apply(this, arguments);
   if (!g.twalk || g.twalk.node !== g.loc) g.twalk = {v: 1, node: g.loc, night: !!C.isNight(g), who: null, day: g.day, time: g.time, snap: null, min: 0};
@@ -25206,7 +25211,7 @@ C.battleStart = function (g, spec, auto) {
   BF._twNow = 1; let S;
   try { S = bs0.apply(this, arguments); } finally { BF._twNow = 0; }
   g.battles = Math.max(0, (g.battles || 1) - 1); // прогулка — не бой
-  try { BF.ownRng(g, spec, () => C.walkSetup(S, g)); if (S.walk && !S.walk.night && !(g.twalk && g.twalk.wild)) C.walkAskers(S, g); } catch (e) { if (C.BF_DEBUG) console.error(e); if (!S.walk) S.walk = {node: g.loc, night: g.twalk.night, kind: 'village', rnd: 0, min: 0, sus: {}, crimes: [], seen: [], opened: {}, said: {}}; }
+  try { BF.ownRng(g, spec, () => C.walkSetup(S, g)); if (S.walk && !S.walk.night && !(g.twalk && g.twalk.wild)) C.walkAskers(S, g); keepApply(g, S); } catch (e) { if (C.BF_DEBUG) console.error(e); if (!S.walk) S.walk = {node: g.loc, night: g.twalk.night, kind: 'village', rnd: 0, min: 0, sus: {}, crimes: [], seen: [], opened: {}, said: {}}; }
   mood(g, S);
   return S;
 };
@@ -25946,6 +25951,11 @@ C.walkFinish = function (g, S) {
     const t = g.time % 4, k = E.to === 'night' ? (3 - t + 4) % 4 : E.to === 'eve' ? (2 - t + 4) % 4 : (4 - t) % 4;
     if (E.sleep === 'inn' && C.lodge) { try { C.lodge(g, 20, 'Корчма'); } catch (e) { if (k) C.pass(g, k); } } else if (E.sleep === 'home') { try { C.rest(g, true); } catch (e) { if (k) C.pass(g, k); } } else if (k) C.pass(g, k);
     try { C.note(g, E.sleep === 'home' ? 'Выспались дома, на своей лежанке. Утро.' : E.sleep === 'inn' ? 'Выспались в корчме у печи. Утро.' : E.to === 'night' ? 'Переждали в тихом углу до темноты. Село засыпает.' : E.to === 'eve' ? 'Скоротали время до сумерек.' : 'Пересидели ночь; светает, село просыпается.'); } catch (e) {}
+    /* Ник 10.12: «город не пересобирается — он собран заранее»: ожидание не обнуляет сделанного на улице — обчищенные сундуки,
+       обворованные, сказанное, выбитые двери и где стоит отряд переносятся в новый час */
+    try { const W0 = S.walk || {}; g._twKeep = {node: g.loc, opened: W0.opened || {}, picked: W0.picked || {}, said: W0.said || {}, hail: W0.hail || {}, bark: W0.bark || {},
+      doors: [].concat(...((S.field && S.field.houses) || []).map(h => (h.doors || []).filter(d => d.st === 'broken').map(d => key(d.c, d.r)))),
+      pos: (S.units || []).filter(u => u.side === 'party' && u.c != null && !u.dead).map(u => ({id: u.id, c: u.c, r: u.r}))}; } catch (e) {}
     const b = C.walkBegin(g); if (b && g.twalk) g.twalk.who = who || null; return b || {scene: back(g)}; }
   if (E.k === 'pause' && g.twalk) {
     passMin(g, Wk); S.over = null; Wk.end = null; Wk._roll = {}; try { if (C.SFX && C.SFX.calm) C.SFX.calm(g); } catch (e) {}
