@@ -29188,7 +29188,7 @@ C.walkDoX.wTrack = (S, u, a) => { const x = at(S, a.p); if (!x || !x.wf) return 
   if (!c.ok || !b) { lg(S, `${nameOf(u)} разглядывает примятую траву — след старый, путаный.`, ''); return ''; }
   const N = {hare: 'заячий', deer: 'оленьи копыта', boar: 'кабан рыл — свежо', elk: 'лосиные копыта, глубоко', fox: 'лисий, цепочкой', badger: 'барсучья тропка к норе', bear: 'медвежья лапа — огромная, свежая', aurochs: 'тур прошёл — копыта с ладонь', bison: 'зубр — шерсть на коре, копыта глубоко',
     boar_sow: 'кабаниха с выводком — следочки мелкие рядом', lynx: 'рысь — мягкий круглый след, без когтей', beaver: 'бобр — тропа от воды, огрызки', otter: 'выдра — скат к воде, рыбья чешуя', capercaillie: 'глухарь — крестики лап, порхалище', blackgrouse: 'тетерев — крестики лап', hazelgrouse: 'рябчики — мелкие крестики', heron: 'цапля — длинные пальцы в иле', ducks: 'утки — перепонки в иле', swans: 'лебеди — перья у воды'}; S.walk.hints = (S.walk.hints || []).filter(h => h.label !== 'зверь').concat([{c: b.c + (hsh(b.id) % 3) - 1, r: b.r + 1, rad: 3, col: '#9fd36a', label: 'зверь'}]);
-  lg(S, `${nameOf(u)} читает след: ${N[x.wf.beast] || 'зверь'}. Ушёл вон туда — круг на миникарте.`, 'buff'); return ''; };
+  lg(S, `${nameOf(u)} читает след: ${N[x.wf.beast] || 'зверь'}. Ушёл вон туда.`, 'buff'); return ''; };
 C.walkDoX.wFish = (S, u) => { u.fishing = {n: K.FISH_RND, got: 0}; S.acted = true; lg(S, `${nameOf(u)} садится у воды и закидывает снасть.`, ''); return ''; };
 C.walkDoX.wCut = (S, u, a, t) => { if (!t) return 'Нечего.'; S.acted = true; t.civ.cut = 1; S.walk.min += 20; const G0 = GAME[t.civ.game] || {meat: 4}, zt = T(u.ref || {}, 'zhivotn'), k = [0.5, 0.7, 0.85, 1, 1][zt] || 1, n = Math.max(1, Math.round((G0.meat || (t.civ.game === 'wolf' ? 0 : 3)) * k));
   const parts = []; if (t.civ.game !== 'wolf') { give(u, 'myaso_1_funt', n); parts.push('мяса ' + n + ' ф.'); }
@@ -34841,6 +34841,48 @@ if (C.walkTick) { const wt0 = C.walkTick; C.walkTick = function (S) { const r = 
 if (B.move) { const mv0 = B.move; B.move = function (S, u) { try { if (u && u.sit) u.sit = false; } catch (e) {} return mv0.apply(this, arguments); }; }
 if (C.walkGait) { const wg0 = C.walkGait; C.walkGait = function (u, m) { try { if (u && m && u.sit) u.sit = false; } catch (e) {} return wg0.apply(this, arguments); }; }
 if (B.start) { const bs0 = B.start; B.start = function () { const S = bs0.apply(this, arguments); try { (S && S.units || []).forEach(u => { if (u.sit && !(S.walk && !S.walk.fight)) u.sit = false; }); } catch (e) {} return S; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* civ_garb.js */
+/* Колдовство — встречные одеты по своему делу (Ник 10.12: «модельки мужиков и вдовы — лучники… я накидал тьму нарядов и голов — собирай умнее»).
+   Поверх C.civDress (walk_folk.js): по ремеслу в имени — тело, шапка/платок и что в руках; прочим — разнобой из народных нарядов.
+   Особые (банщицы, девицы, восточные, плясуньи, куртизанки) не трогаем: правим только тех, кому досталась простая рубаха или платье. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.civDress) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s || '')) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 13; return x >>> 0; };
+const AT = () => (typeof window !== 'undefined' && window.ATLAS && window.ATLAS.heroes) || null;
+const has = b => { const A = AT(); return !A || Object.keys(A).some(k => k === b || k.startsWith(b + '_') || k.startsWith(b + '|')); };
+const pick = (L, k) => L[k % L.length];
+/* [пример имени, тела, шапки (без ph_), оружие] */
+const ROLE = [
+  [/вдов/i, 'f', ['f_poneva', 'f_votola'], ['scarf'], null, ['#4a4440', '#3e3a44', '#5a4e44']],
+  [/травниц|грибниц|ягодниц|клюквенниц|ведун|знахар/i, 'f', ['f_poneva', 'f_dress', 'f_nar2'], ['scarf', ''], null],
+  [/пастуш|жниц|птичниц|доярк|пряха|ткачих/i, 'f', ['f_poneva', 'f_nar2', 'f_dress'], ['scarf', ''], null],
+  [/коробейниц|купчих|торговк|лавочниц/i, 'f', ['f_nar3', 'f_nar4', 'f_nar5'], ['scarf'], null],
+  [/странниц|погорелиц|кочевая баба|нищенк/i, 'f', ['f_votola', 'f_poneva'], ['scarf'], 'staff'],
+  [/грибник|ягодник|травник/i, 'm', ['m_svita', 'm_shirt', 'm_nar2'], ['cap', ''], null],
+  [/пастух|табунщик/i, 'm', ['m_svita', 'm_votola'], ['cap', 'fur'], 'staff'],
+  [/дровосек|углежог|смолокур|каменотёс|рудокоп|рудознат/i, 'm', ['m_shirt', 'm_nar2', 'm_svita'], ['cap', 'cap', ''], 'hatchet'],
+  [/охотник|бортник|бобровник|ловчий/i, 'm', ['m_svita', 'm_leather', 'm_votola'], ['fur', 'cap'], 'spear'],
+  [/рыбак/i, 'm', ['m_shirt', 'm_nar2'], ['cap', 'cap'], 'spear'],
+  [/пахар|косар|сторож|мельник/i, 'm', ['m_shirt', 'm_nar2', 'm_nar3'], ['cap', 'cap', ''], null],
+  [/коробейник|купец|торговец|офеня/i, 'm', ['m_nar4', 'm_svita', 'm_nar5'], ['fur', 'cap'], null],
+  [/странник|калика|погорелец|нищий/i, 'm', ['m_votola', 'm_svita'], ['cap', ''], 'staff'],
+  [/староста|корчмар|кузнец/i, 'm', ['m_nar5', 'm_svita', 'm_nar3'], ['', 'cap'], null]];
+const FOLK = {m: [['m_shirt', 'm_nar2', 'm_nar3', 'm_nar4', 'm_nar5', 'm_svita'], ['', '', 'cap', 'cap']], f: [['f_dress', 'f_poneva', 'f_nar2', 'f_nar3', 'f_nar4', 'f_nar5'], ['', 'scarf', 'scarf']]};
+const cd0 = C.civDress;
+C.civDress = function (u) { const r = cd0.apply(this, arguments);
+  try { if (!u || !u.civ || !u.look || u.side === 'foe' || u.civ.hostile || u.civ.k === 'starik' && false) return r;
+    const base0 = u.look.base; if (base0 !== 'f_dress' && base0 !== 'm_shirt') return r; /* особые уже одеты */
+    const f = base0 === 'f_dress', sx = f ? 'f' : 'm', k = hsh(u.name || u.id), nm = String(u.name || '');
+    const role = ROLE.find(x => x[1] === sx && x[0].test(nm));
+    const bodies = (role ? role[2] : FOLK[sx][0]).filter(has), hats = role ? role[3] : FOLK[sx][1];
+    const body = bodies.length ? pick(bodies, k) : base0, hat = pick(hats, k >>> 7) || null, wpn = role && role[4];
+    const tint = body === base0 ? (role && role[5] ? pick(role[5], k >>> 3) : u.look.tint) : null;
+    u.look = Object.assign({}, u.look, {base: body, tint, helm: hat && has('h_' + hat) ? hat : null}, wpn ? {weapon: wpn, wm: wpn} : {});
+    if (role) u.civ.garb = 1; } catch (e) {}
+  return r; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* qt_engine.js */

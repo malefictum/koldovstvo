@@ -4312,7 +4312,7 @@ Q.OB = {
   witness: {t: v => R.pick([`${v.wit.n} что-то видел, но молчит и косится на дверь.`, `${v.wit.n} знает больше, чем говорит. Руки дрожат.`]),
     ways: [{k: 'check', stat: 'cha', skill: 'Дипломатия', t: 'Разговорить по-доброму', ok: v => `${v.wit.n} оттаивает и рассказывает всё, что видел.`, bad: v => `${v.wit.n} только мотает головой.`, cost: 'lost'},
       {k: 'check', stat: 'str', skill: 'Запугивание', t: 'Надавить', add: -1, ok: v => `${v.wit.n} бледнеет и выкладывает всё.`, bad: 'Свидетель кричит, сбегаются соседи. Слава о вас пойдёт недобрая.', cost: 'fame'},
-      {k: 'spell', re: /Поиск Лжи|Убеждение|Очаровать(?! животное)|Очарование|Гипноз|Ощущение судьбы|Перенос сознания|Контролировать Зло/, t: 'Чары', ok: 'Чары развязывают язык.'},
+      {k: 'spell', re: /Поиск Лжи|Убеждение|Очаровать(?! животное)|Очарование|Гипноз|Ощущение судьбы|Перенос сознания/, t: 'Чары', ok: 'Чары развязывают язык.'},
       {k: 'pay', t: 'Дать денег', mul: 0.15, ok: 'Монета — лучший лекарь для страха.'},
       {k: 'need', cls: ['guslyar', 'chernets', 'obetnik'], stat: 'cha', skill: 'Дипломатия', bonus: 5, t: 'Поговорить по душам', ok: 'Песней ли, словом ли — свидетель раскрывается.', bad: 'Не вышло.', cost: 'lost'}]},
   sick: {t: v => R.pick([`На месте — люди в жару, у одного почернели пальцы. Пахнет бедой.`, `${v.vic.n} лежит в горячке и бредит. Без помощи до утра не доживёт.`]),
@@ -52360,7 +52360,7 @@ BF.civLeave = function (S, u) { u.side = 'civ'; u.ally = false; u.civ.ally = 0; 
 
 /* ======================= мирные не враги никому, и им никто не враг (кроме того, кто сам поднял руку) ======================= */
 const en0 = B.enemiesOf;
-B.enemiesOf = function (S, u) { if (isCiv(u)) return []; const r = en0.apply(this, arguments); if (S && S.walk && S.walk.armed && u && u.side === 'party') return r; /* «К бою!» на прогулке — мирные тоже цели */ return r.some(isCiv) ? r.filter(x => !isCiv(x)) : r; };
+B.enemiesOf = function (S, u) { if (isCiv(u)) return []; const r0 = en0.apply(this, arguments), r = r0.filter(x => !(x.jfTied || (x.civ && (x.civ.jfLink || ['vic', 'esc', 'rcp', 'wit'].includes(x.civ.jf)) && x.side !== 'foe'))); /* пленник, провожатый, свидетель — никому не цель (Ник 10.12) */ if (S && S.walk && S.walk.armed && u && u.side === 'party' && !u.ai && !u.ally) return r; /* «К бою!» на прогулке — мирные цели только для того, кем правит игрок; наёмники и союзники мирных не бьют (Ник 10.12: «Милда избивает коробейника») */ return r.some(isCiv) ? r.filter(x => !isCiv(x)) : r; };
 /* ИИ отряда и наёмники мирных не трогают: урон от них по мирным гасится; удар героя — считается */
 const dmg0 = B.damage;
 B.damage = function (S, t, d, src, by) {
@@ -53224,7 +53224,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612101917"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612101917"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612101917"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612101917"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612101917"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612102227"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612102227"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612102227"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612102227"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612102227"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -59323,6 +59323,7 @@ function spellTargetOk(u, s, t) {
   const tm = B.Spells.targetMode(s), rg = Math.max(1, B.Spells.range(s));
   if (B.dist(u, t) > rg && tm !== 'area') return false;
   if (battle && B.los && t !== u && !(s.area && s.area.shape === 'cone') && !B.los(battle, u, t)) return false;
+  if (t && (t.jfTied || (t.civ && ['vic', 'esc'].includes(t.civ.jf))) && t.side !== 'foe' && s.targets !== 'ally' && s.targets !== 'self') return false; /* связанного пленника чарами не бьём (Ник 10.12) */
   if (s.id === 'black_kontrolirovat_zlo' && !(t.undead || t.nechist || /бес|демон/i.test(t.name || ''))) return false; /* Ник 10.12: только бесы и нежить, не люди */
   if (s.id === 'druid_ocharovat_zhivotnoe' && !((t.civ && t.civ.k === 'beast') || (t.ref && t.ref.group === 'звери') || t.group === 'звери')) return false;
   if (tm === 'enemy') return (t.side !== u.side || (B.thrallOf && B.thrallOf(u, t))) && !t.dead && !t.gone && (!B.Spells.vsUnholy(s) || t.nechist);

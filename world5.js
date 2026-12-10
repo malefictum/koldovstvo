@@ -1802,7 +1802,7 @@ C.jfSetup = function (S, g, j) {
 const WIT = {hunt: 'пастух', bandits: 'возчик', missing: 'грибник', retrieve: 'бортник', haunt: 'старуха из ближней деревни', clear: 'углежог', ritual: 'бортник', herbs: 'травница'};
 const START = {hunt: (v, T) => `Здесь ходит ${T.n || 'зверь'}: обглоданные кости, клочья шерсти на сучьях. Логово где-то впереди.`,
   bandits: (v, T) => `Дымок над деревьями, запах каши и дёгтя — стан где-то рядом. ${T.n ? (T.n.charAt(0).toUpperCase() + T.n.slice(1)) + ' гостей не ждут.' : ''}`,
-  missing: v => `Где-то здесь ${v.vic ? v.vic.n : 'пропавший'}. Живой ли — неизвестно.`, retrieve: v => `${v.item ? v.item.n.charAt(0).toUpperCase() + v.item.n.slice(1) : 'Вещь'} — где-то тут, в тайнике у тех, кто её унёс.`,
+  missing: v => `Где-то здесь ${v.vic ? v.vic.n : 'пропавший'}. ${v.vic && v.vic.sex === 'f' ? 'Жива ли' : 'Жив ли'} — неизвестно.`, retrieve: v => `${v.item ? v.item.n.charAt(0).toUpperCase() + v.item.n.slice(1) : 'Вещь'} — где-то тут, в тайнике у тех, кто её унёс.`,
   deliver: v => `${v.rcp ? v.rcp.n : 'Получатель'} должен ждать где-то здесь. Если дошёл.`, message: v => `Связной — ${v.rcp ? v.rcp.n : 'свой человек'} — ждёт тайно. Лишних глаз бы не было.`,
   haunt: () => 'Здесь холоднее, чем должно быть. Вороны молчат.', clear: (v) => `${v.place ? v.place.n.charAt(0).toUpperCase() + v.place.n.slice(1) : 'Место'} — гнилое, тёмное. Тут кто-то есть.`,
   ritual: () => 'Ветер доносит обрывки напева — низкого, нечеловеческого. Обряд уже начался.', herbs: () => 'Разрыв-трава растёт там, куда лишний раз не ходят. Говорят, её стерегут.',
@@ -1839,7 +1839,7 @@ function jfSense(S, g, j, step) {
         hostileGrp(S, 'amb', h, 'Бой!'); } } }
   /* ждущая засада: подошёл вплотную — бой */
   /* Ник 9.12: «я их вижу, а они нейтралы» — затаившиеся тоже смотрят: подошёл вплотную — бой; в трёх шагах и не крадёшься — заметят */
-  S.units.filter(u => u.civ && u.civ.grp === 'amb' && u.civ.waiting && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => { if (u.side === 'foe') return; const h = hs.find(x => B.dist(x, u) <= 1) || hs.find(x => B.dist(x, u) <= 3 && !x.crouch); if (h) { hostileGrp(S, 'amb', h, `${nameOf(u)} вскакивает — заметили!`); } });
+  ambWake(S, hs);
   /* стан замечает */
   if (!Wk.fight) { (Wk.jfWander || []).filter(w => w.k === 'band' || w.k === 'beast').forEach(w => { if (Wk.fight) return; const U = S.units.filter(u => u.civ && u.civ.grp === w.grp && B.active(u) && u.c != null && u.side !== 'foe'); if (!U.length) return;
       for (const h of hs) { const u = U.find(z => B.dist(z, h) <= (w.k === 'beast' ? 7 : K.CAMP_EYE) && (BF.sees ? BF.sees(S, z, h) : B.dist(z, h) <= 4)); if (!u) continue;
@@ -1873,7 +1873,7 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
     if (!Wk.jfDone && j.kind === 'escort') { const e = S.units.find(u => u.civ && u.civ.jf === 'esc'); if (e && !B.active(e)) { Wk.jfDone = 'escLost'; lg(S, `${nameOf(e)} не дошёл до конца пути. Не уберегли.`, 'bad'); } else if (e && Wk.jfT && (B.dist(e, Wk.jfT) <= 2 || (hs.some(h => B.dist(h, Wk.jfT) <= 1) && B.dist(e, Wk.jfT) <= 4))) { Wk.jfDone = 'escort'; lg(S, `${nameOf(e)} на месте — цел${e.civ.sex === 'f' ? 'а' : ''} и невредим${e.civ.sex === 'f' ? 'а' : ''}. Дело сделано.`, 'round'); } }
     /* дело: всех одолели */
     if (!Wk.jfDone && KILL.includes(j.kind)) { const left = S.units.some(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp' && B.active(u) && u.c != null); const any = S.units.some(u => u.civ && u.civ.k === 'jfoe' && u.civ.grp === 'camp');
-      if (any && !left) { Wk.jfDone = 'kill'; lg(S, 'Дело сделано: больше тут некому вредить. Можно «Закончить» — и за платой.', 'round'); } }
+      if (any && !left) { Wk.jfDone = 'kill'; lg(S, 'Тихо. Больше тут некому вредить — можно возвращаться за платой.', 'round'); } }
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
 /* свои ловушки: враг ступил — ранен и стоит */
@@ -1895,18 +1895,26 @@ B.move = function (S, u, c, r) { const res = mv0.apply(this, arguments);
       if (P) { P.done = 1; const d = R.d(6) + 2 + (P.tier || 0) * 2; try { B.damage(S, u, d, 'ловушка'); } catch (e) { u.hp -= d; } u.conds = Object.assign(u.conds || {}, {stuck: 2}); u.steps = 0; lg(S, `${nameOf(u)} наступает в вашу ловушку! Рана — ${d}, и ни шагу дальше.`, 'buff'); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return res; };
 
+/* затаившаяся засада: подошёл вплотную — бой; в трёх шагах и не крадёшься — заметят. Звери (Ник 10.12: «волки — декор? не напали») чуют:
+   им хватает четырёх шагов, а пригнувшегося — двух. Проверка — и на шаге, и когда отряд сменил поступь или стоит */
+const ambWake = (S, hs) => { if (S.walk.fight) return; const A = S.walk.jfAmb || {};
+  S.units.filter(u => u.civ && u.civ.grp === 'amb' && u.civ.waiting && B.active(u) && u.c != null && u.side !== 'foe').some(u => { const far = A.human ? 3 : 4, near = A.human ? 1 : 2;
+    const h = hs.find(x => B.dist(x, u) <= near) || hs.find(x => B.dist(x, u) <= far && !x.crouch); if (!h) return false;
+    hostileGrp(S, 'amb', h, A.human ? `${nameOf(u)} вскакивает — заметили!` : `${nameOf(u)} вскидывает морду, втягивает ветер — и рыча бросается!`); return true; }); };
+if (C.walkDo && !C.walkDo._amb) { const wd0 = C.walkDo; C.walkDo = function (S) { const r = wd0.apply(this, arguments); try { if (S && S.walk && S.walk.jf && !S.walk.fight && !S.over) ambWake(S, heroes(S)); } catch (e) {} return r; }; C.walkDo._amb = 1; }
 /* на большом поле дела дальние полосы не срезаем раньше времени: цель и звенья — за сотню шагов */
 if (BF.trim && !BF.trim._jf) { const tr0 = BF.trim; BF.trim = function (S) { if (!(S && S.walk && S.walk.jf)) return tr0.apply(this, arguments); const m0 = BF.GROW.maxCells; BF.GROW.maxCells = Math.max(m0, K.MAXC || 9000); try { return tr0.apply(this, arguments); } finally { BF.GROW.maxCells = m0; } }; BF.trim._jf = 1; }
 /* ---------- кнопки ---------- */
 const adj = (S, u, f) => S.units.filter(t => t !== u && t.c != null && B.dist(t, u) <= 1 && f(t));
 C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.jf || u.lying) return; g = g || G_(); const j = g && Q.byId(g, Wk.jf); if (!j) return;
   const used = S.acted ? 'Основное действие уже потрачено.' : '', add = (v, label, title, extra) => out.push(Object.assign({v, label, title, grp: 'Дело'}, extra || {}));
+  /* Ник 10.12: «Никанора сковал — и не могу развязать, зависло»: развязать пленника можно и посреди схватки (основное действие) */
+  adj(S, u, t => t.civ && t.civ.jf === 'vic' && t.jfTied && B.active(t)).slice(0, 1).forEach(t => add('jfFree', 'Развязать ' + D(nameOf(t), t.civ.sex).a + ' и увести', Wk.fight ? 'Под шум драки — режь верёвки.' : 'Тихо — пока стан не видит.', {t: t.id, dis: used}));
   if (!Wk.fight) {
     adj(S, u, t => t.civ && t.civ.jf === 'wit' && B.active(t)).slice(0, 1).forEach(t => { if (t.civ.told) return; const n = D(nameOf(t), t.civ.sex);
       add('jfAsk', 'Расспросить ' + n.a, 'Убеждение: где то, за чем пришли, и что там ждёт.', {t: t.id, dis: used});
       add('jfPay', `Заплатить ${n.d} за правду — ${R.priceText(10 * Q.lvl(g))}`, 'Серебро развязывает язык надёжнее уговоров.', {t: t.id, dis: (g.purse || 0) < 10 * Q.lvl(g) ? 'не хватает серебра' : used});
       add('jfPress', 'Надавить на ' + n.a, 'Запугивание: скажет — или сбежит.', {t: t.id, dis: used}); });
-    adj(S, u, t => t.civ && t.civ.jf === 'vic' && t.jfTied && B.active(t)).slice(0, 1).forEach(t => add('jfFree', 'Развязать ' + D(nameOf(t), t.civ.sex).a + ' и увести', 'Тихо — пока стан не видит.', {t: t.id, dis: used}));
     adj(S, u, t => t.civ && t.civ.jf === 'rcp' && B.active(t)).slice(0, 1).forEach(t => { if (Wk.jfDone) return; add('jfGive', j.kind === 'message' ? `Передать весть ${D(nameOf(t), t.civ.sex).d}` : `Отдать ${D(nameOf(t), t.civ.sex).d}: ${(j.v.item && j.v.item.a) || 'груз'}`, 'Ради этого и шли.', {t: t.id}); });
     adj(S, u, t => t.civ && t.civ.jf === 'sick' && B.active(t) && !t.civ.helped).slice(0, 1).forEach(t => add('jfSick', 'Осмотреть ' + (t.civ.sex === 'f' ? 'больную' : 'больного'), 'Медицина: облегчить жар — и понять, откуда хворь.', {t: t.id, dis: used}));
     if (Wk.jfPeace) adj(S, u, t => t.civ && t.civ.jf === 'head' && B.active(t)).slice(0, 1).forEach(t => { if (Wk.jfDone || Wk.jfPeace.ok[t.civ.si]) return; const n = D(nameOf(t), t.civ.sex);
@@ -1933,14 +1941,14 @@ C.walkDoX.jfAsk = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!
 C.walkDoX.jfPay = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; const p = 10 * Q.lvl(g); if ((g.purse || 0) < p) return 'Не хватает серебра.'; g.purse -= p; S.acted = true; t.civ.caught = 1; tell(S, u, t, g, j, 'ok'); return ''; };
 C.walkDoX.jfPress = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; const c = ck(u, 'cha', 'Запугивание', dc(g, j));
   if (c.ok) { t.civ.caught = 1; tell(S, u, t, g, j, 'ok'); } else { lg(S, `${nameOf(t)} пятится — и бегом прочь, только пятки сверкают. Спросить больше некого.`, 'bad'); t.gone = true; t.c = null; } return ''; };
-C.walkDoX.jfFree = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; t.jfTied = 0; S.walk.jfDone = 'rescue'; t.civ.jfFollow = u.id;
-  lg(S, `${nameOf(u)} режет верёвки. ${nameOf(t)} — ${t.civ.sex === 'f' ? 'живая' : 'живой'}, только ${t.civ.sex === 'f' ? 'бледная' : 'бледный'} и трясётся: «Вы… за мной?» Теперь — увести. «Закончить» — и домой.`, 'buff'); return ''; };
+C.walkDoX.jfFree = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; t.jfTied = 0; S.walk.jfDone = 'rescue'; t.civ.jfFollow = u.id; if (t.conds) ['held', 'sleep', 'charm', 'fear'].forEach(k => delete t.conds[k]); if (t.side === 'foe') { t.side = 'civ'; if (t.civ) t.civ.hostile = 0; }
+  lg(S, `${nameOf(u)} режет верёвки. ${nameOf(t)} — ${t.civ.sex === 'f' ? 'живая' : 'живой'}, только ${t.civ.sex === 'f' ? 'бледная' : 'бледный'} и трясётся: «Вы… за мной?» Теперь — увести ${t.civ.sex === 'f' ? 'её' : 'его'} домой.`, 'buff'); return ''; };
 C.walkDoX.jfGive = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfDone = 'deliver'; t.civ.told = 1;
-  lg(S, j.kind === 'message' ? `${nameOf(t)} слушает, не перебивая, кивает: «Понял. Передам, кому надо. А вас тут не было». Дело сделано.` : `${nameOf(t)} принимает ${(j.v.item && j.v.item.a) || 'груз'}, развязывает, проверяет — и выдыхает: «Дошло. Цело». Дело сделано.`, 'buff'); return ''; };
+  lg(S, j.kind === 'message' ? `${nameOf(t)} слушает, не перебивая, кивает: «Понял. Передам, кому надо. А вас тут не было».` : `${nameOf(t)} принимает ${(j.v.item && j.v.item.a) || 'груз'}, развязывает, проверяет — и выдыхает: «Дошло. Цело. Спасибо вам».`, 'buff'); return ''; };
 C.walkDoX.jfSus = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; (t.civ.asked = t.civ.asked || {})[u.id] = 1; const c = ck(u, 'wis', 'Проницательность', dc(g, j)), guilty = t.civ.si === j.culprit;
   lg(S, !c.ok ? `${nameOf(t)} отвечает гладко — не понять, правда или нет.` : guilty ? `${nameOf(t)} путается: то «весь день дома был», то «у колодца стоял». Руки не знают, куда деться.` : `${nameOf(t)} говорит прямо, без запинки, и про других — без злобы. Похоже, не врёт.`, c.ok ? 'buff' : ''); return ''; };
 C.walkDoX.jfAccuse = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfAcc = t.civ.si; const guilty = t.civ.si === j.culprit;
-  if (guilty) { S.walk.jfDone = 'accuse'; lg(S, `«Ты», — говорит ${nameOf(u)}. ${nameOf(t)} бледнеет — и вдруг сникает: «Я… Не хотел я…» Виноватый найден.`, 'buff'); }
+  if (guilty) { S.walk.jfDone = 'accuse'; lg(S, `«Ты», — говорит ${nameOf(u)}. ${nameOf(t)} бледнеет — и вдруг сникает: «Я… Не хотел я…» Люди вокруг молчат: все услышали.`, 'buff'); }
   else { S.walk.jfDone = 'wrong'; lg(S, `${nameOf(t)} вспыхивает: «Я?! Да вы что!» Люди качают головами. А настоящий виноватый тем временем тихо уходит со двора.`, 'bad'); } return ''; };
 C.walkDoX.jfTake = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); const x = at(S, a.p); if (!x || !j) return ''; S.acted = true; x.wf.done = 1; S.walk.jfDone = 'take'; lg(S, `${nameOf(u)} разгребает тайник — вот ${(j.v.item && j.v.item.n) || 'она'}. Теперь — уйти.`, 'buff'); return ''; };
 C.walkDoX.jfHerb = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); const x = at(S, a.p); if (!x || !j) return ''; S.acted = true; x.wf.done = 1; const c = ck(u, 'wis', 'Знахарство', dc(g, j)); S.walk.jfDone = c.ok ? 'herb' : 'herbHalf';
@@ -1950,7 +1958,7 @@ C.walkDoX.jfDisarm = (S, u, a, t, g) => { const x = at(S, a.p); if (!x) return '
 C.walkDoX.jfTrap = (S, u) => { S.acted = true; const tier = C.profTier ? Math.max(C.profTier(u.ref || {}, 'lovushki'), C.profTier(u.ref || {}, 'vyzhiv')) : 0; (S.walk.jfMine = S.walk.jfMine || []).push({c: u.c, r: u.r, tier, done: 0}); S.walk.min += 10;
   const x = B.cell(S, u.c, u.r); if (x && !x.wf) { x.wf = {k: 'track', id: 'jfm', lb: 'ваша ловушка'}; S.wildSpots.push({c: u.c, r: u.r}); } lg(S, `${nameOf(u)} ставит ловушку: петля, колышки, присыпано листвой. Кто сюда ступит — пожалеет.`, 'buff'); return ''; };
 C.walkDoX.jfSick = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; t.civ.helped = 1; const c = ck(u, 'wis', 'Медицина', dc(g, j, -1));
-  if (c.ok) { hint(S, S.walk.jfT, 'источник', true); lg(S, `${nameOf(u)} отпаивает ${t.civ.sex === 'f' ? 'больную' : 'больного'} отваром — жар спадает. «Пили мы из ключа, что ${['за оврагом', 'у старой мельницы', 'под ивами'][hsh(j.id) % 3]}… после того и слегли». Круг на миникарте.`, 'buff'); }
+  if (c.ok) { hint(S, S.walk.jfT, 'источник', true); lg(S, `${nameOf(u)} отпаивает ${t.civ.sex === 'f' ? 'больную' : 'больного'} отваром — жар спадает. «Пили мы из ключа, что ${['за оврагом', 'у старой мельницы', 'под ивами'][hsh(j.id) % 3]}… после того и слегли». ${nameOf(u)} запоминает: искать там.`, 'buff'); }
   else lg(S, `${nameOf(u)} щупает лоб, качает головой: жар не спадает, и толком ${t.civ.sex === 'f' ? 'она' : 'он'} ничего не говорит.`, ''); return ''; };
 C.walkDoX.jfSrc = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); const x = at(S, a.p); if (!x || !j) return ''; S.acted = true; const ref = u.ref || {}; const st = ['zhrets', 'volhv'].includes(ref.cls) ? 'wis' : 'wis'; const c = ck(u, st, ['zhrets', 'volhv'].includes(ref.cls) ? 'Религия' : 'Знахарство', dc(g, j));
   if (c.ok) { x.wf.done = 1; S.walk.jfDone = 'cure'; lg(S, `${nameOf(u)} вычищает ключ: гнилое — вон, соль и полынь — в воду, слово — над водой. Вода светлеет на глазах. Хворь уйдёт.`, 'buff'); }
@@ -5576,7 +5584,9 @@ const PROP = {lost: 'cairn', river: 'dam', trap: 'branch', locked: 'labaz', sear
 const TITLE = {lost: 'Развилка', river: 'Переправа', trap: 'Подозрительная тропа', guard: 'Дозорный', locked: 'Запертое', search: 'Следы', tracks: 'Следы', night: 'Ночлег', beast: 'Зверь на тропе', curse: 'Порченое место', blight: 'Мёртвая земля',
   lore: 'Старый знак', marshgo: 'Гать', climb: 'Круча', chase: 'Свежий след', sick: 'Больной', crowd: 'Сход', contact: 'Связной', deadwit: 'Умирающий', witness: 'Свидетель', keyholder: 'Ключник',
   t_ask: 'Соседка', t_yard: 'Двор', t_dog: 'Злой пёс', t_kids: 'Ребятня у колодца', t_drunk: 'Пьяный в корчме', t_lie: 'Сосед', t_key: 'Хозяин амбара', t_shed: 'Амбар', t_confront: 'Виноватый', t_find: 'Пропажа', t_hand: 'Последний двор'};
-const ROLES = {forest: ['Бортник', 'Дровосек', 'Охотник', 'Углежог'], marsh: ['Рыбак', 'Клюквенница', 'Бобровник'], meadow: ['Пастух', 'Косарь', 'Вдова с хутора'], field: ['Пахарь', 'Пастух', 'Сторож овина'], hills: ['Пастух', 'Каменотёс'], mountains: ['Рудокоп', 'Пастух'], wasteland: ['Странник', 'Погорелец']};
+const ROLES = {forest: ['Бортник', 'Дровосек', 'Охотник', 'Углежог'], marsh: ['Рыбак', 'Бобровник'], meadow: ['Пастух', 'Косарь'], field: ['Пахарь', 'Пастух', 'Сторож овина'], hills: ['Пастух', 'Каменотёс'], mountains: ['Рудокоп', 'Пастух'], wasteland: ['Странник', 'Погорелец']};
+/* Ник 10.12: «Вдова с хутора Петроний» — роль по полу того, кто говорит */
+const ROLES_F = {forest: ['Травница', 'Грибница', 'Ягодница'], marsh: ['Клюквенница', 'Травница'], meadow: ['Вдова с хутора', 'Пастушка', 'Жница'], field: ['Жница', 'Птичница'], hills: ['Пастушка'], mountains: ['Пастушка'], wasteland: ['Странница', 'Погорелица']};
 const mkCiv = (S, sex, x, name, ex) => { const m = C.MON[sex === 'f' ? 'civ_baba' : 'civ_muzhik'] || C.MON.civ_muzhik; if (!m || !x) return null; const u = B.fromMonster(m, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.init = R.d(20); u.name = name;
   u.civ = Object.assign({k: sex === 'f' ? 'baba' : 'muzhik', sex, hold: 1, wild: 1, home: null}, ex || {}); S.units.push(u); return u; };
 const free = (S, used) => x => x && B.passable(S, x.c, x.r) && !B.unitAt(S, x.c, x.r) && !(B.TERRAIN[x.t] || {}).block && !x.wf && x.hb == null && !used.has(key(x.c, x.r));
@@ -5603,7 +5613,7 @@ C.chBuild = function (S, g, j) { const Wk = S.walk; if (!Wk || Wk.ch || !j || !A
     const x = nearFree(S, used, p); if (!x) { links.push(Object.assign(L, {c: p.c, r: p.r})); return; } used.add(key(x.c, x.r)); L.c = x.c; L.r = x.r;
     if (pers || guard || crowd || kids || drunk) { const pp = pers || {n: guard ? 'Дозорный' : kids ? 'Ребятня' : drunk ? 'Пьяный мужик' : 'Мужики со схода', sex: 'm'};
       const u = mkCiv(S, pp.sex || 'm', x, kids ? 'Ребятня' : pp.n || TITLE[k], {jfLink: 1, chK: k}); if (u) { L.uid = u.id; if (kids && C.MON.civ_ditya) { const m = C.MON.civ_ditya; Object.assign(u, {hp: m.hp, hpMax: m.hp}); u.civ.k = 'child'; } if (guard) u.name = 'Дозорный'; }
-      if (!town && u && (k === 'witness' || k === 'keyholder')) { const role = ROLES[j.terr] || ROLES.meadow; u.name = `${role[hsh(j.id + i) % role.length]} ${first(pp.n)}`; L.title = `${TITLE[k]}: ${u.name}`; } }
+      if (!town && u && (k === 'witness' || k === 'keyholder')) { const role = (pp.sex === 'f' ? ROLES_F : ROLES)[j.terr] || (pp.sex === 'f' ? ROLES_F : ROLES).meadow; u.name = `${role[hsh(j.id + i) % role.length]} ${first(pp.n)}`; L.title = `${TITLE[k]}: ${u.name}`; } try { if (u && u.civ && u.civ.k !== 'child' && C.civDress) C.civDress(u); } catch (e) {} }
     else if (dog) { const m = C.MON.civ_pyos; if (m) { const u = B.fromMonster(m, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.name = 'Цепной пёс'; u.civ = {k: 'dog', hold: 1, chained: 1, jfLink: 1}; S.units.push(u); L.uid = u.id; } }
     else if (find) { const lo = lostOf(j.v); if (lo.art) { const m = C.MON.civ_svinya || C.MON.civ_pyos; const u = B.fromMonster(m, 'civ', {}); u.c = x.c; u.r = x.r; u.ai = true; u.morale = false; u.name = cap(lo.n); u.art = lo.art; u.civ = {k: 'beast', hold: 1, jfLink: 1, calm: 1}; S.units.push(u); L.uid = u.id; }
       else { x.wf = {k: 'chp', f: 'cairn', img: null, lb: lo.n}; S.wildSpots.push({c: x.c, r: x.r}); } }
@@ -5615,17 +5625,31 @@ const linkPos = (S, L) => { const u = L.uid != null && B.U ? B.U(S, L.uid) : nul
 /* круг у текущего звена (или цели) и строка рассказчика */
 C.chRefresh = function (S, g, j, first0) { const Wk = S.walk, CH = Wk.ch; if (!CH) return; const i = j.stage || 0; Wk.hints = (Wk.hints || []).filter(h => h.label !== 'звено' && h.label !== 'цель' && h.label !== 'туда');
   if (i < CH.n) { const L = CH.links[i]; if (!L) return; const p = linkPos(S, L); if (L.f) { const x = B.cell(S, L.c, L.r); if (x && !x.wf) { x.wf = {k: 'chp', f: L.f, img: IMG(L.f), lb: '', ch: i}; S.wildSpots = S.wildSpots || []; S.wildSpots.push({c: x.c, r: x.r}); } } Wk.hints.push({c: p.c, r: p.r, rad: 2, col: '#ffd36a', label: 'звено'});
-    if (!first0) { const hs = S.units.filter(u => u.side === 'party' && u.ref && u.c != null); const h = hs[0]; const dir = h && C.foWhereText ? C.foWhereText(S, h, p, false) : ''; lg(S, `Дальше — ${L.title.toLowerCase()}${dir ? ': ' + dir : ''}.`, 'round'); } }
-  else if (!CH.town && Wk.jfT) { Wk.hints.push({c: Wk.jfT.c, r: Wk.jfT.r, rad: 3, col: '#ffd36a', label: 'цель'}); if (!first0) lg(S, `Все звенья пройдены — цель видна. ${cap(((j.v || {}).place || {}).n || 'Место')} — туда.`, 'round'); }
-  else if (CH.town && !Wk.tqDone) { Wk.tqDone = 'ok'; lg(S, 'Дело в селе сделано: «Закончить дело» — и к заказчику за платой.', 'round'); } };
+    if (!first0) { const hs = S.units.filter(u => u.side === 'party' && u.ref && u.c != null); const h = hs[0]; const dir = h && C.foWhereText ? C.foWhereText(S, h, p, false) : ''; lg(S, `${stepOf(j, L)}.${dir ? ' Идти ' + dir + '.' : ''}`, 'round'); } }
+  else if (!CH.town && Wk.jfT) { Wk.hints.push({c: Wk.jfT.c, r: Wk.jfT.r, rad: 3, col: '#ffd36a', label: 'цель'}); if (!first0) lg(S, `Теперь ясно, где искать: ${((j.v || {}).place || {}).n || 'то место'}. Туда.`, 'round'); }
+  else if (CH.town && !Wk.tqDone) { Wk.tqDone = 'ok'; lg(S, 'Всё, что нужно, узнали. Пора к заказчику — за платой.', 'round'); } };
+/* Ник 10.12: «наведи порядок — убери игровые механики и оставь лор, чтобы я понял, что я делаю тут»: вместо «Звено третье из трёх: Следы» —
+   что сейчас надо сделать, словами дела */
+const fem = p => p && p.sex === 'f';
+const STEP = {lost: () => 'Тропа расходится — понять, куда свернули', river: () => 'Впереди вода — искать брод', trap: () => 'Тропа нехорошая — смотреть под ноги',
+  guard: () => 'У тропы дозорный — пройти мимо или разговорить', locked: (L, j) => `Заперто — ${LOCKT[hsh(j.id) % LOCKT.length]}: отпереть`, search: () => 'Искать следы', tracks: () => 'Идти по следу',
+  night: () => 'Найти, где ночевали', beast: () => 'На тропе зверь — пройти или прогнать', curse: () => 'Порченое место — пройти и не взять порчи на себя', blight: () => 'Мёртвая земля — понять, откуда гниль',
+  lore: () => 'Старый знак у дороги — прочесть', marshgo: () => 'Гать через топь — перейти', climb: () => 'Круча — подняться', chase: () => 'След свежий — догнать',
+  sick: (L, j, p) => `${p ? first(p.n) : 'Больной'} ${fem(p) ? 'хворает' : 'хворает'} — помочь и расспросить`, crowd: () => 'Мужики сошлись на сход — расспросить', contact: (L, j, p) => `${p ? first(p.n) : 'Связной'} ждёт — встретиться`,
+  deadwit: (L, j, p) => `${p ? first(p.n) : 'Раненый'} при смерти — успеть расспросить`, witness: (L, j, p) => `${p ? first(p.n) : 'Кто-то'} что-то ${fem(p) ? 'видела' : 'видел'} — расспросить`,
+  keyholder: (L, j, p) => `Ключ у ${p ? first(p.n) : 'ключника'} — добыть`, t_ask: (L, j, p) => `${p ? 'Соседка ' + first(p.n) : 'Соседка'} — расспросить`, t_yard: () => 'Осмотреть двор', t_dog: () => 'Злой пёс — пройти мимо',
+  t_kids: () => 'Ребятня у колодца — порасспросить', t_drunk: () => 'Пьяный в корчме — разговорить', t_lie: (L, j, p) => `${p ? first(p.n) : 'Сосед'} врёт — вывести на чистую воду`, t_key: () => 'Ключ у хозяина амбара — добыть',
+  t_shed: () => 'Осмотреть амбар', t_confront: (L, j, p) => `${p ? first(p.n) : 'Виноватый'} — спросить прямо`, t_find: () => 'Найти пропажу', t_hand: () => 'Последний двор — отдать'};
+const stepOf = (j, L) => { try { const f = STEP[L && L.k]; if (f) return f(L, j, personOf(j, L.k)); } catch (e) {} return (L && L.title) || 'Дальше'; };
+C.chStep = (j, L) => stepOf(j, L);
 C.chLine = function (S, g) { const Wk = S && S.walk, CH = Wk && Wk.ch; if (!CH) return ''; g = g || G_(); const j = g && Q.byId(g, Wk.jf || Wk.tq); if (!j) return ''; const i = j.stage || 0;
-  if (i >= CH.n) return CH.town ? 'Дело сделано' : 'Звенья пройдены — цель видна'; return `Звено ${ORD[i] || (i + 1)} из ${ORDG[CH.n] || CH.n}: ${(CH.links[i] || {}).title || ''}`; };
+  if (i >= CH.n) return CH.town ? 'Дело сделано — к заказчику за платой' : `${cap(((j.v || {}).place || {}).n || 'Место')} — теперь ясно, где искать`; return stepOf(j, CH.links[i]); };
 
 /* ---------- метки рассказчика у звена ---------- */
 const fs0 = C.fnSpots; C.fnSpots = function (S, g) { const out = fs0 ? fs0.apply(this, arguments) : []; try { const Wk = S && S.walk, CH = Wk && Wk.ch; if (!CH || Wk.fight || Wk.dg) return out; g = g || G_(); const j = g && Q.byId(g, Wk.jf || Wk.tq); if (!j) return out;
     const i = j.stage || 0; if (i >= CH.n) return out; const L = CH.links[i]; const p = linkPos(S, L); const hs = S.units.filter(u => u.side === 'party' && u.ref && u.c != null); const d = hs.length ? Math.min(...hs.map(u => B.dist(u, p))) : 99;
     const ob = OB[L.k]; let near = L.txt || ''; if (!near) try { near = L.txt = ob && ob.t ? Q.say(g, 'ob_' + L.k, ob.t, j.v || {}) : ''; } catch (e) {}
-    const res = out.filter(q => !(q.c === p.c && q.r === p.r)); res.push({open: 1, ch: i, k: d <= 1 ? 'hand' : 'eye', c: p.c, r: p.r, t: L.title, L: {t: L.title, far: [`Там — ${L.title.toLowerCase()}. ${C.chLine(S, g)}.`], near: [near || L.title]}, p: key(p.c, p.r), tag: null, chUnit: p.u ? p.u.id : null});
+    const res = out.filter(q => !(q.c === p.c && q.r === p.r)); res.push({open: 1, ch: i, k: d <= 1 ? 'hand' : 'eye', c: p.c, r: p.r, t: L.title, L: {t: L.title, far: [`${C.chLine(S, g)}.`], near: [near || L.title]}, p: key(p.c, p.r), tag: null, chUnit: p.u ? p.u.id : null});
     return res; } catch (e) { return out; } };
 /* способы — кнопками у звена */
 C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
@@ -5654,7 +5678,7 @@ const bs0 = C.battleStart; C.battleStart = function (g, spec) { const S = bs0.ap
           S.units.filter(u => u.civ && u.civ.jf === 'wit').forEach(u => { u.c = null; u.gone = true; }); }
         B.BF.ownRng(g, Object.assign({}, spec, {seedX: 'ch'}), () => C.chBuild(S, g, j));
         const CH = S.walk.ch; if (CH && CH.n && (j.stage || 0) < CH.n) { const L = CH.links[j.stage || 0], hs = S.units.filter(u => u.side === 'party' && u.ref && u.c != null); const p = linkPos(S, L);
-          lg(S, `${C.chLine(S, g)} — ${hs[0] && C.foWhereText ? C.foWhereText(S, hs[0], p, true) : 'неподалёку'}.`, 'round'); } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+          lg(S, `${C.chLine(S, g)}. Идти ${hs[0] && C.foWhereText ? C.foWhereText(S, hs[0], p, true) : 'недалеко'}.`, 'round'); } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return S; };
 /* «Расспросить» свидетеля (job_field) — не нужен: свидетель теперь звено */
 const wa0 = C.walkActs; if (wa0) C.walkActs = function (S, u) { const L = wa0.apply(this, arguments); try { if (S && S.walk && S.walk.ch) return L.filter(a => a.v !== 'jfAsk' && a.v !== 'jfPay' && a.v !== 'foRead'); } catch (e) {} return L; };
@@ -5732,20 +5756,26 @@ const dirWord = (u, x) => { const dc = x.c - u.c, dr = x.r - u.r; const ax = Mat
 /* что знает о деле: цель у дела на поле — S.walk.jfT (job_field.js) */
 const jobHint = (S, u, t, g, sure) => { const W = S.walk, T = W.jfT; if (!T || W.jfDone) return null; const j = g && Q && Q.byId(g, W.jf); if (!j) return null;
   if (!sure && hsh(t.id + '|' + j.id) % 3 === 0) return null; // не всякий видал
-  const {dir, far} = dirWord(u, T); const what = {bandits: 'чужих людей с оружием', hunt: 'зверя', missing: 'чужих', cure: 'худую воду', escort: 'ваших', deliver: 'того, кто ждёт'}[j.kind] || 'чужих';
+  const {dir, far} = dirWord(u, T), f = sxOf(t) === 'f', saw = pk(f ? ['Видала', 'Встречала', 'Примечала'] : ['Видал', 'Встречал', 'Примечал'], t.id);
+  const WHAT = {bandits: `${saw} чужих людей с оружием`, hunt: `${saw} там зверя — здоровый, следы с ладонь`, missing: `${saw} чужих — и вели кого-то`, cure: 'Там вода худая — скотина пить не идёт',
+    escort: `${saw} ваших`, deliver: `${saw} того, кто ждёт`, haunt: 'Там нечисто: по ночам огоньки, и собаки воют', herbs: 'Есть место, куда наши не ходят — там и ищите',
+    retrieve: `${saw} тех, кто с ношей шёл`, investigate: `${saw} кое-что`, peace: 'Там они, обе родни'}; const what = WHAT[j.kind] || `${saw} чужих`;
   W.hints = (W.hints || []).filter(h => h.label !== 'где-то там').concat([{c: T.c, r: T.r, rad: sure ? 2 : 4, col: '#d8b070', label: sure ? 'цель' : 'где-то там'}]);
-  let s = `«${pk(['Видал', 'Встречал', 'Примечал'], t.id)} ${what} — ${dir}, ${far}».`;
+  let s = `«${what} — ${dir}, ${far}».`;
   if (sure && W.jfAmb && !W.jfAmb.sprung) { W.jfAmb.known = 1; W.hints.push({c: W.jfAmb.c, r: W.jfAmb.r, rad: 1, col: '#d8b070', label: 'засада'}); s += ` И тише: «На тропе ждут. Обойдите».`; }
-  return s + ' Отметка на миникарте.'; };
+  return s + ` ${nameOf2(u)} запоминает, куда идти.`; };
 
 const HELLO = {
-  day: ['Здорово, путники. Не часто тут чужие ходят.', 'Бог в помощь… а, вы не из наших. Чего ищете?', 'Ну, здравствуйте. Только недолго — работа стоит.', 'Добрый день. Откуда сами будете?'],
+  day: ['Здорово, путники. Не часто тут чужие ходят.', 'А, чужие. Чего ищете?', 'Ну, здравствуйте. Только недолго — работа стоит.', 'Добрый день. Откуда сами будете?'],
   night: ['Кто тут шастает впотьмах? А… люди. Напугали.', 'Ночью добрые по полю не ходят. Ну, говорите, коли пришли.'],
-  bye: ['Всё, что знал, сказал. Ступайте своей дорогой.', 'Ну, будет. Мне работать надо.', 'Больше ничего не скажу — не знаю.']
+  bye: ['Всё, что [знал|знала], сказал[|а]. Ступайте своей дорогой.', 'Ну, будет. Мне работать надо.', 'Больше ничего не скажу — не [знаю|знаю].']
 };
 const LIFE = ['«Сено нынче худое — дожди. Скотину чем кормить зимой, не знаю».', '«Волки к самым дворам подходят. Собак держим злых».', '«Мельник опять за помол цену поднял. Совести нет».',
   '«Сын в город подался. Пишет — хорошо. А кто его знает».', '«Пчёлы роятся рано — к тёплой осени, старики говорят».', '«Лес тут смирный, а за оврагом — не ходите в сумерки».'];
 
+const sxOf = t => ((t && (t.sex || (t.civ && t.civ.sex))) === 'f' || (t && t.civ && t.civ.k === 'baba') ? 'f' : 'm');
+const fx = (s, f) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (f ? b : a));
+const nameOf2 = u => (u && (u.ref && u.ref.name || u.name)) || 'Вы';
 const talkPop = (S, t, lines) => { S.walk.talkPop = {name: nm(t), face: t.portrait || (t.civ && t.civ.face) || '', lines: lines.map(l => (typeof l === 'string' ? l : l.who === 'h' ? '— ' + l.text : l.text))}; }; /* окно ждёт строки (ui.js walkTalkPop) */
 
 /* ---------- кнопки: убрать лишнее, поставить своё ---------- */
@@ -5768,8 +5798,8 @@ C.walkActs = function (S, u) { let L = wa0.apply(this, arguments); try { if (!S 
 /* ---------- «Заговорить» на поле — ответ на месте ---------- */
 C.walkDoX = C.walkDoX || {};
 C.walkDoX.ftalk = (S, u, a, t, g0) => { const g = g0 || gOf(); if (!t || !t.civ) return ''; const said = t.civ.fTalk || 0, night = !!S.walk.night, lines = [];
-  B.faceTo && B.faceTo(u, t); lines.push({who: 'h', text: pk(['Здравствуй, добрый человек.', 'Погоди, слово есть.', 'Не спеши — разговор есть.'], u.id + '|' + t.id)});
-  if (said >= 1 && !t.civ.fCharm) { lines.push({who: 'n', text: pk(HELLO.bye, t.id + '|' + said)}); talkPop(S, t, lines); t.civ.fTalk = said + 1; return ''; }
+  B.faceTo && B.faceTo(u, t); lines.push({who: 'h', text: said >= 1 ? pk(['Ещё словечко…', 'А вот ещё что спросить хотел[|а]…'].map(x => fx(x, (u.ref || {}).sex === 'f')), u.id + '|' + said) : pk(night ? ['Не пугайся — свои.', 'Тише, тише. Мы с миром.'] : sxOf(t) === 'f' ? ['Бог в помощь, хозяюшка.', 'Доброго дня, добрая женщина.', 'Здравствуй. Дозволь спросить?'] : ['Бог в помощь, добрый человек.', 'Доброго дня. Не помешаем?', 'Здравствуй. Дозволь спросить?'], u.id + '|' + t.id)});
+  if (said >= 1 && !t.civ.fCharm) { lines.push({who: 'n', text: fx(pk(HELLO.bye, t.id + '|' + said), sxOf(t) === 'f')}); talkPop(S, t, lines); t.civ.fTalk = said + 1; return ''; }
   if (t.civ.wasFoe) { const W = S.walk, T = W.jfT; const dw = T ? dirWord(u, T) : null;
     lines.push({who: 'n', text: pk(['«Да что там… Свои вы, вижу. Не трону».', '«Эх, и чего я за ними увязался… Слушай сюда».'], t.id)});
     if (dw && !W.jfDone) { W.hints = (W.hints || []).filter(h => h.label !== 'где-то там').concat([{c: T.c, r: T.r, rad: 2, col: '#d8b070', label: 'цель'}]); lines.push({who: 'n', text: `«Наши — ${dw.dir}, ${dw.far}.${W.jfAmb && !W.jfAmb.sprung ? ' На тропе ещё сидят — обойдите стороной.' : ''}» Отметка на миникарте.`}); if (W.jfAmb && !W.jfAmb.sprung) W.jfAmb.known = 1; }
@@ -5780,7 +5810,7 @@ C.walkDoX.ftalk = (S, u, a, t, g0) => { const g = g0 || gOf(); if (!t || !t.civ)
   if (t.civ.jf === 'kin') lines.push({who: 'n', text: pk(['«Наши с ихними третий год не говорят. Из-за межи всё. Старшего уговорите — тогда и мы уймёмся».', '«Не лезли бы вы. Сами разберёмся… хотя кто разберётся-то».'], t.id)});
   else { lines.push({who: 'n', text: pk(night ? HELLO.night : HELLO.day, t.id + '|' + (g && g.day))});
     const jh = jobHint(S, u, t, g, !!t.civ.fCharm); if (jh) lines.push({who: 'n', text: jh});
-    else { let rn = ''; try { rn = C.roadNews ? C.roadNews(g, 'ft|' + t.id) : ''; } catch (e) {} lines.push({who: 'n', text: rn ? `«${String(rn).replace(/^«|»$/g, '')}»` : pk(LIFE, t.id)}); } }
+    else { let rn = ''; try { rn = C.roadNews ? C.roadNews(g, 'ft|' + t.id) : ''; } catch (e) {} lines.push({who: 'n', text: rn ? `«${fx(String(rn).replace(/^«|»$/g, ''), (u.ref || {}).sex === 'f')}»` : pk(LIFE, t.id)}); } }
   if (t.civ.jf === 'wit' && t.civ.fCharm) t.civ.told = 1;
   t.civ.fTalk = said + 1; talkPop(S, t, lines); return ''; };
 
