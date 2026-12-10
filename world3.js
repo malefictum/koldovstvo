@@ -34817,10 +34817,14 @@ if (!R || !B || !C || !B.BF) return;
 const BF = B.BF;
 const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const has = k => { try { return !!(G.ATLAS && G.ATLAS.heroes && G.ATLAS.heroes[k + '_stand']); } catch (e) { return false; } };
+/* банщицы (Ник 11.12: «наряды схожие с куртизанками, выбери какие лучше подходят») — простые наряды ночных бабочек:
+   болотный в листьях (под веники), червлёный, сливовый, чёрный; старшая банщица — в банной рубахе */
+const BANSH = ['f_court_4', 'f_court_2', 'f_court_3', 'f_court_1'];
+C.banshBody = (key, old) => old ? 'f_bath2' : BANSH[hsh(key) % BANSH.length];
 /* ---------- одежда жителей ---------- */
 if (C.civDress) { const cd0 = C.civDress; C.civDress = function (u) { const r = cd0.apply(this, arguments);
   try { if (!u || !u.civ || !u.look || u.side === 'foe' || u.civ.hostile) return r; const f = u.look.base === 'f_dress', k = hsh(u.name || u.id);
-    if (f && (u.civ.job === 'banya' || u.civ.svc === 'bansh' || /банщиц/.test(u.name || ''))) { const b = k % 2 ? 'f_bath2' : 'f_bath'; if (has(b)) u.look = Object.assign({}, u.look, {base: b, tint: null}); }
+    if (f && (u.civ.job === 'banya' || u.civ.svc === 'bansh' || /банщиц/.test(u.name || ''))) { const b = C.banshBody(u.name || u.id, u.civ.old || u.civ.age === 'old'); if (has(b)) u.look = Object.assign({}, u.look, {base: b, tint: null}); }
     else if (f && (u.civ.young || u.civ.maiden) && u.civ.svc !== 'vesely') { const b = k % 2 ? 'f_maiden2' : 'f_maiden'; if (has(b)) u.look = Object.assign({}, u.look, {base: b, tint: null}); }
   } catch (e) {} return r; }; }
 /* незамужние молодые жительницы — тоже девицы (town_folk: st single, age young) */

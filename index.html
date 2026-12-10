@@ -53280,7 +53280,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110122"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110122"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110122"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110122"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110122"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110149"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110149"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110149"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110149"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110149"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55603,7 +55603,7 @@ function npcDollUnit(sface) {
   else if (/страж|дружинн|воевод|сотник|десятник/i.test(sub)) u.look = {base: fem ? 'f_mail' : 'm_mail', tint: null, helm: /воевод/.test(sub) ? null : 'cap'};
   else if (/боярин|боярыня|княж|князь|княгин/i.test(sub)) u.look = {base: fem ? 'f_shuba' : 'm_korzno', tint: null};
   else if (/купе|купчих|торгов/i.test(sub)) u.look = {base: fem ? 'f_nar4' : 'm_kaftan_silk', tint: null, helm: fem ? 'scarf' : 'fur'};
-  else if (/банщиц/i.test(sub)) u.look = {base: 'f_bath', tint: null};
+  else if (/банщиц/i.test(sub)) u.look = {base: C.banshBody ? C.banshBody((sface && sface.n) || sub, /стар/i.test(sub)) : 'f_bath', tint: null};
   else { try { C.civDress(u); } catch (e) {} }
   if (!u.look) u.look = {base: fem ? 'f_dress' : 'm_shirt', tint: null};
   u.look = Object.assign({weapon: null, wm: null, wr: null, off: null, shield: null, cloak: null}, u.look);
