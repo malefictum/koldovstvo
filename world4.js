@@ -33523,6 +33523,84 @@ void hsh;
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* hex_dreams.js */
+/* Колдовство — сны о порче (Ник 10.12: «я как-то должен узнать во снах, кто на меня её наслал»).
+   • Пока на герое порча колдуна (witch_foe.js), изредка под утро он помнит обрывок сна — одну примету того, кто наслал.
+     Имени сон не называет. Приметы: голос (мужчина или женщина), за что (за Око — или кто-то платит серебром, и голос знакомый),
+     знак на нём (бусы, зуб на нитке), место (село с узелками), логово (изба на отшибе у леса, болота…).
+     Каждая примета ложится в журнал. Сопоставлять — игроку.
+   • Сложились село и голос — порча «узнана» (как если бы знахарь сказал). Сложилось и логово — знаешь, где искать.
+   • Нарочно: знахарь-не знахарь, а ведьмак, волхв, чаровник, книжник или жрец в отряде — «Травы под подушку»: наутро сон наверняка.
+     Стоит Силы; колдун может почуять, что его ищут, — и порча ляжет злее (снова, сразу).
+   • Порча из весёлого дома (vesely_hex.js) — один сон: та самая, из того города.
+   Без DOM. Числа — C.HDREAM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.pass || !C.sceneOf) return;
+C.HDREAM = Object.assign({CH: 0.3, RITE_POW: 2, RITE_FEEL: 0.25}, C.HDREAM || {});
+const K = () => C.HDREAM;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const first = n => String(n || '').split(' ')[0];
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const nodeName = (g, k) => (nodes(g)[k] || {}).name || '';
+const AT = (g, k) => { const n = nodeName(g, k); if (!n) return ''; try { return C.placeAt ? C.placeAt('в', n) : 'в ' + n; } catch (e) { return 'в ' + n; } };
+const heroes = g => (C.alive(g) || []).filter(h => h.kind !== 'merc');
+const RITER = h => ['vedmak', 'volhv', 'knizhnik', 'charovnik'].includes(h.cls) || (h.cls === 'zhrets' && h.school !== 'chernobog');
+const LAIR_G = {лес: 'самого леса', капище: 'старого капища', хутор: 'глухого хутора', болото: 'болота', пещера: 'пещеры в овраге', выселки: 'выселок'};
+
+/* приметы колдуна — по его записи W */
+const omens = (g, W) => { const f = W.sex === 'f', L = [];
+  L.push({k: 'voice', t: f ? pk(['Старушечий смех за спиной — сухой, как треск хвороста.', 'Женский голос напевает без слов, и от напева стынут пальцы.'], W.id) : pk(['Мужской шёпот, хриплый, будто сквозь дым.', 'Кто-то бормочет низким голосом, и слова не разобрать — только злость.'], W.id)});
+  L.push({k: 'why', t: W.why === 'hire' ? `Чьи-то руки отсчитывают серебро в чужую ладонь. Лица не видно, но голос знакомый — так говорит ${W.hirer ? first(W.hirer) : 'тот, кому ты насолил'}.` : pk(['Знак Ока на груди жжёт, как уголь, и кто-то шепчет: «За наших. За старых богов».', 'Горит божница Ока, а кругом пляшут тени и смеются.', 'Звезда Ока чернеет, и голос: «Не твоя это земля. Не твоя вера»'], W.id)});
+  L.push({k: 'sign', t: f ? pk(['На шее — рябиновые бусы, и одна ягода чёрная.', 'Волосы в косах, а в косах — сухая полынь.'], W.id + 's') : pk(['На шее — волчий зуб на нитке.', 'Пальцы в саже, на мизинце — перстень из рога.'], W.id + 's')});
+  if (W.from) L.push({k: 'place', t: `Плетень, колодец с журавлём, у ворот вяжут узелки из полыни и шерсти. Ты знаешь это место — ${nodeName(g, W.from) || 'ближнее село'}.`});
+  if (W.lair && W.lair !== W.from) { const kd = (nodes(g)[W.lair] || {}).kind; L.push({k: 'lair', t: `Изба на отшибе, у ${LAIR_G[kd] || 'чащи'}. Дым из трубы стелется по земле. Тропа к ней — от того села, где вяжут узелки.`}); }
+  return L; };
+
+const ST = g => (g.hdream = g.hdream && typeof g.hdream === 'object' ? g.hdream : {});
+const curW = g => (g.wfoe && g.wfoe.cur && g.wfoe.cur.st !== 'done' ? g.wfoe.cur : null);
+
+/* одна ночь: сон тому, на ком порча */
+const dreamOne = (g, sure) => { const W = curW(g), s = ST(g);
+  if (W) { const h = heroes(g).find(x => x.id === W.hid && x.vhex && x.vhex.wfoe === W.id); if (!h) return false;
+    W.dreams = W.dreams || []; const L = omens(g, W).filter(o => !W.dreams.includes(o.k)); if (!L.length) return false; if (!sure && R.rand() >= K().CH) return false;
+    const ord = ['voice', 'sign', 'why', 'place', 'lair'], o = L.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k))[0]; W.dreams.push(o.k);
+    C.note(g, `${h.name} просыпается с тяжёлой головой. Во сне: ${o.t}`);
+    if (W.st === 'hex' && W.dreams.includes('place') && W.dreams.includes('voice')) { W.st = 'known'; try { if (C.curseLearnAll) C.curseLearnAll(g, h); } catch (e) {} C.note(g, `${h.name}: сны сложились. Это не хворь — это сделано, и руку ту надо искать: ${AT(g, W.from) || 'в ближнем селе'}.`); }
+    if (W.dreams.includes('lair') && W.dreams.includes('place') && (W.st === 'known' || W.st === 'hex')) { W.st = 'found'; C.note(g, `${h.name}: теперь ясно, где искать: ${nodeName(g, W.lair) || 'изба на отшибе'}.`); }
+    return true; }
+  /* весёлый дом */
+  const h = heroes(g).find(x => x.vhex && !x.vhex.wfoe && x.vhex.at && !x.vhex.dreamt); if (!h || (!sure && R.rand() >= K().CH)) return false;
+  h.vhex.dreamt = 1; C.note(g, `${h.name} видит во сне ту самую, из весёлого дома${AT(g, h.vhex.at) ? ' ' + AT(g, h.vhex.at) : ''}. Глаза пустые, на пальце — нитка с узелком. Улыбается: «Не всё тебе брать, что приглянулось»`);
+  return true; };
+
+{ const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments);
+  try { if (g && !g.net && g.heroes && g.day !== d0) { const s = ST(g), sure = s.rite && s.rite >= d0; if (sure) delete s.rite; dreamOne(g, !!sure); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+
+/* место, где легла порча весёлого дома, — по первому взгляду после неё */
+{ const so0 = C.sceneOf; C.sceneOf = function (g) { try { if (g && g.heroes) g.heroes.forEach(h => { if (h.vhex && !h.vhex.wfoe && !h.vhex.at && g.loc != null) h.vhex.at = g.loc; }); } catch (e) {} return so0.apply(this, arguments); }; }
+
+/* обряд: травы под подушку — в месте, на ночь */
+{ const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const N = nodes(g)[g.loc]; if (!N || N.scene !== id) return sc;
+    const W = curW(g), hv = W ? heroes(g).find(x => x.id === W.hid && x.vhex) : heroes(g).find(x => x.vhex && !x.vhex.wfoe && x.vhex.at && !x.vhex.dreamt); if (!hv) return sc;
+    if (W && omens(g, W).every(o => (W.dreams || []).includes(o.k))) return sc;
+    const rt = heroes(g).find(x => RITER(x) && x.id !== '-'), s = ST(g); if (!rt || s.rite >= day(g) || s.riteDay === day(g)) return sc;
+    const pw = (rt.power || 0) >= K().RITE_POW, i = Math.max(900000, ...sc.choices.map(c => c.i || 0)) + 1;
+    sc.choices.push({i, t: '', label: `${first(rt.name)}: травы под подушку — увидеть во сне, кто наслал`, free: 1, dis: pw ? '' : 'Не хватает Силы', title: 'Полынь, чертополох, нитка с узлом. Наутро сон наверняка. Тот, кто наслал, может почуять.',
+      do: g2 => { const s2 = ST(g2), r2 = (g2.heroes || []).find(x => x.id === rt.id); if (!r2 || (r2.power || 0) < K().RITE_POW) return id; r2.power -= K().RITE_POW; s2.rite = day(g2); s2.riteDay = day(g2);
+        C.note(g2, `${r2.name} кладёт под изголовье полынь и чертополох, завязывает нитку узлом и шепчет над ней. «Спи. Что увидишь — запомни».`);
+        const W2 = curW(g2); if (W2 && R.rand() < K().RITE_FEEL) { const h2 = (g2.heroes || []).find(x => x.id === W2.hid); if (h2) { h2.vhex = {k: W2.k || 'koshmar', from: day(g2), until: day(g2) + 999, wfoe: W2.id}; W2.hit = day(g2); C.note(g2, `Нитка в руках лопнула сама, едва завязали. ${W2.sex === 'f' ? 'Она' : 'Он'} почуял${W2.sex === 'f' ? 'а' : ''}, что ищут, — и ударил${W2.sex === 'f' ? 'а' : ''} снова.`); } }
+        return id; }}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; }; }
+
+C.hexDreamOmens = omens; C.hexDreamNight = dreamOne;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* dark_faces.js */
 /* Колдовство — лица последствий (Ник 5.12: «все нравится» — последствия не цифрами, а людьми).
    Кого ты убил или сжёг — у того остаются свои: вдова, взрослый сын, ученик, дочь, сестра, внук. И с той, и с другой стороны:
@@ -34378,121 +34456,5 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       sc.choices.push({i: i++, t: '', own: h.id, label: `${heroes(g).length > 1 ? h.name + ': ' : ''}Найти ${decA(b.n)} и попросить снять приворот`, free: 1, do: g2 => { S['b|' + h.id] = day(g2); const t = askBinder(g2, h, {n: b.n, ref: {n: b.n, sex: 'f'}, rel: 50, rec: null}); C.note(g2, t); g2.kvLast = t; return id; }}); });
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
-G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* curse_blood.js */
-/* Колдовство — проклятия держатся кровью (Ник 6.12: «проклятие рода — чтобы работало, поддерживать каждую неделю своей кровью.
-   Ты не можешь напроклинать всех безнаказанно. Это касается и сглаза, и приворота: они по чуть-чуть забирают жизнь раз в неделю
-   на поддержание. Все такие именно проклятия. Колдун может отменить их когда угодно»).
-   • Что держит герой: приворот («Приворот»), проклятие рода, неудачу на торговлю, проклятый товар.
-   • Раз в седмицу от наложения каждое берёт у того, кто наложил, немного жизни: приворот и сглаз — понемногу, проклятие рода —
-     больше. Не хватает крови (ниже некуда) или заклинатель погиб — нить рвётся сама.
-   • Отпустить — когда угодно: в книге заклинаний, у этих чар — «Отпустить: …», без Силы. Приворот — по-честному (priv_free.js).
-   • Проклятие рода (spell_privorot.js): в дом приходит беда раз в седмицу-другую — хворь, падёж, пожар, разлад, потом смерть
-     (муж знакомой — и она вдова; хозяин двора — и вдова в избе). Иногда знахарка или служитель Ока видят «печать на роду».
-   В «Состоянии» — что держит кровью. Без DOM. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C;
-if (!R || !C || !C.sceneOf || !C.charmS) return;
-C.CBLOOD = Object.assign({WEEK: 7, COST: {privorot: 3, rod: 6, luck: 2, curse: 2}, ROD_GAP: [6, 10], SEE: 12}, C.CBLOOD || {});
-const K = () => C.CBLOOD;
-const day = g => (g && g.day) || 1;
-const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
-const pk = (L, s) => L[hsh(s) % L.length];
-const first = n => String(n || '').split(' ')[0];
-const S = g => C.charmS(g);
-const heroById = (g, id) => ((g && g.heroes) || []).find(h => h && h.id === id) || null;
-const LBL = {privorot: 'приворот', rod: 'проклятие рода', luck: 'неудача на торговлю', curse: 'проклятый товар'};
-const gen = (n, sx) => (C.Q && C.Q.decl ? C.Q.decl(first(n), sx || 'f').g : first(n));
-
-/* ---------- что держит герой ---------- */
-C.heroCurses = function (g, h) { const s = S(g), out = []; if (!h) return out;
-  Object.entries(s.pv || {}).forEach(([k, v]) => { if (v && !v.off && v.h === h.id) out.push({kind: 'privorot', key: k, n: v.n, rec: v}); });
-  Object.entries(s.rod || {}).forEach(([k, v]) => { if (v && !v.off && v.h === h.id) out.push({kind: 'rod', key: k, n: v.n, rec: v}); });
-  Object.entries(s.sale || {}).forEach(([k, v]) => { if (v && v.by === h.id && day(g) <= v.to) out.push({kind: 'luck', key: k, n: v.n || 'торговец', rec: v}); });
-  Object.entries(s.curse || {}).forEach(([k, v]) => { if (v && v.by === h.id && day(g) <= v.to) out.push({kind: 'curse', key: k, n: v.n || 'торговец', rec: v}); });
-  return out; };
-const labelOf = x => `${LBL[x.kind]} — ${first(x.n)}`;
-
-/* ---------- отпустить ---------- */
-C.curseRelease = function (g, kind, key, why) { const s = S(g); let t = '';
-  if (kind === 'privorot') { const v = (s.pv || {})[key]; if (!v || v.off) return ''; const P = {k: v.k, id: v.id, pid: key, n: v.n, sex: v.sex, at: v.at, role: v.role};
-    t = C.privFree ? C.privFree(g, P) : ''; v.off = why || 'release'; }
-  else if (kind === 'rod') t = C.rodRelease(g, key, why || 'release');
-  else if (kind === 'luck') { delete s.sale[key]; t = 'Ты стряхиваешь с ладони невидимую соль. Торг у него снова пойдёт своим чередом.'; }
-  else if (kind === 'curse') { delete s.curse[key]; t = 'Плесень с его товара сходит, как и не было. Молва поговорит — и забудет.'; }
-  if (t && why !== 'quiet') C.note(g, t); return t; };
-
-/* ---------- проклятие рода ---------- */
-C.rodCast = function (g, h, P) { const s = S(g); s.rod = s.rod || {};
-  s.rod[P.pid] = {h: h.id, d: day(g), up: day(g) + K().WEEK, next: day(g) + K().ROD_GAP[0] + R.d(K().ROD_GAP[1] - K().ROD_GAP[0] + 1) - 1, hits: 0, at: P.at || g.loc, k: P.k, id: P.id, role: P.role, n: P.n, sex: P.sex};
-  return `Ты вырываешь у ${gen(P.n, P.sex)} волос, будто случайно, — а ночью, в полной темноте, завязываешь его на воронье перо и шепчешь имя рода задом наперёд. Где-то далеко каркает ворон — один раз. С этого дня на роду ${gen(P.n, P.sex)} — твоя печать. И твоя кровь будет её держать.`; };
-C.rodRelease = function (g, key, why) { const v = (S(g).rod || {})[key]; if (!v || v.off) return ''; v.off = why || 'release'; v.end = day(g);
-  return why === 'blood' ? `Нить рвётся: крови на неё больше нет. Над домом ${gen(v.n, v.sex)} будто светлеет небо.` : why === 'dead' ? `Тот, кто проклял род ${gen(v.n, v.sex)}, мёртв — и печать сходит сама, как иней к полудню.`
-    : `Ты сжигаешь воронье перо с волосом. Пепел пахнет железом. Проклятие с рода ${gen(v.n, v.sex)} снято — беда уйдёт из их дома, хоть и не сразу.`; };
-const ROD = [
-  t => `${t}: в доме хворь — то один слёг, то другой. Знахарка разводит руками: «Не простая».`,
-  t => `${t}: за одну ночь пала скотина — корова и пара овец. Соседи творят знак Ока, проходя мимо.`,
-  t => `${t}: ночью загорелся сарай — сам, без огня. Отстояли избу, а хлеб сгорел.`,
-  t => `${t}: в роду разлад — сын ушёл из дому, жена не говорит с мужем. Сами не понимают, что на них нашло.`,
-  t => `${t}: дети в доме плачут ночами и худеют, хоть кормят их досыта.`];
-const rodHit = (g, key, v) => { v.hits = (v.hits || 0) + 1; const nm = first(v.n), at = ((C.CAMPS[g.camp] || {}).map || {}).nodes || {}, place = (at[v.at] || {}).name || 'где-то в округе';
-  const ng = gen(v.n, v.sex), who = `${place}, род ${ng}`; let t = '';
-  if (v.hits === 4) { /* смерть в роду */
-    const r = v.k === 'kv' ? (g.kvLoc || {})[v.id] : null;
-    if (r && r.st === 'wife') { const hn = r.husbN; r.st = 'widow'; r.t = 'вдова'; delete r.husbN; delete r.hb; t = `${who}: ${hn ? hn + ', муж ' + ng + ',' : 'муж ' + ng} сгорел в три дня от неведомой хвори. ${nm} — вдова.`; }
-    else { try { const p = v.k === 'tf' && C.tfPeople ? C.tfPeople(g, v.at).find(x => x.id === v.id) : null; const sp = p && C.tfPeople(g, v.at).find(x => !x.gone && x !== p && ((x.husb && first(x.husb) === first(p.n)) || (p.husb && first(p.husb) === first(x.n))));
-        if (sp) { sp.gone = day(g); if (p.st === 'wife') { p.st = 'widow'; delete p.husb; } t = `${who}: умер${sp.sex === 'f' ? 'ла' : ''} ${first(sp.n)} — ${sp.sex === 'f' ? 'жена' : 'муж'} ${ng}. Без причины, во сне.`; } } catch (e) {}
-      if (!t) t = `${who}: в доме умер старший из рода — во сне, без причины. Хоронят тихо, и соседи на похороны не идут.`; } }
-  else t = ROD[(hsh(key) + v.hits) % ROD.length](who);
-  if (hsh(key + v.hits + 'see') % 100 < K().SEE) t += ' Знахарка, позванная в дом, говорит вполголоса: «На роду — печать. Чёрная, чернобожья. Кто-то держит её кровью».';
-  C.note(g, t); try { const r = v.k === 'kv' ? (g.kvLoc || {})[v.id] : null; if (r) r.rodCursed = day(g); } catch (e) {} };
-
-/* ---------- седмица: кровь и беда ---------- */
-const tick = g => { const s = S(g); if (!g || g.net || s.cbTick === day(g)) return; const d0 = s.cbTick || day(g); s.cbTick = day(g);
-  /* беда в проклятых домах */
-  Object.entries(s.rod || {}).forEach(([k, v]) => { if (!v || v.off) return; let guard = 0; while (day(g) >= v.next && guard++ < 6) { rodHit(g, k, v); v.next += K().ROD_GAP[0] + R.d(K().ROD_GAP[1] - K().ROD_GAP[0] + 1) - 1; } });
-  /* кровь раз в седмицу */
-  const pay = {};
-  (g.heroes || []).forEach(h => { if (!h) return; C.heroCurses(g, h).forEach(x => { const v = x.rec; if (v.up == null) v.up = (v.d || day(g)) + K().WEEK;
-    let guard = 0; while (day(g) >= v.up && guard++ < 8) { v.up += K().WEEK;
-      if (h.dead || !(C.alive(g) || []).includes(h)) { C.curseRelease(g, x.kind, x.key, 'dead'); return; }
-      const c = R.d(K().COST[x.kind] || 2); if ((h.hp || 0) - c < 1) { const t = C.curseRelease(g, x.kind, x.key, 'quiet'); C.note(g, `${h.name}: крови не хватило — ${LBL[x.kind]} на ${gen(x.n, x.rec && x.rec.sex)} рвётся.` + (x.kind === 'rod' ? ' ' + C.rodRelease(g, x.key, 'blood') : '')); void t; return; }
-      h.hp -= c; (pay[h.id] = pay[h.id] || {h, n: 0, L: []}).n += c; pay[h.id].L.push(LBL[x.kind]); } }); });
-  Object.values(pay).forEach(P => C.note(g, `${P.h.name} отдаёт кровь своим проклятиям (${[...new Set(P.L)].join(', ')}): −${P.n} хитов. Порез на ладони не заживает.`)); };
-const so0 = C.sceneOf;
-C.sceneOf = function (g) { try { if (g && g.heroes) tick(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return so0.apply(this, arguments); };
-
-/* ---------- отпустить — в книге заклинаний ---------- */
-const CURSE_SP = ['black_privorot', 'black_proklyatie_roda', 'black_neudacha', 'black_proklyatie'];
-if (C.OUTCAST && C.outCastOpts && C.outCast) {
-  CURSE_SP.forEach(id => { if (DATA.spellById[id] && !C.OUTCAST[id]) C.OUTCAST[id] = 'curse'; });
-  if (C.PEACE_TEXT) C.PEACE_TEXT.curse = C.PEACE_TEXT.curse || 'Вне боя: то, что держишь кровью, можно отпустить в любой миг.';
-  const oo0 = C.outCastOpts; C.outCastOpts = function (g, h, id) { if (!CURSE_SP.includes(id)) return oo0.apply(this, arguments);
-    const base = ['black_privorot', 'black_proklyatie_roda'].includes(id) ? [{t: 'Творится в разговоре с человеком', arg: '', why: 'только в разговоре с человеком'}] : [];
-    const mine = C.heroCurses(g, h).map(x => ({t: `Отпустить: ${labelOf(x)}`, arg: 'off:' + x.kind + ':' + x.key, why: ''}));
-    const bo = id === 'black_privorot' || id === 'black_proklyatie_roda' ? [] : (() => { try { return oo0.apply(this, arguments) || []; } catch (e) { return []; } })();
-    return base.concat(bo).concat(mine); };
-  const oc0 = C.outCast; C.outCast = function (g, h, id, arg) { const m = /^off:(\w+):(.+)$/.exec(String(arg || ''));
-    if (m) { if (!C.heroCurses(g, h).some(x => x.kind === m[1] && x.key === m[2])) return {err: 'уже не держишь'}; const t = C.curseRelease(g, m[1], m[2], 'release'); return {ok: true, text: t || 'Отпущено.'}; }
-    return oc0.apply(this, arguments); }; }
-/* в «Состоянии» */
-if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
-  try { const L = C.heroCurses(g, h); if (Array.isArray(out) && L.length) out.push({t: 'держит кровью: ' + L.map(labelOf).join('; '), cls: 'bad', why: 'Раз в седмицу каждое берёт немного жизни. Отпустить — в книге заклинаний, когда угодно.'}); } catch (e) {}
-  return out; }; }
-/* ---------- кто может знать (Ник 6.12: «проклятие рода в лавке не продаётся; такие вещи никто в здравом уме просто так делать не будет») ----------
-   Свитка нет; с уровнем не приходит — только тем, кто на пути Чернобога. Ещё научит чёрная жена своего мужа, если он чёрный маг. */
-try { delete DATA.items.sv_black_proklyatie_roda; } catch (e) {}
-const chernPath = h => !!h && ((h.fp && h.fp.f === 'chernobog') || (C.faithOf && C.faithOf(h) === 'chernobog'));
-if (R.spellPool) { const sp0 = R.spellPool; R.spellPool = function (h) { const L = sp0.apply(this, arguments); return Array.isArray(L) && !chernPath(h) ? L.filter(x => x && x.id !== 'black_proklyatie_roda') : L; }; }
-{ const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
-  try { if (id === 'bw_home' && sc && Array.isArray(sc.choices) && g.bwitch && g.bwitch.wife) { const W = g.bwitch.wife, h = (C.alive(g) || []).find(x => x.id === W.hid);
-      if (h && !(h.spells || []).includes('black_proklyatie_roda') && R.schoolsOf && R.schoolsOf(h).includes('black') && (R.maxCircle ? R.maxCircle(h) : 0) >= 3 && (W.done || 0) >= 2)
-        sc.choices.splice(Math.max(0, sc.choices.length - 1), 0, {t: 'Попросить научить проклятию рода', own: h.id, do: g2 => { const hh = (C.alive(g2) || []).find(x => x.id === h.id); if (hh && !hh.spells.includes('black_proklyatie_roda')) hh.spells.push('black_proklyatie_roda');
-          const t = `${first(W.n)} долго смотрит на тебя, потом берёт твою ладонь и режет её — неглубоко, ровно. «Это не порча и не сглаз. Это род. Ляжет — будешь кормить его кровью каждую седмицу, пока не отпустишь. Не жалей их — и себя не жалей». И шепчет тебе слова — задом наперёд, по одному, пока ты не повторишь без запинки.`;
-          C.note(g2, t); g2.bwSay = t; return 'bw_home'; }}); } } catch (e) {}
-  return sc; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
