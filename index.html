@@ -53279,7 +53279,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110001"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110001"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110001"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110001"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110001"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110007"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110007"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110007"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110007"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110007"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -59112,7 +59112,9 @@ const narrOn = () => { try { return localStorage.getItem(NARR_KEY) !== 'off'; } 
 const narrSet = on => { try { localStorage.setItem(NARR_KEY, on ? 'on' : 'off'); } catch (e) {} };
 function drawNarr() {
   const S = battle, el = $('#bnarr'), tab = $('#bnarr-tab'); if (!el || !tab || !cv) return;
-  const L = S && S.walk && !S.walk.fight && !S.over ? (S.log || []).filter(l => (l.cls === 'round' || l.cls === 'buff') && typeof l.t === 'string' && l.t.trim() && !/^Ход \d|\d/.test(l.t)).slice(-3).map(l => l.t) : [];
+  /* Ник 11.12: на поле дела рассказчик — только о деле: что случилось, что известно (мелочи — в ходе справа) */
+  let jc = null; try { jc = S && S.walk && (S.walk.jf || S.walk.tq) && C.caseOf ? C.caseOf(S) : null; } catch (e) {}
+  const L = S && S.walk && !S.walk.fight && !S.over ? (jc ? [C.caseHead(g, jc)].filter(Boolean).concat(C.caseKnown(g, jc)) : (S.log || []).filter(l => (l.cls === 'round' || l.cls === 'buff') && typeof l.t === 'string' && l.t.trim() && !/^Ход \d|\d/.test(l.t)).slice(-3).map(l => l.t)) : [];
   if (!L.length) { el.hidden = true; tab.hidden = true; return; }
   const on = narrOn(); el.hidden = !on; tab.hidden = on;
   const place = x => { x.style.left = (cv.offsetLeft + 12) + 'px'; x.style.top = Math.max(cv.offsetTop + 8, cv.offsetTop + cv.clientHeight - x.offsetHeight - 12) + 'px'; };
@@ -59120,7 +59122,7 @@ function drawNarr() {
   const jdone = !!(S.walk && ((S.walk.jf && S.walk.jfDone) || (S.walk.tq && S.walk.tqDone))); let chl = ''; try { chl = C.chLine ? C.chLine(S, g) : ''; } catch (e) {}
   if (on) { const k = L.join('|') + (jdone ? '|done:' + (S.walk.jfDone || S.walk.tqDone) : '') + '|' + chl;
     if (k !== el._k) { const fresh = L[L.length - 1] !== NARR_LAST.split('|').pop(); NARR_LAST = L.join('|'); el._k = k; // новое окно поля — заново
-      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + (chl ? `<div style="font-family:'Alegreya SC',serif;font-size:.85em;color:#7a1a0a;margin:-2px 0 6px">${esc(chl)}</div>` : '') + L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join('')
+      el.innerHTML = `<div class="nh"><span>Рассказчик</span><button type="button" data-narr="off" title="Свернуть в ярлык">Свернуть</button></div>` + (chl ? `<div style="font-family:'Alegreya SC',serif;font-size:.85em;color:#7a1a0a;margin:-2px 0 6px">${esc(chl)}</div>` : '') + (jc ? (() => { const hd = C.caseHead(g, jc), kn = C.caseKnown(g, jc); return (hd ? `<p class="nl">${esc(hd)}</p>` : '') + (kn.length ? `<div style="font-family:'Alegreya SC',serif;font-size:.78em;color:#6a4a2a;margin:6px 0 2px">Что известно</div>` + kn.map((t, i) => `<p class="nl${i < kn.length - 1 ? ' old' : fresh ? ' new' : ''}" style="margin:.15em 0">— ${esc(t)}</p>`).join('') : ''); })() : L.map((t, i) => `<p class="nl${i < L.length - 1 ? ' old' : fresh ? ' new' : ''}">${esc(t)}</p>`).join(''))
         + (jdone ? `<div style="text-align:center;margin:.5em 0 .2em"><button type="button" class="btn" data-jfend style="font-size:1.15em;padding:.55em 1.8em;background:linear-gradient(#7a1e10,#5a140a);color:#f3e2b8;border:1px solid #c9a050;box-shadow:0 0 14px rgba(201,160,80,.55);letter-spacing:.06em">Закончить дело</button></div>` : '');
       el.querySelector('[data-narr]').onclick = () => { narrSet(false); el._k = ''; drawNarr(); };
       const jb = el.querySelector('[data-jfend]'); if (jb) jb.onclick = () => jfEndDialog(); }

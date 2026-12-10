@@ -1849,7 +1849,9 @@ function jfSense(S, g, j, step) {
     /* Ник 10.12: «нежить сагрилась, когда я подошёл в упор, а не из поля видимости» — стан замечает того, кого видит:
        в пределах взгляда (CAMP_EYE, ночью и в тумане меньше — BF.sees) и по прямой, не за деревьями. Идёт в рост — бой.
        Пригнулся — тайная проверка Скрытности при каждом шаге ближе; вплотную — труднее. */
-    const seer = h => campU.filter(u => B.dist(u, h) <= K.CAMP_EYE && (BF.sees ? BF.sees(S, u, h) : B.dist(u, h) <= K.CAMP_SEE)).sort((a, b) => B.dist(a, h) - B.dist(b, h))[0];
+    /* Ник 11.12: «я шумлю, хожу по лесу — а им всё равно»: стан и слышит — в пределах шума шагов (шагом, бегом, звон железа) и без прямой видимости */
+    const noiseOf = h => { try { return Math.max(1, (C.walkNoiseR ? C.walkNoiseR(S, h) : 3) + (C.gearNoise && h.ref ? (C.gearNoise(h.ref) || 0) : 0)); } catch (e) { return 3; } };
+    const seer = h => campU.filter(u => (B.dist(u, h) <= K.CAMP_EYE && (BF.sees ? BF.sees(S, u, h) : B.dist(u, h) <= K.CAMP_SEE)) || (!h.crouch && B.dist(u, h) <= noiseOf(h) + 2)).sort((a, b) => B.dist(a, h) - B.dist(b, h))[0];
     for (const h of hs) { const u = seer(h); if (!u) { delete h._jfCampD; continue; } const d = B.dist(u, h);
       if (!h.crouch) { hostileGrp(S, 'camp', h, `${nameOf(u)} замечает ${D(nameOf(h), h.ref && h.ref.sex).a} издали — ${u.undead || /нав|упыр|мертв|умрун|костя|скелет|вурдал/i.test(u.name || '') ? 'и разворачивается навстречу' : 'крик, в стане хватаются за оружие'}!`); break; }
       if (step) { if (h._jfCampD != null && d >= h._jfCampD) continue; h._jfCampD = d; } /* на шаге — только подойдя ближе */
@@ -1930,8 +1932,8 @@ C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.jf || u.l
 const hint = (S, x, label, good) => { S.walk.hints = (S.walk.hints || []).filter(h => h.label !== label).concat([{c: x.c, r: x.r, rad: good ? 3 : 4, col: good ? '#ffd36a' : '#d8b070', label}]); };
 const offset = (S, x, n) => { const L = Object.values(S.field.cells).filter(y => B.dist(y, x) >= n && B.dist(y, x) <= n + 2); return L[Math.floor(R.rand() * L.length)] || x; };
 const tell = (S, u, t, g, j, mode) => { const Wk = S.walk, T0 = Wk.jfT, lie = j.twist === 'liar' && !t.civ.caught, A = Wk.jfAmb;
-  if (mode === 'bad') { hint(S, offset(S, T0, 6), 'где-то там', false); lg(S, `${nameOf(t)} машет рукой куда-то в сторону: «Там, кажись… или нет». Толку мало — круг на миникарте неточный.`, ''); return; }
-  if (lie) { hint(S, offset(S, T0, 7), 'где-то там', false); lg(S, `${nameOf(t)} охотно показывает: «Вон туда, за ручей!» — и отводит глаза. Круг на миникарте.`, ''); return; }
+  if (mode === 'bad') { hint(S, offset(S, T0, 6), 'где-то там', false); lg(S, `${nameOf(t)} машет рукой куда-то в сторону: «Там, кажись… или нет». Толку мало: куда-то туда, а куда — не понять.`, ''); return; }
+  if (lie) { hint(S, offset(S, T0, 7), 'где-то там', false); lg(S, `${nameOf(t)} охотно показывает: «Вон туда, за ручей!» — и отводит глаза.`, ''); return; }
   hint(S, T0, 'цель', true); let s = `${nameOf(t)} показывает: «Вон там, ${['за ольшаником', 'у трёх сосен', 'за оврагом', 'у старой гари'][hsh(j.id) % 4]}». Круг на миникарте.`;
   if (A && !A.sprung) { A.known = 1; hint(S, A, 'засада', false); s += ` И тише: «${A.human ? 'На тропе сидят — с самострелами' : 'В зарослях у тропы — зверь караулит'}. Обойдите». Ещё круг.`; }
   lg(S, s, 'buff'); t.civ.told = 1; };
@@ -1954,7 +1956,8 @@ const susPlot = j => { const c = j.culprit | 0, inn = [0, 1, 2].filter(i => i !=
 C.walkDoX.jfSus = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; (t.civ.asked = t.civ.asked || {})[u.id] = 1;
   const c = ck(u, 'wis', 'Проницательность', dc(g, j)), i = t.civ.si, P = susPlot(j), me = susOf(S, j, i), v = j.v || {}, vg = (v.vic && v.vic.g) || 'хозяина';
   const fem = me.sex === 'f', hf = (u.ref || {}).sex === 'f';
-  const q = (j.hook | 0) % 2 === 1 ? `Где ты был${fem ? 'а' : ''}, когда у ${vg} увели коня и унесли общинную казну?` : `Где ты был${fem ? 'а' : ''} в ту ночь, когда горел овин у ${vg}?`;
+  const hd = (C.caseHead && C.caseHead(g, j)) || '', theft = /кон[яь]|казн|увели|унесли/.test(hd) || (!/овин|сгорел|горел|пожар/.test(hd) && (j.hook | 0) % 2 === 1);
+  const q = theft ? `Где ты был${fem ? 'а' : ''}, когда у ${vg} увели коня и унесли общинную казну?` : `Где ты был${fem ? 'а' : ''} в ту ночь, когда горел овин у ${vg}?`;
   const lines = ['— ' + q]; let note = '';
   if (i === P.c) { const o = susOf(S, j, P.lie), od = D(o.n, o.sex);
     lines.push(`«У ${od.g} я был${fem ? 'а' : ''}, весь вечер — ${ACT[(ACT.indexOf(P.act) + 3) % ACT.length]}. Спроси ${od.a}, ${o.sex === 'f' ? 'она' : 'он'} скажет».`);
@@ -1969,6 +1972,7 @@ C.walkDoX.jfSus = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!
   if (!c.ok) note = `${me.n} отвечает ровно — по лицу не прочесть, правда или нет.`;
   if (note) lines.push(note);
   lg(S, `${nameOf(u)} расспрашивает ${D(nameOf(t), me.sex).a}: ${lines.slice(1).join(' ')}`, c.ok ? 'buff' : '');
+  try { if (C.caseKnow) lines.slice(1).filter(x => /^«|^А .* говорил|Не было/.test(x)).forEach(x => C.caseKnow(g, j, `${me.n}: ${x}`)); } catch (e) {}
   S.walk.talkPop = {name: nameOf(t), face: t.portrait || (t.civ && t.civ.face) || '', lines}; return ''; };
 C.walkDoX.jfAccuse = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfAcc = t.civ.si; const guilty = t.civ.si === j.culprit;
   if (guilty) { S.walk.jfDone = 'accuse'; lg(S, `«Ты», — говорит ${nameOf(u)}. ${nameOf(t)} бледнеет — и вдруг сникает: «Я… Не хотел я…» Люди вокруг молчат: все услышали.`, 'buff'); }
@@ -5591,7 +5595,17 @@ const mk0 = Q.make; Q.make = function (g, src, opt) { opt = opt || {}; let tq = 
     else C.chPrep(g, j); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return j; };
 /* звенья для дела на открытой местности: не меньше трёх; ключник перед запертым */
-C.chPrep = function (g, j) { if (!j || j.tq || j.chPrep || !Array.isArray(j.stages)) return; j.chPrep = 1; const st = j.stages, v = j.v || {};
+/* Ник 11.12: на поле дела ночной дозор не к месту («Луна взойдёт поздно… Лезть в темноте наобум (раны)» — а на дворе утро):
+   звено «ночлег» в открытом поле — это стоянка, где ночевали те, за кем идёте: прочесть её и понять, куда ушли */
+if (!OB.camp) OB.camp = {t: v => R.pick(['Здесь ночевали: кострище присыпано землёй, лапник примят, у пня — обглоданные кости. Куда ушли поутру?',
+    'Под елью — стоянка: зола, обугленные головни, примятая хвоя. Ночевали тут, и недавно. Осталось понять, куда двинулись.']),
+  ways: [{k: 'check', stat: 'wis', skill: 'Выживание', t: 'Разворошить кострище и прочесть стоянку', ok: 'Зола под верхом ещё тёплая: ушли на рассвете. Примятая трава ложится в одну сторону — туда и пошли.', bad: 'Стоянку затоптали зверьё и дождь. Пришлось обойти кругом, пока не нашёлся след.', cost: 'time'},
+    {k: 'check', stat: 'int', skill: 'Поиск', t: 'Обшарить стоянку', ok: 'Под лапником — оброненная пуговица и обрывок верёвки. Свежие: шли тут, и недавно. А от пня тропка — туда.', bad: 'Ничего, кроме золы и шишек. Тропу нашли не сразу.', cost: 'time'},
+    {k: 'need', cls: ['lovchiy', 'vedmak'], stat: 'wis', skill: 'Выживание', bonus: 6, t: 'Прочесть стоянку по-ловчему', ok: 'Одного взгляда хватило: «Четверо. Один хромает. Ушли к воде».', bad: 'Даже знающий разводит руками: натоптано.', cost: 'time'},
+    {k: 'spell', re: /Засечь|Чувствовать|Дальнее зрение|Голоса духов|Ориентирование|Поиск пути/, t: 'Чары', ok: 'Чары тянут нитку от кострища — туда, куда ушли.'}],
+  force: 'Не тратить время — идти наугад дальше'};
+const fieldStages = st => { if (Array.isArray(st)) st.forEach((k, i) => { if (k === 'night') st[i] = 'camp'; }); };
+C.chPrep = function (g, j) { if (j && !j.tq) fieldStages(j.stages); if (!j || j.tq || j.chPrep || !Array.isArray(j.stages)) return; j.chPrep = 1; const st = j.stages, v = j.v || {};
   if (!v.wit) v.wit = Q.person(g); if (!v.kh) v.kh = Q.person(g, 'm');
   if (st.includes('locked') && !st.includes('keyholder') && hsh(j.id) % 10 < 7) st.splice(st.indexOf('locked'), 0, 'keyholder');
   if (!st.includes('locked') && ['retrieve', 'missing', 'bandits'].includes(j.kind) && hsh(j.id + 'k') % 10 < 3) { st.push('keyholder'); st.push('locked'); }
@@ -5604,7 +5618,7 @@ const sa0 = Q.siteAt; Q.siteAt = function (g, cell) { const j = sa0.apply(this, 
 const PERSON = {witness: 'wit', deadwit: 'wit', contact: 'rcp', keyholder: 'kh', guard: null, sick: 'vic', crowd: null, t_ask: 'ta', t_lie: 'tl', t_key: 'kh', t_confront: 'tc', t_hand: 'rcp', t_drunk: null, t_kids: null};
 const PROP = {lost: 'cairn', river: 'dam', trap: 'branch', locked: 'labaz', search: 'tr_grass', tracks: 'tr_boots', night: 'leanto', beast: 'bones', curse: 'feathers', blight: 'bones', lore: 'idol', marshgo: 'cairn', climb: 'windfall', chase: 'tr_boots',
   t_yard: 'tr_grass', t_dog: null, t_shed: 'labaz', t_find: null, t_kids: null, t_drunk: null};
-const TITLE = {lost: 'Развилка', river: 'Переправа', trap: 'Подозрительная тропа', guard: 'Дозорный', locked: 'Запертое', search: 'Следы', tracks: 'Следы', night: 'Ночлег', beast: 'Зверь на тропе', curse: 'Порченое место', blight: 'Мёртвая земля',
+const TITLE = {lost: 'Развилка', river: 'Переправа', trap: 'Подозрительная тропа', guard: 'Дозорный', locked: 'Запертое', search: 'Следы', tracks: 'Следы', night: 'Ночлег', camp: 'Стоянка', beast: 'Зверь на тропе', curse: 'Порченое место', blight: 'Мёртвая земля',
   lore: 'Старый знак', marshgo: 'Гать', climb: 'Круча', chase: 'Свежий след', sick: 'Больной', crowd: 'Сход', contact: 'Связной', deadwit: 'Умирающий', witness: 'Свидетель', keyholder: 'Ключник',
   t_ask: 'Соседка', t_yard: 'Двор', t_dog: 'Злой пёс', t_kids: 'Ребятня у колодца', t_drunk: 'Пьяный в корчме', t_lie: 'Сосед', t_key: 'Хозяин амбара', t_shed: 'Амбар', t_confront: 'Виноватый', t_find: 'Пропажа', t_hand: 'Последний двор'};
 const ROLES = {forest: ['Бортник', 'Дровосек', 'Охотник', 'Углежог'], marsh: ['Рыбак', 'Бобровник'], meadow: ['Пастух', 'Косарь'], field: ['Пахарь', 'Пастух', 'Сторож овина'], hills: ['Пастух', 'Каменотёс'], mountains: ['Рудокоп', 'Пастух'], wasteland: ['Странник', 'Погорелец']};
@@ -5656,7 +5670,7 @@ C.chRefresh = function (S, g, j, first0) { const Wk = S.walk, CH = Wk.ch; if (!C
 const fem = p => p && p.sex === 'f';
 const STEP = {lost: () => 'Тропа расходится — понять, куда свернули', river: () => 'Впереди вода — искать брод', trap: () => 'Тропа нехорошая — смотреть под ноги',
   guard: () => 'У тропы дозорный — пройти мимо или разговорить', locked: (L, j) => `Заперто — ${LOCKT[hsh(j.id) % LOCKT.length]}: отпереть`, search: () => 'Искать следы', tracks: () => 'Идти по следу',
-  night: () => 'Найти, где ночевали', beast: () => 'На тропе зверь — пройти или прогнать', curse: () => 'Порченое место — пройти и не взять порчи на себя', blight: () => 'Мёртвая земля — понять, откуда гниль',
+  night: () => 'Найти, где ночевали', camp: () => 'Прочесть стоянку: куда ушли', beast: () => 'На тропе зверь — пройти или прогнать', curse: () => 'Порченое место — пройти и не взять порчи на себя', blight: () => 'Мёртвая земля — понять, откуда гниль',
   lore: () => 'Старый знак у дороги — прочесть', marshgo: () => 'Гать через топь — перейти', climb: () => 'Круча — подняться', chase: () => 'След свежий — догнать',
   sick: (L, j, p) => `${p ? first(p.n) : 'Больной'} ${fem(p) ? 'хворает' : 'хворает'} — помочь и расспросить`, crowd: () => 'Мужики сошлись на сход — расспросить', contact: (L, j, p) => `${p ? first(p.n) : 'Связной'} ждёт — встретиться`,
   deadwit: (L, j, p) => `${p ? first(p.n) : 'Раненый'} при смерти — успеть расспросить`, witness: (L, j, p) => `${p ? first(p.n) : 'Кто-то'} что-то ${fem(p) ? 'видела' : 'видел'} — расспросить`,
@@ -6669,4 +6683,31 @@ if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc 
         try { C.note(g2, `${h.name} рассказывает про утреннюю муть. Лекарка щупает живот, заглядывает в глаза — и улыбается: «Ты, милая, не одна теперь ходишь. Жди в свой срок. И береги себя».`); } catch (e) {}
         return id; }}); }); } } catch (e) {}
   return sc; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* case_notes.js */
+/* Колдовство — рассказчик о деле (Ник 11.12: «рассказчик хоть о задании говорит или про взятый хворост пишет?» → «да»).
+   • В блоке рассказчика на поле дела — только дело: что случилось (одной строкой, словами заказчика), что уже известно
+     (показания, находки, куда указали), и что дальше (красная строка — quests_chain C.chLine).
+   • «Что известно» хранится в самом деле (j.jfKnown) — на всё дело, сколько бы дней ни шло.
+   • Мелочи (хворост, травы, звериные следы, переодевания, погода, ожидание) остаются в ходе событий справа.
+   Без DOM: C.caseHead, C.caseKnown, C.caseKnow. */
+(function (G) {
+'use strict';
+const C = G.C, Q = C && C.Q, B = G.B; if (!C || !Q) return;
+const G_ = () => C.__g || (C._walkG && C._walkG()) || null;
+const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const first = t => { const m = String(t || '').match(/^.*?[.!?…](\s|$)/); return (m ? m[0] : String(t || '')).trim(); };
+C.caseKnow = function (g, j, text) { if (!j || !text) return; const t = String(text).replace(/\s+/g, ' ').trim(); if (!t) return; const L = j.jfKnown = j.jfKnown || [];
+  if (L.includes(t)) return; L.push(t); if (L.length > 10) L.splice(0, L.length - 10); };
+C.caseHead = function (g, j) { try { const K = Q.KIND[j.kind]; if (!K || !K.hook || !j.v) return ''; const f = K.hook[(j.hook | 0) % K.hook.length]; return first(f(j.v)); } catch (e) { return ''; } };
+C.caseKnown = (g, j) => ((j && j.jfKnown) || []).slice(-4);
+C.caseOf = S => { try { const Wk = S && S.walk, g = G_(); if (!Wk || !g) return null; return Q.byId(g, Wk.jf || Wk.tq) || null; } catch (e) { return null; } };
+
+/* что записывать в «известно»: строки хода, сказанные по делу */
+const KEEP = /^По словам|показывает|говорил[аи]?,|«С .* мы были|«У .* я был|Не было (его|её) у меня|ловит взгляд|врёт|Раны говорят|пуговица|Зола|ушли|след ведёт|Следы ведут|видел[аи]? |Видал[аи]?|Примечал|Встречал|Пили мы|ключ|Ключ|тайник|Теперь ясно/;
+const DROP = / Идти |— расспросить|расспрашивает|набирает|собирает|вязанку|хворост|целебн|читает след|переодева|Переждаете|Пережидаете|вскидывает голову|Верхом|Лес обступает|Луг до|Болото:|дождь|туман|Моросит|Льёт|Сеется/;
+if (B && B.log) { const bl0 = B.log; B.log = function (S, t) { const r = bl0.apply(this, arguments);
+  try { if (S && S.walk && (S.walk.jf || S.walk.tq) && typeof t === 'string' && KEEP.test(t) && !DROP.test(t)) { const g = G_(), j = g && Q.byId(g, S.walk.jf || S.walk.tq); if (j) C.caseKnow(g, j, t.replace(/\s*(Круг на миникарте|Отметка на миникарте)[^.]*\./g, '')); } } catch (e) {}
+  return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
