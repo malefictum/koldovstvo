@@ -6173,7 +6173,7 @@ if (C.walkSetup) { const ws0 = C.walkSetup; C.walkSetup = function (S, g) { cons
     const mx = sc.choices.some(c => /летник парчовый/i.test(c.t || c.label || '')) ? 5 : town ? 4 : 3, DG = C.DG || {}, DAYS = DG.DAYS || {1: 1, 2: 2, 3: 3, 4: 5, 5: 8};
     const hs = (g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && h.sex === 'f'); const add = [];
     hs.forEach(h => { const cur = C.dressTier ? C.dressTier(h) : 0; EAST.forEach(([eid, , t]) => { if (t > mx || t < cur - 1 || (!town && t > 2)) return; const pr = Math.max(100, Math.round(I[eid].price * (town ? 1.2 : 1) / 100) * 100);
-      add.push({own: h.id, t: `${h.name}: ${I[eid].name.toLowerCase()} (заморский крой) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null,
+      add.push({own: h.id, oid: eid, opr: pr, odays: DAYS[t], ocat: 'east', t: `${h.name}: ${I[eid].name.toLowerCase()} (заморский крой) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null,
         do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; (g2.dressOrd = g2.dressOrd || []).push({camp: g2.camp, at: g2.loc, id: eid, hid: h.id, ready: (g2.day || 1) + (DAYS[t] || 3) + 1});
           g2.folkLast = 'Швея разглядывает узор, водит пальцем по шитью: «Южный крой… Шёлк дадут купцы с Поморья. Сошью, только не торопите»'; return 'folk'; }}); }); });
     if (add.length) { const back = sc.choices.length && /^Назад/.test(sc.choices[sc.choices.length - 1].t || '') ? sc.choices.pop() : null; sc.choices.push(...add); if (back) sc.choices.push(back); }
@@ -6362,7 +6362,7 @@ C.shveaKind = function (g, at) { const n = nodes(g)[at] || {}, k = hsh((g.camp |
     sc.choices = sc.choices.filter(c => { const t = c.t || c.label || ''; if (!/заморский крой/.test(t)) return true; if (!K.east) return false; if (!K.eastSet) return true; return K.eastSet.some(eid => t.indexOf(I[eid].name.toLowerCase()) >= 0); });
     const hs = (g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && h.sex === 'f'); const add = [];
     const offer = (h, eid, what) => { const pr = Math.max(100, Math.round(I[eid].price * (town ? 1.2 : 1) / 100) * 100), t = C.DRESS_T[eid] || 2;
-      add.push({own: h.id, t: `${h.name}: ${I[eid].name.toLowerCase()} (${what}) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null,
+      add.push({own: h.id, oid: eid, opr: pr, odays: DAYS[t] || 2, ocat: what === 'для пляски' ? 'dance' : 'court', t: `${h.name}: ${I[eid].name.toLowerCase()} (${what}) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null,
         do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; (g2.dressOrd = g2.dressOrd || []).push({camp: g2.camp, at: g2.loc, id: eid, hid: h.id, ready: day(g2) + (DAYS[t] || 2) + 1});
           g2.folkLast = what === 'для дома приятных бесед' ? 'Швея понимающе кивает и прикрывает дверь: «Шёлк тонкий, шить долго. Мерку сниму сама — не стесняйся»' : 'Швея звенит монетками на нитке: «Пояс пришью, чтобы звенел в пляске. Будешь плясать — все глаза твои»'; return 'folk'; }}); };
     hs.forEach(h => { K.danceSet.forEach(eid => offer(h, eid, 'для пляски')); K.courtSet.forEach(eid => offer(h, eid, 'для дома приятных бесед')); });

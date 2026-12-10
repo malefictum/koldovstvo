@@ -27540,7 +27540,7 @@ const ords = g => (g.dressOrd = g.dressOrd || []);
     const mine = ords(g).filter(o => o.camp === g.camp && o.at === g.loc), ready = mine.filter(o => day(g) >= o.ready);
     if (ready.length) ch.unshift({i: i++, label: `Забрать готовое: ${ready.map(o => (I[o.id] || {}).name).join(', ').toLowerCase()}`, do: g2 => { const L = ords(g2).filter(o => o.camp === g2.camp && o.at === g2.loc && day(g2) >= o.ready);
       L.forEach(o => { const h = (g2.heroes || []).find(x => x.id === o.hid) || C.alive(g2)[0]; if (h) h.inv.push(o.id); }); g2.dressOrd = ords(g2).filter(o => !L.includes(o)); g2.folkLast = `Швея встряхивает обнову и держит на вытянутых руках: «Носите на здоровье — и чтоб в пир, а не в бой»`; return 'folk'; }});
-    ch.push({i: i++, label: 'Сшить наряд…', do: () => 'dress_order'});
+    ch.push({i: i++, label: 'Сшить наряд…', do: () => ({tailor: true, back: 'folk'})}); /* Ник 10.12: как раздел лавки, а не списком */
     if (mine.length && !ready.length) sc.lines = (sc.lines || []).concat([['n', `Швея кивает на угол, где лежит раскроенное: «${mine.length > 1 ? 'Ваши' : 'Ваше'} — шью. Не торопите»`]]);
     if (back) ch.push(back); return Object.assign({}, sc, {choices: ch}); } } catch (e) {}
   return sc; }; }
@@ -27550,13 +27550,13 @@ SC.dress_order = g => {
   lines.push(['n', town ? (mx >= 5 ? '«Для вас — и боярское сошью. Парчу достану, жемчуг найдём»' : '«Праздничное сошью — шёлк есть, тесьма есть. Боярское — это не всякому, сперва поглядим, что вы за люди»') : '«Я сельская швея: вышить — вышью, а шелка у нас не водится»']);
   const ch = [];
   hs.forEach(h => { const sx = h.sex === 'f' ? 'f' : 'm', cur = C.dressTier(h); for (let t = 1; t <= mx; t++) { if (t <= cur - 1) continue; const [id, n] = NAR[sx][t], pr = priceOf(g, t);
-    ch.push({own: h.id, t: `${h.name}: ${n.toLowerCase()} — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; ords(g2).push({camp: g2.camp, at: g2.loc, id, hid: h.id, ready: day(g2) + K().DAYS[t]});
+    ch.push({own: h.id, oid: id, opr: pr, odays: K().DAYS[t], ocat: 'own', t: `${h.name}: ${n.toLowerCase()} — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; ords(g2).push({camp: g2.camp, at: g2.loc, id, hid: h.id, ready: day(g2) + K().DAYS[t]});
       g2.folkLast = `Швея снимает мерку с ${h.name}, шепчет что-то над лентой: «${K().DAYS[t] <= 1 ? 'Завтра заберёте' : `Через ${K().DAYS[t]} ${K().DAYS[t] < 5 ? 'дня' : 'дней'} приходите`}»`; return 'folk'; }}); } });
   hs.forEach(h => { if (!h.eq || !h.eq.dress || C.dressCond(h) >= 95 || (C.DRESS_T[R.baseId ? R.baseId(h.eq.dress) : h.eq.dress] || 0) < 1) return; const pr = mendPrice(g, h);
-    ch.unshift({own: h.id, t: `${h.name}: починить ${((I[h.eq.dress] || {}).name || 'наряд').toLowerCase()} (${C.dressCondWord(C.dressCond(h))}) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; h.dressCond[h.eq.dress] = 100;
+    ch.unshift({own: h.id, oid: h.eq.dress, opr: pr, ocat: 'mend', t: `${h.name}: починить ${((I[h.eq.dress] || {}).name || 'наряд').toLowerCase()} (${C.dressCondWord(C.dressCond(h))}) — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; h.dressCond[h.eq.dress] = 100;
       g2.folkLast = 'Швея цокает языком над прорехами, но к вечеру наряд как новый: «В дорогу в таком не ходят. Для дороги — холст»'; return 'folk'; }}); });
   if (town) [['kokoshnik', mx >= 5], ['shuba_sobolya', true]].forEach(([id, ok]) => { if (!ok || !I[id]) return; const pr = I[id].price, who = hs[0]; if (!who) return;
-    ch.push({t: `Купить готовое: ${I[id].name.toLowerCase()} — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; const hh = (C.alive(g2) || []).find(x => x.id === who.id) || who; hh.inv.push(id);
+    ch.push({own: who.id, oid: id, opr: pr, ocat: 'ready', t: `Купить готовое: ${I[id].name.toLowerCase()} — ${R.priceText(pr)}`, dis: (g.purse || 0) < pr ? 'в кошеле не хватает' : null, do: g2 => { if ((g2.purse || 0) < pr) return 'dress_order'; g2.purse -= pr; const hh = (C.alive(g2) || []).find(x => x.id === who.id) || who; hh.inv.push(id);
       g2.folkLast = id === 'kokoshnik' ? 'Швея достаёт из сундука кокошник, сдувает пылинку: «Такой — только для любимой»' : 'Швея с трудом стаскивает с полки шубу: «Носи — внукам достанется»'; C.note(g2, `${hh.name}: ${I[id].name.toLowerCase()} — в мешке.`); return 'folk'; }}); });
   ch.push({t: 'Назад', do: () => 'folk'});
   return {title: 'Наряд на заказ', bg: 'market', art: 'market', lines, choices: ch};
