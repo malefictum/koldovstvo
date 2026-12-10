@@ -1680,7 +1680,7 @@ G.C = C;
 const R = G.R, B = G.B, C = G.C, W = G.W;
 if (!R || !B || !C || !B.BF || !W || !C.walkSetup || !C.Q) return;
 const Q = C.Q, BF = B.BF; C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
-const K = C.JF = Object.assign({P: 0.8, CAMP_SEE: 4, CAMP_CLOSE: 2, AMB_R: 3, TRAP_N: 2}, C.JF || {});
+const K = C.JF = Object.assign({P: 0.8, CAMP_SEE: 4, CAMP_CLOSE: 2, AMB_R: 3, TRAP_N: 2, GROW: 13, L1: [32, 40], TGT: [50, 70], CAMP_EYE: 10, WANDER: [2, 4]}, C.JF || {});
 const KINDS = ['hunt', 'bandits', 'missing', 'retrieve', 'deliver', 'message', 'haunt', 'clear', 'ritual', 'herbs', 'investigate', 'cure', 'peace', 'escort'];
 const KILL = ['hunt', 'bandits', 'haunt', 'clear', 'ritual'];
 const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -1733,10 +1733,24 @@ const ring = (S, x, n, used) => { const out = []; for (let rad = 1; rad <= 3 && 
 C.jfSetup = function (S, g, j) {
   const Wk = S.walk; Wk.jf = j.id; Wk.jfDone = 0; const v = j.v || {}, T = Q.THREAT[j.thr] || {}, hs = heroes(S); if (!hs.length) return;
   let q = hsh('jf|' + j.id + '|' + g.day); const rnd = () => { q = Math.imul(q ^ (q >>> 15), 2246822507) >>> 0; return (q % 100000) / 100000; };
+  /* Ник 10.12: «задания на открытых картах — длиннее, чтобы не два-три кадра пройти… первая зацепка минимум в 30–40 клетках от начала,
+     другие где угодно, а указание цели — за 50–70 от замеченных». Поле заранее дорастает в сторону от отряда:
+     первое звено — в 32–40 шагах, прочие — вокруг него (5–16 шагов в любую сторону), цель — в 50–70 шагах от ближнего звена, дальше от отряда.
+     Можно и наткнуться на цель случайно — она стоит на поле с самого начала. */
+  let side = 'E'; try { if (BF.grow && S.field.big && K.GROW > 0) { const b = BF.bounds(S.field), mc = hs.reduce((a, h) => a + h.c, 0) / hs.length; side = mc - b.c0 < b.c1 - mc ? 'E' : 'W';
+    for (let i = 0; i < K.GROW; i++) BF.grow(S, side); BF.grow(S, 'N'); BF.grow(S, 'S'); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   const cells = Object.values(S.field.cells).filter(x => x.hb == null && okCell(S, x)), used = new Set();
-  const h0 = hs[0], dH = x => Math.min(...hs.map(h => B.dist(h, x)));
+  const h0 = hs[0], dH = x => Math.min(...hs.map(h => B.dist(h, x))), Hc = hs.reduce((a, h) => a + h.c, 0) / hs.length, Hr = hs.reduce((a, h) => a + h.r, 0) / hs.length, fwd = x => (side === 'E' ? 1 : -1) * (x.c - Hc);
   const roomy = x => { const b = BF.bounds ? BF.bounds(S.field) : null; if (b && (x.c - b.c0 < 3 || b.c1 - x.c < 3 || x.r - b.r0 < 3 || b.r1 - x.r < 3)) return false; return B.neigh(x.c, x.r).filter(p => okCell(S, B.cell(S, p.c, p.r))).length >= 4; }; /* не в углу и не в чаще: подойти к цели должно быть можно (прогон дел 7.12) */
-  const far0 = cells.filter(x => dH(x) >= 12 && roomy(x)), far = (far0.length ? far0 : cells.filter(x => dH(x) >= 12)).sort((a, b) => dH(b) - dH(a)); const tgt = far[Math.floor(rnd() * Math.min(8, far.length))] || cells.sort((a, b) => dH(b) - dH(a))[0]; if (!tgt) return;
+  const pickR = L => L.length ? L[Math.floor(rnd() * L.length)] : null;
+  const nL = Math.max(1, (j.stages || []).length), LA = [];
+  const p1 = pickR(cells.filter(x => dH(x) >= K.L1[0] && dH(x) <= K.L1[1] && fwd(x) > 0 && Math.abs(x.r - Hr) <= 12 && roomy(x)));
+  if (p1) { LA.push(p1); for (let i = 1; i < nL; i++) { const x = pickR(cells.filter(y => B.dist(y, p1) >= 5 && B.dist(y, p1) <= 16 && dH(y) >= 24 && roomy(y) && LA.every(z => B.dist(z, y) >= 4))); if (x) LA.push(x); } }
+  const dL = x => LA.length ? Math.min(...LA.map(z => B.dist(z, x))) : dH(x);
+  let tgt = pickR(cells.filter(x => LA.length && dL(x) >= K.TGT[0] && dL(x) <= K.TGT[1] && fwd(x) > 0 && roomy(x)));
+  if (!tgt) { const far0 = cells.filter(x => dH(x) >= 30 && roomy(x)), far = (far0.length ? far0 : cells.slice()).sort((a, b) => dH(b) - dH(a)); tgt = far[Math.floor(rnd() * Math.min(8, far.length))]; } if (!tgt) return;
+  if (LA.length) Wk.jfLinkAt = LA.map(x => ({c: x.c, r: x.r}));
+  const FAR = Math.max(12, dH(tgt));
   Wk.jfT = {c: tgt.c, r: tgt.r}; used.add(key(tgt.c, tgt.r));
   /* цель */
   const foes = (() => { try { return Q.foes(g, j.thr, j.diff); } catch (e) { return []; } })();
@@ -1748,24 +1762,41 @@ C.jfSetup = function (S, g, j) {
   else if (j.kind === 'deliver' || j.kind === 'message') { const rc = v.rcp || {n: 'получатель', sex: 'm'}; mkCiv(S, rc.sex, tgt, rc.n, rc.sex, {jf: 'rcp'}); }
   else if (j.kind === 'cure') { spot('src', 'источник хвори'); const pts = cells.filter(x => dH(x) >= 2 && dH(x) <= 5 && !used.has(key(x.c, x.r)));
     for (let i = 0; i < 2 && pts.length; i++) { const x = pts.splice(Math.floor(rnd() * pts.length), 1)[0]; used.add(key(x.c, x.r)); const sx = rnd() < 0.5 ? 'f' : 'm'; mkCiv(S, sx, x, `${sx === 'f' ? 'Больная баба' : 'Больной мужик'}`, sx, {jf: 'sick', si: i}); } }
-  else if (j.kind === 'peace') { const a0 = v.vic || {n: 'Глава двора', sex: 'm'}, b0 = v.rcp || {n: 'Сосед', sex: 'm'}; const pts = cells.filter(x => dH(x) >= 5 && dH(x) <= 10 && !used.has(key(x.c, x.r)));
+  else if (j.kind === 'peace') { const a0 = v.vic || {n: 'Глава двора', sex: 'm'}, b0 = v.rcp || {n: 'Сосед', sex: 'm'}; const pts = cells.filter(x => dH(x) >= 6 && dH(x) <= Math.max(10, Math.round(FAR * 0.7)) && !used.has(key(x.c, x.r)));
     const xa = pts.splice(Math.floor(rnd() * pts.length), 1)[0], xb = pts.filter(y => xa && B.dist(y, xa) >= 6).sort(() => rnd() - 0.5)[0];
     [[a0, xa, 0], [b0, xb, 1]].forEach(([p, x, si]) => { if (!x) return; used.add(key(x.c, x.r)); mkCiv(S, p.sex, x, `${p.n}, глава двора`, p.sex, {jf: 'head', si}); ring(S, x, 2, used).forEach((y, k) => mkCiv(S, k ? 'f' : 'm', y, k ? 'Родня, баба' : 'Родня, мужик', k ? 'f' : 'm', {jf: 'kin', si})); });
     Wk.jfPeace = {ok: [0, 0], bad: 0}; }
   else if (j.kind === 'escort') { const vic = v.vic || {n: 'путник', sex: 'f'}; const x = cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) === 1)[0]; if (x) { used.add(key(x.c, x.r)); const u = mkCiv(S, vic.sex, x, vic.n, vic.sex, {jf: 'esc'}); if (u) u.civ.jfFollow = h0.id; }
     spot('dest', 'конец пути'); }
-  else if (j.kind === 'investigate') { const sus = (j.suspects || []).slice(0, 3); const pts = cells.filter(x => dH(x) >= 5 && dH(x) <= 11 && !used.has(key(x.c, x.r)));
+  else if (j.kind === 'investigate') { const sus = (j.suspects || []).slice(0, 3); const pts = cells.filter(x => dH(x) >= 6 && dH(x) <= Math.max(11, Math.round(FAR * 0.8)) && !used.has(key(x.c, x.r)));
     sus.forEach((p, i) => { const x = pts.splice(Math.floor(rnd() * pts.length), 1)[0]; if (x) { used.add(key(x.c, x.r)); mkCiv(S, p.sex, x, `${p.n}, ${p.role || 'подозреваемый'}`, p.sex, {jf: 'sus', si: i}); } }); }
   ring(S, tgt, camp.length, used).forEach((x, i) => mkFoe(S, camp[i], x, 'camp'));
   /* засада на подходе */
   const ambOk = (T.human || T.beast) && j.kind !== 'investigate' && j.kind !== 'peace' && (j.kind === 'escort' || rnd() < 0.55 || (j.stages || []).some(k => ['guard', 'trap', 'beast', 'ambush'].includes(k)));
-  if (ambOk && foes.length) { const mid = cells.filter(x => !used.has(key(x.c, x.r)) && dH(x) >= 6 && dH(x) <= 9 && B.dist(x, tgt) >= 5).sort((a, b) => B.dist(a, tgt) - B.dist(b, tgt))[0];
+  if (ambOk && foes.length) { const mid = cells.filter(x => !used.has(key(x.c, x.r)) && dH(x) >= Math.round(FAR * 0.4) && dH(x) <= Math.round(FAR * 0.65) && B.dist(x, tgt) >= 5).sort((a, b) => B.dist(a, tgt) - B.dist(b, tgt))[0];
     if (mid) { const n = Math.max(1, Math.min(3, Math.round(foes.length / 2))); const pos = ring(S, mid, n, used); Wk.jfAmb = {c: mid.c, r: mid.r, seen: 0, sprung: 0, human: !!T.human};
       pos.forEach((x, i) => { const u = mkFoe(S, foes[i % foes.length], x, 'amb'); if (u) { u.jfPos = {c: x.c, r: x.r}; u.c = null; } }); } }
   /* чужие ловушки у стана (люди) */
   if (T.human && camp.length) { Wk.jfTraps = []; cells.filter(x => !used.has(key(x.c, x.r)) && B.dist(x, tgt) >= 2 && B.dist(x, tgt) <= 4).sort(() => rnd() - 0.5).slice(0, K.TRAP_N).forEach(x => { used.add(key(x.c, x.r)); Wk.jfTraps.push({c: x.c, r: x.r, seen: 0, done: 0}); }); }
+  /* Ник 10.12: «помимо квестовых врагов — иногда и случайные: бандиты, дикие звери, торговцы, жители — чтобы это было приключение».
+     Встречные на поле: лихие люди и звери — замечают, как увидят, и бьют (за дело не считаются); коробейник, дровосек, травница,
+     пастух — с ними можно заговорить, иной видал чужих и укажет, куда идти (field_talk.js). */
+  try { const night = !!(S.field && S.field.night), tr = j.terr || (v.place && v.place.t) || 'forest', lvl = Q.lvl(g);
+    const FOLK = {forest: [['Дровосек', 'm'], ['Бортник', 'm'], ['Травница', 'f'], ['Грибница', 'f'], ['Смолокур', 'm']], marsh: [['Клюквенница', 'f'], ['Рыбак', 'm'], ['Травница', 'f']],
+      steppe: [['Табунщик', 'm'], ['Пастух', 'm'], ['Кочевая баба', 'f']], hills: [['Пастух', 'm'], ['Козья пастушка', 'f'], ['Рудознатец', 'm']], _: [['Пастух', 'm'], ['Косарь', 'm'], ['Жница', 'f'], ['Странник', 'm']]};
+    const NM = {m: ['Фрол', 'Ерёма', 'Степан', 'Лука', 'Демид', 'Савва', 'Тихон', 'Гаврила'], f: ['Марфа', 'Устинья', 'Агаша', 'Дуня', 'Феша', 'Палашка']};
+    const kinds = night ? ['band', 'beast', 'beast', 'band'] : ['band', 'beast', 'trader', 'folk', 'folk', 'beast', 'pilgrim'];
+    const nW = K.WANDER[0] + Math.floor(rnd() * (K.WANDER[1] - K.WANDER[0] + 1)); Wk.jfWander = [];
+    const spotOk = x => !used.has(key(x.c, x.r)) && dH(x) >= 12 && B.dist(x, tgt) >= 12 && (!LA.length || dL(x) >= 6) && roomy(x);
+    for (let i = 0; i < nW; i++) { const k = kinds[Math.floor(rnd() * kinds.length)], x = pickR(cells.filter(y => spotOk(y) && Wk.jfWander.every(w => B.dist(w, y) >= 14))); if (!x) break; used.add(key(x.c, x.r));
+      const grp = 'w' + i; Wk.jfWander.push({c: x.c, r: x.r, k, grp});
+      if (k === 'band' || k === 'beast') { const thr = k === 'band' ? (rnd() < 0.7 ? 'bandits' : 'deserters') : (['steppe', 'marsh'].includes(tr) ? 'wolves' : rnd() < 0.6 ? 'wolves' : 'boar');
+        let ids = []; try { ids = Q.foes(g, thr, 'easy') || []; } catch (e) {} ids = ids.slice(0, k === 'band' ? 2 + (lvl >= 4 ? 1 : 0) : 1 + Math.floor(rnd() * 2)); if (!ids.length) continue;
+        const pos = [x].concat(ring(S, x, ids.length - 1, used)); ids.forEach((id, n) => { const p = pos[n]; if (p) { const u = mkFoe(S, id, p, grp); if (u) { u.civ.wander = k; if (k === 'band') u.civ.loot = 1; } } }); }
+      else { const L = k === 'trader' ? [['Коробейник', 'm'], ['Коробейница', 'f']] : k === 'pilgrim' ? [['Странник', 'm'], ['Странница', 'f'], ['Калика перехожий', 'm']] : FOLK[tr] || FOLK._;
+        const [role, sx] = L[Math.floor(rnd() * L.length)], nm = NM[sx][Math.floor(rnd() * NM[sx].length)]; const u = mkCiv(S, sx, x, `${role} ${nm}`, sx, {wander: k}); if (u) { u.civ.k = sx === 'f' ? 'baba' : 'muzhik'; u.civ.hold = 1; u.civ.wild = 1; } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   /* свидетель у тропы */
-  if (!['investigate', 'deliver', 'message', 'peace', 'escort'].includes(j.kind) && v.wit) { const x = cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= 2 && dH(y) <= 4)[0]; if (x) { used.add(key(x.c, x.r)); mkCiv(S, v.wit.sex, x, `${v.wit.n}, ${WIT[j.kind] || 'местный'}`, v.wit.sex, {jf: 'wit'}); } }
+  if (!['investigate', 'deliver', 'message', 'peace', 'escort'].includes(j.kind) && v.wit) { const x = pickR(cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= K.L1[0] - 4 && dH(y) <= K.L1[1] && fwd(y) > 0 && roomy(y))) || cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= 2 && dH(y) <= 4)[0]; if (x) { used.add(key(x.c, x.r)); mkCiv(S, v.wit.sex, x, `${v.wit.n}, ${WIT[j.kind] || 'местный'}`, v.wit.sex, {jf: 'wit'}); } }
   lg(S, START[j.kind] ? START[j.kind](v, T) : 'Место дела. Тихо — слишком тихо.', 'round');
 };
 const WIT = {hunt: 'пастух', bandits: 'возчик', missing: 'грибник', retrieve: 'бортник', haunt: 'старуха из ближней деревни', clear: 'углежог', ritual: 'бортник', herbs: 'травница'};
@@ -1810,11 +1841,19 @@ function jfSense(S, g, j, step) {
   /* Ник 9.12: «я их вижу, а они нейтралы» — затаившиеся тоже смотрят: подошёл вплотную — бой; в трёх шагах и не крадёшься — заметят */
   S.units.filter(u => u.civ && u.civ.grp === 'amb' && u.civ.waiting && B.active(u) && u.c != null && u.side !== 'foe').forEach(u => { if (u.side === 'foe') return; const h = hs.find(x => B.dist(x, u) <= 1) || hs.find(x => B.dist(x, u) <= 3 && !x.crouch); if (h) { hostileGrp(S, 'amb', h, `${nameOf(u)} вскакивает — заметили!`); } });
   /* стан замечает */
+  if (!Wk.fight) { (Wk.jfWander || []).filter(w => w.k === 'band' || w.k === 'beast').forEach(w => { if (Wk.fight) return; const U = S.units.filter(u => u.civ && u.civ.grp === w.grp && B.active(u) && u.c != null && u.side !== 'foe'); if (!U.length) return;
+      for (const h of hs) { const u = U.find(z => B.dist(z, h) <= (w.k === 'beast' ? 7 : K.CAMP_EYE) && (BF.sees ? BF.sees(S, z, h) : B.dist(z, h) <= 4)); if (!u) continue;
+        if (h.crouch && B.dist(u, h) > 2 && sneak(S, h) >= 11 + Math.floor(lv / 2)) continue;
+        hostileGrp(S, w.grp, h, w.k === 'band' ? `${nameOf(u)} замечает вас: «Гляди-ка, гости! Кошели — сюда!» Лихие люди хватаются за оружие.` : `${nameOf(u)} поднимает голову, принюхивается — и бросается!`); break; } }); }
   if (!Wk.fight) { const campU = S.units.filter(u => u.civ && u.civ.grp === 'camp' && B.active(u) && u.c != null && u.side !== 'foe');
-    for (const h of hs) { const d = Math.min(...campU.map(u => B.dist(u, h)), 99); if (d > K.CAMP_SEE) { delete h._jfCampD; continue; }
+    /* Ник 10.12: «нежить сагрилась, когда я подошёл в упор, а не из поля видимости» — стан замечает того, кого видит:
+       в пределах взгляда (CAMP_EYE, ночью и в тумане меньше — BF.sees) и по прямой, не за деревьями. Идёт в рост — бой.
+       Пригнулся — тайная проверка Скрытности при каждом шаге ближе; вплотную — труднее. */
+    const seer = h => campU.filter(u => B.dist(u, h) <= K.CAMP_EYE && (BF.sees ? BF.sees(S, u, h) : B.dist(u, h) <= K.CAMP_SEE)).sort((a, b) => B.dist(a, h) - B.dist(b, h))[0];
+    for (const h of hs) { const u = seer(h); if (!u) { delete h._jfCampD; continue; } const d = B.dist(u, h);
+      if (!h.crouch) { hostileGrp(S, 'camp', h, `${nameOf(u)} замечает ${D(nameOf(h), h.ref && h.ref.sex).a} издали — ${u.undead || /нав|упыр|мертв|умрун|костя|скелет|вурдал/i.test(u.name || '') ? 'и разворачивается навстречу' : 'крик, в стане хватаются за оружие'}!`); break; }
       if (step) { if (h._jfCampD != null && d >= h._jfCampD) continue; h._jfCampD = d; } /* на шаге — только подойдя ближе */
-      if (d <= K.CAMP_CLOSE && !(h.crouch && sneak(S, h) >= 16 + Math.floor(lv / 2))) { hostileGrp(S, 'camp', h, `${nameOf(h)} — заметили! В стане кричат, хватаются за оружие.`); break; }
-      if (d > K.CAMP_CLOSE && !h.crouch && sneak(S, h) < 11 + Math.floor(lv / 2)) { hostileGrp(S, 'camp', h, `Под ногой у ${D(nameOf(h), h.ref && h.ref.sex).g} хрустит ветка — в стане вскакивают!`); break; } } }
+      if (sneak(S, h) < (d <= K.CAMP_CLOSE ? 16 : 11) + Math.floor(lv / 2)) { hostileGrp(S, 'camp', h, d <= K.CAMP_CLOSE ? `${nameOf(h)} — заметили! В стане кричат, хватаются за оружие.` : `Под ногой у ${D(nameOf(h), h.ref && h.ref.sex).g} хрустит ветка — в стане оборачиваются!`); break; } } }
   /* чужие ловушки */
   (Wk.jfTraps || []).forEach(T0 => { if (T0.done) return; hs.forEach(h => { const d = B.dist(h, T0); if (d === 1 && !T0.seen && !(T0.tried || {})[h.id]) { (T0.tried = T0.tried || {})[h.id] = 1; const c = ck(h, 'wis', 'Поиск', 11 + Math.floor(lv / 2)); if (c.ok || ['tat', 'lovchiy', 'dushegub'].includes((h.ref || {}).cls)) { T0.seen = 1; const x = B.cell(S, T0.c, T0.r); if (x) { x.wf = {k: 'find', id: 'jft', jf: 'trapF', lb: 'ловушка'}; S.wildSpots.push({c: T0.c, r: T0.r}); } lg(S, `${nameOf(h)}: «Стой! Жилка натянута — самострел». Ловушку видно.`, 'buff'); } }
       if (d === 0) { T0.done = 1; const dd = Math.max(1, Math.min(R.d(8) + Math.floor(lv / 3), (h.hp || 1) - 1)); try { B.damage(S, h, dd, 'ловушка'); } catch (e) { h.hp = Math.max(1, h.hp - dd); } lg(S, `Щелчок под ногой — ${nameOf(h)} попадает в ловушку! Рана — ${dd}. Шум слышен далеко.`, 'bad'); hostileGrp(S, 'camp', h, 'В стане услышали.'); } }); });
@@ -1856,6 +1895,8 @@ B.move = function (S, u, c, r) { const res = mv0.apply(this, arguments);
       if (P) { P.done = 1; const d = R.d(6) + 2 + (P.tier || 0) * 2; try { B.damage(S, u, d, 'ловушка'); } catch (e) { u.hp -= d; } u.conds = Object.assign(u.conds || {}, {stuck: 2}); u.steps = 0; lg(S, `${nameOf(u)} наступает в вашу ловушку! Рана — ${d}, и ни шагу дальше.`, 'buff'); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return res; };
 
+/* на большом поле дела дальние полосы не срезаем раньше времени: цель и звенья — за сотню шагов */
+if (BF.trim && !BF.trim._jf) { const tr0 = BF.trim; BF.trim = function (S) { if (!(S && S.walk && S.walk.jf)) return tr0.apply(this, arguments); const m0 = BF.GROW.maxCells; BF.GROW.maxCells = Math.max(m0, K.MAXC || 9000); try { return tr0.apply(this, arguments); } finally { BF.GROW.maxCells = m0; } }; BF.trim._jf = 1; }
 /* ---------- кнопки ---------- */
 const adj = (S, u, f) => S.units.filter(t => t !== u && t.c != null && B.dist(t, u) <= 1 && f(t));
 C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.jf || u.lying) return; g = g || G_(); const j = g && Q.byId(g, Wk.jf); if (!j) return;
@@ -1927,7 +1968,7 @@ C.walkDoX.jfEnd = (S) => { S.walk.end = {k: 'back'}; S.over = 'walk'; return '';
 /* ---------- конец: дело сделано — плата; нет — ждёт ---------- */
 const wf0 = C.walkFinish;
 C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf; const done = Wk && Wk.jfDone; const ek = Wk && Wk.end && Wk.end.k; const r = wf0.apply(this, arguments);
-  try { if (!id) return r; if (ek === 'pause' && !done) return r; /* отошли поговорить — поле ждёт, а не «ушли, не доделав» (Ник 7.12: «заговорить с Гедасом — и выкинуло в начало») */ const j = Q.byId(g, id); if (!j || j.status !== 'open') return r; g.curJob = j.id;
+  try { if (!id) return r; if (ek === 'wait' && r && r.battle) return r; if (ek === 'pause' && !done) return r; /* отошли поговорить — поле ждёт, а не «ушли, не доделав» (Ник 7.12: «заговорить с Гедасом — и выкинуло в начало») */ const j = Q.byId(g, id); if (!j || j.status !== 'open') return r; g.curJob = j.id;
     if (!done) { j.notes.push('Ушли с места, не доделав. Дело ждёт — и те, кто там, теперь насторожены.'); return {map: 1}; }
     return C.jfFinish(g, j, done); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
@@ -5552,7 +5593,7 @@ C.chBuild = function (S, g, j) { const Wk = S.walk; if (!Wk || Wk.ch || !j || !A
   const civs = town ? S.units.filter(u => u.side === 'civ' && u.civ && ['muzhik', 'baba', 'starik', 'trader', 'worker'].includes(u.civ.k) && B.active(u) && u.c != null && !u.civ.jfLink).sort((a, b) => B.dist(a, H) - B.dist(b, H)) : [];
   const houses = town ? (S.field.houses || []).filter(h => (h.doors || []).some(d => !d.inner)) : [];
   j.stages.forEach((k, i) => { const L = {k, i, title: titleOf(j, k)}; let p;
-    if (!town) { const fr = (i + 1) / (n + 1), jit = (rnd() - 0.5) * 4; p = {c: Math.round(H.c + (T.c - H.c) * fr + jit), r: Math.round(H.r + (T.r - H.r) * fr)}; }
+    if (!town) { const fr = (i + 1) / (n + 1), jit = (rnd() - 0.5) * 4; p = (Wk.jfLinkAt && Wk.jfLinkAt[i]) ? {c: Wk.jfLinkAt[i].c, r: Wk.jfLinkAt[i].r} : {c: Math.round(H.c + (T.c - H.c) * fr + jit), r: Math.round(H.r + (T.r - H.r) * fr)}; }
     else { const step = Math.max(1, Math.floor(civs.length / (n + 1))); p = civs[Math.min(civs.length - 1, (i + 1) * step)] || houses[i % Math.max(1, houses.length)] && houses[i % houses.length].doors.find(d => !d.inner) || H; }
     const pers = personOf(j, k), crowd = k === 'crowd', guard = k === 'guard', kids = k === 't_kids', drunk = k === 't_drunk', dog = k === 't_dog', find = k === 't_find';
     if (k === 'river' && !town) { const w = nearFree(S, used, p, x => B.neigh(x.c, x.r).some(o => { const y = B.cell(S, o.c, o.r); return y && (y.t === 'water' || y.river); })); if (w && Math.hypot(w.c - p.c, w.r - p.r) < 9) p = w; }
@@ -6457,4 +6498,45 @@ const C = G.C, Q = C && C.Q;
 if (!Q || !Q.finish) return;
 const f0 = Q.finish;
 Q.finish = function (g) { const keep = g ? g.lastCheck : null; const r = f0.apply(this, arguments); try { if (g && keep && g.lastCheck !== keep) g.lastCheck = keep; } catch (e) {} return r; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* check_say.js */
+/* Колдовство — исход любой проверки словами, к месту (Ник 10.12: «долго ли заменять ярлыки?» — «почему бы и нет;
+   речь мастера должна быть уместной»).
+   • Ярлыка «X — не вышло» / «бросок … против …» больше нет нигде: если у проверки нет своего рассказа, ui.js зовёт C.checkSayAny.
+   • Основа — пулы talk_vary.js (C.TV_CHECK) по навыку. Сверху — уместность:
+     – собеседник по имени, когда он известен (житель, мастер, торговец, знакомая): «собеседник», «в ответ» → имя;
+     – мера удачи: на волосок («Ещё бы чуть — и…»), с запасом, блестяще (двадцать на кости), провал с треском (единица);
+   • Числа броска — во всплывающей подсказке (ui.js). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.tvCheckSay) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const fx = (s, f) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (f ? b : a));
+const TAIL = {
+  okNear: ['Еле-еле — но вышло.', 'На волосок, а всё же своё взял[|а].', 'Ещё бы чуть — и сорвалось бы.'],
+  okBig: ['Вышло легко, будто само.', 'Даже с запасом.', 'Лучше и не придумаешь.'],
+  ok20: ['Такое запоминают надолго.', 'Будто удача сама вела под руку.'],
+  noNear: ['Совсем чуть-чуть не хватило.', 'Ещё бы немного — и вышло бы.', 'Самой малости недостало.'],
+  noBad: ['Хуже и не придумаешь.', 'Лучше бы и не начинал[|а].'],
+  no1: ['Всё, что могло пойти не так, пошло не так.', 'Неловко вышло — до красных ушей.']
+};
+const deg = chk => { const m = (chk.total != null && chk.dc != null) ? chk.total - chk.dc : 0, r = chk.roll;
+  if (chk.ok) return r === 20 ? 'ok20' : m <= 1 ? 'okNear' : m >= 8 ? 'okBig' : '';
+  return r === 1 ? 'no1' : m >= -2 ? 'noNear' : m <= -8 ? 'noBad' : ''; };
+/* к месту: собеседник по имени */
+const withWho = (s, w) => { if (!w || !w.n) return s; const n = String(w.n).split(' ')[0], f = w.sex === 'f';
+  return s.replace(/собеседник(?=[^а-яё])/, n).replace(/Собеседник(?=[^а-яё])/, n).replace(/торговец(?=[^а-яё])/, n).replace(/в ответ слышится/, `${n} отвечает`)
+    .replace(/в ответ лишь качают головой/, `${n} лишь качает головой`).replace(/качают головой/, 'качает головой').replace(/отвечают (ему|ей)/, `отвечает ${n}`).replace(/слышится в ответ/, `отвечает ${n}`)
+    .replace(/усмехаются в ответ/, f ? 'усмехается она' : 'усмехается он').replace(/прищуриваются в ответ/, f ? 'прищуривается она' : 'прищуривается он').replace(/сдаются наконец/, f ? 'сдаётся она наконец' : 'сдаётся он наконец')
+    .replace(/машут рукой/, 'машет рукой'); };
+const tv0 = C.tvCheckSay;
+C.tvCheckSay = function (g, chk, salt, who) { let s = tv0.apply(this, arguments); if (!s || !chk) return s;
+  try { const h = chk.hero || {}, f = h.sex === 'f'; s = withWho(s, who || chk.tvWho);
+    const d = deg(chk); if (d && TAIL[d]) s = s.replace(/\s*$/, '') + (/[.!?…]»?$/.test(s) ? ' ' : /»$/.test(s) ? '. ' : '. ') + fx(pk(TAIL[d], salt + '|t'), f);
+  } catch (e) {} return s; };
+/* для ui.js: что угодно — словами */
+C.checkSayAny = function (g, chk, salt) { try { if (!chk || chk.groupLine || !chk.hero) return null; return C.tvCheckSay(g, chk, salt || [chk.tvSk || chk.tvSt || '', g && g.day, chk.roll, chk.total].join('|')); } catch (e) { return null; } };
 })(typeof window !== 'undefined' ? window : globalThis);

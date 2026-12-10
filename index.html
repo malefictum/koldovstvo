@@ -53224,7 +53224,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612101853"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612101853"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612101853"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612101853"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612101853"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612101913"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612101913"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612101913"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612101913"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612101913"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55559,7 +55559,8 @@ const apvLinesHTML = chk => (Array.isArray(chk.apvLines) ? chk.apvLines.map(t =>
 const checkFull = chk => [checkText(chk)].concat(Array.isArray(chk.apvLines) ? chk.apvLines : []).join(' ');
 /* Ник 2.12: «результаты проверок не выглядят как часть нарратива — просто ярлык». Когда есть рассказ исхода (chk.say, apvLines),
    серую строку с бросками сводим к короткому слову (кто и чем кончилось), а числа оставляем во всплывающей подсказке */
-function checkHTML(chk) { const story = !!(chk.say || (Array.isArray(chk.apvLines) && chk.apvLines.length));
+function checkHTML(chk) { try { if (chk && !chk.say && !chk.groupLine && !(Array.isArray(chk.apvLines) && chk.apvLines.length) && C.checkSayAny) { const s = C.checkSayAny(g, chk); if (s) chk.say = s; } } catch (e) {}
+  const story = !!(chk.say || (Array.isArray(chk.apvLines) && chk.apvLines.length));
   /* Ник 10.12: «концовки не литературные» — когда исход рассказан словами, ярлыка «X — не вышло» нет: только рассказ, с тонкой чертой
      удачи или неудачи слева; числа броска — во всплывающей подсказке */
   if (story) return `<div class="checksay ${chk.ok ? 'ok' : 'bad'}" title="${esc(checkText(chk))}">${apvLinesHTML(chk)}${chk.say ? lineHTML(['n', chk.say]) : ''}${chk.helpSay ? lineHTML(['n', chk.helpSay]) : ''}</div>`;
