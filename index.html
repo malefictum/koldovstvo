@@ -33516,6 +33516,61 @@ R.learnStart = function (h, picks) {
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* combat_ills.js */
+/* Колдовство — хворь заразна, забывчивость — рассеянность, а не путы (Ник 10.12).
+   • «Хворь»: кто не устоял (Стойкость) — болен: кашель, ломота — −2 к атаке, к Защите и к спасброскам. В начале своего хода больной
+     кашляет на соседей своей стороны: каждый рядом бросает Стойкость, иначе тоже слёг. Нежить, духи и истуканы не болеют.
+     С ходами хворь слабеет и отпускает; у героя после боя — как прежде (ailments).
+   • «Забывчивость»: не оковы, а смятение. В свой ход задетый через раз стоит, озираясь, — не помнит, что хотел. Удар — боль
+     возвращает память; в начале хода — Воля, опомнился. Нежить, духов и истуканов не берёт: помнить им нечем.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B; if (!R || !B || !B.Spells) return;
+const S_ = B.Spells;
+const mindless = u => !!(u && (u.undead || u.group === 'духи' || u.group === 'истуканы' || u.construct || /костя|мертв|скелет|истукан|голем/i.test(u.name || '')));
+const sick0 = u => !!(u && (u.undead || u.group === 'духи' || u.group === 'истуканы' || u.construct || /костя|мертв|скелет|истукан|голем/i.test(u.name || '')));
+const dcOf = (s, u) => { try { return S_.dc ? S_.dc(s, u) : 13; } catch (e) { return 13; } };
+const infect = (S, t, n, dc, from) => { if (!t || t.dead || sick0(t) || (t.conds && t.conds.hvor)) return false; t.conds = t.conds || {};
+  t.conds.hvor = {n, dc}; t.conds.atkDown = Math.max(t.conds.atkDown || 0, n); t.conds.defDown = Math.max(t.conds.defDown || 0, n);
+  if (t.ref && t.side === 'party') { S._ail = S._ail || {}; (S._ail[t.id] = S._ail[t.id] || {}).hvor = 1; }
+  B.log(S, from ? `Кашель перекидывается на ${t.name}: ${t.name} сгибается, хватает ртом воздух.` : `${t.name} заходится кашлем — хворь вошла в грудь.`, 'ctrl', `хворь: −2 к атаке, Защите и спасброскам, ${n} ход.; заразна для соседей`); return true; };
+const c0 = S_.cast;
+S_.cast = function (S, u, s, target) {
+  if (s && s.id === 'black_hvor' && target && target.hp != null && !Array.isArray(target)) {
+    const r = c0.apply(this, arguments);
+    try { if (!target.dead && !sick0(target) && !(target.conds && target.conds.hvor)) { const dc = dcOf(s, u);
+        if (B.saveRoll(target, 'Стойкость', dc)) { if (target.conds) delete target.conds.atkDown; B.log(S, `${target.name} откашливается и стоит — хворь не взяла.`, '', `спасбросок: Стойкость, сложность ${dc}`); }
+        else { if (target.conds) delete target.conds.atkDown; infect(S, target, Math.max(3, 3 + Math.floor((u.level || 1) / 3)), dc); } }
+      else if (sick0(target)) B.log(S, `${target.name}: мёртвое не болеет.`, ''); } catch (e) {}
+    return r; }
+  if (s && s.id === 'black_zabyvchivost') { const before = new Map((S.units || []).map(x => [x.id, !!(x.conds && x.conds.held)]));
+    const r = c0.apply(this, arguments);
+    try { (S.units || []).forEach(x => { if (!x.conds || !x.conds.held || before.get(x.id)) return; const h = x.conds.held; delete x.conds.held;
+        if (mindless(x)) { B.log(S, `${x.name}: помнить нечем — чары соскальзывают.`, ''); return; }
+        x.conds.forget = {n: h.n || 10, each: true, save: 'Воля', dc: h.dc || 13}; }); } catch (e) {}
+    return r; }
+  return c0.apply(this, arguments);
+};
+/* спасброски больного — на два хуже */
+const sr0 = B.saveRoll; B.saveRoll = function (u, kind, dc) { return sr0.call(this, u, kind, u && u.conds && u.conds.hvor ? (dc || 10) + 2 : dc); };
+/* удар возвращает память */
+const dm0 = B.damage; B.damage = function (S, t, d) { const r = dm0.apply(this, arguments); try { if (t && t.conds && t.conds.forget && d > 0 && !t.dead) { delete t.conds.forget; B.log(S, `Боль возвращает ${t.name} в себя: опомнился.`, ''); } } catch (e) {} return r; };
+/* начало хода */
+const st0 = B.startTurn;
+B.startTurn = function (S, u) {
+  try { const c = u && u.conds;
+    if (c && c.forget && B.active(u)) { const f = c.forget;
+      if (B.saveRoll(u, f.save || 'Воля', f.dc || 13)) { delete c.forget; B.log(S, `${u.name} трясёт головой — вспомнил, где он и зачем.`); }
+      else { f.n--; if (f.n <= 0) delete c.forget; if (R.d(20) <= 10) { const r0 = st0.apply(this, arguments); if (r0 === false) return r0; B.log(S, `${u.name} стоит, озираясь: забыл, что хотел. Ход пропал.`, 'ctrl'); return false; } } }
+    if (c && c.hvor && B.active(u)) { const hv = c.hvor;
+      (S.units || []).filter(x => x !== u && x.side === u.side && B.active(x) && x.c != null && B.dist(x, u) <= 1 && !(x.conds && x.conds.hvor) && !sick0(x)).forEach(x => {
+        if (!B.saveRoll(x, 'Стойкость', hv.dc || 12)) infect(S, x, Math.max(2, hv.n - 1), hv.dc, u); });
+      hv.n--; if (hv.n <= 0) { delete c.hvor; B.log(S, `${u.name} откашлялся: хворь отпускает.`); } } } catch (e) {}
+  return st0.apply(this, arguments);
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* great.js */
 /* Колдовство — великие чудеса и чары, что лежали без дела. Без DOM.
    • 5-й круг открывается заклинателю с 17-го уровня (сделка с бесом и сюжет дают своё, как прежде).
@@ -53224,7 +53279,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612102255"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612102255"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612102255"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612102255"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612102255"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612102316"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612102316"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612102316"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612102316"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612102316"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58045,7 +58100,7 @@ function auraKinds(u) {
   return ks.filter(k => k === 'sly' ? false : !k.startsWith('sphere:') || k === sph[0]).sort((a, b) => rank(a) - rank(b)).slice(0, 3).concat(out.sly ? ['sly'] : []);
 }
 /* подпись под полоской хитов: что на бойце важнее всего */
-const COND_SHORT = {held: 'скован', sleep: 'спит', fear: 'страх', charm: 'чары', blind: 'слеп', slow: 'замедлен', atkUp: '+атака', defUp: '+защита', raging: 'ярость', dot: 'яд',
+const COND_SHORT = {forget: 'забылся', hvor: 'хворь', held: 'скован', sleep: 'спит', fear: 'страх', charm: 'чары', blind: 'слеп', slow: 'замедлен', atkUp: '+атака', defUp: '+защита', raging: 'ярость', dot: 'яд',
   stun: 'оглушён', prone: 'сбит с ног', rooted: 'опутан', confused: 'в мороке', doomed: 'обречён', atkDown: '−атака', defDown: '−защита', bleed: 'кровь течёт',
   grappled: 'схвачен', grappling: 'держит', ready: 'ждёт', ko: 'без чувств', running: 'бежит'};
 const FOE_TAG_PRIO = ['ko', 'grappled', 'running', 'held', 'sleep', 'stun', 'fear', 'rooted', 'grappling', 'ready', 'blind', 'confused', 'daze', 'silence', 'noInnate', 'slow', 'curse', 'vuln', 'cmor', 'mor', 'rodPorcha', 'blackMark', 'hexed', 'drained',
@@ -59001,7 +59056,7 @@ function speechBubble(txt, x, yb, s) {
   ctx.restore(); }
 let LABELQ = null;
 /* что действует на своём бойце: чары, состояния, выпитые зелья, свойства — по нажатию на фигуру или карточку */
-const COND_RU = {running: ['бежит', 'бежит прочь с поля; можно ударить вдогонку, повалить или окликнуть'], held: ['скован', 'не двигается и не бьёт'], sleep: ['спит', 'проснётся от удара'], fear: ['страх', 'бежит прочь, не нападает'], charm: ['очарован', 'не поднимет руку на чарующего'], blind: ['ослеплён', 'бьёт почти наугад'],
+const COND_RU = {forget: ['забылся', 'через раз забывает, что хотел; удар возвращает память'], hvor: ['хворь', 'кашель и ломота: хуже бьёт, хуже держит удар и чары; заразна для соседей'], running: ['бежит', 'бежит прочь с поля; можно ударить вдогонку, повалить или окликнуть'], held: ['скован', 'не двигается и не бьёт'], sleep: ['спит', 'проснётся от удара'], fear: ['страх', 'бежит прочь, не нападает'], charm: ['очарован', 'не поднимет руку на чарующего'], blind: ['ослеплён', 'бьёт почти наугад'],
   slow: ['замедлен', 'половина шагов'], atkUp: ['сильнее бьёт', 'прибавка к попаданию'], defUp: ['крепче стоит', 'прибавка к Защите'], raging: ['ярость', '+2 к урону'], dot: ['яд или ожог', 'теряет хиты каждый ход'], venom: ['яд в крови', 'теряет хиты каждый ход, но не ниже 1 хита; Стойкость каждый ход; лечат противоядие, «Снятие яда», перевязка (Медицина)'],
   hidden: ['затаился', 'следующий удар — со спины'], helped: ['помощь', 'союзник отвлёк врага: легче попасть'], prone: ['сбит с ног', 'встаёт вместо шага'], stun: ['оглушён', 'пропускает ход'], bleed: ['кровотечение', 'теряет хиты, пока не перевяжут'],
   rooted: ['опутан', 'с места не сойти'], confused: ['в мороке', 'не разберёт, где свой, где чужой'], doomed: ['обречён', 'смерть уже стоит за плечом'], atkDown: ['бьёт слабее', 'хуже попадает'], defDown: ['броня ослаблена', 'по нему легче попасть'],
@@ -59324,6 +59379,7 @@ function spellTargetOk(u, s, t) {
   if (B.dist(u, t) > rg && tm !== 'area') return false;
   if (battle && B.los && t !== u && !(s.area && s.area.shape === 'cone') && !B.los(battle, u, t)) return false;
   if (t && (t.jfTied || (t.civ && ['vic', 'esc'].includes(t.civ.jf))) && t.side !== 'foe' && s.targets !== 'ally' && s.targets !== 'self') return false; /* связанного пленника чарами не бьём (Ник 10.12) */
+  if (['black_ocharovanie', 'astro_ocharovat_personu', 'druid_ocharovat_zhivotnoe', 'black_zabyvchivost', 'astro_gipnoz'].includes(s.id) && t && (t.undead || t.group === 'духи' || t.group === 'истуканы' || /костя|мертв|скелет|истукан/i.test(t.name || ''))) return false; /* Ник 10.12: власть над разумом нежить не берёт */
   if (s.id === 'black_kontrolirovat_zlo' && !(t.undead || t.nechist || /бес|демон/i.test(t.name || ''))) return false; /* Ник 10.12: только бесы и нежить, не люди */
   if (s.id === 'druid_ocharovat_zhivotnoe' && !((t.civ && t.civ.k === 'beast') || (t.ref && t.ref.group === 'звери') || t.group === 'звери')) return false;
   if (tm === 'enemy') return (t.side !== u.side || (B.thrallOf && B.thrallOf(u, t))) && !t.dead && !t.gone && (!B.Spells.vsUnholy(s) || t.nechist);
