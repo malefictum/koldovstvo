@@ -6225,3 +6225,49 @@ if (C.vesRunGo) { const vr0 = C.vesRunGo; C.vesRunGo = function (g, h, r) { cons
   try { const m = (g.mercs || []).find(x => x && x.mercId === 'vr_' + r.key); if (m && m.sex === 'f' && !(m.eq && m.eq.dress) && C.DANCE_DRESS) { const d = C.DANCE_DRESS[hsh(r.key + r.n) % C.DANCE_DRESS.length]; m.eq = m.eq || {}; m.eq.dress = d; m.inv = m.inv || []; m.inv.push(d); } } catch (e) {}
   return t; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* night_dress.js */
+/* Колдовство — наряды куртизанок, ночных бабочек и лесных ведьм (Ник 10.12, листы 128–131).
+   Это откровенные наряды, поэтому — только во «Взрослом режиме» (C.adultOn). Выключен — те же люди в прежнем:
+   девицы весёлого дома — в запашных нарядах плясуний (east_dress.js), лесные ведьмы — в своей рванине (wear_look.js).
+   • Девицы весёлого дома и дома приятных бесед на прогулке: в городе — куртизанки в шелках (f_court_5…8), в прочих местах —
+     ночные бабочки (f_court_1…4) и открытые плясуньи (f_dancer_5…8).
+   • Та, что ушла с отрядом из весёлого дома: с ней — «наряд куртизанки» (вещь); на кукле — по режиму.
+   • Лесная рванина (rvanina_lesnaya) во взрослом режиме — наряд из листьев и мха (f_leaf_1…4).
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C, I = G.DATA && G.DATA.items;
+if (!R || !C || !I || !C.DRESS_T || !C.WEAR) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+const adult = () => { try { return !!(C.adultOn && C.adultOn()); } catch (e) { return false; } };
+const has = b => { try { const A = (typeof window !== 'undefined' && window.ATLAS) || G.ATLAS; if (!A || !A.heroes) return C.DOLL_TEST !== false; return !!A.heroes[b + '_stand']; } catch (e) { return false; } };
+const base = id => { try { return R.baseId ? R.baseId(id) : String(id || '').split(':')[0]; } catch (e) { return id; } };
+const COURT = [['nar_court1', 'f_court_1', 'Наряд ночной бабочки, чёрный'], ['nar_court2', 'f_court_2', 'Наряд ночной бабочки, червлёный'], ['nar_court3', 'f_court_3', 'Наряд ночной бабочки, сливовый'],
+  ['nar_court4', 'f_court_4', 'Наряд ночной бабочки, болотный'], ['nar_court5', 'f_court_5', 'Шелка куртизанки, лиловые'], ['nar_court6', 'f_court_6', 'Шелка куртизанки, червонные'],
+  ['nar_court7', 'f_court_7', 'Шелка куртизанки, изумрудные'], ['nar_court8', 'f_court_8', 'Шелка куртизанки, фиалковые']];
+const SAFE = {}; // что видно без взрослого режима
+COURT.forEach(([id, body, n], i) => { if (!I[id]) I[id] = {_t: 'g', id, category: 'одежда', name: n, price: (i >= 4 ? 40 : 8) * 100, weight_kg: 0.5, dressSex: 'f',
+    notes: i >= 4 ? 'Тонкий шёлк, жемчуг, золотые цепочки — так одевают лучших в городском доме приятных бесед. На люди в таком не ходят.' : 'Лоскуты, шнуровка, полупрозрачная ткань — наряд для ночи, не для дороги.'};
+  C.DRESS_T[id] = i >= 4 ? 3 : 2; C.WEAR[id] = {slot: 'dress', fx: 'наряд для ночи: в весёлом доме — своя, на людях — стыд'}; SAFE[id] = 'f_dancer_' + (1 + i % 4); });
+C.COURT_DRESS = COURT.map(x => x[0]);
+const BODY = Object.fromEntries(COURT.map(x => [x[0], x[1]]));
+const LEAF = n => 'f_leaf_' + (1 + n % 4);
+/* ---------- кукла ---------- */
+if (B && B.lookFor) { const lf0 = B.lookFor; B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
+  try { if (!L || !h || h.bare || (D && D.body) || h.sex !== 'f') return L; const id = h.eq && h.eq.dress && base(h.eq.dress); if (!id) return L;
+    if (BODY[id]) { const b = adult() ? BODY[id] : SAFE[id]; if (has(b)) return Object.assign({}, L, {base: b, tint: null}); }
+    if (id === 'rvanina_lesnaya' && adult()) { const b = LEAF(hsh(h.id || h.name)); if (has(b)) return Object.assign({}, L, {base: b, tint: null, wear: null}); }
+  } catch (e) {} return L; }; }
+/* ---------- на прогулке: девицы весёлого дома ---------- */
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+if (C.walkSetup) { const ws0 = C.walkSetup; C.walkSetup = function (S, g) { const r = ws0.apply(this, arguments);
+  try { if (!adult() || !g || !S || !S.units) return r; const town = (nodes(g)[g.loc] || {}).kind === 'город';
+    S.units.forEach(u => { if (!u.civ || !u.look || u.side === 'foe' || u.civ.hostile) return; if (!/^f_dancer_[1-4]$/.test(u.look.base || '')) return; const k = hsh(u.name || u.id);
+      const b = town && k % 3 ? 'f_court_' + (5 + k % 4) : k % 2 ? 'f_court_' + (1 + k % 4) : 'f_dancer_' + (5 + k % 4); if (has(b)) u.look = Object.assign({}, u.look, {base: b, tint: null}); });
+  } catch (e) {} return r; }; }
+/* ---------- ушла с отрядом из весёлого дома — с ней и наряд для ночи ---------- */
+const give = (m, key) => { if (!m || m.sex !== 'f') return; const id = COURT[hsh(key) % COURT.length][0]; m.inv = m.inv || []; if (!m.inv.includes(id)) m.inv.push(id); };
+if (C.banshJoin) { const bj0 = C.banshJoin; C.banshJoin = function (g, h, b) { const m = bj0.apply(this, arguments); try { if (m && b && b.ves) give(m, b.key + b.n); } catch (e) {} return m; }; }
+if (C.vesRunGo) { const vr0 = C.vesRunGo; C.vesRunGo = function (g, h, r) { const t = vr0.apply(this, arguments); try { const m = (g.mercs || []).find(x => x && x.mercId === 'vr_' + r.key); give(m, r.key + r.n); } catch (e) {} return t; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
