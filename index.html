@@ -53279,7 +53279,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612102334"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612102334"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612102334"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612102334"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612102334"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612102337"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612102337"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612102337"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612102337"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612102337"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55251,7 +55251,7 @@ function afterLoad() {
   try { const rc = !NET() && !g.pendingBattle && C.recapDue && C.recapDue(g) ? C.recapLines(g) : null; if (rc && rc.length) setTimeout(() => showRecap(rc), 450); } catch (e) {}
   if (g.pendingCreate > 0 && !C.alive(g).length && !g.net) { if (!(C.kidsWipeHeir && C.kidsWipeHeir(g))) return emptyPick(); save(); }
   if (g.pendingBattle) { const spec = rebuildSpec(g.pendingBattle); const snap = !NET() && battleSnapLoad();
-    if (snap) { try { TALK_OK = false; bspec = spec; battle = unpackBattle(snap); if (battle && battle.walk && battle.walk.dg && !battle.walk.fight && battle.field && battle.field.grow) { battle = null; throw new Error('камора доросла выдуманными ходами — поднять заново'); } /* Ник 7.12, s79 */ mode = null; sel = null; renderTop(); drawBattleScreen(); runAI(); return; } catch (e) { battle = null; } }
+    if (snap) { try { TALK_OK = false; bspec = spec; battle = unpackBattle(snap); try { if (battle && battle.walk && !battle.walk.fight && C.walkWake) C.walkWake(battle); } catch (e) {} if (battle && battle.walk && battle.walk.dg && !battle.walk.fight && battle.field && battle.field.grow) { battle = null; throw new Error('камора доросла выдуманными ходами — поднять заново'); } /* Ник 7.12, s79 */ mode = null; sel = null; renderTop(); drawBattleScreen(); runAI(); return; } catch (e) { battle = null; } }
     return startBattle(spec); }
   if (g.carryDead && !/^carry_dead/.test(g.scene || '')) return showScene('carry_dead');
   if (g.scene === 'map') return showMap();

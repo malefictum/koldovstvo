@@ -29206,7 +29206,7 @@ const ce0 = B.checkEnd;
 B.checkEnd = function (S) {
   try { if (S && S.walk && S.walk.wild && S.walk.fight && !S.over) { const live = S.units.some(u => u.side === 'foe' && B.active(u) && u.c != null), mine = heroes(S).length;
       if (mine && !live) { const Wk = S.walk; Wk.fight = 0; Wk.hot = 0; Wk.alarm = 0; S.acted = false; S.bonus = false; S.moved = 0; S.order = (S.order || []).filter(id => { const u = B.U(S, id); return u && u.side === 'party'; });
-        S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); lg(S, 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.', 'round'); return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); lg(S, 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.', 'round'); try { if (C.walkWake) C.walkWake(S); } catch (e) {} return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return ce0.apply(this, arguments);
 };
 /* ---------- старт: после обычной расстановки прогулки ---------- */

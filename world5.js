@@ -6579,11 +6579,17 @@ C.checkSayAny = function (g, chk, salt) { try { if (!chk || chk.groupLine || !ch
 'use strict';
 const C = G.C, B = G.B; if (!C || !B || !C.walkTick) return;
 const NM = {held: 'оковы', sleep: 'сон', fear: 'страх', charm: 'очарование'};
+C.walkWake = S => { try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) return;
+  (S.units || []).forEach(u => { if (u.side === 'party' && u.down && !u.dead && !u.gone) { u.down = false; u.hp = Math.max(1, u.hp || 0); u.bleed = 0; u.stable = true; u.pose = 'stand'; try { B.log(S, `${u.name} приходит в себя: живой, хоть и еле стоит на ногах.`, 'heal'); } catch (e) {} }
+      if (u.side === 'foe' && !u.dead && u.conds && u.conds.running) { u.gone = true; u.c = null; } }); } catch (e) {} };
 const wt0 = C.walkTick;
 C.walkTick = function (S) { const r = wt0.apply(this, arguments);
   try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) { if (Wk && Wk.fight) Wk._wasFight = 1; return r; }
     /* Ник 10.12: после схватки «Основное действие уже потрачено» висело на всём — вне боя оно снова свободно */
-    if (Wk._wasFight) { Wk._wasFight = 0; S.acted = false; S.bonus = false; S.moved = 0; } const rn = Wk.rnd || 0; if (Wk._condR === rn) return r; if (S.acted && Wk._condR != null) { S.acted = false; S.bonus = false; } const steps = Wk._condR == null ? 1 : Math.max(1, Math.min(10, rn - Wk._condR)); Wk._condR = rn;
+    if (Wk._wasFight) { Wk._wasFight = 0; S.acted = false; S.bonus = false; S.moved = 0; }
+    /* Ник 10.12: «меня вырубили без чувств — есть живой напарник, а кнопки не работают»: бой кончился — сбитые с ног приходят в себя,
+       бегущие враги уходят с поля */
+    C.walkWake(S); const rn = Wk.rnd || 0; if (Wk._condR === rn) return r; if (S.acted && Wk._condR != null) { S.acted = false; S.bonus = false; } const steps = Wk._condR == null ? 1 : Math.max(1, Math.min(10, rn - Wk._condR)); Wk._condR = rn;
     (S.units || []).forEach(u => { const c = u.conds; if (!c || u.dead) return;
       for (const k of Object.keys(NM)) { const x = c[k]; if (!x || typeof x !== 'object' || x.n == null) continue;
         let gone = false; for (let i = 0; i < steps && !gone; i++) { if (x.each && B.saveRoll && B.saveRoll(u, x.save, x.dc)) gone = true; else { x.n--; if (x.n <= 0) gone = true; } }
