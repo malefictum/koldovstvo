@@ -751,7 +751,7 @@ Object.keys(IP).forEach(id => { const x = DATA.items[id]; if (!x || x._ipNote) r
 /* в «Состоянии» — что носит впустую */
 if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
   try { if (Array.isArray(out) && h && Array.isArray(h.inv)) { const weak = [...new Set(h.inv.filter(id => C.ipProf(id) && C.ipEff(h, id) < 1).map(id => ((R.item(id) || {}).name || '').replace(/\s*\(.*\)/, '').replace(/,.*$/, '').replace(/\s*\d.*$/, '').toLowerCase()).filter(Boolean))].slice(0, 4);
-      if (weak.length) out.push({t: 'не по руке: ' + weak.join(', '), cls: '', why: 'Без нужной науки эти вещи дают лишь малую долю пользы. Учиться — у наставников.'}); } } catch (e) {}
+      if (false && weak.length) out.push({t: 'не по руке: ' + weak.join(', '), cls: '', why: 'Без нужной науки эти вещи дают лишь малую долю пользы. Учиться — у наставников.'}); } } catch (e) {}
   return out; }; }
 /* стартовый лист и пузырёк каждому герою (Ник 6.12: «тетрадь — делаем») */
 if (R.giveKit) { const gk0 = R.giveKit; R.giveKit = function (h) { const r = gk0.apply(this, arguments); try { if (h && h.kind !== 'merc' && Array.isArray(h.inv)) { if (!h.inv.includes('pergament_list')) h.inv.push('pergament_list'); if (!h.inv.includes('chernila_puzyrek')) h.inv.push('chernila_puzyrek'); } } catch (e) {} return r; }; }
@@ -2281,7 +2281,7 @@ const lf0 = B.lookFor;
 B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
   try { if (!L || !h || !h.eq || !h.eq.dress || h.bare || (D && D.body) || ARMOR.test(L.base)) return L;
     if (RAG.test(R.baseId(h.eq.dress))) return Object.assign({}, L, {base: h.sex === 'm' ? L.base : 'f_dress', tint: '#55503c', wear: {t: 4, s: Math.max(2, C.grimeStage ? C.grimeStage(h) : 0), k: hash((h.id || h.name) + ':rag'), u: C.dollUnder ? C.dollUnder(h) : '', moss: 1}});
-    const c = C.dressCond ? C.dressCond(h) : 100, t = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : 3, g = C.grimeStage ? C.grimeStage(h) : 0;
+    const c = C.dressCond ? C.dressCond(h) : 100, t = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : c >= 6 ? 3 : 5, /* 5 — рваньё (Ник 10.12): клочья на плечах да лоскут на бёдрах */ g = C.grimeStage ? C.grimeStage(h) : 0;
     if (!t && !g) return L;
     return Object.assign({}, L, {wear: {t, s: g, k: hash((h.id || h.name) + ':' + R.baseId(h.eq.dress)), u: C.dollUnder ? C.dollUnder(h) : ''}});
   } catch (e) { return L; } };
@@ -5885,4 +5885,174 @@ if (BF.alarm) { const al1 = BF.alarm; BF.alarm = function (S) { const r = al1.ap
 try { const s = G.DATA && DATA.spellById && DATA.spellById[ID]; if (s && !/втихую/.test(s.effect || ''))
   s.effect = String(s.effect || '') + ' Сразу не бьёт никого: тучи стоят до конца боя. Сотворённая втихую — враги не знают, кто её наслал, и мечутся в панике; заметят отряд — нападут.'; } catch (e) {}
 G.B = B;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* cover.js */
+/* Колдовство — укрытость (Ник 10.12: «чтобы от процента повреждения одежды непогода на тебя влияла, и по герою было ясно,
+   что одежды почти не остаётся»).
+   • C.coverOf(h): 3 — одет, 2 — потрёпан, 1 — полуголый (лохмотья), 0 — гол (рваньё). Доспех на теле держит не ниже «потрёпан»;
+     плащ прикрывает дыры (+1). Нет наряда вовсе — считаем одетым (простая одежда без учёта).
+   • В пути в непогоду: дождь и ливень — у полуголого падает дух, может простыть; снег и метель — холод: раны от мороза,
+     дух вниз, простуда почти наверняка. Потрёпанным достаётся только в ливень и метель.
+   • Город: на полуголого косятся (как на лесную в рванине — хуже речь и торг), стража присматривается. В селе жалеют.
+   • Наёмники ворчат, если в отряде кто-то в рванье. Слово на листе — C.coverWord (hero_prose.js). Числа — C.COVER. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.pass) return;
+C.COVER = Object.assign({WET_COLD: 0.15, DOWNPOUR2: 0.1, SNOW_COLD: 0.35, BLIZ2: 0.15, GRUMBLE: 0.2}, C.COVER || {});
+const K = () => C.COVER;
+const F = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const first = n => String(n || '').split(' ')[0];
+const WET = {rain: 1, downpour: 2}, COLD = {snow: 1, blizzard: 2};
+C.coverOf = function (h) { if (!h || !h.eq) return 3; let c = 3;
+  if (h.eq.dress && C.dressCond) { const d = C.dressCond(h); c = d >= 50 ? 3 : d >= 20 ? 2 : d >= 6 ? 1 : 0; }
+  if (h.eq.body) c = Math.max(c, 2);
+  if (c < 3 && h.eq.cloak) { const cc = C.gearCond ? C.gearCond(h, 'cloak') : 100; if (cc >= 30) c += 1; }
+  return Math.min(3, c); };
+const wxOf = g => { try { return C.weather ? C.weather(g) : 'clear'; } catch (e) { return 'clear'; } };
+C.coverWord = function (g, h) { const c = C.coverOf(h), wx = wxOf(g), bad = WET[wx] || COLD[wx];
+  if (c <= 1 && COLD[wx]) return `На холоде в этом рванье ${F(h, 'он', 'она')} синеет — продувает насквозь, зуб на зуб не попадает.`;
+  if (c <= 1 && WET[wx]) return `Промок${F(h, '', 'ла')} до нитки: лохмотья липнут к телу, от дождя не спрячешься.`;
+  if (c <= 1) return 'Случись ненастье — в таком не согреться.';
+  if (c === 2 && bad === 2) return 'Зябко: потрёпанная одежда плохо держит непогоду.';
+  if (c === 3 && bad) return `Одет${F(h, '', 'а')} по погоде.`;
+  return ''; };
+const party = g => (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead));
+const onRoadOf = g => !!g.pos && !(g.posNode && g.posNode === g.loc) || g.travelDay === g.day;
+/* непогода в пути */
+{ const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const wx = g ? wxOf(g) : 'clear'; const r = ps0.apply(this, arguments);
+  try { if (g && !g.net && g.heroes && g.day > d0 && onRoadOf(g)) { const nd = Math.min(3, g.day - d0); party(g).forEach(h => { const c = C.coverOf(h); if (c >= 3) return;
+      const wet = WET[wx] || 0, cold = COLD[wx] || 0; if (!wet && !cold) return; if (c === 2 && wet < 2 && cold < 2) return;
+      const L = []; let sick = 0;
+      if (cold && c <= 1) { const dmg = Math.min(Math.max(0, (h.hp || 1) - 1), nd * (cold === 2 ? R.d(4) + R.d(4) : R.d(4))); if (dmg > 0) { h.hp -= dmg; L.push('мороз жжёт голую кожу'); } sick = K().SNOW_COLD; }
+      else if (cold) sick = K().BLIZ2; else if (c <= 1) sick = K().WET_COLD * wet; else sick = K().DOWNPOUR2;
+      if (c <= 1 && h.kind !== 'merc' && C.spiritAdd) { try { C.spiritAdd(g, -1, '', h); L.push(cold ? 'зуб на зуб не попадает' : 'промок до нитки'); } catch (e) {} }
+      if (C.ailAdd && R.rand() < Math.min(0.9, sick * nd) && !(C.ailsOf && C.ailsOf(h).some(a => a.id === 'kashel'))) { try { C.ailAdd(g, h, 'kashel', 1); } catch (e) {} }
+      if (L.length) C.note(g, `${h.name} в ${c === 0 ? 'рванье' : 'лохмотьях'} ${cold ? 'на холоде' : 'под дождём'}: ${L.join(', ')}.`); });
+    /* наёмники ворчат */
+    const rag = party(g).filter(h => C.coverOf(h) <= 1), M = (g.mercs || []).filter(m => m && !m.dead && C.coverOf(m) >= 2);
+    if (rag.length && M.length && R.rand() < K().GRUMBLE) { const m = M[0], o = rag.find(x => x !== m) || rag[0];
+      C.note(g, `${first(m.name)} ворчит: «${o === m ? 'Платите, а одеться не на что' : `Глянь на ${first(o.name)}: идём, как погорельцы`}. Люди смеются, и в корчму таких не пускают»`); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+/* в городе косятся — как на лесную в рванине (dress_charm.js: R.skill → C.forestRags) */
+const inTown = g => { try { const n = C.CAMPS[g.camp].map.nodes[g.loc]; return !!(n && /город|крепость|острог|торг/.test(n.kind || '')); } catch (e) { return false; } };
+if (C.forestRags) { const fr0 = C.forestRags; C.forestRags = (g, h) => fr0(g, h) || (!!g && inTown(g) && C.coverOf(h) <= 1); }
+{ const so = C.sceneOf; C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+  try { if (!sc || !g || g.net) return sc; const n = C.CAMPS[g.camp].map.nodes[g.loc]; if (!n || n.scene !== id) return sc;
+    const rag = party(g).filter(h => C.coverOf(h) <= 1); if (!rag.length) return sc; const k = g.loc + '|' + g.day; g.cvSeen = g.cvSeen || {}; if (g.cvSeen[k]) return sc; g.cvSeen[k] = 1;
+    const acc = h => { try { return (C.Q && C.Q.decl ? C.Q.decl(first(h.name), h.sex).a : '') || first(h.name); } catch (e) { return first(h.name); } }; const nm = rag.map(acc).join(' и '), many = rag.length > 1;
+    sc.lines = (sc.lines || []).concat([['n', inTown(g) ? `На ${nm} косятся: в таком рванье по городу ходят нищие да беглые. Стражник у ворот провожает ${many ? 'их' : F(rag[0], 'его', 'её')} долгим взглядом. Швея нашла бы что предложить.`
+      : `В селе на ${nm} глядят с жалостью. Какая-то баба качает головой: «Ох, горемык${many ? 'и' : 'а'}… И где ж ${many ? 'вас' : F(rag[0], 'тебя', 'тебя')} так обобрали?»`]]); } catch (e) {}
+  return sc; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* hero_prose.js */
+/* Колдовство — каким героя видно (Ник 10.12: «телосложение не пиши как есть, а красиво и литературно; там же пиши литературно
+   про запахи, грязь, рваную одежду, проклятие — текстом, а не иконкой; там же про усталость, голод, болезни — литературно, а не статусами»).
+   C.heroProse(g, h) → абзац. C.heroProseCovers(g, h, x) — эту метку «Состояния» абзац уже рассказал (чип не нужен).
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+const F = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const hsh = s => { let x = 7; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; };
+const pk = (a, s) => a[hsh(s) % a.length];
+
+const BUILD = {
+  hudaya: ['Худа, тонка в кости — кажется, ветер унесёт.', 'Худенькая, остроплечая; рубаха на ней висит, как на колу.'],
+  stroynaya: ['Стройна и легка на ногу — идёт, будто травы не мнёт.', 'Стройна, как молодая берёзка.'],
+  izyash: ['Изящна: тонкие запястья, точёная шея, и пальцы — хоть на гуслях играть.'],
+  podzhar: ['Поджара и суха, как гончая перед охотой.'],
+  krepkaya: ['Крепко сбита: плечи — хоть коромысло на них, руки привычны к работе.'],
+  ladnaya: ['Ладная — всё в ней к месту, всё как надо.'],
+  polnogr: ['Полногруда, и рубаха на груди ей всегда тесновата.'],
+  statnaya: ['Статна — ростом и осанкой хоть в княжеский терем.'],
+  pyshnaya: ['Пышна телом, мягка и округла, как сдобный каравай.'],
+  figur: ['Фигуриста: тонкий стан, крутые бёдра — мужики на торгу шеи сворачивают.', 'Фигуриста — тонка в поясе, крута в бёдрах; и знает это.'],
+  zhil: ['Жилист и сух — одни жилы да мослы, а силы на троих.'],
+  statny: ['Статен, широк в плечах, держится прямо, как на смотру.'],
+  dorodny: ['Дороден и тяжёл — лавка под ним скрипит, а в драке его не сдвинешь.'],
+  krepky: ['Крепок, как дубовый кряж: шея бычья, ладони — лопатами.']
+};
+const DRESS = h => { const id = h.eq && h.eq.dress; if (!id || !C.dressCond) return ''; const c = C.dressCond(h), nm = ((R.item(id) || {}).name || 'наряд').replace(/\s*\(.*\)/, '').toLowerCase();
+  if (C.coverOf && C.coverOf(h) === 0) return F(h, 'От наряда остались клочья — считай, гол.', 'От наряда остались клочья — считай, нагая, прикрыться нечем.');
+  if (c < 6) return `${cap(nm)} — одно рваньё: клочья на плечах да лоскут на бёдрах, сквозь прорехи видно тело.`;
+  if (c < 20) return `${cap(nm)} — в лохмотьях: подол клочьями, рукава нет, в прорехах светится тело.`;
+  if (c < 50) return `${cap(nm)} потрёпан${/ая$|а$/.test(nm.split(' ')[0]) ? 'а' : ''}: дыры на локтях, рукав держится на честном слове.`;
+  if (c < 80) return `${cap(nm)} поношен${/ая$|а$/.test(nm.split(' ')[0]) ? 'а' : ''} — потёртые локти, обтрёпанный подол.`;
+  return ''; };
+const GRIME = [null,
+  h => F(h, 'На лице дорожная пыль, волосы сбились.', 'На лице дорожная пыль, коса растрепалась.'),
+  h => F(h, 'Давно не видал бани: от него тянет потом и дымом костров.', 'Давно не видала бани: от неё тянет потом и дымом костров.'),
+  h => F(h, 'Грязь въелась в кожу; запах конского пота и немытого тела слышен за три шага — собаки и те косятся.', 'Грязь въелась в кожу, волосы свалялись; запах пота и дыма слышен за три шага.')];
+const HEX_K = {suhota: h => `На ${F(h, 'нём', 'ней')} порча — сухота: будто кто-то по ночам пьёт из ${F(h, 'него', 'неё')} силы, руки и ноги ватные.`,
+  neud: h => `На ${F(h, 'нём', 'ней')} порча — неудача: всё валится из рук, ремни лопаются, монеты катятся в щели.`,
+  koshmar: h => `На ${F(h, 'нём', 'ней')} порча — кошмары: каждую ночь одно и то же чужое лицо в дыму.`,
+  hvor: h => `На ${F(h, 'нём', 'ней')} порча — дурная хворь: ломит тело, бросает в жар, и отвары не берут.`};
+const HEX_U = {suhota: h => `С утра руки и ноги ватные, и ${F(h, 'сам он', 'сама она')} не поймёт, отчего.`, neud: h => 'Последние дни всё валится из рук — не к добру это.',
+  koshmar: h => `Плохо ${F(h, 'спит', 'спит')}: снится чужое лицо в дыму.`, hvor: h => 'Ломит тело и бросает в жар, а знахарские отвары не помогают.'};
+const SPIRIT = {'-3': h => `Сломлен${F(h, '', 'а')}: смотрит в одну точку и не слышит, когда зовут.`, '-2': h => `Пал${F(h, '', 'а')} духом — ходит понурив голову.`,
+  '-1': h => `${F(h, 'Хмур', 'Хмура')}, слова не вытянешь.`, 2: h => `Бодр${F(h, '', 'а')} и весел${F(h, '', 'а')}, глаза блестят.`, 3: h => `Воодушевлён${F(h, '', 'а')} — кажется, горы свернёт.`};
+const FATIGUE = [null, h => `Глаза слипаются — ${F(h, 'он', 'она')} давно не спал${F(h, '', 'а')} толком.`, h => `Измотан${F(h, '', 'а')}: под глазами тени, руки тяжёлые.`, h => 'Валится с ног — того и гляди уснёт на ходу.'];
+
+C.heroProse = function (g, h) { const L = []; if (!h) return ''; try {
+  const b = C.buildOf ? C.buildOf(g, h) : null; if (b && BUILD[b]) L.push(pk(BUILD[b], h.id || h.name));
+  const d = DRESS(h); if (d) L.push(d);
+  const gs = C.grimeStage ? C.grimeStage(h) : 0; if (gs && GRIME[gs]) L.push(GRIME[gs](h));
+  if (C.coverOf && C.coverWord && g) { const cw = C.coverWord(g, h); if (cw) L.push(cw); }
+  const hp = h.hp != null && h.hpMax ? h.hp / h.hpMax : 1; if (hp < 0.35) L.push(`Изранен${F(h, '', 'а')} — повязки набухли кровью, каждый шаг даётся с трудом.`); else if (hp < 0.7) L.push('Свежие раны ноют под повязками.');
+  const at = C.ailText ? C.ailText(h) : ''; if (at) L.push(cap(at) + '.');
+  if (h.hunger) L.push(h.hunger >= 2 ? `Голодает который день — скулы заострились, руки дрожат.` : 'Живот подвело от голода.');
+  const f = g && C.fatigue ? C.fatigue(g) : 0; if (f && FATIGUE[f]) L.push(FATIGUE[f](h));
+  if (h.drunk > 0.2 && C.drunkWord) L.push(C.isDrunk && C.isDrunk(h) ? `Пьян${F(h, '', 'а')} — язык заплетается, ноги идут не туда.` : `Навеселе — щёки горят, ${F(h, 'он', 'она')} улыбается без причины.`);
+  if (C.curseList && g) C.curseList(g, h).forEach(x => { if (x.kind === 'priv') { if (x.known) L.push('На ' + F(h, 'нём', 'ней') + ' приворот: тянет не сердце, а чужая ворожба.'); return; }
+    L.push(x.known ? (HEX_K[x.kind] || HEX_K.suhota)(h) : (HEX_U[x.kind] || HEX_U.suhota)(h)); });
+  if (C.heroCurses && C.heroCurses(h).length) L.push('На надетой вещи лежит проклятие — не снять без обряда.');
+  const sp = C.spiritOf ? C.spiritOf(h) : 0; if (SPIRIT[sp]) L.push(SPIRIT[sp](h));
+} catch (e) { if (C.BF_DEBUG) console.error(e); } return L.join(' '); };
+
+/* что абзац уже сказал — чипы не нужны */
+C.heroProseCovers = function (g, h, x) { const t = String((x && x.t) || ''); if (!t) return false;
+  if (/^(голод|хворь|увечье|хворь, увечье|проклят|приворот|не по руке)/.test(t) || /^порча/.test(t)) return true;
+  if ((C.FATIGUE_RU || []).includes(t)) return true; try { if (C.drunkWord && h.drunk > 0.2 && t === C.drunkWord(h)) return true; if (C.grimeWord && t === C.grimeWord(h)) return true; } catch (e) {}
+  return false; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* cook_teach.js */
+/* Колдовство — корчмарь учит поварскому делу (Ник 10.12: «нигде за шесть глав не натыкался на кулинаров разного уровня.
+   Расставь корчмарям кнопочку поучиться кулинарии — от одной до четырёх ступеней в зависимости от уровня города»).
+   • В корчме, у стола с едой («Поучиться у кухарки») — «Учиться поварскому делу у корчмаря».
+   • Выше какой ступени здесь не научат: село, подворье, стан — «обучен»; малый город (ставка) — «профессионал»;
+     город с кварталами — «мастер»; большой город у воды или стольный — «эксперт».
+   • Учёба по общим правилам наук (очки, серебро, дни — profs.js). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf || !C.profNext || !C.learnProf) return;
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+C.cookTeachCap = g => { const n = nodes(g)[g.loc]; if (!n) return 0; if (n.kind !== 'город') return 1;
+  let city = false; try { city = C.isCity ? C.isCity(g) : true; } catch (e) {} if (!city) return 2;
+  let big = /стольн|княж|верхний город|двор владычицы/i.test(n.name || ''); try { if (!big && C.cityQuarters) big = C.cityQuarters(g).includes('pristan'); } catch (e) {}
+  return big ? 4 : 3; };
+const WHO = ['', 'корчмарь в селе', 'корчмарь в малом городе', 'корчмарь в городе', 'корчмарь в большом городе'];
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || id !== 'tavern_food' || !g || !Array.isArray(sc.choices)) return sc; const cap = C.cookTeachCap(g); if (!cap) return sc;
+    const hs = C.alive(g), i0 = Math.max(900000, ...sc.choices.map(c => c.i || 0)) + 1; let i = i0;
+    sc.lines = (sc.lines || []).concat([['n', cap >= 3 ? 'Корчмарь кивает на кухню: «Поварскому делу у меня учатся всерьёз — котлы большие, гостей много. Плати — покажу».' : 'Корчмарь пожимает плечами: «Щи сварить да хлеб испечь — научу. А дальше — в город, там повара почище».']]);
+    hs.forEach(h => { const n = C.profNext(h, 'povar'), nm = hs.length > 1 ? h.name + ': ' : '', tn = C.TIER_NAME || [];
+      if (n.err && !n.t) return;
+      const lbl = `${nm}учиться поварскому делу у корчмаря → ${tn[n.t] || ''}`;
+      if (n.t > cap) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: `Здесь выше «${tn[cap]}» не научат — ищи повара в городе побольше`}); return; }
+      if (n.err) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: n.err}); return; }
+      sc.choices.push({i: i++, label: `${lbl} — ${R.priceText(n.fee)}`, own: h.id, if: g2 => g2.purse >= n.fee, off: () => 'не хватает серебра',
+        do: g2 => { const hh = C.alive(g2).find(x => x.id === h.id); if (!hh) return 'tavern_food'; const r = C.learnProf(g2, hh, 'povar', {mentor: true}); g2.tavLast = r.err ? r.err : r.text; return 'tavern_food'; }}); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+/* подсказка «где учат» — теперь в корчме */
+if (C.profWhere) { const pw0 = C.profWhere; C.profWhere = id => (id === 'povar' ? 'корчмарь (в городе — выше ступень)' : pw0(id)); }
+C.COOK_TEACH_WHO = WHO;
 })(typeof window !== 'undefined' ? window : globalThis);

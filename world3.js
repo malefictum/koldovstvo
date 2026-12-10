@@ -27525,9 +27525,9 @@ if (!I.shuba_sobolya) I.shuba_sobolya = {_t: 'g', id: 'shuba_sobolya', category:
 C.dressTier = h => { const t = ct0(h); if (t <= 1) return t; const c = C.dressCond(h); return c >= 50 ? t : c >= 20 ? t - 1 : 0; }; }
 { const ps0 = C.pass; if (ps0) C.pass = function (g) { const d0 = g && g.day; let wx0 = 'clear'; try { wx0 = g && C.weather ? C.weather(g) : 'clear'; } catch (e) {} const r = ps0.apply(this, arguments);
   try { if (g && g.heroes && g.day > d0) { const wx = wx0, W0 = K().WEAR, onRoad = !!g.pos && !(g.posNode && g.posNode === g.loc) || g.travelDay === g.day;
-    const nd = Math.min(30, g.day - d0); C.alive(g).filter(h => h.kind !== 'merc').forEach(h => { h._g = g; if (onRoad) wearDown(h, (W0.road + (W0[wx] || 0)) * nd); /* в городе погода наряд не портит — только в пути */ delete h._g; }); } } catch (e) {}
+    const nd = Math.min(30, g.day - d0); C.alive(g).concat((g.mercs || []).filter(m => m && !m.dead)).forEach(h => { h._g = g; if (onRoad) wearDown(h, (W0.road + (W0[wx] || 0)) * nd); /* в городе погода наряд не портит — только в пути */ delete h._g; }); } } catch (e) {}
   return r; }; }
-if (G.B && G.B.damage) { const B = G.B, dm0 = B.damage; B.damage = function (S, t, d) { const r = dm0.apply(this, arguments); try { if (d > 0 && t && t.ref && t.ref.eq && t.ref.eq.dress && t.ref.kind !== 'merc') wearDown(t.ref, C.DG.WEAR.hit); } catch (e) {} return r; }; }
+if (G.B && G.B.damage) { const B = G.B, dm0 = B.damage; B.damage = function (S, t, d) { const r = dm0.apply(this, arguments); try { if (d > 0 && t && t.ref && t.ref.eq && t.ref.eq.dress) wearDown(t.ref, C.DG.WEAR.hit); } catch (e) {} return r; }; }
 const mendPrice = (g, h) => { const id = h.eq.dress, it = I[id] || {}; return Math.max(10, Math.round((it.price || 100) * K().WEAR.mend * (100 - C.dressCond(h)) / 100 / 10) * 10); };
 
 /* ---------- швея шьёт ---------- */
