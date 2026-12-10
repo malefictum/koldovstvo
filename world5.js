@@ -6445,3 +6445,16 @@ C.nhDressLine = function (g, h, p, sx, salt, lead) { try { if (!g || !h || !p) r
     return s; } catch (e) { return null; } };
 C.nhDressKind = (g, h, p) => { const x = partnerOf(g, h, p); return (x && wornKind(x)) || guessKind(g, h, p); };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* check_keep.js */
+/* Колдовство — строка проверки под исходом — от той самой проверки (Ник 10.12, «Лишняя ложка»: под удачной развязкой
+   «Купава берёт свечу…» стояло «Малефикта — не вышло» и «Речь выходит сбивчивой»). Пока дело закрывается (Q.finish:
+   плата, молва, спутники, нрав), побочные броски могли перезаписать g.lastCheck — и под исходом показывался чужой бросок.
+   Теперь Q.finish возвращает на место проверку, которой решилась развязка. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C, Q = C && C.Q;
+if (!Q || !Q.finish) return;
+const f0 = Q.finish;
+Q.finish = function (g) { const keep = g ? g.lastCheck : null; const r = f0.apply(this, arguments); try { if (g && keep && g.lastCheck !== keep) g.lastCheck = keep; } catch (e) {} return r; };
+})(typeof window !== 'undefined' ? window : globalThis);

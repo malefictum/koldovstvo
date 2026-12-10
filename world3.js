@@ -34995,17 +34995,30 @@ const fin0 = Q.finish;
 Q.finish = function (g, j, text, mul, ex) {
   const x = QT.stepOf(j); if (!x) return fin0(g, j, text, mul, ex);
   const t = QT.of(g, j), c = QT.ctx(g, t), k = j.thread.end, E = k != null ? x.S.ends[k] : null;
-  if (E && j.thread.fight) { text = call(j.thread.ok ? E.ok : (E.won || E.ok), c); mul = E.mul == null ? 1 : E.mul; ex = Object.assign({}, ex || {}, E.ex || {}); }
+  if (E && j.thread.fight) {
+    /* Ник 10.12 («Лишняя ложка»): словами не вышло, дрались — а исход писался как мирный («вдова берёт свечу…»).
+       Теперь: свой текст победы (E.won), а нет его — честная общая строка по тому, с кем дрались; плата — как за неудачу */
+    const lost = !j.thread.ok && E.check && E.failFight;
+    text = j.thread.ok || !lost ? call(j.thread.ok ? E.ok : (E.won || E.ok), c) : (E.won ? call(E.won, c) : QT.wonAfterFail(j, E, c));
+    mul = lost ? (E.badMul == null ? Math.min(0.6, E.mul == null ? 1 : E.mul) : E.badMul) : E.mul == null ? 1 : E.mul; ex = Object.assign({}, ex || {}, E.ex || {}); }
   fin0(g, j, text, mul, ex);
   if (!t || !E) return;
   QT.after(g, t, j, E, c);
 };
+const WON = {
+  undead: ['Когда всё стихло, в избе пахнет воском и холодом. То, что держалось здесь, больше не встанет — но проводить по-доброму уже не вышло.', 'Мёртвое легло, как ему и положено. Только по-хорошему, словом, не получилось — пришлось железом.'],
+  bandits: ['Слово не взяло — взяло железо. Когда всё кончено, на земле стонут раненые, а остальные разбежались.', 'Договориться не вышло — вышло отбиться. Дело сделано, но мирным его не назовёшь.'],
+  beast: ['Уговорить не вышло — зверь решил за всех. Когда он затих, тишина стала другой, тяжёлой.'],
+  _: ['Словами не вышло — решили силой. Дело сделано, но не так, как хотелось бы, и люди это запомнят.', 'Не уговорили — отбились. Беда ушла, а доброго слова за это никто не скажет.']};
+QT.wonAfterFail = (j, E, c) => { const k = E.thr || j.thr || '', L = WON[/undead|nav|mert|kost/.test(k) ? 'undead' : /band|raz|tat|oko|leg/.test(k) ? 'bandits' : /beast|volk|zver|med/.test(k) ? 'beast' : '_'];
+  return L[(String(j.id || '').length + (j.thread.end || 0)) % L.length]; };
 QT.after = function (g, t, j, E, c) {
   const ok = !!j.thread.ok;
   Object.assign(t.f, E.set || {}, ok ? {} : (E.badSet || {}));
   [ok ? E.side : (E.badSide || E.side), E.side2].forEach(sd => { if (sd && C.trust && g.chron) C.trust(g, sd[0], sd[1]); });
   t.log.push({sid: j.thread.sid, end: j.thread.end, ok: ok ? 1 : 0, day: g.day});
-  if (E.log) { const line = call(E.log, c); C.note(g, line); if (g.chron) g.chron.threads = (g.chron.threads || []).concat({t: QT.def(t).title, line, day: g.day}).slice(-40); }
+  if (E.log && !(j.thread.fight && !ok && E.check && E.failFight && !E.wonLog)) { const line = call(E.log, c); C.note(g, line); if (g.chron) g.chron.threads = (g.chron.threads || []).concat({t: QT.def(t).title, line, day: g.day}).slice(-40); }
+  else if (j.thread.fight && !ok && E.check && E.failFight) { const line = `«${QT.def(t).title}»: словами не вышло — решили силой.`; C.note(g, line); if (g.chron) g.chron.threads = (g.chron.threads || []).concat({t: QT.def(t).title, line, day: g.day}).slice(-40); }
   try { const gv = t.cast[(QT.def(t).steps[j.thread.sid] || {}).giver]; if (gv && gv.rid) { g.tf = g.tf || {}; const A = g.tf[g.camp + '|' + t.at] = g.tf[g.camp + '|' + t.at] || {}; const r = A[gv.rid] = A[gv.rid] || {rel: 0, met: 0}; r.met = r.met || g.day; r.rel = Math.max(0, Math.min(100, r.rel + (E.rel != null ? E.rel : ok ? 20 : 8))); } } catch (e) {}
   if (E.act) try { E.act(g, t, j, c, ok); } catch (e) {}
   const rp = ok ? E.rep : (E.badRep || E.rep); if (rp) j.repText = [call(rp[0], c), call(rp[1], c)];
