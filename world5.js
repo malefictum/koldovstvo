@@ -6570,3 +6570,21 @@ C.tvCheckSay = function (g, chk, salt, who) { let s = tv0.apply(this, arguments)
 /* для ui.js: что угодно — словами */
 C.checkSayAny = function (g, chk, salt) { try { if (!chk || chk.groupLine || !chk.hero) return null; return C.tvCheckSay(g, chk, salt || [chk.tvSk || chk.tvSt || '', g && g.day, chk.roll, chk.total].join('|')); } catch (e) { return null; } };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* walk_conds.js */
+/* Колдовство — чары держатся и вне схватки по счёту ходов (Ник 10.12: «не может так долго висеть спелл» — Никанор скован на десять ходов,
+   а на поле без боя ходы не шли, и оковы висели вечно). На прогулке каждый её круг — как ход: оковы, сон, страх и очарование
+   убывают, и каждый круг — спасбросок, если чары его допускают. */
+(function (G) {
+'use strict';
+const C = G.C, B = G.B; if (!C || !B || !C.walkTick) return;
+const NM = {held: 'оковы', sleep: 'сон', fear: 'страх', charm: 'очарование'};
+const wt0 = C.walkTick;
+C.walkTick = function (S) { const r = wt0.apply(this, arguments);
+  try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) return r; const rn = Wk.rnd || 0; if (Wk._condR === rn) return r; const steps = Wk._condR == null ? 1 : Math.max(1, Math.min(10, rn - Wk._condR)); Wk._condR = rn;
+    (S.units || []).forEach(u => { const c = u.conds; if (!c || u.dead) return;
+      for (const k of Object.keys(NM)) { const x = c[k]; if (!x || typeof x !== 'object' || x.n == null) continue;
+        let gone = false; for (let i = 0; i < steps && !gone; i++) { if (x.each && B.saveRoll && B.saveRoll(u, x.save, x.dc)) gone = true; else { x.n--; if (x.n <= 0) gone = true; } }
+        if (gone) { delete c[k]; try { B.log(S, k === 'sleep' ? `${u.name} просыпается.` : `${u.name} стряхивает чары (${NM[k]}).`); } catch (e) {} } } }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+})(typeof window !== 'undefined' ? window : globalThis);
