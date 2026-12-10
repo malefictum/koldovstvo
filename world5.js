@@ -6590,3 +6590,50 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
         if (gone) { delete c[k]; try { B.log(S, k === 'sleep' ? `${u.name} просыпается.` : `${u.name} стряхивает чары (${NM[k]}).`); } catch (e) {} } } }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* preg_signs.js */
+/* Колдовство — тяжесть даёт знать раньше, чем героиня поймёт (Ник 10.12: «а чего героиня не забеременела» → «ну можно»).
+   Сама понимает только к девяностому дню (preg_road.js). До того:
+   • примерно с месяца — в описании героини (лист героя): мутит по утрам, от жареного воротит; потом — лунные дни не пришли, тесно в груди;
+   • ко второму месяцу — сны: колыбель, тёплая вода, маленькая ладонь (раз-другой, в журнал, без слова «беременна»);
+   • знахарка, лекарь, волхв или повитуха — «Показаться: что-то со мной не так» (когда знаки уже есть): присмотрится и скажет.
+     Тогда героиня узнаёт сразу — дальше всё как обычно (вести, сватовство, поздний срок).
+   Без DOM, без чисел. */
+(function (G) {
+'use strict';
+const C = G.C, R = G.R; if (!C) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s || '')) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const NEWS = () => ((C.PREGROAD || {}).NEWS || 90);
+/* тяжесть героини, о которой она ещё не знает: {F, P, since} */
+C.pregQuiet = function (g, h) { if (!g || !h || h.sex !== 'f' || !C.kidsFams) return null; const d = g.day || 1;
+  for (const F of C.kidsFams(g) || []) { if (!F || F.hero !== h.id) continue;
+    const P = F.kv && F.kv.mom === 'hero' ? F.kvPreg : F.preg && F.preg.mom === 'hero' ? F.preg : null; if (!P || P.told) continue; return {F, P, since: d - (P.start || d)}; }
+  return null; };
+/* узнать сейчас: срок вести сдвигаем на сегодня — завтрашний пересчёт (intimacy / w2_kids) скажет как обычно; а пока — сразу запись */
+C.pregTellNow = function (g, h) { const q = C.pregQuiet(g, h); if (!q) return false; const d = g.day || 1, back = Math.max(NEWS(), (C.KIDS || {}).NEWS || 0, (C.KV || {}).NEWS || 0);
+  q.P.start = Math.min(q.P.start || d, d - back); q.P.early = d; return true; };
+
+/* лист героя */
+const SIGN1 = ['По утрам её мутит, и от запаха жареного воротит — хоть беги.', 'С утра её тянет к солёному, а от каши с салом отворачивается.', 'Ест через силу: то не лезет, то вдруг хочется кислого.'];
+const SIGN2 = ['Лунные дни не пришли — и не идут. Грудь налилась и ноет, рубаха стала тесна.', 'Устаёт она быстрее прежнего и засыпает, едва присев. Грудь ноет, лунных дней нет.'];
+if (C.heroProse) { const hp0 = C.heroProse; C.heroProse = function (g, h) { let s = hp0.apply(this, arguments);
+  try { const q = C.pregQuiet(g, h); if (q && q.since >= 25) { const t = pk(q.since >= 55 ? SIGN2 : SIGN1, h.id + '|' + Math.floor(q.since / 10)); s = s ? s + ' ' + t : t; } } catch (e) {}
+  return s; }; }
+
+/* сны */
+const DREAM = ['у печи стоит колыбель — пустая, но тёплая, будто только что качали.', 'тёплая вода по самое горло, и в ней кто-то маленький толкается, как рыбка.',
+  'чья-то крохотная ладонь держит её палец — крепко, не отпускает. Проснулась — а палец ещё помнит.'];
+const dreamTick = g => { (C.alive ? C.alive(g) : g.heroes || []).forEach(h => { const q = C.pregQuiet(g, h); if (!q) return; const P = q.P; P.dr = P.dr || 0;
+  if ((q.since >= 40 && P.dr < 1) || (q.since >= 70 && P.dr < 2)) { const t = DREAM[(hsh(h.id) + P.dr) % DREAM.length]; P.dr++; try { C.note(g, `${h.name} видит сон: ${t}`); } catch (e) {} } }); };
+if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments); try { if (g && g.day !== d0) dreamTick(g); } catch (e) {} return r; }; }
+
+/* знахарка и прочие лекари */
+const HEAL_SC = ['ail_heal'];
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && HEAL_SC.includes(id) && Array.isArray(sc.choices)) { (C.alive ? C.alive(g) : []).filter(h => h.kind !== 'merc').forEach(h => { const q = C.pregQuiet(g, h); if (!q || q.since < 20 || q.P.early) return;
+      sc.choices.unshift({t: `${h.name}: показаться — что-то со мной не так`, do: g2 => { C.pregTellNow(g2, h);
+        try { C.note(g2, `${h.name} рассказывает про утреннюю муть. Лекарка щупает живот, заглядывает в глаза — и улыбается: «Ты, милая, не одна теперь ходишь. Жди в свой срок. И береги себя».`); } catch (e) {}
+        return id; }}); }); } } catch (e) {}
+  return sc; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
