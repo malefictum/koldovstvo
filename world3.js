@@ -34869,7 +34869,10 @@ const ROLE = [
   [/пахар|косар|сторож|мельник/i, 'm', ['m_shirt', 'm_nar2', 'm_nar3'], ['cap', 'cap', ''], null],
   [/коробейник|купец|торговец|офеня/i, 'm', ['m_nar4', 'm_svita', 'm_nar5'], ['fur', 'cap'], null],
   [/странник|калика|погорелец|нищий/i, 'm', ['m_votola', 'm_svita'], ['cap', ''], 'staff'],
-  [/староста|корчмар|кузнец/i, 'm', ['m_nar5', 'm_svita', 'm_nar3'], ['', 'cap'], null]];
+  [/кузнец|молотобо/i, 'm', ['m_leather', 'm_shirt'], [''], 'mace'],
+  [/ювелир|резчи|гончар|плотник|бондар|кожевн|сапожн|портн/i, 'm', ['m_nar3', 'm_shirt', 'm_svita'], ['', 'cap'], null],
+  [/швея|ткачих|вышивальщ|кружевниц/i, 'f', ['f_nar2', 'f_nar3', 'f_dress'], ['', 'scarf'], null],
+  [/староста|корчмар|писарь|книжник/i, 'm', ['m_nar5', 'm_svita', 'm_nar3'], ['', 'cap'], null]];
 const FOLK = {m: [['m_shirt', 'm_nar2', 'm_nar3', 'm_nar4', 'm_nar5', 'm_svita'], ['', '', 'cap', 'cap']], f: [['f_dress', 'f_poneva', 'f_nar2', 'f_nar3', 'f_nar4', 'f_nar5'], ['', 'scarf', 'scarf']]};
 const cd0 = C.civDress;
 C.civDress = function (u) { const r = cd0.apply(this, arguments);

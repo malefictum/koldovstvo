@@ -70,6 +70,7 @@ button{font:inherit;cursor:pointer}
 .scene .bg.dg::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 45% 50%,rgba(14,10,6,.72),rgba(8,6,3,.9));z-index:0}.scene .bg .dmap{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .ocface{width:34px;height:34px;border-radius:5px;border:1px solid var(--rim);vertical-align:middle;margin:-4px 8px -4px -2px}
 .seller{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}.seller .say{margin:4px 0 0;font-style:italic;opacity:.9;font-size:.92em;line-height:1.35}.seller .face{width:64px;height:64px;border-radius:6px;border:1px solid var(--rim);box-shadow:0 2px 8px rgba(0,0,0,.6)}.seller b{display:block}.seller small{opacity:.8}
+.scene .bg canvas.sdoll{position:absolute;bottom:0;z-index:2;pointer-events:none;filter:drop-shadow(0 6px 12px rgba(0,0,0,.6))}@media (max-width:700px){.scene .bg canvas.sdoll{display:none}}
 .scene .bg .sface{position:absolute;right:22px;top:16px;z-index:3;width:170px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 .scene .bg canvas.bigface{width:150px!important;height:150px!important;border-radius:8px;border:2px solid var(--brass-2);box-shadow:0 4px 18px rgba(0,0,0,.75),0 0 0 4px rgba(20,14,8,.7);display:block;background:#2a2016}
 .scene .bg .sfn{text-align:center;text-shadow:0 2px 4px #000;line-height:1.15;max-width:200px}.scene .bg .sfn b{display:block;color:var(--brass-2);font:600 16px var(--t-text)}.scene .bg .sfn small{color:#e8dcc0;font-size:12.5px}
@@ -53279,7 +53280,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110007"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110007"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110007"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110007"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110007"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110108"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110108"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110108"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110108"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110108"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55574,6 +55575,64 @@ function sceneFace(sc, id, who, lines) {
   } catch (e) {}
   return null;
 }
+
+/* Ник 11.12: «в городе персонажи в своих нарядах: герой — в том, в чём ходит, напротив — с кем говорит, в своём; по пояс, крупно;
+   и значками — сердечко, улыбка, грусть — видно, как работают эмоции». Кукла героя слева, собеседника справа (лицом друг к другу),
+   собеседник одет по сословию и ремеслу (C.civDress + civ_garb), эмоция — над головой собеседника. */
+const DOLL_CACHE = new Map();
+function dollCrop(u, W, H, flip) {
+  const key = JSON.stringify([u.look, u.portrait, u.civAge, flip, W, H]); if (DOLL_CACHE.has(key)) return DOLL_CACHE.get(key);
+  const off = document.createElement('canvas'); off.width = 520; off.height = 1100; const FH = 940;
+  window.__kldv.drawHero(off, Object.assign({side: 'hero', pose: 'stand'}, u, {face: flip ? -1 : 1}), 260, 1100 * 0.95 - FH / 4.3, FH);
+  /* обрезка: от макушки до чуть ниже пояса */
+  const d = off.getContext('2d').getImageData(0, 0, off.width, off.height).data; let top = 0; outer: for (let y = 0; y < off.height; y++) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { top = y; break outer; }
+  let bot = off.height; outer2: for (let y = off.height - 1; y > top; y--) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { bot = y; break outer2; }
+  const fullH = bot - top, cut = Math.round(fullH * 0.6), sy = Math.max(0, top - 6);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const sc = H / (cut + 6), sw = W / sc; x.drawImage(off, 260 - sw / 2, sy, sw, cut + 6, 0, 0, W, H);
+  /* низ — в тень, чтобы кукла «выходила» из сцены */
+  x.globalCompositeOperation = 'destination-in'; const gr = x.createLinearGradient(0, H * 0.72, 0, H); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  if (DOLL_CACHE.size > 60) DOLL_CACHE.clear(); DOLL_CACHE.set(key, c); return c;
+}
+function npcDollUnit(sface) {
+  const fem = (C.PORTRAITS_F || []).includes(sface.id) || /^p[a-z]?\d*f|^pf/.test(sface.id) && false;
+  const sub = String(sface.sub || ''), n = String(sface.n || ''), u = {name: (sub ? sub.split(/[,·]/)[0] + ' ' : '') + n, sex: fem ? 'f' : 'm', portrait: sface.id, civ: {k: fem ? 'baba' : 'muzhik', sex: fem ? 'f' : 'm'}};
+  if (/жриц|служител|брат Ока|сестра Ока/i.test(sub)) u.look = {base: fem ? 'f_oka' : 'm_oblachenie', tint: null};
+  else if (/волхв/i.test(sub)) u.look = {base: 'volhv', tint: null}; else if (/ведун|ворож|колдун/i.test(sub)) u.look = {base: fem ? 'vedunya' : 'necro', tint: null};
+  else if (/страж|дружинн|воевод|сотник|десятник/i.test(sub)) u.look = {base: fem ? 'f_mail' : 'm_mail', tint: null, helm: /воевод/.test(sub) ? null : 'cap'};
+  else if (/боярин|боярыня|княж|князь|княгин/i.test(sub)) u.look = {base: fem ? 'f_shuba' : 'm_korzno', tint: null};
+  else if (/купе|купчих|торгов/i.test(sub)) u.look = {base: fem ? 'f_nar4' : 'm_kaftan_silk', tint: null, helm: fem ? 'scarf' : 'fur'};
+  else if (/банщиц/i.test(sub)) u.look = {base: 'f_bath', tint: null};
+  else { try { C.civDress(u); } catch (e) {} }
+  if (!u.look) u.look = {base: fem ? 'f_dress' : 'm_shirt', tint: null};
+  u.look = Object.assign({weapon: null, wm: null, wr: null, off: null, shield: null, cloak: null}, u.look);
+  return u;
+}
+function sceneMood(sc, chk, lines) {
+  const txt = (lines || []).map(l => l[1] || '').join(' ') + ' ' + ((sc && sc.faceMood) || '');
+  if (/красне|засматрива|не сводит глаз|любуется|влюбл|сердце|целует|обнима/i.test(txt)) return 'heart';
+  if (chk && chk.ok === false) return 'sad'; if (/хмур|злит|сердит|отворачива|плачет|грустн|вздыха|обижен|недоволь|ворчит/i.test(txt)) return 'sad';
+  if ((chk && chk.ok) || /улыба|смеётся|рад[аы]?\b|довол|благодар|кивает/i.test(txt)) return 'smile';
+  return null;
+}
+function moodIcon(x, k, cx, cy, r) {
+  x.save(); x.lineWidth = Math.max(2, r * 0.14); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6;
+  if (k === 'heart') { x.fillStyle = '#c8283a'; x.beginPath(); x.moveTo(cx, cy + r * 0.8); x.bezierCurveTo(cx - r * 1.3, cy - r * 0.1, cx - r * 0.6, cy - r * 1.1, cx, cy - r * 0.35); x.bezierCurveTo(cx + r * 0.6, cy - r * 1.1, cx + r * 1.3, cy - r * 0.1, cx, cy + r * 0.8); x.fill(); }
+  else { x.fillStyle = k === 'sad' ? '#7a8aa8' : '#e8c048'; x.strokeStyle = '#3a2a16'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0; x.stroke();
+    x.fillStyle = '#3a2a16'; [[-0.35, -0.25], [0.35, -0.25]].forEach(([dx, dy]) => { x.beginPath(); x.arc(cx + dx * r, cy + dy * r, r * 0.11, 0, Math.PI * 2); x.fill(); });
+    x.beginPath(); if (k === 'sad') x.arc(cx, cy + r * 0.62, r * 0.42, Math.PI * 1.15, Math.PI * 1.85); else x.arc(cx, cy + r * 0.05, r * 0.45, Math.PI * 0.15, Math.PI * 0.85); x.stroke(); }
+  x.restore();
+}
+function paintSceneDolls(sface, sc, chk, lines) {
+  const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; if (innerWidth < 700) return;
+  const hero = (C.alive(g) || []).find(h => h.kind !== 'merc'); if (!hero) return;
+  const H = Math.max(200, Math.round(bgEl.clientHeight * 0.96)), W = Math.round(H * 0.5);
+  const hu = {look: B.lookFor(hero, R.derive(hero)), portrait: hero.portrait, sex: hero.sex, ref: hero, id: hero.id};
+  const nu = npcDollUnit(sface);
+  const mk = (c, cls) => { const el = document.createElement('canvas'); el.className = 'sdoll ' + cls; el.width = c.width; el.height = c.height; el.getContext('2d').drawImage(c, 0, 0); el.style.height = H + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + W + 8) + 'px'; bgEl.appendChild(el); return el; };
+  const ch = mk(dollCrop(hu, W * 2, H * 2, false), 'hero'), cn = mk(dollCrop(nu, W * 2, H * 2, true), 'npc');
+  const mood = sceneMood(sc, chk, lines); if (mood) { const x = cn.getContext('2d'); moodIcon(x, mood, cn.width * 0.78, cn.height * 0.09, cn.width * 0.09); }
+}
 function sceneBg(sc, bg) { const k = [pogreb(sc) ? 'pogreb' : smallChurch(sc) ? 'church' : sc.raw && sc.raw.art, placeBg(sc), roadBg(sc), sc.bg].filter(x => x && HAVE.has(x)); return k.map(x => `url(img/bg_s_${x}.webp)`).concat([`url(img/bg_${bg}.webp)`]).join(','); }
 let TALK = null; // {scene, who}: к кому подошли в сцене, где на месте несколько человек
 const lineHTML = ([who, t], i, all) => who === 'writ' ? `<div class="line writ">${esc(t)}</div>` : who === 'n' || !C.SPEAKERS[who] ? `<div class="line n">${esc(t)}</div>` : all && i > 0 && all[i - 1][0] === who ? `<div class="line cont"><span class="fsp"></span><div><div>${esc(t)}</div></div></div>` : `<div class="line">${faceHTML(C.SPEAKERS[who][1])}<div><div class="who">${esc(C.SPEAKERS[who][0])}</div><div>${esc(t)}</div></div></div>`;
@@ -56150,6 +56209,7 @@ function showScene(id, talk) {
    ${ups.map(u => `<div class="check">${esc(u.hero)} достигает ${u.level}-го уровня (+${u.hp} хитов${u.profPts ? `, +${u.profPts} очк. профессий` : ''})${u.lesson ? `. Можно выучить новое заклинание — ${esc(C.teacherWhere ? C.teacherWhere(u.cls) : 'у наставника')}` : ''}.</div>`).join('')}
    ${SAYS.filter(x => x.sid === id).slice(-8).map(x => x.html).join('')}</div>${lbox}<div class="choices${lbox ? ' lchoices' : ''}">${NET() ? `<div class="votebar" id="votebar"></div>${myHeroes().length ? `<label class="claim note">Проверку бросает: <select id="claimSel"><option value="">лучший в отряде</option>${myHeroes().map(h => `<option value="${h.id}" ${CLAIM === h.id ? 'selected' : ''}>${esc(h.name)} — беру на себя</option>`).join('')}</select></label>` : `<div class="hint">${C.alive(g).length ? 'У вас нет героя за этим столом — можно смотреть и говорить.' : 'Отряд пал. Посадите нового героя.'}</div>`}` : ''}${hub && !who ? sc.people.map(p => `<button class="btn ch" data-talk="${p}"><span class="ui-i i-chat"></span><span class="ct">Подойти: ${esc(shortName(p))}</span></button>`).join('') : ''}${choices.filter(c => c.who).map(c => choiceBtn(id, c)).join('')}${hub && who ? `<button class="btn ch" data-talk=""><span class="ui-i i-steps"></span><span class="ct">Отойти</span></button>` : ''}${menuHTML(id, choices.filter(c => !c.who && !(lbox && c.learn)))}</div></div></div>`;
   paintFaces($('#main')); paintIcons($('#main')); bindFolds($('#main')); if (lbox) bindLearn(id, sc);
+  try { if (sface && !dmap) paintSceneDolls(sface, sc, chk, lines); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   if (dmap) { C.dgSceneNow = {d: g.dungeon, sc}; drawDMap(true); }
   if (!dmap) feedShow(id, sc);
   // режим карты подземелья (dungeon_map.js): после шага — карта с теми же кнопками снова; ушли из подземелья — закрыть
@@ -58279,6 +58339,24 @@ function recolorHair(px, mk, hair, lum0) {
     let f = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 / lum0; if (f > 1) f = 1 + (f - 1) * 0.6;
     px[i] += (Math.min(255, tr * f) - px[i]) * w; px[i + 1] += (Math.min(255, tg * f) - px[i + 1]) * w; px[i + 2] += (Math.min(255, tb * f) - px[i + 2]) * w; }
 }
+const SKIN_CACHE = new Map();
+const isSkin = (r, g, b, a) => a > 200 && r > g && g > b && r - b >= 25 && r - b <= 140 && r + g + b > 130 && r + g + b < 690 && (r - g) < 75;
+const skinMean = (d, w, x0, y0, x1, y1) => { let n = 0, R = 0, G = 0, Bb = 0; for (let y = Math.max(0, y0 | 0); y < y1; y++) for (let x = Math.max(0, x0 | 0); x < x1 && x < w; x++) { const i = (y * w + x) * 4; if (isSkin(d[i], d[i + 1], d[i + 2], d[i + 3])) { n++; R += d[i]; G += d[i + 1]; Bb += d[i + 2]; } } return n > 12 ? [R / n, G / n, Bb / n, n] : null; };
+function skinMatch(ht, src, a, box, key) { if (window.__noSkin) return ht;
+  if (SKIN_CACHE.has(key)) return SKIN_CACHE.get(key) || ht;
+  const [hx, hy, hw, hh] = box, W = Math.max(1, Math.round(hw)), H = Math.max(1, Math.round(hh));
+  /* кожа тела: старое лицо под новой головой (средняя треть по ширине, середина по высоте) */
+  const bx0 = Math.max(0, Math.round(hx + hw * 0.3)), by0 = Math.max(0, Math.round(hy + hh * 0.35)), bw = Math.max(1, Math.round(hw * 0.4)), bh = Math.max(1, Math.round(hh * 0.45));
+  const t = document.createElement('canvas'); t.width = bw; t.height = bh; const tx = t.getContext('2d'); tx.drawImage(src, a[0] + bx0, a[1] + by0, bw, bh, 0, 0, bw, bh);
+  const sb = skinMean(tx.getImageData(0, 0, bw, bh).data, bw, 0, 0, bw, bh);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d'); cx.drawImage(ht, 0, 0, W, H);
+  const D = cx.getImageData(0, 0, W, H), d = D.data, sh = skinMean(d, W, W * 0.3, H * 0.35, W * 0.7, H * 0.8);
+  if (!sb || !sh) { SKIN_CACHE.set(key, null); return ht; }
+  const k = [0, 1, 2].map(i => Math.max(0.75, Math.min(1.35, sb[i] / Math.max(1, sh[i]))));
+  if (Math.abs(k[0] - 1) < 0.04 && Math.abs(k[1] - 1) < 0.04 && Math.abs(k[2] - 1) < 0.04) { SKIN_CACHE.set(key, null); return ht; }
+  for (let i = 0; i < d.length; i += 4) if (isSkin(d[i], d[i + 1], d[i + 2], d[i + 3])) { d[i] = Math.min(255, d[i] * k[0]); d[i + 1] = Math.min(255, d[i + 1] * k[1]); d[i + 2] = Math.min(255, d[i + 2] * k[2]); }
+  cx.putImageData(D, 0, 0); if (SKIN_CACHE.size > 400) SKIN_CACHE.clear(); SKIN_CACHE.set(key, c); return c;
+}
 function hairTile(hk, hair) {
   const key = hk + hair; let cv = HAIR_CACHE.get(key); if (cv) return cv;
   cv = tileCv(hk); const x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height), m = tileCv('hm' + hk.slice(2)).getContext('2d').getImageData(0, 0, cv.width, cv.height);
@@ -58387,7 +58465,9 @@ function headComp(u, L, fname, a, tc) {
     const bh = HT['bh_' + fname], bl = ATLAS.headlum && ATLAS.headlum.body && ATLAS.headlum.body[L.base];
     if (bh && bl) { const bx = px + fit[6], by = py + fit[7], d = x.getImageData(bx, by, bh[2], bh[3]), m = tileCv('bh_' + fname).getContext('2d').getImageData(0, 0, bh[2], bh[3]);
       recolorHair(d.data, m.data, hp.hair, bl); x.putImageData(d, bx, by); }
-    x.drawImage(hairTile(hk, hp.hair), px + hx, py + hy, hw, hh);
+    /* Ник 11.12: «с цветом кожи на головах промашка» — кожу головы подгоняем под кожу тела: среднее по лицу, что было нарисовано на теле, и по новой голове */
+    let ht = hairTile(hk, hp.hair); try { ht = skinMatch(ht, tc || IMG.heroes, tc ? [0, 0, fw, fh] : a, [hx, hy, hw, hh], hk + '|' + hp.hair + '|' + fname + '|' + (tc ? L.tint : '')); } catch (e) {}
+    x.drawImage(ht, px + hx, py + hy, hw, hh);
     hc = {cv, px, py};
   } catch (e) { hc = null; }
   if (hc) cput(HEAD_CACHE, key, hc, 48 * MB); else HEAD_CACHE.set(key, hc); return hc;
@@ -61111,7 +61191,7 @@ function coinize(root) {
 }
 new MutationObserver(ms => { ms.forEach(m => { m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.querySelector && !n.closest('.dd') && (n.tagName === 'SELECT' || n.querySelector('select:not(.dd-src)'))) enhanceSelects(n.tagName === 'SELECT' ? n.parentNode : n); if (n.nodeType === 1) coinize(n); else if (n.nodeType === 3 && n.parentNode) coinize(n.parentNode); }); if (m.type === 'characterData' && m.target.parentNode) coinize(m.target.parentNode); }); }).observe(document.body, {childList: true, subtree: true, characterData: true});
 coinize(document.body);
-window.__kldv = { tailor: b => showTailor(b || 'folk'), loadG: s => { g = C.load(s); return !!g; }, bdo: (op, a) => bdo(op, a), fwActor: () => { const u = battle && fwActor(battle); return u ? u.id : null; }, fwSel: id => { FWSEL = id; redraw(); }, nethost: n => raiseTable(n || 'Хозяин', ''), netgive: (hid, pid) => { g.net.own[hid] = pid; save(); publish(true); }, scr: () => SCR, netEmu: () => { g = C.load(JSON.stringify(g)); battle = unpackBattle(packBattle(battle)); drawField(true); return (window.__kldv || {}).drawErr || ''; }, civMenu: id => civMenu(battle, B.current(battle), B.U(battle, id)), end: () => showEnd(), play: () => PLAY, ico: id => iconOf(id), paint: r => paintIcons(r), playDraw: () => drawField(true), cam: (c, r) => { camFollow({c, r}, true); drawField(true); }, geo: () => geo, hall: o => showHall(o), kpub: (h, r) => kPub(h, r), camp: id => newGame(id, null), menu: () => showMenu(), scene: id => { closeModal(); showScene(id); }, create: f => { closeModal(); showCreate(f); }, shop: () => showShop('map'), bop: (op, a) => bop(op, a), party: id => { renderTop(); showParty(id); }, close: () => closeModal(), g: () => g, map: () => showMap(), walk: (c, r) => walkTo(W.world(g).cells[W.key(c, r)]), fight: (foes, field) => startBattle({title: 'Проба', foes, field}), bstart: spec => { closeModal(); startBattle(spec); }, meet: foes => meetBattle({title: 'Проба', foes, field: C.fieldFor('forest'), win: 'map', lose: 'map'}), mode: m => { mode = m; redraw(); }, px: (c, r) => hexXY(c, r), inter: (ch, n) => showInterlude(ch, n), battle: () => battle, hover: (c, r) => { hover = {c, r}; drawField(); }, panel: () => { drawPanel(); redraw(); }, drawHero: (c, u, x, y, H) => { const keep = [ctx, geo]; ctx = c.getContext('2d'); geo = {s: H / 2.15}; ctx.save(); drawHero(u, {x, y}, H); ctx.restore(); [ctx, geo] = keep; },
+window.__kldv = { tailor: b => showTailor(b || 'folk'), scene: (id, role, loc, t) => { if (loc) g.loc = loc; if (t != null) g.time = t; if (role) { g.folkRole = role; g.folkAt = null; } showScene(id); }, loadG: s => { g = C.load(s); return !!g; }, bdo: (op, a) => bdo(op, a), fwActor: () => { const u = battle && fwActor(battle); return u ? u.id : null; }, fwSel: id => { FWSEL = id; redraw(); }, nethost: n => raiseTable(n || 'Хозяин', ''), netgive: (hid, pid) => { g.net.own[hid] = pid; save(); publish(true); }, scr: () => SCR, netEmu: () => { g = C.load(JSON.stringify(g)); battle = unpackBattle(packBattle(battle)); drawField(true); return (window.__kldv || {}).drawErr || ''; }, civMenu: id => civMenu(battle, B.current(battle), B.U(battle, id)), end: () => showEnd(), play: () => PLAY, ico: id => iconOf(id), paint: r => paintIcons(r), playDraw: () => drawField(true), cam: (c, r) => { camFollow({c, r}, true); drawField(true); }, geo: () => geo, hall: o => showHall(o), kpub: (h, r) => kPub(h, r), camp: id => newGame(id, null), menu: () => showMenu(), scene: id => { closeModal(); showScene(id); }, create: f => { closeModal(); showCreate(f); }, shop: () => showShop('map'), bop: (op, a) => bop(op, a), party: id => { renderTop(); showParty(id); }, close: () => closeModal(), g: () => g, map: () => showMap(), walk: (c, r) => walkTo(W.world(g).cells[W.key(c, r)]), fight: (foes, field) => startBattle({title: 'Проба', foes, field}), bstart: spec => { closeModal(); startBattle(spec); }, meet: foes => meetBattle({title: 'Проба', foes, field: C.fieldFor('forest'), win: 'map', lose: 'map'}), mode: m => { mode = m; redraw(); }, px: (c, r) => hexXY(c, r), inter: (ch, n) => showInterlude(ch, n), battle: () => battle, hover: (c, r) => { hover = {c, r}; drawField(); }, panel: () => { drawPanel(); redraw(); }, drawHero: (c, u, x, y, H) => { const keep = [ctx, geo]; ctx = c.getContext('2d'); geo = {s: H / 2.15}; ctx.save(); drawHero(u, {x, y}, H); ctx.restore(); [ctx, geo] = keep; },
   /* картинка для сайта: фигура бойца целиком и значок вещи */
   fig: (c, u) => { const x = c.getContext('2d'), W = c.width, Hc = c.height; x.clearRect(0, 0, W, Hc);
     const fit = (img, a, flip, filt) => { const k = Math.min(W * 0.94 / a[2], Hc * 0.94 / a[3]), w = a[2] * k, h = a[3] * k; x.save(); if (filt) x.filter = filt; x.translate(W / 2, Hc * 0.97); if (flip) x.scale(-1, 1); x.drawImage(img, a[0], a[1], a[2], a[3], -w / 2, -h, w, h); x.restore(); return true; };
