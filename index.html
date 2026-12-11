@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111619"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111619"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111619"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111619"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111619"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111643"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111643"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111643"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111643"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111643"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55735,7 +55735,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
     const now = performance.now();
     if (BB) { BB.bust = bust; BB.free = FREE(base); BB.flip = !!c0.__flip;
       BB.P = BB.br.map((b, i) => ({y: 0, vy: 0, x: 0, vx: 0, k: (120 - 60 * bust) * DRESS(base)[1] * (i ? 0.92 : 1), z: Math.max(0.42, DRESS(base)[2] || 0)})); }   // тяжелее — медленнее; ткань — гасит колебания
-    DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: Math.random() < 0.3 ? 0.15 + Math.random() * 0.25 : 0,   /* Ник 11.12: «не ронять каждый раз словно с высоты» — лёгкий толчок изредка */
+    DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: 1.6 + Math.random() * 0.9 + (moodS === 'heart' ? 0.8 : moodS === 'smile' ? 0.4 : 0),   /* Ник 11.12 (вечер, по записи пяти сил): толчок каждый раз при появлении — между «заметнее» и «сильно»; на радости и влюблённости — сильнее */
       P: BRE[0], amp: BRE[1] - 1, spike: SPIKE, sex: sexS && !!nu, sway: cls === 'npc' ? -1 : 1, soft: ADULT ? 0.2 : 0.32});
     dollLoop(); return {el, src}; };
   const cvn = nu ? dollCrop(nu, W * 2, H * 2, true, sexS) : null; NW = cvn ? Math.round(cvn.width / 2) : W;   // ширина собеседника — герой встаёт рядом, а не поверх
@@ -55751,7 +55751,8 @@ function dollFrame(st, now) {
   const dt = Math.min(0.06, (now - st.last) / 1000); st.last = now; st.drawn = 1; const t = (now - st.t0) / 1000;
   const sp = st.spike * Math.exp(-t / 8), P = st.P / (1 + sp) * st.pmul;
   st.ph += dt / P; if (Math.floor(st.ph) !== st.cyc) { st.cyc = Math.floor(st.ph); st.depth = 0.8 + Math.random() * 0.4; st.pmul = st.sex ? 1 : 0.9 + Math.random() * 0.2;
-    if (!st.sex && now > st.nextSigh) { st.depth = 2.1; st.pmul = 1.6; st.nextSigh = now + 15000 + Math.random() * 15000; } }
+    if (!st.sex && now > st.nextSigh) { st.depth = 2.1; st.pmul = 1.6; st.nextSigh = now + 15000 + Math.random() * 15000; st.kick = 0.9 + Math.random() * 0.5; }   // вздох — грудь тоже вздрагивает
+    if (st.sex && st.BB) st.kick = 2.0 + Math.random() * 0.8; }   /* Ник 11.12: «в близости активнее — видно её аккуратные прыжки вверх-вниз»: толчок на каждый такт ритма */
   /* вдох короче выдоха (примерно 42 на 58): плавный подъём, долгий спуск */
   const f = st.ph - Math.floor(st.ph), fu = f < 0.42 ? f / 0.42 * 0.5 : 0.5 + (f - 0.42) / 0.58 * 0.5, b = Math.sin(Math.PI * fu) ** 2, amp = st.amp * (1 + 0.6 * sp) * st.depth;
   const s = 1 + amp * b, dy = (s - 1) * (st.sy - st.sh);
