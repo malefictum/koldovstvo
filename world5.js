@@ -2470,10 +2470,10 @@ B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
   return L; };
 /* купание у воды на прогулке (Ник 7.12: «действие помыться в реке в свободном режиме») */
 C.walkActsX = C.walkActsX || []; C.walkDoX = C.walkDoX || {};
-const waterNear = (S, u) => B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).some(p => { const x = B.cell(S, p.c, p.r); return x && (x.t === 'water' || x.t === 'ford' || x.t === 'shallow' || x.river); });
-C.walkActsX.push((S, u, out) => { const Wk = S.walk; if (!Wk || Wk.fight || u.lying || !u.ref || u.ref.kind === 'merc') return;
+const waterNear = (S, u) => B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).some(p => { const x = B.cell(S, p.c, p.r); return x && (x.t === 'water' || x.t === 'ford' || x.t === 'shallow' || x.t === 'pool' || x.t === 'lake' || x.river); });
+C.walkActsX.push((S, u, out, g0) => { const Wk = S.walk; if (!Wk || Wk.fight || u.lying || !u.ref || u.ref.kind === 'merc') return;
   if (u.ref.bare) { out.push({v: 'dwDress', label: 'Одеться', title: 'Обратно в своё — с доспехом и оружием.', grp: 'Округа'}); return; }
-  if (Wk.wild && waterNear(S, u)) out.push({v: 'dwBathe', label: 'Искупаться', title: 'Смыть дорожную грязь. Доспех и оружие — на берегу: напасть сейчас — худшее время.', grp: 'Округа', dis: S.acted ? 'Основное действие уже потрачено.' : ''}); });
+  if (!Wk.dg && waterNear(S, u)) { const g = g0 || (C._walkG && C._walkG()) || C.__g, warm = !g || !C.kvWarm || C.kvWarm(g); out.push({v: 'dwBathe', label: 'Искупаться', title: 'Смыть дорожную грязь. Доспех и оружие — на берегу: напасть сейчас — худшее время.', grp: 'Округа', dis: S.acted ? 'Основное действие уже потрачено.' : !warm ? 'Вода подо льдом или ледяная — не зимой же.' : ''}); } });
 const BARE = {weapon: null, wm: null, wr: null, off: null, shield: null, helm: null, cloak: null};
 C.walkDoX.dwBathe = (S, u) => { const h = u.ref; S.acted = true; h.bare = 1; u.look0 = u.look; u.look = Object.assign({}, u.look || {}, BARE, {base: C.dollUnder(h), tint: null}); S.walk.min += 20;
   try { if (C.grimeWash) C.grimeWash(h); } catch (e) {}
@@ -7144,4 +7144,67 @@ const pick0 = C.MR_KIND.r_flirt.pick;
 C.MR_KIND.r_flirt.pick = function (g, m, hero, P, O) { const out = pick0.apply(this, arguments);
   try { const s = P && P.data && P.data.hl && P.data.hl[O.c]; if (s && Array.isArray(out)) { const i = out.findIndex(x => x.who === 'h'); if (i >= 0) out[i] = Object.assign({}, out[i], {text: s}); } } catch (e) {}
   return out; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* heroine_cycle.js */
+/* Колдовство — женские дни: тоска по ласке и самые плодные дни (Ник 11.12: «героиня чувствует, что хочет мужчину, — в статусе
+   строка "соскучилась по ласке"; висит, если долго не было близости. Но есть статус "думает о любимом" — это та самая овуляция:
+   шанс возрастает в четыре раза, длится всего семь дней. В остальных случаях — как было. Отвар пустоцвета работает как обычно,
+   беречься — идеально. И в генератор: в этот период — строка, когда доходит до близости, на этапе ожиданий; и со стороны мужчины»).
+   • Круг у каждой женщины свой (сдвиг — от её имени), длиной K.CYCLE дней; плодные — K.FERT дней подряд. Беременной — круга нет.
+   • Плодные дни: понести в K.MUL раз вероятнее — лишние броски того же «понести» (kvMaybeKid, kidsNight); «беречься» и пустоцвет
+     их гасят, как и раньше (heroine_kid.js, heroine_charm.js). Касается и героини, и женщины героя.
+   • Ночь (C.nightGen): в плодные дни — строка перед самой близостью: героиня чувствует это сама, и он замечает;
+     у героя — он понимает это по ней.
+   • «Состояние» героини: «думает о любимом» (плодные дни) или «соскучилась по ласке» (близости не было K.MISS дней). Без чисел. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C) return;
+C.HCYC = Object.assign({CYCLE: 28, FERT: 7, FERT_AT: 10, MUL: 4, MISS: 12}, C.HCYC || {});
+const K = () => C.HCYC;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pick = (L, s) => L[hsh(s) % L.length];
+let GG = null;
+const pregnant = (g, h) => { try { return (C.kidsFams ? C.kidsFams(g) : []).some(F => F && F.hero === h.id && ((F.kv && F.kv.mom === 'hero' && F.kvPreg) || (F.preg && F.preg.mom === 'hero'))); } catch (e) { return false; } };
+const inWin = (g, key) => { const k = K(), ph = (day(g) + hsh('cyc|' + key)) % k.CYCLE; return ph >= k.FERT_AT && ph < k.FERT_AT + k.FERT; };
+C.hcFertile = (g, h) => !!(g && h && h.sex === 'f' && !h.lich && !(C.ageOf && /old|стар/.test(String(C.ageOf(h) || ''))) && !pregnant(g, h) && inWin(g, h.id));
+C.hcFertileNpc = (g, n) => !!(g && n && inWin(g, 'npc|' + String(n).split(' ')[0]));
+C.hcMissing = (g, h) => !!(g && h && h.sex === 'f' && day(g) - (h.loveDay != null ? h.loveDay : 1) >= K().MISS);
+const fertFor = (g, h, pn) => h && h.sex === 'f' ? C.hcFertile(g, h) : (pn ? C.hcFertileNpc(g, pn) : false);
+/* лишние броски «понести» в плодные дни */
+const more = (fn, self, args, g, fert) => { let r = fn.apply(self, args); if (r || !fert) return r; for (let i = 1; i < K().MUL && !r; i++) r = fn.apply(self, args); return r; };
+if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h, o) { GG = g || GG; let fert = false; try { fert = fertFor(g, h, o && o.p && o.p.n); } catch (e) {} return more(mk0, this, arguments, g, fert); }; }
+if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { GG = g || GG; let fert = false;
+  try { const rr = (g.folkRel || {})[key] || {}, h = (g.heroes || []).find(x => x.id === rr.who); if (h) { h.loveDay = day(g); fert = fertFor(g, h, rr.n || key); } } catch (e) {}
+  return more(kn0, this, arguments, g, fert); }; }
+if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h) { try { if (h) h.loveDay = day(g); } catch (e) {} return ka0.apply(this, arguments); }; }
+/* ---------- строка в ночи: перед близостью ---------- */
+const HER = ['Эти дни ты знаешь по себе: тело тянется к нему само, низ живота ноет сладко и тяжело. Самые плодные дни — понести сейчас легче лёгкого, и от этой мысли жар только сильнее.',
+  'Ты думаешь о нём уже который день не переставая — так бывает только в твои плодные дни: кожа горит, грудь налилась, и хочется его всего, до конца.',
+  'Ты чувствуешь: сейчас твои дни — те самые, когда женщина особенно жадна и особенно легко зачинает. Голова кружится от этого знания.'];
+const HIS = ['И он это чует — по запаху твоей кожи, по тому, как ты дышишь: сегодня ты другая, спелая и нетерпеливая.', 'Он замечает это сразу: «Ты сегодня горячая, как печь», — и в голосе у него хрипотца.',
+  'Он ловит твой взгляд — и понимает без слов: сегодня ты ждёшь его, как никогда.'];
+const HERS = ['Она сегодня не такая, как всегда: горячая, нетерпеливая, пахнет чем-то тёплым и хмельным, — и ты понимаешь: у неё самые плодные дни. Сейчас понести ей проще всего.',
+  '«Сегодня — мои дни», — шепчет она, и по тому, как она прижимается, ясно, о чём речь: зачать сейчас — легче лёгкого.', 'Она смотрит на тебя жадно, не отрываясь; грудь налилась, губы горят — ты знаешь эти приметы: её плодные дни.'];
+const CUT = /(в одной позе|глубже|над тобой|под тобой|обвиваешь|обвивает|недолго,|принимаешь|принимает|глубоко|в тебе|в неё|в ней|заполня|наполня|входит|войдёт|вошёл|войти|садится сверху|сажает тебя|ложится на спину|опрокидывает|разводит|подминает|оказывается сверху|оказываешься сверху|сверху,|на колени|спиной к|двигаетесь|движется|Потом |А потом )/;
+const addLine = (txt, line) => { const S = String(txt).split(/(?<=[.!?»])\s+/); let at = S.findIndex((x, i) => i > 1 && CUT.test(x)); if (at < 0 || at > S.length * 0.55) at = Math.max(1, Math.min(at < 0 ? 99 : at, Math.floor(S.length * 0.45))); S.splice(at, 0, line); return S.join(' '); };
+const wrapNight = (ng0, oAt) => function (g, h) { const o = arguments[oAt]; const r = ng0.apply(this, arguments);
+  try { if (!g || !h || !r) return r; h.loveDay = day(g); const p = (o && o.p) || {}, salt = (p.n || '') + day(g) + h.id; let line = '';
+    if (h.sex === 'f' && p.sex === 'm' && C.hcFertile(g, h)) line = pick(HER, salt + 'h') + ' ' + pick(HIS, salt + 'm');
+    else if (h.sex !== 'f' && p.sex !== 'm' && p.n && C.hcFertileNpc(g, p.n)) line = pick(HERS, salt + 's');
+    if (!line) return r; const T0 = typeof r === 'string' ? r : String(r.text || ''); if (/статую|неживая|мимо твоего плеча|не отвечает|холодн/.test(T0)) line = h.sex === 'f' ? pick(HER, salt + 'h') : 'Её дни — самые плодные, ты это знаешь; только сама она сегодня будто далеко.';
+    if (typeof r === 'string') return addLine(r, line);
+    if (r && typeof r.text === 'string') return Object.assign({}, r, {text: addLine(r.text, line)}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+if (C.nightGen) C.nightGen = wrapNight(C.nightGen, 3);
+if (C.nightShort) C.nightShort = wrapNight(C.nightShort, 2);
+/* ---------- «Состояние» ---------- */
+if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { const out = hst.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && g && h && h.sex === 'f') {
+    if (C.hcFertile(g, h)) out.push({t: 'думает о любимом', cls: '', why: 'Тело тянется к мужчине, мысли — о нём. Самые плодные дни: понести сейчас куда легче. Длится с седмицу.'});
+    else if (!pregnant(g, h) && C.hcMissing(g, h)) out.push({t: 'соскучилась по ласке', cls: '', why: 'Давно никто не обнимал. Хочется мужского тепла.'}); } } catch (e) {}
+  return out; }; }
+G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

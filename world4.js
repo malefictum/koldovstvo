@@ -30217,7 +30217,9 @@ const decl = (n, s) => (Q.decl ? Q.decl(n, s) : {n, g: n, d: n, a: n, i: n, p: n
 const PL = g => (g.pillow = g.pillow || {});
 const mark = (g, key, h, who) => { if (!g || !key || !h || g.net) return; PL(g)[key] = Object.assign({d: day(g), hid: h.id, asked: {}}, who || {}); };
 C.pillowMark = mark;
-C.pillowOn = (g, key) => { const P = g && g.pillow && g.pillow[key]; return P && day(g) - P.d <= 1 ? P : null; };
+C.pillowOn = (g, key) => { const P = g && g.pillow && g.pillow[key]; return P && !P.slept && day(g) - P.d <= 1 ? P : null; };
+/* «Уснуть» (Ник 11.12: «кнопка уснуть не работает — герой не высыпается, время сна не тикает, кнопка не пропадает»): разговор закрыт, и если ещё вечер или ночь — спят до утра */
+C.pillowSleep = (g, key) => { const P = g && g.pillow && g.pillow[key]; if (P) P.slept = day(g); if (g && !g.net && g.time % 4 >= 2) { try { g._sleep8 = 1; C.rest(g, true); } catch (e) {} finally { delete g._sleep8; } (g.heroes || []).forEach(x => { if (x) delete x.drunk; }); return true; } return false; };
 { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
   try { if (g && h && o && !(C.kvTooDrunk && C.kvTooDrunk(h))) { if (o.loc) mark(g, 'kv:' + o.loc, h); else if (o.m) mark(g, 'merc:' + o.m.id, h);
     else if ((o.kind === 'bansh' || o.kind === 'vesely') && o.p) mark(g, 'bv:' + g.loc, h, {n: o.p.n, sex: o.p.sex, paid: 1, ves: o.kind === 'vesely', sp: o.spirit || 1}); } } catch (e) {}
@@ -30385,7 +30387,7 @@ SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back =
   if (x) ch.push({t: 'А тайна у тебя есть?', do: g2 => { const P2 = C.pillowOn(g2, c.key); if (P2) P2.asked.secret = day(g2); try { if (C.fsecHear) C.fsecHear(g2, x.key, 'Сам' + (W.sex === 'f' ? 'а' : '') + ' рассказал' + (W.sex === 'f' ? 'а' : '') + ' ночью.', true); } catch (e) {}
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
   ch.push({t: c.second ? 'Уснуть — теперь уже по-настоящему' : ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { const r = c.second ? null : C.pillowSecond(g2, c.key);
-    if (r) { g2.plCur = Object.assign({}, g2.plCur, {night: r, second: 1, log: []}); C.note(g2, r); return 'pillow'; } g2.plCur = null; return back; }});
+    if (r) { g2.plCur = Object.assign({}, g2.plCur, {night: r, second: 1, log: []}); C.note(g2, r); return 'pillow'; } g2.plCur = null; if (C.pillowSleep(g2, c.key)) C.note(g2, 'Сон до самого утра — крепкий, без снов. Отряд проснулся выспавшимся.'); return back; }});
   return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', C.buildWords ? C.buildWords(g, Object.assign({}, W.ref || {}, {n: W.n, sex: W.sex})) : ''].filter(Boolean).join(', '), lines, choices: ch}; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
@@ -30443,7 +30445,7 @@ if (C.mtView && C.mtAsk) {
   const ma0 = C.mtAsk; C.mtAsk = function (g, h, qid) { const m = /^pw:(\w+)$/.exec(String(qid || '')); if (!m) return ma0.apply(this, arguments);
     if (m[1] === 'sleep') { const P0 = C.pillowOn(g, mercKey(h)); if (!P0 || P0.slept) return {err: 'утро — уже не то'};
       const r = P0.second ? null : C.pillowSecond(g, mercKey(h)); if (r) { C.note(g, r); return {ok: true, q: 'Уснуть', text: r, repeat: false, mood: 'warm', opts: []}; }
-      P0.slept = day(g); const W0 = whoOf(g, mercKey(h)); const t = W0 ? fill(pickH(['{n} уже спит, уткнувшись тебе в плечо. Ты засыпаешь следом.', 'Вы засыпаете под треск огня, не размыкая рук.', '{n} сонно бормочет что-то и затихает. Ты слушаешь, как {n} дышит, — и не замечаешь, как засыпаешь сам<|а>.'], mercKey(h) + day(g)), W0) : 'Сон приходит сразу.';
+      C.pillowSleep(g, mercKey(h)); const W0 = whoOf(g, mercKey(h)); const t = W0 ? fill(pickH(['{n} уже спит, уткнувшись тебе в плечо. Ты засыпаешь следом.', 'Вы засыпаете под треск огня, не размыкая рук.', '{n} сонно бормочет что-то и затихает. Ты слушаешь, как {n} дышит, — и не замечаешь, как засыпаешь сам<|а>.'], mercKey(h) + day(g)), W0) : 'Сон приходит сразу.';
       return {ok: true, q: P0.second ? 'Уснуть — теперь уже по-настоящему' : 'Уснуть', text: t, repeat: false, mood: 'warm', opts: []}; }
     const P = C.pillowOn(g, mercKey(h)), W = P && whoOf(g, mercKey(h)); if (!W || !ANS[m[1]]) return {err: 'утро — уже не то'}; if (P.asked[m[1]]) return {err: 'об этом уже сказано'};
     P.asked[m[1]] = day(g); const a = slipAdd(g, W, P, m[1], fill(ANS[m[1]](g, W), W)); C.note(g, `${first(W.n)}: «${a}»`); const q = QS.find(x => x.id === m[1]);
@@ -32014,7 +32016,7 @@ C.hkEnding = function (g, h, p, t, n, salt) { DAYG = g || DAYG; if (!g || !h || 
   const pre = h._hk && h._hk.d === day(g) ? h._hk : null;
   if (w === 'yes') { h._hk = {d: day(g), safe: false, yes: true}; return pick(YES, salt + 'hky') + (safeCup ? ' Только отвар пустоцвета ещё в тебе — эти дни он не пустит. Ты знаешь это и всё равно держишь его.' : ''); }
   /* беречься: быстрый и пылкий иногда не успевает */
-  const miss = pre ? !pre.safe : t === 'quick' && hsh(salt + 'miss') % 4 === 0;
+  const miss = false; /* Ник 11.12: «беречься работает идеально для предохранения» */
   h._hk = {d: day(g), safe: !miss, yes: false}; return pick(miss ? MISS : NO, salt + 'hkn'); };
 /* ---------- понести: беречься — нет; хочу — вдвое чаще ---------- */
 const today = (g, h) => h && h._hk && h._hk.d === day(g) ? h._hk : null;
@@ -32022,7 +32024,7 @@ const noKid = (g, h) => { const x = today(g, h); return x ? !!x.safe : !!(h && h
 const wantKid = (g, h) => { const x = today(g, h); return x ? !!x.yes : !!(h && h.sex === 'f' && wishOf(h) === 'yes'); };
 /* решить заранее — до того, как игра бросит кости на дитя (kvAfter → kvMaybeKid идёт раньше текста ночи) */
 if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { DAYG = g || DAYG; try { if (g && h && h.sex === 'f' && h.kind !== 'merc' && o && o.p && o.p.sex === 'm' && wishOf(h) !== 'fate') { const w = wishOf(h);
-    const t = C.manLove ? C.manLove(g, Object.assign({}, o.ref || {}, {n: o.p.n, sex: 'm'})) : 'steady', miss = w === 'no' && t === 'quick' && hsh(String(o.p.n) + day(g) + h.id + 'miss') % 4 === 0;
+    const t = C.manLove ? C.manLove(g, Object.assign({}, o.ref || {}, {n: o.p.n, sex: 'm'})) : 'steady', miss = false;
     h._hk = {d: day(g), safe: w === 'no' && !miss, yes: w === 'yes'}; } } catch (e) {} return ka0.apply(this, arguments); }; }
 if (C.kvMaybeKid) { const mk0 = C.kvMaybeKid; C.kvMaybeKid = function (g, h) { DAYG = g || DAYG; if (noKid(g, h)) return null; const r = mk0.apply(this, arguments); if (!r && wantKid(g, h)) return mk0.apply(this, arguments); return r; }; }
 if (C.kidsNight) { const kn0 = C.kidsNight; C.kidsNight = function (g, key) { DAYG = g || DAYG; let hh = null; try { const rr = (g.folkRel || {})[key]; hh = rr && (g.heroes || []).find(x => x.id === rr.who); } catch (e) {}

@@ -20519,8 +20519,9 @@ C.grimeWash = (h, d) => { if (!h) return; if (d == null || d >= 99) delete h.gri
 C.grimeWord = h => { const s = C.grimeStage(h); return s ? fill(T.grime[s], {h}) : ''; };
 const washAll = g => team(g).forEach(h => C.grimeWash(h));
 /* тепло ли купаться */
-C.kvWarm = g => { const s = C.seasonOf ? C.seasonOf(g) : 'summer', d = C.seasonDay && C.CAMPS[g.camp] && C.CAMPS[g.camp].free ? C.seasonDay(g) : 45;
-  return s === 'summer' || (s === 'spring' && d > 45) || (s === 'autumn' && d <= 30); };
+/* Ник 11.12: «купаться в любом озере, если погода не зимняя» — не зима и не снег с метелью */
+C.kvWarm = g => { const s = C.seasonOf ? C.seasonOf(g) : 'summer', w = C.weather ? C.weather(g) : 'clear';
+  return s !== 'winter' && w !== 'snow' && w !== 'blizzard'; };
 /* вода рядом: брод, мельница, клетка реки или соседняя */
 C.kvWater = g => {
   const n = nodeOf(g); if (n && ['брод', 'мельница', 'промысел'].includes(n.kind)) return true;

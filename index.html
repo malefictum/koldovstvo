@@ -35106,6 +35106,12 @@ const COME = {
   winter: ['Ночью лёг снег и больше не сошёл. Реки встали, и санный путь открылся. Зима.', 'Ударил мороз, дым из труб стоит столбом. Зима пришла надолго.'],
 };
 C.SEASON_NAME = NAME;
+/* месяцы (Ник 11.12: «придумай месяцам названия славянские»): по три на время года, по тридцать дней; год начинается с весны */
+C.MONTHS = ['березозол', 'цветень', 'травень', 'червень', 'липец', 'серпень', 'вересень', 'листопад', 'грудень', 'студень', 'сечень', 'лютый'];
+C.MONTH_SEASON = ['spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter', 'winter', 'winter'];
+C.monthIdx = g => Math.floor((Math.max(1, (g && g.day) || 1) - 1) / 30) % 12;
+C.monthName = g => (g && C.CAMPS[g.camp] && C.CAMPS[g.camp].free) ? C.MONTHS[C.monthIdx(g)] : '';
+C.monthCap = g => { const m = C.monthName(g); return m ? m[0].toUpperCase() + m.slice(1) : ''; };
 const isFree = g => !!(g && C.CAMPS[g.camp] && C.CAMPS[g.camp].free);
 C.seasonAt = day => ORDER[Math.floor(Math.max(0, (day || 1) - 1) / C.SEASON_DAYS) % 4];
 C.seasonDay = g => ((Math.max(1, g.day || 1) - 1) % C.SEASON_DAYS) + 1;
@@ -53280,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110149"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110149"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110149"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110149"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110149"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110431"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110431"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110431"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110431"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110431"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54094,7 +54100,7 @@ function renderTop() {
   const foodH = C.foodDays && !C.FOOD_OFF ? (NET() ? myHeroes() : C.alive(g)) : [];
   const foodMin = foodH.length ? Math.min(...foodH.map(h => C.foodDays(h))) : null, hungry = foodH.some(h => h.hunger > 0);
   const foodSpan = foodMin == null ? '' : `<span class="food ${hungry || foodMin < 1 ? 'bad' : foodMin < 3 ? 'warn' : ''}" title="${esc(foodH.map(h => `${h.name}: еды на ${C.foodDays(h)} дн.${h.hunger ? `, голодает ${h.hunger}-й день` : ''}`).join('; '))}">Еда <b>${hungry ? 'голод' : String(foodMin).replace('.', ',') + ' дн.'}</b><i class="fbar"><i style="width:${Math.min(100, Math.round(foodMin / 7 * 100))}%"></i></i></span>`;
-  meta.innerHTML = `<span>${FREE_SEASON() ? `<b>${FREE_SEASON()[0].toUpperCase() + FREE_SEASON().slice(1)}</b>, ` : ''}День <b>${g.day}</b>, ${C.timeName(g)}${C.weatherText ? ', ' + esc(C.weatherText(g)) : ''}${FREE_SEASON() && C.holidayStatus && C.holidayStatus(g) ? ' · ' + esc(C.holidayStatus(g)) : ''}</span>${foodSpan}${C.fatigue && C.fatigue(g) ? `<span class="food ${C.fatigue(g) >= 2 ? 'bad' : 'warn'}" title="Без сна: проверки и удары с помехой${C.fatigue(g) >= 2 ? ', на шаг медленнее' : ''}. Снимается ночлегом.">Отряд <b>${esc(C.FATIGUE_RU[C.fatigue(g)])}</b></span>` : ''}${C.partyLoad && C.alive(g).length ? (() => { const L = C.partyLoad(g); return `<span class="food ${L.tier >= 3 ? 'bad' : L.tier >= 1 ? 'warn' : ''}" title="${esc(C.loadText(g) + (L.why ? '. ' + L.why : ''))}">Ноша <b>${esc(C.weightWord(L.load))}</b> из ${esc(C.weightWord(L.cap))}<i class="fbar"><i style="width:${Math.min(100, Math.round(L.ratio * 100))}%"></i></i></span>`; })() : ''}<span>${g.net ? 'Мой кошель' : 'Кошель'} <b>${esc(R.priceText(g.purse))}</b></span>${g.fallen.length ? `<button type="button" class="mlink" data-act="fallen" title="Летопись павших">Павших <b>${g.fallen.length}</b></button>` : ''}${C.escorts && C.escorts(g).length ? `${C.escorts(g).map(e => `<span>${C.escortVerb(C.ESCORT[e.id])} <b>${esc(C.ESCORT[e.id].acc || C.ESCORT[e.id].name)}</b></span>`).join('')}` : ''}${NET() ? `<span>Ведёт <b style="color:${pcol(leader())}">${esc(pname(leader()))}</b></span>` : ''}`;
+  meta.innerHTML = `<span>${FREE_SEASON() ? `<b>${FREE_SEASON()[0].toUpperCase() + FREE_SEASON().slice(1)}</b>, ${C.monthName ? C.monthName(g) + ', ' : ''}` : ''}День <b>${g.day}</b>, ${C.timeName(g)}${C.weatherText ? ', ' + esc(C.weatherText(g)) : ''}${FREE_SEASON() && C.holidayStatus && C.holidayStatus(g) ? ' · ' + esc(C.holidayStatus(g)) : ''}</span>${foodSpan}${C.fatigue && C.fatigue(g) ? `<span class="food ${C.fatigue(g) >= 2 ? 'bad' : 'warn'}" title="Без сна: проверки и удары с помехой${C.fatigue(g) >= 2 ? ', на шаг медленнее' : ''}. Снимается ночлегом.">Отряд <b>${esc(C.FATIGUE_RU[C.fatigue(g)])}</b></span>` : ''}${C.partyLoad && C.alive(g).length ? (() => { const L = C.partyLoad(g); return `<span class="food ${L.tier >= 3 ? 'bad' : L.tier >= 1 ? 'warn' : ''}" title="${esc(C.loadText(g) + (L.why ? '. ' + L.why : ''))}">Ноша <b>${esc(C.weightWord(L.load))}</b> из ${esc(C.weightWord(L.cap))}<i class="fbar"><i style="width:${Math.min(100, Math.round(L.ratio * 100))}%"></i></i></span>`; })() : ''}<span>${g.net ? 'Мой кошель' : 'Кошель'} <b>${esc(R.priceText(g.purse))}</b></span>${g.fallen.length ? `<button type="button" class="mlink" data-act="fallen" title="Летопись павших">Павших <b>${g.fallen.length}</b></button>` : ''}${C.escorts && C.escorts(g).length ? `${C.escorts(g).map(e => `<span>${C.escortVerb(C.ESCORT[e.id])} <b>${esc(C.ESCORT[e.id].acc || C.ESCORT[e.id].name)}</b></span>`).join('')}` : ''}${NET() ? `<span>Ведёт <b style="color:${pcol(leader())}">${esc(pname(leader()))}</b></span>` : ''}`;
   party.innerHTML = C.alive(g).concat(g.mercs).map(h => `<div class="chip${g.net && ownerOf(h.id) ? ' own' : ''}" data-hero="${h.id}" title="${esc(h.name)}${g.net && ownerOf(h.id) ? ' — ' + esc(pname(ownerOf(h.id))) : ''}"${g.net && ownerOf(h.id) ? ` style="--pc:${pcol(ownerOf(h.id))}"` : ''}>${heroFace(h, '')}${C.dndbHas && C.dndbHas(h) ? '<i class="udal" title="Удаль: призвать её можно перед любой попыткой — пойдёт с преимуществом"></i>' : ''}<div><div>${esc(h.name)}${h.kind === 'merc' ? ' · наём' : ''}</div><div class="bar"><i style="width:${Math.max(0, 100 * h.hp / h.hpMax)}%"></i></div>${R.powerMax(h) ? `<div class="bar pw"><i style="width:${100 * h.power / Math.max(1, R.powerMax(h))}%"></i></div>` : ''}${C.spiritOf && C.spiritOf(h) ? `<div class="chfood sp${C.spiritOf(h) > 0 ? ' up' : ' bad'}" title="${esc(C.spiritText(h))}">дух: ${C.spiritWord(h, C.spiritOf(h))}</div>` : ''}${C.foodDays && !C.FOOD_OFF && h.kind !== 'merc' ? (fd => `<div class="chfood food ${h.hunger || fd < 1 ? 'bad' : fd < 3 ? 'warn' : ''}" title="Еды на ${String(fd).replace('.', ',')} дн.">${h.hunger ? 'голод' : 'еда ' + String(fd).replace('.', ',') + ' дн.'}</div>`)(C.foodDays(h)) : ''}${C.heroStatus ? chipStat(C.heroStatus(g, h).filter(x => !/^в постели:/.test(x.t) && !/голод/.test(x.t) && !(/устал|измотан|валится/.test(x.t)))) : ''}</div></div>`).join('');
   if (g && !NETG()) { if (foodMin != null && foodMin < 2) tip1('food'); if (C.partyLoad && C.partyLoad(g).tier >= 1) tip1('load'); if (C.fatigue && C.fatigue(g) >= 1) tip1('tired'); }
   if (g.seasonNews && SEASON_SEEN !== g.day + g.seasonNews) { SEASON_SEEN = g.day + g.seasonNews; const sn = C.SEASON_NAME[g.seasonNews] || ''; toast(`Пришла ${sn}`.replace('Пришла лето', 'Пришло лето')); if (!NETG()) delete g.seasonNews; if (WM && WM.refit && WM.seasonK && WM.seasonK !== SEASON()) try { WM.refit(); } catch (e) {} }
@@ -56505,7 +56511,7 @@ function showMap() {
     ${edges.map(e => { const a = P(e[0]), b = P(e[1]); const cur = e[0] === g.loc || e[1] === g.loc; return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${cur ? '#6b3b12' : '#8a7356'}" stroke-width="${cur ? .9 : .6}" stroke-dasharray="${e[2] === 'forest' ? '1.6 1' : '0'}"/>`; }).join('')}
     ${nodes.map(n => { const reach = routes.some(r => r.to === n.id), cur = n.id === g.loc; return `<g data-node="${n.id}" style="cursor:${reach || cur ? 'pointer' : 'default'}"><circle cx="${n.x}" cy="${n.y}" r="${cur ? 3 : 2.2}" fill="${cur ? '#9b3226' : reach ? '#6b3b12' : '#8a7356'}" stroke="#2a2018" stroke-width=".4"/><text x="${n.x}" y="${n.y - 3.6}" text-anchor="middle" font-size="3" font-family="Alegreya SC" fill="#2a2018" font-weight="700">${esc(n.name)}</text><text x="${n.x}" y="${n.y + 5.4}" text-anchor="middle" font-size="2.2" font-family="Alegreya" fill="#5b4a38">${esc(n.kind)}</text></g>`; }).join('')}
    </svg></div>
-   <div class="side"><h3>${esc(here.name)}</h3><div class="info">День ${g.day}, ${C.timeName(g)}. ${C.isNight(g) ? 'Ночью на дорогах опаснее.' : ''}</div>
+   <div class="side"><h3>${esc(here.name)}</h3><div class="info">${C.monthCap && C.monthCap(g) ? C.monthCap(g) + ', д' : 'Д'}ень ${g.day}, ${C.timeName(g)}. ${C.isNight(g) ? 'Ночью на дорогах опаснее.' : ''}</div>
     <button class="btn primary" id="m-enter">Войти: ${esc(here.name)}</button>
     ${routes.map(r => `<button class="btn" data-go="${r.to}">В ${esc(P(r.to).name)} · ${esc(TER[r.terrain] || r.terrain)}, ${r.time === 1 ? 'четверть дня' : r.time === 2 ? 'полдня' : r.time + ' четв.'}</button>`).join('')}
     <button class="btn" id="m-camp">${g.restPlan ? 'Вернуться к стоянке' : 'Встать на привал'}</button>
@@ -56606,7 +56612,7 @@ function showHexMap() {
    <div class="side">${NET() ? `<div class="info lead"><i class="pdot" style="background:${pcol(leader())}"></i>${lead ? 'Вы ведёте отряд.' : `Ведёт ${esc(pname(leader()))}. Щелчок по карте — метка для всех.`}</div>` : ''}${(() => { const nw = NETG() ? [] : g.lastNews || []; if (!NETG()) g.lastNews = null; return nw.length ? `<div class="news">${nw.map(esc).join(' ')}</div>` : ''; })()}<h3>${esc(node ? camp.map.nodes[node].name : T.name[0].toUpperCase() + T.name.slice(1))}</h3>
     ${C.escorts(g).map(e => { const d = C.ESCORT[e.id], n = camp.map.nodes[d.to]; return `<div class="info esc"><span class="ui-i i-people"></span><span>${C.escortVerb(d)} <b>${esc(d.acc || d.name)}</b> — в «${esc(n ? n.name : '?')}»${d.dl ? `, до ${e.day + d.dl}-го дня` : ''}. Дело закроется, когда отряд остановится там.</span></div>`; }).join('')}
     ${C.pkList ? C.pkList(g).map(p => `<div class="info esc"><span class="ui-i i-people"></span><span>Ведёте пленн${p.sex === 'f' ? 'ицу' : 'ого'}: <b>${esc(p.n || p.name || '')}</b>${C.pkStageWord ? ' — ' + esc(C.pkStageWord(p)) : ''}. Поговорить — на привале или в месте.</span></div>`).join('') : ''}
-    <div class="info" id="m-where">День ${g.day}, ${C.timeName(g)}. ${here.road ? 'На дороге.' : esc(T.word[0].toUpperCase() + T.word.slice(1)) + '.'} ${C.isNight(g) ? 'Ночью опаснее.' : ''}</div>
+    <div class="info" id="m-where">${C.monthCap && C.monthCap(g) ? C.monthCap(g) + ', д' : 'Д'}ень ${g.day}, ${C.timeName(g)}. ${here.road ? 'На дороге.' : esc(T.word[0].toUpperCase() + T.word.slice(1)) + '.'} ${C.isNight(g) ? 'Ночью опаснее.' : ''}</div>
     ${node ? `<button class="btn primary" id="m-enter" ${dis}>Войти: ${esc(camp.map.nodes[node].name)}</button>` : ''}
     ${(() => { if (g.ended) return `<div class="info fin">Сага края пройдена. <button class="btn small" id="m-endch">Закончить главу</button></div>`; const f = finalHint(); return f ? `<div class="info fin">★ Финал: <b>${esc(f.name)}</b> — «${esc(f.label)}»${f.here ? '. Вы на месте — войдите.' : ` <button class="btn small" ${dis} data-goto="${f.id}">Идти туда</button>`}</div>` : ''; })()}
     ${!node && (here.folk || (C.shrineOn && C.shrineOn(g, here))) && W.folkName && !NETG() ? `<button class="btn primary" id="m-folk" ${dis}>Зайти: ${esc(W.folkName(here))}</button>` : ''}
@@ -56984,7 +56990,7 @@ function walkTo(target) {
     WM.stepDur = dur;
     const res = withPurse(leader(), () => W.step(g, cell, i === p.length - 1));
     if (!res && g.day * 4 + g.time > q0) roadNote(cell);
-    const mw = $('#m-where'); if (mw) { const T1 = W.T[cell.t] || W.T.meadow; mw.textContent = `День ${g.day}, ${C.timeName(g)}. В пути: ${cell.road ? 'по дороге' : T1.word}.`; }
+    const mw = $('#m-where'); if (mw) { const T1 = W.T[cell.t] || W.T.meadow; mw.textContent = `${C.monthCap && C.monthCap(g) ? C.monthCap(g) + ', д' : 'Д'}ень ${g.day}, ${C.timeName(g)}. В пути: ${cell.road ? 'по дороге' : T1.word}.`; }
     drawWorld(); renderTop();
     if (NETH()) { SCR = {k: 'map', walking: true, dur}; publish(); }
     if (res) { WM.walking = false; const sk2 = $('#wskip'); if (sk2) sk2.hidden = true; save();
@@ -57033,7 +57039,7 @@ function drawClock() {
   k.strokeStyle = '#7a1f14'; k.lineWidth = 4; k.beginPath(); k.moveTo(cx, cy); k.lineTo(cx + Math.cos(a) * R0 * 0.9, cy + Math.sin(a) * R0 * 0.9); k.stroke();
   k.fillStyle = '#3a2614'; k.beginPath(); k.arc(cx, cy, 5, 0, Math.PI * 2); k.fill();
   const hh = Math.floor(H), day = g.day || 1 + Math.floor((WM.clockH - 6) / 24); // день — как в шапке: ночь — конец того же дня (было «День 494» на часах при «День 495» вверху)
-  $('#wclk-d').textContent = 'День ' + day; $('#wclk-t').textContent = ['ночь', 'ночь', 'ночь', 'ночь', 'рассвет', 'рассвет', 'утро', 'утро', 'утро', 'утро', 'утро', 'утро', 'полдень', 'день', 'день', 'день', 'день', 'день', 'вечер', 'вечер', 'вечер', 'сумерки', 'ночь', 'ночь'][hh] + ' · ' + (hh + 1) + '-й час';
+  $('#wclk-d').textContent = (C.monthCap && C.monthCap(Object.assign({}, g, {day})) ? C.monthCap(Object.assign({}, g, {day})) + ', день ' : 'День ') + day; $('#wclk-t').textContent = ['ночь', 'ночь', 'ночь', 'ночь', 'рассвет', 'рассвет', 'утро', 'утро', 'утро', 'утро', 'утро', 'утро', 'полдень', 'день', 'день', 'день', 'день', 'день', 'вечер', 'вечер', 'вечер', 'сумерки', 'ночь', 'ночь'][hh] + ' · ' + (hh + 1) + '-й час';
 }
 /* какая фишка у отряда: все герои с конями — верхом; запряжённая повозка — с телегой; есть скотина — с вьючными; иначе пешком */
 function partyTok() { try { const pa = C.packAnimals ? C.packAnimals(g) : null; if (!pa) return 'foot'; const hs = C.alive(g);
@@ -58341,6 +58347,30 @@ const HEAD_CACHE = new Map(), HAIR_CACHE = new Map(); window.__kldvHeads = () =>
 function hexRGB(h) { const n = parseInt(String(h).slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
 function tileCv(name) { const t = ATLAS.heads[name]; const cv = document.createElement('canvas'); cv.width = t[2]; cv.height = t[3]; cv.getContext('2d').drawImage(IMG.heads, t[0], t[1], t[2], t[3], 0, 0, t[2], t[3]); return cv; }
 /* тон листа (#7A5A3A) или старых волос тела -> цвет портрета: яркость пикселя относительно средней яркости волос сохраняется */
+/* Ник 11.12: «тёмные пряди за плечами — где-то при обрезке налагал». У тел без готовой маски (плясуньи, ночные бабочки, банщицы)
+   старая нарисованная причёска торчала из-за новой головы. Маска — по самому рисунку: цвет волос берём с макушки старой головы;
+   пряди, что выходят на край фигуры (за ними пусто), — стираем; поверх тела не трогаем (там лиф и бусы того же цвета). */
+function autoHair(x, px, py, fw, fh, fit, ht, nx0, ny0, nw, nh) {
+  const hw = fit[2] * fw, cx = px + fit[0] * fw, top = py + fit[1] * fh, W = x.canvas.width, Y1 = Math.min(x.canvas.height, Math.ceil(Math.max(top + hw * 1.75, ny0 + nh))), H = Y1; if (W < 4 || H < 4) return;
+  const d = x.getImageData(0, 0, W, H), p = d.data;
+  /* где ляжет новая голова (её непрозрачные точки) */
+  const hm = document.createElement('canvas'); hm.width = W; hm.height = H; const hx2 = hm.getContext('2d'); hx2.drawImage(ht, nx0, ny0, nw, nh); const ha = hx2.getImageData(0, 0, W, H).data;
+  const mean = (xa, xb, ya, yb, sk) => { let n = 0, R = 0, G = 0, B = 0; for (let y = Math.max(0, Math.round(ya)); y < Math.min(H, Math.round(yb)); y++) for (let xx = Math.max(0, Math.round(xa)); xx < Math.min(W, Math.round(xb)); xx++) { const i = (y * W + xx) * 4; if (p[i + 3] > 150 && (!sk || (isSkin(p[i], p[i + 1], p[i + 2], 255) && p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114 > 105))) { R += p[i]; G += p[i + 1]; B += p[i + 2]; n++; } } return n < 6 ? null : [R / n, G / n, B / n]; };
+  let Hc = mean(cx - hw * 0.3, cx + hw * 0.3, top, top + hw * 0.16), Sk = mean(cx - hw * 0.25, cx + hw * 0.25, top + hw * 0.35, top + hw * 1.0, 1) || mean(0, W, top + hw * 1.2, H, 1) || [200, 150, 125]; Hc = Hc || [55, 42, 38];
+  const dist = (i, c) => Math.abs(p[i] - c[0]) + Math.abs(p[i + 1] - c[1]) + Math.abs(p[i + 2] - c[2]);
+  const L = i => p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114, hl = Hc[0] * 0.299 + Hc[1] * 0.587 + Hc[2] * 0.114;
+  let any = false;
+  /* 1. голова: старое выше подбородка новой головы и вне её — долой (рожки, венки, кудри); шея посередине остаётся */
+  const chin = ny0 + nh * 0.8;
+  for (let y = 0; y < H && y < chin; y++) for (let xx = 0; xx < W; xx++) { const i = (y * W + xx) * 4; if (!p[i + 3] || ha[i + 3] > 140) continue; if (y > top + hw * 0.7 && Math.abs(xx - cx) < hw * 0.28 && isSkin(p[i], p[i + 1], p[i + 2], 255)) continue; p[i + 3] = 0; any = true; }
+  /* 2. ниже: пряди — тёмное, похожее на волосы, связанное с пустотой вокруг (заливка), и только у плеч */
+  const isH = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx, i = k * 4; if (p[i + 3] < 12) { isH[k] = 2; continue; }
+    if (Math.abs(xx - cx) > hw * 1.7 || ha[i + 3] > 140) continue; if (Math.abs(xx - cx) > hw * 0.6 && y < top + hw * 1.35 && !(isSkin(p[i], p[i + 1], p[i + 2], 255) && dist(i, Sk) < 120)) { isH[k] = 1; continue; } if (Math.abs(xx - cx) < hw * 0.3 && dist(i, Hc) > 45) continue; if (isSkin(p[i], p[i + 1], p[i + 2], 255) && (dist(i, Sk) < 140 || (L(i) > 78 && dist(i, Hc) > 40))) continue; if (L(i) < Math.max(hl + 45, 115) || p[i + 3] < 200) isH[k] = 1; }
+  const Q = []; for (let k = 0; k < W * H; k++) if (isH[k] === 2) Q.push(k);
+  while (Q.length) { const k = Q.pop(), y = (k / W) | 0, xx = k % W; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = xx + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const n = ny * W + nx; if (isH[n] !== 1) continue; isH[n] = 2; p[n * 4 + 3] = 0; any = true; Q.push(n); } }
+  if (any) x.putImageData(d, 0, 0);
+}
 function recolorHair(px, mk, hair, lum0) {
   const [tr, tg, tb] = hexRGB(hair);
   for (let i = 0; i < px.length; i += 4) { const w = mk[i] / 255; if (w < 0.02 || px[i + 3] < 4) continue;
@@ -58468,13 +58498,14 @@ function headComp(u, L, fname, a, tc) {
     const x = cv.getContext('2d');
     if (tc) x.drawImage(tc, 0, 0, fw, fh, px, py, fw, fh); else x.drawImage(IMG.heroes, a[0], a[1], fw, fh, px, py, fw, fh);
     // пряди старой причёски, что торчали бы из-за новой головы, — в прозрачность
-    const er = HT['er_' + fname]; if (er) { x.globalCompositeOperation = 'destination-out'; x.drawImage(IMG.heads, er[0], er[1], er[2], er[3], px + fit[4], py + fit[5], er[2], er[3]); x.globalCompositeOperation = 'source-over'; }
+    let ht = hairTile(hk, hp.hair); try { ht = skinMatch(ht, tc || IMG.heroes, tc ? [0, 0, fw, fh] : a, [hx, hy, hw, hh], hk + '|' + hp.hair + '|' + fname + '|' + (tc ? L.tint : '')); } catch (e) {}
+    const er = HT['er_' + fname]; if (!er && /^f_(court|dancer|leaf|under)/.test(L.base)) try { autoHair(x, px, py, fw, fh, fit, ht, px + hx, py + hy, hw, hh); } catch (e) {}
+    if (er) { x.globalCompositeOperation = 'destination-out'; x.drawImage(IMG.heads, er[0], er[1], er[2], er[3], px + fit[4], py + fit[5], er[2], er[3]); x.globalCompositeOperation = 'source-over'; }
     // косы и волосы, нарисованные на теле, — тем же цветом, что и голова
     const bh = HT['bh_' + fname], bl = ATLAS.headlum && ATLAS.headlum.body && ATLAS.headlum.body[L.base];
     if (bh && bl) { const bx = px + fit[6], by = py + fit[7], d = x.getImageData(bx, by, bh[2], bh[3]), m = tileCv('bh_' + fname).getContext('2d').getImageData(0, 0, bh[2], bh[3]);
       recolorHair(d.data, m.data, hp.hair, bl); x.putImageData(d, bx, by); }
     /* Ник 11.12: «с цветом кожи на головах промашка» — кожу головы подгоняем под кожу тела: среднее по лицу, что было нарисовано на теле, и по новой голове */
-    let ht = hairTile(hk, hp.hair); try { ht = skinMatch(ht, tc || IMG.heroes, tc ? [0, 0, fw, fh] : a, [hx, hy, hw, hh], hk + '|' + hp.hair + '|' + fname + '|' + (tc ? L.tint : '')); } catch (e) {}
     x.drawImage(ht, px + hx, py + hy, hw, hh);
     hc = {cv, px, py};
   } catch (e) { hc = null; }
