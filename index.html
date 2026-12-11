@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110543"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110543"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110543"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110543"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110543"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110551"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110551"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110551"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110551"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110551"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58406,9 +58406,12 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
   let n = 0, R = 0, G = 0, B = 0; for (let i = 0; i < p.length; i += 4) { const y = (i / 4 / W) | 0, xx = (i / 4) % W; const chest = dead ? xx > W * 0.45 : y > top + H * 0.1 && y < top + H * 0.45; if (chest && p[i + 3] > 200 && !isG(i) && p[i] > 120 && p[i] > p[i + 2] + 50) { R += p[i]; G += p[i + 1]; B += p[i + 2]; n++; } }
   const sk = n ? [R / n, G / n, B / n] : [206, 148, 118], LIN = [232, 222, 198], M = new Uint8Array(W * H), GM = new Uint8Array(W * H);
   for (let k = 0; k < W * H; k++) GM[k] = isG(k * 4) ? 1 : 0;
+  /* где кончается верх купальника: последний просвет без зелёного между верхом и низом */
+  let ySplit = top + H * 0.41; { const rows = []; for (let y = 0; y < H; y++) { let c = 0; for (let xx = 0; xx < W; xx++) c += GM[y * W + xx]; if (c > 2) rows.push(y); }
+    let best = null; for (let i = 0; i + 1 < rows.length; i++) { const a2 = rows[i], b2 = rows[i + 1]; if (b2 - a2 > 2 && a2 > top + H * 0.3 && b2 < top + H * 0.6 && (!best || b2 > best[1])) best = [a2, b2]; } if (best) ySplit = (best[0] + best[1]) / 2; }
   let gl = 0, gn = 0; for (let i = 0; i < p.length; i += 4) if (isG(i)) { const l = p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114; if (l > 60) { gl += l; gn++; } } const L0 = gn ? gl / gn : 92;
   for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx, i = k * 4; if (!isG(i)) continue;
-    const lum = p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114, upper = dead ? xx > W * 0.58 : y < top + H * 0.41, skin = mode === 'top' && upper;
+    const lum = p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114, upper = dead ? xx > W * 0.58 : y < ySplit, skin = mode === 'top' && upper;
     if (skin && lum < L0 * 0.75) { M[k] = 1; continue; } if (skin) M[k] = 3; /* тёмный край и завязки на голом — заполним соседней кожей */
     const base = skin ? sk : LIN, f = skin ? 0.4 + 0.58 * Math.min(1.3, lum / L0) : Math.min(1.15, lum / L0) * 0.88;
     p[i] = Math.min(255, base[0] * f); p[i + 1] = Math.min(255, base[1] * f); p[i + 2] = Math.min(255, base[2] * f); }
@@ -58417,7 +58420,7 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
     if (p[i + 1] >= p[i] - 6 && p[i + 1] > p[i + 2] + 2) { const l = (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) / 255; p[i] = 150 * l + 70; p[i + 1] = 138 * l + 62; p[i + 2] = 112 * l + 50; } }
   /* края чашек и завязки (серо-зелёные, не насыщенные) рядом с зелёным — тоже под кожу */
   if (mode === 'top') { let D = M.slice(); for (let it = 0; it < 4; it++) { const E = D.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (D[k]) continue; if (D[k - 1] || D[k + 1] || D[k - W] || D[k + W]) E[k] = 4; } D = E; }
-    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx, i = k * 4; if (M[k] || D[k] !== 4 || p[i + 3] < 150) continue; const up = dead ? xx > W * 0.55 : y < top + H * 0.42; if (!up) continue;
+    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx, i = k * 4; if (M[k] || D[k] !== 4 || p[i + 3] < 150) continue; const up = dead ? xx > W * 0.55 : y < ySplit + 1; if (!up) continue;
       if ((p[i + 1] >= p[i] - 12 && p[i + 1] >= p[i + 2] - 2) || p[i] - p[i + 2] < 72) M[k] = 1; }
     /* бретели до самой шеи: бледные (не телесные) линии внутри фигуры выше чашек */
     for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx, i = k * 4; if (M[k] || p[i + 3] < 200) continue; const up = dead ? xx > W * 0.6 : y < top + H * 0.3; if (!up) continue;
@@ -58454,7 +58457,14 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
   if (mode === 'top') for (let pass2 = 0; pass2 < 2; pass2++) { const q = new Uint8ClampedArray(p); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!M[k]) continue; for (let ch = 0; ch < 3; ch++) { let v = 0, c = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150) continue; v += q[j + ch]; c++; } if (c) p[k * 4 + ch] = v / c; } } }
   /* Ник 11.12: «вот линия важного контура» — у каждой груди одна дуга: бок, низ и внутренний край к ложбинке; всё прочее от чашек — затереть */
-  if (mode === 'top' && !dead) { const lab = new Int32Array(W * H), comps = []; let nl = 0;
+  /* светлые полоски от краёв чашек (у ложбинки) — к средней коже вокруг; руку и контур не трогаем */
+  if (mode === 'top' && !dead) { let Zd = GM.slice(); for (let it = 0; it < 3; it++) { const E = Zd.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!Zd[k] && (Zd[k - 1] || Zd[k + 1] || Zd[k - W] || Zd[k + W])) E[k] = 1; } Zd = E; }
+    const lum = j => p[j] * 0.299 + p[j + 1] * 0.587 + p[j + 2] * 0.114;
+    for (let pass = 0; pass < 2; pass++) { const q = new Uint8ClampedArray(p); for (let y = 2; y < H - 2; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx, i = k * 4; if (!Zd[k] || q[i + 3] < 200 || y > top + H * 0.42) continue;
+        let r = 0, g2 = 0, b = 0, c = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { if (!dx && !dy) continue; const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150) continue; r += q[j]; g2 += q[j + 1]; b += q[j + 2]; c++; }
+        if (c < 12) continue; const mL = (r * 0.299 + g2 * 0.587 + b * 0.114) / c, L0 = q[i] * 0.299 + q[i + 1] * 0.587 + q[i + 2] * 0.114, sat = (q[i] - q[i + 2]) / Math.max(1, q[i]);
+        if (L0 > mL + 10 && sat < 0.36) { p[i] = r / c; p[i + 1] = g2 / c; p[i + 2] = b / c; } } } }
+  if (false) { const lab = new Int32Array(W * H), comps = []; let nl = 0;
     for (let k0 = 0; k0 < W * H; k0++) { if (!GM[k0] || lab[k0] || ((k0 / W) | 0) > top + H * 0.42) continue; nl++; const st = [k0]; lab[k0] = nl; let c = {id: nl, n: 0, y0: H, y1: 0, px: []};
       while (st.length) { const k = st.pop(), y = (k / W) | 0, xx = k % W; c.n++; c.px.push(k); if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
         for (const n2 of [k - 1, k + 1, k - W, k + W]) { if (n2 < 0 || n2 >= W * H || lab[n2] || !GM[n2]) continue; const y2 = (n2 / W) | 0; if (y2 > top + H * 0.42) continue; lab[n2] = nl; st.push(n2); } }
@@ -58462,7 +58472,7 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
     comps.sort((a2, b2) => b2.n - a2.n); const cups = comps.slice(0, 2).filter(c => c.n > 20);
     /* 1) затереть всё вокруг чашек (бледные края, остатки окантовки) — сильное размытие по коже */
     const Z = new Uint8Array(W * H); cups.forEach(c => c.px.forEach(k => { Z[k] = 1; }));
-    for (let it = 0; it < 3; it++) { const E = Z.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!Z[k] && (Z[k - 1] || Z[k + 1] || Z[k - W] || Z[k + W])) E[k] = 1; } Z.set(E); }
+    for (let it = 0; it < (pose === 'cast' || pose === 'atk' ? 1 : 3); it++) { const E = Z.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!Z[k] && (Z[k - 1] || Z[k + 1] || Z[k - W] || Z[k + W])) E[k] = 1; } Z.set(E); }
     for (let pass = 0; pass < 5; pass++) { const q = new Uint8ClampedArray(p); for (let y = 2; y < H - 2; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx, i = k * 4; if (!Z[k] || q[i + 3] < 200) continue;
         let edge = false; for (const n2 of [k - 1, k + 1, k - W, k + W]) if (q[n2 * 4 + 3] < 150) edge = true; if (edge) continue;
         let r = 0, g2 = 0, b = 0, c = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const Y = y + dy, X = xx + dx; if (Y < 0 || X < 0 || Y >= H || X >= W) continue; const j = (Y * W + X) * 4; if (q[j + 3] < 150 || q[j] - q[j + 2] < 45) continue; r += q[j]; g2 += q[j + 1]; b += q[j + 2]; c++; }
@@ -58476,15 +58486,15 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
      виден только внутренний край и низ); «соски можно закрыть иконкой маленького сердечка» */
   if (mode === 'top' && !dead) try { let sx = 0, n2 = 0; for (let k = 0; k < W * H; k++) if (GM[k] && ((k / W) | 0) <= top + H * 0.42) { sx += k % W; n2++; }
     if (n2 > 30) { const cl = sx / n2, side = [[0, cl], [cl, W]].map(([a2, b2]) => { let s2 = 0, sy = 0, n3 = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; for (let k = 0; k < W * H; k++) { if (!GM[k]) continue; const xx = k % W, y = (k / W) | 0; if (y > top + H * 0.42 || xx < a2 || xx >= b2) continue; s2 += xx; sy += y; n3++; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-        return n3 > 10 ? {mx: s2 / n3, my: sy / n3, x0, x1, y0, y1} : null; });
+        return n3 > 10 ? {mx: s2 / n3, my: sy / n3, x0, x1, y0, y1, n3} : null; });
       const LC = `rgba(${sk[0] * 0.42 | 0},${sk[1] * 0.3 | 0},${sk[2] * 0.26 | 0},`, lw = Math.max(0.7, W * 0.011);
-      side.forEach((c, si) => { if (!c) return; const rx = (c.x1 - c.x0) * 0.5, ry = rx * 0.78, ex = (c.x0 + c.x1) / 2, ey = c.y1 + 1 - ry;
+      const big = Math.max(...side.map(c => c ? c.n3 : 0)); side.forEach((c, si) => { if (true || !c || pose === 'cast' || c.n3 < big * 0.45) return; const rx = (c.x1 - c.x0) * 0.5, ry = rx * 0.78, ex = (c.x0 + c.x1) / 2, ey = c.y1 + 1 - ry;
         /* ближняя (правая на рисунке) — от ложбинки вниз и вправо; дальняя — от бока вниз и к ложбинке */
         const [a0, a1] = si === 0 ? [Math.PI * 1.04, -Math.PI * 0.03] : [Math.PI * 1.06, Math.PI * 0.12];
         x.save(); x.lineCap = 'round';
         x.beginPath(); x.ellipse(px + ex, py + ey + lw * 0.8, rx, ry, 0, a0, a1, true); x.strokeStyle = LC + '0.18)'; x.lineWidth = lw * 2.6; x.stroke();
         x.beginPath(); x.ellipse(px + ex, py + ey, rx, ry, 0, a0, a1, true); x.strokeStyle = LC + '0.6)'; x.lineWidth = lw; x.stroke(); x.restore(); });
-      const hs = Math.max(2.4, W * 0.034); side.forEach(c => { if (!c) return; const hx = px + c.mx, hy = py + c.my + (c.y1 - c.y0) * 0.12; x.save(); x.beginPath(); x.moveTo(hx, hy + hs * 0.9); x.bezierCurveTo(hx - hs * 1.3, hy + hs * 0.1, hx - hs * 0.9, hy - hs * 0.9, hx, hy - hs * 0.2); x.bezierCurveTo(hx + hs * 0.9, hy - hs * 0.9, hx + hs * 1.3, hy + hs * 0.1, hx, hy + hs * 0.9); x.closePath();
+      const hs = Math.max(2.4, W * 0.034); side.forEach(c => { if (!c || (pose === 'cast' && c.n3 < big)) return; const hx = px + c.mx, hy = py + c.my + (c.y1 - c.y0) * 0.12; { const kx = Math.round(c.mx), ky = Math.round(c.my + (c.y1 - c.y0) * 0.12); let on = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = (ky + dy) * W + kx + dx; if (q >= 0 && q < W * H && GM[q]) on++; } if (on < 4) return; } x.save(); x.beginPath(); x.moveTo(hx, hy + hs * 0.9); x.bezierCurveTo(hx - hs * 1.3, hy + hs * 0.1, hx - hs * 0.9, hy - hs * 0.9, hx, hy - hs * 0.2); x.bezierCurveTo(hx + hs * 0.9, hy - hs * 0.9, hx + hs * 1.3, hy + hs * 0.1, hx, hy + hs * 0.9); x.closePath();
         x.fillStyle = '#c8243a'; x.fill(); x.lineWidth = Math.max(0.6, hs * 0.22); x.strokeStyle = 'rgba(70,10,20,.85)'; x.stroke(); x.restore(); }); } } catch (e) {}
 }
 function autoHair(x, px, py, fw, fh, fit, ht, nx0, ny0, nw, nh) {
