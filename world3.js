@@ -28028,6 +28028,7 @@ Object.entries(V).forEach(([id, v]) => {
   ['D1_YOUNG', 'D1_CHILD', 'FACE_ELDER', 'FACE_KID'].forEach(k => { const L = C[k]; if (L && L.includes(b) && !L.includes(id)) L.push(id); });
 });
 C.faceBase = id => (V[id] ? V[id][4] : id);
+C.faceTag = id => (V[id] ? V[id][5] : null);   // пометка волос двойника: l светлые, r рыжие, b каштан
 C.faceVary = (id, key) => { const L = C.FACE_VAR[id]; if (!L || !L.length || key == null) return id; const all = [id].concat(L); return all[hs(key + '~v') % all.length]; };
 /* лицо по ремеслу: пулы ремёсел уже с двойниками; одно и то же лицо раньше выпадало многим — теперь двойник по человеку */
 const fr0 = C.D1 && C.D1.faceRole;

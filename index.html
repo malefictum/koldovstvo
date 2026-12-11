@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111555"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111555"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111555"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111555"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111555"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111603"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111603"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111603"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111603"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111603"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53898,6 +53898,14 @@ H.PALETTE = ['#1c1814', '#2e2620', '#3a2a1e', '#4a3220', '#5a3e28', '#6a4a2e', '
 const M_ROWS = [1, 2, 3, 4, 5, 6, 7, 8], F_ROWS = [9, 10, 11, 12, 13, 14];
 /* у волхва длинная борода нарисована на груди тела: голова — только из бородатых, чтобы борода шла от лица */
 const BEARD_ONLY = {volhv: [3, 8, 3, 2, 5, 7]};
+/* Ник 11.12: «напротив портрета Марка стоит бородатый» — у перекрашенных двойников лица (pg11c, pa01r…) своя строка не заведена:
+   голова — как у исходного лица, цвет волос — по пометке двойника (светлые / рыжие / каштан) */
+const VAR_HAIR = {l: '#c8a96a', r: '#b0502a', b: '#5a3e28'};
+function faceOf(id) {
+  if (!id) return null; if (H.FACE[id]) return H.FACE[id];
+  const C = G.C, b = C && C.faceBase ? C.faceBase(id) : String(id).replace(/[a-z]$/, ''), f = H.FACE[b]; if (!f) return null;
+  const t = (C && C.faceTag && C.faceTag(id)) || (C && C.FACE_AGE && C.FACE_AGE[id] && C.FACE_AGE[id].hair); return [f[0], (t && VAR_HAIR[t]) || f[1]];
+}
 function hash(s) { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 /* седой цвет: светлый и почти без оттенка */
 H.gray = hex => { const n = parseInt(String(hex).slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return Math.max(r, g, b) > 120 && Math.max(r, g, b) - Math.min(r, g, b) < 24; };
@@ -53906,7 +53914,7 @@ H.mix = (a, b, t) => { const p = x => parseInt(String(x).slice(1), 16), A = p(a)
 H.pick = function (u, base) {
   if (!base || base === 'f_oka') return null;   // жрица в плате — лицо в плате и остаётся
   const fem = /^f_|^vedunya$/.test(base);
-  const ref = u && u.ref, f = u && ((u.portrait && H.FACE[u.portrait]) || (ref && ref.faceRoot && H.FACE[ref.faceRoot]));
+  const ref = u && u.ref, f = u && (faceOf(u.portrait) || (ref && ref.faceRoot && faceOf(ref.faceRoot)));
   const seed = hash((u && (u.ref && u.ref.id || u.id)) || (u && u.name) || (u && u.portrait) || base);
   let row = f ? f[0] : null, hair = f ? f[1] : H.PALETTE[seed % H.PALETTE.length];
   /* годы (Ник 25.11): голова на поле стареет вместе с героем — в 40–55 волосы с проседью, с 55 — серебро; старик без бороды
@@ -58408,7 +58416,7 @@ function drawHero(u, p, H0) {
   /* Ник 11.12: нагота (взрослый режим, после близости и в бане) — готовое тело с его эскиза, только стоя */
   if (L && isHeadless(L) && underMode(u, L) === 'top' && A[L.base + '_n_stand']) L = Object.assign({}, L, {base: L.base + '_n'});
   /* Ник 11.12: наряд, натянутый на тело своей стати (tools_fit_outfit.py) — у крупной куклы в сцене */
-  else if (L && u.__doll && !/__/.test(L.base)) { let bd = null; try { bd = C.buildOf && C.buildOf(g, u.ref || u); } catch (e) {} const vk = bd && L.base + '__' + bd + '_stand'; if (vk && (A[vk] || (ATLAS.dolls && ATLAS.dolls[vk] && IMG.dolls))) L = Object.assign({}, L, {base: L.base + '__' + bd}); }
+  else if (L && u.__doll && !/__/.test(L.base)) { let bd = (/^[mf]_under_([a-z]+)$/.exec(L.base) || [])[1] || null; /* Ник 11.12: нижнее — стать уже в имени (m_under_dorodny), иначе у мужчины в сцене старый мелкий кадр с бахромой */ if (!bd) try { bd = C.buildOf && C.buildOf(g, u.ref || u); } catch (e) {} const vk = bd && L.base + '__' + bd + '_stand'; if (vk && (A[vk] || (ATLAS.dolls && ATLAS.dolls[vk] && IMG.dolls))) L = Object.assign({}, L, {base: L.base + '__' + bd}); }
   const DA = /__/.test(L && L.base || '') && ATLAS.dolls && IMG.dolls ? ATLAS.dolls : null;
   const dead = u.dead || u.down;
   let pose = dead ? 'dead' : (u.pose === 'cast' ? 'cast' : u.pose === 'atk' ? 'atk' : u.pose === 'walk' ? 'walk' : 'stand');
@@ -58431,8 +58439,9 @@ function drawHero(u, p, H0) {
     ctx.drawImage(IMG.cloaks, ca[0], ca[1], ca[2], ca[3], hx - cw * CLOAK.ox, y0 + an0.head[1] * H + w0 * CLOAK.oy, cw, Math.min(ch, H * CLOAK.maxh)); ctx.restore(); }
   const tc0 = DA && !A[fname] ? dollSprite(fname, a) : L.tint && TINT_BASE.test(L.base) ? tintSprite(fname, a, L.tint) : null, tc = (L.wear && !DA && wearSprite(fname, a, tc0, L)) || tc0;
   const hc = headComp(u, L, fname, a, tc);
-  const body = () => { if (hc) { blitAt(hc.cv, [0, 0, hc.cv.width, hc.cv.height], x0 - hc.px * Wd / a[2], y0 - hc.py * H / a[3], hc.cv.width * Wd / a[2], hc.cv.height * H / a[3]);
-      const nbm = u.__doll && ATLAS.nudes && IMG.nudes && /^f_under_([a-z]+)_n_stand$/.exec(fname), nbr = nbm && ATLAS.nudes['nb_' + nbm[1]];
+  const body = () => { if (hc) { const nbm = u.__doll && ATLAS.nudes && IMG.nudes && /^f_under_([a-z]+)_n_stand$/.exec(fname), nbr = nbm && ATLAS.nudes['nb_' + nbm[1]];
+      /* Ник 11.12: под чётким голым телом старый мелкий кадр выглядывал светлой каймой по бедру — при чёткой голове его не рисуем вовсе */
+      if (!(nbr && hc.hi)) blitAt(hc.cv, [0, 0, hc.cv.width, hc.cv.height], x0 - hc.px * Wd / a[2], y0 - hc.py * H / a[3], hc.cv.width * Wd / a[2], hc.cv.height * H / a[3]);
       if (nbr) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(IMG.nudes, nbr[0], nbr[1], nbr[2], nbr[3], x0, y0, Wd, H); ctx.imageSmoothingQuality = sm0; }   // чёткое голое тело поверх кадра
       if (hc.hi) { const q = hc.hi, sm = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(q.cv, x0 + (q.X - hc.px) * Wd / a[2], y0 + (q.Y - hc.py) * H / a[3], q.W * Wd / a[2], q.H * H / a[3]); ctx.imageSmoothingQuality = sm; } }
     else if (tc) blitAt(tc, [0, 0, a[2], a[3]], x0, y0, Wd, H); else blitAt(IMG.heroes, a, x0, y0, Wd, H); };
