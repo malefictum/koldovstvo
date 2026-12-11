@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111643"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111643"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111643"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111643"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111643"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111646"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111646"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111646"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111646"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111646"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55697,7 +55697,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
      Ритм — от сцены: всплеск в начале (влюблённость, радость встречи) гаснет за ~10 с; вдохи неровные, изредка глубокий вздох. */
   const BH = 0.27, BR = 0.64;
   const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
-  const BRE = sexS ? [1.25, 1.032] : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
+  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [1.45 - 0.35 * HT, 1.026 + 0.01 * HT]   /* жарче — чаще и глубже */ : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
   const SPIKE = sexS ? 0 : bedS ? 0.35 : moodS === 'heart' ? 0.9 : moodS === 'smile' ? 0.6 : 0;
   const CUT = sexS && nu ? 0.86 : 1;   // Ник: во время близости — ниже, но чтобы талия была видна
   const ADULT = !!(C.adultOn && C.adultOn());
@@ -55752,7 +55752,7 @@ function dollFrame(st, now) {
   const sp = st.spike * Math.exp(-t / 8), P = st.P / (1 + sp) * st.pmul;
   st.ph += dt / P; if (Math.floor(st.ph) !== st.cyc) { st.cyc = Math.floor(st.ph); st.depth = 0.8 + Math.random() * 0.4; st.pmul = st.sex ? 1 : 0.9 + Math.random() * 0.2;
     if (!st.sex && now > st.nextSigh) { st.depth = 2.1; st.pmul = 1.6; st.nextSigh = now + 15000 + Math.random() * 15000; st.kick = 0.9 + Math.random() * 0.5; }   // вздох — грудь тоже вздрагивает
-    if (st.sex && st.BB) st.kick = 2.0 + Math.random() * 0.8; }   /* Ник 11.12: «в близости активнее — видно её аккуратные прыжки вверх-вниз»: толчок на каждый такт ритма */
+    if (st.sex && st.BB) { const ht = C._sexHeat != null ? C._sexHeat : 0.45; st.kick = 0.6 + ht * 2.1 + Math.random() * (0.2 + ht * 0.4); } }   /* Ник 11.12: «в близости — её аккуратные прыжки вверх-вниз; слабым, а чем жарче — сильнее»: толчок на каждый такт, сила от жара ночи (C._sexHeat) */
   /* вдох короче выдоха (примерно 42 на 58): плавный подъём, долгий спуск */
   const f = st.ph - Math.floor(st.ph), fu = f < 0.42 ? f / 0.42 * 0.5 : 0.5 + (f - 0.42) / 0.58 * 0.5, b = Math.sin(Math.PI * fu) ** 2, amp = st.amp * (1 + 0.6 * sp) * st.depth;
   const s = 1 + amp * b, dy = (s - 1) * (st.sy - st.sh);
@@ -55776,7 +55776,7 @@ function dollFrame(st, now) {
     for (let rep = 0; rep < 2; rep++) for (const q of B.P) { const c2 = 2 * Math.sqrt(q.k) * q.z;
       q.vy += (q.k * (body + swayY * 1.2 - q.y) - c2 * q.vy) * DT; q.y += q.vy * DT;
       q.vx += (q.k * 0.8 * (bodyX - q.x) - c2 * 1.1 * q.vx) * DT; q.x += q.vx * DT; }
-    const dyB = B.P.map(q => { const d = q.y - swayY - body * 0.35; return d; }), dxB = B.P.map(q => (q.x - bodyX) * 0.8);
+    const LY = B.ry * 0.45, LX = B.rx * 0.3, dyB = B.P.map(q => Math.max(-LY, Math.min(LY, q.y - swayY - body * 0.35))), dxB = B.P.map(q => Math.max(-LX, Math.min(LX, (q.x - bodyX) * 0.8)));   // без разрывов: сдвиг не дальше края области капли
     for (let i = 0; i < 2; i++) if (Math.abs(dyB[i]) > 0.12 || Math.abs(dxB[i]) > 0.12) any = true;
     if (any) { const RX = B.rx, RYb = B.ry * 0.9, RYt = B.ry * 1.9, Y = yb => st.sy - (st.sy - yb) * s;
       const BRS = B.br.map(([bx, byb, an]) => [bx, Y(byb), an]);

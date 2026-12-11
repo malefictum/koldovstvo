@@ -7212,5 +7212,9 @@ G.C = C;
 (function (G) {
   const C = G.C; if (!C) return;
   const mark = f => function () { const r = f.apply(this, arguments); try { if (r) C._sexTick = Date.now(); } catch (e) {} return r; };
+  /* Ник 11.12: «слабым, а чем жарче — сильнее»: жар ночи для кукол сцены — от вида ночи (холодная … голодная) */
+  const HEAT = {cold: 0.1, usual: 0.45, forest: 0.6, hot: 0.85, wild: 0.9, hungry: 1};
+  if (C.nightGen) { const ng = C.nightGen; C.nightGen = function (g, h, mode) { const r = ng.apply(this, arguments); try { if (r) C._sexHeat = HEAT[mode] != null ? HEAT[mode] : 0.45; } catch (e) {} return r; }; }
+  if (C.nightShort) { const ns = C.nightShort; C.nightShort = function () { const r = ns.apply(this, arguments); try { if (r) C._sexHeat = 0.3; } catch (e) {} return r; }; }
   if (C.nightGen) C.nightGen = mark(C.nightGen); if (C.nightShort) C.nightShort = mark(C.nightShort); if (C.nightHeat) C.nightHeat = mark(C.nightHeat);
 })(typeof window !== 'undefined' ? window : globalThis);
