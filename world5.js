@@ -1532,7 +1532,7 @@ G.C = C;
 /* Колдовство — взрослый пласт под замком (Ник 6.12: «Мы прячем всё, что было по эротике. Включаем это в опцию, которая отключена
    по умолчанию и доступна, если герой хоть раз прошёл основную кампанию «Мёртвая вода». Вместо этого он будет видеть короткие
    сообщения: ночь прошла и тому подобное, как было ранее»).
-   • C.adultOn() — пласт включён: настройка «kldv-adult» = on и «Мёртвая вода» хоть раз пройдена («kldv-dwdone»).
+   • C.adultOn() — пласт включён: настройка «kldv-adult» = on и сага пройдена до конца — «Суд над капищами» («kldv-suddone», с 11.12; прежде — «Мёртвая вода»).
      Вне браузера (тесты, сборка) — включён, чтобы проверки генераторов шли как прежде.
    • Выключен: ночи из генератора (C.nightGen, C.nightHeat — и всё, что на них навешано: вера, некромант, позы, лесные вместе,
      второй акт) — не пишутся; остаётся прежняя короткая строка, а где строки не было — «ночь прошла». Флирт и вульгарности в отряде,
@@ -1543,10 +1543,16 @@ G.C = C;
 const R = G.R, C = G.C;
 if (!R || !C) return;
 const LS = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };
-C.adultUnlocked = () => { const ls = LS(); if (!ls) return true; try { return ls.getItem('kldv-dwdone') === '1'; } catch (e) { return false; } };
+/* Ник 11.12 (вечер): «пока игрок не прошёл первый раз — этих квестов нет вовсе и всех событий тоже; финал кампании „Суд над капищами“
+   — это конец и возможность включить режим». Замок — «kldv-suddone»; кто уже включал взрослый режим прежде (тестеры) — не запираем. */
+const sudMark = () => { const ls = LS(); if (!ls) return; try { if (ls.getItem('kldv-gate2') !== '1') { if (ls.getItem('kldv-adult') === 'on' && ls.getItem('kldv-dwdone') === '1') ls.setItem('kldv-suddone', '1'); ls.setItem('kldv-gate2', '1'); } } catch (e) {} };
+sudMark();
+C.adultUnlocked = () => { const ls = LS(); if (!ls) return true; try { return ls.getItem('kldv-suddone') === '1'; } catch (e) { return false; } };
 C.adultOn = () => { const ls = LS(); if (!ls) return C.ADULT_TEST !== false; try { return ls.getItem('kldv-adult') === 'on' && C.adultUnlocked(); } catch (e) { return false; } };
-const markDw = g => { const ls = LS(); if (!ls || !g) return; try { if (ls.getItem('kldv-dwdone') === '1') return; const ch = g.chron || {}, done = (ch.done || []).map(x => typeof x === 'string' ? x : x && x.id);
-  const later = (C.SAGA || []).indexOf(g.camp) > 0; if (done.includes('dead_water') || later) ls.setItem('kldv-dwdone', '1'); } catch (e) {} };
+const markDw = g => { const ls = LS(); if (!ls || !g) return; try { if (ls.getItem('kldv-dwdone') === '1' && ls.getItem('kldv-suddone') === '1') return; const ch = g.chron || {}, done = (ch.done || []).map(x => typeof x === 'string' ? x : x && x.id);
+  const later = (C.SAGA || []).indexOf(g.camp) > 0; if (done.includes('dead_water') || later) ls.setItem('kldv-dwdone', '1'); } catch (e) {}
+  try { if (ls.getItem('kldv-suddone') === '1') return; const done = ((g.chron || {}).done || []).map(x => typeof x === 'string' ? x : x && x.id);
+    if (done.includes('sud') || (g.camp === 'sud' && ((g.quests || {}).main || {}).stage >= 6)) ls.setItem('kldv-suddone', '1'); } catch (e) {} };
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
 const pk = (L, s) => L[hsh(s) % L.length];
@@ -7217,4 +7223,76 @@ G.C = C;
   if (C.nightGen) { const ng = C.nightGen; C.nightGen = function (g, h, mode) { const r = ng.apply(this, arguments); try { if (r) C._sexHeat = HEAT[mode] != null ? HEAT[mode] : 0.45; } catch (e) {} return r; }; }
   if (C.nightShort) { const ns = C.nightShort; C.nightShort = function () { const r = ns.apply(this, arguments); try { if (r) C._sexHeat = 0.3; } catch (e) {} return r; }; }
   if (C.nightGen) C.nightGen = mark(C.nightGen); if (C.nightShort) C.nightShort = mark(C.nightShort); if (C.nightHeat) C.nightHeat = mark(C.nightHeat);
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* family_gate.js */
+/* Колдовство — семейный режим (Ник 11.12, вечер): «в не взрослом режиме никаких вообще секса с банщицами, никаких банщиков (по
+   цепочкам — банщица просто парит), никакого публичного дома и квестов с ними новых не появляется — просто нет кнопок и нет событий;
+   никаких случайных сексов ни с кем, только с женой». «Пока игрок не прошёл первый раз (финал „Суда над капищами“) — этих квестов
+   нет вовсе и всех событий тоже». «Если есть цепочки с баней и весёлым домом — там просто есть банщица и игра в триньку во втором
+   с высокими ставками». «Вывеску оставь».
+   • C.familyMode() — взрослый пласт не включён (adult_gate.js: замок до «Суда над капищами»).
+   • Ночь — только с супругом (дома, в корчме с женой, у костра с венчанным): кнопки ночей с кем-то ещё убраны, события-соблазны
+     не случаются (нечаянный соблазн, лесная ворожба в бане, спутник под одеялом, женатый ухажёр, гостья после выступления,
+     уединение с невенчанным спутником, ночь с любовницей в корчме).
+   • Баня — помыться, попариться, банщица (банщик) парит и разминает; «заиграть» нет.
+   • Весёлый дом — та же вывеска, внутри только тринька по высоким ставкам; вышибала у двери.
+   Модуль — последний в списке world: его обёртки внешние. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.CAMPS) return;
+const FAM = () => !(C.adultOn && C.adultOn());
+C.familyMode = FAM;
+const HIGH = 5;   // весёлый дом: вход за стол — впятеро против корчмы
+
+/* ---------- кнопки ---------- */
+const BAN = [/^Остаться на ночь/, /Остаться у него на ночь/, /: заиграть с банщи/, /за долгий пар/, /^Поддаться/, /пар густеет/,
+  /^Пойти с (ним|ней)/, /корчма опустеет/, /^Провести с (ним|ней) вечер/, /: прийти$/, /Позвать в воду|Позвать искупаться/,
+  /: принять приглашение$/, /: позвать молодца|: к знатным гулякам|: к вышибале|: к весёлым девицам|: к лучшей в доме/,
+  /у хозяйки — |«служанк|по её плану/, /^Банщи(к|ца) из-под полы/];
+C.familyBan = BAN;
+/* своя (свой): венчанная (r.st 'wed'), лесная жена, или имя совпадает с супругом героя */
+const first = n => String(n || '').split(' ')[0];
+const ownSpouse = (g, r) => { try { if (!r) return false; if (r.st === 'wed') return true; if (C.kvForestW && C.kvForestW(r)) return true;
+  const h = (g.heroes || []).find(x => x.id === r.hid); return !!(h && h.spouse && first(h.spouse.n) === first(r.n)); } catch (e) { return false; } };
+C.familySpouse = ownSpouse;
+const lab = c => String((c && (c.label || c.t)) || '');
+const nodeScene = g => { try { const n = C.CAMPS[g.camp].map.nodes[g.loc]; return (n && n.scene) || 'map'; } catch (e) { return 'map'; } };
+
+/* весёлый дом без девиц: тринька по-крупному */
+const VES_LINES = {folk: 'За дубовой дверью — гомон, смех и стук костяшек. В нижней горнице длинные столы, на них свечи и рассыпанное серебро: здесь играют в триньку по-крупному. Вход за стол — серебром, ставки растут быстро, и проигрываются тут целыми возами. У двери стоит вышибала и смотрит, чтобы никто не ушёл с чужими деньгами.',
+  imp: 'За резной дверью — гомон и звон монет. В зале столы под зелёным сукном: здесь играют в триньку по-крупному, ставки здесь такие, что купцы закладывают лавки. У двери стоит вышибала и смотрит, чтобы никто не ушёл с чужими деньгами.'};
+const vesFam = g => {
+  const L = C.kvLand ? C.kvLand(g) : 'folk', lines = [['n', VES_LINES[L] || VES_LINES.folk]];
+  const ch = [];
+  let who = []; try { who = C.trkWho ? C.trkWho(g) : []; } catch (e) {}
+  if (C.trkOpen && who.length) ch.push({fam: 1, t: 'Сесть за триньку — по высоким ставкам', do: g2 => { g2.kvLast = null; return C.trkOpen(g2, {high: HIGH, ret: 'kv_vesely'}) || 'kv_vesely'; }});
+  else ch.push({fam: 1, t: 'Сесть за триньку — по высоким ставкам', dis: 'за столами пусто — игроки сходятся к вечеру'});
+  ch.push({fam: 1, t: 'Уйти', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return nodeScene(g2); }});
+  return {title: L === 'imp' ? 'Дом приятных бесед' : 'Весёлый дом', bg: 'town', art: 'tavern_night_song', lines, choices: ch};
+};
+
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  if (!FAM() || !g) return so0.apply(this, arguments);
+  try { if (g.tempt) delete g.tempt; if (g.lureCur) delete g.lureCur; if (g.clSlip && !g.clSlip.res) g.clSlip = null; } catch (e) {}
+  if (id === 'kv_vesely') { const camp = C.CAMPS[g.camp], raw = camp && camp.scenes && camp.scenes.kv_vesely; if (raw) { camp.scenes.kv_vesely = vesFam; try { const sc = so0.apply(this, arguments); if (sc) { const own = vesFam(g); sc.lines = own.lines; sc.choices = (sc.choices || []).filter(c => c && c.fam); delete sc.face; } return sc; } finally { camp.scenes.kv_vesely = raw; } } }   // только своё: ни девиц, ни их хозяйки
+  const sc = so0.apply(this, arguments);
+  if (id === 'kv_local' && C.kvLocOf && ownSpouse(g, C.kvLocOf(g, g.kvCur))) return sc;   // у своей жены (лесной, венчанной) — всё как было
+  try { if (sc && Array.isArray(sc.choices)) sc.choices = sc.choices.filter(c => !BAN.some(rx => rx.test(lab(c)))); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc;
+};
+
+/* ---------- события и пути к ночи ---------- */
+if (C.kvGuestRoll) { const gr0 = C.kvGuestRoll; C.kvGuestRoll = function () { if (FAM()) return null; return gr0.apply(this, arguments); }; }
+if (C.kvCampOk) { const co0 = C.kvCampOk; C.kvCampOk = function () { if (FAM()) return false; return co0.apply(this, arguments); }; }
+if (C.campPairs) { const cp0 = C.campPairs; C.campPairs = function () { const out = cp0.apply(this, arguments) || []; return FAM() && Array.isArray(out) ? out.filter(x => !(x && x.kv)) : out; }; }
+if (C.innLoveWhy) { const iw0 = C.innLoveWhy; C.innLoveWhy = function () { if (FAM()) return 'нельзя'; return iw0.apply(this, arguments); }; }
+if (C.charmNight) { const cn0 = C.charmNight; C.charmNight = function () { if (FAM()) return null; return cn0.apply(this, arguments); }; }
+['clAfter', 'clDrink'].forEach(k => { if (!C[k]) return; const f0 = C[k]; C[k] = function (g) { const r = f0.apply(this, arguments); try { if (FAM() && g && g.clSlip && !g.clSlip.res) g.clSlip = null; } catch (e) {} return r; }; });
+if (C.TL_EV) ['kv_husband'].forEach(k => { const E = C.TL_EV[k]; if (!E || E._fam) return; const ok0 = E.ok; E.ok = function () { if (FAM()) return false; return ok0 ? ok0.apply(this, arguments) : true; }; E._fam = 1; });
+/* страховка: если какая-то тропа всё же дошла до ночи не с супругом — без последствий (детей, молвы, ревности) */
+if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { if (FAM() && !(o && o.loc && C.kvLocOf && ownSpouse(g, C.kvLocOf(g, o.loc)))) return []; return ka0.apply(this, arguments); }; }
+G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

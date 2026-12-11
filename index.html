@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111834"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111834"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111834"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111834"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111834"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111928"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111928"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111928"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111928"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111928"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -53969,7 +53969,9 @@ const CAMP_OF = () => C.CAMPS[g && g.camp ? g.camp : C.SAGA[0]];
 const startScene = () => { const c = CAMP_OF(), n = g && c.map.nodes[g.loc]; return n ? n.scene : c.start; };
 /* Ник 6.12: «если игрок хоть раз прошёл кем-то из героев Мёртвую воду — взрослый режим доступен всем героям в любом мире».
    Смотрим во все летописи всех саг (и в части сохранений): где «Мёртвая вода» закрыта или поход ушёл дальше — помечаем навсегда. */
-function dwScan() { try { if (localStorage.getItem('kldv-dwdone') === '1') return true; const later = (C.SAGA || []).slice(1);
+function dwScan() { try { if (localStorage.getItem('kldv-suddone') !== '1') for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = localStorage.getItem(k) || '';
+    if (/"done"\s*:\s*\[[^\]]*"sud"/.test(v) || (/"camp"\s*:\s*"sud"/.test(v) && /"main"\s*:\s*\{[^{}]*"stage"\s*:\s*6/.test(v))) { localStorage.setItem('kldv-suddone', '1'); break; } } } catch (e) {}   /* Ник 11.12: взрослый режим — после «Суда над капищами» */
+  try { if (localStorage.getItem('kldv-dwdone') === '1') return true; const later = (C.SAGA || []).slice(1);
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = localStorage.getItem(k); if (!v || v.length < 10) continue;
     if (/"dead_water"/.test(v) && /"done"\s*:\s*\[[^\]]*"dead_water"/.test(v)) { localStorage.setItem('kldv-dwdone', '1'); return true; }
     const m = v.match(/"camp"\s*:\s*"([a-z_0-9]+)"/); if (m && later.includes(m[1])) { localStorage.setItem('kldv-dwdone', '1'); return true; } } } catch (e) {} return false; }
@@ -55667,7 +55669,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P && !paintSceneDolls.wait) { paintSceneDolls.wait = 1; P.then(() => { paintSceneDolls.wait = 0; if (IMG.dolls && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   /* Ник 11.12: «наготу можно показывать в диалоге после близости и в постельном — во взрослом режиме, оба партнёра смотрят друг на друга» */
   /* Ник 11.12: «во время секса фигурки близко друг к другу» — сцена, где только что звучала близость (C._sexTick ставят генераторы ночи) */
-  const sexS = !!(C.adultOn && C.adultOn()) && !!C._sexTick && Date.now() - C._sexTick < 3000;
+  const sexS = !!(C.adultOn && C.adultOn()) && (!!(sc && sc.__sexS) || (!!C._sexTick && Date.now() - C._sexTick < 3000)); if (sexS && sc) sc.__sexS = 1;   /* Ник 11.12: «во время секса она одета» — пока догружались листы тел, отметка близости успевала остыть; теперь держится за сценой */
   const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS);
   const pl = bed && g.plCur && g.pillow && g.pillow[g.plCur.key];
   /* Ник 11.12: «где тело банщика и вышибалы» — у них нет лица (только текст): кукла по имени и месту, лицо — постоянное для этого человека */
@@ -55735,7 +55737,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
     const now = performance.now();
     if (BB) { BB.bust = bust; BB.free = FREE(base); BB.flip = !!c0.__flip;
       BB.P = BB.br.map((b, i) => ({y: 0, vy: 0, x: 0, vx: 0, k: (120 - 60 * bust) * DRESS(base)[1] * (i ? 0.92 : 1), z: Math.max(0.42, DRESS(base)[2] || 0)})); }   // тяжелее — медленнее; ткань — гасит колебания
-    DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: 1.6 + Math.random() * 0.9 + (moodS === 'heart' ? 0.8 : moodS === 'smile' ? 0.4 : 0),   /* Ник 11.12 (вечер, по записи пяти сил): толчок каждый раз при появлении — между «заметнее» и «сильно»; на радости и влюблённости — сильнее */
+    DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: (() => { const k0 = 0.55 + Math.random() * 0.35 + (moodS === 'heart' ? 0.3 : moodS === 'smile' ? 0.15 : 0), id = (fem && cls) + '|' + (hero && hero.id), T = (DOLL_KICK[id] || 0); DOLL_KICK[id] = Date.now(); return Date.now() - T < 20000 ? k0 * 0.3 : k0; })(),   /* Ник 11.12: «при нажатии на разговор грудь сильно прыгает — амплитуды меньше»: толчок мягче, а при каждой новой реплике той же сцены — едва заметный */   /* Ник 11.12 (вечер, по записи пяти сил): толчок каждый раз при появлении — между «заметнее» и «сильно»; на радости и влюблённости — сильнее */
       P: sexS && nu && !fem ? 1.45 - 0.55 * HT : BRE[0], amp: BRE[1] - 1,   /* ускорена только героиня (Ник: «вдвое быстрее именно её») */ spike: SPIKE, sex: sexS && !!nu, sway: 0, bk: sexS && nu && fem ? 1 + 2 * HT : 1,   /* Ник 11.12: «покачивание не надо» — только вверх-вниз */ soft: ADULT ? 0.2 : 0.32});
     dollLoop(); return {el, src}; };
   const cvn = nu ? dollCrop(nu, W * 2, H * 2, true, sexS) : null; NW = cvn ? Math.round(cvn.width / 2) : W;   // ширина собеседника — герой встаёт рядом, а не поверх
@@ -55744,6 +55746,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   if (cvn) mk(cvn, 'npc', nu.sex === 'f', 0.55, nu.look && nu.look.base);
 }
 /* кадр кукол сцены: дыхание, вздох, упругая грудь, ритм близости */
+const DOLL_KICK = {};
 const DOLL_ANIM = new Set(); let DOLL_RAF = 0; window.__dollAnim = DOLL_ANIM;   // для проверок
 const DOLL_STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 function dollLoop() { if (DOLL_RAF) return; const tick = now => { DOLL_RAF = 0; for (const st of DOLL_ANIM) { if (!st.el.isConnected) { DOLL_ANIM.delete(st); continue; } if (now - st.last >= 32 || !st.drawn) dollFrame(st, now); } if (DOLL_ANIM.size && !DOLL_STILL) DOLL_RAF = requestAnimationFrame(tick); }; DOLL_RAF = requestAnimationFrame(tick); }

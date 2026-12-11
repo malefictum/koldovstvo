@@ -24459,10 +24459,11 @@ C.trkClose = function (g) {
 };
 
 /* ======================= открыть стол ======================= */
-C.trkOpen = function (g) {
+C.trkOpen = function (g, o) {
   if (!canPlay(g)) return null;
   const who = C.trkWho(g); if (!who.length) return null;
-  const ante = C.trkAnte(g, who);
+  const ante = r10(C.trkAnte(g, who) * ((o && o.high) || 1));   /* Ник 11.12: весёлый дом в семейном режиме — тринька по высоким ставкам */
+  S(g).ret = (o && o.ret) || null;
   const seats = [{hero: 1, name: 'вы', kosh: 0}].concat(who.map((p, i) => seatOf(g, p, ante, i + 1)));
   const T = {v: 1, id: 't' + Math.floor(R.rand() * 1e9).toString(36), net: g.net ? 1 : 0, loc: g.loc, camp: g.camp, day: g.day || 1, ante, ceil: ante * K().CEIL, seats, dealer: Math.floor(R.rand() * seats.length), hands: 0, heroWon: 0, log: [], phase: 'seat', hid: null, purse0: g.purse || 0};
   S(g).cur = T;
@@ -24529,7 +24530,7 @@ C.trkDrawLabel = drawLabel;
 const act = (a, v) => g2 => { const r = C.trkAct(g2, a, v); if (r && r.caught) return 'trk_table'; return 'trk_table'; };
 SC.trk_table = g => {
   const T = T_(g);
-  if (!T) return {title: TX.title, bg: 'tavern', lines: [['n', 'Карты собраны, стол пуст.']], choices: [{t: 'Назад', trk: 'back', free: 1, do: () => 'folk_tavern'}]};
+  if (!T) return {title: TX.title, bg: 'tavern', lines: [['n', 'Карты собраны, стол пуст.']], choices: [{t: 'Назад', trk: 'back', free: 1, do: g2 => (S(g2).ret || 'folk_tavern')}]};
   const V = view(g, T), ch = [], H = T.hand, me = V.me;
   const lines = T.log.filter(l => seesLog(l, me)).slice(-10).map(l => ['n', l.k === 'o' ? `${l.who}: «${l.text}»` : l.text]);
   const P = g2 => (me >= 0 ? purseOf(g2, T_(g2) || T, me) : 0);
@@ -24537,10 +24538,10 @@ SC.trk_table = g => {
     if: g2 => (g2.net && T.net ? (h.gold || 0) : (g2.purse || 0)) >= T.ante * K().SIT_MIN, off: 'не хватает серебра на игру', do: g2 => { C.trkSit(g2, h.id); return 'trk_table'; }});
   if (T.phase === 'seat') {
     myHeroes(g).forEach(h => ch.push(sitCh(h)));
-    ch.push({t: 'Не садиться', trk: 'back', do: g2 => { if (!(T_(g2) || {}).net || !heroSeats(T_(g2)).length) S(g2).cur = null; return 'folk_tavern'; }});
+    ch.push({t: 'Не садиться', trk: 'back', do: g2 => { if (!(T_(g2) || {}).net || !heroSeats(T_(g2)).length) S(g2).cur = null; return S(g2).ret || 'folk_tavern'; }});
   } else if (me < 0) {   // смотрит со стороны: можно подсесть (со следующей раздачи) или отойти
     if (T.net && T.phase !== 'end' && !C.trkBanned(g)) myHeroes(g).filter(h => !T.seats.some(x => x.hero && !x.gone && x.hid === h.id)).forEach(h => ch.push(Object.assign(sitCh(h), {hint: 'со следующей раздачи'})));
-    ch.push({t: 'Отойти от стола', trk: 'back', do: g2 => 'folk_tavern'});
+    ch.push({t: 'Отойти от стола', trk: 'back', do: g2 => (S(g2).ret || 'folk_tavern')});
   } else if (drawMine(g, T)) {
     for (let m = 0; m < 8; m++) ch.push({t: drawLabel(H.cards[me], m), trk: 'draw', v: m, do: g2 => { C.trkAct(g2, 'draw', m); return 'trk_table'; }});
     ch.push({t: 'Встать из-за стола', trk: 'leave', do: act('leave')});
@@ -24572,11 +24573,11 @@ SC.trk_table = g => {
     ch.push({t: 'Драться', trk: 'fight', do: g2 => ({battle: C.trkFightSpec(g2, 'shuler')})});
   } else if (T.phase === 'end') {
     if (T.res) { lines.push(['n', headFor(g, T)]); T.res.rel.forEach(r => lines.push(['n', r.text])); T.res.lines.forEach(x => lines.push(['n', x])); if (T.res.favor) lines.push(['n', T.res.favor]); }
-    ch.push({t: 'Отойти от стола', trk: 'back', do: g2 => C.trkClose(g2) || 'folk_tavern'});
+    ch.push({t: 'Отойти от стола', trk: 'back', do: g2 => C.trkClose(g2) || (S(g2).ret || 'folk_tavern')});
   } else if (T.net) {   // ход другого — можно встать
     ch.push({t: 'Встать из-за стола', trk: 'leave', do: act('leave')});
   } else {
-    ch.push({t: 'Отойти от стола', trk: 'back', do: g2 => { const T2 = T_(g2); if (T2) leave(g2, T2); return C.trkClose(g2) || 'folk_tavern'; }});
+    ch.push({t: 'Отойти от стола', trk: 'back', do: g2 => { const T2 = T_(g2); if (T2) leave(g2, T2); return C.trkClose(g2) || (S(g2).ret || 'folk_tavern'); }});
   }
   ch.forEach(c => { c.free = 1; });
   if (V.res) V.res = Object.assign({}, V.res, {head: headFor(g, T)});
