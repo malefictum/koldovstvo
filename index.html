@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110725"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110725"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110725"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110725"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110725"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110731"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110731"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110731"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110731"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110731"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55657,12 +55657,15 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
   const BRE = sexS ? [0.95, 1.034] : bedS ? [1.6, 1.028] : moodS === 'heart' ? [1.9, 1.026] : moodS === 'smile' ? [2.8, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.018];
   /* Ник 11.12: во время близости фигуры ниже — край кадра над бельём (целиком видны только в постельном разговоре) */
-  const CUT = sexS && nu ? 0.72 : 1;
+  const CUT = sexS && nu ? 0.86 : 1;   // Ник: «чуток выше — талию тупо не видно»
   const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + ((cls === 'npc' && nu ? nu.sex : hero.sex) === 'f' ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.66) : W + 8)) + 'px';
     const ch = Math.round(c.height * CUT), sh = Math.round(c.height * BH), sy = Math.round(c.height * BR);
     const OV = 3, Hc = H * CUT;   // части заходят друг на друга на 3 точки — без щели на стыке
     const part = (y0, h, k, ov) => { const cv = document.createElement('canvas'); cv.width = c.width; cv.height = h + ov; cv.getContext('2d').drawImage(c, 0, y0 - ov, c.width, h + ov, 0, 0, c.width, h + ov); cv.className = k; cv.style.height = ((h + ov) / ch * Hc).toFixed(2) + 'px'; if (ov) cv.style.marginTop = (-ov / ch * Hc).toFixed(2) + 'px'; return cv; };
-    const hd = part(0, sh, 'sd-head', 0), t = part(sh, sy - sh, 'sd-top', OV), bt = part(sy, ch - sy, 'sd-bot', OV);
+    const OH = 12;   // голова растворяется в груди на 12 точках (без резкого стыка на плечах)
+    const hd = part(0, sh + OH, 'sd-head', 0), t = part(sh, sy - sh, 'sd-top', OH), bt = part(sy, ch - sy, 'sd-bot', OV);
+    hd.style.marginBottom = (-OH / ch * Hc * 2).toFixed(2) + 'px'; t.style.marginTop = '0px';
+    hd.style.webkitMaskImage = hd.style.maskImage = `linear-gradient(#000 ${((sh - OH * 0.2) / (sh + OH) * 100).toFixed(1)}%, transparent)`;
     const dl = (-Math.random() * 4).toFixed(2) + 's', dy = ((BRE[1] - 1) * H * (sy - sh) / c.height).toFixed(2);
     for (const e of [hd, t]) { e.style.animationDelay = dl; e.style.animationDuration = BRE[0] + 's'; e.style.setProperty('--ba', BRE[1]); e.style.setProperty('--dy', dy + 'px'); }
     el.appendChild(hd); el.appendChild(t); el.appendChild(bt); hd.style.position = 'relative'; hd.style.zIndex = 1; bgEl.appendChild(el); return el; };
