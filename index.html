@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111128"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111128"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111128"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111128"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111128"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111129"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111129"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111129"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111129"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111129"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55648,7 +55648,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS);
   const pl = bed && g.plCur && g.pillow && g.pillow[g.plCur.key];
   const hero = (pl && (g.heroes || []).find(h => h.id === pl.hid)) || (C.alive(g) || []).find(h => h.kind !== 'merc'); if (!hero) return;
-  const H = Math.max(200, Math.round(bgEl.clientHeight * 0.96)), W = Math.round(H * 0.6);   // Ник 11.12: «рука обрезана краем» — кукла шире
+  const H = Math.max(180, Math.round(bgEl.clientHeight * 0.74)), W = Math.round(H * 0.6);   // Ник 11.12: «их можно уменьшить, они крупные» — и голова меньше растянута, чётче   // Ник 11.12: «рука обрезана краем» — кукла шире
   /* Ник 11.12: «в городе не ходят в доспехах — если нет наряда, обычная рубаха»; «в бане все нагишом» (из того, что нарисовано, — исподнее) */
   sface = sface || null; const bath = /banya|bansh|bath|parn|myln/i.test(sc && (sc.id || '') + ' ' + ((sc.raw && sc.raw.art) || '') + ' ' + (sc.bg || '')) || /банщиц|банщик|в бане|парильщ|Мыльня|Баня/i.test(((sface && sface.sub) || '') + ' ' + (sc.title || '')) || bed;
   const hc = Object.assign({}, hero, {eq: Object.assign({}, hero.eq || {}, {body: null, head: null, weapon: null, shield: null, ranged: null, hands: null, legs: null})});
