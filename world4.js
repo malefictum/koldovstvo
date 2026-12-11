@@ -2173,7 +2173,7 @@ C.sceneOf = function (g, id) {
           sc.lines = (sc.lines || []).concat([['n', huntSay(n)]]);
           ins({i: nextI(), own: h.id, label: `Спросить ${Q.decl(n, 'f').a}, что за дело`, do: g2 => { const rr = (g2.folkRel || {})[role + '@' + at], hh = heroById(g2, rr.who); const j = C.fwHuntStart(g2, hh, {n: s.n, sex: 'f', ppl: s.ppl}, at, rr); if (!j) return 'folk'; g2.jobOffer = j.id; g2.curJob = j.id; g2.folkLast = null; return 'q_offer'; }}); } } }
     if (sc && id === 'kv_local') { const r = C.kvLocOf && C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid);
-      if (r && h && (r.forest || r.fromBansh) && templeAt(g, r.at)) sc.lines = (sc.lines || []).concat([['n', fillAll(TEMPLE_NEAR[r.sex === 'm' ? 'm' : 'f'], {n: String(r.n || '').split(' ')[0], sex: r.sex}, h)]]);
+      if (r && h && (r.forest || r.fromBansh) && templeAt(g, r.at) && !g.kvBed) { sc.lines = (sc.lines || []).slice(); const gr = sc.lines.length && !(g.innMorn === day(g) && g.kvLast) && !(g.kvFeed && g.kvFeed.L && g.kvFeed.L.some(l => l[1] === (sc.lines[0] || [])[1])); sc.lines.splice(gr ? 1 : 0, 0, ['n', fillAll(TEMPLE_NEAR[r.sex === 'm' ? 'm' : 'f'], {n: String(r.n || '').split(' ')[0], sex: r.sex}, h)]); } /* о месте — сверху, под приветствием; лента разговора — ниже (Ник 11.12) */
       if (r && h && r.junior && r.sex === 'f' && !r.hunt && day(g) - ((g.banshRun || {})[r.fromBansh] || {day: day(g)}).day >= HUNT_AFTER) { const n = String(r.n || '').split(' ')[0];
         sc.lines = (sc.lines || []).concat([['n', huntSay(n)]]);
         ins({i: nextI(), own: h.id, label: `Спросить ${Q.decl(n, 'f').a}, что за дело`, do: g2 => { const rr = C.kvLocOf(g2, r.id), hh = heroById(g2, rr.hid); const j = C.fwHuntStart(g2, hh, {n: rr.n, sex: 'f', ppl: rr.banshPpl}, rr.at, rr); if (!j) return 'kv_local'; g2.jobOffer = j.id; g2.curJob = j.id; return 'q_offer'; }}); }
@@ -2560,7 +2560,7 @@ C.forestBroken = function (g, h, p, salt) { const ppl = p.ppl, known = knownOf(h
     if (r && h && (r.forest || r.fromBansh) && !r.junior) { const p = {n: String(r.n || '').split(' ')[0], sex: r.sex, ppl: r.banshPpl || r.ppl}, tr = C.interpreter ? C.interpreter(g, p.ppl) : null;
       const br = C.forestBroken(g, h, p, (r.id || '') + day(g) + (g.time || 0));
       if (br && tr && tr.id !== h.id) sc.lines = sc.lines.concat([['n', `${tr.name} вполголоса переводит: она говорит по-своему, а по-нашему знает слов двадцать.`]]);
-      else if (br) { const j = sc.lines.findIndex(l => l && l[1] && l[1].indexOf(p.n) >= 0 && /«/.test(l[1])); if (j >= 0) sc.lines[j] = ['n', br]; else sc.lines = [['n', br]].concat(sc.lines); } } } } catch (e) {}
+      else if (br && !(g.kvLast && (g.kvBed || g.innMorn === day(g)))) { const j = sc.lines.findIndex(l => l && l[1] && l[1] !== g.kvLast && l[1].indexOf(p.n) >= 0 && /«/.test(l[1])); if (j >= 0) sc.lines[j] = ['n', br]; else sc.lines = [['n', br]].concat(sc.lines); } } } } catch (e) {}
   return sc; }; }
 
 /* ---------- лесная, с которой живёшь без брака: своя речь, свои разговоры, ночь — всегда (Ник 28.11: «в диалогах хаос;
@@ -30387,7 +30387,7 @@ SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back =
   if (x) ch.push({t: 'А тайна у тебя есть?', do: g2 => { const P2 = C.pillowOn(g2, c.key); if (P2) P2.asked.secret = day(g2); try { if (C.fsecHear) C.fsecHear(g2, x.key, 'Сам' + (W.sex === 'f' ? 'а' : '') + ' рассказал' + (W.sex === 'f' ? 'а' : '') + ' ночью.', true); } catch (e) {}
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
   ch.push({t: c.second ? 'Уснуть — теперь уже по-настоящему' : ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { const r = c.second ? null : C.pillowSecond(g2, c.key);
-    if (r) { g2.plCur = Object.assign({}, g2.plCur, {night: r, second: 1, log: []}); C.note(g2, r); return 'pillow'; } g2.plCur = null; if (C.pillowSleep(g2, c.key)) C.note(g2, 'Сон до самого утра — крепкий, без снов. Отряд проснулся выспавшимся.'); return back; }});
+    if (r) { g2.plCur = Object.assign({}, g2.plCur, {night: r, second: 1, log: []}); C.note(g2, r); return 'pillow'; } g2.plCur = null; if (C.pillowSleep(g2, c.key)) C.note(g2, 'Сон до самого утра — крепкий, без снов. Отряд проснулся выспавшимся.'); return back === 'he_night' ? 'he_morning' : back; }}); /* уснули — сразу утро, ночь второй раз не показываем */
   return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', C.buildWords ? C.buildWords(g, Object.assign({}, W.ref || {}, {n: W.n, sex: W.sex})) : ''].filter(Boolean).join(', '), lines, choices: ch}; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
@@ -32039,7 +32039,7 @@ C.sceneOf = function (g, id) { DAYG = g || DAYG; const sc = so0.apply(this, argu
     if (id === 'kv_local' && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur); if (r && r.sex !== 'm') return sc; } /* Ник 6.12: с подругой о детях не спрашивают */
     const at = sc.choices.findIndex(c => c && NIGHT.test(c.label || c.t || ''));
     W.forEach((h, k) => { const w = wishOf(h), nx = w === 'no' ? 'yes' : w === 'yes' ? 'fate' : 'no';
-      sc.choices.splice(at + k + 1, 0, {i: 910000 + k, t: '', free: 1, own: h.id, label: `${W.length > 1 ? h.name + ': ' : ''}этой ночью — ${C.HK_LBL[w]} (сменить на «${C.HK_LBL[nx]}»)`,
+      sc.choices.splice(at + k, 0, {i: 910000 + k, t: '', free: 1, own: h.id, label: `${W.length > 1 ? h.name + ': ' : ''}этой ночью — ${C.HK_LBL[w]} (сменить на «${C.HK_LBL[nx]}»)`,
         do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); C.hkSet(hh, nx, g2); C.note(g2, `${hh.name}: этой ночью — ${C.HK_LBL[nx]}.`); return id; }}); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 /* в «Состоянии» героини — что решено */

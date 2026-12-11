@@ -4549,13 +4549,14 @@ C.innLoveNight = function (g, rid) { const r = C.kvLocOf && C.kvLocOf(g, rid); i
   r.hb = null; g._innPlace = 1; try { nx = C.kvLocalNight(g, rid); } finally { r.hb = hb; delete g._innPlace; }
   const t = pk(INN_T[r.sex === 'f' ? 'f' : 'm'], r.id + day(g)).replace(/\{n\}/g, first(r.n));
   /* «Ночь проходит…» — отдельным абзацем, утро — своим (Ник 9.12: «тут типа прошла ночь?») */
-  if (typeof g.kvLast === 'string') g.kvLast = HOME_RX.test(g.kvLast) ? g.kvLast.replace(HOME_RX, t + '\n') : t + '\n' + g.kvLast;
+  if (g.kvBed && g.kvBed.id === r.id) { g.kvLast = t.replace(/\s*Ночь проходит…\s*$/, '') + (g.kvLast ? '\n' + g.kvLast : ''); g.kvBed.morn = 'Ночь проходит…\n' + String(g.kvBed.morn || '').replace(HOME_RX, '').trim(); }
+  else if (typeof g.kvLast === 'string') g.kvLast = HOME_RX.test(g.kvLast) ? g.kvLast.replace(HOME_RX, t + '\n') : t + '\n' + g.kvLast;
   g.innMorn = day(g); /* наутро в горнице — без «встречи у порога» (kv_bed.js) */
   g.kvArt = 'morning_after';
   if (r.st === 'wife' && hb && !hb.dead && R.rand() < C.INNLOVE.GOSSIP) { r.husbHint = (r.husbHint || 0) + 1;
     try { if (C.repAdd) C.repAdd(g, g.loc, -1, `чужая жена в вашей горнице`); } catch (e) {}
     const s = `Наутро корчмарь отводит глаза, а у колодца уже шепчутся: видели, как ${first(r.n)} поднималась к вам по лестнице. До мужа, может, и не дойдёт — а может, и дойдёт.`;
-    g.kvLast += '\n' + s; try { C.note(g, s); } catch (e) {} }
+    if (g.kvBed && g.kvBed.id === r.id) g.kvBed.morn += '\n' + s; else g.kvLast += '\n' + s; try { C.note(g, s); } catch (e) {} }
   try { C.note(g, `Горница на двоих — ${R.priceText ? R.priceText(cost) : cost} за всех.`); } catch (e) {}
   return nx === 'kv_husb' ? 'kv_local' : nx || 'kv_local'; };
 
@@ -7294,5 +7295,49 @@ if (C.charmNight) { const cn0 = C.charmNight; C.charmNight = function () { if (F
 if (C.TL_EV) ['kv_husband'].forEach(k => { const E = C.TL_EV[k]; if (!E || E._fam) return; const ok0 = E.ok; E.ok = function () { if (FAM()) return false; return ok0 ? ok0.apply(this, arguments) : true; }; E._fam = 1; });
 /* страховка: если какая-то тропа всё же дошла до ночи не с супругом — без последствий (детей, молвы, ревности) */
 if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { if (FAM() && !(o && o.loc && C.kvLocOf && ownSpouse(g, C.kvLocOf(g, o.loc)))) return []; return ka0.apply(this, arguments); }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* bed_seq.js */
+/* Колдовство — ночь по порядку (Ник 11.12: «после кнопки „Уснуть“ постельные разговоры появляются снова; последовательность
+   сна / близости / постельных разговоров / выбора ребёнка нарушена. Изучи связку»).
+   Связка теперь одна на всех:
+   1) вечер: «этой ночью — хочу ребёнка / беречься / как выйдет» стоит ПЕРЕД кнопкой ночи (heroine_kid.js);
+   2) «Остаться на ночь» — показана сама ночь (близость), без утра и без «Ночь проходит…»;
+   3) в постели — только «Постельный разговор» и «Уснуть»; ни «Поговорить», ни «Остаться на ночь», ни «Уйти»;
+   4) «Уснуть» (здесь или в самом разговоре) — утро отдельным экраном («Ночь проходит…», утро, «Дальше»); разговор и ночь до следующего вечера не возвращаются.
+   Состояние: g.kvBed = {id, d, morn} (vesely.js C.kvLocalNight). Модуль — последний в списке world: его обёртка внешняя. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C;
+const day = g => (g && g.day) || 1;
+const QK = ['news', 'me', 'bed', 'love', 'hide', 'talk'];
+
+/* утро — после сна, где бы ни уснули (кнопка тут или в разговоре) */
+const wake = g => { const B = g && g.kvBed; if (!B || B.woke) return; B.woke = 1; B.d = day(g); g.kvLast = B.morn || null; g.kvArt = g.kvArt || 'morning_after'; };
+if (C.pillowSleep) { const ps0 = C.pillowSleep; C.pillowSleep = function (g, key) { const r = ps0.apply(this, arguments);
+  try { if (g && g.kvBed && (!key || key === 'kv:' + g.kvBed.id)) wake(g); } catch (e) {} return r; }; }
+
+/* та же ночь не «размечается» заново (лишний ночлег, ревность, лесная у костра — и разговор вылезал снова после «Уснуть») */
+if (C.pillowMark) { const pm0 = C.pillowMark; C.pillowMark = function (g, key) { try { const P = g && g.pillow && g.pillow[key]; if (P && P.d === day(g)) return; } catch (e) {} return pm0.apply(this, arguments); }; }
+
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  /* лента у неё — внизу и по порядку: campaign.js (порядок строк сцены) */
+  /* «этой ночью — хочу ребёнка…» — только когда ночь и правда можно выбрать (утром кнопка ночи серая — и выбор ни к чему) */
+  try { if (sc && Array.isArray(sc.choices)) { const K = c => c && c.i >= 910000 && c.i < 910010 && /этой ночью — /.test(c.label || c.t || '');
+    const k = sc.choices.findIndex(K); if (k >= 0) { let j = k; while (j < sc.choices.length && K(sc.choices[j])) j++; const n = sc.choices[j]; if (!n || n.dis) sc.choices = sc.choices.filter(c => !K(c)); } } } catch (e) {}
+  try { const B = g && g.kvBed; if (!B || !sc || g.net) return sc;
+    /* ушли, не уснув (карта, другой день) — постель закрыта, утро не навязываем */
+    if (B.d !== day(g) || (id === 'kv_local' && g.kvCur !== B.id)) { delete g.kvBed; return sc; }
+    if (id !== 'kv_local') return sc;
+    const lines = g.kvLast ? String(g.kvLast).split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => ['n', C.tidyText ? C.tidyText(x) : x]) : [];
+    /* утро — отдельным экраном: сперва проснулись, потом уже обычный день у неё (ревность, разговоры, молва) */
+    if (B.woke) return Object.assign({}, sc, {lines, choices: [{i: 930003, t: '', label: 'Дальше', do: g2 => { delete g2.kvBed; g2.kvLast = null; return 'kv_local'; }}], art: g.kvArt || sc.art});
+    const key = 'kv:' + B.id, P = C.pillowOn ? C.pillowOn(g, key) : null, ch = [];
+    if (P && QK.some(k => !P.asked[k])) ch.push({i: 930001, own: P.hid, t: '', label: 'Постельный разговор', do: g2 => C.pillowOpen(g2, key, 'kv_local', sc.bg)});
+    ch.push({i: 930002, own: P && P.hid, t: '', label: 'Уснуть', do: g2 => { if (C.pillowSleep) C.pillowSleep(g2, key); else wake(g2); return 'kv_local'; }});
+    return Object.assign({}, sc, {lines, choices: ch, art: sc.art || g.kvArt}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);

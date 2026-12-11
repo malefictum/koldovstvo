@@ -10505,7 +10505,7 @@ C.choose = function (g, sceneId, idx) {
   try { res = ch0.apply(this, arguments); } finally { C.bestCheck = bc; CAPV = prev; BUSY--; }
   try {
     const sc = cap0.sc, ch = sc && sc.choices && (sc.choices.find(c => c.i === idx) || null);
-    if (ch && !ch.dis && isTalk(ch) && !(/^[a-z]+_ask_/.test(sceneId) && !ch.say)) {
+    if (ch && !ch.dis && isTalk(ch) && sceneId !== 'pillow' && !(/^[a-z]+_ask_/.test(sceneId) && !ch.say)) { /* в постели вопрос уже в ленте разговора — без эха */
       const npcW = mainNpc(g, sc, ch), sk = got ? got.skill : (socOf(ch)[0] || {}).skill;
       let h = got && got.r.hero && (alive(g).includes(got.r.hero) || mercsOf(g).includes(got.r.hero)) ? got.r.hero : null;
       if (ch._vm) h = mercsOf(g).find(m => m.id === ch._vm) || h;
@@ -21072,7 +21072,7 @@ C.kvLocalWed = function (g, r) {
 SC.kv_local = g => {
   const r = C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid);
   if (!r || !h || !activeLoc(r)) return {title: placeName(g), bg: 'village', lines: [['n', 'В избе пусто. Печь остыла, на лавке лежит забытый платок, а хозяев не видать: то ли в поле ушли, то ли к соседям. Стоять тут больше незачем.']], choices: [{t: 'Уйти', do: g2 => { g2.kvLast = null; return nodeScene(g2); }}]};
-  const p = {n: r.n, sex: r.sex}, lines = [['n', g.innMorn === day(g) && g.kvLast ? 'Горница над корчмой. Утро.' : fill(greetOf(r), {h, p})]]; /* наутро в корчме — не «встреча у калитки» (Ник 9.12) */
+  const p = {n: r.n, sex: r.sex}, lines = g.innMorn === day(g) && g.kvLast ? [] : [['n', fill(greetOf(r), {h, p})]]; /* наутро в корчме — не «встреча у калитки» (Ник 9.12) */
   const pr = pregWith(g, r); if (pr && pr.told && !g.kvLast) lines.push(['n', r.sex === 'f' ? `${r.n} то и дело кладёт ладонь на живот, будто проверяет, на месте ли.` : `${r.n} не сводит глаз с ${decl(h.name, h.sex).g} и подкладывает ей подушку под спину.`]);
   if (g.kvLast) lines.push(['n', g.kvLast]);
   const ch = [], d = day(g), back = g2 => { g2.kvLast = null; return nodeScene(g2); };
@@ -21209,6 +21209,12 @@ C.kvLocalNight = function (g2, rid, force) {
     if (innMorn) txt = (txt ? txt.replace(/^\n+/, '') + '\n' : '') + innMorn; /* утро в горнице — после ночи, последним абзацем */
     g2.kvLast = txt; g2.kvArt = x.st === 'maid' ? 'hayloft' : 'morning_after';
     if (caught) { g2.kvHusb = x.id; return 'kv_husb'; }
+    /* порядок ночи (Ник 11.12: «последовательность сна / близости / постельных разговоров нарушена»): сперва — сама ночь, потом постель
+       (разговор или «Уснуть»), и только после сна — «Ночь проходит…» и утро. Утро ждёт в g.kvBed.morn (bed_seq.js). */
+    { const night = [NC.text, more.join('\n')].filter(Boolean).join('\n').replace(/^\n+/, ''), f = x.sex === 'f';
+      const morn = inn ? innMorn : pick(T.nightLocal) + (say || T.guestMorning.local ? ' ' + fill(pick(say && say.length ? say : T.guestMorning.local), {h: hh, p, hb: x.hb || {n: f ? 'муж' : 'жена', sex: f ? 'm' : 'f'}}) : '');
+      g2.kvLast = night || `Лучина гаснет. ${String(x.n).split(' ')[0]} засыпает ${f ? 'первой' : 'первым'}, а тебе пока не спится.`;
+      g2.kvBed = {id: x.id, d: day(g2), morn: morn.replace(/\s{2,}/g, ' ').trim()}; }
     return 'kv_local'; };
 
 
@@ -23152,14 +23158,14 @@ const startNight = (g, o) => {
 const SC = {};
 SC.he_night = g => { const N = (peek(g) || {}).night;
   if (!N) return {title: 'Ночь', bg: 'hut', lines: [['n', 'Ночь проходит…']], choices: [{t: 'Дальше', do: () => 'folk'}]};
-  return {title: 'Ночь дома', bg: 'hut', art: N.art, lines: [['n', N.text]], choices: [{t: 'Утро', do: () => 'he_morning'}]}; };
+  return {title: 'Ночь дома', bg: 'hut', art: N.art, lines: [['n', N.text]], choices: [{t: 'Уснуть', do: g2 => { try { if (C.pillowSleep && N.key) C.pillowSleep(g2, 'm:' + N.key); } catch (e) {} return 'he_morning'; }}]}; }; /* Ник 11.12: ночь → разговор → «Уснуть» → утро */
 SC.he_morning = g => { const S = peek(g) || {}, N = S.night;
   if (!N) return {title: 'Утро', bg: 'hut', art: 'morning_after', lines: [['n', 'Утро.']], choices: [{t: 'Дальше', do: () => 'folk'}]};
   const lines = [['n', 'Рассвет. Постель уже пуста, в печи потрескивает огонь.'], ['n', `${N.n}: ${N.say}`]], E = N.ask, sx = N.sex === 'f' ? 'f' : 'm';
   if (N.deed) lines.push(['n', N.deed]);
   if (E) lines.push(['n', `${N.n}: ${askText(g, E)}`]);
   if (N.reply) lines.push(['n', N.reply]);
-  const fin = g2 => { const S2 = st(g2); delete S2.night; return 'folk'; };
+  const fin = g2 => { const S2 = st(g2); if (S2.night && S2.night.home) g2.folkLast = null; delete S2.night; return 'folk'; }; /* ночь уже рассказана — дома её не повторяем */
   const ch = E && !N.reply ? [{t: 'Обещать: сделаю', do: g2 => { const N2 = st(g2).night; accept(g2, N2.ask); N2.reply = `${N2.n}: ${pick(T.yes[sx])}`; return 'he_morning'; }},
     {t: 'Не обещать: не по пути', do: g2 => { const N2 = st(g2).night; N2.reply = `${N2.n}: ${pick(T.no[sx])}`; N2.ask = null; return 'he_morning'; }}]
     : [{t: 'Дальше', do: fin}];
@@ -23218,7 +23224,7 @@ function homeScene(g, sc) {
   const ch = sc.choices.slice(), lines = (sc.lines || []).slice();
   for (let k = 0; k < ch.length; k++) { const c = ch[k]; if (!c || c.label !== 'Остаться дома на ночь' || c.dis || !c.do || c.heNight) continue;
     ch[k] = Object.assign({}, c, {heNight: 1, do: function (g2) { const out = c.do.apply(this, arguments);
-      try { const o2 = spouseAt(g2, role, at); if (o2) { startNight(g2, o2); return 'he_night'; } } catch (e) {} return out; }}); }
+      try { const o2 = spouseAt(g2, role, at); if (o2) { startNight(g2, o2); try { const N3 = st(g2).night; if (N3) N3.home = 1; } catch (e) {} return 'he_night'; } } catch (e) {} return out; }}); }
   const S = peek(g), E = S && S.err[o.key];
   if (E) {
     const back = popBack(ch); let i = nextI(sc.choices);
@@ -31661,7 +31667,7 @@ const wrap = () => { const SC = C.KV_SC || {}; const sc0 = SC.kv_local; if (!sc0
       const tk = g.kvTopic && g.kvTopic.r === r.id ? g.kvTopic : null;
       // лента разговора за день: сказанное не пропадает, новое дописывается снизу (Ник 27.11)
       let fd = g.kvFeed; if (!fd || fd.r !== r.id || fd.d !== day(g)) fd = g.kvFeed = {r: r.id, d: day(g), L: []};
-      if (g.kvLast) { const ls = fd.L[fd.L.length - 1]; if (!ls || ls[1] !== g.kvLast) fd.L.push(['n', g.kvLast]); const at = out.lines.map(l => l[1]).lastIndexOf(g.kvLast); if (at > 0) out.lines.splice(at, 1); }
+      if (g.kvLast) { const ls = fd.L[fd.L.length - 1]; if (!ls || ls[1] !== g.kvLast) fd.L.push(['n', g.kvLast]); const at = out.lines.map(l => l[1]).lastIndexOf(g.kvLast); if (at >= 0) out.lines.splice(at, 1); } /* в ленте — один раз, снизу */
       if (fd.L.length > 14) fd.L = fd.L.slice(-14); out.lines = out.lines.concat(fd.L);
       // «Поговорить» обычной кнопкой: после неё — тема
       out.choices.forEach(c => { if (c.t !== 'Поговорить' || !c.do || c._chat) return; const d0 = c.do; c._chat = 1;
@@ -32676,7 +32682,7 @@ const SC = C.KV_SC, sc0 = SC.kv_local;
 const sc = function (g) { const out = sc0.apply(this, arguments);
   try { if (!out || !out.choices) return out;
     { const r = C.kvLocOf(g, g.kvCur), h = r && (g.heroes ? C.alive(g) : []).find(x => x.id === r.hid); if (r && h && out.lines && out.lines[0] && !g.kvTopic && g.innMorn !== g.day) { if (r.grDay !== g.day) { r.grDay = g.day; r.grTxt = C.kvGreet(r, h); } if (!r.cold && !r.newHome && (r.rel || 0) >= 40 && !/живот|двоих|распашонк|толкался|повитух/.test(out.lines[0][1])) out.lines[0] = ['n', r.grTxt]; } } const c = out.choices.find(x => x.t === 'Остаться на ночь'); if (c && !c._bed) { c._bed = 1; const d0 = c.do; c.do = function (g2) { const res = d0.apply(this, arguments);
-      try { const r = C.kvLocOf(g2, g2.kvCur), h = r && (g2.heroes ? C.alive(g2) : []).find(x => x.id === r.hid); if (r && h && res !== 'kv_husb') { const t = C.kvBedText(g2, r, h); if (t) g2.kvLast = (g2.kvLast ? g2.kvLast + '\n' : '') + t; } } catch (e) {}
+      try { const r = C.kvLocOf(g2, g2.kvCur), h = r && (g2.heroes ? C.alive(g2) : []).find(x => x.id === r.hid); if (r && h && res !== 'kv_husb') { const t = C.kvBedText(g2, r, h); if (t && g2.kvBed && g2.kvBed.id === r.id) g2.kvBed.morn += '\n' + t; else if (t) g2.kvLast = (g2.kvLast ? g2.kvLast + '\n' : '') + t; } } catch (e) {}
       return res; }; } } catch (e) {}
   return out; };
 sc._kids = sc0._kids; SC.kv_local = sc; Object.values(C.CAMPS || {}).forEach(camp => { if (camp.scenes && camp.scenes.kv_local === sc0) camp.scenes.kv_local = sc; });

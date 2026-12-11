@@ -505,6 +505,8 @@ button.prow:hover{background:rgba(255,255,255,.3)}button.prow.on{box-shadow:inse
 #modal .paper h3.ttl::after,#modal .paper>.mbody>h3:first-child::after{content:"";position:absolute;left:26px;right:26px;bottom:-4px;height:7px;background:radial-gradient(circle,#8a6d44 1.5px,transparent 2px) center/14px 7px repeat-x;opacity:.55}
 #modal .x{position:absolute;right:14px;top:12px;width:36px;height:36px;padding:0;border-radius:50%;font-size:0;display:grid;place-items:center;z-index:3}
 #modal .x::before{content:"✕";font:700 16px var(--t-text);color:#f3e3bd}
+/* Ник 11.12: «на мобилке на некоторых кнопках нет крестиков» — длинный лист уезжал вместе с крестиком; на узком экране крестик стоит на месте */
+@media (max-width:760px){#modal .x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:16px;z-index:60;box-shadow:0 2px 10px rgba(0,0,0,.55)}}
 #modal h4.jh,#modal .jh{font:700 13px var(--t-label);letter-spacing:.08em;text-transform:uppercase;color:#6b4a26;margin:16px 0 6px;display:flex;align-items:center;gap:8px}
 #modal h4.jh::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(107,85,55,.45),transparent)}
 #modal .note{color:#5b4a38}
@@ -3124,7 +3126,7 @@ C.sceneOf = function (g, id) {
 C.SC_ORDER = !(typeof process !== 'undefined' && process.env && process.env.KLDV_NO_ORD);
 { let depth = 0; const BASE = new Map(); /* id → строки основы (что вернула сама сцена главы, до обёрток) */
   const txt = l => Array.isArray(l) ? String(l[1] == null ? '' : l[1]) + '\u0001' + String(l[0]) : String(l);
-  const order = (sc, id) => { const B0 = BASE.get(id); if (!B0 || !Array.isArray(sc.lines)) return; const L = sc.lines; if (L.length < 2) return;
+  const order = (sc, id, g) => { const B0 = BASE.get(id); if (!B0 || !Array.isArray(sc.lines)) return; const L = sc.lines; if (L.length < 2) return;
     if (L.some(l => l && l._at)) return; /* есть якорь — не трогаем */
     const cnt = new Map(); B0.forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1));
     const T = L.map(txt), isCore = T.map(t => { const c = cnt.get(t) || 0; if (c > 0) { cnt.set(t, c - 1); return true; } return false; });
@@ -3135,10 +3137,17 @@ C.SC_ORDER = !(typeof process !== 'undefined' && process.env && process.env.KLDV
     const pre = [], core = [], post = []; L.forEach((l, i) => (isCore[i] ? core : i < fc ? pre : post).push(l));
     /* из вставок — сперва обстановка и взгляды (без речи), потом речь */
     const isQ = l => /«/.test(Array.isArray(l) ? String(l[1] || '') : String(l)) || (Array.isArray(l) && l[0] !== 'n');
-    const out = pre.concat(core, post.filter(l => !isQ(l)), post.filter(isQ)); if (out.some((l, i) => l !== L[i])) sc.lines = out; };
+    let out = pre.concat(core, post.filter(l => !isQ(l)), post.filter(isQ));
+    /* ответ на твоё действие (kvLast и прочие *Last; у неё — вся лента дня) — в самом низу и по порядку (Ник 11.12: «чтобы текст писался логично внизу») */
+    try { const tail = []; const add = v => String(v || '').split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => tail.push(C.tidyText ? C.tidyText(x) : x));
+      if (g) { if (id === 'kv_local' && g.kvFeed && g.kvFeed.r === g.kvCur && Array.isArray(g.kvFeed.L)) g.kvFeed.L.forEach(l => add(l && l[1])); (C.SCENE_LASTS || []).forEach(k => { if (typeof g[k] === 'string') add(g[k]); }); }
+      if (tail.length) { const has = l => Array.isArray(l) && l[0] === 'n' && tail.includes(String(l[1])); const low = out.filter(has);
+        if (low.length) out = out.filter(l => !has(l)).concat(low.sort((a, b) => tail.indexOf(String(a[1])) - tail.indexOf(String(b[1])))); } } catch (e) {}
+    if (out.some((l, i) => l !== L[i])) sc.lines = out; };
+  const split = l => (Array.isArray(l) && typeof l[1] === 'string') ? l[1].split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => [l[0], C.tidyText ? C.tidyText(x) : x]) : [l];
   const wrap = f => { if (!f || f._scOrd) return f; const W = function (g, id) { depth++; let sc; try { sc = f.apply(this, arguments); } finally { depth--; }
       if (C.SC_ORDER === false || !sc) return sc;
-      try { if (f._base) { if (Array.isArray(sc.lines)) BASE.set(id, sc.lines.map(txt)); } else if (!depth) { order(sc, id); BASE.delete(id); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+      try { if (f._base) { if (Array.isArray(sc.lines)) BASE.set(id, [].concat(...sc.lines.map(split)).map(txt)); } else if (!depth) { order(sc, id, g); BASE.delete(id); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
       return sc; }; W._scOrd = 1; return W; };
   const base = C.sceneOf; base._base = 1; let cur = wrap(base);
   C._scOrdWrap = wrap;
@@ -53286,7 +53295,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111932"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111932"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111932"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111932"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111932"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612112107"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612112107"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612112107"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612112107"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612112107"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57940,7 +57949,7 @@ function sortedCells(F) { let sc = F._sortC; /* число клеток — не
 const cellSig = c => (c.t || '') + '.' + (c.vy || '') + '.' + (c.hb != null ? c.hb : '') + '.' + (c.hyard != null ? c.hyard : '') + (c.hd != null ? 'd' + c.hd : '') + ';';
 const isDynCell = c => c.hb != null; // дом: подсветка дверей у того, чей ход — рисуем каждый раз
 function groundTiles(S, F, s, cells, off, cellBase, cellOver, UNK) {
-  const dpr = (ctx.getTransform ? ctx.getTransform().a : 0) || Math.min(2, window.devicePixelRatio || 1), key = [F._tileId || (F._tileId = Math.random().toString(36).slice(2)), s.toFixed(3), dpr, F.night ? 1 : 0].join('|');
+  const dpr = Math.min(LOWMEM ? 1.5 : 9, (ctx.getTransform ? ctx.getTransform().a : 0) || Math.min(2, window.devicePixelRatio || 1)), key = [F._tileId || (F._tileId = Math.random().toString(36).slice(2)), s.toFixed(3), dpr, F.night ? 1 : 0].join('|');
   if (GT.key !== key) { GT.key = key; GT.m.clear(); }
   const T = GT_PX, sx = SQ3 * s, fx = c => sx * (c.c + 0.5 + (c.r & 1) * 0.5), fy = c => s * (1 + c.r * 1.5);
   // клетки по кускам (кусок — квадрат T×T в координатах поля); клетка попадает во все куски, которые задевает
@@ -57969,9 +57978,9 @@ function groundTiles(S, F, s, cells, off, cellBase, cellOver, UNK) {
     if (!t || t.sig !== sig) t = build(k, list, sig);
     // в ровный пиксель экрана: без размытия и без швов между кусками
     const px = Math.round((geo.ox + i * T) * dpr) / dpr, py = Math.round((geo.oy + j * T) * dpr) / dpr;
-    main.imageSmoothingEnabled = false; main.drawImage(t.cv, px, py, T, T); main.imageSmoothingEnabled = keepSmooth; });
+    main.imageSmoothingEnabled = LOWMEM; main.drawImage(t.cv, px, py, T, T); main.imageSmoothingEnabled = keepSmooth; });
   GT.vis = new Set(byT.keys()); gtWarmLater();
-  if (GT.m.size > 48) { const keep = new Set(byT.keys()); [...GT.m.keys()].forEach(k => { if (!keep.has(k)) { const t = GT.m.get(k); try { if (t && t.cv) { t.cv.width = 0; t.cv.height = 0; } } catch (e) {} GT.m.delete(k); } }); }
+  if (GT.m.size > (LOWMEM ? 16 : 48)) { const keep = new Set(byT.keys()); [...GT.m.keys()].forEach(k => { if (!keep.has(k)) { const t = GT.m.get(k); try { if (t && t.cv) { t.cv.width = 0; t.cv.height = 0; } } catch (e) {} GT.m.delete(k); } }); }
   // дома (каждый раз: подсветка дверей), туман одним путём, сетка под туманом
   vis.forEach(([c, p]) => { if (!isDynCell(c)) return; if (F.fog && fogShow(S, c) === 0) return; cellBase(c, p); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.stroke(); });
   if (F.fog) { const dark = new Path2D(), dim = new Path2D(), grid = new Path2D();
@@ -58397,6 +58406,10 @@ function cput(map, key, val, max) { const old = map.get(key); let tot = (CBYTES.
   while (tot > max && map.size > 1) { const k = map.keys().next().value; if (k === key) break; const v = map.get(k); tot -= cbytes(v); const c = cvOf(v); if (c && c.width && c !== cvOf(val)) { try { c.width = 0; c.height = 0; } catch (e) {} } map.delete(k); }
   CBYTES.set(map, Math.max(0, tot)); }
 const MB = 1024 * 1024;
+/* Ник 11.12: «в бою картинка часто заливается чёрным» (айфон) — Safari гасит холсты, когда их память выше предела.
+   На телефонах и планшетах кеши кадров втрое меньше, плиток земли меньше и они не крупнее полуторной чёткости */
+const LOWMEM = (() => { try { const ua = navigator.userAgent || ''; return /iPhone|iPad|iPod|Android/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)) || (navigator.deviceMemory && navigator.deviceMemory <= 4); } catch (e) { return false; } })();
+const MEMK = LOWMEM ? 0.3 : 1;
 window.__kldvGT = () => ({built: GT.m.size, all: GT.all && GT.all.m.size, key: GT.key});
 window.__kldvMem = () => { const o = {}; CBYTES.forEach((v, m) => { o[m === HEROC ? 'heroes' : m === SCALEC ? 'scaled' : m === HEAD_CACHE ? 'heads' : m === HAIR_CACHE ? 'hair' : 'other'] = Math.round(v / MB); }); o.ground = GT.m.size; return o; };
 const HEROC = new Map(); let HEROC_IN = false;
@@ -58411,7 +58424,7 @@ function heroCached(u, p, H0) {
   if (!e) { const W = Math.ceil(H0 * 2.4 * sc), Hh = Math.ceil(H0 * 1.7 * sc), cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
     const c2 = cv.getContext('2d'), keep = ctx; c2.setTransform(sc, 0, 0, sc, 0, 0); ctx = c2; HEROC_IN = true; HC_REC = {}; let ok = false, rec = null;
     try { c2.save(); ok = drawHero(u, {x: W / 2 / sc, y: Hh * 0.86 / sc - s * 0.5}, H0); c2.restore(); } finally { ctx = keep; HEROC_IN = false; rec = HC_REC; HC_REC = null; }
-    e = {cv, ok, W: W / sc, H: Hh / sc, sc, glow: rec && rec.g}; cput(HEROC, key, e, 160 * MB); }
+    e = {cv, ok, W: W / sc, H: Hh / sc, sc, glow: rec && rec.g}; cput(HEROC, key, e, 160 * MB * MEMK); }
   if (!e.ok) return false;
   const dx = p.x - e.W / 2, dy = p.y + s * 0.5 - e.H * 0.86; ctx.drawImage(e.cv, dx, dy, e.W, e.H);
   if (e.glow && typeof DOMMatrix !== 'undefined') { try { const G0 = e.glow, t = performance.now() / 180, gr = G0.H * (0.5 + 0.04 * Math.sin(t)); ctx.save();
@@ -58723,7 +58736,7 @@ function hairTile(hk, hair) {
   const key = hk + hair; let cv = HAIR_CACHE.get(key); if (cv) return cv;
   cv = tileCv(hk); const x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height), m = tileCv(ATLAS.heads['m' + hk] ? 'm' + hk : 'hm' + hk.slice(2)).getContext('2d').getImageData(0, 0, cv.width, cv.height);
   recolorHair(d.data, m.data, hair, (ATLAS.headlum && ATLAS.headlum.sheet) || 0.32); x.putImageData(d, 0, 0);
-  cput(HAIR_CACHE, key, cv, 24 * MB); return cv;
+  cput(HAIR_CACHE, key, cv, 24 * MB * MEMK); return cv;
 }
 /* износ наряда (wear_look.js, Ник 7.12): порезы, дыры с нижним в прорехах, оторванный рукав, пятна. Узор — от зерна наряда,
    одинаковый от кадра к кадру; дыры и порезы — только по ткани спрайта. Кэш по кадру и метке. */
@@ -58843,7 +58856,7 @@ function headComp(u, L, fname, a, tc) {
     if (!hi || hkc === hk) x.drawImage(ht, px + hx, py + hy, hw, hh);   // у полных фигур (мужики) шея — от старой головы, чёткое лицо — сверху
     hc = {cv, px, py, hi};
   } catch (e) { hc = null; }
-  if (hc) cput(HEAD_CACHE, key, hc, 48 * MB); else HEAD_CACHE.set(key, hc); return hc;
+  if (hc) cput(HEAD_CACHE, key, hc, 48 * MB * MEMK); else HEAD_CACHE.set(key, hc); return hc;
 }
 /* Ник 11.12: «по шеям — обрезать аккуратно, чтобы склеивалось ровно». Голова у безголовых кадров кончается
    полупрозрачной полосой шеи во всю ширину, а у обрубка шеи на теле — тёмная кромка сверху. Здесь:
@@ -58926,7 +58939,7 @@ const srcId = im => { let v = SRCID.get(im); if (!v) { v = ++SRCN; SRCID.set(im,
 const BLB = {t: 0, ms: 0, q: new Map(), run: 0};
 function blitBuild(img, a, dw, dh, flt) { const cv = document.createElement('canvas'); cv.width = dw; cv.height = dh; const c2 = cv.getContext('2d'); c2.imageSmoothingQuality = 'high'; if (flt) c2.filter = flt; c2.drawImage(img, a[0], a[1], a[2], a[3], 0, 0, dw, dh); return cv; }
 function blitLater(key, img, a, dw, dh) { if (SCALEC.has(key) || BLB.q.has(key)) return; BLB.q.set(key, [img, a, dw, dh]); if (BLB.run) return;
-  const tick = dl => { BLB.run = 0; const t0 = performance.now(); for (const [k, v] of BLB.q) { BLB.q.delete(k); if (!SCALEC.has(k)) cput(SCALEC, k, blitBuild(v[0], v[1], v[2], v[3], ''), 160 * MB); if (performance.now() - t0 > 8 || (dl && dl.timeRemaining && dl.timeRemaining() < 2)) break; }
+  const tick = dl => { BLB.run = 0; const t0 = performance.now(); for (const [k, v] of BLB.q) { BLB.q.delete(k); if (!SCALEC.has(k)) cput(SCALEC, k, blitBuild(v[0], v[1], v[2], v[3], ''), 160 * MB * MEMK); if (performance.now() - t0 > 8 || (dl && dl.timeRemaining && dl.timeRemaining() < 2)) break; }
     if (BLB.q.size) BLB.run = (window.requestIdleCallback || (f => setTimeout(f, 30)))(tick, {timeout: 120}) || 1; };
   BLB.run = (window.requestIdleCallback || (f => setTimeout(f, 30)))(tick, {timeout: 120}) || 1; }
 function blitAt(img, a, x, y, w, h) {
@@ -58942,7 +58955,7 @@ function blitAt(img, a, x, y, w, h) {
     const now = performance.now(); if (now - BLB.t > 30) { BLB.t = now; BLB.ms = 0; }
     if (BLB.ms > 6 && !flt) { ctx.drawImage(img, a[0], a[1], a[2], a[3], x, y, w, h); blitLater(key, img, a, dw, dh); return; }
     const t0 = performance.now();
-    cv = blitBuild(img, a, dw, dh, flt); cput(SCALEC, key, cv, 160 * MB); BLB.ms += performance.now() - t0; }
+    cv = blitBuild(img, a, dw, dh, flt); cput(SCALEC, key, cv, 160 * MB * MEMK); BLB.ms += performance.now() - t0; }
   if (!cv.width || !cv.height) { SCALEC.delete(key); return; }
   if (flt) ctx.filter = 'none';
   ctx.drawImage(cv, x, y, dw / sx, dh / sy);
