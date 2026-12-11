@@ -7268,7 +7268,7 @@ const vesFam = g => {
   const ch = [];
   let who = []; try { who = C.trkWho ? C.trkWho(g) : []; } catch (e) {}
   if (C.trkOpen && who.length) ch.push({fam: 1, t: 'Сесть за триньку — по высоким ставкам', do: g2 => { g2.kvLast = null; return C.trkOpen(g2, {high: HIGH, ret: 'kv_vesely'}) || 'kv_vesely'; }});
-  else ch.push({fam: 1, t: 'Сесть за триньку — по высоким ставкам', dis: 'за столами пусто — игроки сходятся к вечеру'});
+  else ch.push({fam: 1, t: 'Сесть за триньку — по высоким ставкам', if: () => false, off: 'за столами пусто — игроки сходятся к вечеру'});
   ch.push({fam: 1, t: 'Уйти', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return nodeScene(g2); }});
   return {title: L === 'imp' ? 'Дом приятных бесед' : 'Весёлый дом', bg: 'town', art: 'tavern_night_song', lines, choices: ch};
 };
@@ -7277,7 +7277,7 @@ const so0 = C.sceneOf;
 C.sceneOf = function (g, id) {
   if (!FAM() || !g) return so0.apply(this, arguments);
   try { if (g.tempt) delete g.tempt; if (g.lureCur) delete g.lureCur; if (g.clSlip && !g.clSlip.res) g.clSlip = null; } catch (e) {}
-  if (id === 'kv_vesely') { const camp = C.CAMPS[g.camp], raw = camp && camp.scenes && camp.scenes.kv_vesely; if (raw) { camp.scenes.kv_vesely = vesFam; try { const sc = so0.apply(this, arguments); if (sc) { const own = vesFam(g); sc.lines = own.lines; sc.choices = (sc.choices || []).filter(c => c && c.fam); delete sc.face; } return sc; } finally { camp.scenes.kv_vesely = raw; } } }   // только своё: ни девиц, ни их хозяйки
+  if (id === 'kv_vesely') { const camp = C.CAMPS[g.camp], raw = camp && camp.scenes && camp.scenes.kv_vesely; if (raw) { camp.scenes.kv_vesely = vesFam; try { const sc = so0.apply(this, arguments); if (sc) { const own = vesFam(g); sc.lines = own.lines; sc.choices = (sc.choices || []).filter(c => c && (c.fam || /^Подождать/.test(c.label || c.t || ''))); /* днём дом закрыт — «Подождать до вечера» оставляем */ delete sc.face; } return sc; } finally { camp.scenes.kv_vesely = raw; } } }   // только своё: ни девиц, ни их хозяйки
   const sc = so0.apply(this, arguments);
   if (id === 'kv_local' && C.kvLocOf && ownSpouse(g, C.kvLocOf(g, g.kvCur))) return sc;   // у своей жены (лесной, венчанной) — всё как было
   try { if (sc && Array.isArray(sc.choices)) sc.choices = sc.choices.filter(c => !BAN.some(rx => rx.test(lab(c)))); } catch (e) { if (C.BF_DEBUG) console.error(e); }

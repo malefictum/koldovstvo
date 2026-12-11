@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111928"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111928"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111928"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111928"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111928"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111931"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111931"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111931"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111931"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111931"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55686,8 +55686,14 @@ function paintSceneDolls(sface, sc, chk, lines) {
   hl = Object.assign({}, hl, {weapon: null, wm: null, wr: null, off: null, shield: null, helm: null, mount: null, cloak: null});   // Ник 11.12: плащи (и зимние) в разговоре не показываем
   if (bath && C.dollUnder) hl = Object.assign({}, hl, {base: C.dollUnder(hero), tint: null, cloak: null, wear: null, nude: 1});
   else if (/^(m|f)_(mail|lamellar2?|scale|leather|gambeson|barb|barb_leather|barb_mail)$/.test(hl.base)) hl = Object.assign({}, hl, {base: hero.sex === 'f' ? 'f_dress' : 'm_shirt', tint: hero.sex === 'f' ? '#5e7a4a' : '#8a7a52'});
+  /* Ник 11.12: «такие плохие разрешения у персонажей?» — наряд без чёткой куклы (кольчуга сотника и т. п.) растягивался из мелкого кадра.
+     Нет кадра своей стати в dolls.webp — ближайший чёткий: ратным — кожаная безрукавка, прочим — рубаха (сарафан) */
+  const DOLLB = {}; const hasDoll = b => { if (!b || !ATLAS.dolls) return true; if (DOLLB[b] == null) DOLLB[b] = Object.keys(ATLAS.dolls).some(k => k.startsWith(b + '__')); return DOLLB[b]; };
+  const crisp = (L, sex) => { if (!L || !ATLAS.dolls || hasDoll(L.base) || /^(f|m)_under/.test(L.base || '') || !/^(f|m)_/.test(L.base || '')) return L;
+    const war = /mail|lamellar|scale|gambeson|leather|barb|plate|brig/.test(L.base); return Object.assign({}, L, {base: sex === 'f' ? (war && hasDoll('f_leather') ? 'f_leather' : 'f_dress') : (war ? 'm_leather' : 'm_shirt'), tint: null, wear: null}); };
+  hl = crisp(hl, hero.sex);
   const hu = {look: hl, portrait: hero.portrait, sex: hero.sex, ref: hero, id: hero.id};
-  const nu = sface ? npcDollUnit(sface) : null;
+  const nu = sface ? npcDollUnit(sface) : null; if (nu && nu.look) nu.look = crisp(nu.look, nu.sex);
   if (nu && sface.__kv === 'guard') nu.look = Object.assign({}, nu.look, {base: 'm_leather', tint: null});   // вышибала — в кожаной безрукавке, плечистый
   if (nu && sface.__kv === 'vesely') nu.look = Object.assign({}, nu.look, {base: 'f_dancer_' + (1 + sface.__h % 20), tint: null});
   if (nu && sface.__kv && /^(f|m)_/.test(nu.look.base) && !(ATLAS.heroes[nu.look.base + '_stand'] || (ATLAS.dolls && Object.keys(ATLAS.dolls).some(k => k.startsWith(nu.look.base + '__'))))) nu.look = Object.assign({}, nu.look, {base: nu.sex === 'f' ? 'f_dress' : 'm_shirt'}); if (nu && bath && C.dollUnder) nu.look = Object.assign({}, nu.look, {base: C.dollUnder({sex: nu.sex, id: nu.portrait, n: String((sface && sface.n) || '').split(' ')[0], name: String((sface && sface.n) || '').split(' ')[0]}), nude: 1, tint: null, helm: null, cloak: null, weapon: null, wm: null});
