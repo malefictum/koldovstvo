@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111655"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111655"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111655"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111655"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111655"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111834"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111834"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111834"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111834"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111834"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55697,7 +55697,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
      Ритм — от сцены: всплеск в начале (влюблённость, радость встречи) гаснет за ~10 с; вдохи неровные, изредка глубокий вздох. */
   const BH = 0.27, BR = 0.64;
   const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
-  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [1.45 - 0.55 * HT, 1.026 + 0.01 * HT]   /* жарче — чаще и глубже; самая жаркая — такт 0.9 с: замерено, у самой полногрудой ход ещё не упирается в предел (резонанс около 0.8 с) */ : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
+  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [(1.45 - 0.55 * HT) / (1 + 2 * HT), 1.026 + 0.01 * HT]   /* жарче — чаще и глубже. Ник 11.12 (по тесту): самая жаркая — втрое быстрее прежнего (такт около трети секунды), без покачивания, размах вверх-вниз втрое; холодная — почти как было */ : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
   const SPIKE = sexS ? 0 : bedS ? 0.35 : moodS === 'heart' ? 0.9 : moodS === 'smile' ? 0.6 : 0;
   const CUT = sexS && nu ? 0.86 : 1;   // Ник: во время близости — ниже, но чтобы талия была видна
   const ADULT = !!(C.adultOn && C.adultOn());
@@ -55709,7 +55709,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const FREE = b => DRESS(b)[0];
   let hb = 0.55; try { const b0 = C.buildOf && C.buildOf(g, hero); if (b0 && BUST[b0] != null) hb = BUST[b0]; } catch (e) {}
   let NW = W;
-  const mk = (c0, cls, fem, bust, base) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + (fem ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; el.style.width = Math.round(W * c0.width / (W * 2)) + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(NW * 0.55) : NW - Math.round(H * 0.08))) + 'px';
+  const mk = (c0, cls, fem, bust, base) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + (fem ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; if (sexS && nu) { el.style.bottom = -Math.ceil(H * CUT * 0.014 * (fem ? 1 + 2 * HT : 1)) + 'px'; bgEl.style.overflow = 'hidden'; } el.style.width = Math.round(W * c0.width / (W * 2)) + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(NW * 0.55) : NW - Math.round(H * 0.08))) + 'px';
     const cw = c0.width, ch = Math.round(c0.height * CUT), sh = Math.round(c0.height * BH), sy = Math.round(c0.height * BR), OH = 12;
     const src = document.createElement('canvas'); src.width = cw; src.height = ch; src.getContext('2d').drawImage(c0, 0, 0);
     if (cls === 'npc' && nu && moodS) moodIcon(src.getContext('2d'), moodS, cw * 0.78, c0.height * 0.09, cw * 0.09);   // значок настроения — до заготовки головы
@@ -55736,7 +55736,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
     if (BB) { BB.bust = bust; BB.free = FREE(base); BB.flip = !!c0.__flip;
       BB.P = BB.br.map((b, i) => ({y: 0, vy: 0, x: 0, vx: 0, k: (120 - 60 * bust) * DRESS(base)[1] * (i ? 0.92 : 1), z: Math.max(0.42, DRESS(base)[2] || 0)})); }   // тяжелее — медленнее; ткань — гасит колебания
     DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: 1.6 + Math.random() * 0.9 + (moodS === 'heart' ? 0.8 : moodS === 'smile' ? 0.4 : 0),   /* Ник 11.12 (вечер, по записи пяти сил): толчок каждый раз при появлении — между «заметнее» и «сильно»; на радости и влюблённости — сильнее */
-      P: BRE[0], amp: BRE[1] - 1, spike: SPIKE, sex: sexS && !!nu, sway: cls === 'npc' ? -1 : 1, soft: ADULT ? 0.2 : 0.32});
+      P: sexS && nu && !fem ? 1.45 - 0.55 * HT : BRE[0], amp: BRE[1] - 1,   /* ускорена только героиня (Ник: «вдвое быстрее именно её») */ spike: SPIKE, sex: sexS && !!nu, sway: 0, bk: sexS && nu && fem ? 1 + 2 * HT : 1,   /* Ник 11.12: «покачивание не надо» — только вверх-вниз */ soft: ADULT ? 0.2 : 0.32});
     dollLoop(); return {el, src}; };
   const cvn = nu ? dollCrop(nu, W * 2, H * 2, true, sexS) : null; NW = cvn ? Math.round(cvn.width / 2) : W;   // ширина собеседника — герой встаёт рядом, а не поверх
   const hf = hero.sex === 'f', hc0 = dollCrop(hu, W * 2, H * 2, false, sexS && !!nu);
@@ -55766,7 +55766,7 @@ function dollFrame(st, now) {
     x.drawImage(st.src, 0, sy0, st.cw, sh0, (st.cw - wd) / 2, st.sy - h0 * s * (1 - t0), wd, sh0 * s); }
   x.drawImage(st.head, 0, -dy);
   let swayY = 0;
-  if (st.sex) { const u = b; st.el.style.transform = `rotate(${(1.8 * u * st.sway).toFixed(2)}deg) translate(${(1.8 * u * st.sway).toFixed(2)}%, ${(-1.4 * u).toFixed(2)}%)`; swayY = -0.014 * u * st.ch; }
+  if (st.sex) { const u = b, bk = st.bk || 1; st.el.style.transform = `translateY(${(-1.4 * u * bk).toFixed(2)}%)`;   /* кукла опущена на весь размах ниже края сцены (сцена его прячет) — нижний срез ног не отрывается */ swayY = -0.014 * u * st.ch * bk; }   // bk — размах вверх-вниз
   if (st.BB) { const B = st.BB, body = -B.A * st.depth * b * (1 + 0.6 * sp), bodyX = st.sex ? 0.014 * st.ch * b * st.sway * 0.6 : 0;
     /* Ник 11.12: «реалистичная физика груди» — у каждой груди своя пружина (масса от стати: тяжёлая качается медленнее и шире),
        вертикаль и бок отдельно; тело тянет за собой (дыхание, ритм близости, вздох), грудь запаздывает и чуть перехлёстывает;
@@ -55776,11 +55776,11 @@ function dollFrame(st, now) {
     for (let rep = 0; rep < 2; rep++) for (const q of B.P) { const c2 = 2 * Math.sqrt(q.k) * q.z;
       q.vy += (q.k * (body + swayY * 1.2 - q.y) - c2 * q.vy) * DT; q.y += q.vy * DT;
       q.vx += (q.k * 0.8 * (bodyX - q.x) - c2 * 1.1 * q.vx) * DT; q.x += q.vx * DT; }
-    const LY = B.ry * 0.45, LX = B.rx * 0.3, dyB = B.P.map(q => Math.max(-LY, Math.min(LY, q.y - swayY - body * 0.35))), dxB = B.P.map(q => Math.max(-LX, Math.min(LX, (q.x - bodyX) * 0.8)));   // без разрывов: сдвиг не дальше края области капли
+    const LY = B.ry * 0.75, LX = B.rx * 0.3, dyB = B.P.map(q => Math.max(-LY, Math.min(LY, q.y - swayY - body * 0.35))), dxB = B.P.map(q => Math.max(-LX, Math.min(LX, (q.x - bodyX) * 0.8)));   // без разрывов: сдвиг не дальше края области капли
     for (let i = 0; i < 2; i++) if (Math.abs(dyB[i]) > 0.12 || Math.abs(dxB[i]) > 0.12) any = true;
     if (any) { const RX = B.rx, RYb = B.ry * 0.9, RYt = B.ry * 1.9, Y = yb => st.sy - (st.sy - yb) * s;
       const BRS = B.br.map(([bx, byb, an]) => [bx, Y(byb), an]);
-      const y0 = Math.max(0, Math.floor(Y(B.ymin) - RYt - 2)), y1 = Math.min(st.ch - 1, Math.ceil(Y(B.ymax) + RYb + 2)), x0 = Math.max(0, Math.floor(B.xmin - RX * 1.2)), x1 = Math.min(st.cw - 1, Math.ceil(B.xmax + RX * 1.2));
+      const MG = B.ry * 0.35, y0 = Math.max(0, Math.floor(Y(B.ymin) - RYt - 2 - MG)), y1 = Math.min(st.ch - 1, Math.ceil(Y(B.ymax) + RYb + 2 + MG))   /* запас по высоте — грудь может ходить шире без упора */, x0 = Math.max(0, Math.floor(B.xmin - RX * 1.2)), x1 = Math.min(st.cw - 1, Math.ceil(B.xmax + RX * 1.2));
       const w = x1 - x0 + 1, hh = y1 - y0 + 1; if (w > 2 && hh > 2) { const img = x.getImageData(x0, y0, w, hh), D = img.data, S = new Uint8ClampedArray(D);
         /* капля: сверху узко и вдвое выше (к ключице), снизу полный круг вокруг соска; верхушка наклонена к середине;
            двигается в основном тяжёлая нижняя часть — сосок ходит больше всего, основание у груди почти неподвижно */
