@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111122"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111122"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111122"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111122"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111122"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111128"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111128"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111128"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111128"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111128"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55639,6 +55639,9 @@ function moodIcon(x, k, cx, cy, r) {
 }
 function paintSceneDolls(sface, sc, chk, lines) {
   const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; if (innerWidth < 700) return;
+  /* Ник 11.12: «с цветом лажа на моём костюме» — лист нарядов по стати (dolls.webp) грузится чуть позже; если сцена открылась раньше,
+     кукла рисовалась старым кадром (мелким, с тонировкой). Ждём лист и рисуем уже по стати */
+  if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P && !paintSceneDolls.wait) { paintSceneDolls.wait = 1; P.then(() => { paintSceneDolls.wait = 0; if (IMG.dolls && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   /* Ник 11.12: «наготу можно показывать в диалоге после близости и в постельном — во взрослом режиме, оба партнёра смотрят друг на друга» */
   /* Ник 11.12: «во время секса фигурки близко друг к другу» — сцена, где только что звучала близость (C._sexTick ставят генераторы ночи) */
   const sexS = !!(C.adultOn && C.adultOn()) && !!C._sexTick && Date.now() - C._sexTick < 3000;
