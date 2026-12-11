@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111140"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111140"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111140"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111140"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111140"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111152"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111152"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111152"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111152"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111152"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54686,7 +54686,10 @@ function paintDoll(h) {
   const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
   const gr = x.createRadialGradient(c.width / 2, c.height * 0.86, 10, c.width / 2, c.height * 0.86, c.width * 0.42); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
-  try { window.__kldv.drawHero(c, {look: B.lookFor(h, R.derive(h)), side: 'hero', pose: 'stand', portrait: h.portrait}, c.width / 2, c.height * 0.93 - c.height * 0.8 / 4.3, c.height * 0.8); } catch (e) {}
+  /* Ник 11.12: «куклы в меню не трогали?» — та же кукла, что в городе: наряд по стати, чёткая голова */
+  if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P) P.then(() => { if (c.isConnected && IMG.dolls) paintDoll(h); }); }
+  const noHC = window.__kldvNoHC; window.__kldvNoHC = 1;
+  try { window.__kldv.drawHero(c, {look: B.lookFor(h, R.derive(h)), side: 'hero', pose: 'stand', portrait: h.portrait, sex: h.sex, ref: h, id: h.id, __doll: 1}, c.width / 2, c.height * 0.93 - c.height * 0.8 / 4.3, c.height * 0.8); } catch (e) {} finally { window.__kldvNoHC = noHC; }
 }
 /* хват: одна рука, щит, две руки — что это даёт в бою */
 /* откуда цифра: подсказка при наведении и по нажатию */
@@ -55704,7 +55707,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
     const now = performance.now();
     if (BB) { BB.bust = bust; BB.free = FREE(base); BB.flip = !!c0.__flip;
       BB.P = BB.br.map((b, i) => ({y: 0, vy: 0, x: 0, vx: 0, k: (120 - 60 * bust) * DRESS(base)[1] * (i ? 0.92 : 1), z: DRESS(base)[2] || (ADULT ? 0.16 : 0.24)})); }   // тяжелее — медленнее; ткань — гасит колебания
-    DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: 1.4,
+    DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: Math.random() < 0.3 ? 0.15 + Math.random() * 0.25 : 0,   /* Ник 11.12: «не ронять каждый раз словно с высоты» — лёгкий толчок изредка */
       P: BRE[0], amp: BRE[1] - 1, spike: SPIKE, sex: sexS && !!nu, sway: cls === 'npc' ? -1 : 1, soft: ADULT ? 0.2 : 0.32});
     dollLoop(); return {el, src}; };
   const hf = hero.sex === 'f', hc0 = dollCrop(hu, W * 2, H * 2, false, sexS && !!nu);
@@ -58789,11 +58792,11 @@ function headComp(u, L, fname, a, tc) {
     if (hkc !== hk) try { neckSeam(ht, x, px + hx, py + hy, hw, hh); } catch (e) {}
     /* Ник 11.12: куклы города — чёткая голова с листа Gemini (≈3× крупнее): рисуется поверх тела уже в размере куклы (см. body()) */
     const hgk = 'hg' + hk.slice(2); let hi = null;
-    if (u.__doll && hkc !== hk && HT[hgk]) try { const hv = tileCv(hgk), hxx = hv.getContext('2d'), hd0 = hxx.getImageData(0, 0, hv.width, hv.height);
+    if (u.__doll && HT[hgk]) try { const hv = tileCv(hgk), hxx = hv.getContext('2d'), hd0 = hxx.getImageData(0, 0, hv.width, hv.height);
       const hm0 = tileCv('m' + hgk).getContext('2d').getImageData(0, 0, hv.width, hv.height); recolorHair(hd0.data, hm0.data, hp.hair, (ATLAS.headlum && ATLAS.headlum.hg && ATLAS.headlum.hg[hgk]) || (ATLAS.headlum && ATLAS.headlum.sheet) || 0.32);   // у листа Gemini волосы светлее — своя опорная яркость
       const kk = ht.__k || [1, 1, 1], dd = hd0.data; for (let i = 0; i < dd.length; i += 4) if (hm0.data[i] < 128 && isSkin(dd[i], dd[i + 1], dd[i + 2], dd[i + 3])) { dd[i] = Math.min(255, dd[i] * kk[0]); dd[i + 1] = Math.min(255, dd[i + 1] * kk[1]); dd[i + 2] = Math.min(255, dd[i + 2] * kk[2]); }
       hxx.putImageData(hd0, 0, 0); hi = {cv: hv, X: px + hx, Y: py + hy, W: hw, H: hh}; } catch (e) { hi = null; }
-    if (!hi) x.drawImage(ht, px + hx, py + hy, hw, hh);
+    if (!hi || hkc === hk) x.drawImage(ht, px + hx, py + hy, hw, hh);   // у полных фигур (мужики) шея — от старой головы, чёткое лицо — сверху
     hc = {cv, px, py, hi};
   } catch (e) { hc = null; }
   if (hc) cput(HEAD_CACHE, key, hc, 48 * MB); else HEAD_CACHE.set(key, hc); return hc;
