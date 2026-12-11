@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111453"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111453"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111453"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111453"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111453"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111501"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111501"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111501"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111501"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111501"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55601,18 +55601,20 @@ function dollCrop(u, W, H, flip, nofade) {
   /* обрезка: от макушки до чуть ниже пояса */
   const d = off.getContext('2d').getImageData(0, 0, off.width, off.height).data; let top = 0; outer: for (let y = 0; y < off.height; y++) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { top = y; break outer; }
   let bot = off.height; outer2: for (let y = off.height - 1; y > top; y--) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { bot = y; break outer2; }
-  const fullH = bot - top, cut = Math.round(fullH * 0.76),   /* Ник 11.12: «все фигуры в такой пропорции» — до колен, мельче, не пикселит */ sy = Math.max(0, top - 6);
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  /* Ник 11.12: «не обрезай края кукол — если надо, сделай меньше»: ширина — по самой фигуре (руки, косы), а не по рамке */
-  let xl = off.width, xr = 0; for (let y = sy; y < Math.min(off.height, sy + cut + 6); y += 2) for (let xx = 0; xx < off.width; xx++) if (d[(y * off.width + xx) * 4 + 3] > 30) { if (xx < xl) xl = xx; break; }
-  for (let y = sy; y < Math.min(off.height, sy + cut + 6); y += 2) for (let xx = off.width - 1; xx >= 0; xx--) if (d[(y * off.width + xx) * 4 + 3] > 30) { if (xx > xr) xr = xx; break; }
-  const fw = xr > xl ? xr - xl + 16 : 0, sc = Math.min(H / (cut + 6), fw ? W / fw : 1e9), sw = W / sc, cxm = xr > xl ? (xl + xr) / 2 : 260, sh2 = H / sc;
-  x.drawImage(off, cxm - sw / 2, sy, sw, sh2, 0, 0, W, H);
+  /* Ник 11.12: «поставить их на один уровень» — одно окно для всех кукол: от земли вверх на одну и ту же высоту, один масштаб.
+     Кто выше ростом — тот и выше в кадре; широкий плащ не уменьшает фигуру, а расширяет холст (края не режем). */
+  
+  const GY = Math.round(1100 * 0.95), sy = Math.max(0, GY - Math.round(FH * 1.12)), cut = Math.round(FH * 0.96);   // сверху — запас над самой высокой головой, снизу — до середины голени (Ник: «ступни не показывать — стоят у заднего фона»)
+  let xl = off.width, xr = 0; for (let y = sy; y < Math.min(off.height, sy + cut); y += 2) for (let xx = 0; xx < off.width; xx++) if (d[(y * off.width + xx) * 4 + 3] > 30) { if (xx < xl) xl = xx; break; }
+  for (let y = sy; y < Math.min(off.height, sy + cut); y += 2) for (let xx = off.width - 1; xx >= 0; xx--) if (d[(y * off.width + xx) * 4 + 3] > 30) { if (xx > xr) xr = xx; break; }
+  const sc = H / cut, cxm = xr > xl ? (xl + xr) / 2 : 260, need = xr > xl ? Math.ceil((xr - xl + 16) * sc) : 0, Wc = Math.max(W, need), sw = Wc / sc, sh2 = cut;
+  const c = document.createElement('canvas'); c.width = Wc; c.height = H; const x = c.getContext('2d');
+  x.drawImage(off, cxm - sw / 2, sy, sw, sh2, 0, 0, Wc, H);
   /* низ — в тень, чтобы кукла «выходила» из сцены */
   /* Ник 11.12: «мыло на животе» — низ был полупрозрачным с 72% высоты, сквозь тело светил фон. Теперь тает только самый низ, в близости — нет */
-  if (!nofade) { x.globalCompositeOperation = 'destination-in'; const gr = x.createLinearGradient(0, H * 0.9, 0, H); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  if (!nofade) { x.globalCompositeOperation = 'destination-in'; const gr = x.createLinearGradient(0, H * 0.9, 0, H); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, Wc, H); x.globalCompositeOperation = 'source-over'; }
   c.__flip = !!flip;
-  if (uu.__nipOut) { const kx = W / sw; c.__nip = uu.__nipOut.map(([px, py]) => [(px - (cxm - sw / 2)) * kx, (py - sy) * sc]); }
+  if (uu.__nipOut) { const kx = Wc / sw; c.__nip = uu.__nipOut.map(([px, py]) => [(px - (cxm - sw / 2)) * kx, (py - sy) * sc]); }
   if (DOLL_CACHE.size > 60) DOLL_CACHE.clear(); DOLL_CACHE.set(key, c); return c;
 }
 function npcDollUnit(sface) {
@@ -55693,7 +55695,8 @@ function paintSceneDolls(sface, sc, chk, lines) {
     : /^f_(mail|lamellar|scale|leather|gambeson|barb)|^vedunya/.test(b || '') ? [0.32, 2.2, 0.45] : [0.5, 1.6, 0.36];
   const FREE = b => DRESS(b)[0];
   let hb = 0.55; try { const b0 = C.buildOf && C.buildOf(g, hero); if (b0 && BUST[b0] != null) hb = BUST[b0]; } catch (e) {}
-  const mk = (c0, cls, fem, bust, base) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + (fem ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.55) : W - Math.round(H * 0.08))) + 'px';
+  let NW = W;
+  const mk = (c0, cls, fem, bust, base) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + (fem ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; el.style.width = Math.round(W * c0.width / (W * 2)) + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(NW * 0.55) : NW - Math.round(H * 0.08))) + 'px';
     const cw = c0.width, ch = Math.round(c0.height * CUT), sh = Math.round(c0.height * BH), sy = Math.round(c0.height * BR), OH = 12;
     const src = document.createElement('canvas'); src.width = cw; src.height = ch; src.getContext('2d').drawImage(c0, 0, 0);
     if (cls === 'npc' && nu && moodS) moodIcon(src.getContext('2d'), moodS, cw * 0.78, c0.height * 0.09, cw * 0.09);   // значок настроения — до заготовки головы
@@ -55722,9 +55725,10 @@ function paintSceneDolls(sface, sc, chk, lines) {
     DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: Math.random() < 0.3 ? 0.15 + Math.random() * 0.25 : 0,   /* Ник 11.12: «не ронять каждый раз словно с высоты» — лёгкий толчок изредка */
       P: BRE[0], amp: BRE[1] - 1, spike: SPIKE, sex: sexS && !!nu, sway: cls === 'npc' ? -1 : 1, soft: ADULT ? 0.2 : 0.32});
     dollLoop(); return {el, src}; };
+  const cvn = nu ? dollCrop(nu, W * 2, H * 2, true, sexS) : null; NW = cvn ? Math.round(cvn.width / 2) : W;   // ширина собеседника — герой встаёт рядом, а не поверх
   const hf = hero.sex === 'f', hc0 = dollCrop(hu, W * 2, H * 2, false, sexS && !!nu);
-  mk(hc0, nu ? 'hero' : 'npc', hf, hb, hl && hl.base);   // холст dollCrop общий — разбирать сразу
-  if (nu) { const cvn = dollCrop(nu, W * 2, H * 2, true, sexS); mk(cvn, 'npc', nu.sex === 'f', 0.55, nu.look && nu.look.base); }
+  mk(hc0, nu ? 'hero' : 'npc', hf, hb, hl && hl.base);
+  if (cvn) mk(cvn, 'npc', nu.sex === 'f', 0.55, nu.look && nu.look.base);
 }
 /* кадр кукол сцены: дыхание, вздох, упругая грудь, ритм близости */
 const DOLL_ANIM = new Set(); let DOLL_RAF = 0; window.__dollAnim = DOLL_ANIM;   // для проверок
