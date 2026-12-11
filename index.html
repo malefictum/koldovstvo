@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111231"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111231"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111231"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111231"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111231"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111331"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111331"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111331"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111331"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111331"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55601,7 +55601,7 @@ function dollCrop(u, W, H, flip, nofade) {
   /* обрезка: от макушки до чуть ниже пояса */
   const d = off.getContext('2d').getImageData(0, 0, off.width, off.height).data; let top = 0; outer: for (let y = 0; y < off.height; y++) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { top = y; break outer; }
   let bot = off.height; outer2: for (let y = off.height - 1; y > top; y--) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { bot = y; break outer2; }
-  const fullH = bot - top, cut = Math.round(fullH * 0.6), sy = Math.max(0, top - 6);
+  const fullH = bot - top, cut = Math.round(fullH * 0.76),   /* Ник 11.12: «все фигуры в такой пропорции» — до колен, мельче, не пикселит */ sy = Math.max(0, top - 6);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   /* Ник 11.12: «не обрезай края кукол — если надо, сделай меньше»: ширина — по самой фигуре (руки, косы), а не по рамке */
   let xl = off.width, xr = 0; for (let y = sy; y < Math.min(off.height, sy + cut + 6); y += 2) for (let xx = 0; xx < off.width; xx++) if (d[(y * off.width + xx) * 4 + 3] > 30) { if (xx < xl) xl = xx; break; }
@@ -55627,7 +55627,7 @@ function npcDollUnit(sface) {
   else { try { C.civDress(u); } catch (e) {} }
   if (!u.look) u.look = {base: fem ? 'f_dress' : 'm_shirt', tint: null};
   u.look = Object.assign({weapon: null, wm: null, wr: null, off: null, shield: null, cloak: null}, u.look);
-  if (u.look.helm === 'cap') u.look.helm = null;   /* Ник 11.12: «убогая шапка» — кожаная с ушами на крупной кукле в разговоре не к месту */
+  u.look.helm = null;   /* Ник 11.12: «шапки эти убогие не отображай в городе» — кукла в разговоре без шапок и платов */   /* Ник 11.12: «убогая шапка» — кожаная с ушами на крупной кукле в разговоре не к месту */
   return u;
 }
 function sceneMood(sc, chk, lines) {
