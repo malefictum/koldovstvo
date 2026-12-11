@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110532"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110532"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110532"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110532"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110532"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110534"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110534"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110534"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110534"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110534"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58440,9 +58440,10 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
   /* верх груди и плечи — мягко размыть по коже: следы бретелей уходят, контур фигуры (у края) остаётся */
   if (mode === 'top' && !dead) { const T = new Uint8Array(W * H); for (let k = 0; k < W * H; k++) T[k] = p[k * 4 + 3] > 150 ? 1 : 0;
     let D = T; for (let it = 0; it < 3; it++) { const E = D.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (D[k] && (!D[k - 1] || !D[k + 1] || !D[k - W] || !D[k + W])) E[k] = 0; } D = E; }
-    const y0 = Math.max(0, Math.floor(top + H * 0.12)), y1 = Math.min(H, Math.ceil(top + H * 0.3));
-    for (let pass = 0; pass < 2; pass++) { const q = new Uint8ClampedArray(p); for (let y = y0; y < y1; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx; if (!D[k] || M[k] === 3) continue; let r = 0, g = 0, b = 0, c = 0;
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150 || q[j] - q[j + 2] < 50) continue; r += q[j]; g += q[j + 1]; b += q[j + 2]; c++; }
+    let ct = H; for (let k = 0; k < W * H; k++) if (GM[k]) { ct = Math.floor(k / W); break; }
+    const y0 = Math.max(0, Math.floor(top + H * 0.12)), y1 = Math.min(H, Math.ceil(Math.max(top + H * 0.3, ct + 3)));
+    for (let pass = 0; pass < 4; pass++) { const q = new Uint8ClampedArray(p); for (let y = y0; y < y1; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx; if (!D[k] || M[k] === 3 || M[k] === 2) continue; let r = 0, g = 0, b = 0, c = 0;
+        const rr = y < ct ? 3 : 2; for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const Y = y + dy, X = xx + dx; if (Y < 0 || Y >= H || X < 0 || X >= W) continue; const j = (Y * W + X) * 4; if (q[j + 3] < 150 || q[j] - q[j + 2] < 50) continue; r += q[j]; g += q[j + 1]; b += q[j + 2]; c++; }
         if (c > 6) { const i = k * 4; p[i] = r / c; p[i + 1] = g / c; p[i + 2] = b / c; } } } }
   /* тон груди — как у кожи вокруг: среднее по закрашенному к среднему по кольцу рядом */
   if (mode === 'top') { const R0 = [0, 0, 0], R1 = [0, 0, 0]; let n0 = 0, n1 = 0;
