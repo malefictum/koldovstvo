@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110534"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110534"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110534"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110534"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110534"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110539"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110539"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110539"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110539"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110539"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58427,10 +58427,10 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
   let cT = H, cB = 0; if (mode === 'top' && !dead) for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (GM[y * W + xx] && y < top + H * 0.42) { if (y < cT) cT = y; if (y > cB) cB = y; }
   /* Ник 11.12: «тонкую линию там, где затёр» — бока груди (край чашки сбоку, у руки и по контуру) остаются тонкой тёмной линией */
   let cs = 0, cn = 0; for (let y = cT; y <= cB; y++) for (let xx = 0; xx < W; xx++) if (GM[y * W + xx]) { cs += xx; cn++; } const cleav = cn ? cs / cn : W / 2;
-  if (mode === 'top' && !dead) for (let y = 0; y < H; y++) { if (y < cT + (cB - cT) * 0.3 || y > cB + 2) continue; for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let l = 0, r = 0;
+  if (false) for (let y = 0; y < H; y++) { if (y < cT + (cB - cT) * 0.3 || y > cB + 2) continue; for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let l = 0, r = 0;
       for (let d = 1; d <= 4; d++) { if (xx - d >= 0 && GM[k - d]) l = 1; if (xx + d < W && GM[k + d]) r = 1; }
       if (l !== r && ((r && xx < cleav - 3) || (l && xx > cleav + 3))) { const i = k * 4; p[i] = sk[0] * 0.55; p[i + 1] = sk[1] * 0.48; p[i + 2] = sk[2] * 0.44; M[k] = 2; } } }
-  if (mode === 'top') for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let up = 0, dn = 0;
+  if (mode === 'top' && dead) for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let up = 0, dn = 0;
     if (dead) { for (let d = 1; d <= 4; d++) { if (xx + d < W && GM[k + d]) up = 1; if (xx - d >= 0 && GM[k - d]) dn = 1; } } else for (let d = 1; d <= 4; d++) { if (y - d >= 0 && GM[k - d * W]) up = 1; if (y + d < H && GM[k + d * W]) dn = 1; }
     if (up && !dn && (dead || y > top + H * 0.2)) { const i = k * 4; p[i] = sk[0] * 0.62; p[i + 1] = sk[1] * 0.56; p[i + 2] = sk[2] * 0.52; M[k] = 2; } }
   for (let pass = 0; pass < 10; pass++) { let left = 0; for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let c = 0, r = 0, g = 0, b = 0;
@@ -58453,10 +58453,40 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
     if (n0 > 10 && n1 > 10) { const lm = c => c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114, r0 = Math.max(0.85, Math.min(1.12, lm(R1) / Math.max(1, lm(R0)) * n0 / n1)), kf = [r0, r0, r0]; for (let k = 0; k < W * H; k++) if (M[k] === 3 || M[k] === 2 || M[k] === 1) { const i = k * 4; for (let c = 0; c < 3; c++) p[i + c] = Math.min(255, p[i + c] * kf[c]); } } }
   if (mode === 'top') for (let pass2 = 0; pass2 < 2; pass2++) { const q = new Uint8ClampedArray(p); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!M[k]) continue; for (let ch = 0; ch < 3; ch++) { let v = 0, c = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150) continue; v += q[j + ch]; c++; } if (c) p[k * 4 + ch] = v / c; } } }
+  /* Ник 11.12: «вот линия важного контура» — у каждой груди одна дуга: бок, низ и внутренний край к ложбинке; всё прочее от чашек — затереть */
+  if (mode === 'top' && !dead) { const lab = new Int32Array(W * H), comps = []; let nl = 0;
+    for (let k0 = 0; k0 < W * H; k0++) { if (!GM[k0] || lab[k0] || ((k0 / W) | 0) > top + H * 0.42) continue; nl++; const st = [k0]; lab[k0] = nl; let c = {id: nl, n: 0, y0: H, y1: 0, px: []};
+      while (st.length) { const k = st.pop(), y = (k / W) | 0, xx = k % W; c.n++; c.px.push(k); if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+        for (const n2 of [k - 1, k + 1, k - W, k + W]) { if (n2 < 0 || n2 >= W * H || lab[n2] || !GM[n2]) continue; const y2 = (n2 / W) | 0; if (y2 > top + H * 0.42) continue; lab[n2] = nl; st.push(n2); } }
+      comps.push(c); }
+    comps.sort((a2, b2) => b2.n - a2.n); const cups = comps.slice(0, 2).filter(c => c.n > 20);
+    /* 1) затереть всё вокруг чашек (бледные края, остатки окантовки) — сильное размытие по коже */
+    const Z = new Uint8Array(W * H); cups.forEach(c => c.px.forEach(k => { Z[k] = 1; }));
+    for (let it = 0; it < 3; it++) { const E = Z.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!Z[k] && (Z[k - 1] || Z[k + 1] || Z[k - W] || Z[k + W])) E[k] = 1; } Z.set(E); }
+    for (let pass = 0; pass < 3; pass++) { const q = new Uint8ClampedArray(p); for (let y = 2; y < H - 2; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx, i = k * 4; if (!Z[k] || q[i + 3] < 200) continue;
+        let edge = false; for (const n2 of [k - 1, k + 1, k - W, k + W]) if (q[n2 * 4 + 3] < 150) edge = true; if (edge) continue;
+        let r = 0, g2 = 0, b = 0, c = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150 || q[j] - q[j + 2] < 45) continue; r += q[j]; g2 += q[j + 1]; b += q[j + 2]; c++; }
+        if (c > 5) { p[i] = r / c; p[i + 1] = g2 / c; p[i + 2] = b / c; } } }
+    /* 2) дуга (U): по низу чашки и по обоим бокам от середины её высоты — сглаженная тонкая линия */
+    const LC = [sk[0] * 0.5, sk[1] * 0.4, sk[2] * 0.36], blend = (xx, y, a) => { if (xx < 0 || y < 0 || xx >= W || y >= H) return; const i = (y * W + xx) * 4; if (p[i + 3] < 150) return; for (let c = 0; c < 3; c++) p[i + c] = p[i + c] * (1 - a) + LC[c] * a; };
+    const plot = (fx, fy, a) => { const x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0; blend(x0, y0, a * (1 - ax) * (1 - ay)); blend(x0 + 1, y0, a * ax * (1 - ay)); blend(x0, y0 + 1, a * (1 - ax) * ay); blend(x0 + 1, y0 + 1, a * ax * ay); };
+    const smooth = (arr, w) => arr.map((v, i) => { if (v == null) return v; let s2 = 0, n2 = 0; for (let d = -w; d <= w; d++) { const u = arr[i + d]; if (u != null) { s2 += u; n2++; } } return s2 / n2; });
+    cups.forEach(c => { let x0 = W, x1 = 0; c.px.forEach(k => { const xx = k % W; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; });
+      const bot = []; for (let xx = x0; xx <= x1; xx++) bot.push(null); c.px.forEach(k => { const xx = k % W, y = (k / W) | 0; if (bot[xx - x0] == null || y > bot[xx - x0]) bot[xx - x0] = y; });
+      const yS = c.y0 + (c.y1 - c.y0) * 0.45, L = [], Rr = []; for (let y = 0; y <= c.y1 - c.y0; y++) { L.push(null); Rr.push(null); }
+      c.px.forEach(k => { const xx = k % W, y = ((k / W) | 0) - c.y0; if (L[y] == null || xx < L[y]) L[y] = xx; if (Rr[y] == null || xx > Rr[y]) Rr[y] = xx; });
+      const b2 = smooth(bot, 2), l2 = smooth(L, 2), r2 = smooth(Rr, 2);
+      b2.forEach((y, i) => { if (y != null) plot(x0 + i, y + 0.8, 0.75); });
+      for (let y = Math.ceil(yS - c.y0); y < l2.length; y++) { const a = 0.75 * Math.min(1, (y + c.y0 - yS) / Math.max(1, (c.y1 - yS) * 0.6)); if (l2[y] != null) plot(l2[y] - 0.8, y + c.y0, a); if (r2[y] != null) plot(r2[y] + 0.8, y + c.y0, a); } }); }
   /* контур фигуры там, где затёрто: край у пустоты — тёмной линией */
   if (mode === 'top') for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx, i = k * 4; if (!M[k] || p[i + 3] < 150) continue;
     if (p[i - 4 + 3] < 60 || p[i + 4 + 3] < 60 || p[i - W * 4 + 3] < 60 || p[i + W * 4 + 3] < 60) { p[i] = sk[0] * 0.4; p[i + 1] = sk[1] * 0.3; p[i + 2] = sk[2] * 0.26; } }
   x.putImageData(d, px, py);
+  /* Ник 11.12: «соски можно закрыть иконкой маленького сердечка» — по сердечку на каждую грудь */
+  if (mode === 'top') try { let sx = 0, n2 = 0, y0 = H, y1 = 0; for (let k = 0; k < W * H; k++) if (GM[k]) { const y = (k / W) | 0; if (y > top + H * 0.42) continue; sx += k % W; n2++; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (n2 > 30) { const cl = sx / n2, side = [[0, cl], [cl, W]].map(([a2, b2]) => { let s2 = 0, sy = 0, n3 = 0; for (let k = 0; k < W * H; k++) { if (!GM[k]) continue; const xx = k % W, y = (k / W) | 0; if (y > top + H * 0.42 || xx < a2 || xx >= b2) continue; s2 += xx; sy += y; n3++; } return n3 > 10 ? [s2 / n3, sy / n3] : null; });
+      const hs = Math.max(2.4, W * 0.034); side.forEach(c => { if (!c) return; const hx = px + c[0], hy = py + c[1] + (y1 - y0) * 0.12; x.save(); x.beginPath(); x.moveTo(hx, hy + hs * 0.9); x.bezierCurveTo(hx - hs * 1.3, hy + hs * 0.1, hx - hs * 0.9, hy - hs * 0.9, hx, hy - hs * 0.2); x.bezierCurveTo(hx + hs * 0.9, hy - hs * 0.9, hx + hs * 1.3, hy + hs * 0.1, hx, hy + hs * 0.9); x.closePath();
+        x.fillStyle = '#c8243a'; x.fill(); x.lineWidth = Math.max(0.6, hs * 0.22); x.strokeStyle = 'rgba(70,10,20,.85)'; x.stroke(); x.restore(); }); } } catch (e) {}
 }
 function autoHair(x, px, py, fw, fh, fit, ht, nx0, ny0, nw, nh) {
   const hw = fit[2] * fw, cx = px + fit[0] * fw, top = py + fit[1] * fh, W = x.canvas.width, Y1 = Math.min(x.canvas.height, Math.ceil(Math.max(top + hw * 1.75, ny0 + nh))), H = Y1; if (W < 4 || H < 4) return;
