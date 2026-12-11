@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110431"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110431"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110431"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110431"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110431"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110446"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110446"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110446"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110446"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110446"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58246,7 +58246,8 @@ let HC_REC = null;
 function heroCached(u, p, H0) {
   const m = ctx.getTransform ? ctx.getTransform() : null; if (!m || m.b || m.c || typeof document === 'undefined') return null;
   const sc = Math.abs(m.a), s = geo.s, flip = (u.face || (u.side === 'foe' ? -1 : 1)) < 0;
-  const key = JSON.stringify(u.look) + '|' + (u.pose || '') + (u._atkAlt ? 'A' : '') + '|' + (flip ? 1 : 0) + '|' + Math.round(H0 * sc) + '|' + Math.round(s * sc);
+  let ck = ''; try { const c0 = bodyCurve(u, u.look, 'stand'); ck = c0 ? c0.k : ''; } catch (e) {}
+  const key = JSON.stringify(u.look) + '|' + ck + '|' + (u.pose || '') + (u._atkAlt ? 'A' : '') + '|' + (flip ? 1 : 0) + '|' + Math.round(H0 * sc) + '|' + Math.round(s * sc);
   let e = HEROC.get(key);
   if (!e) { const W = Math.ceil(H0 * 2.4 * sc), Hh = Math.ceil(H0 * 1.7 * sc), cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
     const c2 = cv.getContext('2d'), keep = ctx; c2.setTransform(sc, 0, 0, sc, 0, 0); ctx = c2; HEROC_IN = true; HC_REC = {}; let ok = false, rec = null;
@@ -58350,6 +58351,33 @@ function tileCv(name) { const t = ATLAS.heads[name]; const cv = document.createE
 /* Ник 11.12: «тёмные пряди за плечами — где-то при обрезке налагал». У тел без готовой маски (плясуньи, ночные бабочки, банщицы)
    старая нарисованная причёска торчала из-за новой головы. Маска — по самому рисунку: цвет волос берём с макушки старой головы;
    пряди, что выходят на край фигуры (за ними пусто), — стираем; поверх тела не трогаем (там лиф и бусы того же цвета). */
+/* Ник 11.12: «открытые наряды — на одно телосложение; сделать вариации, где грудь и ягодицы больше». Тело — то же, его чуть
+   «надуваем» по стати хозяйки: грудь — выпуклой линзой, бёдра — вширь от середины. Только открытые наряды (плясуньи, бабочки,
+   лесные): у исподнего свои тела под каждую стать, а платья и доспехи и так всё прячут. */
+const CURVE = {polnogr: {b: 0.42, h: 0.1, w: 0}, statnaya: {b: 0.28, h: 0.2, w: 0}, pyshnaya: {b: 0.4, h: 0.3, w: 0}, figur: {b: 0.38, h: 0.28, w: 0.1}, ladnaya: {b: 0.18, h: 0.1, w: 0}};
+function bodyCurve(u, L, pose) { if (!L || !/^f_(court|dancer|leaf)_/.test(L.base || '') || pose === 'dead') return null;
+  let b = null; try { const r = u.ref || u; b = (r && r.build) || (C.buildOf && C.buildOf(g, r)) || null; } catch (e) {}
+  const c = b && CURVE[b]; return c ? Object.assign({k: b}, c) : null; }
+window.__kldvCurve = CURVE;
+function curveBody(x, px, py, fw, fh, fit, c) {
+  const W = Math.round(fw), H = Math.round(fh), d = x.getImageData(px, py, W, H), s = d.data, o = new Uint8ClampedArray(s.length);
+  const hw = fit[2] * W, cx = fit[0] * W, top = fit[1] * H;
+  /* середина тела на высоте груди и бёдер — по непрозрачным точкам вокруг оси головы */
+  const mid = (yy, span) => { let a0 = -1, a1 = -1; const y = Math.max(0, Math.min(H - 1, Math.round(yy))); for (let xx = Math.max(0, Math.round(cx - span)); xx < Math.min(W, Math.round(cx + span)); xx++) if (s[(y * W + xx) * 4 + 3] > 120) { if (a0 < 0) a0 = xx; a1 = xx; } return a0 < 0 ? cx : (a0 + a1) / 2; };
+  const by = top + H * 0.28, bx = mid(by, hw * 0.75) + hw * 0.08, bR = hw * 0.95, wy0 = top + H * 0.385, hy = top + H * 0.47, hxm = mid(hy, hw * 0.9), hRx = hw * 1.0, hRy = H * 0.11;
+  const smp = (sx, sy, i) => { const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0; for (let ch = 0; ch < 4; ch++) { let v = 0;
+      for (const [dx, dy, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) { const X = x0 + dx, Y = y0 + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) v += s[(Y * W + X) * 4 + ch] * w; }
+      o[i + ch] = v; } };
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { let sx = xx, sy = y;
+    /* грудь: линза — к середине тянем источник, картинка вспухает */
+    const dx = xx - bx, dy = (y - by) * 1.15, r = Math.hypot(dx, dy) / bR; if (r < 1) { const f = 1 - c.b * Math.pow(1 - r * r, 2); sx = bx + dx * f; sy = by + (y - by) * f; }
+    /* бёдра: вширь от середины, сильнее всего на линии бёдер */
+    const ex = (xx - hxm) / hRx, ey = (y - hy) / hRy; if (Math.abs(ey) < 1 && Math.abs(ex) < 1) { const wy = Math.pow(1 - ey * ey, 2), f = 1 - c.h * wy * Math.pow(1 - ex * ex, 1.5); sx = hxm + (sx - hxm) * f; }
+    /* пояс тоньше (фигуристая) */
+    if (c.w) { const ez = (y - wy0) / (H * 0.05); if (Math.abs(ez) < 1) { const f = 1 + c.w * Math.pow(1 - ez * ez, 2); sx = hxm + (sx - hxm) * f; } }
+    smp(sx, sy, (y * W + xx) * 4); }
+  d.data.set(o); x.putImageData(d, px, py);
+}
 function autoHair(x, px, py, fw, fh, fit, ht, nx0, ny0, nw, nh) {
   const hw = fit[2] * fw, cx = px + fit[0] * fw, top = py + fit[1] * fh, W = x.canvas.width, Y1 = Math.min(x.canvas.height, Math.ceil(Math.max(top + hw * 1.75, ny0 + nh))), H = Y1; if (W < 4 || H < 4) return;
   const d = x.getImageData(0, 0, W, H), p = d.data;
@@ -58489,7 +58517,7 @@ function headComp(u, L, fname, a, tc) {
   const HF = ATLAS.headfit, HT = ATLAS.heads, fit = HF && HF[fname]; if (!fit || !IMG.heads || !window.HEADS || u.noHead) return null;
   const hp = window.HEADS.pick(u, L.base); if (!hp) return null;
   const pose = fname.slice(L.base.length + 1), hk = 'hd' + hp.row + '_' + pose, rf = ATLAS.headref[hk]; if (!rf || !HT[hk]) return null;
-  const key = fname + '|' + (tc ? L.tint : '') + '|' + (L.wear ? L.wear.t + '' + L.wear.s + L.wear.k : '') + '|' + hk + '|' + hp.hair; let hc = HEAD_CACHE.get(key); if (hc) return hc;
+  const cv0 = bodyCurve(u, L, pose), key = fname + '|' + (tc ? L.tint : '') + '|' + (L.wear ? L.wear.t + '' + L.wear.s + L.wear.k : '') + '|' + hk + '|' + hp.hair + '|' + (cv0 ? cv0.k : ''); let hc = HEAD_CACHE.get(key); if (hc) return hc;
   try {
     const fw = a[2], fh = a[3], t = HT[hk], sc = fit[2] * fw / rf[2] * HEAD_K, hw = t[2] * sc, hh = t[3] * sc;
     const hx = fit[0] * fw - rf[0] * sc, hy = fit[1] * fh - rf[1] * sc;
@@ -58497,6 +58525,7 @@ function headComp(u, L, fname, a, tc) {
     const cv = document.createElement('canvas'); cv.width = Math.ceil(Math.max(fw, hx + hw) + px); cv.height = Math.ceil(Math.max(fh, hy + hh) + py);
     const x = cv.getContext('2d');
     if (tc) x.drawImage(tc, 0, 0, fw, fh, px, py, fw, fh); else x.drawImage(IMG.heroes, a[0], a[1], fw, fh, px, py, fw, fh);
+    if (cv0) try { curveBody(x, px, py, fw, fh, fit, cv0); } catch (e) {}
     // пряди старой причёски, что торчали бы из-за новой головы, — в прозрачность
     let ht = hairTile(hk, hp.hair); try { ht = skinMatch(ht, tc || IMG.heroes, tc ? [0, 0, fw, fh] : a, [hx, hy, hw, hh], hk + '|' + hp.hair + '|' + fname + '|' + (tc ? L.tint : '')); } catch (e) {}
     const er = HT['er_' + fname]; if (!er && /^f_(court|dancer|leaf|under)/.test(L.base)) try { autoHair(x, px, py, fw, fh, fit, ht, px + hx, py + hy, hw, hh); } catch (e) {}
