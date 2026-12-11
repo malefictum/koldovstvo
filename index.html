@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110716"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110716"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110716"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110716"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110716"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110718"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110718"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110718"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110718"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110718"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55656,7 +55656,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
      грусть — медленно, со вздохом; в остальном — спокойно */
   const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
   const BRE = sexS ? [1.4, 1.03] : bedS ? [1.7, 1.026] : moodS === 'heart' ? [1.9, 1.024] : moodS === 'smile' ? [2.8, 1.018] : moodS === 'sad' ? [5.4, 1.013] : [4.2, 1.015];
-  const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + ((cls === 'npc' && nu ? nu.sex : hero.sex) === 'f' ? ' fem' : ''); el.style.height = H + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.5) : W + 8)) + 'px';
+  const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + ((cls === 'npc' && nu ? nu.sex : hero.sex) === 'f' ? ' fem' : ''); el.style.height = H + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.66) : W + 8)) + 'px';
     const sy = Math.round(c.height * BR), part = (y0, h, top) => { const cv = document.createElement('canvas'); cv.width = c.width; cv.height = h; cv.getContext('2d').drawImage(c, 0, y0, c.width, h, 0, 0, c.width, h); cv.className = top ? 'sd-top' : 'sd-bot'; cv.style.height = (h / c.height * 100) + '%'; return cv; };
     const t = part(0, sy, true), bt = part(sy, c.height - sy, false); t.style.animationDelay = (-Math.random() * 4).toFixed(2) + 's'; t.style.animationDuration = BRE[0] + 's'; t.style.setProperty('--ba', BRE[1]);
     el.appendChild(t); el.appendChild(bt); bgEl.appendChild(el); return el; };
