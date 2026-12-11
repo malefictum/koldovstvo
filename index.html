@@ -53295,7 +53295,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612112111"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612112111"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612112111"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612112111"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612112111"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612112117"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612112117"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612112117"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612112117"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612112117"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54330,7 +54330,7 @@ C.faceHas = id => !!(ATLAS.portraits && ATLAS.portraits[id]);
 document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('[data-hkwish]'); if (!t || !g) return; const h = C.alive(g).find(x => x && x.id === t.dataset.hkwish); if (!h) return;
   C.hkSet(h, t.value); try { save(); } catch (er) {} toast(`${h.name}: ночью — ${C.HK_LBL[t.value]}.`); });
 document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('[data-build]'); if (!t || !g) return; const h = C.alive(g).concat(g.mercs || []).find(x => x && x.id === t.dataset.build); if (!h) return;
-  C.buildSet(g, h, t.value); try { save(); } catch (er) {} toast(`${h.name}: ${C.BUILD_LBL[t.value]}. Так и будет в описаниях.`); });
+  C.buildSet(g, h, t.value); try { save(); } catch (er) {} toast(`${h.name}: ${C.BUILD_LBL[t.value]}. Так и будет в описаниях, в постели и на кукле.`); try { HEROC && HEROC.clear && HEROC.clear(); } catch (er) {} try { showParty(h.id, true); } catch (er) {} });
 document.addEventListener('click', e => { const t = e.target.closest('[data-faceage]'); if (!t || !g) return; e.stopPropagation();
   const h = C.alive(g).find(x => x.id === t.dataset.faceage); if (!h) return; const L = C.facesOlder(h, 6);
   openModal(`<h3 class="ttl"><span class="ui-i i-people"></span>${esc(h.name)}: облик</h3><p class="note">Годы берут своё. Выберите, каким ${h.sex === 'f' ? 'её' : 'его'} видят теперь, — или оставьте прежнее лицо.</p>
@@ -55641,7 +55641,7 @@ function dollCrop(u, W, H, flip, nofade) {
 }
 function npcDollUnit(sface) {
   const fem = (C.PORTRAITS_F || []).includes(sface.id) || /^p[a-z]?\d*f|^pf/.test(sface.id) && false;
-  const sub = String(sface.sub || ''), n = String(sface.n || ''), u = {name: (sub ? sub.split(/[,·]/)[0] + ' ' : '') + n, sex: fem ? 'f' : 'm', portrait: sface.id, civ: {k: fem ? 'baba' : 'muzhik', sex: fem ? 'f' : 'm'}};
+  const sub = String(sface.sub || ''), n = String(sface.n || ''), u = {name: n || (sub ? sub.split(/[,·]/)[0] : ''), n: n || undefined, /* Ник 11.12: фигура — по имени человека, как в описаниях (не «швея Милослава» отдельно от «Милославы») */ sex: fem ? 'f' : 'm', portrait: sface.id, civ: {k: fem ? 'baba' : 'muzhik', sex: fem ? 'f' : 'm'}};
   if (/жриц|служител|обетни|брат Ока|сестра Ока/i.test(sub)) u.look = {base: fem ? 'f_oka' : 'm_oblachenie', tint: null};
   else if (/волхв/i.test(sub)) u.look = {base: 'volhv', tint: null}; else if (/ведун|ворож|колдун/i.test(sub)) u.look = {base: fem ? 'vedunya' : 'necro', tint: null};
   else if (/страж|дружинн|воевод|сотник|десятник/i.test(sub)) u.look = {base: fem ? 'f_mail' : 'm_mail', tint: null, helm: /воевод/.test(sub) ? null : 'cap'};

@@ -31119,6 +31119,16 @@ const memSet = (M, x, v) => { const full = fullOf(x), k = nameKey(x); if (!k) re
 { const bo0 = C.buildOf; C.buildOf = function (g, x) { if (!x) return null; if (x.build && C.BUILD_LBL[x.build]) return x.build;
   const M = g ? (g.buildBy = g.buildBy && typeof g.buildBy === 'object' ? g.buildBy : {}) : null; const v = M ? memGet(M, x) : null; if (v && C.BUILD_LBL[v]) return v;
   const b = bo0.apply(this, arguments); if (M && b) memSet(M, x, b); return b; }; }
+/* Ник 11.12: «присвоить к характеристикам, когда генерируется персонаж — случайно выпадает при генерации»: фигура героя и наёмника
+   выпадает один раз при рождении (по Силе, Очарованию, Телосложению, Ловкости — та же шкала, но жребий настоящий) и дальше не меняется,
+   даже когда характеристики растут с уровнем */
+const rollBuild = (S, f, forest, rnd) => { const str = S.str || 10, con = S.con || 10, cha = S.cha || 10, dex = S.dex || 10, one = a => a[Math.floor(rnd() * a.length) % a.length];
+  if (!f) return str >= 15 ? 'krepky' : cha >= 15 ? 'statny' : dex >= 14 ? 'zhil' : one(M_B);
+  return str >= 15 ? 'podzhar' : cha >= 16 ? one(['figur', 'statnaya', 'polnogr']) : cha >= 14 ? one(['figur', 'statnaya', 'polnogr', 'ladnaya']) : con >= 15 || str >= 14 ? 'krepkaya' : dex >= 15 ? one(['stroynaya', 'izyash', 'podzhar']) : forest ? one(['hudaya', 'stroynaya', 'podzhar', 'krepkaya']) : one(F_B); };
+if (R.newHero) { const nh0 = R.newHero; R.newHero = function (o) { const h = nh0.apply(this, arguments);
+  try { if (h && !h.build && h.stats) h.build = rollBuild(h.stats, h.sex !== 'm', !!(o && (o.forest || /^merc_(fw|bj)_/.test(o.id || ''))), (() => { let k = 0; const base = [h.name, h.portrait, h.sex, h.people, h.cls].join('|'); return () => (hsh(base + '|b' + (k++)) % 10007) / 10007; })()); } catch (e) {} return h; }; } /* жребий — от имени и лица: в окне создания кукла не прыгает, пока правишь числа */
+/* герои старых сохранений — фигура, какой её уже видели (по имени), закрепляется за героем навсегда */
+{ const bo1 = C.buildOf; C.buildOf = function (g, x) { const b = bo1.apply(this, arguments); try { if (b && x && !x.build && x.stats && x.id && g && (g.heroes || []).concat(g.mercs || []).includes(x)) x.build = b; } catch (e) {} return b; }; }
 C.buildSet = (g, x, b) => { if (!x || !C.BUILD_LBL[b]) return false; x.build = b; if (g) { g.buildBy = g.buildBy || {}; const full = fullOf(x); if (full.includes(' ')) g.buildBy['F:' + full + '|' + sexOf(x)] = b; g.buildBy[nameKey(x)] = {v: b, full: full.includes(' ') ? full : ''}; } return true; };
 C.BUILD_F = F_B; C.BUILD_M = M_B;
 C.looksOf = function (g, x) { if (!x) return null; const k = keyOf(g, x), h = hsh(k + '|looks'), ppl = x.ppl || x.people || x.banshPpl || 'nolgrim';
