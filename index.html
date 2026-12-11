@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111646"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111646"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111646"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111646"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111646"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111655"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111655"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111655"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111655"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111655"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55697,7 +55697,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
      Ритм — от сцены: всплеск в начале (влюблённость, радость встречи) гаснет за ~10 с; вдохи неровные, изредка глубокий вздох. */
   const BH = 0.27, BR = 0.64;
   const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
-  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [1.45 - 0.35 * HT, 1.026 + 0.01 * HT]   /* жарче — чаще и глубже */ : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
+  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [1.45 - 0.55 * HT, 1.026 + 0.01 * HT]   /* жарче — чаще и глубже; самая жаркая — такт 0.9 с: замерено, у самой полногрудой ход ещё не упирается в предел (резонанс около 0.8 с) */ : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
   const SPIKE = sexS ? 0 : bedS ? 0.35 : moodS === 'heart' ? 0.9 : moodS === 'smile' ? 0.6 : 0;
   const CUT = sexS && nu ? 0.86 : 1;   // Ник: во время близости — ниже, но чтобы талия была видна
   const ADULT = !!(C.adultOn && C.adultOn());
