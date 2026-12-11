@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110731"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110731"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110731"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110731"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110731"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110733"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110733"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110733"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110733"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110733"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55639,7 +55639,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS);
   const pl = bed && g.plCur && g.pillow && g.pillow[g.plCur.key];
   const hero = (pl && (g.heroes || []).find(h => h.id === pl.hid)) || (C.alive(g) || []).find(h => h.kind !== 'merc'); if (!hero) return;
-  const H = Math.max(200, Math.round(bgEl.clientHeight * 0.96)), W = Math.round(H * 0.5);
+  const H = Math.max(200, Math.round(bgEl.clientHeight * 0.96)), W = Math.round(H * 0.6);   // Ник 11.12: «рука обрезана краем» — кукла шире
   /* Ник 11.12: «в городе не ходят в доспехах — если нет наряда, обычная рубаха»; «в бане все нагишом» (из того, что нарисовано, — исподнее) */
   sface = sface || null; const bath = /banya|bansh|bath|parn|myln/i.test(sc && (sc.id || '') + ' ' + ((sc.raw && sc.raw.art) || '') + ' ' + (sc.bg || '')) || /банщиц|банщик|в бане|парильщ|Мыльня|Баня/i.test(((sface && sface.sub) || '') + ' ' + (sc.title || '')) || bed;
   const hc = Object.assign({}, hero, {eq: Object.assign({}, hero.eq || {}, {body: null, head: null, weapon: null, shield: null, ranged: null, hands: null, legs: null})});
@@ -55658,7 +55658,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const BRE = sexS ? [0.95, 1.034] : bedS ? [1.6, 1.028] : moodS === 'heart' ? [1.9, 1.026] : moodS === 'smile' ? [2.8, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.018];
   /* Ник 11.12: во время близости фигуры ниже — край кадра над бельём (целиком видны только в постельном разговоре) */
   const CUT = sexS && nu ? 0.86 : 1;   // Ник: «чуток выше — талию тупо не видно»
-  const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + ((cls === 'npc' && nu ? nu.sex : hero.sex) === 'f' ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.66) : W + 8)) + 'px';
+  const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + ((cls === 'npc' && nu ? nu.sex : hero.sex) === 'f' ? ' fem' : ''); el.style.height = Math.round(H * CUT) + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.55) : W - Math.round(H * 0.08))) + 'px';
     const ch = Math.round(c.height * CUT), sh = Math.round(c.height * BH), sy = Math.round(c.height * BR);
     const OV = 3, Hc = H * CUT;   // части заходят друг на друга на 3 точки — без щели на стыке
     const part = (y0, h, k, ov) => { const cv = document.createElement('canvas'); cv.width = c.width; cv.height = h + ov; cv.getContext('2d').drawImage(c, 0, y0 - ov, c.width, h + ov, 0, 0, c.width, h + ov); cv.className = k; cv.style.height = ((h + ov) / ch * Hc).toFixed(2) + 'px'; if (ov) cv.style.marginTop = (-ov / ch * Hc).toFixed(2) + 'px'; return cv; };
