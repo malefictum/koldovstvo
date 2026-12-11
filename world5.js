@@ -7208,3 +7208,9 @@ if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { c
   return out; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+/* Ник 11.12: «во время секса фигурки близко друг к другу» — отметка, что в этой сцене была близость (для кукол сцены) */
+(function (G) {
+  const C = G.C; if (!C) return;
+  const mark = f => function () { const r = f.apply(this, arguments); try { if (r) C._sexTick = Date.now(); } catch (e) {} return r; };
+  if (C.nightGen) C.nightGen = mark(C.nightGen); if (C.nightShort) C.nightShort = mark(C.nightShort); if (C.nightHeat) C.nightHeat = mark(C.nightHeat);
+})(typeof window !== 'undefined' ? window : globalThis);

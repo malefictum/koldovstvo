@@ -70,7 +70,7 @@ button{font:inherit;cursor:pointer}
 .scene .bg.dg::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 45% 50%,rgba(14,10,6,.72),rgba(8,6,3,.9));z-index:0}.scene .bg .dmap{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .ocface{width:34px;height:34px;border-radius:5px;border:1px solid var(--rim);vertical-align:middle;margin:-4px 8px -4px -2px}
 .seller{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}.seller .say{margin:4px 0 0;font-style:italic;opacity:.9;font-size:.92em;line-height:1.35}.seller .face{width:64px;height:64px;border-radius:6px;border:1px solid var(--rim);box-shadow:0 2px 8px rgba(0,0,0,.6)}.seller b{display:block}.seller small{opacity:.8}
-.scene .bg .sdoll{position:absolute;bottom:0;z-index:2;pointer-events:none;filter:drop-shadow(0 6px 12px rgba(0,0,0,.6));display:flex;flex-direction:column}.scene .bg .sdoll canvas{display:block;width:100%}.scene .bg .sdoll .sd-top{transform-origin:50% 100%;animation:kbreath 4.2s ease-in-out infinite}@keyframes kbreath{0%,100%{transform:scaleY(1)}45%{transform:scaleY(1.016)}}@media (prefers-reduced-motion:reduce){.scene .bg .sdoll .sd-top{animation:none}}@media (max-width:700px){.scene .bg .sdoll{display:none}}
+.scene .bg .sdoll{position:absolute;bottom:0;z-index:2;pointer-events:none;filter:drop-shadow(0 6px 12px rgba(0,0,0,.6));display:flex;flex-direction:column}.scene .bg .sdoll canvas{display:block;width:100%}.scene .bg .sdoll .sd-top{transform-origin:50% 100%;animation:kbreath 4.2s ease-in-out infinite}@keyframes kbreath{0%,100%{transform:scaleY(1)}45%{transform:scaleY(var(--ba,1.015))}}.scene .bg .sdoll.sx{transform-origin:50% 100%;animation:ksway 2.8s ease-in-out infinite}.scene .bg .sdoll.sx.hero{z-index:2;animation-name:ksway1}.scene .bg .sdoll.sx.fem{z-index:4}.scene .bg .sdoll.sx.npc{animation-name:ksway2}@keyframes ksway1{0%,100%{transform:rotate(0) translateX(0)}50%{transform:rotate(1.6deg) translateX(1.5%)}}@keyframes ksway2{0%,100%{transform:rotate(0) translateX(0)}50%{transform:rotate(-1.6deg) translateX(-1.5%)}}@media (prefers-reduced-motion:reduce){.scene .bg .sdoll .sd-top,.scene .bg .sdoll.sx{animation:none}}@media (max-width:700px){.scene .bg .sdoll{display:none}}
 .scene .bg .sface{position:absolute;right:22px;top:16px;z-index:3;width:170px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 .scene .bg canvas.bigface{width:150px!important;height:150px!important;border-radius:8px;border:2px solid var(--brass-2);box-shadow:0 4px 18px rgba(0,0,0,.75),0 0 0 4px rgba(20,14,8,.7);display:block;background:#2a2016}
 .scene .bg .sfn{text-align:center;text-shadow:0 2px 4px #000;line-height:1.15;max-width:200px}.scene .bg .sfn b{display:block;color:var(--brass-2);font:600 16px var(--t-text)}.scene .bg .sfn small{color:#e8dcc0;font-size:12.5px}
@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110711"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110711"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110711"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110711"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110711"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110716"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110716"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110716"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110716"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110716"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55604,7 +55604,7 @@ function dollCrop(u, W, H, flip) {
 function npcDollUnit(sface) {
   const fem = (C.PORTRAITS_F || []).includes(sface.id) || /^p[a-z]?\d*f|^pf/.test(sface.id) && false;
   const sub = String(sface.sub || ''), n = String(sface.n || ''), u = {name: (sub ? sub.split(/[,·]/)[0] + ' ' : '') + n, sex: fem ? 'f' : 'm', portrait: sface.id, civ: {k: fem ? 'baba' : 'muzhik', sex: fem ? 'f' : 'm'}};
-  if (/жриц|служител|брат Ока|сестра Ока/i.test(sub)) u.look = {base: fem ? 'f_oka' : 'm_oblachenie', tint: null};
+  if (/жриц|служител|обетни|брат Ока|сестра Ока/i.test(sub)) u.look = {base: fem ? 'f_oka' : 'm_oblachenie', tint: null};
   else if (/волхв/i.test(sub)) u.look = {base: 'volhv', tint: null}; else if (/ведун|ворож|колдун/i.test(sub)) u.look = {base: fem ? 'vedunya' : 'necro', tint: null};
   else if (/страж|дружинн|воевод|сотник|десятник/i.test(sub)) u.look = {base: fem ? 'f_mail' : 'm_mail', tint: null, helm: /воевод/.test(sub) ? null : 'cap'};
   else if (/боярин|боярыня|княж|князь|княгин/i.test(sub)) u.look = {base: fem ? 'f_shuba' : 'm_korzno', tint: null};
@@ -55613,6 +55613,7 @@ function npcDollUnit(sface) {
   else { try { C.civDress(u); } catch (e) {} }
   if (!u.look) u.look = {base: fem ? 'f_dress' : 'm_shirt', tint: null};
   u.look = Object.assign({weapon: null, wm: null, wr: null, off: null, shield: null, cloak: null}, u.look);
+  if (u.look.helm === 'cap') u.look.helm = null;   /* Ник 11.12: «убогая шапка» — кожаная с ушами на крупной кукле в разговоре не к месту */
   return u;
 }
 function sceneMood(sc, chk, lines) {
@@ -55633,7 +55634,9 @@ function moodIcon(x, k, cx, cy, r) {
 function paintSceneDolls(sface, sc, chk, lines) {
   const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; if (innerWidth < 700) return;
   /* Ник 11.12: «наготу можно показывать в диалоге после близости и в постельном — во взрослом режиме, оба партнёра смотрят друг на друга» */
-  const bed = !!(C.adultOn && C.adultOn()) && /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
+  /* Ник 11.12: «во время секса фигурки близко друг к другу» — сцена, где только что звучала близость (C._sexTick ставят генераторы ночи) */
+  const sexS = !!(C.adultOn && C.adultOn()) && !!C._sexTick && Date.now() - C._sexTick < 3000;
+  const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS);
   const pl = bed && g.plCur && g.pillow && g.pillow[g.plCur.key];
   const hero = (pl && (g.heroes || []).find(h => h.id === pl.hid)) || (C.alive(g) || []).find(h => h.kind !== 'merc'); if (!hero) return;
   const H = Math.max(200, Math.round(bgEl.clientHeight * 0.96)), W = Math.round(H * 0.5);
@@ -55649,12 +55652,16 @@ function paintSceneDolls(sface, sc, chk, lines) {
   /* Ник 11.12: «дыхание» — фигура в сцене дышит: верх до пояса чуть приподнимается и опускается (CSS), низ стоит.
      Два холста: верх (до линии пояса) и низ; верх тянется от линии пояса, шва нет. Годится для любого наряда и для наготы. */
   const BR = 0.64;   // кукла обрезана от макушки до бёдер — линия пояса здесь
-  const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls; el.style.height = H + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + W + 8) + 'px';
+  /* Ник 11.12: частота дыхания — от сцены: влюблённость и близость — часто и глубоко, радость встречи — живее,
+     грусть — медленно, со вздохом; в остальном — спокойно */
+  const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
+  const BRE = sexS ? [1.4, 1.03] : bedS ? [1.7, 1.026] : moodS === 'heart' ? [1.9, 1.024] : moodS === 'smile' ? [2.8, 1.018] : moodS === 'sad' ? [5.4, 1.013] : [4.2, 1.015];
+  const mk = (c, cls) => { const el = document.createElement('div'); el.className = 'sdoll ' + cls + (sexS && nu ? ' sx' : '') + ((cls === 'npc' && nu ? nu.sex : hero.sex) === 'f' ? ' fem' : ''); el.style.height = H + 'px'; el.style.width = W + 'px'; el.style.right = (cls === 'npc' ? 204 : 204 + (sexS && nu ? Math.round(W * 0.5) : W + 8)) + 'px';
     const sy = Math.round(c.height * BR), part = (y0, h, top) => { const cv = document.createElement('canvas'); cv.width = c.width; cv.height = h; cv.getContext('2d').drawImage(c, 0, y0, c.width, h, 0, 0, c.width, h); cv.className = top ? 'sd-top' : 'sd-bot'; cv.style.height = (h / c.height * 100) + '%'; return cv; };
-    const t = part(0, sy, true), bt = part(sy, c.height - sy, false); t.style.animationDelay = (-Math.random() * 4).toFixed(2) + 's';
+    const t = part(0, sy, true), bt = part(sy, c.height - sy, false); t.style.animationDelay = (-Math.random() * 4).toFixed(2) + 's'; t.style.animationDuration = BRE[0] + 's'; t.style.setProperty('--ba', BRE[1]);
     el.appendChild(t); el.appendChild(bt); bgEl.appendChild(el); return el; };
   mk(dollCrop(hu, W * 2, H * 2, false), nu ? 'hero' : 'npc');   // холст dollCrop общий — разбирать сразу
-  if (nu) { const cvn = dollCrop(nu, W * 2, H * 2, true), mood = sceneMood(sc, chk, lines); const el = mk(cvn, 'npc'); if (mood) { const t = el.querySelector('.sd-top'); if (t) moodIcon(t.getContext('2d'), mood, t.width * 0.78, cvn.height * 0.09, t.width * 0.09); } }
+  if (nu) { const cvn = dollCrop(nu, W * 2, H * 2, true), mood = moodS; const el = mk(cvn, 'npc'); if (mood) { const t = el.querySelector('.sd-top'); if (t) moodIcon(t.getContext('2d'), mood, t.width * 0.78, cvn.height * 0.09, t.width * 0.09); } }
 }
 function sceneBg(sc, bg) { const k = [pogreb(sc) ? 'pogreb' : smallChurch(sc) ? 'church' : sc.raw && sc.raw.art, placeBg(sc), roadBg(sc), sc.bg].filter(x => x && HAVE.has(x)); return k.map(x => `url(img/bg_s_${x}.webp)`).concat([`url(img/bg_${bg}.webp)`]).join(','); }
 let TALK = null; // {scene, who}: к кому подошли в сцене, где на месте несколько человек
