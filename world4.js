@@ -31122,9 +31122,24 @@ const memSet = (M, x, v) => { const full = fullOf(x), k = nameKey(x); if (!k) re
 /* Ник 11.12: «присвоить к характеристикам, когда генерируется персонаж — случайно выпадает при генерации»: фигура героя и наёмника
    выпадает один раз при рождении (по Силе, Очарованию, Телосложению, Ловкости — та же шкала, но жребий настоящий) и дальше не меняется,
    даже когда характеристики растут с уровнем */
+/* Ник 11.12: «распредели лучше все 10 фигур» — каждая фигура собирается характеристиками в окне создания, жребий — только на ничьей:
+   Сила 15+: с Ловкостью 14+ — поджарая, иначе крепкая · Очарование 16+: с Телосложением 15+ — полногрудая, с Ловкостью 15+ — фигуристая,
+   иначе статная · Телосложение 15+: с Очарованием 13+ — пышная, иначе крепкая · Ловкость 15+: с Очарованием 13+ — изящная, иначе стройная ·
+   Очарование 14–15 — ладная · Сила и Ловкость по 13+ — поджарая · Телосложение 10 и ниже — худая · прочие — стройная или ладная.
+   Мужчины: Сила 15+ — крепкий (с Телосложением 15+ — дородный, с Ловкостью 14+ — жилистый) · Очарование 15+ — статный ·
+   Телосложение 15+ — дородный · Ловкость 14+ — жилистый · Сила 12+ — крепкий · прочие — жилистый или статный. Лесные не бывают пышными. */
 const rollBuild = (S, f, forest, rnd) => { const str = S.str || 10, con = S.con || 10, cha = S.cha || 10, dex = S.dex || 10, one = a => a[Math.floor(rnd() * a.length) % a.length];
-  if (!f) return str >= 15 ? 'krepky' : cha >= 15 ? 'statny' : dex >= 14 ? 'zhil' : one(M_B);
-  return str >= 15 ? 'podzhar' : cha >= 16 ? one(['figur', 'statnaya', 'polnogr']) : cha >= 14 ? one(['figur', 'statnaya', 'polnogr', 'ladnaya']) : con >= 15 || str >= 14 ? 'krepkaya' : dex >= 15 ? one(['stroynaya', 'izyash', 'podzhar']) : forest ? one(['hudaya', 'stroynaya', 'podzhar', 'krepkaya']) : one(F_B); };
+  if (!f) return str >= 15 ? (con >= 15 && con > dex ? 'dorodny' : dex >= 14 ? 'zhil' : 'krepky') : cha >= 15 ? 'statny' : con >= 15 ? 'dorodny' : dex >= 14 ? 'zhil' : str >= 12 ? 'krepky' : one(['zhil', 'statny']);
+  let b;
+  if (str >= 15) b = dex >= 14 ? 'podzhar' : 'krepkaya';
+  else if (cha >= 16) b = con >= 15 && con >= dex ? 'polnogr' : dex >= 15 ? 'figur' : 'statnaya';
+  else if (con >= 15) b = cha >= 13 ? 'pyshnaya' : 'krepkaya';
+  else if (dex >= 15) b = cha >= 13 ? 'izyash' : 'stroynaya';
+  else if (cha >= 14) b = 'ladnaya';
+  else if (str >= 13 && dex >= 13) b = 'podzhar';
+  else if (con <= 10) b = 'hudaya';
+  else b = one(['stroynaya', 'ladnaya']);
+  return forest && b === 'pyshnaya' ? 'krepkaya' : b; };
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function (o) { const h = nh0.apply(this, arguments);
   try { if (h && !h.build && h.stats) h.build = rollBuild(h.stats, h.sex !== 'm', !!(o && (o.forest || /^merc_(fw|bj)_/.test(o.id || ''))), (() => { let k = 0; const base = [h.name, h.portrait, h.sex, h.people, h.cls].join('|'); return () => (hsh(base + '|b' + (k++)) % 10007) / 10007; })()); } catch (e) {} return h; }; } /* жребий — от имени и лица: в окне создания кукла не прыгает, пока правишь числа */
 /* герои старых сохранений — фигура, какой её уже видели (по имени), закрепляется за героем навсегда */
