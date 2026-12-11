@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111616"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111616"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111616"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111616"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111616"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111619"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111619"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111619"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111619"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111619"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58446,7 +58446,7 @@ function drawHero(u, p, H0) {
       /* Ник 11.12: под чётким голым телом старый мелкий кадр выглядывал светлой каймой по бедру — при чёткой голове его не рисуем вовсе */
       if (!(nbr && hc.hi)) blitAt(hc.cv, [0, 0, hc.cv.width, hc.cv.height], x0 - hc.px * Wd / a[2], y0 - hc.py * H / a[3], hc.cv.width * Wd / a[2], hc.cv.height * H / a[3]);
       if (nbr) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(nbImg, nbr[0], nbr[1], nbr[2], nbr[3], x0, y0, Wd, H); ctx.imageSmoothingQuality = sm0; }   // чёткое голое тело поверх кадра
-      if (hc.hi) { const q = hc.hi, sm = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(q.cv, x0 + (q.X - hc.px) * Wd / a[2], y0 + (q.Y - hc.py) * H / a[3], q.W * Wd / a[2], q.H * H / a[3]); ctx.imageSmoothingQuality = sm; } }
+      if (hc.hi) { const q = hc.hi, sm = ctx.imageSmoothingQuality, up = umm && nbr ? (window.__mUp != null ? window.__mUp : 0.11) * q.H : 0;   /* Ник 11.12: «шеи проверь» — у мужчин в полотенце плечи выше, голову поднять на шею */ ctx.imageSmoothingQuality = 'high'; ctx.drawImage(q.cv, x0 + (q.X - hc.px) * Wd / a[2], y0 + (q.Y - hc.py - up) * H / a[3], q.W * Wd / a[2], q.H * H / a[3]); ctx.imageSmoothingQuality = sm; } }
     else if (tc) blitAt(tc, [0, 0, a[2], a[3]], x0, y0, Wd, H); else blitAt(IMG.heroes, a, x0, y0, Wd, H); };
   body();
   /* Ник 11.12: соски — центры нижних округлостей груди; у кадров по стати (и голых) известны из разметки тела (atlas.nip) */
