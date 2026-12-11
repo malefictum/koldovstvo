@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111208"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111208"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111208"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111208"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111208"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111231"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111231"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111231"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111231"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111231"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58675,13 +58675,13 @@ function skinMatch(ht, src, a, box, key) { if (window.__noSkin) return ht;
   const [hx, hy, hw, hh] = box, W = Math.max(1, Math.round(hw)), H = Math.max(1, Math.round(hh));
   /* кожа тела: старое лицо под новой головой (средняя треть по ширине, середина по высоте) */
   /* безголовая кукла (Ник 11.12 «цвет кожи с лицом сопоставь»): мерим не шею, а плечи и грудь — лицо в тон всему телу */
-  const wide = box[4], bx0 = Math.max(0, Math.round(hx + hw * (wide ? 0.1 : 0.3))), by0 = Math.max(0, Math.round(hy + hh * (wide ? 0.12 : 0.35))), bw = Math.max(1, Math.round(hw * (wide ? 0.8 : 0.4))), bh = Math.max(1, Math.round(hh * (wide ? 0.6 : 0.45)));   // шея и верх груди — то, что рядом с лицом
+  const wide = box[4], bx0 = Math.max(0, Math.round(hx + hw * (wide ? 0.32 : 0.3))), by0 = Math.max(0, Math.round(hy + hh * (wide ? 0.08 : 0.35))), bw = Math.max(1, Math.round(hw * (wide ? 0.36 : 0.4))), bh = Math.max(1, Math.round(hh * (wide ? 0.3 : 0.45)));   // Ник 11.12: «наряд не должен красить голову» — меряем только голую шею, не ткань на груди   // шея и верх груди — то, что рядом с лицом
   const t = document.createElement('canvas'); t.width = bw; t.height = bh; const tx = t.getContext('2d'); tx.drawImage(src, a[0] + bx0, a[1] + by0, bw, bh, 0, 0, bw, bh);
   const sb = skinMean(tx.getImageData(0, 0, bw, bh).data, bw, 0, 0, bw, bh);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d'); cx.drawImage(ht, 0, 0, W, H);
   const D = cx.getImageData(0, 0, W, H), d = D.data, sh = skinMean(d, W, W * 0.3, H * 0.35, W * 0.7, H * 0.8);
   if (!sb || !sh) { SKIN_CACHE.set(key, null); return ht; }
-  const k = [0, 1, 2].map(i => Math.max(0.7, Math.min(1.4, sb[i] / Math.max(1, sh[i]))));
+  const k = [0, 1, 2].map(i => Math.max(box[4] ? 0.85 : 0.7, Math.min(1.4, sb[i] / Math.max(1, sh[i]))));
   if (box[4]) { k[1] *= 0.97; k[2] *= 0.94; }   // Ник 11.12: лицо чуть теплее — в тон шее под ним (шея в тени, рыжее)
   if (Math.abs(k[0] - 1) < 0.04 && Math.abs(k[1] - 1) < 0.04 && Math.abs(k[2] - 1) < 0.04) { SKIN_CACHE.set(key, null); return ht; }
   for (let i = 0; i < d.length; i += 4) if (isSkin(d[i], d[i + 1], d[i + 2], d[i + 3])) { d[i] = Math.min(255, d[i] * k[0]); d[i + 1] = Math.min(255, d[i + 1] * k[1]); d[i + 2] = Math.min(255, d[i + 2] * k[2]); }
