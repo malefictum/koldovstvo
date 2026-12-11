@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110518"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110518"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110518"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110518"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110518"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110525"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110525"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110525"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110525"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110525"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58400,6 +58400,8 @@ function underMode(u, L) { const r = u.ref || u; const ad = !!(C.adultOn && C.ad
 function underPaint(x, px, py, fw, fh, fit, mode, pose) {
   const W = Math.round(fw), H = Math.round(fh), d = x.getImageData(px, py, W, H), p = d.data, top = fit[1] * H, dead = pose === 'dead';
   /* зелёное — и светлое, и тёмные края с завязками (зеленоватый оттенок) */
+  /* серый фон листа, застрявший в замкнутых просветах (под мышкой, между рукой и боком), — в прозрачность */
+  for (let i = 0; i < p.length; i += 4) { const r = p[i], gg = p[i + 1], b = p[i + 2]; if (p[i + 3] && Math.abs(r - gg) < 10 && Math.abs(gg - b) < 10 && Math.abs(r - b) < 12 && r > 95 && r < 165) p[i + 3] = 0; }
   const isG = i => p[i + 3] > 150 && p[i + 1] > p[i] - 2 && p[i + 1] > p[i + 2] + 6 && p[i + 1] - Math.min(p[i], p[i + 2]) > 7;
   let n = 0, R = 0, G = 0, B = 0; for (let i = 0; i < p.length; i += 4) { const y = (i / 4 / W) | 0, xx = (i / 4) % W; const chest = dead ? xx > W * 0.45 : y > top + H * 0.1 && y < top + H * 0.45; if (chest && p[i + 3] > 200 && !isG(i) && p[i] > 120 && p[i] > p[i + 2] + 50) { R += p[i]; G += p[i + 1]; B += p[i + 2]; n++; } }
   const sk = n ? [R / n, G / n, B / n] : [206, 148, 118], LIN = [232, 222, 198], M = new Uint8Array(W * H), GM = new Uint8Array(W * H);
@@ -58410,6 +58412,9 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
     if (skin && lum < L0 * 0.75) { M[k] = 1; continue; } if (skin) M[k] = 3; /* тёмный край и завязки на голом — заполним соседней кожей */
     const base = skin ? sk : LIN, f = skin ? 0.4 + 0.58 * Math.min(1.3, lum / L0) : Math.min(1.15, lum / L0) * 0.88;
     p[i] = Math.min(255, base[0] * f); p[i + 1] = Math.min(255, base[1] * f); p[i + 2] = Math.min(255, base[2] * f); }
+  /* исподнее: тёмные зеленоватые края и завязки — тёмным льном */
+  if (mode !== 'top') for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx, i = k * 4; if (GM[k] || p[i + 3] < 100) continue; if (!(GM[k - 1] || GM[k + 1] || GM[k - W] || GM[k + W] || GM[k - 2] || GM[k + 2] || GM[k - 2 * W] || GM[k + 2 * W])) continue;
+    if (p[i + 1] >= p[i] - 6 && p[i + 1] > p[i + 2] + 2) { const l = (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) / 255; p[i] = 150 * l + 70; p[i + 1] = 138 * l + 62; p[i + 2] = 112 * l + 50; } }
   /* края чашек и завязки (серо-зелёные, не насыщенные) рядом с зелёным — тоже под кожу */
   if (mode === 'top') { let D = M.slice(); for (let it = 0; it < 4; it++) { const E = D.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (D[k]) continue; if (D[k - 1] || D[k + 1] || D[k - W] || D[k + W]) E[k] = 4; } D = E; }
     for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx, i = k * 4; if (M[k] || D[k] !== 4 || p[i + 3] < 150) continue; const up = dead ? xx > W * 0.55 : y < top + H * 0.42; if (!up) continue;
@@ -58417,16 +58422,29 @@ function underPaint(x, px, py, fw, fh, fit, mode, pose) {
     /* бретели до самой шеи: бледные (не телесные) линии внутри фигуры выше чашек */
     for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx, i = k * 4; if (M[k] || p[i + 3] < 200) continue; const up = dead ? xx > W * 0.6 : y < top + H * 0.3; if (!up) continue;
       if (p[i - 1] < 200 || p[i + 7] < 200 || p[i - W * 4 + 3] < 200 || p[i + W * 4 + 3] < 200) continue; if (p[i + 3 - 4] < 200 || p[i + 3 + 4] < 200 || p[i + 3 - W * 4] < 200 || p[i + 3 + W * 4] < 200) continue;
-      if (p[i] - p[i + 2] < 62 || (p[i + 1] >= p[i] - 12 && p[i + 1] >= p[i + 2] - 2)) M[k] = 1; } }
+      if (p[i] - p[i + 2] < 62 || (p[i] - p[i + 2]) / Math.max(1, p[i]) < 0.3 || (p[i + 1] >= p[i] - 12 && p[i + 1] >= p[i + 2] - 2)) M[k] = 1; } }
   /* Ник 11.12: тёмный край чашки снизу — это линия под грудью: оставляем её (тоном кожи, темнее), остальное (завязки, бретели, верх) затираем */
   if (mode === 'top') for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let up = 0, dn = 0;
     if (dead) { for (let d = 1; d <= 4; d++) { if (xx + d < W && GM[k + d]) up = 1; if (xx - d >= 0 && GM[k - d]) dn = 1; } } else for (let d = 1; d <= 4; d++) { if (y - d >= 0 && GM[k - d * W]) up = 1; if (y + d < H && GM[k + d * W]) dn = 1; }
     if (up && !dn && (dead || y > top + H * 0.2)) { const i = k * 4; p[i] = sk[0] * 0.62; p[i + 1] = sk[1] * 0.56; p[i + 2] = sk[2] * 0.52; M[k] = 2; } }
   for (let pass = 0; pass < 10; pass++) { let left = 0; for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = y * W + xx; if (M[k] !== 1) continue; let c = 0, r = 0, g = 0, b = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, x2 = xx + dx; if (yy < 0 || x2 < 0 || yy >= H || x2 >= W) continue; const q = yy * W + x2, j = q * 4; if (M[q] === 1 || p[j + 3] < 150) continue; r += p[j]; g += p[j + 1]; b += p[j + 2]; c++; }
-      if (c >= 2) { const i = k * 4; p[i] = r / c; p[i + 1] = g / c; p[i + 2] = b / c; M[k] = 2; } else left++; } if (!left) break; }
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const yy = y + dy, x2 = xx + dx; if (yy < 0 || x2 < 0 || yy >= H || x2 >= W) continue; const q = yy * W + x2, j = q * 4; if (M[q] === 1 || p[j + 3] < 150 || (p[j] - p[j + 2]) < 55) continue; r += p[j]; g += p[j + 1]; b += p[j + 2]; c++; }
+      if (c >= 3) { const i = k * 4; p[i] = r / c; p[i + 1] = g / c; p[i + 2] = b / c; M[k] = 2; } else left++; } if (!left) break; }
   for (let k = 0; k < W * H; k++) if (M[k] === 1) { const i = k * 4; const f = 0.8; p[i] = sk[0] * f; p[i + 1] = sk[1] * f; p[i + 2] = sk[2] * f; }
-  if (mode === 'top') { const q = new Uint8ClampedArray(p); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!M[k]) continue; for (let ch = 0; ch < 3; ch++) { let v = 0, c = 0;
+  /* верх груди и плечи — мягко размыть по коже: следы бретелей уходят, контур фигуры (у края) остаётся */
+  if (mode === 'top' && !dead) { const T = new Uint8Array(W * H); for (let k = 0; k < W * H; k++) T[k] = p[k * 4 + 3] > 150 ? 1 : 0;
+    let D = T; for (let it = 0; it < 3; it++) { const E = D.slice(); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (D[k] && (!D[k - 1] || !D[k + 1] || !D[k - W] || !D[k + W])) E[k] = 0; } D = E; }
+    const y0 = Math.max(0, Math.floor(top + H * 0.12)), y1 = Math.min(H, Math.ceil(top + H * 0.3));
+    for (let pass = 0; pass < 2; pass++) { const q = new Uint8ClampedArray(p); for (let y = y0; y < y1; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx; if (!D[k] || M[k] === 3) continue; let r = 0, g = 0, b = 0, c = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150 || q[j] - q[j + 2] < 50) continue; r += q[j]; g += q[j + 1]; b += q[j + 2]; c++; }
+        if (c > 6) { const i = k * 4; p[i] = r / c; p[i + 1] = g / c; p[i + 2] = b / c; } } } }
+  /* тон груди — как у кожи вокруг: среднее по закрашенному к среднему по кольцу рядом */
+  if (mode === 'top') { const R0 = [0, 0, 0], R1 = [0, 0, 0]; let n0 = 0, n1 = 0;
+    for (let y = 2; y < H - 2; y++) for (let xx = 2; xx < W - 2; xx++) { const k = y * W + xx, i = k * 4; if (p[i + 3] < 200) continue;
+      if (M[k] === 3) { R0[0] += p[i]; R0[1] += p[i + 1]; R0[2] += p[i + 2]; n0++; }
+      else if (!M[k] && !GM[k] && (M[k - 2] === 3 || M[k + 2] === 3 || M[k - 2 * W] === 3 || M[k + 2 * W] === 3) && p[i] > p[i + 2] + 40) { R1[0] += p[i]; R1[1] += p[i + 1]; R1[2] += p[i + 2]; n1++; } }
+    if (n0 > 10 && n1 > 10) { const lm = c => c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114, r0 = Math.max(0.85, Math.min(1.12, lm(R1) / Math.max(1, lm(R0)) * n0 / n1)), kf = [r0, r0, r0]; for (let k = 0; k < W * H; k++) if (M[k] === 3 || M[k] === 2 || M[k] === 1) { const i = k * 4; for (let c = 0; c < 3; c++) p[i + c] = Math.min(255, p[i + c] * kf[c]); } } }
+  if (mode === 'top') for (let pass2 = 0; pass2 < 2; pass2++) { const q = new Uint8ClampedArray(p); for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) { const k = y * W + xx; if (!M[k]) continue; for (let ch = 0; ch < 3; ch++) { let v = 0, c = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = ((y + dy) * W + xx + dx) * 4; if (q[j + 3] < 150) continue; v += q[j + ch]; c++; } if (c) p[k * 4 + ch] = v / c; } } }
   x.putImageData(d, px, py);
 }
@@ -58580,7 +58598,7 @@ function headComp(u, L, fname, a, tc) {
     if (cv0) try { curveBody(x, px, py, fw, fh, fit, cv0); } catch (e) {}
     if (nude) try { underPaint(x, px, py, fw, fh, fit, nude, pose); } catch (e) {}
     // пряди старой причёски, что торчали бы из-за новой головы, — в прозрачность
-    let ht = hairTile(hk, hp.hair); if (!isHeadless(L)) try { ht = skinMatch(ht, tc || IMG.heroes, tc ? [0, 0, fw, fh] : a, [hx, hy, hw, hh], hk + '|' + hp.hair + '|' + fname + '|' + (tc ? L.tint : '')); } catch (e) {}
+    let ht = hairTile(hk, hp.hair); try { ht = skinMatch(ht, tc || IMG.heroes, tc ? [0, 0, fw, fh] : a, isHeadless(L) ? [hx, hy + hh * 0.8, hw, hh] : [hx, hy, hw, hh], hk + '|' + hp.hair + '|' + fname + '|' + (tc ? L.tint : '')); } catch (e) {}
     const er = HT['er_' + fname]; if (!er && /^f_(court|dancer|leaf|under)/.test(L.base) && !(ATLAS.headless || []).includes(L.base)) try { autoHair(x, px, py, fw, fh, fit, ht, px + hx, py + hy, hw, hh); } catch (e) {}
     if (er) { x.globalCompositeOperation = 'destination-out'; x.drawImage(IMG.heads, er[0], er[1], er[2], er[3], px + fit[4], py + fit[5], er[2], er[3]); x.globalCompositeOperation = 'source-over'; }
     // косы и волосы, нарисованные на теле, — тем же цветом, что и голова
