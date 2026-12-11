@@ -53295,7 +53295,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612112107"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612112107"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612112107"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612112107"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612112107"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612112111"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612112111"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612112111"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612112111"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612112111"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55699,8 +55699,13 @@ function paintSceneDolls(sface, sc, chk, lines) {
   /* Ник 11.12: «такие плохие разрешения у персонажей?» — наряд без чёткой куклы (кольчуга сотника и т. п.) растягивался из мелкого кадра.
      Нет кадра своей стати в dolls.webp — ближайший чёткий: ратным — кожаная безрукавка, прочим — рубаха (сарафан) */
   const DOLLB = {}; const hasDoll = b => { if (!b || !ATLAS.dolls) return true; if (DOLLB[b] == null) DOLLB[b] = Object.keys(ATLAS.dolls).some(k => k.startsWith(b + '__')); return DOLLB[b]; };
-  const crisp = (L, sex) => { if (!L || !ATLAS.dolls || hasDoll(L.base) || /^(f|m)_under/.test(L.base || '') || !/^(f|m)_/.test(L.base || '')) return L;
-    const war = /mail|lamellar|scale|gambeson|leather|barb|plate|brig/.test(L.base); return Object.assign({}, L, {base: sex === 'f' ? (war && hasDoll('f_leather') ? 'f_leather' : 'f_dress') : (war ? 'm_leather' : 'm_shirt'), tint: null, wear: null}); };
+  /* Ник 11.12: «наряды некоторые прогружаются убогие» — ведунья, волхв, колдун и прочие без своего кадра в dolls.webp тянулись из мелкого листа.
+     Теперь любой такой наряд — ближайший чёткий: ведуньи и волхвы — в вотолу, ратные — в кожу, прочие — рубаха (сарафан) */
+  const SAGE = /vedun|volhv|necro|witch|ved_|koldun|znahar/;
+  const crisp = (L, sex) => { if (!L || !ATLAS.dolls || hasDoll(L.base) || /^(f|m)_under/.test(L.base || '')) return L;
+    const b = String(L.base || ''), f = sex === 'f', war = /mail|lamellar|scale|gambeson|leather|barb|plate|brig/.test(b), sage = SAGE.test(b);
+    const pick = (...a) => a.find(hasDoll) || a[a.length - 1];
+    return Object.assign({}, L, {base: f ? (sage ? pick('f_votola', 'f_dress') : war ? pick('f_leather', 'f_dress') : 'f_dress') : (sage ? pick('m_votola', 'm_svita', 'm_shirt') : war ? 'm_leather' : 'm_shirt'), tint: null, wear: null}); };
   hl = crisp(hl, hero.sex);
   const hu = {look: hl, portrait: hero.portrait, sex: hero.sex, ref: hero, id: hero.id};
   const nu = sface ? npcDollUnit(sface) : null; if (nu && nu.look) nu.look = crisp(nu.look, nu.sex);
