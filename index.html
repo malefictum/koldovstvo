@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110446"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110446"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110446"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110446"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110446"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612110451"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612110451"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612110451"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612110451"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612110451"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58354,28 +58354,36 @@ function tileCv(name) { const t = ATLAS.heads[name]; const cv = document.createE
 /* Ник 11.12: «открытые наряды — на одно телосложение; сделать вариации, где грудь и ягодицы больше». Тело — то же, его чуть
    «надуваем» по стати хозяйки: грудь — выпуклой линзой, бёдра — вширь от середины. Только открытые наряды (плясуньи, бабочки,
    лесные): у исподнего свои тела под каждую стать, а платья и доспехи и так всё прячут. */
-const CURVE = {polnogr: {b: 0.42, h: 0.1, w: 0}, statnaya: {b: 0.28, h: 0.2, w: 0}, pyshnaya: {b: 0.4, h: 0.3, w: 0}, figur: {b: 0.38, h: 0.28, w: 0.1}, ladnaya: {b: 0.18, h: 0.1, w: 0}};
-function bodyCurve(u, L, pose) { if (!L || !/^f_(court|dancer|leaf)_/.test(L.base || '') || pose === 'dead') return null;
-  let b = null; try { const r = u.ref || u; b = (r && r.build) || (C.buildOf && C.buildOf(g, r)) || null; } catch (e) {}
-  const c = b && CURVE[b]; return c ? Object.assign({k: b}, c) : null; }
+const CURVE = {hudaya: {b: 0, h: 0}, podzhar: {b: 0.06, h: 0}, izyash: {b: 0.12, h: 0.04}, stroynaya: {b: 0.14, h: 0.05}, krepkaya: {b: 0.2, h: 0.08},
+  ladnaya: {b: 0.36, h: 0.12}, statnaya: {b: 0.48, h: 0.2}, polnogr: {b: 0.66, h: 0.1}, pyshnaya: {b: 0.6, h: 0.3}, figur: {b: 0.6, h: 0.28, w: 0.12}};
+/* открытые наряды — в полную силу; платья, рубахи, понёвы, банные — мягче (ткань гладкая); шубы, накидки, доспехи — не трогаем */
+const CURVE_OPEN = /^f_(court|dancer|leaf)_/, CURVE_SOFT = /^f_(dress|nar\d|poneva|east_\d|bath2?)$/;
+function bodyCurve(u, L, pose) { const base = (L && L.base) || ''; if (pose === 'dead' || !(CURVE_OPEN.test(base) || CURVE_SOFT.test(base))) return null;
+  let b = null; try { const r = u.ref || u; if (r && r.sex === 'm') return null; b = r && r.build;
+    if (!b && C.buildOf) { const nm = r.n || String(r.name || '').trim().split(/\s+/).pop(); b = C.buildOf(g, r.stats ? r : Object.assign({}, r, {n: nm, name: nm, sex: 'f'})); } } catch (e) {}
+  const c = b && CURVE[b]; if (!c || (!c.b && !c.h)) return null; const k = CURVE_SOFT.test(base) ? 0.75 : 1;
+  return {k: b + (k < 1 ? 's' : ''), b: c.b * k, h: c.h * k, w: (c.w || 0) * k}; }
 window.__kldvCurve = CURVE;
 function curveBody(x, px, py, fw, fh, fit, c) {
   const W = Math.round(fw), H = Math.round(fh), d = x.getImageData(px, py, W, H), s = d.data, o = new Uint8ClampedArray(s.length);
   const hw = fit[2] * W, cx = fit[0] * W, top = fit[1] * H;
-  /* середина тела на высоте груди и бёдер — по непрозрачным точкам вокруг оси головы */
   const mid = (yy, span) => { let a0 = -1, a1 = -1; const y = Math.max(0, Math.min(H - 1, Math.round(yy))); for (let xx = Math.max(0, Math.round(cx - span)); xx < Math.min(W, Math.round(cx + span)); xx++) if (s[(y * W + xx) * 4 + 3] > 120) { if (a0 < 0) a0 = xx; a1 = xx; } return a0 < 0 ? cx : (a0 + a1) / 2; };
-  const by = top + H * 0.28, bx = mid(by, hw * 0.75) + hw * 0.08, bR = hw * 0.95, wy0 = top + H * 0.385, hy = top + H * 0.47, hxm = mid(hy, hw * 0.9), hRx = hw * 1.0, hRy = H * 0.11;
+  /* грудь — две округлые линзы (ближняя крупнее, вполоборота вправо), с лёгкой тяжестью вниз; бёдра — вширь; пояс — уже */
+  const by = top + H * 0.285, bm = mid(by, hw * 0.75) + hw * 0.06, LB = [[bm + hw * 0.27, by, hw * 0.62], [bm - hw * 0.18, by + H * 0.004, hw * 0.5]];
+  const wy0 = top + H * 0.385, hy = top + H * 0.47, hxm = mid(hy, hw * 0.9), hRx = hw * 1.0, hRy = H * 0.11;
   const smp = (sx, sy, i) => { const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0; for (let ch = 0; ch < 4; ch++) { let v = 0;
       for (const [dx, dy, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) { const X = x0 + dx, Y = y0 + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) v += s[(Y * W + X) * 4 + ch] * w; }
       o[i + ch] = v; } };
   for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { let sx = xx, sy = y;
-    /* грудь: линза — к середине тянем источник, картинка вспухает */
-    const dx = xx - bx, dy = (y - by) * 1.15, r = Math.hypot(dx, dy) / bR; if (r < 1) { const f = 1 - c.b * Math.pow(1 - r * r, 2); sx = bx + dx * f; sy = by + (y - by) * f; }
-    /* бёдра: вширь от середины, сильнее всего на линии бёдер */
+    for (const [lx, ly, R] of LB) { const dx = sx - lx, dy = (sy - ly) * 1.1, r = Math.hypot(dx, dy) / R; if (r < 1) { const w = Math.pow(1 - r * r, 2), f = 1 - c.b * w; sx = lx + dx * f; sy = ly + (sy - ly) * f - c.b * w * R * 0.12; } }
+    /* грудь в профиль: грудная клетка вперёд-вправо, на высоте груди */
+    { const ey2 = (y - by - H * 0.01) / (H * 0.075), dxr = xx - bm; if (Math.abs(ey2) < 1 && dxr > 0 && dxr < hw * 1.1) { const f = 1 - c.b * 0.32 * Math.pow(1 - ey2 * ey2, 2) * Math.pow(1 - dxr / (hw * 1.1), 0.5); sx = bm + (sx - bm) * f; } }
     const ex = (xx - hxm) / hRx, ey = (y - hy) / hRy; if (Math.abs(ey) < 1 && Math.abs(ex) < 1) { const wy = Math.pow(1 - ey * ey, 2), f = 1 - c.h * wy * Math.pow(1 - ex * ex, 1.5); sx = hxm + (sx - hxm) * f; }
-    /* пояс тоньше (фигуристая) */
-    if (c.w) { const ez = (y - wy0) / (H * 0.05); if (Math.abs(ez) < 1) { const f = 1 + c.w * Math.pow(1 - ez * ez, 2); sx = hxm + (sx - hxm) * f; } }
+    if (c.w) { const ez = (y - wy0) / (H * 0.05); if (Math.abs(ez) < 1 && Math.abs(xx - hxm) < hw) { const f = 1 + c.w * Math.pow(1 - ez * ez, 2); sx = hxm + (sx - hxm) * f; } }
     smp(sx, sy, (y * W + xx) * 4); }
+  /* тень под грудью — чтобы на гладкой ткани было видно форму */
+  if (c.b > 0.12) for (const [lx, ly, R] of LB) { const sy0 = ly + R * 0.62, rx = R * 0.8, ry = R * 0.2; for (let y = Math.max(0, Math.floor(sy0 - ry)); y < Math.min(H, Math.ceil(sy0 + ry)); y++) for (let xx = Math.max(0, Math.floor(lx - rx)); xx < Math.min(W, Math.ceil(lx + rx)); xx++) {
+      const q = ((xx - lx) / rx) ** 2 + ((y - sy0) / ry) ** 2; if (q >= 1) continue; const i = (y * W + xx) * 4; if (o[i + 3] < 200) continue; const m = 1 - Math.min(0.22, c.b * 0.3) * (1 - q); o[i] *= m; o[i + 1] *= m; o[i + 2] *= m; } }
   d.data.set(o); x.putImageData(d, px, py);
 }
 function autoHair(x, px, py, fw, fh, fit, ht, nx0, ny0, nw, nh) {
