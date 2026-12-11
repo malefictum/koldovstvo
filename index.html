@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111152"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111152"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111152"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111152"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111152"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111153"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111153"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111153"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111153"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111153"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55703,10 +55703,10 @@ function paintSceneDolls(sface, sc, chk, lines) {
       if (c0.__nip && c0.__nip.length === 2) { const np = c0.__nip.slice().sort((p, q) => p[0] - q[0]), dd = Math.hypot(np[1][0] - np[0][0], np[1][1] - np[0][1]); rx = dd * 0.42;
         const far = c0.__flip ? 0 : 1;   // грудь в профиль (у края) — её округлость внутрь от соска
         br = np.map((p, ii) => [p[0] + (ii === far ? (ii ? -1 : 1) * rx * 0.35 : 0), p[1], ii ? -0.17 : 0.17]); }
-      const ys = br.map(b => b[1]); BB = {br, rx, ry: rx, A: k * c0.height * 0.014, ymin: Math.min(...ys), ymax: Math.max(...ys), xmin: Math.min(...br.map(b => b[0])), xmax: Math.max(...br.map(b => b[0]))}; }
+      const ys = br.map(b => b[1]); BB = {br, rx, ry: rx, A: k * c0.height * 0.008,   /* Ник 11.12: «вибрации всегда» — ход меньше */ ymin: Math.min(...ys), ymax: Math.max(...ys), xmin: Math.min(...br.map(b => b[0])), xmax: Math.max(...br.map(b => b[0]))}; }
     const now = performance.now();
     if (BB) { BB.bust = bust; BB.free = FREE(base); BB.flip = !!c0.__flip;
-      BB.P = BB.br.map((b, i) => ({y: 0, vy: 0, x: 0, vx: 0, k: (120 - 60 * bust) * DRESS(base)[1] * (i ? 0.92 : 1), z: DRESS(base)[2] || (ADULT ? 0.16 : 0.24)})); }   // тяжелее — медленнее; ткань — гасит колебания
+      BB.P = BB.br.map((b, i) => ({y: 0, vy: 0, x: 0, vx: 0, k: (120 - 60 * bust) * DRESS(base)[1] * (i ? 0.92 : 1), z: Math.max(0.42, DRESS(base)[2] || 0)})); }   // тяжелее — медленнее; ткань — гасит колебания
     DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: Math.random() < 0.3 ? 0.15 + Math.random() * 0.25 : 0,   /* Ник 11.12: «не ронять каждый раз словно с высоты» — лёгкий толчок изредка */
       P: BRE[0], amp: BRE[1] - 1, spike: SPIKE, sex: sexS && !!nu, sway: cls === 'npc' ? -1 : 1, soft: ADULT ? 0.2 : 0.32});
     dollLoop(); return {el, src}; };
