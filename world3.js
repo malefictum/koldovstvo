@@ -20729,7 +20729,7 @@ SC.kv_banya = g => {
       hh.kvSvc = day(g2); hh.kvFresh = day(g2); C.grimeWash(hh); if (C.passH) C.passH(g2, 2);
       if (hh.hpMax) hh.hp = Math.min(hh.hpMax, (hh.hp || 0) + Math.ceil(hh.hpMax / 4));
       if (hh.kvSteamSp !== day(g2)) { hh.kvSteamSp = day(g2); hh.bathOver = day(g2) + 1; if (C.spiritAdd) C.spiritAdd(g2, 1, '', hh); } // Ник 5.12: банщица — дух выше нормы (потолок сытости +1 до завтра)
-      g2.kvLast = fill(pick(f ? BS.svcF : BS.svcM), {h: hh, p}); g2.kvArt = C.kvVar(g2, 'banya_steam');
+      g2.kvLast = fill(pick(f ? BS.svcF : BS.svcM), {h: hh, p}); g2.kvArt = C.kvVar(g2, 'banya_steam'); g2.kvWho = {n: p.n, sex: p.sex, k: 'bansh', hid: hh.id};   // Ник 11.12: кукла банщика/банщицы в сцене
       if (!f) { const att = C.kvAttract ? C.kvAttract(g2, hh, 40, {rank: 'peasant'}) : 1; if (att >= 1.2) { hh.kvBanshEye = day(g2); g2.kvLast += ' ' + fill(pick(BS.eyeM), {h: hh, p}); } } // красавицу он сам приметит
       C.note(g2, `${hh.name}: банный пар — тело лёгкое, голова ясная.`);
       return 'kv_banya'; }});
@@ -20741,13 +20741,13 @@ SC.kv_banya = g => {
       if (c && c.ok) {
         const hot = !f && C.adultOn && C.adultOn() ? (C.kvVisitGen(g2, hh, {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || p.n || 'банщик', sex: 'm'}, 'banya') || fill(BS.hotM[((hh.kvBanshHot = (hh.kvBanshHot || 0) + 1) - 1 + day(g2)) % BS.hotM.length], {h: hh, p}))
           : f && C.adultOn && C.adultOn() ? (C.kvVisitGen(g2, hh, {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || p.n, sex: 'f'}, 'banya') || '') : ''; /* Ник 9.12: и у героя с банщицей — сцена из генератора */
-        g2.kvLast = [fill(pick(f ? BS.yesF : BS.yesM), {h: hh, p}), hot || pick(T.banshFade), fill(pick(T.banshAfter), {h: hh, p})].join(' '); g2.kvArt = C.kvVar(g2, 'banya_maid');
+        g2.kvLast = [fill(pick(f ? BS.yesF : BS.yesM), {h: hh, p}), hot || pick(T.banshFade), fill(pick(T.banshAfter), {h: hh, p})].join(' '); g2.kvArt = C.kvVar(g2, 'banya_maid'); g2.kvWho = {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || p.n, sex: p.sex, k: 'bansh', hid: hh.id};
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'задержалась' : 'задержался'} в бане.`);
         const more = C.kvAfter(g2, hh, {kind: 'bansh', p, spirit: 2}); if (more.length) g2.kvLast += '\n' + more.join('\n');
       } else { g2.kvLast = fill(pick(f ? BS.noF : BS.noM), {h: hh, p}); C.note(g2, g2.kvLast); }
       return 'kv_banya'; }});
   });
-  ch.push({t: 'Уйти', do: g2 => { g2.kvLast = null; delete g2.kvArt; return nodeScene(g2); }});
+  ch.push({t: 'Уйти', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return nodeScene(g2); }});
   return {title: L === 'imp' ? 'Мыльня' : 'Баня', bg: 'village', art: (g.kvLast && g.kvArt) || 'banya_outside', lines, choices: ch};
 };
 SC.kv_vesely = g => {
@@ -20765,7 +20765,7 @@ SC.kv_vesely = g => {
         const hh = heroById(g2, h.id); if (!hh || !pay(g2, price)) return 'kv_vesely';
         const guard = psx === 'm', rg = sp === 1 && !guard && C.kvRegOf ? C.kvRegOf(g2, hh, 'vesely') : null; // постоянная — по имени (QA 29.11: «Веселина встречает… мурлычет девица»)
         const p = guard ? {n: T.guardName, sex: 'm'} : {n: rg ? String(rg.n).split(' ')[0] : 'девица', sex: 'f'};
-        hh.kvSvc = day(g2); if (C.passH) C.passH(g2, 3);
+        hh.kvSvc = day(g2); if (C.passH) C.passH(g2, 3); g2.kvWho = {n: p.n, sex: p.sex, k: guard ? 'guard' : 'vesely', hid: hh.id};   // Ник 11.12: кукла вышибалы/девицы в сцене
         const ff = !f && !guard, ad = C.adultOn && C.adultOn(); g2.kvLast = [fill(pick(pool), {h: hh, p}), pick(T.veselyFade), ad ? ((guard ? C.kvVisitGen(g2, hh, {n: 'вышибала', sex: 'm'}, 'korchma') : ff && C.ffNight ? C.ffNight(g2, hh, p, {place: 'vesely'}) : f && p.n !== 'девица' ? C.kvVisitGen(g2, hh, p, 'svetlica', sp < 2) : f && sp >= 2 ? C.kvVisitGen(g2, hh, {n: (((g2.bansh || {})[g2.camp + '|' + g2.loc + '|f|ves'] || {}).n) || 'девица', sex: 'f'}, 'svetlica') : f ? C.kvVisitGen(g2, hh, {n: 'девица', sex: 'f'}, 'svetlica', true) : '') || fill(pick(guard ? T.guardAdult : ff ? T.ffAdult : ['']), {h: hh, p})) : '', fill(pick(T.veselyAfter), {h: hh, p})].filter(Boolean).join(' '); g2.kvArt = C.kvVar(g2, 'pleasure_room');
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'провела' : 'провёл'} вечер в весёлом доме.`);
         try { if (C.repAdd && R.rand() < K().VES_REP && ((g2.rep || {})[g2.loc] || 0) > -1) C.repAdd(g2, g2.loc, -1, 'ходят в весёлый дом'); } catch (e) {} // молва: весёлый дом не скроешь
@@ -20773,7 +20773,7 @@ SC.kv_vesely = g => {
         return 'kv_vesely'; }});
     });
   });
-  ch.push({t: 'Уйти', do: g2 => { g2.kvLast = null; delete g2.kvArt; return nodeScene(g2); }});
+  ch.push({t: 'Уйти', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return nodeScene(g2); }});
   return {title: L === 'imp' ? 'Дом приятных бесед' : 'Весёлый дом', bg: 'town', art: (g.kvLast && g.kvArt) || 'pleasure_house', lines, choices: ch};
 };
 C.KV_SC = SC;
@@ -20796,8 +20796,8 @@ if (inj0) C.Q.inject = function (g, sceneId, choices) {
   try {
     const n = nodeOf(g); if (!n || n.scene !== sceneId || g.folkAt) return out;
     const add = [];
-    if (BATH_KINDS.includes(n.kind)) add.push({label: C.kvLand(g) === 'imp' ? 'Мыльня' : 'Баня', go: 'kv_banya', do: g2 => { g2.kvLast = null; delete g2.kvArt; return 'kv_banya'; }});
-    if (CITY.includes(n.kind) && heroes(g).length) add.push({label: C.kvLand(g) === 'imp' ? 'Дом приятных бесед' : 'Весёлый дом', do: g2 => { g2.kvLast = null; delete g2.kvArt; return 'kv_vesely'; }});
+    if (BATH_KINDS.includes(n.kind)) add.push({label: C.kvLand(g) === 'imp' ? 'Мыльня' : 'Баня', go: 'kv_banya', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return 'kv_banya'; }});
+    if (CITY.includes(n.kind) && heroes(g).length) add.push({label: C.kvLand(g) === 'imp' ? 'Дом приятных бесед' : 'Весёлый дом', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return 'kv_vesely'; }});
     if (okoTempleHere(g)) heroes(g).filter(h => h.kvSin).forEach(h => add.push({own: h.id, label: `${h.name}: покаяние в храме Ока — ${R.priceText(K().SIN_FEE)} на храм`, dis: canPay(g, K().SIN_FEE) ? undefined : 'не хватает денег',
       do: g2 => { const hh = heroById(g2, h.id); const r = C.kvPenance(g2, hh); g2.kvTempleLast = r.text || r.err; return nodeScene(g2); }}));
     if (!add.length) return out;

@@ -53286,7 +53286,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111153"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111153"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111153"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111153"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111153"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612111157"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612111157"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612111157"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612111157"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612111157"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55651,7 +55651,12 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const sexS = !!(C.adultOn && C.adultOn()) && !!C._sexTick && Date.now() - C._sexTick < 3000;
   const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS);
   const pl = bed && g.plCur && g.pillow && g.pillow[g.plCur.key];
-  const hero = (pl && (g.heroes || []).find(h => h.id === pl.hid)) || (C.alive(g) || []).find(h => h.kind !== 'merc'); if (!hero) return;
+  /* Ник 11.12: «где тело банщика и вышибалы» — у них нет лица (только текст): кукла по имени и месту, лицо — постоянное для этого человека */
+  const kvW = sc && /^kv_(banya|vesely)$/.test(sc.id || '') && g.kvLast && g.kvWho ? g.kvWho : null;
+  const hero = (pl && (g.heroes || []).find(h => h.id === pl.hid)) || (kvW && (g.heroes || []).find(h => h.id === kvW.hid)) || (C.alive(g) || []).find(h => h.kind !== 'merc'); if (!hero) return;
+  if (!sface && (kvW || (bed && pl && pl.n))) { const w = kvW || {n: pl.n, sex: pl.sex, k: /вышибал/i.test(pl.n) ? 'guard' : 'bed'}, fem = w.sex === 'f', L0 = (fem ? C.PORTRAITS_F : C.PORTRAITS_M) || [];
+    let hh2 = 0; const sd = (w.n || '') + '|' + (g.loc || '') + '|' + w.k; for (let i = 0; i < sd.length; i++) hh2 = (hh2 * 31 + sd.charCodeAt(i)) >>> 0;
+    if (L0.length) sface = {id: L0[hh2 % L0.length], n: w.n || '', sub: w.k === 'bansh' ? (fem ? 'банщица' : 'банщик') : w.k === 'guard' ? 'вышибала' : '', __kv: w.k, __h: hh2}; }
   const H = Math.max(180, Math.round(bgEl.clientHeight * 0.74)), W = Math.round(H * 0.6);   // Ник 11.12: «их можно уменьшить, они крупные» — и голова меньше растянута, чётче   // Ник 11.12: «рука обрезана краем» — кукла шире
   /* Ник 11.12: «в городе не ходят в доспехах — если нет наряда, обычная рубаха»; «в бане все нагишом» (из того, что нарисовано, — исподнее) */
   sface = sface || null; const bath = /banya|bansh|bath|parn|myln/i.test(sc && (sc.id || '') + ' ' + ((sc.raw && sc.raw.art) || '') + ' ' + (sc.bg || '')) || /банщиц|банщик|в бане|парильщ|Мыльня|Баня/i.test(((sface && sface.sub) || '') + ' ' + (sc.title || '')) || bed;
@@ -55661,7 +55666,10 @@ function paintSceneDolls(sface, sc, chk, lines) {
   if (bath && C.dollUnder) hl = Object.assign({}, hl, {base: C.dollUnder(hero), tint: null, cloak: null, wear: null, nude: 1});
   else if (/^(m|f)_(mail|lamellar2?|scale|leather|gambeson|barb|barb_leather|barb_mail)$/.test(hl.base)) hl = Object.assign({}, hl, {base: hero.sex === 'f' ? 'f_dress' : 'm_shirt', tint: hero.sex === 'f' ? '#5e7a4a' : '#8a7a52'});
   const hu = {look: hl, portrait: hero.portrait, sex: hero.sex, ref: hero, id: hero.id};
-  const nu = sface ? npcDollUnit(sface) : null; if (nu && bath && C.dollUnder) nu.look = Object.assign({}, nu.look, {base: C.dollUnder({sex: nu.sex, id: nu.portrait, n: String((sface && sface.n) || '').split(' ')[0], name: String((sface && sface.n) || '').split(' ')[0]}), nude: 1, tint: null, helm: null, cloak: null, weapon: null, wm: null});
+  const nu = sface ? npcDollUnit(sface) : null;
+  if (nu && sface.__kv === 'guard') nu.look = Object.assign({}, nu.look, {base: 'm_leather', tint: null});   // вышибала — в кожаной безрукавке, плечистый
+  if (nu && sface.__kv === 'vesely') nu.look = Object.assign({}, nu.look, {base: 'f_dancer_' + (1 + sface.__h % 20), tint: null});
+  if (nu && sface.__kv && /^(f|m)_/.test(nu.look.base) && !(ATLAS.heroes[nu.look.base + '_stand'] || (ATLAS.dolls && Object.keys(ATLAS.dolls).some(k => k.startsWith(nu.look.base + '__'))))) nu.look = Object.assign({}, nu.look, {base: nu.sex === 'f' ? 'f_dress' : 'm_shirt'}); if (nu && bath && C.dollUnder) nu.look = Object.assign({}, nu.look, {base: C.dollUnder({sex: nu.sex, id: nu.portrait, n: String((sface && sface.n) || '').split(' ')[0], name: String((sface && sface.n) || '').split(' ')[0]}), nude: 1, tint: null, helm: null, cloak: null, weapon: null, wm: null});
   /* Ник 11.12: «дыхание» — фигура в сцене дышит: верх до пояса чуть приподнимается и опускается (CSS), низ стоит.
      Два холста: верх (до линии пояса) и низ; верх тянется от линии пояса, шва нет. Годится для любого наряда и для наготы. */
   /* Ник 11.12: дыхание и грудь — холст, перерисовываемый каждый кадр (DOLL_ANIM). Дышит только грудная клетка (BH..BR), голова едет
@@ -56341,7 +56349,7 @@ function showScene(id, talk) {
    ${ups.map(u => `<div class="check">${esc(u.hero)} достигает ${u.level}-го уровня (+${u.hp} хитов${u.profPts ? `, +${u.profPts} очк. профессий` : ''})${u.lesson ? `. Можно выучить новое заклинание — ${esc(C.teacherWhere ? C.teacherWhere(u.cls) : 'у наставника')}` : ''}.</div>`).join('')}
    ${SAYS.filter(x => x.sid === id).slice(-8).map(x => x.html).join('')}</div>${lbox}<div class="choices${lbox ? ' lchoices' : ''}">${NET() ? `<div class="votebar" id="votebar"></div>${myHeroes().length ? `<label class="claim note">Проверку бросает: <select id="claimSel"><option value="">лучший в отряде</option>${myHeroes().map(h => `<option value="${h.id}" ${CLAIM === h.id ? 'selected' : ''}>${esc(h.name)} — беру на себя</option>`).join('')}</select></label>` : `<div class="hint">${C.alive(g).length ? 'У вас нет героя за этим столом — можно смотреть и говорить.' : 'Отряд пал. Посадите нового героя.'}</div>`}` : ''}${hub && !who ? sc.people.map(p => `<button class="btn ch" data-talk="${p}"><span class="ui-i i-chat"></span><span class="ct">Подойти: ${esc(shortName(p))}</span></button>`).join('') : ''}${choices.filter(c => c.who).map(c => choiceBtn(id, c)).join('')}${hub && who ? `<button class="btn ch" data-talk=""><span class="ui-i i-steps"></span><span class="ct">Отойти</span></button>` : ''}${menuHTML(id, choices.filter(c => !c.who && !(lbox && c.learn)))}</div></div></div>`;
   paintFaces($('#main')); paintIcons($('#main')); bindFolds($('#main')); if (lbox) bindLearn(id, sc);
-  try { if ((sface || /^kv_banya|^bansh|^banya|^pillow$/.test(id)) && !dmap) paintSceneDolls(sface, Object.assign({id}, sc), chk, lines); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  try { if ((sface || /^kv_banya|^bansh|^banya|^pillow$/.test(id) || (id === 'kv_vesely' && g.kvLast && g.kvWho)) && !dmap) paintSceneDolls(sface, Object.assign({id}, sc), chk, lines); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   if (dmap) { C.dgSceneNow = {d: g.dungeon, sc}; drawDMap(true); }
   if (!dmap) feedShow(id, sc);
   // режим карты подземелья (dungeon_map.js): после шага — карта с теми же кнопками снова; ушли из подземелья — закрыть
