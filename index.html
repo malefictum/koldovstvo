@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122208"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122208"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122208"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122208"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122208"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122218"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122218"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122218"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122218"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122218"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56892,6 +56892,8 @@ function showScene(id, talk) {
   TALK_OK = false; SC_PREV = SC_CUR; SC_CUR = id;
   if (!(battle && NET() && fwAwayOf(myPid()))) battle = null; // в сети отошёл с поля в дом или разговор — поле живёт дальше (free_walk)
   if (id === 'map') return showMap();
+  /* Ник 12.12: «цельное подземелье, как открытый мир»: после боя или события в каморе — сразу снова на поле, туда же, где стоял, без окна подземелья */
+  try { if (id === 'dungeon' && g && g.dgAuto && !NETG() && g.dungeon && !g.dungeon.pending) { const sc0 = C.sceneOf(g, 'dungeon'), c0 = sc0 && (sc0.choices || []).find(c => c.i === 9800 && !c.dis && !(c.if && !c.if(g))); if (c0) { delete g.dgAuto; closeModal(); return runChoose('dungeon', 9800); } } if (id !== 'dungeon' && !/^dg_|^dungeon/.test(id)) delete g.dgAuto; } catch (e) { if (C.BF_DEBUG) console.error(e); }
   // с прогулки отходил поговорить или по делу — дело кончилось, снова на улицу (Ник 25.11)
   try { if (id === 'tw_resume' && g && !NETG() && g.twalk && g.twalk.snap && C.walkSpec) { const spec = C.walkSpec(g); if (spec) { closeModal(); return startBattle(spec); } } } catch (e) { if (C.BF_DEBUG) console.error(e); } /* бой на поле кончился — снова поле (Ник 7.12) */
   /* поговорил / сходил в дом — назад на улицу (Ник 25.11), но только когда вернулся прямо оттуда, куда отходил. Пошёл дальше
