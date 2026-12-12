@@ -53297,7 +53297,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612121004"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612121004"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612121004"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612121004"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612121004"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612121018"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612121018"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612121018"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612121018"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612121018"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55800,9 +55800,9 @@ function povFig(wu, kk) {
 }
 function povLayers(wu) { const LA = ATLAS.pov; if (!LA || !IMG.pov) return null; let wb = 'ladnaya'; try { wb = C.buildOf(g, wu.ref || wu) || wb; } catch (e) {} const F = povFig(wu, LA['pv_' + (POV_OF[wb] != null ? POV_OF[wb] : 6)]); if (F) F.fat = FAT(wb); return F; }
 function paintPov(bgEl, H, L) {
-  const M = 8, WW = L.W0.width, kr = L.kr, cut = L.padT + kr[3] * (window.__pvCut || 1), CH = Math.ceil(cut) + 2 * M, CW = WW + 2 * M;   /* Ник 12.12: «не обрезай никого — кадра хватит»: она целиком, с полем по краям */
+  const M = 8, WW = L.W0.width, kr = L.kr, cut = L.padT + kr[3] * (window.__pvCut || 0.5), CH = Math.ceil(cut) + M, CW = WW + 2 * M;   /* Ник 12.12: низ в этой позе не показываем (край — по бёдрам); по бокам — поле, руки целиком */
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const el = document.createElement('div'); el.className = 'sdoll sx lie';
-  const hpx = Math.round(H * (window.__pvH || 0.97)), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 230 - Math.round(wpx * 0.3))}px;bottom:0;z-index:3`;
+  const hpx = Math.round(H * (window.__pvH || 1.0)), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 230 - Math.round(wpx * 0.3))}px;bottom:${-Math.round(hpx * 0.03)}px;z-index:3;overflow:hidden`;
   cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
   const big = kr[3] > 0 && L.nl && L.nr ? Math.abs(L.nr[0] - L.nl[0]) : kr[2] * 0.35, brx = big * 0.42, bry = big * 0.36;
   const BL = L.nl ? [L.nl[0] + brx * 0.1, L.nl[1] - bry * 0.1] : null, BRp = L.nr ? [L.nr[0] - brx * 0.1, L.nr[1] - bry * 0.1] : null;
