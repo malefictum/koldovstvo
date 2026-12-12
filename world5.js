@@ -2981,7 +2981,8 @@ B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
     const c = C.dressCond ? C.dressCond(h) : 100, t = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : c >= 6 ? 3 : 5, /* 5 — рваньё (Ник 10.12): клочья на плечах да лоскут на бёдрах */ g = C.grimeStage ? C.grimeStage(h) : 0;
     if (!t && !g) return L;
     const did = R.baseId(h.eq.dress), soft = /list|leaf|lopuh/i.test(did + ' ' + L.base) ? 2 : /tanc|dancer|kurtiz|plyas|bikini|lif/i.test(did + ' ' + L.base) ? 1 : 0;   /* открытые наряды — износ без дыр (под ними тело) */
-    return Object.assign({}, L, {wear: {t, s: g, k: hash((h.id || h.name) + ':' + did), u: C.dollUnder ? C.dollUnder(h) : '', soft}});
+    const st = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : c >= 6 ? 3 : c > 0 ? 4 : 5;   /* Ник 12.12: ступени рванья по кускам (ragStrip) */
+    return Object.assign({}, L, {wear: {t, st, s: g, k: hash((h.id || h.name) + ':' + did), u: C.dollUnder ? C.dollUnder(h) : '', soft}});
   } catch (e) { return L; } };
 G.B = B;
 })(typeof window !== 'undefined' ? window : globalThis);

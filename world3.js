@@ -27666,6 +27666,12 @@ C.WEAR.kokoshnik = Object.assign({slot: 'ubor', sk: {Дипломатия: 1}, f
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Ник 12.12: «в рванине проверки харизмы идут со штрафом, и чем больше порвано, тем хуже» */
+C.RAG_CHA = Object.assign({c50: 1, c20: 2, c6: 3, c0: 5}, C.RAG_CHA || {});
+C.ragCha = h => { if (!h || !h.eq || !h.eq.dress) return 0; const c = C.dressCond(h), K2 = C.RAG_CHA; return c >= 50 ? 0 : c >= 20 ? K2.c50 : c >= 6 ? K2.c20 : c > 0 ? K2.c6 : K2.c0; };
+{ const ck0 = R.check; R.check = function (h, stat, skill, dc) { const p = stat === 'cha' && h && h.stats ? C.ragCha(h) : 0; if (!p) return ck0.apply(this, arguments);
+    const r = ck0.call(this, h, stat, skill, dc + p); r.dc = dc; r.total -= p; r.ok = r.roll === 20 || (r.roll !== 1 && r.total >= dc); r.advWhy = [r.advWhy, C.dressCond(h) >= 20 ? 'рваньё портит вид' : 'в лохмотьях не слушают'].filter(Boolean).join('; '); return r; }; }
+
 /* dress_charm.js */
 /* Колдовство — наряд работает (Ник 3.12: «платья по полу распределить; дать эффекты на обожание противоположным полом и влияние на цены
    торговцев — всё-таки наряды; лесную даже не узнать, если будет ходить не в своей рванине»; «касается и мужских нарядов тоже»).
