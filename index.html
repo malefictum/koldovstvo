@@ -212,7 +212,7 @@ button{font:inherit;cursor:pointer}
 .bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .bi{display:grid;justify-items:center;gap:2px;padding:6px 4px;border:1px solid rgba(107,85,55,.5);border-radius:6px;background:rgba(43,33,23,.08);text-align:center;font-size:12px;line-height:1.2;color:var(--ink-2)}
 .bi.on{border-color:#b08a4a;background:rgba(201,163,92,.18)}
-.bi canvas{width:48px;height:48px}.bi{position:relative}.checksay{border-left:2px solid #7a9a5a;padding-left:10px;margin:6px 0}.checksay.bad{border-left-color:#a04a3a}.checksay p,.checksay .ln{margin:4px 0}.tlr-msg{margin:6px 0;padding:8px 12px;border-left:3px solid var(--gold,#b08a3e);font-style:italic}.bi canvas.ipw{position:absolute;top:3px;right:3px;width:18px;height:18px;opacity:.9}.hprose{margin:4px 0 6px;font:italic 14px/1.45 var(--t-text);color:var(--ink-2)}
+#lootpop .bi{background:rgba(255,236,190,.25);border-color:rgba(176,138,62,.7)}#lootpop .bi canvas{width:56px;height:56px}@keyframes lootIn{from{transform:scale(.9) translateY(10px);opacity:0}to{transform:none;opacity:1}}.bi canvas{width:48px;height:48px}.bi{position:relative}.checksay{border-left:2px solid #7a9a5a;padding-left:10px;margin:6px 0}.checksay.bad{border-left-color:#a04a3a}.checksay p,.checksay .ln{margin:4px 0}.tlr-msg{margin:6px 0;padding:8px 12px;border-left:3px solid var(--gold,#b08a3e);font-style:italic}.bi canvas.ipw{position:absolute;top:3px;right:3px;width:18px;height:18px;opacity:.9}.hprose{margin:4px 0 6px;font:italic 14px/1.45 var(--t-text);color:var(--ink-2)}
 .sico{width:36px;height:36px;vertical-align:middle;margin-right:6px}
 .grp2{font:700 10px var(--t-label);letter-spacing:.1em;text-transform:uppercase;color:var(--brass);opacity:.75;margin-top:4px}
 .march{display:flex;gap:6px;flex-wrap:wrap}.march .btn{flex:1;text-align:center}
@@ -38503,7 +38503,7 @@ function SCN(g) {
         if (r.trap.found) { const dh = pickH(g, x => st(x, 'dex') + R.skill(x, 'Ловкость рук') + 2 * T(x, 'vzlom') + (x.cls === 'tat' ? 4 : 0), x => x.cls === 'tat' || T(x, 'vzlom') >= 1);
           if (dh) ch.push({t: `${dh.name}: снять ловушку с сундука (Ловкость, Взлом)`, do: act((g2, dd, rr) => { const h = pickH(g2, x => st(x, 'dex') + R.skill(x, 'Ловкость рук') + 2 * T(x, 'vzlom') + (x.cls === 'tat' ? 4 : 0), x => x.cls === 'tat' || T(x, 'vzlom') >= 1);
             const c = chk(g2, h, 'dex', 'Ловкость рук', rr.trap.dc + 1, 2 * T(h, 'vzlom') + (h.cls === 'tat' ? 4 : 0));
-            if (c.ok || (C.toolHas && C.toolHas(h, 'zmeyka'))) { rr.trap.off = 1; rr.trap.disarmed = 1; say(dd, `${h.name} снимает ловушку — сундук можно открывать.`); C.giveXP(g2, 15 * dd.lvl, 'ловушка снята'); }
+            if (c.ok || (C.toolHas && C.toolHas(h, 'zmeyka'))) { rr.trap.off = 1; rr.trap.disarmed = 1; say(dd, `${h.name} снимает ловушку — щёлкает замок, крышка поддаётся.`); C.giveXP(g2, 15 * dd.lvl, 'ловушка снята'); treasury(g2, dd, rr); }   /* Ник 12.12: «осмотрели — убрали ловушку — сундук открылся — забираешь награду» */
             else if (c.total < c.dc - 4) { say(dd, 'Рука дрогнула всего на волосок, но этого хватило.'); spring(g2, dd, rr, h); } else say(dd, `${h.name} отступает от сундука: ловушка не далась. Можно попробовать ещё раз.`); return null; })});
           else lines.push(['n', 'На сундуке ловушка, а снять её некому: тут нужен тать или тот, кто учился взлому. Если открывать так, она сработает.']); }
       }
@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122145"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122145"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122145"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122145"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122145"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122208"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122208"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122208"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122208"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122208"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54782,14 +54782,14 @@ function showProfList(id) {
     const r = C.learnProf(g, h, b.dataset.teach, {teacher: all.find(x => x.id === b.dataset.t)}); if (r.err) return toast(r.err); save(); renderTop(); toast(r.text); showProfList(h.id); });
 }
 /* кукла героя: та же фигура со снаряжением, что на поле боя, крупно */
-function paintDoll(h) {
-  const c = $('#modal canvas[data-doll]'); if (!c || !window.__kldv || !IMG.heroes) return;
+function paintDoll(h, cv) {
+  const c = cv || $('#modal canvas[data-doll]'); if (!c || !window.__kldv || !IMG.heroes) return;
   const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
   const gr = x.createRadialGradient(c.width / 2, c.height * 0.86, 10, c.width / 2, c.height * 0.86, c.width * 0.42); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
   /* Ник 11.12: «куклы в меню не трогали?» — та же кукла, что в городе: наряд по стати, чёткая голова */
-  if (ATLAS.h2 && !(IMG.heads2 && IMG.heads2m)) { const P = heads2Img(); if (P) { P.then(() => { if (IMG.heads2 && c.isConnected) paintDoll(h); }); return; } }   /* было: куски от paintSceneDolls (bgEl) — падало в окне героя */
-  if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P) P.then(() => { if (c.isConnected && IMG.dolls) paintDoll(h); }); }
+  if (ATLAS.h2 && !(IMG.heads2 && IMG.heads2m)) { const P = heads2Img(); if (P) { P.then(() => { if (IMG.heads2 && c.isConnected) paintDoll(h, cv); }); return; } }   /* было: куски от paintSceneDolls (bgEl) — падало в окне героя */
+  if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P) P.then(() => { if (c.isConnected && IMG.dolls) paintDoll(h, cv); }); }
   const noHC = window.__kldvNoHC; window.__kldvNoHC = 1;
   /* Ник 12.12: «проверь себя на пиксель куклы» — в листе героя ведунья (класс без своего кадра) — в вотоле, а не мелким кадром */
   const sheetLook = L => { try { const b = L && L.base || ''; if (!ATLAS.dolls || !/vedun|volhv|necro|koldun|znahar/.test(b) || Object.keys(ATLAS.dolls).some(k => k.startsWith(b + '__'))) return L; return Object.assign({}, L, {base: h.sex === 'f' ? 'f_votola' : 'm_votola', tint: null, wear: null}); } catch (e) { return L; } };
@@ -57060,7 +57060,9 @@ function choose(id, i) {
 }
 function runChoose(id, i, pid) {
   let nw = [];
+  const l0 = pid ? null : lootSnap();
   const res = withPurse(pid, () => { const a = snap(), r = C.choose(g, id, i); nw = news(a); return r; }); save();
+  if (l0 && !res.shop && !res.swap && !res.tailor && !res.battle) setTimeout(() => lootCheck(l0, id === 'dungeon' || /^dg_/.test(id) ? 'Находка' : 'Награда'), 60);
   if (!res.scene && g.lastVoice && g.lastVoice.length) { nw = g.lastVoice.filter(v => v.k !== 'n').map(v => `${v.name}: «${v.text}»`).concat(nw); g.lastVoice = null; }
   if (nw.length) { if (res.scene) g.lastNews = nw; else toast(nw.join(' ')); }
   if (res.battle) return startBattle(res.battle);
@@ -59360,19 +59362,25 @@ const WEAR_CACHE = new Map();
    Мужчины: рукав → оба → от рубахи обрывок ворота, штаны остаются. Без взрослого режима под низом — купальник; ниже пояса — всегда трусы */
 const ragStage = (fname, W) => { if (!W || W.st == null || !W.st || !/^(f|m)_[a-z0-9_]+__[a-z]+_stand$/.test(fname) || /^(f|m)_under/.test(fname)) return 0; const st = W.st; return fname[0] === 'm' ? (st >= 3 ? st : 0) : W.soft ? st : (st >= 2 ? st : 0); };
 setTimeout(() => { try { if (innerWidth >= 700) { bikiniImg(); nudesImg(); } } catch (e) {} }, 4000);   /* тело под рваньём — заранее, чтобы первая же рвань легла сразу */
-function ragStrip(D, fname, W, st, adult) { try {
-  const w = D.width, h = D.height, m = /^(f|m)_.+__([a-z]+)_stand$/.exec(fname); if (!m) return; const fem = m[1] === 'f', b = m[2];
-  const ub = ATLAS.bikini && ATLAS.bikini[(fem ? 'ub_' : 'um_') + b], nb = fem && adult && ATLAS.nudes && ATLAS.nudes['nb_' + b]; if (!ub) return;
-  const U = document.createElement('canvas'); U.width = w; U.height = h; const ux = U.getContext('2d', {willReadFrequently: true}); ux.imageSmoothingQuality = 'high';
-  ux.drawImage(IMG.bikini, ub[0], ub[1], ub[2], ub[3], 0, 0, w, h);
-  if (nb && IMG.nudes) { const cy = Math.round(h * (window.__tpCut != null ? window.__tpCut : 0.47)); ux.clearRect(0, 0, w, cy); ux.drawImage(IMG.nudes, nb[0], nb[1], nb[2], nb[3] * cy / h, 0, 0, w, cy); }   /* взрослый: грудь голая, трусы — из листа белья */
+function ragStrip(D, fname, W, st, adult, F) { try {
+  const w = D.width, h = D.height, fem = fname[0] === 'f'; let U = F && F.U, ux;
+  if (!U) { const m = /^(f|m)_.+__([a-z]+)_stand$/.exec(fname); if (!m) return; const b = m[2];
+    const ub = ATLAS.bikini && ATLAS.bikini[(fem ? 'ub_' : 'um_') + b], nb = fem && adult && ATLAS.nudes && ATLAS.nudes['nb_' + b]; if (!ub) return;
+    U = document.createElement('canvas'); U.width = w; U.height = h; ux = U.getContext('2d', {willReadFrequently: true}); ux.imageSmoothingQuality = 'high';
+    ux.drawImage(IMG.bikini, ub[0], ub[1], ub[2], ub[3], 0, 0, w, h);
+    if (nb && IMG.nudes) { const cy = Math.round(h * (window.__tpCut != null ? window.__tpCut : 0.47)); ux.clearRect(0, 0, w, cy); ux.drawImage(IMG.nudes, nb[0], nb[1], nb[2], nb[3] * cy / h, 0, 0, w, cy); } }   /* взрослый: грудь голая, трусы — из листа белья */
+  else ux = U.getContext('2d', {willReadFrequently: true});
   const an = (ATLAS.anchors || {})[fname] || {}, cx = an.cx != null ? an.cx : 0.5, soft = !!W.soft;
+  /* поле (Ник 12.12): у фигурки голова в кадре и руки в каждой позе свои — высота считается от шеи, рукав — полосой от плеча до кисти */
+  const top = F ? F.top : 0, ym = Y => F ? 0.08 + (Y - top) / Math.max(0.2, 1 - top) * 0.92 : Y;
+  const capsule = (X, Y, hd) => { if (!hd) return false; const sx = (cx + (hd[0] > cx ? 0.17 : -0.17)) * w, sy = (top + 0.07) * h, ex = hd[0] * w, ey = hd[1] * h, px = X * w, py = Y * h, vx = ex - sx, vy = ey - sy, L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - sx) * vx + (py - sy) * vy) / L2)), dx = px - sx - vx * t, dy = py - sy - vy * t; return dx * dx + dy * dy < (w * 0.12) ** 2; };
   let k = (W.k || 7) % 100000; const hsh = (x, y) => { let n = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   const vn = (x, y) => { const S = 2.6, X = x / S, Y = y / S, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
     const a = hsh(x0, y0), b2 = hsh(x0 + 1, y0), c = hsh(x0, y0 + 1), d = hsh(x0 + 1, y0 + 1); return (a + (b2 - a) * sx) + ((c + (d - c) * sx) - (a + (b2 - a) * sx)) * sy - 0.5; };
   const T0 = 0.16, side = (W.k || 0) % 2 ? 1 : -1;   /* какой рукав первым — от вещи */
-  const armOf = (X, Y, s) => { const dx = (X - cx) * s; return Y > T0 && ((Y < 0.47 && dx > 0.25) || (Y >= 0.47 && Y < 0.63 && dx > 0.33)); };
-  const zone = (X, Y) => { if (Y <= T0) return false; const aA = armOf(X, Y, side), aB = armOf(X, Y, -side), sk = Y >= 0.36 && !aA && !aB, cupA = Y >= 0.18 && Y < 0.36 && (X - cx) * side > -0.01 && !aA, cupB = Y >= 0.18 && Y < 0.36 && (X - cx) * side <= -0.01 && !aB;
+  const HA = F ? [an.hand, an.hand2].filter(Boolean).sort((p, q) => (p[0] - q[0]) * side) : null;   /* HA[1] — рука со стороны side */
+  const armOf = (X, Y, s) => { if (F) { const hd = HA && HA.length ? (s === side ? HA[HA.length - 1] : (HA.length > 1 ? HA[0] : null)) : null; return Y > top && capsule(X, Y, hd); } const dx = (X - cx) * s; return Y > T0 && ((Y < 0.47 && dx > 0.25) || (Y >= 0.47 && Y < 0.63 && dx > 0.33)); };
+  const zone = (X, Y0) => { if (F && Y0 <= top) return false; const aA0 = F ? armOf(X, Y0, side) : null, aB0 = F ? armOf(X, Y0, -side) : null, Y = ym(Y0); if (Y <= T0 && !aA0 && !aB0) return false; const aA = F ? aA0 : armOf(X, Y, side), aB = F ? aB0 : armOf(X, Y, -side), sk = Y >= 0.36 && !aA && !aB, cupA = Y >= 0.18 && Y < 0.36 && (X - cx) * side > -0.01 && !aA, cupB = Y >= 0.18 && Y < 0.36 && (X - cx) * side <= -0.01 && !aB;
     const piece = sk && (X - cx) * side > 0 && Y > 0.55, hem = Y > 0.86;
     if (!fem) { if (Y >= 0.45) return false; if (st >= 5) return !(Y < 0.21 && Math.abs(X - cx) < 0.13); return aA || (st >= 4 && aB); }
     if (soft) return aA || (st >= 2 && piece) || (st >= 3 && cupA) || (st >= 4 && sk) || (st >= 5 && (aB || cupB));
@@ -59383,7 +59391,7 @@ function ragStrip(D, fname, W, st, adult) { try {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) { const X = x + (sx + 0.5) / 4, Y = y + (sy + 0.5) / 4, jx = vn(X, Y) * J * 2, jy = vn(X + 57, Y + 91) * J * 2; if (zone((X + jx) / w, (Y + jy) / h)) n++; } cov[y * w + x] = n / 16; }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, o = i * 4, c = cov[i]; if (!c && !(x > 0 && cov[i - 1]) && !(x < w - 1 && cov[i + 1]) && !(y > 0 && cov[i - w]) && !(y < h - 1 && cov[i + w])) continue;
     const nb2 = Math.max(x > 0 ? cov[i - 1] : 0, x < w - 1 ? cov[i + 1] : 0, y > 0 ? cov[i - w] : 0, y < h - 1 ? cov[i + w] : 0), dk = 1 - 0.3 * Math.min(1, nb2 * 2) * (1 - c);   /* бахрома */
-    if (y < h * 0.21 && Math.abs(x / w - cx) < 0.14) { if (Ud[o + 3] > 60) { const k3 = c; for (let q = 0; q < 3; q++) d[o + q] = d[o + q] * (1 - k3) + Ud[o + q] * k3; } continue; }   /* у шеи очертание прежнее — по нему встаёт голова */
+    if (!F && y < h * 0.21 && Math.abs(x / w - cx) < 0.14) { if (Ud[o + 3] > 60) { const k3 = c; for (let q = 0; q < 3; q++) d[o + q] = d[o + q] * (1 - k3) + Ud[o + q] * k3; } continue; }   /* у шеи очертание прежнее — по нему встаёт голова */
     const fa = d[o + 3] / 255 * (1 - c), ua2 = Ud[o + 3] / 255 * c, A2 = fa + ua2 * (1 - fa); if (A2 <= 0.001) { d[o + 3] = 0; continue; }
     for (let q = 0; q < 3; q++) d[o + q] = (d[o + q] * dk * fa + Ud[o + q] * ua2 * (1 - fa)) / A2; d[o + 3] = A2 * 255; }
   D.getContext('2d').putImageData(Im, 0, 0);
@@ -59392,7 +59400,9 @@ function wearSprite(fname, a, src, L) {
   const W = L.wear; if (!W) return null; const SG = ragStage(fname, W), ADL = !!(C.adultOn && C.adultOn()) && innerWidth >= 700;
   if (SG && (!IMG.bikini || (ADL && fname[0] === 'f' && !IMG.nudes))) { const Ps = [bikiniImg(), ADL ? nudesImg() : null].filter(Boolean); if (Ps.length) Promise.all(Ps).then(() => { try { redraw(); } catch (e) {} }); }
   const SGo = SG && IMG.bikini && (!ADL || fname[0] !== 'f' || IMG.nudes) ? SG : 0;
-  const key = fname + '|' + (L.tint || '') + '|' + W.t + W.s + (W.moss ? 'm' : '') + (W.soft ? 's' + W.soft : '') + '|' + W.k + '|' + W.u + '|' + SGo + (ADL ? 'a' : ''); if (WEAR_CACHE.has(key)) return WEAR_CACHE.get(key);
+  const fpm = !SG && W.st && /^(f|m)_[a-z0-9_]+_(stand|walk|atk|atk2|cast)$/.test(fname) && !/__|^(f|m)_under/.test(fname) && W.u ? /_(stand|walk|atk|atk2|cast)$/.exec(fname)[1] : null;
+  const SGf = fpm && ATLAS.heroes[W.u + '_' + fpm] && (ATLAS.anchors || {})[W.u + '_' + fpm] ? (fname[0] === 'm' ? (W.st >= 3 ? W.st : 0) : W.soft ? W.st : (W.st >= 2 ? W.st : 0)) : 0;   /* поле: фигурка рвётся так же, под ней — исподнее той же стати в той же позе */
+  const key = fname + '|' + (L.tint || '') + '|' + W.t + W.s + (W.moss ? 'm' : '') + (W.soft ? 's' + W.soft : '') + '|' + W.k + '|' + W.u + '|' + SGo + (ADL ? 'a' : '') + (SGf ? 'f' + SGf : ''); if (WEAR_CACHE.has(key)) return WEAR_CACHE.get(key);
   let out = null;
   try {
     const w = a[2], h = a[3], mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -59426,13 +59436,17 @@ function wearSprite(fname, a, src, L) {
       if (t >= 3 && pose !== 'dead') { const nStrip = t >= 5 ? 6 : 3; for (let i = 0; i < nStrip; i++) { const p = sp(0.5, 0.8); if (!p) continue; const px = Math.round(p[0]), py = Math.round(p[1]), ii = (py * w + px) * 4;
           dx.fillStyle = `rgba(${al2[ii]},${al2[ii + 1]},${al2[ii + 2]},.9)`; const ww = w * (0.012 + rn() * 0.015), hh2 = h * (0.04 + rn() * (t >= 5 ? 0.08 : 0.05)); dx.beginPath(); dx.moveTo(px - ww, py); dx.lineTo(px + ww, py); dx.lineTo(px + ww * 0.3 + (rn() - 0.5) * ww, py + hh2); dx.lineTo(px - ww * 0.4, py + hh2 * 0.8); dx.closePath(); dx.fill(); } }
       if (SGo) ragStrip(D, fname, W, SGo, ADL);
+      if (SGf) { try { const pz = fname.slice(L.base.length + 1), an2 = (ATLAS.anchors || {})[fname] || {}, uf2 = ATLAS.heroes[W.u + '_' + pz], ua2 = (ATLAS.anchors || {})[W.u + '_' + pz];
+        if (an2.head && ua2 && ua2.head) { const w2 = D.width, h2 = D.height, cx2 = an2.cx != null ? an2.cx : 0.5, hw2 = an2.headW || 0.4, top2 = an2.head[1] + hw2 * w2 / h2 * 1.15, UF = document.createElement('canvas'); UF.width = w2; UF.height = h2;
+          const uh = ua2.head[1] * uf2[3], dh = an2.head[1] * h2, sc2 = (h2 - dh) / Math.max(1, uf2[3] - uh), ox = cx2 * w2 - (ua2.cx != null ? ua2.cx : 0.5) * uf2[2] * sc2, oy = dh - uh * sc2;
+          UF.getContext('2d').drawImage(IMG.heroes, uf2[0], uf2[1], uf2[2], uf2[3], ox, oy, uf2[2] * sc2, uf2[3] * sc2); ragStrip(D, fname, W, SGf, false, {U: UF, top: top2}); } } catch (e) { if (C.BF_DEBUG) console.error(e); } }
       out = D; if (WEAR_CACHE.size > 400) WEAR_CACHE.clear(); WEAR_CACHE.set(key, out); return out; }
     const spot = (y0, y1, sp) => { for (let i = 0; i < 24; i++) { const x = (cx + (rnd() * 2 - 1) * sp) * w, y = (y0 + rnd() * (y1 - y0)) * h; if (onCloth(x, y)) return [x, y]; } return null; };
     const M = mk(), mx = M.getContext('2d'); mx.fillStyle = '#000'; mx.strokeStyle = '#000'; mx.lineCap = 'round';
     const rag = (x, y, r, ky) => { mx.beginPath(); const n = 10 + Math.floor(rnd() * 6); for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, rr = r * (0.35 + rnd() * 0.9); mx[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * rr, y + Math.sin(t) * rr * (ky || 1.8)); } mx.closePath(); mx.fill(); };
     const slit = (x, y0, y1, wd) => { mx.beginPath(); mx.moveTo(x - wd, y0); let yy = y0; const st = (y1 - y0) / 5; for (let i = 1; i <= 5; i++) { yy = y0 + st * i; mx.lineTo(x - wd * (1 - i / 6) + (rnd() - 0.5) * wd, yy); } mx.lineTo(x + wd * 0.2, y1); for (let i = 5; i >= 0; i--) mx.lineTo(x + wd * (1 - i / 7) + (rnd() - 0.5) * wd, y0 + st * i); mx.closePath(); mx.fill(); };
     const cut = (x, y, len) => { const ang = -0.9 + rnd() * 1.8; mx.lineWidth = Math.max(1.5, w * 0.012); mx.beginPath(); mx.moveTo(x, y); let px = x, py = y; for (let i = 1; i <= 4; i++) { px += Math.cos(ang) * len / 4 + (rnd() - 0.5) * len * 0.15; py += Math.sin(ang) * len / 4 + (rnd() - 0.5) * len * 0.15; mx.lineTo(px, py); } mx.stroke(); };
-    const t = SGo ? Math.min(W.t, 2) : W.t, U = w * 0.06;   /* чёткое тело под нарядом есть — дальше рвёт ragStrip по кускам, старые клочья не нужны */
+    const t = SGo || SGf ? Math.min(W.t, 2) : W.t, U = w * 0.06;   /* чёткое тело под нарядом есть — дальше рвёт ragStrip по кускам, старые клочья не нужны */
     /* рваньё: от наряда — клочья на плечах да лоскут на бёдрах, остальное долой (Ник 10.12) */
     if (!dead && t >= 5) { mx.fillRect(0, 0, w, h); mx.globalCompositeOperation = 'destination-out';
       const band = (y0, y1, side) => { mx.beginPath(); const n = 14; mx.moveTo(0, y0 * h); for (let i = 0; i <= n; i++) mx.lineTo(w * i / n, (y0 + (side < 0 ? (rnd() - 0.5) * 0.03 : 0)) * h); for (let i = n; i >= 0; i--) mx.lineTo(w * i / n, (y1 + (rnd() * 0.05) * (i % 2 ? 1 : 0.4)) * h); mx.closePath(); mx.fill(); };
@@ -59468,6 +59482,10 @@ function wearSprite(fname, a, src, L) {
       const gr = dx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); gr.addColorStop(0, c0 + '.75)'); gr.addColorStop(1, c0 + '0)'); dx.fillStyle = gr; dx.beginPath(); dx.ellipse(p[0], p[1], r, r * (1 + rnd()), rnd() * 3, 0, Math.PI * 2); dx.fill(); }
     dx.globalCompositeOperation = 'source-over';
     if (SGo) ragStrip(D, fname, W, SGo, ADL);
+    if (SGf) { try { const pz = fname.slice(L.base.length + 1), an2 = (ATLAS.anchors || {})[fname] || {}, uf2 = ATLAS.heroes[W.u + '_' + pz], ua2 = (ATLAS.anchors || {})[W.u + '_' + pz];
+        if (an2.head && ua2 && ua2.head) { const w2 = D.width, h2 = D.height, cx2 = an2.cx != null ? an2.cx : 0.5, hw2 = an2.headW || 0.4, top2 = an2.head[1] + hw2 * w2 / h2 * 1.15, UF = document.createElement('canvas'); UF.width = w2; UF.height = h2;
+          const uh = ua2.head[1] * uf2[3], dh = an2.head[1] * h2, sc2 = (h2 - dh) / Math.max(1, uf2[3] - uh), ox = cx2 * w2 - (ua2.cx != null ? ua2.cx : 0.5) * uf2[2] * sc2, oy = dh - uh * sc2;
+          UF.getContext('2d').drawImage(IMG.heroes, uf2[0], uf2[1], uf2[2], uf2[3], ox, oy, uf2[2] * sc2, uf2[3] * sc2); ragStrip(D, fname, W, SGf, false, {U: UF, top: top2}); } } catch (e) { if (C.BF_DEBUG) console.error(e); } }
     out = D;
   } catch (e) { out = null; }
   if (WEAR_CACHE.size > 400) WEAR_CACHE.clear(); WEAR_CACHE.set(key, out); return out;
@@ -60081,9 +60099,9 @@ function drawAnimal(u, id) { const sh = ANIM_SH(id), a = ATLAS[sh][id], p = unit
   ctx.save(); ctx.translate(p.x, p.y + s * 0.42); if (dead) { ctx.rotate(dir * 0.5); ctx.globalAlpha = 0.85; } ctx.scale(dir, 1);
   ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.38, s * 0.12, 0, 0, 7); ctx.fill();
   ctx.drawImage(IMG[sh], a[0], a[1], a[2], a[3], -w / 2, -h, w, h); ctx.restore();
-  if (!dead && u.art) { ctx.save(); ctx.font = `600 ${Math.max(10, Math.round(s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,10,6,.8)'; ctx.strokeText(u.name, p.x, p.y + s * 0.42 - h - 4); ctx.fillStyle = '#f0e2c0'; ctx.fillText(u.name, p.x, p.y + s * 0.42 - h - 4); ctx.restore(); }
+  if (!dead && u.art) { ctx.save(); ctx.font = `600 ${Math.max(10, Math.round(s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(15,10,6,.8)'; ctx.strokeText(u.name, p.x, p.y + s * 0.72); ctx.fillStyle = '#f0e2c0'; ctx.fillText(u.name, p.x, p.y + s * 0.72); ctx.restore(); }
   /* зверь в драке или раненый — полоска хитов, как у всех */
-  if (!dead && u.hpMax && (u.side === 'foe' || u.hp < u.hpMax)) { const bw = s * 1.1, bx = p.x - bw / 2, by = p.y + s * 0.42 - h - 18; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(bx, by, bw, 5); ctx.fillStyle = u.side === 'foe' ? '#d0573f' : '#8fa6b8'; ctx.fillRect(bx, by, bw * Math.max(0, u.hp) / u.hpMax, 5); } }
+  /* Ник 12.12: полосок хитов на поле нет — состояние словами в карточке при наведении */ }
 function drawGame(u) {
   const p = unitXY(u), s = geo.s, dead = !B.active(u), dir = mirrorOf(u) ? -1 : 1; ctx.save(); ctx.translate(p.x, p.y + s * 0.35); ctx.scale(dir, 1); if (dead) { ctx.rotate(0.25); ctx.globalAlpha = 0.85; }
   ctx.fillStyle = u.art === 'deer' ? '#8a5a32' : '#9a8a72'; ctx.strokeStyle = 'rgba(30,20,10,.85)'; ctx.lineWidth = Math.max(1, s * 0.04);
@@ -60194,18 +60212,14 @@ function drawUnit0(u) {
   if (u.dead || u._noUi) return;
   drawAura(u, p, s, aH, aK, 'front');
   if (LYING) return; // лежащему — ни полоски, ни подписей
-  // полоска хитов и имя
-  const bw = s * 1.1, bx = p.x - bw / 2, by = p.y - s * 1.55;
-  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(bx, by, bw, 5);
+  /* Ник 12.12: «ники — не над головой, а под ногами, без шкалы хитов: шкала и так сбоку; хиты врагов не показывать — только состояние при наведении» */
+  const bw = s * 1.1, bx = p.x - bw / 2, by = p.y - s * 1.55, NY = p.y + s * 0.66;   // by — для облачка речи над головой; NY — строка имени под кольцом
   // цвет полоски: свои — зелёные, враги — красные, очарованные — жёлтые, взятые под нашу волю — синие, наши под чужой волей — лиловые
   const won = u.enthralled && u.side === 'party' && u.enthralled.side0 !== 'party', lost = u.enthralled && u.side !== 'party' && u.enthralled.side0 === 'party';
-  ctx.fillStyle = won ? '#5aa0e0' : lost ? '#b07fe0' : u.conds.charm ? '#e0c040' : u.side === 'party' ? '#7fbf5a' : u.side === 'civ' ? '#8fa6b8' : '#d0573f'; ctx.fillRect(bx, by, bw * Math.max(0, u.hp) / u.hpMax, 5);
-  // временные хиты — голубым поверх, за живыми (не влезли — с конца полоски)
-  if (u.thp > 0 && !u.dead) { const w0 = bw * Math.max(0, u.hp) / u.hpMax, tw = Math.min(bw, Math.max(2, bw * u.thp / u.hpMax)); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(Math.min(bx + w0, bx + bw - tw), by, tw, 5); }
-  ctx.fillStyle = '#ece0c4'; ctx.font = `600 ${Math.max(10, Math.round(s * 0.32))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  if (!isCur) ctx.fillText((u.down && !u.ko ? '† ' : '') + u.name.split(',')[0], p.x, by - 3);
-  else { const plate = () => { const nm = u.name.split(',')[0], fs = Math.max(11, Math.round(s * 0.36)); ctx.save(); ctx.font = `700 ${fs}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(nm).width + fs * 0.9, h = fs * 1.45, x0 = p.x - tw / 2, y0 = by - 4 - h, col = u.side === 'party' ? '#e7c983' : u.side === 'demon' ? '#d7a8ff' : u.side === 'civ' ? '#a9bccb' : '#ff8a70';
+  const ncol = won ? '#9fd3ff' : lost ? '#d7b8ff' : u.conds.charm ? '#f0dc8a' : u.side === 'party' ? '#ece0c4' : u.side === 'civ' ? '#c3d0da' : '#ffb39f';
+  if (!isCur) { const nl = () => { ctx.save(); ctx.font = `600 ${Math.max(10, Math.round(s * 0.3))}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(15,10,6,.85)'; const t = (u.down && !u.ko ? '† ' : '') + u.name.split(',')[0]; ctx.strokeText(t, p.x, NY); ctx.fillStyle = ncol; ctx.fillText(t, p.x, NY); ctx.restore(); }; if (LABELQ) LABELQ.push(nl); else nl(); }
+  else { const plate = () => { const nm = u.name.split(',')[0], fs = Math.max(11, Math.round(s * 0.34)); ctx.save(); ctx.font = `700 ${fs}px "Alegreya SC", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(nm).width + fs * 0.9, h = fs * 1.45, x0 = p.x - tw / 2, y0 = NY - h / 2, col = u.side === 'party' ? '#e7c983' : u.side === 'demon' ? '#d7a8ff' : u.side === 'civ' ? '#a9bccb' : '#ff8a70';
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y0, tw, h, h * 0.3) : ctx.rect(x0, y0, tw, h); ctx.fillStyle = 'rgba(20,14,8,.9)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.fillStyle = col; ctx.fillText(nm, p.x, y0 + h / 2 + 1); ctx.restore(); };
     if (LABELQ) LABELQ.push(plate); else plate(); }
@@ -60215,12 +60229,12 @@ function drawUnit0(u) {
   const cs = u.side !== 'party' || won ? [] : Object.keys(u.conds).filter(k => ['grappled', 'grappling', 'ready', 'held', 'sleep', 'fear', 'charm', 'blind', 'slow', 'atkUp', 'defUp', 'raging', 'dot'].includes(k));
   const fxl = u.side !== 'party' || won ? [] : Object.keys(u.fx || {}).map(k => FX_LABEL[k]).filter(Boolean).concat(u.thp > 0 ? ['+' + u.thp + ' вр. хитов'] : []);
   const line = (txt, y, col) => { ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(15,10,6,.8)'; ctx.strokeText(txt, p.x, y); ctx.fillStyle = col; ctx.fillText(txt, p.x, y); };
-  if (u.side !== 'party' || won) { const tag = won ? 'под нашей волей' : lost ? 'под чужой волей' : u.conds.charm ? 'очарован' : ''; if (tag) { ctx.font = `${Math.max(9, Math.round(s * 0.24))}px "Alegreya", Georgia, serif`; line(tag, p.y + s * 0.85, won ? '#9fd3ff' : lost ? '#d7b8ff' : '#f0dc8a'); } }
-  if (fxl.length) { ctx.font = `${Math.max(9, Math.round(s * 0.24))}px "Alegreya", Georgia, serif`; line(fxl.slice(0, few ? 1 : 3).join(' · '), p.y + s * (cs.length ? 1.12 : 0.85), '#9fd3ff'); }
-  if (cs.length) { ctx.font = `${Math.max(9, Math.round(s * 0.26))}px "Alegreya", Georgia, serif`; line(cs.map(k => COND_SHORT[k]).join(' · '), p.y + s * 0.85, '#c9b0ff'); }
+  if (u.side !== 'party' || won) { const tag = won ? 'под нашей волей' : lost ? 'под чужой волей' : u.conds.charm ? 'очарован' : ''; if (tag) { ctx.font = `${Math.max(9, Math.round(s * 0.24))}px "Alegreya", Georgia, serif`; line(tag, p.y + s * 1.0, won ? '#9fd3ff' : lost ? '#d7b8ff' : '#f0dc8a'); } }
+  if (fxl.length) { ctx.font = `${Math.max(9, Math.round(s * 0.24))}px "Alegreya", Georgia, serif`; line(fxl.slice(0, few ? 1 : 3).join(' · '), p.y + s * (cs.length ? 1.27 : 1.0), '#9fd3ff'); }
+  if (cs.length) { ctx.font = `${Math.max(9, Math.round(s * 0.26))}px "Alegreya", Georgia, serif`; line(cs.map(k => COND_SHORT[k]).join(' · '), p.y + s * 1.0, '#c9b0ff'); }
   // у врагов (и взятых под нашу волю) — не больше двух самых важных подписей; всё прочее — в карточке при наведении
   if (u.side !== 'party' || won) { const ft = foeTags(u, few ? 1 : 2); if (ft.length) { const tagged = won || lost || u.conds.charm;
-    ctx.font = `${Math.max(9, Math.round(s * 0.25))}px "Alegreya", Georgia, serif`; line(ft.join(' · '), p.y + s * (tagged ? 1.12 : 0.85), '#ffc49a'); } }
+    ctx.font = `${Math.max(9, Math.round(s * 0.25))}px "Alegreya", Georgia, serif`; line(ft.join(' · '), p.y + s * (tagged ? 1.27 : 1.0), '#ffc49a'); } }
   };
   if (LABELQ) LABELQ.push(subs); else subs();
   // ищет помощи — жёлтое «!» над головой (прогулка)
@@ -60264,10 +60278,14 @@ function fxPop(u) {
   const row = x => `<li class="${x.good ? 'fg' : 'fb'}"><b>${esc(x.t[0].toUpperCase() + x.t.slice(1))}</b>${x.left ? ` <span class="fl">${esc(turnsW(x.left))}</span>` : ''}${x.d ? `<small>${esc(x.d)}</small>` : ''}</li>`;
   let p = $('#ipop'); if (!p) { itemPop('__none__'); p = $('#ipop'); }
   if (!p) { p = document.createElement('div'); p.id = 'ipop'; document.body.appendChild(p); p.addEventListener('click', e => { if (e.target === p || e.target.closest('.ipx')) p.hidden = true; }); }
-  p.innerHTML = `<div class="paper"><button class="btn small ipx" title="Закрыть">Закрыть</button><div class="ipc">${u.portrait ? faceHTML(u.portrait, 'ipface') : ''}<div class="iph"><h3>${esc(u.name)}</h3><div class="ipk">${C.bkUnitLine && C.bkFoe(u) ? esc(C.bkUnitLine(S, u)) : `Хиты ${Math.max(0, u.hp)}/${u.hpMax}${u.powerMax ? ` · Сила ${u.power}/${u.powerMax}` : ''} · Защита ${u.def} · Шаги ${u.steps}`}</div></div></div>
+  /* Ник 12.12: «при клике — не портрет, а кукла, и кратко: состояния, здоровье, характеристики» */
+  const own = u.side === 'party' && u.ref && u.ref.stats && !u.ref.beastOf && !u.beastOf, hpW = r => r >= 1 ? 'цел' : r > 0.66 ? 'слегка ранен' : r > 0.33 ? 'ранен' : r > 0.12 ? 'тяжело ранен' : 'едва держится';
+  const statW = h => { const st = h.stats || {}, W2 = {str: ['силён', 'хлипок'], dex: ['ловок', 'неуклюж'], con: ['вынослив', 'хвор'], int: ['умён', 'простоват'], wis: ['мудр', 'наивен'], cha: ['обаятелен', 'неприятен']}, out = [];
+    Object.keys(W2).forEach(k => { const v = st[k] || 10; if (v >= 16) out.push(W2[k][0]); else if (v <= 8) out.push(W2[k][1]); }); return out.length ? out.join(', ') : 'ничем не выделяется'; };
+  p.innerHTML = `<div class="paper"><button class="btn small ipx" title="Закрыть">Закрыть</button><div class="ipc">${own ? '<canvas class="ipdoll" width="400" height="520" style="width:150px;height:195px;flex:none;margin:-8px 4px -10px -10px"></canvas>' : u.portrait ? faceHTML(u.portrait, 'ipface') : ''}<div class="iph"><h3>${esc(u.name)}</h3><div class="ipk">${C.bkUnitLine && C.bkFoe(u) ? esc(C.bkUnitLine(S, u)) : `Хиты ${Math.max(0, u.hp)}/${u.hpMax}${u.powerMax ? ` · Сила ${u.power}/${u.powerMax}` : ''} · Защита ${u.def} · Шаги ${u.steps}`}</div>${own ? `<p class="note" style="margin:6px 0 0">Здоровье: ${hpW(Math.max(0, u.hp) / Math.max(1, u.hpMax))}${C.spiritWord && C.spiritOf ? ' · дух: ' + esc(C.spiritWord(u.ref, C.spiritOf(u.ref)) || '') : ''}<br>${esc(statW(u.ref))[0].toUpperCase() + esc(statW(u.ref)).slice(1)}.</p>` : ''}</div></div>
     <h4 class="jh">Действует сейчас</h4>${L.length ? `<ul class="fxl">${L.map(row).join('')}</ul>` : '<p class="note">Ничего: ни чар, ни зелий, ни дурных состояний.</p>'}
     ${pz.length ? `<h4 class="jh">Свойства</h4><p class="note">${pz.map(esc).join(' · ')}</p>` : ''}</div>`;
-  p.hidden = false; paintFaces(p);
+  p.hidden = false; paintFaces(p); { const dc = p.querySelector('.ipdoll'); if (dc && own) try { paintDoll(u.ref, dc); } catch (e) {} }
 }
 document.addEventListener('click', e => { const c = battle && e.target.closest('#side-main .scard[data-hero]'); if (!c) return; const u = battle.units.find(x => x.ref && x.ref.id === c.dataset.hero && x.side === 'party'); if (u) { e.stopPropagation(); e.preventDefault(); fxPop(u); } }, true);
 const BMORE = {open: false}; // «Ещё приёмы» в бою: раскрыто ли (помнится до перезагрузки)
@@ -60782,8 +60800,22 @@ function bdo(op, a) {
   const fu = battle && fwActor(battle);
   if (PLAY.busy && op !== 'look' && !fu) { PLAY.pend = () => bdo(op, a); return; } // идёт показ — действие выполнится сразу после (в свободной ходьбе — сразу)
   if (NET()) { act(Object.assign({a: 'b', op}, a, fu ? {uid: fu.id} : {})); redraw(); return; }
-  const e = bop(op, a); if (e) toast(e);
+  const l0 = lootSnap(), e = bop(op, a); if (e) toast(e); else lootCheck(l0, 'Находка');
 }
+/* Ник 12.12: «сделай красиво, когда что-то находишь — пергамент с вещами; это же НАГРАДА» */
+const lootSnap = () => { if (!g || NET()) return null; const m = {}; C.alive(g).concat(g.mercs || []).forEach(h => (h.inv || []).forEach(id => { m[id] = (m[id] || 0) + 1; })); return {m, purse: g.purse || 0, who: C.alive(g).concat(g.mercs || []).map(h => h.id).sort().join(',')}; };
+function lootCheck(s0, title) { try { if (!s0 || !g) return; const s1 = lootSnap(); if (!s1) return; const got = [], lost = Object.keys(s0.m).some(id => (s1.m[id] || 0) < s0.m[id]);
+    Object.keys(s1.m).forEach(id => { const d = s1.m[id] - (s0.m[id] || 0); if (d > 0) got.push([id, d]); }); const dm = s1.purse - s0.purse;
+    if (s1.who !== s0.who || lost || dm < 0 || (!got.length && dm <= 0)) return;   /* пришёл или ушёл спутник со своей сумой — это не находка */ showLoot(got, dm, title); } catch (e) { if (C.BF_DEBUG) console.error(e); } }
+function showLoot(got, money, title) {
+  let p = $('#lootpop'); if (!p) { p = document.createElement('div'); p.id = 'lootpop'; p.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(10,7,4,.55)'; document.body.appendChild(p); p.addEventListener('click', e => { if (e.target === p || e.target.closest('[data-ltake]')) { p.hidden = true; p.innerHTML = ''; } }); }
+  const prev = p.hidden ? null : p.__got; if (prev) { prev.got.forEach(([id, n]) => { const q = got.find(x => x[0] === id); if (q) q[1] += n; else got.push([id, n]); }); money += prev.money; }   /* две находки подряд — одним пергаментом */
+  p.__got = {got: got.map(x => x.slice()), money};
+  const tile = ([id, n]) => { const it = R.item(id) || {name: id}; return `<div class="bi" data-ipop="${esc(id)}" title="${esc(it.name)}"><canvas data-ico="${iconOf(id) || ''}" width="64" height="64"></canvas><span>${esc(String(it.name).replace(/\s*\(.*\)/, ''))}${n > 1 ? ` <b class="bn">×${n}</b>` : ''}${/^m\?:/.test(id) ? '<small class="nr"> не опознано</small>' : ''}</span></div>`; };
+  p.innerHTML = `<div class="paper" style="width:min(${got.length > 4 ? 640 : got.length > 2 ? 520 : 400}px,92vw);max-height:84vh;overflow:auto;padding:22px 26px;text-align:center;animation:lootIn .35s ease-out"><h3 class="ttl" style="margin:0 0 4px"><span class="ui-i i-gold"></span>${esc(title || 'Находка')}</h3>
+    ${money > 0 ? `<p style="font-size:20px;margin:6px 0 12px">${esc(R.priceText ? R.priceText(money) : money + ' мм')}</p>` : ''}${got.length ? `<div class="bag" style="text-align:center;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))">${got.map(tile).join('')}</div>` : ''}
+    <div class="row" style="justify-content:center;margin-top:16px"><button class="btn primary" data-ltake="1">Забрать</button></div></div>`;
+  p.hidden = false; try { paintIcons(p); } catch (e) {} try { if (typeof Snd !== 'undefined' && Snd.play) Snd.play('coin'); } catch (e) {} }
 function bop(op, a) { const S = battle; if (!S) return 'боя нет'; const fu = fwUnit(S, a); if (fu) return fwOp(S, fu, op, a || {}); return bop0(op, a); }
 function bop0(op, a) {
   const S = battle, u = B.current(S), T = id => id ? B.U(S, id) : null;
