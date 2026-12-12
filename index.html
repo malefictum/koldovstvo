@@ -53297,7 +53297,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120340"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120340"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120340"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120340"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120340"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120407"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120407"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120407"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120407"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120407"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54029,7 +54029,8 @@ ready.then(() => setTimeout(dollsImg, 1500));
 /* Ник 11.12: чёткие голые тела для взрослых сцен (баня, близость) — свой лист, грузится только во взрослом режиме */
 let NUDES_P = null; const nudesImg = () => { if (!NUDES_P && ATLAS && ATLAS.nudes && C.adultOn && C.adultOn()) NUDES_P = loadImg('nudes', 'img/nudes.webp'); return NUDES_P; };
 /* Ник 12.12: головы кукол с нуля — 92 человека × 5 лиц (обычное, улыбка, восторг, грусть, злость); волосы — синий ключ, красим в цвет с портрета */
-let H2_P = null; const heads2Img = () => { if (!H2_P && ATLAS && ATLAS.h2) H2_P = Promise.all([loadImg('heads2', 'img/heads2.webp'), loadImg('heads2m', 'img/heads2m.webp')]); return H2_P; };
+/* Ник 12.12: на телефоне — тот же лист голов вдвое меньше (портреты собеседников из кукол); H2K — масштаб листа к атласу */
+let H2_P = null, H2K = 1; const heads2Img = () => { if (!H2_P && ATLAS && ATLAS.h2) { const sm = innerWidth < 700; H2K = sm ? 0.5 : 1; H2_P = Promise.all([loadImg('heads2', sm ? 'img/heads2s.webp' : 'img/heads2.webp'), loadImg('heads2m', sm ? 'img/heads2ms.webp' : 'img/heads2m.webp')]); } return H2_P; };
 ready.then(() => { if (innerWidth >= 700) setTimeout(heads2Img, 2500); });   // на телефоне кукол в сценах нет — лист не нужен (память)
 let BIK_P = null; const bikiniImg = () => { if (!BIK_P && ATLAS && ATLAS.bikini) BIK_P = loadImg('bikini', 'img/bikini.webp'); return BIK_P; };   /* Ник 11.12: чёткое тело в белье (бикини) — лист для невзрослого режима и для белья в любом */
 /* лица с другим цветом волос — второй лист (faces_hue.js), грузится после старта, чтобы не задерживать загрузку */
@@ -54050,7 +54051,7 @@ const PH = {fur: 'ph_fur', conical: 'ph_conical', aventail: 'ph_aventail', mask:
 const FACE_SEX = id => (C.PORTRAITS_M || []).includes(id) ? 'm' : 'f';
 function faceId(id) { if (!id || ATLAS.portraits[id]) return id; try { return C.fightFace ? C.fightFace(/^m/.test(id) ? 'm' : FACE_SEX(id), id) : id; } catch (e) { return id; } }
 function faceCtx(c) { if (!c.__fx) { c.__fx = c.getContext('2d', {willReadFrequently: true}); try { c.addEventListener('contextrestored', () => paintFaces(c.parentNode)); } catch (e) {} } return c.__fx; }
-function paintFaces(root) { (root || document).querySelectorAll('canvas[data-face]').forEach(c => {
+function paintFaces(root) { (root || document).querySelectorAll('canvas[data-face]').forEach(c => { if (c.__bust) return;   /* портрет из куклы — не затирать старым */
   const p = ATLAS.portraits[faceId(c.dataset.face)]; const x = faceCtx(c); x.clearRect(0, 0, c.width, c.height);
   if (p && PIMG(p)) x.drawImage(PIMG(p), p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); else { x.fillStyle = '#3a2d1f'; x.fillRect(0, 0, c.width, c.height); }
   const hg = c.dataset.helm && ATLAS.heroes['ph_' + c.dataset.helm] ? ATLAS.heroes['ph_' + c.dataset.helm] : null;
@@ -55625,6 +55626,31 @@ function sceneFace(sc, id, who, lines) {
    и значками — сердечко, улыбка, грусть — видно, как работают эмоции». Кукла героя слева, собеседника справа (лицом друг к другу),
    собеседник одет по сословию и ремеслу (C.civDress + civ_garb), эмоция — над головой собеседника. */
 const DOLL_CACHE = new Map();
+/* Ник 12.12: «версии портретов, где будут просто наши головы персонажей вместо старых портретов — особенно где есть повторы».
+   Портрет собеседника — верх его же куклы: та же голова (лист голов), та же эмоция, ворот и плечи в его наряде.
+   Рисованный портрет остаётся у своих (отряд) и у тех, чей портрет единственный и назван по имени (князья, Малефикта и т. п.). */
+const BUST_CACHE = new Map(); let BUST_KEY = null;
+function bustKeep(sf) { if (!sf || !sf.id) return true;
+  try { if ((g.heroes || []).concat(g.mercs || []).some(h => h && h.portrait === sf.id)) return true;
+    if (!BUST_KEY) { const who = {}; for (const k in (C.SPEAKERS || {})) { const S = C.SPEAKERS[k]; if (!S || !S[1]) continue; (who[S[1]] = who[S[1]] || new Set()).add(coreName(String(S[0] || '').split(',')[0])); }
+      BUST_KEY = who; }
+    const W = BUST_KEY[sf.id]; return !!W && W.size === 1 && !!sf.n && W.has(coreName(sf.n)); } catch (e) { return true; } }   // портрет одного человека (под любыми подписями) — свой
+function dollBust(u, S) {
+  const key = JSON.stringify([u.look, u.n, u.name, u.civAge, u.__emo || '', S, !!(IMG.heads2 && IMG.heads2m)]); if (BUST_CACHE.has(key)) return BUST_CACHE.get(key);
+  const off = document.createElement('canvas'); off.width = 520; off.height = 1100; const FH = 940;
+  const uu = Object.assign({side: 'hero', pose: 'stand'}, u, {face: -1, __doll: 1}), noHC = window.__kldvNoHC; window.__kldvNoHC = 1;
+  try { window.__kldv.drawHero(off, uu, 260, 1100 * 0.95 - FH / 4.3, FH); } finally { window.__kldvNoHC = noHC; }
+  const d = off.getContext('2d').getImageData(0, 0, off.width, off.height).data; let top = -1; outer: for (let y = 0; y < off.height; y++) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 40) { top = y; break outer; }
+  if (top < 0) return null;
+  let xs = 0, xn = 0; for (let y = top; y < top + FH * 0.1; y += 2) for (let x = 0; x < off.width; x += 2) if (d[(y * off.width + x) * 4 + 3] > 120) { xs += x; xn++; }
+  const side = FH * 0.3, cx = xn ? xs / xn : 260, sx = cx - side * 0.5, sy = top - side * 0.06;
+  const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(S * 0.5, S * 0.42, S * 0.08, S * 0.5, S * 0.5, S * 0.72); gr.addColorStop(0, '#6a5338'); gr.addColorStop(1, '#22180f'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  x.imageSmoothingQuality = 'high'; x.drawImage(off, sx, sy, side, side, 0, 0, S, S);
+  if (BUST_CACHE.size > 60) BUST_CACHE.clear(); BUST_CACHE.set(key, c); return c; }
+function paintBust(sface, nu) { if (!nu || bustKeep(sface)) return; const cv = $('#main .scene .sface canvas.bigface'); if (!cv) return;
+  try { const b = dollBust(nu, cv.width); if (!b) return; const x = faceCtx(cv); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(b, 0, 0, cv.width, cv.height); cv.__bust = 1; } catch (e) { if (C.BF_DEBUG) console.error(e); } }
+window.__bustOf = (sf, emo) => { const u = npcDollUnit(sf); if (u.look && window.__crisp) u.look = window.__crisp(u.look, u.sex); u.__emo = emo || 'n'; return {keep: bustKeep(sf), cv: dollBust(u, 192), old: face(sf.id, 192)}; };   // проверка
 function dollCrop(u, W, H, flip, nofade) {
   const key = JSON.stringify([u.look, u.portrait, u.civAge, flip, W, H, !!nofade, u.__emo || "", !!(IMG.heads2 && IMG.heads2m)]); if (DOLL_CACHE.has(key)) return DOLL_CACHE.get(key);
   const off = document.createElement('canvas'); off.width = 520; off.height = 1100; const FH = 940;
@@ -55681,11 +55707,12 @@ function moodIcon(x, k, cx, cy, r) {
   x.restore();
 }
 function paintSceneDolls(sface, sc, chk, lines) {
-  const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; if (innerWidth < 700) return;
+  const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; const PHONE = innerWidth < 700;   /* на телефоне кукол нет — только портрет собеседника из куклы */
+  if (ATLAS.h2 && !(IMG.heads2 && IMG.heads2m)) { const P = heads2Img(); if (P && !paintSceneDolls.waitH2) { paintSceneDolls.waitH2 = 1; P.then(() => { paintSceneDolls.waitH2 = 0; if (IMG.heads2 && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   /* Ник 11.12: «с цветом лажа на моём костюме» — лист нарядов по стати (dolls.webp) грузится чуть позже; если сцена открылась раньше,
      кукла рисовалась старым кадром (мелким, с тонировкой). Ждём лист и рисуем уже по стати */
-  if (ATLAS.nudes && !IMG.nudes && C.adultOn && C.adultOn()) { const P = nudesImg(); if (P && !paintSceneDolls.waitN) { paintSceneDolls.waitN = 1; P.then(() => { paintSceneDolls.waitN = 0; if (IMG.nudes && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
-  if (ATLAS.bikini && !IMG.bikini) { const P = bikiniImg(); if (P && !paintSceneDolls.waitB) { paintSceneDolls.waitB = 1; P.then(() => { paintSceneDolls.waitB = 0; if (IMG.bikini && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
+  if (!PHONE && ATLAS.nudes && !IMG.nudes && C.adultOn && C.adultOn()) { const P = nudesImg(); if (P && !paintSceneDolls.waitN) { paintSceneDolls.waitN = 1; P.then(() => { paintSceneDolls.waitN = 0; if (IMG.nudes && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
+  if (!PHONE && ATLAS.bikini && !IMG.bikini) { const P = bikiniImg(); if (P && !paintSceneDolls.waitB) { paintSceneDolls.waitB = 1; P.then(() => { paintSceneDolls.waitB = 0; if (IMG.bikini && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P && !paintSceneDolls.wait) { paintSceneDolls.wait = 1; P.then(() => { paintSceneDolls.wait = 0; if (IMG.dolls && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   /* Ник 11.12: «наготу можно показывать в диалоге после близости и в постельном — во взрослом режиме, оба партнёра смотрят друг на друга» */
   /* Ник 11.12: «во время секса фигурки близко друг к другу» — сцена, где только что звучала близость (C._sexTick ставят генераторы ночи) */
@@ -55737,6 +55764,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   try { const txt = (lines || []).slice(-3).map(l => l[1] || '').join(' ');
     const ne = sexS ? 'joy' : /злит|злоб|сердит|гнев|кричит|рявк|ярост|угрож|орёт|бранит|ругает|скалится|сжимает кулак/i.test(txt) ? 'angry' : moodS === 'heart' || /восторг|сияет|хохочет|ликует|радостно|счастлив|обнимает/i.test(txt) ? 'joy' : moodS === 'sad' || /плачет|слёз|печал|тоск|горе|опускает глаза/i.test(txt) ? 'sad' : moodS === 'smile' ? 'smile' : 'n';
     if (nu) nu.__emo = ne; hu.__emo = sexS ? 'smile' : chk && chk.ok === false ? 'sad' : chk && chk.ok ? 'smile' : ne === 'joy' ? 'smile' : ne === 'angry' ? 'n' : ne; } catch (e) {}
+  paintBust(sface, nu); if (PHONE) return;
   const CUT = sexS && nu ? 0.86 : 1;   // Ник: во время близости — ниже, но чтобы талия была видна
   const ADULT = !!(C.adultOn && C.adultOn());
   const BUST = {hudaya: 0.15, podzhar: 0.2, stroynaya: 0.35, izyash: 0.4, ladnaya: 0.55, statnaya: 0.6, krepkaya: 0.7, figur: 0.8, pyshnaya: 0.9, polnogr: 1};
@@ -58880,15 +58908,18 @@ function h2Pick(u, fem, row, age, seed) {
   const top = sc.filter(x => x[1] >= bs - 1).map(x => x[0]).sort(); return top.length ? top[(seed >>> 3) % top.length] : null; }
 /* эмоции кукол: C.dollEmo(ключ, 'smile'|'joy'|'sad'|'angry', мс) — голова держит лицо несколько секунд и возвращается к обычному */
 const DOLL_EMO = new Map(); window.__dollEmo = DOLL_EMO;
-const dollKey = u => u && ((u.ref && u.ref.id) || u.id || u.name) || '';
+/* Ник 12.12: один человек под разными подписями («Брат Евстафий» и «Евстафий», «Воевода Торвальд») — одно лицо */
+const NAME_T = new Set('брат сестра отец матушка мать бабка бабушка дед дедушка старик старуха старый старая воевода сотник десятник знахарка знахарь ведунья ведун кузнец купец купчиха княжна княжич князь княгиня боярин боярыня тётка дядька мастер жрица жрец волхв сотница кормчий староста вдова молодой молодая'.split(' '));
+const coreName = n => { const t = String(n || '').trim(), m = /^(\S+)\s+([А-ЯЁA-Z].*)$/.exec(t); return m && NAME_T.has(m[1].toLowerCase()) ? m[2].trim() : t; };
+const dollKey = u => u && ((u.ref && u.ref.id) || u.id || coreName(u.name)) || '';
 C.dollEmo = (k, e, ms) => { if (k) DOLL_EMO.set(k, {e, t: performance.now() + (ms || 4000)}); };
 const emoOf = u => { if (u && u.__emo) return u.__emo; const r = DOLL_EMO.get(dollKey(u)); return r && r.t > performance.now() ? r.e : 'n'; };
 const H2C = new Map();
 function h2Head(id, emo, hair, kk) {
   const a = ATLAS.h2[id + '_' + emo] || ATLAS.h2[id + '_n']; if (!a) return null;
   const key = id + emo + hair + (kk ? kk.map(v => v.toFixed(2)).join(',') : ''); let r = H2C.get(key); if (r) return r;
-  const cv = document.createElement('canvas'); cv.width = a[2]; cv.height = a[3]; const x = cv.getContext('2d'); x.drawImage(IMG.heads2, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
-  const mc = document.createElement('canvas'); mc.width = a[2]; mc.height = a[3]; const mx = mc.getContext('2d'); mx.drawImage(IMG.heads2m, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
+  const cv = document.createElement('canvas'); cv.width = a[2]; cv.height = a[3]; const x = cv.getContext('2d'); x.drawImage(IMG.heads2, a[0] * H2K, a[1] * H2K, a[2] * H2K, a[3] * H2K, 0, 0, a[2], a[3]);
+  const mc = document.createElement('canvas'); mc.width = a[2]; mc.height = a[3]; const mx = mc.getContext('2d'); mx.drawImage(IMG.heads2m, a[0] * H2K, a[1] * H2K, a[2] * H2K, a[3] * H2K, 0, 0, a[2], a[3]);
   const im = x.getImageData(0, 0, a[2], a[3]), d = im.data, m = mx.getImageData(0, 0, a[2], a[3]).data;
   const ls = []; for (let i = 0; i < d.length; i += 16) if (m[i] > 180 && d[i + 3] > 200) ls.push(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114); ls.sort((p, q) => p - q);
   const lum0 = Math.max(0.15, (ls.length ? ls[ls.length >> 1] : 110) / 255 * (window.HEADS && window.HEADS.gray(hair) ? 0.95 : 1.05));
