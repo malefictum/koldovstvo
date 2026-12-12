@@ -53297,7 +53297,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120419"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120419"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120419"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120419"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120419"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120447"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120447"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120447"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120447"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120447"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55716,8 +55716,13 @@ function paintSceneDolls(sface, sc, chk, lines) {
   if (ATLAS.dolls && !IMG.dolls) { const P = dollsImg(); if (P && !paintSceneDolls.wait) { paintSceneDolls.wait = 1; P.then(() => { paintSceneDolls.wait = 0; if (IMG.dolls && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   /* Ник 11.12: «наготу можно показывать в диалоге после близости и в постельном — во взрослом режиме, оба партнёра смотрят друг на друга» */
   /* Ник 11.12: «во время секса фигурки близко друг к другу» — сцена, где только что звучала близость (C._sexTick ставят генераторы ночи) */
-  const sexS = !!(C.adultOn && C.adultOn()) && (!!(sc && sc.__sexS) || (!!C._sexTick && Date.now() - C._sexTick < 3000)); if (sexS && sc) sc.__sexS = 1;   /* Ник 11.12: «во время секса она одета» — пока догружались листы тел, отметка близости успевала остыть; теперь держится за сценой */
-  const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS);
+  const shutP = !!(sc && /^kv_(banya|vesely)$/.test(sc.id || '') && !g.kvLast && C.placeOpen && !C.placeOpen(g, sc.id));   /* Ник 12.12: дом или баня закрыты — никого в постели и в пару */
+  /* отметка времени от генератора — только для первой сцены после него (раньше 3 с тянулись на следующую: беседа в бане «дышала» как близость) */
+  const tick = false;   /* отметку времени больше не берём: она тянулась на чужие сцены; близость узнаём по самим строкам (C.sexIn) */
+  const sexS = !shutP && !!(C.adultOn && C.adultOn()) && (!!(sc && sc.__sexS) || tick || !!(C.sexIn && C.sexIn(lines)));   /* Ник 12.12: и по самим строкам — текст из генератора близости (sex_mark.js) */ if (sexS && sc) sc.__sexS = 1;   /* Ник 11.12: «во время секса она одета» — пока догружались листы тел, отметка близости успевала остыть; теперь держится за сценой */
+  /* Ник 12.12: ночь у знакомой — пока не уснули (выбор «Постельный разговор» / «Уснуть»), вы в постели: без одежды */
+  const inBed = !!(sc && sc.id === 'kv_local' && g.kvBed && !g.kvBed.woke && g.kvBed.id === g.kvCur);
+  const bed = !!(C.adultOn && C.adultOn()) && (/^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '') || sexS || inBed);
   const pl = bed && g.plCur && g.pillow && g.pillow[g.plCur.key];
   /* Ник 11.12: «где тело банщика и вышибалы» — у них нет лица (только текст): кукла по имени и месту, лицо — постоянное для этого человека */
   const kvW = sc && /^kv_(banya|vesely)$/.test(sc.id || '') && g.kvLast && g.kvWho ? g.kvWho : null;
@@ -55727,7 +55732,8 @@ function paintSceneDolls(sface, sc, chk, lines) {
     if (L0.length) sface = {id: L0[hh2 % L0.length], n: w.n || '', sub: w.k === 'bansh' ? (fem ? 'банщица' : 'банщик') : w.k === 'guard' ? 'вышибала' : '', __kv: w.k, __h: hh2}; }
   let H = Math.max(200, Math.round(bgEl.clientHeight * 0.92)), W = Math.round(H * 0.5);   // Ник 11.12: «ставь выше» — фигура до колен во всю высоту сцены (масштаб прежний, не пикселит)   // Ник 11.12: «их можно уменьшить, они крупные» — и голова меньше растянута, чётче   // Ник 11.12: «рука обрезана краем» — кукла шире
   /* Ник 11.12: «в городе не ходят в доспехах — если нет наряда, обычная рубаха»; «в бане все нагишом» (из того, что нарисовано, — исподнее) */
-  sface = sface || null; const bath = /banya|bansh|bath|parn|myln/i.test(sc && (sc.id || '') + ' ' + ((sc.raw && sc.raw.art) || '') + ' ' + (sc.bg || '')) || /банщиц|банщик|в бане|парильщ|Мыльня|Баня/i.test(((sface && sface.sub) || '') + ' ' + (sc.title || '')) || bed;
+  sface = sface || null; const shutB = sc && sc.id === 'kv_banya' && !g.kvLast && C.placeOpen && !C.placeOpen(g, 'kv_banya');   /* Ник 12.12: баня закрыта (дверь подпёрта колом) — никто не раздет */
+  const bath = !shutB && (/banya|bansh|bath|parn|myln/i.test(sc && (sc.id || '') + ' ' + ((sc.raw && sc.raw.art) || '') + ' ' + (sc.bg || '')) || /банщиц|банщик|в бане|парильщ|Мыльня|Баня/i.test(((sface && sface.sub) || '') + ' ' + (sc.title || ''))) || bed;
   if (!bath) { H = Math.max(180, Math.round(H * 0.78)); W = Math.round(H * 0.5); }   /* Ник 11.12: «пока они одеты — модельки меньше, чтобы не пикселизировало»; нагота (чёткие тела) — во всю высоту */
   const hc = Object.assign({}, hero, {eq: Object.assign({}, hero.eq || {}, {body: null, head: null, weapon: null, shield: null, ranged: null, hands: null, legs: null})});
   let hl = null; try { hl = B.lookFor(hc, R.derive(hc)); } catch (e) { hl = B.lookFor(hero, R.derive(hero)); }
@@ -55764,6 +55770,10 @@ function paintSceneDolls(sface, sc, chk, lines) {
   try { const txt = (lines || []).slice(-3).map(l => l[1] || '').join(' ');
     const ne = sexS ? 'joy' : /злит|злоб|сердит|гнев|кричит|рявк|ярост|угрож|орёт|бранит|ругает|скалится|сжимает кулак/i.test(txt) ? 'angry' : moodS === 'heart' || /восторг|сияет|хохочет|ликует|радостно|счастлив|обнимает/i.test(txt) ? 'joy' : moodS === 'sad' || /плачет|слёз|печал|тоск|горе|опускает глаза/i.test(txt) ? 'sad' : moodS === 'smile' ? 'smile' : 'n';
     if (nu) nu.__emo = ne; hu.__emo = sexS ? 'smile' : chk && chk.ok === false ? 'sad' : chk && chk.ok ? 'smile' : ne === 'joy' ? 'smile' : ne === 'angry' ? 'n' : ne; } catch (e) {}
+  /* Ник 12.12: «в постельном разговоре дама может натянуть трусы» — после близости (не во время) женщина то нагая, то в одном исподнем, с голой грудью */
+  if (bed && !sexS) { const tp = (u, sx0) => { if (!u || !u.look || sx0 !== 'f' || !/^f_under/.test(u.look.base || '')) return; let x = 0; const sd = (sc && sc.id || '') + '|' + (g.day || 1) + '|' + (u.name || u.n || u.id || ''); for (let i = 0; i < sd.length; i++) x = (x * 31 + sd.charCodeAt(i)) >>> 0; if (x % 2) u.look = Object.assign({}, u.look, {topless: 1}); };
+    tp(hu, hero.sex); tp(nu, nu && nu.sex); }
+  if (window.__bodyLog) window.__bodyLog.push({id: sc && sc.id, sexS, bed, bath, hero: hu.look && hu.look.base, hN: !!(hu.look && hu.look.nude), hT: !!(hu.look && hu.look.topless), npc: nu && nu.look && nu.look.base, nN: !!(nu && nu.look && nu.look.nude), nT: !!(nu && nu.look && nu.look.topless), nsex: nu && nu.sex, hsex: hero.sex, rx: /стягива|раздева|нагая|нагой|нагие|целует тебя|ласка|постел|ложе|бёдр|груд/i.test((lines || []).map(l => l[1] || '').join(' ')), sface: sface && sface.n, txt: (lines || []).slice(-2).map(l => String(l[1] || '').slice(0, 80)).join(' | ')});
   paintBust(sface, nu); if (PHONE) return;
   const CUT = sexS && nu ? 0.86 : 1;   // Ник: во время близости — ниже, но чтобы талия была видна
   const ADULT = !!(C.adultOn && C.adultOn());
@@ -58503,7 +58513,7 @@ function drawHero(u, p, H0) {
   if (!postOk && !HEROC_IN && !window.__kldvNoHC && !u.dead && !u.down && !(u._red > 0.02) && ((u.civ && u.side !== 'party' && (!u.pose || u.pose === 'stand' || u.pose === 'walk')) || (!u.pose || ['stand', 'walk', 'atk', 'cast'].includes(u.pose)) && u.look)) { /* и в шаге, замахе, чарах — кадр из готовых (Ник 28.11: лаги при ходе и стрельбе) */ /* стоящий герой (и враг) — готовой картинкой, не из слоёв каждый кадр (Ник 27.11: подлагивает) */ const r = heroCached(u, p, H0); if (r != null) return r; }
   let L = u.look; const A = ATLAS.heroes, s = geo.s;
   /* Ник 11.12: нагота (взрослый режим, после близости и в бане) — готовое тело с его эскиза, только стоя */
-  if (L && isHeadless(L) && underMode(u, L) === 'top' && A[L.base + '_n_stand']) L = Object.assign({}, L, {base: L.base + '_n'});
+  if (L && isHeadless(L) && underMode(u, L) === 'top' && !L.topless && A[L.base + '_n_stand']) L = Object.assign({}, L, {base: L.base + '_n'});
   /* Ник 11.12: наряд, натянутый на тело своей стати (tools_fit_outfit.py) — у крупной куклы в сцене */
   else if (L && u.__doll && !/__/.test(L.base)) { let bd = (/^[mf]_under_([a-z]+)$/.exec(L.base) || [])[1] || null; /* Ник 11.12: нижнее — стать уже в имени (m_under_dorodny), иначе у мужчины в сцене старый мелкий кадр с бахромой */ if (!bd) try { bd = C.buildOf && C.buildOf(g, u.ref || u); } catch (e) {} const dk = bd && L.db && L.db + '__' + bd + '_stand'; /* долгая кольчуга, воеводская дощатая — свой кадр только у куклы */ if (dk && ATLAS.dolls && ATLAS.dolls[dk] && IMG.dolls) L = Object.assign({}, L, {base: L.db + '__' + bd}); else { const vk = bd && L.base + '__' + bd + '_stand'; if (vk && (A[vk] || (ATLAS.dolls && ATLAS.dolls[vk] && IMG.dolls))) L = Object.assign({}, L, {base: L.base + '__' + bd}); } }
   const DA = /__/.test(L && L.base || '') && ATLAS.dolls && IMG.dolls ? ATLAS.dolls : null;
@@ -58534,7 +58544,11 @@ function drawHero(u, p, H0) {
         nbr = (nbm && ATLAS.nudes['nb_' + nbm[1]]) || (ubm && ATLAS.bikini['ub_' + ubm[1]]) || (umm && ATLAS.bikini['um_' + umm[1]])   /* Ник 11.12: мужчины — в полотенце (холст), голых нет */, nbImg = nbm ? IMG.nudes : IMG.bikini;
       /* Ник 11.12: под чётким голым телом старый мелкий кадр выглядывал светлой каймой по бедру — при чёткой голове его не рисуем вовсе */
       if (!(nbr && hc.hi)) blitAt(hc.cv, [0, 0, hc.cv.width, hc.cv.height], x0 - hc.px * Wd / a[2], y0 - hc.py * H / a[3], hc.cv.width * Wd / a[2], hc.cv.height * H / a[3]);
-      if (nbr) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(nbImg, nbr[0], nbr[1], nbr[2], nbr[3], x0, y0, Wd, H); ctx.imageSmoothingQuality = sm0; }   // чёткое голое тело поверх кадра
+      /* Ник 12.12: «дама может натянуть трусы» — голая грудь, исподнее внизу: голое тело, а поверх — низ тела в исподнем (от пояса) */
+      const tpN = ubm && L.topless && ATLAS.nudes && IMG.nudes && ATLAS.nudes['nb_' + ubm[1]];
+      if (tpN) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(IMG.nudes, tpN[0], tpN[1], tpN[2], tpN[3], x0, y0, Wd, H); const k0 = window.__tpCut != null ? window.__tpCut : 0.47;
+        ctx.drawImage(IMG.bikini, nbr[0], nbr[1] + nbr[3] * k0, nbr[2], nbr[3] * (1 - k0), x0, y0 + H * k0, Wd, H * (1 - k0)); ctx.imageSmoothingQuality = sm0; }
+      else if (nbr) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(nbImg, nbr[0], nbr[1], nbr[2], nbr[3], x0, y0, Wd, H); ctx.imageSmoothingQuality = sm0; }   // чёткое голое тело поверх кадра
       if (hc.hi) { const q = hc.hi, sm = ctx.imageSmoothingQuality, up = umm && nbr ? (window.__mUp != null ? window.__mUp : 0.11) * (q.Hr || q.H) : 0;   /* Ник 11.12: «шеи проверь» — у мужчин в полотенце плечи выше, голову поднять на шею */ ctx.imageSmoothingQuality = 'high'; ctx.drawImage(q.cv, x0 + (q.X - hc.px) * Wd / a[2], y0 + (q.Y - hc.py - up) * H / a[3], q.W * Wd / a[2], q.H * H / a[3]); ctx.imageSmoothingQuality = sm; } }
     else if (tc) blitAt(tc, [0, 0, a[2], a[3]], x0, y0, Wd, H); else blitAt(IMG.heroes, a, x0, y0, Wd, H); };
   body();

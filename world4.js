@@ -30976,7 +30976,7 @@ const PRIV = {
     'В комнатке душно от углей. {n} пляшет медленно, глядя тебе прямо в глаза, — {m}. Потом опускается перед тобой на колени, берёт твою ногу, снимает сапог и целует подъём стопы — и выше, до колена, — и вдруг встаёт: «Хватит. Иначе не уйду». И уходит.'],
   mS: ['Наверху, при одной свече, {n} пляшет для тебя одной — с саблей, без сабли, просто так. Под конец кланяется и целует тебе руку.', '{n} пляшет только для тебя, в тесной комнатке, едва не задевая головой балку. Смешно, жарко и красиво. Уходя, он мигает тебе ещё раз.']};
 SC.td_private = g => { const c = g.tdCur || {}, D = C.tdTonight(g).find(x => x.sex === c.sex) || C.tdDancer(g, c.sex || 'f'), h = drinker(g);
-  if (!c.privT) { c.privT = fillD(pk(PRIV[(D.sex === 'f' ? 'f' : 'm') + (adultOn() ? 'A' : 'S')], D.pid + day(g) + (h ? h.id : '')), D); pass(g, 2);
+  if (!c.privT) { c.privT = fillD(pk(PRIV[(D.sex === 'f' ? 'f' : 'm') + (adultOn() ? 'A' : 'S')], D.pid + day(g) + (h ? h.id : '')), D); if (adultOn() && C.sexMark) C.sexMark(c.privT); pass(g, 2);
     try { C.note(g, `${D.n}, ${D.t}, плясал${sx(D, '', 'а')} ночью только для ${decl(h.name, h.sex).g}.`); } catch (e) {} }
   return {title: 'Наверху', bg: 'tavern', art: 'tavern', face: D.face, faceName: D.n, faceSub: D.t, lines: [['n', c.privT]], choices: [{t: 'Спуститься вниз', do: g2 => { g2.tdCur = null; return 'tavern_drink'; }}]}; };
 
@@ -31060,7 +31060,7 @@ SC.tc_evening = g => { const E = g.tdEve, h = drinker(g); if (!E || !h) return {
     Object.keys(ACTS).forEach(k => { const A = ACTS[k]; if (A.need && !A.need(h)) return; ch.push({t: A.t, own: h.id, do: g2 => { const E2 = g2.tdEve, h2 = drinker(g2), gs2 = C.grimeStage ? C.grimeStage(h2) : 0;
       const dc = K().DC_EVE + (gs2 >= 2 ? 2 : 0) - (k === 'dance' && C.repCount(h2) >= 2 ? 1 : 0), r = R.check(h2, A.st, A.sk, dc), tier = r.ok && r.total >= dc + 5 ? 'great' : r.ok ? 'ok' : 'bad', ps = E2.sex === 'f' ? 'm' : 'f';
       E2.step = 1; E2.act = k; E2.tier = tier; E2.look = pk(LOOK[tier][ps], E2.pid + k).replace(/\{n\}/g, first(E2.n));
-      E2.end = pk(END[tier === 'great' ? (adultOn() ? 'greatA' : 'greatS') : tier][ps], E2.pid + k + day(g2));
+      E2.end = pk(END[tier === 'great' ? (adultOn() ? 'greatA' : 'greatS') : tier][ps], E2.pid + k + day(g2)); if (tier === 'great' && adultOn() && C.sexMark) C.sexMark(E2.end);
       g2.lastCheck = Object.assign(r, {stat: A.st, skill: A.sk, who: h2.name, own: 1}); pass(g2, 2);
       const P = C.tcHere(g2).find(x => x.pid === E2.pid) || {pid: E2.pid, n: E2.n, sex: E2.sex}; if (tier !== 'bad') relUp(g2, P, tier === 'great' ? 2 : 1);
       try { C.note(g2, `Вечер с ${decl(first(E2.n), E2.sex).i}: ${tier === 'great' ? 'поцелуи до петухов' : tier === 'ok' ? 'хорошо погуляли' : 'не сложилось'}.`); } catch (e) {}

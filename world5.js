@@ -2030,6 +2030,7 @@ const waitTo = (g, id) => { const O = OPEN[id], t = tOf(g); for (let k = 1; k <=
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!sc || !g || !OPEN[id] || !Array.isArray(sc.choices) || C.placeOpen(g, id)) return sc;
+    if ((id === 'kv_vesely' || id === 'kv_banya') && g.kvLast) return sc;   /* Ник 12.12: ночь в доме (или пар) только что была — сперва её рассказ, а не «днём спит» */
     const keep = sc.choices.filter(c => c && (c.end || /^(Уйти|Назад|Вернуться|Сходить на реку|К другим торговцам)/.test(String(c.label || c.t || ''))));
     const k = waitTo(g, id), O = OPEN[id];
     const wait = k ? [{i: 990001, t: `Подождать до ${NAME[O.find(x => x === (tOf(g) + k) % 4)]}`, free: 1, do: g2 => { if (C.passH) { const h0 = 6 - ((g2.walk || 0) % 6); C.passH(g2, h0 + (k - 1) * 6); } else C.pass(g2, k); return id; }}] : [];
@@ -7666,6 +7667,25 @@ const zrnChoice = g => {
 /* старый стол в другом месте или дне — закрыть */
 { const ps0 = C.pass; if (ps0) C.pass = function (g) { const r = ps0.apply(this, arguments); try { const T = T_(g); if (T && (g.day || 1) - (T.day || 0) > 1) { if (!T.done) C.zrnLeave(g); g.zrn.cur = null; } } catch (e) {} return r; }; }
 
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* sex_mark.js */
+/* Колдовство — какие строки сцены о близости (Ник 12.12: «проверь все кнопки, что вызывают сцены близости: голые там, где надо…
+   нет ли одетых во время близости»). Куклы сцены раздеваются, если в её строках есть текст из генераторов близости.
+   Прежде — только по отметке времени (C._sexTick, 3 с) от C.nightGen/Short/Heat: ласки между женщинами (C.ffNight), ночь в лагере
+   (C.campHeat), короткая ночь героини (C.femShort) и прочие, вызванные мимо них, оставляли кукол одетыми.
+   C.sexMark(t) — запомнить строку (начало); C.sexIn(lines) — есть ли среди строк сцены такая. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C) return;
+const norm = t => String(t || '').toLowerCase().replace(/[^а-яёa-z]+/g, ''), SN = [], key = t => { const n = norm(t), m = Math.max(0, (n.length >> 1) - 24); return n.slice(m, m + 48); };   // середина текста: начало (место, описание человека) бывает и в обычных сценах   // только буквы: tidyText и переносы строк не мешают
+C.sexMark = t => { try { const k = key(t); if (k.length >= 30 && !SN.includes(k)) { SN.push(k); if (SN.length > 40) SN.shift(); } } catch (e) {} return t; };   // без отметки времени: ночь, ушедшая в журнал, не раздевает следующую сцену
+C.sexIn = lines => { if (!SN.length) return false; try { const s = norm((lines || []).map(l => (Array.isArray(l) ? l[1] : l) || '').join(' ')); return SN.some(k => s.includes(k)); } catch (e) { return false; } };
+const wrap = name => { const f0 = C[name]; if (typeof f0 !== 'function' || f0._sm) return; const f = function () { const r = f0.apply(this, arguments);
+  try { if (typeof r === 'string') C.sexMark(r); else if (Array.isArray(r)) r.forEach(x => C.sexMark(typeof x === 'string' ? x : x && (x.text || x.t))); else if (r && typeof r === 'object') C.sexMark(r.text || r.t); } catch (e) {} return r; };
+  f._sm = 1; C[name] = f; };
+['nightGen', 'nightShort', 'nightHeat', 'femShort', 'ffNight', 'campHeat', 'fcNightAll', 'kvCampNight', 'kvVisitGen'].forEach(wrap);
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
