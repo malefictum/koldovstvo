@@ -53297,7 +53297,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120806"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120806"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120806"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120806"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120806"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120822"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120822"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120822"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120822"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120822"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55728,7 +55728,7 @@ function kneelFig(wu, kk) {
         for (let y = kk.neck[1] + Math.round(kr[3] * 0.02); y < kk.neck[1] + kr[3] * 0.08; y++) if (wr(y + 6) - wr(y) < 4) return y + 4; return Math.round(kk.neck[1] + kr[3] * 0.05); })(),   /* ровная часть шеи — где косой торец кончился, а плечи ещё не пошли (у каждого тела своя) */ nFr = (() => { let r2 = -1; for (let x = 0; x < kr[2]; x++) if (bd0[(nRow * kr[2] + x) * 4 + 3] > 120) r2 = x; return r2; })(), nBk = (() => { for (let x = 0; x < kr[2]; x++) if (bd0[(nRow * kr[2] + x) * 4 + 3] > 120) return x; return 0; })(),   /* края шеи — ниже косого торца, где шея уже ровная */
       hsM = window.__hsMix != null ? window.__hsMix : 0.75, hs = hs0 * (1 - hsM) + (nFr - nBk) / (1.7 * HO.ed) * hsM,   /* Ник 12.12: «размер головы уровнять» — голова по шее тела: от горла до затылка под мочкой уха (смешано с шириной плеч) */
       hfX = HO.ex + (window.__nkFront != null ? window.__nkFront : 0.15) * HO.ed, hfY = jawAt ? HO.y + jawAt((hfX - HO.x) * HO.cv.width / HO.w) * HO.h / HO.cv.height : HO.ey + 2 * HO.ed,
-      hx = nFr - hfX * hs,   /* горло тела — под подбородком, чуть позади него (иначе передний край шеи торчит воротником) */   /* шея тела — под серединой между ухом и подбородком */ hy = nRow - hfY * hs + nW * (window.__chinDy || 0);   /* челюсть спереди — на ровную часть шеи: косой торец целиком уходит под щёку */
+      hx = nFr - hfX * hs,   /* горло тела — под подбородком, чуть позади него (иначе передний край шеи торчит воротником) */   /* шея тела — под серединой между ухом и подбородком */ hy = nRow - hfY * hs + nW * (window.__chinDy || 0) + (window.__hdDownK != null ? window.__hdDownK : 0.25) * HO.ed * hs;   /* «чуток ниже» */   /* челюсть спереди — на ровную часть шеи: косой торец целиком уходит под щёку */
   /* шея — у тела (Ник: «шея есть на телах, на голове она мешает»): у головы шея ниже челюсти растворяется, у тела срезаем только верхний торец обрубка (светлый овал) — на его место ложится челюсть */
   /* торец обрубка шеи тела не стираем — он уходит под голову (верх шеи выше линии челюсти) */
   /* Ник 12.12: «цвета кожи» — тон сводим на самом стыке: кожа челюсти над линией против шеи тела сразу под ней; оттенок — полностью, яркость — наполовину (под челюстью шея и должна быть чуть темнее) */
@@ -55779,14 +55779,14 @@ function kbLayers(mu, wu) {
   const d = off.getContext('2d').getImageData(0, 0, 520, 1100).data; let t = -1, b = -1, l = 520, r2 = 0; for (let y = 0; y < 1100; y++) for (let x = 0; x < 520; x++) if (d[(y * 520 + x) * 4 + 3] > 60) { if (t < 0) t = y; b = y; if (x < l) l = x; if (x > r2) r2 = x; }
   if (t < 0) return null;
   const mH = b - t, ms = (KF.kr[3] / 0.74 * 1.08) / mH;   // он ростом с неё стоячую и ещё чуть выше
-  return {W0: KF.W0, padT: KF.padT, kr: KF.kr, man: off, mt: t, mb: b, mcx: (l + r2) / 2, ml: l, ms, crotch: t + mH * (window.__mCrotch || 0.5), butt: KF.padT + KF.kr[3] * (window.__wButt || 0.6)};
+  return {W0: KF.W0, padT: KF.padT, kr: KF.kr, man: off, mt: t, mb: b, mcx: (l + r2) / 2, ml: l, ms, crotch: t + mH * (window.__mCrotch || 0.66),   /* Ник 12.12: «полотенце к ягодицам — поднять выше» */ butt: KF.padT + KF.kr[3] * (window.__wButt || 0.6)};
 }
 function paintKneelBehind(bgEl, H, L) {
   const WW = L.W0.width, WH = L.W0.height, mS = L.ms, mW = 520 * mS;
   const mx0 = WW * 0.5 - L.mcx * mS - WW * (window.__mBack || 0.28), my0 = L.butt - L.crotch * mS;   // он левее и ниже: пах — у её ягодиц
   const left = Math.min(0, mx0 + (L.ml - 8) * mS), topY = Math.min(0, my0 + L.mt * mS) - 6, CW = Math.ceil(WW - left + 10), CH = Math.ceil(WH - topY + 2), ox = -left, oy = -topY;
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const el = document.createElement('div'); el.className = 'sdoll sx lie';
-  const hpx = Math.round(H * 0.95), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 190 - Math.round(wpx * 0.15))}px;bottom:${-Math.round(hpx * 0.02)}px;z-index:3;overflow:hidden`;
+  const hpx = Math.round(H * 0.95), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 190 - Math.round(wpx * 0.15))}px;bottom:${-Math.round(hpx * (window.__kbDown != null ? window.__kbDown : 0.07))}px;z-index:3;overflow:hidden`;   /* «обоих чуть ниже по сцене» */
   cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
   const x = cv.getContext('2d'), t0 = performance.now(), st = {ph: 0, last: t0}; x.imageSmoothingQuality = 'high';
   /* Ник 12.12: «в позе сзади грудь чаще немного идёт вперёд от толчков» — грудь отдельным мягким слоем, чуть запаздывает за толчком и уходит вперёд-вниз */
@@ -55801,7 +55801,7 @@ function paintKneelBehind(bgEl, H, L) {
 }
 function paintAstride(bgEl, H, L) {
   const mW = L.man.width, mH = L.man.height, ks = L.ks, WW = L.WW * ks, WH = L.WH * ks;
-  const wx0 = L.seat[0] - L.crotch[0] * ks, wy0 = L.seat[1] - L.crotch[1] * ks;   // пах — на полотенце
+  const wx0 = L.seat[0] - L.crotch[0] * ks + WW * (window.__axK != null ? window.__axK : 0.22), wy0 = L.seat[1] - L.crotch[1] * ks;   /* Ник 12.12: «женщину сместить вправо на его полотенце» */   // пах — на полотенце
   const topY = Math.min(0, wy0) - 6, CH = Math.ceil(Math.max(mH, wy0 + WH) - topY + 4), CW = Math.ceil(Math.max(mW, wx0 + WW)), oy = -topY;
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * 0.95), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 190 - Math.round(wpx * 0.2))}px;bottom:${-Math.round(hpx * 0.03)}px;z-index:3`;
@@ -55995,7 +55995,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   const hf = hero.sex === 'f', hc0 = dollCrop(hu, W * 2, H * 2, false, sexS && !!nu);
   const rH = mk(hc0, nu ? 'hero' : 'npc', hf, hb, hl && hl.base);
   const rN = cvn ? mk(cvn, 'npc', nu.sex === 'f', 0.55, nu.look && nu.look.base) : null;
-  if (pose === 'behind' && rH && rN) { const wE = hf ? rH.el : rN.el, mE = hf ? rN.el : rH.el; wE.style.right = '204px'; mE.style.right = (204 + Math.round((parseInt(mE.style.width) || W) * 0.3)) + 'px'; wE.style.zIndex = 4; mE.style.zIndex = 2; }
+  if (pose === 'behind' && rH && rN) { const wE = hf ? rH.el : rN.el, mE = hf ? rN.el : rH.el; wE.style.right = '204px'; mE.style.right = (204 + Math.round((parseInt(mE.style.width) || W) * (window.__bhK != null ? window.__bhK : 0.2))) + 'px';   /* Ник 12.12: «мужика чуть придвинуть ближе» */ wE.style.zIndex = 4; mE.style.zIndex = 2; }
   if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = pose;
 }
 /* кадр кукол сцены: дыхание, вздох, упругая грудь, ритм близости */
@@ -58731,7 +58731,7 @@ function drawHero(u, p, H0) {
           /* Ник 12.12: «с одеждой аналогично — не в квадрат, а где шея стыкуется с позвоночником»: у одетых шея — обрубок в самом кадре, ищем её под головой */
           const nImg = nbr ? (tpN ? IMG.nudes : nbImg) : (tc || IMG.heroes), nR = nbr ? (tpN || nbr) : (tc ? [0, 0, a[2], a[3]] : a), win = nbr ? null : [(ex - 2.6 * ed - x0) / Wd * nR[2], (ex + 1.3 * ed - x0) / Wd * nR[2]], nk = bodyNeck(nImg, nR, win); if (!nk || nk.fr < 0) return null;
           const hfX = ex + (window.__nkFront != null ? window.__nkFront : 0.15) * ed, hfY = hY + jc.jawAt((hfX - hX) * jc.fw0 / hW) * hH / jc.fh0;
-          const dx = x0 + nk.fr / nR[2] * Wd - hfX, dy0 = y0 + nk.row / nR[3] * H - hfY, dy = nbr ? dy0 : (dy0 * (window.__dyK != null ? window.__dyK : 0.35));   /* у одетых высота головы — прежняя (под ворот), по шее — только вбок */ if (window.__jqLog) window.__jqLog.push([L.base, dx / ed, dy0 / ed]);
+          const dx = x0 + nk.fr / nR[2] * Wd - hfX, dy0 = y0 + nk.row / nR[3] * H - hfY, dy = nbr ? dy0 + (window.__hdDown != null ? window.__hdDown : 0.3) * ed :   /* Ник 12.12: «голова должна сидеть чуток ниже» */ (dy0 * (window.__dyK != null ? window.__dyK : 0.35));   /* у одетых высота головы — прежняя (под ворот), по шее — только вбок */ if (window.__jqLog) window.__jqLog.push([L.base, dx / ed, dy0 / ed]);
           /* тон: кожа челюсти над линией против шеи тела под ней — оттенок полностью, яркость наполовину, мягко */
           const tkey = q.fk + '|' + hc.hi.cv.width + '|' + nR.join(',') + (win ? win.map(Math.round).join(',') : ''), tc0k = TKC.get(tkey); let tk = null, A0 = [0, 0, 0, 0], B0 = [0, 0, 0, 0]; if (tc0k) { tk = tc0k.tk; B0 = tc0k.B0; } else { const HD = q.cv.getContext('2d').getImageData(0, 0, q.cv.width, q.cv.height).data, hw0 = q.cv.width, e = q.ed / (q.W / hw0), qex = (q.ex - q.X) / (q.W / hw0), qey = (q.ey - q.Y) / (q.H / q.cv.height);
           for (let xx = Math.round(qex - 1.0 * e); xx < qex + 0.2 * e; xx++) { const yj = jc.jawAt(xx); for (let yy = Math.round(yj - 0.9 * e); yy < yj - 0.15 * e; yy++) { if (xx < 0 || yy < 0 || xx >= hw0 || yy >= q.cv.height) continue; const i = (yy * hw0 + xx) * 4; if (HD[i + 3] > 230 && (HD[i] - HD[i + 2]) > 0.2 * HD[i] && HD[i] < 245) { A0[0] += HD[i]; A0[1] += HD[i + 1]; A0[2] += HD[i + 2]; A0[3]++; } } }
@@ -58739,7 +58739,14 @@ function drawHero(u, p, H0) {
           if (A0[3] > 20 && B0[3] > 20) { const rr = [0, 1, 2].map(j => (A0[j] / A0[3]) / (B0[j] / B0[3])), lr = rr[0] * 0.299 + rr[1] * 0.587 + rr[2] * 0.114, lk = Math.pow(lr, 0.5), st = window.__seamK2 != null ? window.__seamK2 : 0.6; tk = rr.map(v => Math.max(0.85, Math.min(1.2, 1 + (v / lr * lk - 1) * st))); }
           if (TKC.size > 200) TKC.clear(); TKC.set(tkey, {tk, B0}); }
           return {jc, hX: hX + dx, hY: hY + dy, hW, hH, tk, nk, nR, bm: B0[3] ? [B0[0] / B0[3], B0[1] / B0[3], B0[2] / B0[3]] : null}; } catch (e) { if (C.BF_DEBUG) console.error(e); return null; } })() : null;
-      const TB = (img, r) => { if (!JQ || !JQ.tk) return [img, r]; const key = (img === IMG.nudes ? 'n' : 'b') + r.join(',') + JQ.tk.map(v => v.toFixed(2)).join(','); let c = TINTB.get(key); if (!c) { c = document.createElement('canvas'); c.width = r[2]; c.height = r[3]; const x = c.getContext('2d'); x.drawImage(img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); const D = x.getImageData(0, 0, r[2], r[3]), P = D.data, k = JQ.tk; for (let i = 0; i < P.length; i += 4) if (P[i + 3] && P[i] > P[i + 2] + 12) { P[i] = Math.min(255, P[i] * k[0]); P[i + 1] = Math.min(255, P[i + 1] * k[1]); P[i + 2] = Math.min(255, P[i + 2] * k[2]); } x.putImageData(D, 0, 0); if (TINTB.size > 24) TINTB.clear(); TINTB.set(key, c); } return [c, [0, 0, r[2], r[3]]]; };
+      /* Ник 12.12: «тонирование тел под головы мужчин и женщин» — у мужчин (полотенце) срез челюсти не нужен, но тело тоже подгоняем под кожу лица */
+      const TONE = JQ ? JQ.tk : hc.hi && u.__doll && nbr && !fem2 && !window.__noJaw ? (() => { try { const q = hc.hi, nImg = tpN ? IMG.nudes : nbImg, nR = tpN || nbr, key = 'm|' + (q.fk || q.cv.width) + '|' + nR.join(','); if (TKC.has(key)) return TKC.get(key).tk;
+          const nk = bodyNeck(nImg, nR); if (!nk || nk.fr < 0) return null; const hw0 = q.cv.width, hh0 = q.cv.height, HD = q.cv.getContext('2d').getImageData(0, 0, hw0, hh0).data, e = q.ed / (q.W / hw0), qex = (q.ex - q.X) / (q.W / hw0), qey = (q.ey - q.Y) / (q.H / hh0);
+          const avg = (D, W, x0, x1, y0, y1) => { const a = [0, 0, 0, 0]; for (let y = Math.max(0, Math.round(y0)); y < y1; y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(W, x1); x++) { const i = (y * W + x) * 4; if (i >= D.length) continue; if (D[i + 3] > 230 && (D[i] - D[i + 2]) > 0.2 * D[i] && D[i] < 245) { a[0] += D[i]; a[1] += D[i + 1]; a[2] += D[i + 2]; a[3]++; } } return a; };
+          const A0 = avg(HD, hw0, qex - 1.0 * e, qex + 0.3 * e, qey + 0.4 * e, qey + 1.2 * e), B0 = avg(nk.d, nk.W, nk.bk, nk.fr + 1, nk.row, nk.row + nR[3] * 0.08); let tk = null;
+          if (A0[3] > 20 && B0[3] > 20) { const rr = [0, 1, 2].map(j => (A0[j] / A0[3]) / (B0[j] / B0[3])), lr = rr[0] * 0.299 + rr[1] * 0.587 + rr[2] * 0.114, lk = Math.pow(lr, 0.5), st = window.__seamK2 != null ? window.__seamK2 : 0.6; tk = rr.map(v => Math.max(0.85, Math.min(1.2, 1 + (v / lr * lk - 1) * st))); }
+          if (TKC.size > 200) TKC.clear(); TKC.set(key, {tk, B0}); return tk; } catch (e) { return null; } })() : null;
+      const TB = (img, r) => { if (!TONE) return [img, r]; const key = (img === IMG.nudes ? 'n' : 'b') + r.join(',') + TONE.map(v => v.toFixed(2)).join(','); let c = TINTB.get(key); if (!c) { c = document.createElement('canvas'); c.width = r[2]; c.height = r[3]; const x = c.getContext('2d'); x.drawImage(img, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); const D = x.getImageData(0, 0, r[2], r[3]), P = D.data, k = TONE; for (let i = 0; i < P.length; i += 4) if (P[i + 3] && P[i] > P[i + 2] + 12) { P[i] = Math.min(255, P[i] * k[0]); P[i + 1] = Math.min(255, P[i + 1] * k[1]); P[i + 2] = Math.min(255, P[i + 2] * k[2]); } x.putImageData(D, 0, 0); if (TINTB.size > 24) TINTB.clear(); TINTB.set(key, c); } return [c, [0, 0, r[2], r[3]]]; };
       if (tpN) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; const [i1, r1] = TB(IMG.nudes, tpN); ctx.drawImage(i1, r1[0], r1[1], r1[2], r1[3], x0, y0, Wd, H); const k0 = window.__tpCut != null ? window.__tpCut : 0.47, [i2, r2] = TB(IMG.bikini, nbr);
         ctx.drawImage(i2, r2[0], r2[1] + r2[3] * k0, r2[2], r2[3] * (1 - k0), x0, y0 + H * k0, Wd, H * (1 - k0)); ctx.imageSmoothingQuality = sm0; }
       else if (nbr) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; const [i1, r1] = TB(nbImg, nbr); ctx.drawImage(i1, r1[0], r1[1], r1[2], r1[3], x0, y0, Wd, H); ctx.imageSmoothingQuality = sm0; }   // чёткое голое тело поверх кадра
