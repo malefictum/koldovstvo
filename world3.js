@@ -20844,6 +20844,24 @@ C.banyaName = function (g, at, sex) { try { g.banyaNm = g.banyaNm || {}; const k
   n = n || (sex === 'f' ? 'Малуша' : 'Ждан'); g.banyaNm[k] = n; return n; } catch (e) { return sex === 'f' ? 'банщица' : 'банщик'; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Ник 12.12: у бани — пара реплик своих о чистоте (по тому, как грязен отряд). Раз за посещение. */
+(function (G) { const C = G.C, R = G.R; if (!C || !C.sceneOf) return;
+const LN = {
+  0: ['«Да мы ж чистые ещё. Ну, пар лишним не бывает».', '«Опять в баню? Я ещё с прошлого раза не просох».', '«Чистому — пар в радость, а не в спасение».'],
+  1: ['«Самое время: пыль дорожную смыть, пока не въелась».', '«Попариться — и как заново родился. Идём?»', '«Чуешь? Это мы. Пора бы».'],
+  2: ['«Наконец-то! От нас за версту дорогой несёт».', '«Я свою рубаху уже не стираю — я её боюсь».', '«Веник мне, веник! И щёлоку побольше».'],
+  3: ['«Хозяйка на порог не пустит — скажет, звери из леса пришли».', '«Меня собственная лошадь не узнаёт. Мыться, немедля».', '«Тут не баня нужна, а скребок. И два ведра щёлока».']};
+const so = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so.apply(this, arguments);
+  try { if (!sc || !g || g.kvLast) return sc; const hub = g.dist && g.dist.k === 'banya'; if (!(hub || id === 'kv_banya')) return sc;
+    const ms = (g.mercs || []).filter(m => m && !m.dead && !m.fwHide && m.stats); if (!ms.length) return sc;
+    const key = (g.day || 0) + '|' + (g.loc || ''); g._banyaSaid = g._banyaSaid || {}; let said = g._banyaSaid[key];
+    if (!said) { const hs = C.alive(g).concat(ms), st = Math.max(0, Math.min(3, Math.round(hs.reduce((a, h) => a + (C.grimeStage ? C.grimeStage(h) : 0), 0) / hs.length)));
+      const pick = (a, n) => a[(n + (g.day || 0)) % a.length]; const a = ms[(g.day || 0) % ms.length], b = ms.length > 1 ? ms[((g.day || 0) + 1) % ms.length] : null;
+      said = [[a.name, pick(LN[st], 0)]].concat(b && st >= 1 ? [[b.name, pick(LN[Math.max(0, st - 1)], 1)]] : []); g._banyaSaid = {}; g._banyaSaid[key] = said; }
+    sc.lines = (sc.lines || []).concat(said.map(([n, t]) => ['n', `${String(n).split(',')[0]}: ${t}`])); } catch (e) {}
+  return sc; }; })(typeof window !== 'undefined' ? window : globalThis);
+
 /* vesely.js */
 /* Колдовство — vesely: выступление в корчме и знатная (или местная) гостья; местные знакомства, тайная связь, муж-рогоносец,
    побег от мужа, сватовство к местной. Без DOM. Поверх profs.js (сцена «perform»), banya.js (C.kvAfter, C.kvFill).
@@ -29180,7 +29198,7 @@ C.walkTick = function (S) { const r = wt0.apply(this, arguments);
   return r; };
 
 /* ---------- кнопки ---------- */
-const spotsNear = (S, u, k) => B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).map(p => B.cell(S, p.c, p.r)).filter(x => x && x.wf && x.wf.k === k && !x.wf.done && (k !== 'herb' || x.wf.seen === 1));
+const spotsNear = (S, u, k) => B.neigh(u.c, u.r).concat([{c: u.c, r: u.r}]).map(p => B.cell(S, p.c, p.r)).filter(x => x && x.wf && x.wf.k === k && !x.wf.done && (k !== 'herb' || x.wf.seen === 1) && (!x.wf.hid || x.wf.seen === 1));
 C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.wild || Wk.fight || u.lying) return; const add = (v, label, title, p, dis) => out.push({v, label, title, grp: 'Округа', p, dis: dis || ''});
   const used = S.acted ? 'Основное действие уже потрачено.' : '';
   spotsNear(S, u, 'herb').slice(0, 1).forEach(x => add('wHerb', 'Собрать травы', 'Знахарство: что за травы и сколько — от умения. Четверть часа.', key(x.c, x.r), used));

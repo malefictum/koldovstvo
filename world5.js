@@ -2427,7 +2427,7 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
     if ((id === 'kv_vesely' || id === 'kv_banya') && g.kvLast) return sc;   /* Ник 12.12: ночь в доме (или пар) только что была — сперва её рассказ, а не «днём спит» */
     const keep = sc.choices.filter(c => c && (c.end || /^(Уйти|Назад|Вернуться|Сходить на реку|К другим торговцам)/.test(String(c.label || c.t || ''))));
     const k = waitTo(g, id), O = OPEN[id];
-    const wait = k ? [{i: 990001, t: `Подождать до ${NAME[O.find(x => x === (tOf(g) + k) % 4)]}`, free: 1, do: g2 => { if (C.passH) { const h0 = 6 - ((g2.walk || 0) % 6); C.passH(g2, h0 + (k - 1) * 6); } else C.pass(g2, k); return id; }}] : [];
+    const wait = k ? [{i: 990001, t: `Подождать до ${NAME[O.find(x => x === (tOf(g) + k) % 4)]}`, free: 1, do: g2 => { g2.kvLast = null; if (C.passH) { const h0 = 6 - ((g2.walk || 0) % 6); C.passH(g2, h0 + (k - 1) * 6); } else C.pass(g2, k); return id; }}] : [];
     return Object.assign({}, sc, {lines: [['n', SHUT[id]]], choices: wait.concat(keep.length ? keep : [{i: 990002, t: 'Уйти', end: 1, free: 1, do: () => g.scene && g.scene !== id ? g.scene : 'map'}])});
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
@@ -6173,7 +6173,7 @@ const IMGX = {tainik: ['field', 'fp_stones', 0.8], lovushka: ['field', 'fp_pit',
   luzha: ['house', 'p_d_pool', 0.6], griby: ['house', 'p_d_mush', 0.7], obval: ['field', 'fp_rubble', 0.9], ochag: ['field', 'fp_ash', 0.6], nisha: ['field', 'fp_niche', 1.0], zhila: ['house', 't_d_ore', 0.8],
   instr: ['house', 'p_d_props', 0.8], urna: ['house', 'p_d_urns', 0.8]};
 const IMGF = [[/письмен|надпис|резы|камень/i, ['props', 'pg_stone', 1.0]], [/подношени|алтар|идол/i, ['props', 'pg_idol_small', 1.0]], [/павших|кост/i, ['house', 'p_d_skeleton', 0.7]], [/тайник|лаз/i, ['field', 'fp_stones', 0.8]], [/ниш/i, ['field', 'fp_niche', 1.0]]];
-C.markImg = wf => { if (!wf) return null; let m = wf.k === 'dgx' ? IMGX[wf.x] : wf.k === 'dg' ? (IMGF.find(([rx]) => rx.test((wf.labs || []).join(' ') + ' ' + (wf.lb || ''))) || [])[1] : null; return m || null; };
+C.markImg = wf => { if (!wf) return null; if (wf.k === 'trap') return wf.f === 'yama' ? ['field', 'fp_pit', 0.6] : wf.f === 'petlya' ? ['forest', 'fs_branch', 0.5] : ['field', 'fp_net', 0.6]; let m = wf.k === 'dgx' ? IMGX[wf.x] : wf.k === 'dg' ? (IMGF.find(([rx]) => rx.test((wf.labs || []).join(' ') + ' ' + (wf.lb || ''))) || [])[1] : null; return m || null; };
 
 /* ---------- заметить ---------- */
 const light = S => people(S).some(u => u.torch) ? 5 : 2;
@@ -6184,7 +6184,8 @@ C.dgNotice = function (S, g, opt) { g = gOf(g); const d = DG(g); if (!d || !S ||
     if (!nd) { if (dist <= L || o.search) notice(S, g, x, P); return; }
     if (dist > Math.min(L + 1, 3) && !o.search) return;
     const [st, sk, dc0, trap] = nd, dc = dc0 + Math.floor(lvl(d) / (trap ? 2 : 3)), bonus = h => (trap ? 2 * tier(h, 'lovushki_poisk') + (h.cls === 'tat' ? 5 : 0) : 0) + (o.search ? 5 : 0);
-    const pass = P.map(p => ({h: p.ref, v: 10 + mod(p.ref, st) + skl(p.ref, sk) + bonus(p.ref)})).sort((a, b) => b.v - a.v)[0];   /* «на глаз» — пассивно, как в книге мастера */
+    const dim = L <= 2 && !o.search ? 5 : 0;   /* без огня — полутьма: «на глаз» хуже на пять (как помеха к пассивной внимательности в ДнД) */
+    const pass = P.map(p => ({h: p.ref, v: 10 + mod(p.ref, st) + skl(p.ref, sk) + bonus(p.ref) - dim})).sort((a, b) => b.v - a.v)[0];   /* «на глаз» — пассивно, как в книге мастера */
     if (pass && pass.v >= dc) { notice(S, g, x, P, `${nm(pass.h)} замечает: ${lb}.`); return; }
     const rl = C.fnRoll ? C.fnRoll(S, g, 'mk|' + mkKey(x, x.wf) + (o.search ? '|s' : ''), dc, st, sk, h => bonus(h)) : {ok: false};
     if (rl.ok) notice(S, g, x, P, `${rl.who || 'Кто-то'} замечает: ${lb}. (скрытая проверка ${SKW[sk] || sk})`); });
@@ -6211,6 +6212,81 @@ C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.
   const dmg = 1 + R.d(3); try { B.damage(S, u, Math.max(1, Math.min(dmg, (u.hp || 1) - 1)), 'падение'); } catch (e) { u.hp = Math.max(1, u.hp - dmg); }
   u._slipR = W.rnd || 0; lg(S, `${nm(u.ref)} оскальзывается на ${SLIP[k]} и с грохотом падает — эхо катится по ходам. (скрытая проверка Выживания)`, 'bad'); });
 if (C.walkNoiseR) { const nr0 = C.walkNoiseR; C.walkNoiseR = function (S, u) { const r = nr0.apply(this, arguments); try { if (u && u._slipR != null && S && S.walk && u._slipR >= (S.walk.rnd || 0) - 1) return r * 2 + 2; } catch (e) {} return r; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* wild_notice.js */
+/* Колдовство — wild_notice: то же, что в подземелье (dg_notice.js), — в открытом мире (Ник 12.12: «многие вещи и в открытый мир перенести»).
+   • Следы — Выживание, схрон под камнем — Мудрость + Поиск: видны не всем, а кто заметил (сперва «на глаз», потом тайный бросок, один на вещь).
+     Кострище, телега, могилка — видны глазом: днём далеко, ночью — пара-тройка шагов (с огнём — пять).
+   • Капканы и волчьи ямы охотников и лихих людей: незамеченный — наступил: боль, держит; замеченный — обходят, можно снять (Ловкость рук).
+   • Скользко: топь, брод, наледь — тайно Ловкость + Выживание; сорвался — упал, ушибся, нашумел (зверь шарахнется, недобрые услышат). */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !C || !C.walkActsX || !C.walkSenseX) return;
+const gOf = g => g || (C._walkG && C._walkG()) || C.__g || null;
+const lg = (S, t, k) => { try { if (t) B.log(S, t, k || ''); } catch (e) {} };
+const nm = h => String((h && h.name) || '').split(',')[0];
+const mod = (h, k) => { try { return R.mod(((h && h.stats) || {})[k] || 10); } catch (e) { return 0; } };
+const skl = (h, k) => { try { return k && R.skill ? R.skill(h, k) : 0; } catch (e) { return 0; } };
+const tier = (h, p) => ((h && h.prof) || {})[p] || 0;
+const people = S => (S.units || []).filter(u => u.side === 'party' && u.ref && B.active(u) && !u.pet && !u.beastOf && u.c != null);
+const wild = S => !!(S && S.walk && S.walk.wild && !S.walk.dg && S.field);
+const lvlOf = S => Math.max(1, Math.round(people(S).reduce((a, u) => a + ((u.ref && u.ref.level) || 1), 0) / Math.max(1, people(S).length)));
+const HID = {track: ['wis', 'Выживание', 11], cache: ['wis', 'Поиск', 12], trap: ['wis', 'Поиск', 12, 1]};
+const needOf = wf => wf.k === 'track' ? HID.track : wf.k === 'find' && wf.f === 'cache' ? HID.cache : wf.k === 'trap' ? HID.trap : null;
+const SKW = {'Поиск': 'Поиска', 'Выживание': 'Выживания'};
+
+/* ---------- капканы ---------- */
+const TRAPS = {kapkan: {lb: 'капкан', hit: 'железные челюсти капкана смыкаются на ноге', dmg: 4}, yama: {lb: 'волчья яма', hit: 'дёрн проваливается — внизу колья волчьей ямы', dmg: 6}, petlya: {lb: 'силок', hit: 'петля захлёстывает ногу и дёргает вверх', dmg: 2}};
+const setTraps = (S, g) => { if (S.walk._wtrap) return; S.walk._wtrap = 1; const P = people(S); if (!P.length) return;
+  const n = R.rand() < 0.45 ? 0 : R.rand() < 0.7 ? 1 : 2; if (!n) return;
+  const cs = Object.values(S.field.cells).filter(x => !x.wf && ['grass', 'brush', 'road', 'hill', 'reeds', 'rye'].includes(x.t) && B.passable(S, x.c, x.r) && !B.unitAt(S, x.c, x.r) && P.every(p => B.dist(p, x) >= 5));
+  for (let i = 0; i < n && cs.length; i++) { const x = cs.splice(Math.floor(R.rand() * cs.length), 1)[0], f = ['kapkan', 'yama', 'petlya'][Math.floor(R.rand() * 3)];
+    x.wf = {k: 'trap', f, lb: TRAPS[f].lb, hid: 1}; (S.wildSpots = S.wildSpots || []).push({c: x.c, r: x.r}); } };
+
+/* ---------- заметить ---------- */
+const sight = S => { const night = !!(S.field && S.field.night); return night ? (people(S).some(u => u.torch) ? 5 : 3) : 9; };
+const seeIt = (S, x, why) => { x.wf.seen = 1; if (why) lg(S, why, 'round'); try { if (B.BF && B.BF.touch) B.BF.touch(S); } catch (e) {} };
+C.wildNotice = function (S, g, opt) { g = gOf(g); if (!wild(S) || S.walk.fight) return; const P = people(S); if (!P.length) return; const L = sight(S), dark = L <= 5, lv = lvlOf(S), o = opt || {};
+  (S.wildSpots || []).forEach(q => { const x = B.cell(S, q.c, q.r); if (!x || !x.wf || x.wf.done || x.wf.seen === 1) return; const nd = needOf(x.wf); if (!nd) return; x.wf.hid = 1;
+    const dist = Math.min(...P.map(p => B.dist(p, x))); if (dist > Math.min(L, 4) && !o.search) return;
+    const [st, sk, dc0, trap] = nd, dc = dc0 + Math.floor(lv / 3), bonus = h => (trap ? 2 * tier(h, 'lovushki_poisk') + (h.cls === 'tat' ? 5 : 0) + (tier(h, 'ohotnik') ? 2 : 0) : 0) + (o.search ? 5 : 0);
+    const pass = P.map(p => ({h: p.ref, v: 10 + mod(p.ref, st) + skl(p.ref, sk) + bonus(p.ref) - (dark ? 5 : 0)})).sort((a, b) => b.v - a.v)[0], lb = x.wf.lb || (x.wf.k === 'track' ? 'следы' : 'что-то под камнем');
+    if (pass && pass.v >= dc) { seeIt(S, x, `${nm(pass.h)} замечает: ${lb}.`); return; }
+    const rl = C.fnRoll ? C.fnRoll(S, g, 'wn|' + x.c + ',' + x.r + '|' + (S.walk.seed || '') + (o.search ? '|s' : ''), dc, st, sk, h => bonus(h)) : {ok: false};
+    if (rl.ok) seeIt(S, x, `${rl.who || 'Кто-то'} замечает: ${lb}. (скрытая проверка ${SKW[sk] || sk})`); }); };
+C.walkSenseX.push((S, u) => { if (!wild(S) || S.walk.fight || S.over || !u || u.side !== 'party') return; const g = gOf(); try { setTraps(S, g); C.wildNotice(S, g); } catch (e) { if (C.BF_DEBUG) console.error(e); } });
+
+/* наступил на незамеченный — сработал; на замеченный — обошёл */
+C.walkSenseX.push((S, u) => { if (!wild(S) || S.walk.fight || S.over || !u || u.side !== 'party' || !u.ref || u.pet) return; const x = B.cell(S, u.c, u.r); if (!x || !x.wf || x.wf.k !== 'trap' || x.wf.done) return;
+  if (x.wf.seen === 1) return; const T = TRAPS[x.wf.f] || TRAPS.kapkan; x.wf.done = 1; x.wf.seen = 1;
+  const dmg = 1 + R.d(T.dmg) + Math.floor(lvlOf(S) / 3); try { B.damage(S, u, Math.max(1, Math.min(dmg, (u.hp || 1) - 1)), T.lb); } catch (e) { u.hp = Math.max(1, u.hp - dmg); }
+  u.conds = u.conds || {}; u.conds.rooted = 1; delete u.fwTo; lg(S, `${nm(u.ref)}: ${T.hit}!`, 'bad'); });
+
+/* ---------- кнопки: снять капкан, обшарить округу ---------- */
+const near = (S, u, f) => [{c: u.c, r: u.r}].concat(B.neigh(u.c, u.r)).map(p => B.cell(S, p.c, p.r)).filter(x => x && f(x));
+const key = (c, r) => c + ',' + r, at = (S, p) => { const [c, r] = String(p || '').split(',').map(Number); return B.cell(S, c, r); };
+C.walkActsX.push((S, u, out, g) => { if (!wild(S) || S.walk.fight || !u || !u.ref || u.ai) return; const used = S.acted ? 'Основное действие уже потрачено.' : '';
+  near(S, u, x => x.wf && x.wf.k === 'trap' && x.wf.seen === 1 && !x.wf.done).slice(0, 1).forEach(x => out.push({v: 'wTrapOff', p: key(x.c, x.r), label: 'Снять: ' + x.wf.lb, title: 'Ловкость рук: снять и забрать железо. Сорвётся рука — прищемит.', grp: 'Округа', dis: used}));
+  if (!S.walk._wSearch) out.push({v: 'wSearch', label: 'Обшарить округу', title: 'Не спеша, шаг за шагом: следы, схроны, ловушки — что не заметили сразу. Займёт с полчаса.', grp: 'Округа', dis: used}); });
+C.walkDoX = C.walkDoX || {};
+C.walkDoX.wTrapOff = (S, u, a) => { const x = at(S, a.p); if (!x || !x.wf || x.wf.k !== 'trap' || x.wf.done) return 'Тут уже ничего.'; S.acted = true; x.wf.done = 1; const T = TRAPS[x.wf.f] || TRAPS.kapkan;
+  const r = R.d(20) + mod(u.ref, 'dex') + skl(u.ref, 'Ловкость рук') + 2 * tier(u.ref, 'vzlom') + (u.ref.cls === 'tat' ? 4 : 0);
+  if (r >= 11 + Math.floor(lvlOf(S) / 3)) { let got = ''; try { if (x.wf.f === 'kapkan' && R.item('zhelezo_1_ed')) { u.ref.inv = u.ref.inv || []; u.ref.inv.push('zhelezo_1_ed'); got = ' — железо в суму'; } } catch (e) {} lg(S, `${nm(u.ref)} снимает ${T.lb}${got}.`, 'buff'); }
+  else { const d = 1 + R.d(3); try { B.damage(S, u, Math.max(1, Math.min(d, (u.hp || 1) - 1)), T.lb); } catch (e) {} lg(S, `${nm(u.ref)} возится с ловушкой — та срывается и бьёт по руке.`, 'bad'); }
+  return ''; };
+C.walkDoX.wSearch = (S, u) => { S.walk._wSearch = 1; S.acted = true; S.walk.min = (S.walk.min || 0) + 30; const n0 = (S.wildSpots || []).filter(q => { const x = B.cell(S, q.c, q.r); return x && x.wf && x.wf.seen === 1; }).length;
+  C.wildNotice(S, null, {search: 1}); const n1 = (S.wildSpots || []).filter(q => { const x = B.cell(S, q.c, q.r); return x && x.wf && x.wf.seen === 1; }).length;
+  if (n1 === n0) lg(S, `${nm(u.ref)} с отрядом обшаривают округу — ничего нового.`, ''); return ''; };
+
+/* ---------- скользко ---------- */
+const SLIP = {mud: 'топи', shallow: 'броду', slick: 'наледи', ice: 'наледи', ford: 'броду'};
+C.walkSenseX.push((S, u) => { const W = S.walk; if (!wild(S) || W.fight || S.over || !u || u.side !== 'party' || !u.ref || u.pet || u.beastOf) return; const x = B.cell(S, u.c, u.r); if (!x || !SLIP[x.t]) return;
+  W.slip = W.slip || {}; const k = u.id + '|' + x.c + ',' + x.r; if (W.slip[k]) return; W.slip[k] = 1;
+  const dc = 8 + Math.floor(lvlOf(S) / 4) + (u.gait === 'run' ? 4 : 0) - (u.crouch || u.gait === 'sneak' ? 4 : 0) + (S.field.night ? 2 : 0); if (R.d(20) + mod(u.ref, 'dex') + skl(u.ref, 'Выживание') >= dc) return;
+  const d = 1 + R.d(2); try { B.damage(S, u, Math.max(1, Math.min(d, (u.hp || 1) - 1)), 'падение'); } catch (e) {} u._slipR = W.rnd || 0;
+  lg(S, `${nm(u.ref)} оскальзывается на ${SLIP[x.t]} и шлёпается — брызги, плеск, ругань на всю округу. (скрытая проверка Выживания)`, 'bad'); });
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* dg_fight.js */
