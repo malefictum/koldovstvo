@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122359"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122359"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122359"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122359"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122359"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130002"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130002"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130002"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130002"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130002"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56029,7 +56029,7 @@ function foursLayers(mu, wu) {
 }
 function paintFours(bgEl, H, L) {
   const WW = L.W0.width, WH = L.W0.height, mS = L.ms, mW = 520 * mS;
-  const mx0 = L.butt[0] + WW * (window.__f4In2 != null ? window.__f4In2 : 0.16) - L.mcx * mS - (L.mr - L.mcx) * mS * 0.55, my0 = L.butt[1] + L.kr[3] * 0.02 - L.crotch * mS;   // его пах — у её ягодиц
+  const mx0 = L.butt[0] + WW * (window.__f4In2 != null ? window.__f4In2 : 0.25) - L.mcx * mS - (L.mr - L.mcx) * mS * 0.55, my0 = L.butt[1] + L.kr[3] * 0.02 - L.crotch * mS;   // его пах — у её ягодиц
   const cut = L.padT + L.kr[3] * (window.__f4Cut || 0.72);   // нижний край кадра: его ноги и низ её тела — за краем
   const left = Math.min(0, mx0 + (L.ml - 8) * mS), topY = Math.min(0, my0 + L.mt * mS, L.padT * 0.35) - 6, CW = Math.ceil(WW - left + 6), CH = Math.ceil(cut - topY), ox = -left, oy = -topY;
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
@@ -56066,7 +56066,7 @@ function kbLayers(mu, wu) {
 }
 function paintKneelBehind(bgEl, H, L) {
   const WW = L.W0.width, WH = L.W0.height, mS = L.ms, mW = 520 * mS;
-  const mx0 = WW * 0.5 - L.mcx * mS - WW * (window.__mBack || 0.28), my0 = L.butt - L.crotch * mS;   // он левее и ниже: пах — у её ягодиц
+  const mx0 = WW * 0.5 - L.mcx * mS - WW * (window.__mBack || 0.21), my0 = L.butt - L.crotch * mS;   // он левее и ниже: пах — у её ягодиц
   const left = Math.min(0, mx0 + (L.ml - 8) * mS), topY = Math.min(0, my0 + L.mt * mS) - 6, CW = Math.ceil(WW - left + 10), CH = Math.ceil(L.padT + L.kr[3] * (window.__kbCut || 0.74) - topY), ox = -left, oy = -topY;   /* Ник 12.12: «позу сзади кадрируем красиво — ноги снизу срезаны»: кадр до середины бёдер, фигуры крупнее */
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * (window.__kbH || 0.97)), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 190 - Math.round(wpx * 0.15))}px;bottom:0;z-index:3;overflow:hidden`;   /* «обоих чуть ниже по сцене» */
