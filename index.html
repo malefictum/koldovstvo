@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122351"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122351"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122351"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122351"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122351"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122359"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122359"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122359"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122359"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122359"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55902,7 +55902,7 @@ function povLayers(wu) { const LA = ATLAS.pov; if (!LA || !IMG.pov) return null;
 function paintPov(bgEl, H, L) {
   const M = 8, WW = L.W0.width, kr = L.kr, cut = L.padT + kr[3] * (window.__pvCut || 0.5), CH = Math.ceil(cut) + M, CW = WW + 2 * M;   /* Ник 12.12: низ в этой позе не показываем (край — по бёдрам); по бокам — поле, руки целиком */
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
-  const hpx = Math.round(H * (window.__pvH || 1.0)), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 230 - Math.round(wpx * 0.3))}px;bottom:${-Math.round(hpx * 0.03)}px;z-index:3;overflow:hidden`;
+  const hpx = Math.round(H * (window.__pvH || 1.0)), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 230 - Math.round(wpx * 0.3))}px;bottom:${-Math.round(hpx * (window.__pvDown != null ? window.__pvDown : 0.085))}px;z-index:3;overflow:hidden`;   /* Ник 12.12: «попку ближе, или стержень рисовать придётся» — пах на взлёте толчка не выходит из-под края сцены */
   cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
   const PG = L.geo || POV_GEO[6], BX = ([u0, u1, v0, v1]) => ({cx: kr[2] * (u0 + u1) / 2, top: L.padT + kr[3] * v0, bot: L.padT + kr[3] * v1, rx: kr[2] * (u1 - u0) * 0.5}), B1 = BX([PG[0][0], Math.min(PG[0][1], 0.48), PG[0][2], PG[0][3]]), B2 = BX([Math.max(PG[1][0], 0.52), PG[1][1], PG[1][2], PG[1][3]]),   /* Ник 12.12: середина груди (грудина) не мнётся — рамки не сходятся */ brx = B1.rx, bry = (B1.bot - B1.top) * 0.5;
   const BEL = [kr[2] * 0.5, L.padT + kr[3] * (PG[0][3] + 0.1), kr[2] * 0.11, kr[3] * 0.06], HIPL = [kr[2] * 0.41, L.padT + kr[3] * 0.48, kr[2] * 0.06, kr[3] * 0.03], HIPR = [kr[2] * 0.59, L.padT + kr[3] * 0.48, kr[2] * 0.06, kr[3] * 0.03];   /* бёдра — у паха, руки и бока не задевают */   /* живот — внутри боков, бёдра — у паха, не на контуре */
@@ -56332,7 +56332,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
     let hov = null; const lit = e => { if (hov === e) return; if (hov) hov.style.filter = 'brightness(.88) drop-shadow(0 6px 10px rgba(0,0,0,.55))'; hov = e; if (e) e.style.filter = 'brightness(1.05) drop-shadow(0 0 8px rgba(255,220,150,.7))'; bgEl.style.cursor = e ? 'pointer' : ''; bgEl.title = e ? e.__pm.name + ' — поговорить' : ''; };
     bgEl.onmousemove = ev => lit(pick(ev)); bgEl.onmouseleave = () => lit(null);
     bgEl.onclick = ev => { const e = pick(ev); if (!e) return; ev.stopPropagation(); try { showMercTalk(e.__pm.id); } catch (er) { showParty(e.__pm.id); } }; } catch (e) { if (C.BF_DEBUG) console.error(e); } }
-  if (pose === 'behind' && rH && rN) { const wE = hf ? rH.el : rN.el, mE = hf ? rN.el : rH.el; wE.style.right = '204px'; mE.style.right = (204 + Math.round((parseInt(mE.style.width) || W) * (window.__bhK != null ? window.__bhK : 0.2))) + 'px';   /* Ник 12.12: «мужика чуть придвинуть ближе» */ wE.style.zIndex = 4; mE.style.zIndex = 2; }
+  if (pose === 'behind' && rH && rN) { const wE = hf ? rH.el : rN.el, mE = hf ? rN.el : rH.el; wE.style.right = '204px'; mE.style.right = (204 + Math.round((parseInt(mE.style.width) || W) * (window.__bhK != null ? window.__bhK : 0.11))) + 'px';   /* Ник 12.12: «попку женскую ближе» — его пах за её ягодицами, пустого места между ними не видно */   /* Ник 12.12: «мужика чуть придвинуть ближе» */ wE.style.zIndex = 4; mE.style.zIndex = 2; }
   if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = pose;
 }
 /* кадр кукол сцены: дыхание, вздох, упругая грудь, ритм близости */
