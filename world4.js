@@ -30419,6 +30419,7 @@ C.pillowSecond = function (g, key) { try { const P = C.pillowOn(g, key), W = P &
     const S2 = S.filter(x => !AGAIN.test(x) && !FIG.test(x)); if (S2.length >= 4) S = S2;
     try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Ночь не кончилась.', W.h); } catch (e) {}
     return fill([intro].concat(S).concat([pickH(P2.sleep, s + 'z')]).join(' '), W); } catch (e) { if (C.BF_DEBUG) console.error(e); return null; } };
+C.pillowWho = (g, key) => whoOf(g, key); C.pillowTemper = (g, W) => temperOf(g, W); C.pillowClose = (g, W) => closeness(g, W); C.pillowFill = (t, W) => fill(t, W); C.PILLOW_QS = QS;
 C.pillowOpen = (g, key, back, bg) => { g.plCur = {key, back, bg, log: []}; return 'pillow'; };
 
 /* кнопка «Постельный разговор» у неё */

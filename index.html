@@ -40385,7 +40385,7 @@ C.LANG = {nolgrim: ['нолгримская речь', 2], yuzhnober: ['южно
 const GROUP_LANG = {'степные дикари': 'stepnyak', 'народы-горцы': 'gorets', 'лесные племена': 'loss', 'люди Подземья': 'podzem'};
 const SOCIAL = ['Дипломатия', 'Обман', 'Торговля', 'Запугивание', 'Очарование'];
 const people = g => C.alive(g).concat(g.mercs || []);
-C.speaks = (h, lang) => !!h && (h.people === lang || R.skill(h, 'Знание языков') >= ((C.LANG[lang] || [0, 99])[1]));
+C.speaks = (h, lang) => !!h && (h.people === lang || R.skill(h, 'Знание языков') >= Math.min(3, (C.LANG[lang] || [0, 99])[1]));   /* Ник 12.12: разговорную речь понимаешь со второй ступени (навык 3) — и пар-насский, и Подземье */
 C.speakLangs = h => Object.keys(C.LANG).filter(k => C.speaks(h, k)).map(k => C.LANG[k][0]);
 C.interpreter = (g, lang) => people(g).find(h => C.speaks(h, lang)) || null;
 /* с кем говорим сейчас */
@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122007"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122007"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122007"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122007"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122007"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122050"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122050"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122050"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122050"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122050"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
