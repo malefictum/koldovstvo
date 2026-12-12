@@ -29342,11 +29342,12 @@ const dgAct0 = (S, u, a, t, g) => { const d = DG(g); if (!d) return 'Подзе�
   if (r.err) return r.err;
   (d.msg || []).forEach(m => lg(S, Array.isArray(m) ? m[1] : m, '')); S.acted = true;
   const res = r.res, vis1 = d.edges.filter(e => !e.secret || e.found).length;
-  if (res && typeof res === 'object' && res.battle) { S.walk.end = {k: 'dg', res}; S.over = 'walk'; return ''; }
+  if (res && typeof res === 'object' && res.battle) { if (C.dgInPlace && C.dgInPlace(S, g, res.battle)) return ''; S.walk.end = {k: 'dg', res}; S.over = 'walk'; return ''; }
   if (res && typeof res === 'string' && res !== 'dungeon') { S.walk.end = {k: 'dg', res}; S.over = 'walk'; return ''; }
   if (!DG(g)) { S.walk.end = {k: 'dg', res: res || 'map'}; S.over = 'walk'; return ''; }
   if (d.at !== at0) { S.walk.end = {k: 'dg', res: 'next'}; S.over = 'walk'; return ''; }
   if (vis1 !== vis0) { lg(S, 'Камень подаётся — за стеной открывается ход!', 'buff'); keepSpot(S, g); S.walk.end = {k: 'dg', res: 'again'}; S.over = 'walk'; return ''; }
+  if (!d.pending && foesHere(d) && C.dgRoomFight && C.dgRoomFight(S, g, d.at, null)) return '';
   if (d.pending || foesHere(d)) { S.walk.end = {k: 'dg', res: 'dungeon'}; S.over = 'walk'; return ''; }
   try { C.dgSpots(S, g); } catch (e) {} return ''; };
 

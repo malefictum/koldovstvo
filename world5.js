@@ -3996,9 +3996,10 @@ C.walkSenseX.push((S, u) => { const W = S.walk; if (!W || !W.dg || W.fight || S.
   const seen0 = !!d.seen[to], keep = u.fwTo; let res; g._dgFoot = 1; try { res = C.choose(g, 'dungeon', c.i); } catch (e) { if (C.BF_DEBUG) console.error(e); return; } finally { delete g._dgFoot; }
   (d.msg || []).forEach(m => lg(S, Array.isArray(m) ? m[1] : m, '')); delete u.fwTo;
   const live = r => (r.foes || []).length > 0 && !r.cleared && !r.friendly;
-  if (res && typeof res === 'object' && res.battle) { W.end = {k: 'dg', res}; S.over = 'walk'; return; }
+  if (res && typeof res === 'object' && res.battle) { if (C.dgInPlace && C.dgInPlace(S, g, res.battle)) return; W.end = {k: 'dg', res}; S.over = 'walk'; return; }   /* Ник 12.12: бой — тут же на поле */
   if (res && typeof res === 'string' && res !== 'dungeon') { W.end = {k: 'dg', res}; S.over = 'walk'; return; }
   if (!DG(g)) { W.end = {k: 'dg', res: 'map'}; S.over = 'walk'; return; }
+  if (!d.pending && live(d.rooms[d.at] || {}) && C.dgRoomFight && C.dgRoomFight(S, g, d.at, null)) return;
   if (d.pending || live(d.rooms[d.at] || {})) { W.end = {k: 'dg', res: 'dungeon'}; S.over = 'walk'; return; }
   /* Ник 12.12: новая камора — без окна: отряд входит, рассказчик говорит, что видно; на карте — то, что увидели своими глазами */
   if (!seen0) { d.seen[d.at] = 1; let ls = []; try { ls = ((C.sceneOf(g, 'dungeon') || {}).lines || []).filter(l => l && (l[0] === 'n' || !C.SPEAKERS || !C.SPEAKERS[l[0]]) && typeof l[1] === 'string').map(l => l[1]).filter(t => t.length > 20 && !/^Осмотрено камор|^Отряд /.test(t)).slice(0, 2); } catch (e) {}
@@ -6133,6 +6134,114 @@ C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments); try {
 C.walkSenseX = C.walkSenseX || [];
 C.walkSenseX.push((S, u) => { try { const W = S.walk; if (!W || !W.dg || W.fight || S.over) return; const g = gOf(), d = DG(g); if (!d || W._told === d.at) return; C.dgTell(S, g); } catch (e) {} });
 G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* dg_fight.js */
+/* Колдовство — dg_fight: бой в подземелье на месте, без отдельного поля (Ник 12.12: «конечно. они просто сидят в засаде и могут
+   среагировать на шум — радиус шума, а могут и не среагировать. Вместо кнопки „подкрасться“ — при подходе к логову рассказчик даёт выбор
+   кнопками на поле; удалось подкрасться — бой идёт с инициативой героев, нет — с инициативой врага»).
+   • Твари каморы стоят на общем поле подземелья в своей каморе (засада): не бродят, пока их не потревожили.
+   • Шум: кто из своих идёт ближе, чем его слышно (C.walkNoiseR: крадучись — шаг, шагом — три, бегом — шесть), — твари бросают тайно
+     на слух; услышали — бой (они готовы, обычный порядок). Не услышали — сидят. Бросок — раз, как подошли ближе на пару шагов.
+   • У входа в логово рассказчик: «впереди кто-то есть» — кнопки на поле «Подкрасться и ударить первыми» (Скрытность отряда: прошла
+     половина — враг застигнут, нет — застигнут отряд) и «Напасть с ходу».
+   • Любой бой окна подземелья (стража у порога, засада, «Напасть», дозор) идёт тут же на поле: твари каморы вступают со своих мест.
+   • Победа — как после обычного боя подземелья (опыт, добыча, камора очищена), и дальше по полю. */
+(function (G) {
+'use strict';
+const R = G.R, B = G.B, C = G.C;
+if (!R || !B || !C || !C.walkActsX || !C.walkSenseX) return;
+const BF = B.BF, DG = g => g && g.dungeon;
+const gOf = g => g || (C._walkG && C._walkG()) || C.__g || null;
+const lg = (S, t, k) => { try { if (t) B.log(S, t, k || ''); } catch (e) {} };
+const nm = u => String((u && (u.name || (u.ref && u.ref.name))) || '').split(',')[0];
+const whole = S => !!(S && S.walk && S.walk.dg && S.field && S.field.dgWhole);
+const live = r => r && (r.foes || []).length > 0 && !r.cleared && !r.friendly;
+const lurkers = (S, room) => (S.units || []).filter(u => u.civ && u.civ.k === 'dglurk' && (room == null || u.civ.room === room) && B.active(u) && u.c != null);
+const mod = (h, k) => { try { return R.mod(((h && h.stats) || {})[k] || 10); } catch (e) { return 0; } };
+const skl = (h, k) => { try { return R.skill ? R.skill(h, k) : 0; } catch (e) { return 0; } };
+const people = S => (S.units || []).filter(u => u.side === 'party' && u.ref && B.active(u) && !u.pet && !u.beastOf && u.c != null);
+const roomCells = (S, room) => Object.values(S.field.cells).filter(z => z.room === room && z.t === 'floor');
+const ear = u => 2 + Math.floor(((u && (u.level || u.lvl)) || 1) / 3) + (u && u.stats ? R.mod(u.stats.wis || 10) : 0);
+
+/* ---------- твари по своим каморам ---------- */
+C.dgLurk = function (S, g) { const d = DG(g); if (!d || !whole(S)) return; if (S.walk._lurk) return; S.walk._lurk = 1;
+  d.rooms.forEach(r => { if (!live(r) || r.id === d.at) return; const cs = roomCells(S, r.id); if (!cs.length) return;
+    const mid = cs.reduce((a, z) => [a[0] + z.c / cs.length, a[1] + z.r / cs.length], [0, 0]); cs.sort((a, b) => Math.hypot(a.c - mid[0], a.r - mid[1]) - Math.hypot(b.c - mid[0], b.r - mid[1]));
+    r.foes.forEach((f, i) => { const id = typeof f === 'string' ? f : f.id, m = C.beast(id); if (!m) return; const z = cs.find(y => !B.unitAt(S, y.c, y.r)); if (!z) return;
+      let u; try { u = B.fromMonster(m, 'foe', Object.assign({}, m.extra || {}, typeof f === 'object' ? f : {})); } catch (e) { return; }
+      u.id = 'lk_' + r.id + '_' + i; u.c = z.c; u.r = z.r; u.side = 'civ'; u.ai = true; u.civ = {k: 'dglurk', room: r.id, hostile: 0}; u.face = z.c < mid[0] ? 1 : -1; S.units.push(u); }); });
+  try { if (BF && BF.touch) BF.touch(S); } catch (e) {} };
+
+/* ---------- бой тут же ---------- */
+C.dgInPlace = function (S, g, spec) { g = gOf(g); const d = DG(g); if (!d || !whole(S) || !spec || spec.setupKey !== 'dungeon' || S.walk.fight) return false;
+  const W = S.walk, f = d.fight || {}, room = f.room != null ? f.room : d.at; let us = lurkers(S, room);
+  const want = (spec.foes || []).map(x => typeof x === 'string' ? x : x.id);
+  if (!us.length || f.room == null) { /* дозор, шум, засада из окна — со стороны, шагах в четырёх-семи от отряда */
+    const P = people(S); const cs = Object.values(S.field.cells).filter(z => z.t === 'floor' && B.passable(S, z.c, z.r) && !B.unitAt(S, z.c, z.r) && P.length && P.every(p => B.dist(p, z) >= 4) && P.some(p => B.dist(p, z) <= 7));
+    us = us.slice(); want.slice(us.length).forEach((id, i) => { const m = C.beast(id); if (!m || !cs.length) return; const z = cs.splice(Math.floor(R.rand() * cs.length), 1)[0];
+      const u = B.fromMonster(m, 'foe', Object.assign({}, m.extra || {})); u.id = 'df_' + (W.rnd || 0) + '_' + i; u.c = z.c; u.r = z.r; u.ai = true; S.units.push(u); us.push(u); }); }
+  if (!us.length) return false;
+  us.forEach(u => { u.side = 'foe'; u.ai = true; u.morale = true; delete u.civ; u.dgF = 1; if (S.order && !S.order.includes(u.id)) S.order.push(u.id); });
+  if (spec.ambush === 'party') us.forEach(u => { u.conds = u.conds || {}; u.conds.surprised = 1; });
+  if (spec.ambush === 'foe') people(S).forEach(u => { u.conds = u.conds || {}; u.conds.surprised = 1; });
+  W.alarm = W.alarm || (W.rnd || 0) + 1; W.hot = 1; W.fight = (W.rnd || 0) + 1;
+  W.dgFight = {spec: {title: spec.title, foes: spec.foes, xpBonus: spec.xpBonus || 0, place: spec.place || d.name, setupKey: 'dungeon', win: 'dungeon', lose: 'dungeon_out'}, ids: us.map(u => u.id)};
+  people(S).forEach(u => { delete u.fwTo; });
+  lg(S, spec.ambush === 'party' ? 'Враг застигнут врасплох — отряд бьёт первым!' : spec.ambush === 'foe' ? 'Отряд застигнут врасплох — враг бьёт первым!' : 'Бой!', 'bad');
+  try { if (BF && BF.touch) BF.touch(S); } catch (e) {} return true; };
+const roomFight = C.dgRoomFight = (S, g, room, ambush) => { const d = DG(g), r = d.rooms[room]; if (!live(r)) return false; const L = d.lvl || 1, boss = r.type === 'boss';
+  d.fight = {room, boss, pend: false, fac: r.fac || null, pat: null, at: d.at};
+  return C.dgInPlace(S, g, {title: `${d.name}: ${boss ? 'хозяин' : 'стража'}`, foes: r.foes.slice(), xpBonus: (boss ? 60 : 20) * L, setupKey: 'dungeon', place: d.name, ambush}); };
+
+/* ---------- конец боя: как после обычного боя подземелья, и дальше по полю ---------- */
+const ce0 = B.checkEnd;
+B.checkEnd = function (S) {
+  try { const W = S && S.walk; if (W && W.dg && W.fight && W.dgFight && !S.over) { const F = W.dgFight, liveF = S.units.some(u => u.side === 'foe' && B.active(u) && u.c != null);
+      if (people(S).length && !liveF) { const g = gOf(); const S2 = {over: 'win', units: S.units.filter(u => (u.side === 'party' && !u.dead && !u.down) || F.ids.includes(u.id)), log: [], round: S.round};
+        let res = null; try { if (g && DG(g) && !DG(g).fight) DG(g).fight = {room: DG(g).at, at: DG(g).at}; res = C.battleEnd(g, S2, F.spec); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        W.fight = 0; W.hot = 0; W.alarm = 0; delete W.dgFight; S.acted = false; S.bonus = false; S.moved = 0; S.order = (S.order || []).filter(id => { const u = B.U(S, id); return u && u.side === 'party'; });
+        lg(S, 'Тихо. Враг повержен.' + (res && res.xp ? ` Опыт — каждому.` : '') + (res && res.loot ? ` При них нашлось серебро.` : ''), 'round');
+        try { const d = DG(g); (d && d.msg || []).forEach(m => lg(S, Array.isArray(m) ? m[1] : m, '')); if (d) d.msg = []; } catch (e) {}
+        try { if (C.dgSpots) C.dgSpots(S, g); } catch (e) {} try { if (C.walkWake) C.walkWake(S); } catch (e) {} return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return ce0.apply(this, arguments); };
+
+/* ---------- засада: стоят на месте; тронул одного — бой ---------- */
+{ const ai0 = B.ai; B.ai = function (S, u) { if (u && u.civ && u.civ.k === 'dglurk') { S.acted = true; return; } return ai0.apply(this, arguments); }; }
+if (B.civAsk) { const ca0 = B.civAsk; B.civAsk = function (S, op, a) { try { const t = a && a.t ? B.U(S, a.t) : null; if (t && t.civ && t.civ.k === 'dglurk') return null; } catch (e) {} return ca0.apply(this, arguments); }; }
+{ const ce1 = B.checkEnd; B.checkEnd = function (S) { try { if (whole(S) && !S.walk.fight && !S.over) { const hit = (S.units || []).find(u => u.civ && u.civ.k === 'dglurk' && (u.hp < u.hpMax || !B.active(u)));
+      if (hit) { const g = gOf(); if (g && DG(g)) { lg(S, 'Удар — и логово просыпается!', 'bad'); roomFight(S, g, hit.civ.room, 'party'); } } } } catch (e) { if (C.BF_DEBUG) console.error(e); } return ce1.apply(this, arguments); }; }
+
+/* ---------- шум и порог логова ---------- */
+const lairNear = (S, u, d) => { const out = []; d.rooms.forEach(r => { if (!live(r) || r.id === d.at) return; const ls = lurkers(S, r.id); if (!ls.length) return;
+    const cs = roomCells(S, r.id); let m = 99; cs.forEach(z => { const k = B.dist(u, z); if (k < m) m = k; }); out.push({r, ls, dist: m}); }); return out; };
+C.walkSenseX.push((S, u) => { const W = S.walk; if (!whole(S) || W.fight || S.over || !u || u.side !== 'party' || !u.ref) return; const g = gOf(), d = DG(g); if (!d) return;
+  if (!W._lurk) C.dgLurk(S, g);
+  W.dgEar = W.dgEar || {}; W.dgSaid = W.dgSaid || {};
+  for (const L of lairNear(S, u, d)) { const near = Math.min(...L.ls.map(x => B.dist(u, x))), nr = C.walkNoiseR ? C.walkNoiseR(S, u) : 3, key = L.r.id;
+    if (L.dist <= 2 && !W.dgSaid[key]) { W.dgSaid[key] = 1; const fw = (C.dgFoesText ? C.dgFoesText(L.r.foes) : '') || 'кто-то';
+      lg(S, `Впереди, за порогом, — возня и тяжёлое дыхание: там ${fw}. Пока вас не заметили — можно подкрасться и ударить первыми.`, 'round'); }
+    if (near <= nr) { const last = W.dgEar[key]; if (last == null || near <= last - 2) { W.dgEar[key] = near;
+        const P = people(S), loud = P.reduce((m, p) => Math.min(m, 10 + mod(p.ref, 'dex') + skl(p.ref, 'Скрытность') + (p.crouch || p.gait === 'sneak' ? 3 : 0) - (p.gait === 'run' ? 4 : 0)), 99), roll = R.d(20) + Math.max(...L.ls.map(ear)) + Math.max(0, nr - near);
+        if (roll >= loud) { lg(S, near <= 2 ? 'Из-за порога рык — вас учуяли!' : 'В темноте впереди всё стихло — и тут же зашуршало: вас услышали!', 'bad'); roomFight(S, g, key, null); return; } } }
+    if (L.dist <= 0) { lg(S, 'Вы входите прямо к ним — и вас замечают.', 'bad'); roomFight(S, g, key, null); return; } } });
+/* кнопки на поле у порога */
+C.walkActsX.push((S, u, out, g) => { const W = S.walk; if (!whole(S) || W.fight || !u || !u.ref || u.ai) return; g = gOf(g); const d = DG(g); if (!d) return;
+  const L = lairNear(S, u, d).filter(x => x.dist <= 3).sort((a, b) => a.dist - b.dist)[0]; if (!L) return;
+  out.push({v: 'dgSneak', p: String(L.r.id), label: 'Подкрасться и ударить первыми', title: 'Скрытность отряда: если пройдёт хотя бы половина — враг застигнут, отряд бьёт первым; нет — застигнут отряд.', grp: 'Камора'});
+  out.push({v: 'dgRush', p: String(L.r.id), label: 'Напасть с ходу', title: 'Без подготовки: кто первым — решит удача.', grp: 'Камора'}); });
+C.walkDoX = C.walkDoX || {};
+C.walkDoX.dgSneak = (S, u, a, t, g) => { g = gOf(g); const d = DG(g); if (!d) return 'Подземелья нет.'; const room = +a.p, ls = lurkers(S, room); if (!ls.length) return 'Там уже никого.';
+  const dc = 10 + Math.max(...ls.map(ear)), P = people(S); let ok = 0; P.forEach(p => { if (R.d(20) + mod(p.ref, 'dex') + skl(p.ref, 'Скрытность') >= dc) ok++; });
+  S.acted = true; const win = ok * 2 >= P.length;
+  lg(S, win ? `${nm(u)} ведёт отряд вдоль стены, шаг в шаг, — и логово не успевает поднять голову.` : `Кто-то задевает камень — тот катится со стуком. Вас ждали.`, win ? 'buff' : 'bad');
+  roomFight(S, g, room, win ? 'party' : 'foe'); return ''; };
+C.walkDoX.dgRush = (S, u, a, t, g) => { g = gOf(g); const d = DG(g); if (!d) return 'Подземелья нет.'; const room = +a.p; if (!lurkers(S, room).length) return 'Там уже никого.';
+  S.acted = true; lg(S, `${nm(u)}: «Вперёд!» — отряд врывается в логово.`, 'bad'); roomFight(S, g, room, null); return ''; };
+
+/* ---------- старт прогулки: расставить засады ---------- */
+const bs0 = C.battleStart;
+C.battleStart = function (g, spec) { const S = bs0.apply(this, arguments); try { if (S && whole(S)) { S.walk._lurk = 0; C.dgLurk(S, g); } } catch (e) { if (C.BF_DEBUG) console.error(e); } return S; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* jf_voices.js */
