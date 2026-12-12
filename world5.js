@@ -2980,7 +2980,8 @@ B.lookFor = function (h, D) { const L = lf0.apply(this, arguments);
     if (RAG.test(R.baseId(h.eq.dress))) return Object.assign({}, L, {base: h.sex === 'm' ? L.base : 'f_dress', tint: '#55503c', wear: {t: 4, s: Math.max(2, C.grimeStage ? C.grimeStage(h) : 0), k: hash((h.id || h.name) + ':rag'), u: C.dollUnder ? C.dollUnder(h) : '', moss: 1}});
     const c = C.dressCond ? C.dressCond(h) : 100, t = c >= 80 ? 0 : c >= 50 ? 1 : c >= 20 ? 2 : c >= 6 ? 3 : 5, /* 5 — рваньё (Ник 10.12): клочья на плечах да лоскут на бёдрах */ g = C.grimeStage ? C.grimeStage(h) : 0;
     if (!t && !g) return L;
-    return Object.assign({}, L, {wear: {t, s: g, k: hash((h.id || h.name) + ':' + R.baseId(h.eq.dress)), u: C.dollUnder ? C.dollUnder(h) : ''}});
+    const did = R.baseId(h.eq.dress), soft = /list|leaf|lopuh/i.test(did + ' ' + L.base) ? 2 : /tanc|dancer|kurtiz|plyas|bikini|lif/i.test(did + ' ' + L.base) ? 1 : 0;   /* открытые наряды — износ без дыр (под ними тело) */
+    return Object.assign({}, L, {wear: {t, s: g, k: hash((h.id || h.name) + ':' + did), u: C.dollUnder ? C.dollUnder(h) : '', soft}});
   } catch (e) { return L; } };
 G.B = B;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -8461,12 +8462,18 @@ const sciName = id => ((C.PROF && C.PROF[id]) || (C.PROF_LIST || []).find(p => p
 C.wprofSciName = sciName;
 /* что у героя в руках */
 const held = h => { const eq = h.eq || {}; return ['weapon', 'shield', 'ranged'].map(k => R.item(eq[k])).filter(x => x && x._t === 'w'); };
+/* владение оружием с рождения — по классу (Ник 12.12: «при создании герой получает профессии; владение каким-то оружием может быть
+   на старте у определённых классов»). Маги — ни одного: посох, нож и кинжал и так без науки. */
+C.WPROF_START = {druzhinnik: ['w_rez', 'w_rub', 'w_kol'], yaryi: ['w_rub', 'w_tup'], obetnik: ['w_rez', 'w_tup'], vedmak: ['w_rez', 'w_met'], lovchiy: ['w_luk', 'w_rub'],
+  tat: ['w_kol', 'w_met'], dushegub: ['w_kol', 'w_dva'], guslyar: ['w_kol', 'w_luk'], chernets: ['w_tup'], volhv: ['w_tup', 'w_ekz'], zhrets: ['w_tup', 'w_kol'], knizhnik: [], charovnik: []};
+const startGrant = h => { if (!h || h.wsV === 1 || !h.cls) return; h.wsV = 1; h.prof = h.prof || {}; (C.WPROF_START[h.cls] || []).forEach(id => { if (!(h.prof[id] > 0)) h.prof[id] = 1; }); };
+C.wprofStart = startGrant;
 C.wprofGrant = function (h) {
   if (!h || h.wpV === 1 || !h.eq) return; const hs = held(h); if (!hs.length) return; h.wpV = 1; h.prof = h.prof || {};
   hs.forEach(it => { const sci = C.wprofNeed(h, it); if (sci) h.prof[sci] = 1; });
 };
 const dv0 = R.derive;
-R.derive = function (h) { try { if (h && h.cls && h.eq && h.wpV !== 1 && h.stats) C.wprofGrant(h); } catch (e) {} return dv0.apply(this, arguments); };
+R.derive = function (h) { try { if (h && h.cls && h.stats) { startGrant(h); if (h.eq && h.wpV !== 1) C.wprofGrant(h); } } catch (e) {} return dv0.apply(this, arguments); };
 /* бой: −4 без науки */
 const hm0 = B.hitMods;
 B.hitMods = function (S, u, t, ranged) { const r = hm0.apply(this, arguments);
@@ -8943,8 +8950,12 @@ C.fvLine = function (g, m, where, salt) {
   const tx = fill(s, m, h); m.pfLast = g.day; m.lastLine = 'fv' + (m.fvN || 0);
   return narr ? tx : `${m.name}: «${tx}»`;
 };
+/* Ник 12.12: «пусть говорят не часто, но разнообразно — не трещат постоянно»: реже, и не больше одной такой строки в день от спутника */
+Object.assign(C.PFLIRT.LINE, {far: 18, near: 26, wife: 32}); C.PFLIRT.TALK = 22; C.PFLIRT.WIN = 25;
 const pl0 = C.pfLine;
 C.pfLine = function (g, m, where, salt) {
+  if (g && m && m.pfLast === g.day && m.pfDayN >= 1) return null;
+  if (g && m) { if (m.pfDay !== g.day) { m.pfDay = g.day; m.pfDayN = 0; } m.pfDayN = (m.pfDayN || 0) + 1; }
   try { if (g && m && hsh([g.seed || 0, g.day, g.time || 0, m.id, m.pfN || 0, 'fv'].join('|')) % 100 < C.FVK.share) { const s = C.fvLine(g, m, where, salt); if (s) return s; } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return pl0.apply(this, arguments);
 };
