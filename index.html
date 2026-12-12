@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122346"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122346"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122346"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122346"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122346"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612122351"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612122351"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612122351"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612122351"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612122351"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56920,6 +56920,7 @@ function showScene(id, talk) {
   const sc = talk !== undefined || view ? C.sceneOf(g, id) : C.enter(g, id); if (!sc) return showMap();
   if (!view && sc.id && sc.id !== id && g.scene === sc.id) id = sc.id; // сцена перенаправила (годы, корни): выборы — от показанной сцены
   if (!view && (!NET() || (battle && fwAwayOf(myPid()))) && sc.raw && sc.raw.talk) return showTalkScene(id, sc); // в сети — свой разговор с улицы (отошёл с поля) тоже окном // волна D1: пир, дух павшего — окном разговора
+  if (sc.raw && sc.raw.zrn && window.__zrnUI) { renderTop(); if (!view) save(); if (window.__zrnUI(id, sc, {choose: i => choose(id, i), faceHTML, paintFaces, toast})) return; }   /* Ник 12.12: зернь — стол с костями (zern_ui.js) */
   if (sc.raw && sc.raw.trk && window.__trkUI) { renderTop(); if (!view) save(); if (window.__trkUI(id, sc, {choose: i => choose(id, i), faceHTML, paintFaces, toast, step: () => { if (C.trkStep && C.trkStep(g) !== null) { save(); showScene(id); } }})) { if (NET()) { try { netBanners(); } catch (e) {} } return; } } // тринька: стол в корчме (trinka_ui.js), и за общим столом — у каждого свой вид
   // реплики наёмников — не посреди дел в селе, а когда отряд выходит на карту (Ник 27.11: «невозможно иногда»)
   { const nd = CAMP_OF().map.nodes[g.loc]; if (nd && nd.scene === id && ['село', 'город', 'подворье', 'стан'].includes(nd.kind)) setTimeout(() => tip1('town'), 600); if (/^tavern|^folk|^shop/.test(id)) setTimeout(() => tip1('food'), 600); }

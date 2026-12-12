@@ -8143,6 +8143,7 @@ C.zrnCall = function (g, c, cheat) {
 const first = (g, T) => {
   const loaded = T.r.load, c = T.r.chance; let r = roll3(), s = sum(r);
   if (loaded && s !== c && (azar(s) || R.rand() < 0.5)) { r = roll3(); s = sum(r); if (T.bank === 0 && azar(s)) { r = roll3(); s = sum(r); } }
+  T.last = {r: r.slice(), s, n: (T.rollN = (T.rollN || 0) + 1), who: T.bank, fly: []};   /* для стола: какие кости легли */
   nar(T, `${NM(T, T.bank)} ${T.bank === 0 ? 'мечете' : sx(T.seats[T.bank], 'мечет', 'мечет')}: ${dice(r)} — ${SUMW[s]}.`);
   if (s === c) return settle(g, T, true, 'Шанс с первого броска!');
   if (azar(s)) return settle(g, T, false, 'Азар! Крайнее число — мечущий проиграл.');
@@ -8157,8 +8158,9 @@ C.zrnSide = function (g, which, amt) {
   roll(g, T); return {ok: 1};
 };
 const roll = (g, T) => {
-  const p = T.r.point, c = T.r.chance, shown = []; let n = 0, r, s;
-  for (;;) { r = roll3(); s = sum(r); n++; if (T.r.load && s === c && R.rand() < 0.7) { r = roll3(); s = sum(r); } if (s === p || s === c || n > 300) break; if (shown.length < 4) shown.push(dice(r)); }
+  const p = T.r.point, c = T.r.chance, shown = [], fl = []; let n = 0, r, s;
+  for (;;) { r = roll3(); s = sum(r); n++; if (T.r.load && s === c && R.rand() < 0.7) { r = roll3(); s = sum(r); } if (s === p || s === c || n > 300) break; if (shown.length < 4) { shown.push(dice(r)); fl.push(r.slice()); } }
+  T.last = {r: r.slice(), s, n: (T.rollN = (T.rollN || 0) + 1), who: T.bank, fly: fl};
   const more = n - 1 - shown.length;
   nar(T, (shown.length ? 'Кости летят: ' + shown.join(' · ') + (more > 0 ? ' … и ещё ' + (more === 1 ? 'раз' : more < 5 ? 'пару раз' : 'долго') : '') + '. ' : '') + `Наконец ${dice(r)} — ${SUMW[s]}.`);
   if (T.r.side) { const sd = T.r.side, okS = (sd.which === 'point') === (s === p), o = T.seats[sd.opp];
@@ -8294,7 +8296,11 @@ SC.zrn_table = g => {
   }
   ch.forEach(c => { c.free = 1; });
   const node = nodeOf(g);
-  return {title: 'Зернь' + (node && node.name ? ' — ' + node.name : ''), bg: 'town', art: 'tavern_night_song', lines, choices: ch, check: T.lastCheck || null};
+  /* вид стола для zern_ui.js (Ник 12.12: «стол целиком — портреты вокруг, банк горкой, стаканчик и кости») */
+  const view = {phase: T.phase, ante: T.ante, bank: T.bank, bk: (T.r && T.r.bk) || 0, chance: T.r ? T.r.chance : null, point: T.r ? T.r.point : null, place: node && node.name, log: T.log.slice(), last: T.last || null, res: T.phase === 'end' ? T.res : null,
+    against: T.r ? T.r.against.map(x => ({i: x.i, amt: x.amt})) : [], forH: (T.r && T.r.forH) || 0, side: T.r && T.r.side ? {which: T.r.side.which, amt: T.r.side.amt, opp: T.r.side.opp} : null, know: !!S(g).know,
+    seats: T.seats.map((x, i) => ({i, name: i === 0 && T.phase === 'seat' ? 'вы' : x.name, sex: x.sex, face: x.face || '', sub: i ? (TRAIT[x.shulerOpen ? 'shulerOpen' : x.trait] || TRAIT.risk)[x.sex === 'f' ? 1 : 0] : '', money: i === 0 ? (g.purse || 0) : x.kosh, gone: !!x.gone, hero: i === 0}))};
+  return {title: 'Зернь' + (node && node.name ? ' — ' + node.name : ''), bg: 'town', art: 'tavern_night_song', lines, choices: ch, check: T.lastCheck || null, zrn: view};
 };
 const afterFight = (g, win) => {
   const T = T_(g); if (!T || T.fightDone) return; T.fightDone = 1;
@@ -8329,6 +8335,172 @@ const zrnChoice = g => {
 
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* zern_ui.js */
+/* Колдовство — зернь: стол в весёлом доме (браузер). Логика — zern.js (сцена zrn_table отдаёт raw.zrn — вид стола).
+   Ник 12.12: «зары есть фото? это просто обычные кубики с точками» → «и это тоже»: стол целиком — портреты вокруг, банк горкой,
+   кожаный стаканчик и костяные зары с тёмными вдавленными точками (как на фото); в логе вместо значков ⚀…⚅ — маленькие такие же кости.
+   ui.js в showScene зовёт window.__zrnUI(id, sc, H), если у сцены есть raw.zrn. */
+(function () {
+'use strict';
+if (typeof window === 'undefined' || typeof document === 'undefined') return;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const price = v => (window.R && R.priceText ? R.priceText(v) : v + ' мм');
+const SUMW = () => (window.C && C.ZRN_SUMW) || {};
+const still = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+const hh = k => { let x = (k + 1) * 2654435761 >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822507) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; };
+let CSS = false, PREV = null;
+
+/* ---------- кость: верхняя грань с числом, передняя — краем; кость старая, желтоватая, точки тёмные, вдавленные, с отблеском ---------- */
+const PIP = {1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]], 4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
+  5: [[.26, .26], [.74, .26], [.5, .5], [.26, .74], [.74, .74]], 6: [[.27, .23], [.73, .23], [.27, .5], [.73, .5], [.27, .77], [.73, .77]]};
+const SIDE = v => [0, 2, 3, 1, 1, 4, 2][v];   // соседняя грань (не противоположная — те в сумме семь)
+function rr(x, X, Y, W, H, R) { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); }
+function pips(x, v, S, dark) {
+  (PIP[v] || []).forEach(([u, w]) => { const px = u * S, py = w * S, r = S * (v === 1 ? 0.13 : 0.095);
+    const g = x.createRadialGradient(px - r * 0.25, py - r * 0.3, r * 0.1, px, py, r); g.addColorStop(0, dark ? '#4a3a2c' : '#6d5b49'); g.addColorStop(0.55, '#24170e'); g.addColorStop(1, '#120b06');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = 'rgba(255,240,210,.35)'; x.lineWidth = Math.max(0.6, r * 0.18); x.beginPath(); x.arc(px, py, r * 1.04, Math.PI * 0.15, Math.PI * 0.85); x.stroke();   // светлый край ямки снизу
+    x.fillStyle = 'rgba(230,215,190,.55)'; x.beginPath(); x.arc(px - r * 0.32, py - r * 0.34, r * 0.22, 0, Math.PI * 2); x.fill(); });   // металлический блик
+}
+/* v — число сверху; S — ребро в пикселях; rot — поворот в градусах; seed — зерно для прожилок */
+function die(x, cx, cy, S, v, rot, seed) {
+  x.save(); x.translate(cx, cy); x.rotate((rot || 0) * Math.PI / 180);
+  const T = S * 0.8, F = S * 0.34, R = S * 0.16;   // верх сжат перспективой, перед — полоска
+  x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = S * 0.18; x.shadowOffsetY = S * 0.1; x.fillStyle = '#000'; rr(x, -S / 2, -T / 2, S, T + F, R); x.fill(); x.restore();
+  // перед (боковая грань)
+  x.save(); rr(x, -S / 2, -T / 2 + F * 0.3, S, T + F * 0.7, R); x.clip();
+  let g = x.createLinearGradient(0, T / 2 - R, 0, T / 2 + F); g.addColorStop(0, '#c7b087'); g.addColorStop(1, '#8f7a55'); x.fillStyle = g; x.fillRect(-S / 2, -T / 2, S, T + F);
+  x.save(); x.translate(-S / 2, T / 2 - S * 0.06); x.scale(1, F / S * 0.95); pips(x, SIDE(v), S, true); x.restore(); x.restore();
+  // верх
+  x.save(); rr(x, -S / 2, -T / 2, S, T, R); x.clip();
+  g = x.createLinearGradient(-S / 2, -T / 2, S / 2, T / 2); g.addColorStop(0, '#f6ecd2'); g.addColorStop(0.55, '#e6d6b0'); g.addColorStop(1, '#cdb88c'); x.fillStyle = g; x.fillRect(-S / 2, -T / 2, S, T);
+  x.globalAlpha = 0.16; x.strokeStyle = '#8c7448'; x.lineWidth = Math.max(0.5, S * 0.012); for (let k = 0; k < 4; k++) { const y0 = -T / 2 + T * hh(seed * 7 + k); x.beginPath(); x.moveTo(-S / 2, y0); x.bezierCurveTo(-S / 6, y0 + T * (hh(seed + k) - 0.5) * 0.2, S / 6, y0 - T * 0.06, S / 2, y0 + T * (hh(seed * 3 + k) - 0.5) * 0.25); x.stroke(); }   // прожилки кости
+  x.globalAlpha = 1; x.translate(-S / 2, -T / 2); x.scale(1, T / S); pips(x, v, S, false); x.restore();
+  x.strokeStyle = 'rgba(255,248,230,.5)'; x.lineWidth = Math.max(0.6, S * 0.02); rr(x, -S / 2 + 1, -T / 2 + 1, S - 2, T - 2, R * 0.9); x.stroke();
+  x.restore();
+}
+function dieCanvas(v, px, rot, seed) { const d = window.devicePixelRatio || 1, c = document.createElement('canvas'), W = Math.round(px * 1.5), H = Math.round(px * 1.55); c.width = W * d; c.height = H * d; c.style.width = W + 'px'; c.style.height = H + 'px'; c.className = 'zd';
+  const x = c.getContext('2d'); x.scale(d, d); die(x, W / 2, H * 0.44, px, v, rot, seed); return c; }
+window.__zrnDie = dieCanvas;   // проверка
+/* значки ⚀…⚅ в тексте → маленькие кости */
+const GL = {'⚀': 1, '⚁': 2, '⚂': 3, '⚃': 4, '⚄': 5, '⚅': 6};
+const withDice = t => esc(t).replace(/[⚀⚁⚂⚃⚄⚅]/g, m => `<i class="zdi" data-v="${GL[m]}"></i>`);
+function paintInline(root) { let k = 0; root.querySelectorAll('i.zdi:not([data-p])').forEach(el => { el.dataset.p = 1; el.appendChild(dieCanvas(+el.dataset.v, 15, (hh(k++ * 13 + +el.dataset.v) - 0.5) * 24, k)); }); }
+
+/* стаканчик — кожаный, с прошитым ободом */
+function cup(c, tilt) {
+  const d = window.devicePixelRatio || 1, W = 86, H = 104; c.width = W * d; c.height = H * d; c.style.width = W + 'px'; c.style.height = H + 'px'; const x = c.getContext('2d'); x.scale(d, d);
+  x.save(); x.translate(W / 2, H - 8); x.rotate((tilt || 0) * Math.PI / 180);
+  x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.ellipse(0, 2, 30, 7, 0, 0, Math.PI * 2); x.fill();
+  const g = x.createLinearGradient(-30, 0, 30, 0); g.addColorStop(0, '#3a2213'); g.addColorStop(0.35, '#7a4a28'); g.addColorStop(0.6, '#5d371d'); g.addColorStop(1, '#2a180c');
+  x.fillStyle = g; x.beginPath(); x.moveTo(-28, 0); x.lineTo(-22, -78); x.lineTo(22, -78); x.lineTo(28, 0); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(240,210,160,.55)'; x.setLineDash([3, 3]); x.lineWidth = 1; [[-6], [-70]].forEach(([y]) => { const w = 28 - (-y) * 6 / 78; x.beginPath(); x.moveTo(-w + 2, y); x.lineTo(w - 2, y); x.stroke(); }); x.setLineDash([]);
+  x.fillStyle = '#1c0f07'; x.beginPath(); x.ellipse(0, -78, 22, 6, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#8a5a32'; x.lineWidth = 2; x.stroke();
+  x.restore();
+}
+/* монеты банка горкой */
+const coinN = (pot, ante) => (pot ? Math.max(1, Math.min(24, Math.round(2 + 3.4 * Math.log2(Math.max(1, pot / Math.max(1, ante)))))) : 0);
+function coins(pot, ante) { const n = coinN(pot, ante), out = [];
+  for (let k = 0; k < n; k++) { const kind = pot >= 1000 && hh(k + 99) < 0.34 ? 'au' : pot >= 100 && hh(k + 7) < 0.5 ? 'ag' : 'cu', a = hh(k) * Math.PI * 2, r = Math.sqrt(hh(k + 31)) * (0.3 + Math.min(0.7, k / 14)), x = 50 + Math.cos(a) * r * 42, y = 58 + Math.sin(a) * r * 30 - Math.max(0, 6 - k) * 2;
+    out.push(`<i class="${kind}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--r:${Math.round(hh(k + 5) * 360)}deg;z-index:${k}"></i>`); } return out.join(''); }
+
+function css() {
+  if (CSS) return; CSS = true; const st = document.createElement('style'); st.id = 'zrn-css';
+  st.textContent = `
+.zrn{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,360px);grid-template-rows:auto 1fr;align-content:start;gap:12px 18px;padding:12px 18px 22px;background:radial-gradient(ellipse at 40% 30%,#2a1a14,var(--night) 70%)}
+.zrn-head{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;border-bottom:1px solid rgba(201,163,92,.35);padding-bottom:6px}
+.zrn-head h2{margin:0;font:400 clamp(22px,3.4vw,32px)/1.1 var(--t-display);color:var(--brass-2)}.zrn-head .pl{color:var(--paper-2);font-size:14px}.zrn-head .st{margin-left:auto;color:#e8dcc0;font-size:13.5px}
+.zrn-felt{position:relative;border-radius:46% / 38%;background:radial-gradient(ellipse at 50% 45%,#4e2a22,#33191a 62%,#1f0f0d);border:6px solid #1a0f0a;box-shadow:inset 0 0 0 2px var(--rim),inset 0 6px 30px rgba(0,0,0,.6),0 10px 30px rgba(0,0,0,.55);
+  display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr auto;gap:8px;padding:16px 22px;min-height:460px;align-items:center;justify-items:center}
+.zrn-seat{display:flex;flex-direction:column;align-items:center;gap:3px;max-width:210px;text-align:center}
+.zrn-seat .who{display:flex;align-items:center;gap:7px;background:rgba(20,12,8,.72);border:1px solid var(--rim);border-radius:8px;padding:4px 9px 4px 4px;text-align:left}
+.zrn-seat canvas.face{width:50px!important;height:50px!important;border-radius:6px;border:1px solid var(--brass);background:#2a2016;flex:none}
+.zrn-seat .nm{font:600 14px/1.15 var(--t-text);color:var(--brass-2)}.zrn-seat .sb{font-size:11.5px;color:#d9ccaf;line-height:1.2}.zrn-seat .mn{font-size:12px;color:#f0e3c2}
+.zrn-seat.bank .who{border-color:var(--brass-2);box-shadow:0 0 0 2px rgba(231,201,131,.45),0 0 14px rgba(231,201,131,.35)}.zrn-seat.gone{opacity:.45}
+.zrn-seat .tag{font:600 11.5px var(--t-label);letter-spacing:.04em;color:#f5d58c;min-height:13px}
+.zrn-pB{grid-column:2;grid-row:3}.zrn-pT{grid-column:2;grid-row:1}.zrn-pL{grid-column:1;grid-row:2;justify-self:start}.zrn-pR{grid-column:3;grid-row:2;justify-self:end}
+.zrn-pTL{grid-column:1;grid-row:1;justify-self:start}.zrn-pTR{grid-column:3;grid-row:1;justify-self:end}.zrn-pBL{grid-column:1;grid-row:3;justify-self:start}.zrn-pBR{grid-column:3;grid-row:3;justify-self:end}
+.zrn-mid{grid-column:2;grid-row:2;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;align-items:end;justify-items:center;gap:4px 16px}
+.zrn-tray{position:relative;width:250px;height:120px;grid-column:1/-1}
+.zrn-tray canvas.zd{position:absolute;left:0;top:0;will-change:transform}
+.zrn-cup{position:absolute;left:-6px;top:4px}
+.zrn-pot{position:relative;width:140px;height:70px}.zrn-pot i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),0 2px 3px rgba(0,0,0,.6);transform:rotate(var(--r,0deg)) scaleY(.85)}
+.zrn-pot i.cu{background:radial-gradient(circle at 35% 30%,#f0b27a,#a0522d 70%)}.zrn-pot i.ag{background:radial-gradient(circle at 35% 30%,#fff,#9aa3ad 70%)}.zrn-pot i.au{background:radial-gradient(circle at 35% 30%,#fff2b0,#c7961f 70%)}
+.zrn-pv{font:600 14px var(--t-label);color:var(--brass-2);text-shadow:0 1px 3px #000;text-align:center}.zrn-pv small{display:block;font:12.5px var(--t-text);color:#e3d6b8}
+.zrn-nums{display:flex;gap:10px;justify-content:center}.zrn-nums span{font:600 13px var(--t-label);letter-spacing:.03em;padding:3px 10px;border-radius:12px;border:1px solid var(--rim);background:rgba(20,12,8,.6);color:#f0e3c2}
+.zrn-nums span.ch{border-color:#c98a5c;color:#ffcfa6}.zrn-nums span.pt{border-color:#e7c983;color:#ffe7a6}
+.zrn-side{display:flex;flex-direction:column;gap:10px;min-width:0}.zrn-acts{display:grid;gap:7px}.zrn-acts .btn{text-align:center}.zrn-acts .btn[disabled]{opacity:.45;cursor:default}
+.zrn-calls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.zrn-calls .btn{padding:7px 4px;font-size:14px}
+.zrn-log{background:rgba(236,224,196,.06);border:1px solid rgba(107,85,55,.7);border-radius:8px;padding:8px 10px;max-height:360px;overflow:auto;font-size:14px;line-height:1.5}
+.zrn-log p{margin:0 0 5px;color:#d9ccaf}.zrn-log p.nw{animation:zrnIn .45s ease-out both}.zrn-log p:last-child{color:#f3e7cb}
+@keyframes zrnIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+i.zdi{display:inline-block;width:22px;height:20px;vertical-align:-6px;margin:0 1px;font-style:normal}i.zdi canvas{display:block;margin:-2px 0 0 0}
+.zrn-res{background:rgba(236,224,196,.08);border:1px solid var(--rim);border-radius:8px;padding:8px 10px;display:grid;gap:6px;font-size:14px}.zrn-res h3{margin:0;font:400 18px var(--t-display);color:var(--brass-2)}
+@media (max-width:760px){
+  .zrn{grid-template-columns:1fr;padding:8px 10px 18px;gap:8px}.zrn-head .st{margin-left:0;font-size:12.5px}
+  .zrn-felt{min-height:auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;padding:10px 8px;border-radius:26px;border-width:4px;gap:6px}
+  .zrn-felt>.zrn-seat{flex:0 1 31%;min-width:0}.zrn-mid{flex:0 0 100%;order:10}.zrn-seat .who{flex-direction:column;padding:3px;gap:2px;text-align:center;width:100%;box-sizing:border-box}
+  .zrn-seat canvas.face{width:40px!important;height:40px!important}.zrn-tray{width:220px;height:110px}.zrn-log{max-height:220px;font-size:13px}.zrn-calls{grid-template-columns:repeat(4,1fr)}
+}`;
+  document.head.appendChild(st);
+}
+const SLOTS = {1: ['B'], 2: ['B', 'T'], 3: ['B', 'L', 'R'], 4: ['B', 'L', 'T', 'R'], 5: ['B', 'BL', 'TL', 'TR', 'BR'], 6: ['B', 'BL', 'TL', 'T', 'TR', 'BR']};
+function seatHTML(V, s, H, slot) {
+  const bank = V.bank === s.i && V.phase !== 'end' && V.phase !== 'seat', ag = V.against.filter(a => a.i === s.i).reduce((a, x) => a + x.amt, 0);
+  const tag = s.gone ? 'встал из-за стола' : bank ? (s.hero ? 'вы мечете' : 'мечет') + (V.bk ? ' · банк ' + price(V.bk) : '') : ag ? 'против руки: ' + price(ag) : (s.hero && V.forH ? 'за руку: ' + price(V.forH) : '');
+  return `<div class="zrn-seat zrn-p${slot}${bank ? ' bank' : ''}${s.gone ? ' gone' : ''}" data-seat="${s.i}"><div class="who">${H.faceHTML(s.face)}<div><div class="nm">${esc(s.hero && V.phase === 'seat' ? 'Вы' : s.name)}</div>${s.sub ? `<div class="sb">${esc(s.sub)}</div>` : ''}<div class="mn">${esc(price(s.money))}</div></div></div><div class="tag">${esc(tag)}</div></div>`;
+}
+/* где лежат три кости в лотке (после броска) */
+const REST = n => [[150, 62, -14], [196, 48, 11], [212, 88, 27]].map(([x, y, r], k) => [x + (hh(n * 3 + k) - 0.5) * 18, y + (hh(n * 5 + k) - 0.5) * 12, r + (hh(n * 7 + k) - 0.5) * 30]);
+function tray(el, V, animate) {
+  const cv = document.createElement('canvas'); cv.className = 'zrn-cup'; el.appendChild(cv); cup(cv, 0);
+  const L = V.last; if (!L || !L.r) { return; }
+  const pos = REST(L.n || 0), D = L.r.map((v, k) => { const c = dieCanvas(v, 34, 0, (L.n || 0) * 3 + k); el.appendChild(c); return c; });
+  const place = (c, x, y, r) => { c.style.transform = `translate(${x - c.width / (window.devicePixelRatio || 1) / 2}px,${y - c.height / (window.devicePixelRatio || 1) / 2}px) rotate(${r}deg)`; };
+  D.forEach((c, k) => place(c, ...pos[k]));
+  if (!animate || still() || !el.animate) return;
+  cup(cv, -38); setTimeout(() => cup(cv, 0), 700);
+  const fly = (L.fly || []).slice(-2);   // кости летели несколько раз — покажем пару последних бросков быстро
+  D.forEach((c, k) => { const [x, y, r] = pos[k], w = c.width / (window.devicePixelRatio || 1), h = c.height / (window.devicePixelRatio || 1);
+    const kf = [{transform: `translate(${30 - w / 2}px,${40 - h / 2}px) rotate(${-200 + k * 40}deg) scale(.55)`, opacity: 0.2},
+      {transform: `translate(${(30 + x) / 2 + 20 - w / 2}px,${y - 46 - h / 2}px) rotate(${r - 120}deg) scale(1.05)`, opacity: 1, offset: 0.45},
+      {transform: `translate(${x - 8 - w / 2}px,${y + 4 - h / 2}px) rotate(${r - 30}deg) scale(1)`, offset: 0.78},
+      {transform: `translate(${x - w / 2}px,${y - h / 2}px) rotate(${r}deg) scale(1)`, opacity: 1}];
+    c.animate(kf, {duration: 820 + fly.length * 160, delay: 80 + k * 70, easing: 'cubic-bezier(.25,.75,.35,1)', fill: 'backwards'});
+    /* пока летит — грань меняется */
+    const seq = fly.map(f => f[k]).concat([1 + Math.floor(hh(k + (L.n || 0)) * 6), 1 + Math.floor(hh(k * 9 + (L.n || 0)) * 6)]), x2 = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.width / dpr, H = c.height / dpr;
+    seq.forEach((v, m) => setTimeout(() => { x2.setTransform(dpr, 0, 0, dpr, 0, 0); x2.clearRect(0, 0, W, H); die(x2, W / 2, H * 0.44, 34, v, 0, m); }, 80 + k * 70 + m * 140));
+    setTimeout(() => { x2.setTransform(dpr, 0, 0, dpr, 0, 0); x2.clearRect(0, 0, W, H); die(x2, W / 2, H * 0.44, 34, L.r[k], 0, (L.n || 0) * 3 + k); }, 80 + k * 70 + seq.length * 140); });
+}
+window.__zrnUI = function (id, sc, H) {
+  const V = sc.raw && sc.raw.zrn; if (!V) return false; css();
+  const main = document.getElementById('main'); if (!main) return false;
+  const ch = sc.choices || [], W = SUMW();
+  const calls = ch.filter(c => /^Загадать /.test(c.label || '')), rest = ch.filter(c => !calls.includes(c));
+  const btn = (c, txt) => `<button class="btn${/^(Сесть|Метать|Против руки|Драться|Схватить|Отбиваться)/.test(c.label || '') ? ' primary' : ''}" data-zch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}>${esc(txt || c.label)}</button>`;
+  let acts = '';
+  if (calls.length) acts += `<div class="zrn-pv"><small>Какой шанс загадать?</small></div><div class="zrn-calls">${calls.map(c => btn(c, c.label.replace(/^Загадать /, ''))).join('')}</div>`;
+  acts += rest.map(c => btn(c)).join('');
+  const fresh = PREV && PREV.key === sc.title ? Math.max(0, V.log.length - PREV.logN) : 0, logN = V.log.length;
+  const log = V.log.map((t, k) => `<p class="${k >= logN - fresh ? 'nw' : ''}"${k >= logN - fresh ? ` style="animation-delay:${(k - (logN - fresh)) * 0.15}s"` : ''}>${withDice(t)}</p>`).join('');
+  const SL = SLOTS[V.seats.length] || SLOTS[6], seats = V.seats.map((s, k) => (s.i === 0 && V.phase === 'seat' ? '' : seatHTML(V, s, H, SL[k] || 'T'))).join('');
+  const sumA = V.against.reduce((a, x) => a + x.amt, 0), pot = V.bk + sumA;
+  const nums = (V.chance ? `<span class="ch">шанс — ${esc(W[V.chance] || '')}</span>` : '') + (V.point ? `<span class="pt">точка — ${esc(W[V.point] || '')}</span>` : '') + (V.last && V.last.s && V.phase !== 'seat' ? `<span>выпало ${esc(W[V.last.s] || '')}</span>` : '');
+  const res = V.phase === 'end' && V.res ? `<div class="zrn-res"><h3>Игра окончена</h3><div>${esc(V.res.head)}</div>${(V.res.lines || []).map(x => `<div>${esc(x)}</div>`).join('')}</div>` : '';
+  main.innerHTML = `<div class="screen zrn" data-zrn="1">
+    <div class="zrn-head"><h2>Зернь</h2><span class="pl">${esc(V.place ? 'весёлый дом, ' + V.place : 'весёлый дом')}</span><span class="st">Ставка ${esc(price(V.ante))} · три зара, шанс от семи до четырнадцати</span></div>
+    <div class="zrn-felt">${seats}<div class="zrn-mid"><div class="zrn-tray" id="zrn-tray"></div><div class="zrn-pot">${coins(pot, V.ante)}</div><div class="zrn-pv">${pot ? 'Банк: ' + esc(price(V.bk)) + (sumA ? `<small>против руки: ${esc(price(sumA))}</small>` : '') : 'Банк пуст'}</div><div class="zrn-nums" style="grid-column:1/-1">${nums}</div></div></div>
+    <div class="zrn-side">${res}<div class="zrn-acts">${acts}</div><div class="zrn-log" id="zrn-log">${log}</div></div></div>`;
+  H.paintFaces(main); paintInline(main);
+  const newRoll = !!(V.last && (!PREV || PREV.key !== sc.title || PREV.rollN !== V.last.n) && PREV && PREV.key === sc.title);
+  try { tray(main.querySelector('#zrn-tray'), V, newRoll); } catch (e) { if (window.C && C.BF_DEBUG) console.error(e); }
+  PREV = {key: sc.title, logN, rollN: V.last ? V.last.n : 0};
+  const lg = document.getElementById('zrn-log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  main.querySelectorAll('[data-zch]').forEach(b => b.onclick = () => { if (!b.disabled) H.choose(+b.dataset.zch); });
+  return true;
+};
+})();
 
 /* sex_mark.js */
 /* Колдовство — какие строки сцены о близости (Ник 12.12: «проверь все кнопки, что вызывают сцены близости: голые там, где надо…
