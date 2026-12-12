@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130013"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130013"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130013"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130013"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130013"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130016"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130016"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130016"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130016"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130016"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55648,7 +55648,8 @@ function typeLines(root, key) {
   let i = 0, n = 0, last = performance.now(), raf = 0, pause = 0, sk = 0, tw = 0;
   const done = () => { cancelAnimationFrame(raf); items.forEach((l, k) => { l.hidden = false; delete tgt[k].dataset.typ; tgt[k].innerHTML = html[k]; }); ch.classList.remove('waiting'); TYPING = null; box.removeEventListener('click', finish); try { sceneScrollNew(); } catch (e) {} };
   const finish = () => done();
-  const step = now => {
+  const step = now => { const T0 = performance.now(); try { step0(now); } finally { if (PERF) { PLOG.cur['печать текста'] = (PLOG.cur['печать текста'] || 0) + performance.now() - T0; } } };   /* Ник 13.12: в журнал — сколько стоит печать рассказа */
+  const step0 = now => {
     if (!document.body.contains(box)) { TYPING = null; return; }
     const dt = now - last; last = now;
     if (pause > 0) { pause -= dt; raf = requestAnimationFrame(step); return; }
