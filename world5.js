@@ -7298,6 +7298,377 @@ if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { if (FAM
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* zern.js */
+/* Колдовство — зернь: кости в весёлом доме (Ник 12.12: «у нас только одна азартная игра, а в те годы было ещё несколько»; зернь — да;
+   «зернь не играют в корчме — это игра публичных домов»).
+   Круг против банкомета (мечущего) — старинный «азар» на трёх костях. Без DOM: обычная сцена, кости — точками (⚀…⚅), числа — словами.
+   • За столом — местные из того же круга, что за триньку (C.trkPool): у каждого лицо, имя, повадка, кошель. Банкомет — кто выкинул
+     больше одной костью; дальше кости идут по кругу.
+   • Банкомет кладёт банк — потолок выплат. Стол ставит «против руки» (из банка, один к одному) или «за руку» (пари с теми, кто против).
+   • Мечущий загадывает «шанс» от семи до четырнадцати и мечет три кости: выпал шанс — победа; крайние (три–шесть, пятнадцать–восемнадцать)
+     — «азар», проигрыш; иное — «точка», и кости летят, пока не выпадет точка (победа мечущего) или шанс (проигрыш).
+     При точке — боковые пари: что выпадет раньше.
+   • Пока выигрывает — мечет дальше (или сам сдаёт кости); проиграл — кости соседу.
+   • Счёт по правде: шанс в розыгрыше становится числом проигрыша, а частое выпадает раньше. Бывалые потому зовут крайние числа
+     (семь, четырнадцать) и выигрывают чаще; новичок зовёт десятку и проигрывает. Игра этого не говорит: заметить можно,
+     понаблюдав за столом (Мудрость), — тогда в памяти героя остаётся строка, без чисел.
+   • Свинчатка: тать (или кто владеет ловкостью рук) метает утяжелёнными зарами — проверка Ловкости; поймали — драка в корчме,
+     худая молва и три дня к костям не пустят. Местный шулер мечет так же; заметить (Мудрость, Поиск) — схватить за руку.
+   • Брат Ока и обетник — грех азарта (как в триньке).
+   Состояние: g.zrn = {cur: стол, loc: {место: {n, net, ban}}, know}. Числа — C.ZRN. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = C && C.Q;
+if (!R || !C || !C.CAMPS || !C.CAMPS.free || !C.trkPool) return;
+const FREE = C.CAMPS.free;
+
+C.ZRN = Object.assign({
+  ON: 1, HIGH: 2, SEATS: [2, 5], SIT_MIN: 4, KOSH: [10, 18, 32], BANK: [4, 6, 8, 12], HBANK: [4, 8, 12],
+  BUSY: {утро: 0.2, день: 0.5, вечер: 0.95, ночь: 0.9}, ROUND_H: 0.1,
+  STAKE_P: 0.7, RETIRE_WINS: 3, SHULER_P: 0.6, SHULER_EYE: 14, CHEAT_DC: 12, KNOW_DC: 13, KNOW_AFTER: 3,
+  BAN_DAYS: 3, REL_PLAY: 1, REL_WIN: 2, REL_HURT: -3, REL_CHEAT: -10, REL_SHULER: 3,
+}, C.ZRN || {});
+const K = () => C.ZRN;
+
+/* ---------- мелочи ---------- */
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const r10 = v => Math.max(10, Math.round(v / 10) * 10);
+const price = v => (R.priceText ? R.priceText(v) : v + ' мм');
+const pick = a => (a && a.length ? a[Math.floor(R.rand() * a.length)] : '');
+const canPlay = g => !!(g && g.heroes && !g.net && C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes);
+const alive = g => (g && g.heroes ? C.alive(g) : []);
+const heroes = g => alive(g).filter(h => h.kind !== 'merc');
+const nodeOf = g => ((C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {})[g.loc] || null;
+const cls = g => (C.tlClass ? C.tlClass(g) : 'village') || 'village';
+const sx = (s, m, f) => (s && s.sex === 'f' ? f : m);
+const decl = (n, sex) => { try { return (Q && Q.decl ? Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n}; } catch (e) { return {n, g: n, d: n, a: n, i: n, p: n}; } };
+const slot = g => (g.day || 1) + '|' + (g.time || 0);
+const S = g => { const s = g.zrn = g.zrn && typeof g.zrn === 'object' ? g.zrn : {}; s.loc = s.loc || {}; return s; };
+const LS = (g, loc) => { const s = S(g); return (s.loc[loc || g.loc] = s.loc[loc || g.loc] || {n: 0, net: 0}); };
+const T_ = g => (g.zrn && g.zrn.cur) || null;
+
+/* кости и слова */
+const DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const SUMW = {3: 'три', 4: 'четыре', 5: 'пять', 6: 'шесть', 7: 'семь', 8: 'восемь', 9: 'девять', 10: 'десять', 11: 'одиннадцать', 12: 'двенадцать', 13: 'тринадцать', 14: 'четырнадцать', 15: 'пятнадцать', 16: 'шестнадцать', 17: 'семнадцать', 18: 'восемнадцать'};
+C.ZRN_SUMW = SUMW;
+const roll3 = () => [R.d(6), R.d(6), R.d(6)];
+const sum = r => r[0] + r[1] + r[2];
+const dice = r => r.map(v => DIE[v]).join(' ');
+const azar = s => s <= 6 || s >= 15;
+/* вероятность суммы трёх костей (из двухсот шестнадцати) — для ИИ и проверок, не для глаз */
+const P3 = (() => { const p = {}; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) p[a + b + c] = (p[a + b + c] || 0) + 1; return p; })();
+C.zrnBankerOdds = c => { let w = P3[c] / 216; for (let p = 7; p <= 14; p++) if (p !== c) w += P3[p] / 216 * P3[p] / (P3[p] + P3[c]); return w; };
+
+/* повадки: бывалый зовёт крайние, новичок — десятку и одиннадцать, рисковый — как придётся, шулер мечет свинчаткой */
+const TRAIT = {byv: ['бывалый', 'бывалая'], nov: ['играет первый год', 'играет первый год'], risk: ['рисковый', 'рисковая'], shuler: ['бывалый', 'бывалая'], shulerOpen: ['шулер', 'шулерша']};
+const traitOf = (key, rich) => { const v = hsh(key + '|zrn') % 20; return v < 2 ? 'shuler' : v < 8 ? 'byv' : v < 14 ? 'nov' : rich && v < 16 ? 'byv' : 'risk'; };
+const callOf = s => { const t = s.trait; if (t === 'byv' || t === 'shuler') return R.rand() < 0.5 ? 7 : 14; if (t === 'nov') return R.rand() < 0.5 ? 10 : 11; return 7 + Math.floor(R.rand() * 8); };
+
+/* ---------- кто за столом ---------- */
+C.zrnBusy = function (g) {
+  if (!K().ON || !canPlay(g) || !C.tlClass || !C.tlClass(g)) return false;
+  const p = (K().BUSY[C.timeName ? C.timeName(g) : 'день'] || 0.3) * (cls(g) === 'village' ? 0.85 : 1);
+  return (hsh('zrnbusy|' + g.camp + '|' + g.loc + '|' + slot(g)) % 1000) / 1000 < p;
+};
+C.zrnWho = function (g) {
+  let pool = []; try { pool = C.trkPool(g) || []; } catch (e) { pool = []; }
+  if (pool.length < 2) return [];
+  const w = p => (p.kind === 'own' && !p.rich ? 1.6 : p.kind === 'tl' ? 1.4 : p.kind === 'kv' ? 0.4 : 1) * (p.sex === 'f' ? 0.6 : 1) * (0.5 + (hsh('zrn|' + slot(g) + '|' + p.id) % 1000) / 1000);
+  const [lo, hi] = K().SEATS, want = lo + (hsh('zrnn|' + g.loc + '|' + slot(g)) % (hi - lo + 1));
+  return pool.map(p => [w(p), p]).sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1)).slice(0, Math.max(2, want)).map(x => x[1]);
+};
+C.zrnAnte = g => { let a = 10; try { a = C.trkAnte ? C.trkAnte(g, []) : 10; } catch (e) {} return r10(a * K().HIGH); };   // в весёлом доме ставки крупнее, чем за триньку в корчме
+C.zrnBanned = g => { const L = (S(g).loc || {})[g.loc]; return !!(L && L.ban && (g.day || 1) < L.ban); };
+const seatOf = (g, p, ante) => {
+  const key = g.camp + '|' + p.id, trait = p.shulerOpen ? 'shuler' : traitOf(key, p.rich);
+  const wi = p.wealth >= 2.5 ? 2 : p.wealth >= 1.5 ? 1 : 0, mul = 0.8 + ((hsh(key + '|zk|' + g.day) % 100) / 100) * 0.5;
+  const kosh = r10(ante * K().KOSH[wi] * mul);
+  return {pid: p.id, p, name: p.name, sex: p.sex, face: p.face, sub: p.sub, trait, kosh, kosh0: kosh, wins: 0, played: 0};
+};
+
+/* ---------- лог ---------- */
+const nar = (T, t) => { if (!t) return; T.log.push(t); if (T.log.length > 60) T.log.splice(0, T.log.length - 60); };
+const heroOf = (g, T) => alive(g).find(h => h.id === T.hid) || null;
+const nm = (T, i) => (i === 0 ? 'вы' : T.seats[i].name);
+const NM = (T, i) => (i === 0 ? 'Вы' : T.seats[i].name);
+const purse = (g, T, i) => (i === 0 ? (g.purse || 0) : T.seats[i].kosh);
+const add = (g, T, i, d) => { if (i === 0) g.purse = Math.max(0, (g.purse || 0) + d); else T.seats[i].kosh = Math.max(0, T.seats[i].kosh + d); };
+const others = (T, i) => T.seats.map((s, j) => j).filter(j => j !== i && !T.seats[j].gone);
+const richest = (T, ex) => T.seats.map((s, j) => j).filter(j => j && !ex.includes(j) && !T.seats[j].gone).sort((a, b) => T.seats[b].kosh - T.seats[a].kosh)[0];
+
+/* реплики */
+const SAY = {
+  call: {byv: ['«На {C}. Старые кости любят края».', '«{C}. Не первый год мечу»'], nov: ['«{C}! Её чаще всех кидают, верное дело»', '«Зову {C}, она самая ходкая»'], risk: ['«А пусть будет {C}!»', '«{C}, и будь что будет»']},
+  win: ['«Ну, кто ещё против руки?»', '«Кости меня любят»', '«Подставляй шапку, считать буду!»'],
+  lose: ['«Тьфу, нечистая…»', '«Отыграюсь, дай срок»', '«Забирайте, ироды»'],
+};
+const say = (T, i, ev, o) => { const s = T.seats[i]; if (!s || i === 0) return; let a = SAY[ev]; if (a && !Array.isArray(a)) a = a[s.trait === 'shuler' ? 'byv' : s.trait] || a.risk;
+  let t = pick(a); if (!t) return; Object.keys(o || {}).forEach(k => { t = t.split('{' + k + '}').join(o[k]); }); t = t.replace(/«([а-яё])/, (m, c) => '«' + c.toUpperCase()); nar(T, `${s.name}: ${t}`); };
+
+/* ---------- открыть стол ---------- */
+C.zrnOpen = function (g) {
+  if (!canPlay(g) || C.zrnBanned(g)) return null;
+  const who = C.zrnWho(g); if (!who.length) return null;
+  const ante = C.zrnAnte(g);
+  const seats = [{hero: 1, name: 'вы'}].concat(who.map(p => seatOf(g, p, ante)));
+  S(g).cur = {v: 1, loc: g.loc, camp: g.camp, day: g.day || 1, ante, seats, bank: 0, phase: 'seat', rounds: 0, watched: 0, log: [], won: 0};
+  nar(S(g).cur, pick(['В дальней горнице, за пологом, метают зернь: кожаный стаканчик, три костяных зара, серебро горкой под свечой. Девицы разносят мёд, и вам кивают на край лавки.',
+    'Зернь: три зара, банк в бархатном мешочке, а вокруг стола — гуляки, кто сидя, кто стоя за плечом. Место для вас найдётся.']));
+  return 'zrn_table';
+};
+C.zrnSit = function (g, hid) {
+  const T = T_(g); if (!T || T.phase !== 'seat') return {err: 'не время'};
+  const h = heroes(g).find(x => x.id === hid) || heroes(g)[0]; if (!h) return {err: 'некому сесть'};
+  if ((g.purse || 0) < T.ante * K().SIT_MIN) return {err: 'не хватает серебра'};
+  T.hid = h.id; T.purse0 = g.purse || 0; T.seats[0] = {hero: 1, name: h.name, sex: h.sex, face: h.portrait || ''};
+  try { if (C.trkSin) C.trkSin(g, h); } catch (e) {}
+  // кто первым мечет: каждый бросает одну кость
+  const one = T.seats.map(() => R.d(6)); let best = Math.max(...one), first = one.indexOf(best);
+  nar(T, 'Кто первым мечет — решает одна кость: ' + T.seats.map((s, i) => `${i === 0 ? 'у вас' : 'у ' + decl(s.name, s.sex).g} ${DIE[one[i]]}`).join(', ') + '.');
+  T.bank = first; nar(T, first === 0 ? 'Кости ваши: вы мечете первым.' : `Первым мечет ${T.seats[first].name}.`);
+  startRound(g, T); return {ok: 1};
+};
+
+/* ---------- круг ---------- */
+const startRound = (g, T) => {
+  T.r = {against: [], forH: 0, side: null, point: null, chance: null, bk: 0, load: false};
+  if (T.bank === 0) { T.phase = 'hbank'; return; }
+  const b = T.seats[T.bank], mul = K().BANK[Math.floor(R.rand() * K().BANK.length)], bk = r10(Math.min(b.kosh, T.ante * mul));
+  if (bk < T.ante * 2) { nar(T, `${b.name} пересчитывает медь и машет рукой: метать не на что. Кости идут дальше.`); return passDice(g, T); }
+  b.kosh -= bk; T.r.bk = bk; T.r.load = b.trait === 'shuler' && R.rand() < K().SHULER_P;
+  nar(T, `${b.name} берёт кости и кладёт в банк ${price(bk)}.`);
+  npcStakes(g, T);
+  T.phase = 'bet';
+};
+const room = T => T.r.bk - T.r.against.reduce((a, x) => a + x.amt, 0);
+const npcStakes = (g, T) => {
+  others(T, T.bank).filter(j => j).forEach(j => { const s = T.seats[j]; if (R.rand() > K().STAKE_P) return;
+    const amt = Math.min(r10(T.ante * pick([1, 1, 2, 3])), room(T), Math.floor(s.kosh / 10) * 10); if (amt < 10) return;
+    s.kosh -= amt; s.played++; T.r.against.push({i: j, amt}); });
+  const n = T.r.against.length; if (n) nar(T, n === 1 ? `Против руки ставит ${T.seats[T.r.against[0].i].name}.` : `Против руки ставят ${T.r.against.map(x => T.seats[x.i].name).join(', ')}.`);
+};
+/* ставка героя */
+C.zrnStake = function (g, kind, amt) {
+  const T = T_(g); if (!T || T.phase !== 'bet') return {err: 'не время'};
+  if (amt > (g.purse || 0)) return {err: 'не хватает серебра'};
+  if (kind === 'against') { if (amt > room(T)) return {err: 'банк не покроет'}; g.purse -= amt; T.r.against.push({i: 0, amt}); nar(T, `Вы ставите против руки ${price(amt)}.`); }
+  else if (kind === 'for') { if (!T.r.against.some(x => x.i)) return {err: 'не с кем биться'}; g.purse -= amt; T.r.forH = amt; nar(T, `Вы ставите за руку ${price(amt)}: бьётесь с теми, кто против.`); }
+  else nar(T, 'Вы пропускаете круг и смотрите.');
+  T.watched++;
+  throwNpc(g, T); return {ok: 1};
+};
+/* мечет местный */
+const throwNpc = (g, T) => { const c = callOf(T.seats[T.bank]); T.r.chance = c; say(T, T.bank, 'call', {C: SUMW[c]}); first(g, T); };
+/* мечет герой: банк, затем шанс */
+C.zrnHeroBank = function (g, amt) {
+  const T = T_(g); if (!T || T.phase !== 'hbank') return {err: 'не время'};
+  if (!amt) { nar(T, 'Вы отдаёте кости соседу.'); return passDice(g, T); }
+  if (amt > (g.purse || 0)) return {err: 'не хватает серебра'};
+  g.purse -= amt; T.r.bk = amt; nar(T, `Вы берёте кости и кладёте в банк ${price(amt)}.`); npcStakes(g, T);
+  if (!T.r.against.length) { nar(T, 'Против вашей руки никто не ставит. Банк возвращается к вам.'); g.purse += amt; T.r.bk = 0; T.phase = 'hbank'; T.idle = (T.idle || 0) + 1; return {ok: 1}; }
+  T.phase = 'call'; return {ok: 1};
+};
+C.zrnCanCheat = g => { const T = T_(g), h = T && heroOf(g, T); return !!(h && T.bank === 0 && T.phase === 'call' && (h.cls === 'tat' || (R.skill && R.skill(h, 'Ловкость рук') > 0))); };
+C.zrnCall = function (g, c, cheat) {
+  const T = T_(g); if (!T || T.phase !== 'call' || !(c >= 7 && c <= 14)) return {err: 'не время'};
+  T.r.chance = c; nar(T, `Вы загадываете ${SUMW[c]}.`);
+  if (cheat) { const h = heroOf(g, T), eye = Math.max(0, ...T.r.against.map(x => T.seats[x.i].trait === 'byv' || T.seats[x.i].trait === 'shuler' ? 2 : 0));
+    const r = R.check(h, 'dex', 'Ловкость рук', K().CHEAT_DC + eye + Math.floor((C.zoneLevel ? C.zoneLevel(g) : 1) / 3)); T.lastCheck = {ok: r.ok, what: 'Ловкость рук'};
+    if (!r.ok) return caught(g, T);
+    T.r.load = true; T.cheatOk = (T.cheatOk || 0) + 1; nar(T, 'Свинчатка сама ложится в ладонь: подмены никто не заметил.'); }
+  first(g, T); return {ok: 1};
+};
+/* первый бросок */
+const first = (g, T) => {
+  const loaded = T.r.load, c = T.r.chance; let r = roll3(), s = sum(r);
+  if (loaded && s !== c && (azar(s) || R.rand() < 0.5)) { r = roll3(); s = sum(r); if (T.bank === 0 && azar(s)) { r = roll3(); s = sum(r); } }
+  nar(T, `${NM(T, T.bank)} ${T.bank === 0 ? 'мечете' : sx(T.seats[T.bank], 'мечет', 'мечет')}: ${dice(r)} — ${SUMW[s]}.`);
+  if (s === c) return settle(g, T, true, 'Шанс с первого броска!');
+  if (azar(s)) return settle(g, T, false, 'Азар! Крайнее число — мечущий проиграл.');
+  T.r.point = s; nar(T, `Точка — ${SUMW[s]}. Теперь кто раньше: ${SUMW[s]} — рука выиграла, ${SUMW[c]} — проиграла.`);
+  T.phase = 'point';
+};
+/* боковое пари и розыгрыш точки */
+C.zrnSide = function (g, which, amt) {
+  const T = T_(g); if (!T || T.phase !== 'point') return {err: 'не время'};
+  if (which && amt) { if (amt > (g.purse || 0)) return {err: 'не хватает серебра'}; const opp = richest(T, [T.bank]); if (opp == null) return {err: 'не с кем биться'};
+    g.purse -= amt; T.r.side = {which, amt, opp}; nar(T, `Вы бьётесь об заклад с ${decl(T.seats[opp].name, T.seats[opp].sex).i} на ${price(amt)}: раньше выпадет ${SUMW[which === 'point' ? T.r.point : T.r.chance]}.`); }
+  roll(g, T); return {ok: 1};
+};
+const roll = (g, T) => {
+  const p = T.r.point, c = T.r.chance, shown = []; let n = 0, r, s;
+  for (;;) { r = roll3(); s = sum(r); n++; if (T.r.load && s === c && R.rand() < 0.7) { r = roll3(); s = sum(r); } if (s === p || s === c || n > 300) break; if (shown.length < 4) shown.push(dice(r)); }
+  const more = n - 1 - shown.length;
+  nar(T, (shown.length ? 'Кости летят: ' + shown.join(' · ') + (more > 0 ? ' … и ещё ' + (more === 1 ? 'раз' : more < 5 ? 'пару раз' : 'долго') : '') + '. ' : '') + `Наконец ${dice(r)} — ${SUMW[s]}.`);
+  if (T.r.side) { const sd = T.r.side, okS = (sd.which === 'point') === (s === p), o = T.seats[sd.opp];
+    if (okS) { g.purse += sd.amt * 2; o.kosh = Math.max(0, o.kosh - sd.amt); T.won += sd.amt; nar(T, `Заклад ваш: ${o.name} отсчитывает ${price(sd.amt)}.`); }
+    else { o.kosh += sd.amt; T.won -= sd.amt; nar(T, `Заклад проигран: ${o.name} сгребает вашу медь.`); } }
+  settle(g, T, s === p, s === p ? 'Точка! Рука выиграла.' : 'Шанс выпал раньше точки — рука проиграла.');
+};
+/* расчёт круга */
+const settle = (g, T, win, head) => {
+  nar(T, head); T.rounds++;
+  const b = T.bank, A = T.r.against, sumA = A.reduce((a, x) => a + x.amt, 0);
+  if (win) { add(g, T, b, T.r.bk + sumA); A.forEach(x => { if (x.i === 0) T.won -= x.amt; }); if (b === 0) T.won += sumA;
+    if (T.r.forH) { const o = richest(T, [b]); if (o != null) { const pay = Math.min(T.r.forH, T.seats[o].kosh); T.seats[o].kosh -= pay; g.purse += T.r.forH + pay; T.won += pay; nar(T, `За руку вы выиграли: ${T.seats[o].name} отдаёт ${price(pay)}.`); } else g.purse += T.r.forH; }
+    if (b) { T.seats[b].wins++; say(T, b, 'win'); }
+    T.r.bk = 0;
+    if (b && (T.seats[b].wins >= K().RETIRE_WINS && R.rand() < 0.5)) { nar(T, `${T.seats[b].name} забирает банк и сам отдаёт кости соседу.`); return passDice(g, T); }
+    if (b && T.r.load && notice(g, T)) return;
+    return startRound(g, T); }
+  A.forEach(x => { add(g, T, x.i, x.amt * 2); if (x.i === 0) T.won += x.amt; }); add(g, T, b, T.r.bk - sumA); if (b === 0) T.won -= sumA;
+  if (T.r.forH) { const o = richest(T, [b]); if (o != null) T.seats[o].kosh += T.r.forH; T.won -= T.r.forH; nar(T, 'Ставка за руку пропала.'); }
+  if (b) say(T, b, 'lose');
+  T.r.bk = 0; passDice(g, T);
+};
+const passDice = (g, T) => {
+  const n = T.seats.length; let j = T.bank;
+  for (let k = 1; k <= n; k++) { const x = (T.bank + k) % n; if (!T.seats[x].gone && (x === 0 || T.seats[x].kosh >= T.ante * 2)) { j = x; break; } }
+  if (j !== T.bank) { T.bank = j; nar(T, j === 0 ? 'Кости переходят к вам.' : `Кости переходят к ${decl(T.seats[j].name, T.seats[j].sex).d}.`); T.seats.forEach(s => { s.wins = 0; }); }
+  if (T.seats.filter((s, i) => i && !s.gone && s.kosh >= T.ante * 2).length < 1) { nar(T, 'Медь у местных кончилась: стол расходится.'); return endSession(g, T); }
+  knowCheck(g, T); startRound(g, T);
+};
+/* понаблюдав, герой замечает, что бывалые зовут крайние числа и выигрывают чаще */
+const knowCheck = (g, T) => {
+  const s = S(g); if (s.know || T.knowTried || T.rounds < K().KNOW_AFTER) return; T.knowTried = 1;
+  const h = heroOf(g, T); if (!h) return; const r = R.check(h, 'wis', null, K().KNOW_DC); T.lastCheck = {ok: r.ok, what: 'Мудрость'};
+  if (r.ok) { s.know = 1; nar(T, 'Вы присматриваетесь к столу и замечаете: кто постарше, всегда зовёт крайние числа — семь или четырнадцать, и рука у них держится дольше. А кто зовёт десятку, тот скоро отдаёт кости.'); }
+};
+/* шулер-местный: заметить свинчатку */
+const notice = (g, T) => {
+  const h = heroOf(g, T); if (!h || T.seats[T.bank].noticed) return false;
+  const r = R.check(h, 'wis', 'Поиск', K().SHULER_EYE); T.lastCheck = {ok: r.ok, what: 'Поиск'};
+  if (!r.ok) return false;
+  T.seats[T.bank].noticed = 1; T.phase = 'catch'; nar(T, `Кости у ${decl(T.seats[T.bank].name, T.seats[T.bank].sex).g} ложатся слишком послушно, а один зар после броска он прячет в кулак быстрее прочих. Свинчатка?`);
+  return true;
+};
+C.zrnCatch = function (g, yes) {
+  const T = T_(g); if (!T || T.phase !== 'catch') return {err: 'не время'};
+  const i = T.bank, s = T.seats[i];
+  if (!yes) { nar(T, 'Вы промолчали. Кости идут дальше своим чередом.'); startRound(g, T); return {ok: 1}; }
+  s.shulerOpen = 1; if (s.p) s.p.shulerOpen = 1; s.gone = 1; T.caughtShuler = 1;
+  const rest = others(T, i), part = Math.floor(s.kosh / Math.max(1, rest.length) / 10) * 10; rest.forEach(j => add(g, T, j, part)); s.kosh -= part * rest.length;
+  if (rest.includes(0)) T.won += part;
+  try { if (C.repAdd && nodeOf(g)) C.repAdd(g, g.loc, 1, 'вывели шулера за костями'); } catch (e) {}
+  if (s.trait === 'shuler' && R.rand() < 0.4) { nar(T, `Вы хватаете ${decl(s.name, s.sex).a} за руку — на стол катится зар со свинцом внутри. ${s.name} вскакивает и бьёт первым.`); T.phase = 'shfight'; return {ok: 1, fight: 1}; }
+  nar(T, `Вы хватаете ${decl(s.name, s.sex).a} за руку — на стол катится зар со свинцом внутри. Шулера выталкивают за дверь, а его медь делят на всех.`);
+  passDice(g, T); return {ok: 1};
+};
+const caught = (g, T) => {
+  const L = LS(g); L.ban = (g.day || 1) + K().BAN_DAYS; T.caught = 1;
+  try { if (C.repAdd && nodeOf(g)) C.repAdd(g, g.loc, -1, 'пойман со свинчаткой за костями'); } catch (e) {}
+  const w = T.r.against.map(x => x.i).filter(j => j)[0], wn = w ? T.seats[w].name : 'Сосед';
+  nar(T, `${wn} перехватывает вашу руку: «А ну, покажь зары!» Свинцовый зар катится по столу. Банк делят те, кто ставил против.`);
+  T.r.against.forEach(x => add(g, T, x.i, x.amt + Math.floor(T.r.bk / Math.max(1, T.r.against.length) / 10) * 10)); T.won -= T.r.bk; T.r.bk = 0;
+  T.phase = 'caught'; return {ok: 0, caught: 1};
+};
+/* конец */
+const endSession = (g, T) => {
+  if (T.done) { T.phase = 'end'; return; } T.done = 1; T.phase = 'end';
+  const L = LS(g, T.loc), net = (g.purse || 0) - (T.purse0 || 0); L.n++; L.net += net;
+  if (C.passH && T.rounds) try { C.passH(g, Math.max(0.5, Math.round(T.rounds * K().ROUND_H * 2) / 2)); } catch (e) {}
+  const res = T.res = {lines: []};
+  res.head = net > 0 ? `Вы встаёте из-за стола с прибытком: ${price(net)}.` : net < 0 ? `Зернь обошлась вам в ${price(-net)}.` : 'Вы встаёте из-за стола при своих.';
+  T.seats.forEach((x, i) => { if (!i || !x.played || !x.p || !C.trkRelAdd) return; let d = K().REL_PLAY; const d0 = x.kosh - x.kosh0;
+    if (net > 0 && d0 < -T.ante * 6) d = K().REL_HURT; else if (net > 0) d += 1;
+    if (T.caught) d = K().REL_CHEAT; if (T.caughtShuler && !x.shulerOpen) d += K().REL_SHULER; if (x.shulerOpen) d = -15;
+    try { C.trkRelAdd(g, x.p, d, 'зернь'); } catch (e) {} });
+  if (T.caughtShuler) res.lines.push('Про то, как вы вывели шулера, в корчме будут говорить ещё долго.');
+  if (net >= T.ante * 10) res.lines.push('Про удачливую руку на зерни быстро узнают — и не только те, с кем вы играли.');
+};
+C.zrnLeave = function (g) { const T = T_(g); if (!T) return; if (T.r && T.r.bk && T.bank === 0) { g.purse += T.r.bk; T.r.bk = 0; } endSession(g, T); };
+C.zrnFightSpec = function (g, kind) {
+  const T = T_(g), n = kind === 'shuler' ? 1 : Math.max(1, Math.min(3, T ? T.seats.filter((s, i) => i && !s.gone).length : 2));
+  let spec = null; const title = kind === 'shuler' ? 'Драка с шулером' : 'Драка за костями';
+  try { spec = C.tlFightSpec ? C.tlFightSpec(g, {id: 'zrn'}, {fist: 1, place: 'house', n, up: kind === 'shuler' ? 1 : 0, title}) : null; } catch (e) { spec = null; }
+  if (!spec) spec = {title, foes: ['tl_buyan'], field: C.fieldFor ? C.fieldFor('village', false) : null, place: 'корчма', tlIn: 'house', tlFist: 1, noHorse: 1};
+  spec.win = 'zrn_won'; spec.lose = 'zrn_lost'; spec.zrn = kind; spec.tlEv = null; return spec;
+};
+
+/* ---------- сцена ---------- */
+const SC = {};
+const ret = g => S(g).ret || 'kv_vesely';
+const amounts = (T, cap, ks) => { const out = []; ks.forEach(k => { const v = r10(T.ante * k); if (v <= cap && !out.includes(v)) out.push(v); }); return out; };
+SC.zrn_table = g => {
+  const T = T_(g);
+  if (!T) return {title: 'Зернь', bg: 'town', lines: [['n', 'Кости убраны, стол пуст.']], choices: [{t: 'Назад', zrn: 1, do: g2 => ret(g2)}]};
+  const lines = T.log.slice(-9).map(t => ['n', t]), ch = [], P = g.purse || 0;
+  const seatsLine = T.seats.map((s, i) => i === 0 ? null : `${s.name}${s.sub ? ', ' + s.sub : ''} — ${(TRAIT[s.shulerOpen ? 'shulerOpen' : s.trait] || TRAIT.risk)[s.sex === 'f' ? 1 : 0]}${s.gone ? ', ушёл' : ''}`).filter(Boolean);
+  if (T.phase !== 'end') lines.unshift(['n', 'За столом: ' + seatsLine.join('; ') + '.']);
+  const leave = {t: 'Встать из-за стола', zrn: 1, do: g2 => { C.zrnLeave(g2); return 'zrn_table'; }};
+  if (T.phase === 'seat') {
+    heroes(g).forEach(h => ch.push({t: `Сесть к столу: ${h.name}${C.faithOf && C.faithOf(h) === 'oko' ? ' (для давшего обет Оку азарт — грех)' : ''}`, zrn: 1, if: g2 => (g2.purse || 0) >= T.ante * K().SIT_MIN, off: 'не хватает серебра на игру', do: g2 => { C.zrnSit(g2, h.id); return 'zrn_table'; }}));
+    ch.push({t: 'Не садиться', zrn: 1, do: g2 => { S(g2).cur = null; return ret(g2); }});
+  } else if (T.phase === 'bet') {
+    const rm = room(T);
+    amounts(T, Math.min(rm, P), [1, 2, 4]).forEach(v => ch.push({t: `Против руки: ${price(v)}`, zrn: 1, do: g2 => { C.zrnStake(g2, 'against', v); return 'zrn_table'; }}));
+    if (T.r.against.some(x => x.i)) amounts(T, P, [1, 2]).forEach(v => ch.push({t: `За руку: ${price(v)}`, zrn: 1, do: g2 => { C.zrnStake(g2, 'for', v); return 'zrn_table'; }}));
+    ch.push({t: 'Пропустить круг, смотреть', zrn: 1, do: g2 => { C.zrnStake(g2, 'skip', 0); return 'zrn_table'; }});
+    ch.push(leave);
+  } else if (T.phase === 'hbank') {
+    amounts(T, P, K().HBANK).forEach(v => ch.push({t: `Метать: положить в банк ${price(v)}`, zrn: 1, do: g2 => { C.zrnHeroBank(g2, v); return 'zrn_table'; }}));
+    ch.push({t: 'Отдать кости соседу', zrn: 1, do: g2 => { C.zrnHeroBank(g2, 0); return 'zrn_table'; }});
+    ch.push(leave);
+  } else if (T.phase === 'call') {
+    if (S(g).know) lines.push(['n', 'Вы помните: бывалые зовут крайние числа.']);
+    for (let c = 7; c <= 14; c++) ch.push({t: `Загадать ${SUMW[c]}`, zrn: 1, do: g2 => { C.zrnCall(g2, c); return 'zrn_table'; }});
+    if (C.zrnCanCheat(g)) ch.push({t: `Метать свинчаткой на ${SUMW[14]} (Ловкость, Ловкость рук)`, zrn: 1, do: g2 => { C.zrnCall(g2, 14, true); return 'zrn_table'; }});
+  } else if (T.phase === 'point') {
+    const pt = T.r.point, cc = T.r.chance, v = amounts(T, P, [1, 2]);
+    v.forEach(a => ch.push({t: `Об заклад, что раньше ${SUMW[pt]}: ${price(a)}`, zrn: 1, do: g2 => { C.zrnSide(g2, 'point', a); return 'zrn_table'; }}));
+    v.forEach(a => ch.push({t: `Об заклад, что раньше ${SUMW[cc]}: ${price(a)}`, zrn: 1, do: g2 => { C.zrnSide(g2, 'chance', a); return 'zrn_table'; }}));
+    ch.push({t: T.bank === 0 ? 'Метать дальше' : 'Смотреть, как мечут', zrn: 1, do: g2 => { C.zrnSide(g2, null, 0); return 'zrn_table'; }});
+  } else if (T.phase === 'catch') {
+    const s = T.seats[T.bank];
+    ch.push({t: `Схватить ${decl(s.name, s.sex).a} за руку`, zrn: 1, do: g2 => { const r = C.zrnCatch(g2, true); if (r && r.fight) return {battle: C.zrnFightSpec(g2, 'shuler')}; return 'zrn_table'; }});
+    ch.push({t: 'Промолчать', zrn: 1, do: g2 => { C.zrnCatch(g2, false); return 'zrn_table'; }});
+  } else if (T.phase === 'shfight') {
+    ch.push({t: 'Драться', zrn: 1, do: g2 => ({battle: C.zrnFightSpec(g2, 'shuler')})});
+  } else if (T.phase === 'caught') {
+    ch.push({t: 'Отбиваться', zrn: 1, do: g2 => { const spec = C.zrnFightSpec(g2, 'cheat'); endSession(g2, T_(g2)); return {battle: spec}; }});
+    ch.push({t: 'Бросить всё и уйти под свист', zrn: 1, do: g2 => { endSession(g2, T_(g2)); S(g2).cur = null; return ret(g2); }});
+  } else {
+    if (T.res) { lines.push(['n', T.res.head]); T.res.lines.forEach(x => lines.push(['n', x])); }
+    ch.push({t: 'Отойти от стола', zrn: 1, do: g2 => { S(g2).cur = null; return ret(g2); }});
+  }
+  ch.forEach(c => { c.free = 1; });
+  const node = nodeOf(g);
+  return {title: 'Зернь' + (node && node.name ? ' — ' + node.name : ''), bg: 'town', art: 'tavern_night_song', lines, choices: ch, check: T.lastCheck || null};
+};
+const afterFight = (g, win) => {
+  const T = T_(g); if (!T || T.fightDone) return; T.fightDone = 1;
+  if (T.caught) nar(T, win ? 'Вы отмахались и ушли, но в эту корчму вам теперь лучше не соваться с костями.' : 'Вас выкинули за порог, помятых и без медного гроша из банка.');
+  else { nar(T, win ? 'Шулер лежит под лавкой, корчма одобрительно гудит.' : 'Шулер вывернулся и сбежал, но его медь осталась на столе.'); try { if (win && C.repAdd && nodeOf(g)) C.repAdd(g, g.loc, 1, 'побили шулера в корчме'); } catch (e) {} }
+  endSession(g, T);
+};
+SC.zrn_won = g => { afterFight(g, true); return SC.zrn_table(g); };
+SC.zrn_lost = g => { afterFight(g, false); return SC.zrn_table(g); };
+{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && /^zrn_/.test(String(id)) && sc.raw) { sc.choices = (sc.choices || []).filter(c => c.zrn); sc.people = []; } } catch (e) {} return sc; }; }
+Object.entries(SC).forEach(([id, sc]) => { FREE.scenes[id] = sc; });
+Object.values(C.CAMPS).forEach(c => { if (c && c.scenes && c !== FREE) Object.entries(SC).forEach(([id, sc]) => { if (!c.scenes[id]) c.scenes[id] = sc; }); });
+
+/* ---------- весёлый дом: кнопка «Метать зернь» (и в семейном режиме, где вместо девиц — игра) ---------- */
+const zrnChoice = g => {
+  const T = T_(g); if (T && (T.loc !== g.loc || T.camp !== g.camp || T.phase === 'end')) S(g).cur = null;
+  if (T_(g)) return {t: 'Вернуться к костям', fam: 1, free: 1, go: 'zrn_table'};
+  if (C.zrnBanned(g)) return {t: 'Зернь', fam: 1, dis: 'со свинчаткой здесь вас помнят — к костям не пустят'};
+  if (!C.zrnBusy(g)) return {t: 'Зернь', fam: 1, dis: 'кости пока никто не мечет — гуляки сходятся к ночи'};
+  const who = C.zrnWho(g); if (!who.length) return null;
+  const names = who.map(p => p.name.split(' ')[0]);
+  return {t: `Метать зернь: за столом ${names.slice(0, -1).join(', ')} и ${names[names.length - 1]}`, fam: 1, free: 1, do: g2 => { g2.kvLast = null; S(g2).ret = 'kv_vesely'; return C.zrnOpen(g2) || 'kv_vesely'; }};
+};
+{ const so2 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so2.apply(this, arguments);
+  try { if (id === 'kv_vesely' && sc && Array.isArray(sc.choices) && canPlay(g) && K().ON && !g.kvLast && !g.kvWho) { const c = zrnChoice(g);
+      if (c) { c.label = c.t; c.i = 9001; if (c.dis) delete c.do;   /* сцена уже собрана: своя метка и номер выбора (C.choose ищет по i) */
+        sc.choices = sc.choices.slice(); const out = sc.choices.findIndex(x => /^(Уйти|Назад)/.test(String(x.t || x.label || ''))); if (out >= 0) sc.choices.splice(out, 0, c); else sc.choices.push(c); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; }; }
+/* старый стол в другом месте или дне — закрыть */
+{ const ps0 = C.pass; if (ps0) C.pass = function (g) { const r = ps0.apply(this, arguments); try { const T = T_(g); if (T && (g.day || 1) - (T.day || 0) > 1) { if (!T.done) C.zrnLeave(g); g.zrn.cur = null; } } catch (e) {} return r; }; }
+
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* bed_seq.js */
 /* Колдовство — ночь по порядку (Ник 11.12: «после кнопки „Уснуть“ постельные разговоры появляются снова; последовательность
    сна / близости / постельных разговоров / выбора ребёнка нарушена. Изучи связку»).
