@@ -53297,7 +53297,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120500"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120500"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120500"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120500"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120500"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612120503"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612120503"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612120503"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612120503"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612120503"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58555,7 +58555,10 @@ function drawHero(u, p, H0) {
       if (tpN) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(IMG.nudes, tpN[0], tpN[1], tpN[2], tpN[3], x0, y0, Wd, H); const k0 = window.__tpCut != null ? window.__tpCut : 0.47;
         ctx.drawImage(IMG.bikini, nbr[0], nbr[1] + nbr[3] * k0, nbr[2], nbr[3] * (1 - k0), x0, y0 + H * k0, Wd, H * (1 - k0)); ctx.imageSmoothingQuality = sm0; }
       else if (nbr) { const sm0 = ctx.imageSmoothingQuality; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(nbImg, nbr[0], nbr[1], nbr[2], nbr[3], x0, y0, Wd, H); ctx.imageSmoothingQuality = sm0; }   // чёткое голое тело поверх кадра
-      if (hc.hi) { const q = hc.hi, sm = ctx.imageSmoothingQuality, up = umm && nbr ? (window.__mUp != null ? window.__mUp : 0.11) * (q.Hr || q.H) : 0;   /* Ник 11.12: «шеи проверь» — у мужчин в полотенце плечи выше, голову поднять на шею */ ctx.imageSmoothingQuality = 'high'; ctx.drawImage(q.cv, x0 + (q.X - hc.px) * Wd / a[2], y0 + (q.Y - hc.py - up) * H / a[3], q.W * Wd / a[2], q.H * H / a[3]); ctx.imageSmoothingQuality = sm; } }
+      if (hc.hi) { const q = hc.hi, sm = ctx.imageSmoothingQuality, up = umm && nbr ? (window.__mUp != null ? window.__mUp : 0.11) * (q.Hr || q.H) : 0;
+        /* Ник 12.12: «у голов новых лишние шеи» — старый обрубок шеи тела торчал из-за новой головы (светлый «воротник»). Всё тело выше подбородка — стираем, голова сама несёт шею */
+        if (u.__doll && !window.__noNeckCut) { const kx = Wd / a[2], ky = H / a[3], ex = x0 + (q.ex - hc.px) * kx, ey = y0 + (q.ey - hc.py - up) * ky, ed = q.ed * kx, chin = ey + (window.__neckCut || 1.5) * ed;   // затылок (сзади, влево) — шире, горло спереди прикрыто самой головой
+          ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(ex - 2.3 * ed, ey - 5 * ed, 3.3 * ed, chin - (ey - 5 * ed)); ctx.restore(); }   /* Ник 11.12: «шеи проверь» — у мужчин в полотенце плечи выше, голову поднять на шею */ ctx.imageSmoothingQuality = 'high'; ctx.drawImage(q.cv, x0 + (q.X - hc.px) * Wd / a[2], y0 + (q.Y - hc.py - up) * H / a[3], q.W * Wd / a[2], q.H * H / a[3]); ctx.imageSmoothingQuality = sm; } }
     else if (tc) blitAt(tc, [0, 0, a[2], a[3]], x0, y0, Wd, H); else blitAt(IMG.heroes, a, x0, y0, Wd, H); };
   body();
   /* Ник 11.12: соски — центры нижних округлостей груди; у кадров по стати (и голых) известны из разметки тела (atlas.nip) */
@@ -58908,7 +58911,7 @@ function wearSprite(fname, a, src, L) {
   } catch (e) { out = null; }
   if (WEAR_CACHE.size > 400) WEAR_CACHE.clear(); WEAR_CACHE.set(key, out); return out;
 }
-const H2_SCALE = {m: 1, f: 0.8};   // Ник 12.12: женские головы были крупнее мужских — кукольные
+const H2_SCALE = {m: 1, f: 0.8}, H2_DROP = {m: 0, f: 0.22};   // Ник 12.12: женские головы были крупнее мужских — кукольные
 const H2_REF = {m: [91.7, 108.3, 139.3, 110], f: [83.7, 110, 138.7, 110.7]};   // глаза на шаблонах hg1 / hg13 (по ним садим новую голову на шею)
 const PPL_TAG = {stepnyak: 'steppe', gorets: 'mtn', loss: 'north', terak: 'north', yuzhnober: 'south', parnass: 'south'};
 const ROW_TAG = {1: ['0', 'sh'], 2: ['b', 'sh'], 3: ['L', 'md'], 4: ['s', 'ln'], 5: ['b', 'bd'], 6: ['s', 'md'], 7: ['b', 'md'], 8: ['L', 'bd'], 9: ['', 'ln'], 10: ['', 'ln'], 11: ['', 'ln'], 12: ['', 'md'], 13: ['', 'sh'], 14: ['', 'md']};
@@ -58983,7 +58986,8 @@ function headComp(u, L, fname, a, tc) {
       const k0 = f * (R0[2] - R0[0]) / Math.max(8, e[2] - e[0]), X0 = px + hx + (R0[0] + R0[2]) / 2 * f - (e[0] + e[2]) / 2 * k0, Y0 = py + hy + (R0[1] + R0[3]) / 2 * f - (e[1] + e[3]) / 2 * k0;
       /* Ник 12.12: «проверь пропорции голов» — женские головы с листа выходили крупнее мужских на четверть и больше (кукольные). Уменьшаем, держа подбородок на шее */
       const sH = (window.__h2s || H2_SCALE)[/^f_|^vedunya$/.test(L.base) ? 'f' : 'm'], ax = (e[0] + e[2]) / 2, ay = (e[1] + e[3]) / 2 + 1.3 * (e[2] - e[0]);
-      const k = k0 * sH, X = X0 + ax * k0 - ax * k, Y = Y0 + ay * k0 - ay * k;
+      const dropK = (window.__h2drop || H2_DROP)[/^f_|^vedunya$/.test(L.base) ? 'f' : 'm'];   /* Ник 12.12: «лишние шеи» — женская голова чуть ниже, на шею */
+      const k = k0 * sH, X = X0 + ax * k0 - ax * k, Y = Y0 + ay * k0 - ay * k + dropK * (e[2] - e[0]) * k;
       hi = {cv: nh.cv, X, Y, W: nh.cv.width * k, H: nh.cv.height * k, Hr: hh, ex: X + (e[0] + e[2]) / 2 * k, ey: Y + (e[1] + e[3]) / 2 * k, ed: (e[2] - e[0]) * k}; } catch (e) { hi = null; }
     else if (u.__doll && HT[hgk]) try { const hv = tileCv(hgk), hxx = hv.getContext('2d'), hd0 = hxx.getImageData(0, 0, hv.width, hv.height);
       const hm0 = tileCv('m' + hgk).getContext('2d').getImageData(0, 0, hv.width, hv.height); recolorHair(hd0.data, hm0.data, hp.hair, (ATLAS.headlum && ATLAS.headlum.hg && ATLAS.headlum.hg[hgk]) || (ATLAS.headlum && ATLAS.headlum.sheet) || 0.32);   // у листа Gemini волосы светлее — своя опорная яркость
