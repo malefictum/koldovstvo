@@ -29322,7 +29322,7 @@ C.walkActsX.push((S, u, out, g) => { const Wk = S.walk; if (!Wk || !Wk.dg || Wk.
     if (k === 'any') add(c.label, c.label, '', dis);
     else if ((k === 'exit' || k === 'door') && cor && sides.has(sideTo(c.dgTo != null ? c.dgTo : c.dgDoor))) add(c.label, c.label, '', dis);
     else if (k === 'listen' && cor) add('Прислушаться у хода', c.label, c.label, dis);
-    else if (k === 'feat') { const x = featCell(S, c.label, room); if (x && B.dist(u, x) <= 2) add(c.label, c.label, '', dis); } });
+    else if (k === 'feat') { const x = featCell(S, c.label, room); if (x && B.dist(u, x) <= 2 && (!C.markSeen || !x.wf || C.markSeen(g, x))) add(c.label, c.label, '', dis); } });
   // у двери с напарником: каждый может навалиться сам (Ник 8.12) — кнопка от его имени, бросает он
   if (cor) { const doorSide = L.some(c => c.dgDoor != null && sides.has(sideTo(c.dgDoor)));
     if (doorSide) S.units.filter(m => m !== u && m.side === 'party' && m.ref && !m.dead && !m.down && m.c != null && B.dist(u, m) <= 3 && (g.mercs || []).includes(m.ref)).forEach(m => {
