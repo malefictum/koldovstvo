@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130032"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130032"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130032"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130032"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130032"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130039"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130039"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130039"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130039"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130039"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56143,7 +56143,7 @@ function paintBust(sface, nu) { if (!nu || bustKeep(sface)) return; const cv = $
   try { const b = dollBust(nu, cv.width); if (!b) return; const x = faceCtx(cv); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(b, 0, 0, cv.width, cv.height); cv.__bust = 1; } catch (e) { if (C.BF_DEBUG) console.error(e); } }
 window.__bustOf = (sf, emo) => { const u = npcDollUnit(sf); if (u.look && window.__crisp) u.look = window.__crisp(u.look, u.sex); u.__emo = emo || 'n'; return {keep: bustKeep(sf), cv: dollBust(u, 192), old: face(sf.id, 192)}; };   // проверка
 function dollCrop(u, W, H, flip, nofade) {
-  const key = JSON.stringify([u.look, u.portrait, u.civAge, flip, W, H, !!nofade, u.__emo || "", !!(IMG.heads2 && IMG.heads2m)]); if (DOLL_CACHE.has(key)) return DOLL_CACHE.get(key);
+  const key = JSON.stringify([u.look, u.portrait, u.civAge, flip, W, H, !!nofade, u.__emo || "", !!(IMG.heads2 && IMG.heads2m), !!u.__mnude]); if (DOLL_CACHE.has(key)) return DOLL_CACHE.get(key);
   const off = document.createElement('canvas'); off.width = 520; off.height = 1100; const FH = 940;
   const uu = Object.assign({side: 'hero', pose: 'stand'}, u, {face: flip ? -1 : 1, __doll: 1}), noHC = window.__kldvNoHC; window.__kldvNoHC = 1;
   try { window.__kldv.drawHero(off, uu, 260, 1100 * 0.95 - FH / 4.3, FH); } finally { window.__kldvNoHC = noHC; }
@@ -56341,6 +56341,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
   if (pose === 'fours') { pose = 'behind'; try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LL = IMG.fours && foursLayers(mu, wu); if (LL) { paintFours(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'fours'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 12.12: на четвереньках */
   if ((pose === 'kneelBehind' || (pose === 'behind' && window.__lieOn)) && IMG.lie && ATLAS.lie && ATLAS.lie.kneel_kb0) { pose = 'behind'; try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LL = kbLayers(mu, wu); if (LL) { paintKneelBehind(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'kneelBehind'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }
   if (pose === 'astride') { try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LL = lieLayers(mu, wu); if (LL) { paintAstride(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = pose; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } pose = 'behind'; }
+  if (pose === 'face' && !bedS) { delete hu.__mnude; if (nu) delete nu.__mnude; }   /* Ник 13.12: «мужика без гениталий не показывать — хоть прикрыть»: лицом к нам он в полотенце; сзади и в постели пах и так скрыт */
   const cvn = nu ? dollCrop(nu, W * 2, H * 2, pose !== 'behind', sexS) : null; NW = cvn ? Math.round(cvn.width / 2) : W;   // ширина собеседника — герой встаёт рядом, а не поверх
   const partyM = !nu && !bed && (!bath || bathWait) && !sexS && (g.mercs || []).some(m => m && !m.dead);
   const hf = hero.sex === 'f', hc0 = dollCrop(hu, W * 2, H * 2, partyM, sexS && !!nu);   /* с отрядом — все смотрят влево, в сцену */
