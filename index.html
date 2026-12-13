@@ -41913,13 +41913,13 @@ const C = G.C; if (!C) return;
 const T = C.MUSIC_TRACKS = C.MUSIC_TRACKS || {};
 const CH = {Dm: ['d4 f4 a4', 'd2', 'a2'], Am: ['a3 c4 e4', 'a2', 'e2'], C: ['c4 e4 g4', 'c2', 'g2'], F: ['f3 a3 c4', 'f2', 'c3'], G: ['g3 b3 d4', 'g2', 'd2'],
   Em: ['e3 g3 b3', 'e2', 'b2'], D: ['d4 f#4 a4', 'd2', 'a2'], A: ['a3 c#4 e4', 'a2', 'e2'], Bm: ['b3 d4 f#4', 'b1', 'f#2'], E: ['e3 g#3 b3', 'e2', 'b2'],
-  Gm: ['g3 a#3 d4', 'g2', 'd2'], Cm: ['c4 d#4 g4', 'c2', 'g2'], Fm: ['f3 g#3 c4', 'f2', 'c3'], Bb: ['a#3 d4 f4', 'a#1', 'f2']};
+  Gm: ['g3 a#3 d4', 'g2', 'd2'], B: ['b3 d#4 f#4', 'b1', 'f#2'], 'F#': ['f#3 a#3 c#4', 'f#2', 'c#3'], Cm: ['c4 d#4 g4', 'c2', 'g2'], Fm: ['f3 g#3 c4', 'f2', 'c3'], Bb: ['a#3 d4 f4', 'a#1', 'f2']};
 const len = s => s.trim().split(/\s+/).reduce((a, t) => a + (/:(\d+)$/.test(t) ? +t.split(':').pop() : 0), 0);
 const dlen = s => s.trim().split(/\s+/).reduce((a, t) => a + (+(t.slice(1)) || 1), 0);
 /* o: {title, bpm, bar (16|12), bars: [...], prog: 'Dm C ...', drum: 'k4 h4 ...' | null, slow, key, gain, dance} */
 function song(id, o) {
   try {
-    const bar = o.bar || 16, P = o.prog.split(' ');
+    const bar = o.bar || 16; if (o.drumOnly) { o.bars = Array(8).fill('r:' + bar); o.prog = Array(8).fill('C').join(' '); } const P = o.prog.split(' ');
     o.bars.forEach((b, i) => { if (len(b) !== bar) throw new Error(`${id}: такт ${i + 1} — ${len(b)} шагов, надо ${bar}`); });
     if (P.length !== o.bars.length) throw new Error(`${id}: аккордов ${P.length}, тактов ${o.bars.length}`);
     if (o.drum && dlen(o.drum) !== bar) throw new Error(`${id}: бубен ${dlen(o.drum)} шагов, надо ${bar}`);
@@ -41927,10 +41927,10 @@ function song(id, o) {
     const bass = k => { const [, r, f] = CH[k]; return bar === 12 ? `${r}:4 ${f}:4 ${f}:4` : o.slow ? `${r}:8 ${f}:8` : `${r}:4 ${f}:4 ${r}:4 ${f}:4`; };
     const pat = {M: (o.gl ? o.gl + ' ' : '') + o.bars.join(' '), S: P.map(strum).join(' '), B: P.map(bass).join(' ')};
     if (o.drum) pat.D = Array(o.bars.length).fill(o.drum).join(' ');
-    const sec = {A: {p1: 'M', p2: 'S', tr: 'B'}, A2: {p1: o.slow ? 'M' : 'M^12@v10', p2: o.slow ? '=p1/4/.3' : 'S', tr: 'B'}};
+    const sec = o.drumOnly ? {A: {}, A2: {}} : {A: {p1: 'M', p2: 'S', tr: 'B'}, A2: {p1: o.slow || o.inst ? 'M' : 'M^12@v10', p2: o.slow ? '=p1/4/.3' : 'S', tr: 'B'}};
     if (o.drum) { sec.A.nz = 'D'; sec.A2.nz = 'D'; }
     T['song_' + id] = {title: o.title, src: 'свой напев гусляра', key: o.key || '', bpm: o.bpm, div: 4, rev: o.slow ? 0.35 : 0.16, gain: o.gain || (o.slow ? 0.8 : 0.5), song: 1,
-      ch: {p1: {w: 'pulse', duty: 1, vol: 0.15, env: 'pl', pan: -0.15, vib: o.slow ? [0.4, 9, 4.5] : undefined},
+      ch: {p1: o.inst === 'gudok' ? {w: 'pulse', duty: 2, vol: 0.12, env: 'org', pan: -0.15, vib: [0.5, 9, 5.5]} : o.inst === 'dudka' ? {w: 'pulse', duty: 0, vol: 0.13, env: 'pad', pan: -0.1, vib: [0.6, 9, 5]} : {w: 'pulse', duty: 1, vol: 0.15, env: 'pl', pan: -0.15, vib: o.slow ? [0.4, 9, 4.5] : undefined},
         p2: {w: 'pulse', duty: 0, vol: o.slow ? 0.07 : 0.06, env: o.slow ? 'pl' : 'st', pan: 0.3},
         tr: {w: 'tri', vol: o.slow ? 0.22 : 0.3}, nz: {w: 'noise', vol: 0.12, pan: 0.1}},
       pat, sec, intro: '', loop: 'A A2'};
@@ -41989,17 +41989,131 @@ song('nasmeh', {title: 'Насмешка', key: 'соль минор', bpm: 132,
 song('nastroy', {title: 'Гусляр подкручивает колки', key: 'ре', bpm: 70, slow: 1, prog: 'D D A D',
   bars: ['d4:4 r:4 a4:4 r:4', 'd5:2 a4:2 d5:2 a4:2 d5:8', 'e4:4 r:2 e4:2 a4:4 r:4', 'f#4:2 g4:2 a4:4 d4:8']});
 
+/* ---------- что поёт и играет сам герой (guslyar_art.js: роды песен, наигрыши; tavern_dance.js: выученные песни и пляски) ---------- */
+const DN = 'k2 h2 S2 h2 k2 h2 S2 h2';
+song('r_plyas', {title: 'Ой, ходила да по улице', key: 'ре мажор', bpm: 144, prog: 'D A D A D G A D', drum: DN,
+  bars: ['f#4:2 a4:2 a4:2 f#4:2 a4:2 b4:2 a4:4', 'g4:2 e4:2 e4:2 c#4:2 e4:2 f#4:2 e4:4', 'f#4:2 a4:2 d5:2 d5:2 c#5:2 b4:2 a4:4', 'g4:2 f#4:2 e4:2 c#4:2 d4:4 d4:4',
+    'a4:1 b4:1 a4:2 f#4:2 a4:2 d5:4 a4:4', 'b4:2 c#5:2 d5:2 b4:2 g4:4 b4:4', 'a4:2 g4:2 f#4:2 e4:2 c#4:2 e4:2 a4:4', 'd5:4 a4:4 d4:8']});
+song('r_zhal', {title: 'Жалобная', key: 'ми минор', bpm: 62, slow: 1, prog: 'Em Am D G C Am B Em',
+  bars: ['e4:6 f#4:2 g4:4 e4:4', 'a4:6 g4:2 f#4:4 e4:4', 'f#4:4 a4:4 d5:4 c5:2 b4:2', 'b4:8 g4:8', 'c5:6 b4:2 a4:4 g4:4', 'a4:4 c5:4 b4:4 a4:4', 'g4:4 f#4:2 e4:2 d#4:4 f#4:4', 'e4:16']});
+song('r_star', {title: 'Старина', key: 'соль дорийский', bpm: 68, slow: 1, prog: 'Gm F Gm Dm Bb F Dm Gm',
+  bars: ['g4:4 g4:4 a4:4 a#4:4', 'a4:4 g4:2 f4:2 a4:8', 'a#4:4 c5:4 a#4:2 a4:2 g4:4', 'f4:4 d4:4 f4:8', 'd5:4 d5:2 c5:2 a#4:4 a4:4', 'c5:4 a4:4 f4:8', 'a4:4 a#4:2 a4:2 f4:4 e4:4', 'g4:16']});
+song('r_svad', {title: 'Величальная', key: 'фа мажор', bpm: 88, prog: 'F C F Bb F C C F', drum: 'k4 h4 S4 h4',
+  bars: ['c4:4 f4:4 f4:2 g4:2 a4:4', 'g4:4 e4:4 c4:8', 'a4:4 a4:2 a#4:2 c5:4 a4:4', 'a#4:4 d5:4 a#4:8', 'c5:4 a4:2 f4:2 a4:4 c5:4', 'g4:4 a4:2 g4:2 e4:8', 'g4:4 a#4:4 a4:2 g4:2 e4:4', 'f4:8 c4:4 f4:4']});
+song('r_vesn', {title: 'Веснянка', key: 'ля минор', bpm: 96, prog: 'Am C G Am Am C G Am', drum: 'k4 .4 S4 .4',
+  bars: ['a4:2 c5:2 c5:4 a4:2 c5:2 c5:4', 'e5:4 d5:2 c5:2 e5:8', 'd5:2 c5:2 b4:2 g4:2 d5:4 b4:4', 'c5:2 b4:2 a4:4 a4:8', 'e5:2 e5:2 g5:4 e5:2 d5:2 c5:4', 'e5:4 g4:4 c5:8', 'd5:2 b4:2 g4:2 b4:2 d5:4 b4:4', 'a4:4 e4:4 a4:8']});
+song('r_ded', {title: 'Дедова песня', key: 'ре минор', bpm: 58, slow: 1, prog: 'Dm Gm A Dm Dm Gm A Dm',
+  bars: ['d4:8 f4:4 e4:4', 'd4:4 g4:4 a#4:4 a4:4', 'a4:6 g4:2 e4:4 c#4:4', 'd4:16', 'f4:4 a4:4 d5:4 c5:4', 'a#4:4 a4:4 g4:8', 'e4:4 g4:4 f4:2 e4:2 c#4:4', 'd4:16']});
+song('r_kolyad', {title: 'Колядка', key: 'до мажор', bpm: 108, prog: 'C G C F C G G C', drum: 'k2 h2 h2 h2 S2 h2 h2 h2',
+  bars: ['c5:2 c5:2 c5:2 d5:2 e5:4 c5:4', 'd5:2 d5:2 d5:2 c5:2 b4:4 g4:4', 'e5:2 e5:2 f5:2 e5:2 d5:2 c5:2 e5:4', 'a4:4 c5:4 f5:8', 'e5:2 d5:2 c5:2 e5:2 g5:4 e5:4', 'd5:2 c5:2 b4:2 d5:2 g4:8', 'b4:2 c5:2 d5:2 b4:2 g4:2 a4:2 b4:4', 'c5:4 g4:4 c5:8']});
+song('i_gusli', {title: 'Наигрыш на гуслях', key: 'соль мажор', bpm: 100, prog: 'G C G D G C D G',
+  bars: ['g4:2 b4:2 d5:2 g5:2 d5:2 b4:2 g4:2 b4:2', 'e4:2 g4:2 c5:2 e5:2 c5:2 g4:2 e4:2 g4:2', 'g4:2 b4:2 d5:2 b4:2 a4:2 b4:2 g4:4', 'f#4:2 a4:2 d5:2 f#5:2 e5:2 d5:2 c5:2 a4:2',
+    'b4:2 d5:2 g5:4 f#5:2 e5:2 d5:4', 'c5:2 e5:2 g5:4 e5:2 c5:2 a4:4', 'd5:2 c5:2 b4:2 a4:2 f#4:2 a4:2 d5:4', 'g4:2 d4:2 g4:4 g4:8']});
+song('i_gudok', {title: 'Наигрыш на гудке', key: 'ре миксолидийский', bpm: 132, inst: 'gudok', prog: 'D C D A D C A D', drum: DN,
+  bars: ['d5:2 a4:2 d5:2 e5:2 f#5:2 e5:2 d5:4', 'c5:2 g4:2 c5:2 d5:2 e5:2 d5:2 c5:4', 'd5:2 f#5:2 a5:2 f#5:2 e5:2 d5:2 e5:4', 'a4:2 c#5:2 e5:2 c#5:2 a4:4 a4:4',
+    'f#5:2 f#5:1 g5:1 f#5:2 e5:2 d5:2 e5:2 f#5:4', 'e5:2 c5:2 g4:2 c5:2 e5:2 g5:2 e5:4', 'c#5:2 e5:2 a4:2 c#5:2 e5:2 d5:2 c#5:4', 'd5:4 a4:4 d5:8']});
+song('i_dudka', {title: 'Наигрыш на дудке', key: 'ля минор', bpm: 84, inst: 'dudka', slow: 1, prog: 'Am G Am Em Am G Em Am',
+  bars: ['e5:6 d5:2 c5:4 a4:4', 'b4:4 d5:4 g4:8', 'a4:4 c5:2 e5:2 a5:4 g5:4', 'e5:8 b4:8', 'c5:4 e5:4 a5:4 g5:2 e5:2', 'd5:4 b4:4 g4:8', 'e5:2 d5:2 b4:2 g4:2 e4:4 g4:4', 'a4:16']});
+song('i_buben', {title: 'Бубен', bpm: 120, drumOnly: 1, drum: 'k2 h1 h1 S2 o2 k2 h1 h1 S2 h2'});
+/* выученные у гудошника */
+song('t_kovyl', {title: 'Не шуми, ковыль', key: 'си минор', bpm: 64, slow: 1, prog: 'Bm A G Bm Bm Em F# Bm',
+  bars: ['f#4:6 e4:2 d4:4 b3:4', 'c#4:4 e4:4 a4:8', 'g4:4 f#4:2 e4:2 d4:4 b3:4', 'd4:4 c#4:4 b3:8', 'b4:6 a4:2 f#4:4 d4:4', 'e4:4 g4:4 b4:8', 'a#4:4 g4:2 f#4:2 e4:4 c#4:4', 'b3:16']});
+song('t_charka', {title: 'Чарка по кругу', key: 'соль миксолидийский', bpm: 138, prog: 'G F G D G F D G', drum: DN,
+  bars: ['g4:2 b4:2 d5:2 b4:2 g4:2 b4:2 d5:4', 'f5:2 e5:2 d5:2 c5:2 a4:2 c5:2 f4:4', 'g4:2 a4:2 b4:2 c5:2 d5:2 e5:2 d5:4', 'c5:2 a4:2 f#4:2 a4:2 d5:4 d4:4',
+    'b4:1 c5:1 d5:2 b4:2 g4:2 d5:2 g5:2 d5:4', 'c5:2 f5:2 c5:2 a4:2 f4:4 a4:4', 'd5:2 c5:2 a4:2 f#4:2 a4:2 c5:2 a4:4', 'g4:4 d4:4 g4:8']});
+song('t_melnica', {title: 'Как у старой мельницы', key: 'до мажор', bpm: 120, prog: 'C G C G F C G C', drum: 'k2 .2 S2 .2 k2 k2 S4',
+  bars: ['c5:2 g4:2 e4:2 g4:2 c5:4 c5:4', 'b4:2 g4:2 d4:2 g4:2 b4:4 b4:4', 'c5:2 d5:2 e5:2 c5:2 g4:4 e4:4', 'd4:2 f4:2 b4:2 d5:2 g4:8',
+    'a4:2 c5:2 f5:2 c5:2 a4:4 f4:4', 'e4:2 g4:2 c5:2 e5:2 g5:4 e5:4', 'd5:2 b4:2 g4:2 b4:2 d5:2 f5:2 d5:4', 'c5:4 g4:4 c4:8']});
+song('t_sovyonok', {title: 'Спи, совёнок', key: 'соль мажор', bpm: 54, bar: 12, slow: 1, prog: 'G D G C G D D G',
+  bars: ['b4:4 g4:4 b4:4', 'a4:4 f#4:4 d4:4', 'g4:4 a4:2 b4:2 g4:4', 'e4:8 r:4', 'd5:4 b4:4 d5:4', 'c5:4 a4:4 f#4:4', 'a4:4 b4:2 a4:2 f#4:4', 'g4:8 r:4']});
+song('t_svashka', {title: 'Свашенька', key: 'ре мажор', bpm: 100, prog: 'D G A D D G A D', drum: 'k4 h2 h2 S4 h4',
+  bars: ['a4:4 a4:2 b4:2 a4:4 f#4:4', 'g4:4 b4:4 d5:8', 'c#5:4 b4:2 a4:2 e4:4 a4:4', 'f#4:2 g4:2 a4:2 f#4:2 d4:8', 'd5:4 c#5:2 b4:2 a4:4 f#4:4', 'b4:4 d5:4 g5:8', 'e5:4 d5:2 c#5:2 a4:4 c#5:4', 'd5:8 a4:4 d5:4']});
+song('t_chernaya', {title: 'Про Чёрную воду', key: 'ми фригийский', bpm: 66, slow: 1, prog: 'Em F Em Dm Am F Dm Em',
+  bars: ['e4:4 f4:4 g4:4 e4:4', 'f4:4 a4:4 c5:8', 'b4:4 g4:2 e4:2 g4:4 b4:4', 'a4:4 f4:4 d4:8', 'e5:4 d5:2 c5:2 a4:4 c5:4', 'c5:4 a4:4 f4:8', 'f4:4 a4:2 g4:2 f4:4 d4:4', 'e4:16']});
+song('t_kupala', {title: 'Купальские огни', key: 'ля минор', bpm: 104, prog: 'Am Dm G C Am Dm E Am', drum: 'k4 h2 h2 S2 h2 k4',
+  bars: ['a4:2 b4:2 c5:2 a4:2 e5:4 c5:4', 'd5:2 c5:2 a4:2 f4:2 a4:8', 'b4:2 a4:2 g4:2 b4:2 d5:4 b4:4', 'c5:4 e5:4 g5:8', 'e5:2 d5:2 c5:2 b4:2 a4:4 e5:4', 'f5:4 e5:2 d5:2 a4:8', 'b4:2 c5:2 d5:2 b4:2 g#4:4 b4:4', 'a4:4 e4:4 a4:8']});
+song('t_kuznec', {title: 'Кузнец и мельничиха', key: 'фа мажор', bpm: 126, prog: 'F C F C Bb F C F', drum: 'k2 S2 k2 S2 k2 k2 S4',
+  bars: ['f4:2 f4:2 a4:2 f4:2 c5:4 c5:4', 'e4:2 e4:2 g4:2 e4:2 c5:4 c5:4', 'f4:2 a4:2 c5:2 f5:2 e5:2 d5:2 c5:4', 'a#4:2 a4:2 g4:2 e4:2 c4:8',
+    'd5:2 d5:2 f5:2 d5:2 a#4:4 a#4:4', 'c5:2 a4:2 f4:2 a4:2 c5:4 a4:4', 'g4:2 a#4:2 a4:2 g4:2 e4:2 g4:2 c5:4', 'f4:4 c4:4 f4:8']});
+/* пляски (tavern_dance.js, C.TD_DANCES): у плясуньи и плясуна и у героя, кто выучил */
+song('d_platok', {title: 'Перепляс с платком', key: 'соль мажор', bpm: 152, prog: 'G D G D G C D G', drum: DN, dance: 1,
+  bars: ['d5:2 b4:2 g4:2 b4:2 d5:2 b4:2 g4:4', 'c5:2 a4:2 f#4:2 a4:2 c5:2 a4:2 f#4:4', 'g4:2 b4:2 d5:2 g5:2 f#5:2 e5:2 d5:4', 'c5:2 b4:2 a4:2 f#4:2 g4:4 g4:4',
+    'b4:2 b4:1 c5:1 d5:2 b4:2 g4:2 g4:1 a4:1 b4:2 g4:2', 'e4:2 g4:2 c5:2 e5:2 d5:2 c5:2 b4:4', 'a4:2 c5:2 f#4:2 a4:2 d4:2 f#4:2 a4:4', 'g4:4 d5:4 g4:8']});
+song('d_shal', {title: 'Огненная пляска с шалью', key: 'ре минор', bpm: 144, prog: 'Dm C Bb A Dm C A Dm', drum: 'k2 h1 h1 S2 h2 k1 k1 h2 S2 h2', dance: 1,
+  bars: ['d5:2 a4:2 d5:2 e5:2 f5:4 e5:2 d5:2', 'c5:2 g4:2 c5:2 d5:2 e5:4 d5:2 c5:2', 'a#4:2 f4:2 a#4:2 c5:2 d5:4 c5:2 a#4:2', 'a4:2 c#5:2 e5:2 g5:2 f5:2 e5:2 c#5:4',
+    'd5:1 e5:1 f5:2 f5:2 e5:2 d5:2 e5:2 f5:4', 'e5:1 d5:1 c5:2 c5:2 d5:2 e5:2 g5:2 e5:4', 'c#5:2 d5:2 e5:2 c#5:2 a4:2 g4:2 e4:4', 'd4:4 a4:4 d5:8']});
+song('d_bubency', {title: 'Восточная, с бубенцами', key: 'ре хиджаз', bpm: 112, prog: 'D Gm D D Gm Cm D D', drum: 'k2 .1 k1 S2 .2 k2 k2 S4', dance: 1,
+  bars: ['a4:2 a#4:2 a4:2 g4:2 f#4:2 g4:2 a4:4', 'a#4:2 c5:2 d5:2 c5:2 a#4:2 a4:2 g4:4', 'f#4:2 g4:2 a4:2 d5:2 c5:2 a#4:2 a4:4', 'g4:2 f#4:2 d#4:2 f#4:2 d4:8',
+    'd5:2 d5:1 d#5:1 d5:2 c5:2 a#4:2 a4:2 g4:4', 'g4:2 a4:2 a#4:2 c5:2 d#5:4 c5:4', 'a4:2 a#4:2 a4:2 g4:2 f#4:2 d#4:2 f#4:4', 'd4:4 a4:4 d4:8']});
+song('d_zmeya', {title: 'Змеиная, медленная', key: 'ми фригийский', bpm: 76, prog: 'E E F E Am E F E', drum: 'k4 .2 h2 S4 .4', dance: 1,
+  bars: ['e4:6 f4:2 g#4:8', 'f4:4 e4:4 g#4:4 f4:4', 'a4:6 g#4:2 f4:8', 'g#4:4 f4:4 e4:8', 'c5:6 b4:2 a4:4 g#4:4', 'b4:4 a4:2 g#4:2 f4:4 e4:4', 'f4:4 g#4:4 a4:4 f4:4', 'e4:16']});
+song('d_svecha', {title: 'Ночная, при свече', key: 'ля минор', bpm: 70, slow: 1, prog: 'Am Em F G Am Dm E Am',
+  bars: ['e5:6 c5:2 a4:8', 'b4:6 g4:2 e4:8', 'f4:4 a4:4 c5:4 a4:4', 'b4:4 g4:4 d5:8', 'c5:6 b4:2 a4:4 e4:4', 'f4:4 a4:4 d5:8', 'b4:4 g#4:2 b4:2 e5:4 d5:4', 'c5:2 b4:2 a4:12']});
+song('d_pritop', {title: 'Плясовая с притопом', key: 'до мажор', bpm: 148, prog: 'C G C G C F G C', drum: 'K2 h2 S2 K2 k2 h2 S4', dance: 1,
+  bars: ['e5:2 e5:2 d5:2 c5:2 e5:4 g4:4', 'd5:2 d5:2 c5:2 b4:2 d5:4 g4:4', 'e5:2 g5:2 e5:2 c5:2 d5:2 e5:2 c5:4', 'b4:2 d5:2 g4:2 b4:2 d5:4 r:4',
+    'c5:2 e5:2 g5:2 e5:2 c5:2 e5:2 g5:4', 'a5:2 g5:2 f5:2 e5:2 c5:4 a4:4', 'g4:2 b4:2 d5:2 f5:2 e5:2 d5:2 b4:4', 'c5:4 g4:2 g4:2 c5:8']});
+song('d_lebed', {title: 'Лебёдушка', key: 'фа мажор', bpm: 72, slow: 1, prog: 'F C Dm Bb F Gm C F',
+  bars: ['c5:6 a4:2 f4:8', 'g4:4 e4:4 c4:8', 'd4:4 f4:4 a4:4 d5:4', 'd5:6 c5:2 a#4:8', 'a4:4 c5:4 f5:4 c5:4', 'd5:4 a#4:4 g4:8', 'g4:4 a4:2 a#4:2 c5:4 e4:4', 'f4:16']});
+song('d_kuvshin', {title: 'Пляска с кувшином', key: 'соль минор', bpm: 120, prog: 'Gm D Gm Cm Gm D D Gm', drum: DN, dance: 1,
+  bars: ['g4:2 a#4:2 d5:2 a#4:2 g4:4 d4:4', 'f#4:2 a4:2 c5:2 a4:2 f#4:4 d4:4', 'g4:2 a4:2 a#4:2 c5:2 d5:4 a#4:4', 'c5:2 d#5:2 g5:2 d#5:2 c5:8',
+    'a#4:2 d5:2 g5:2 f5:2 d#5:2 d5:2 a#4:4', 'a4:2 c5:2 f#4:2 a4:2 d4:8', 'a4:2 a#4:2 c5:2 a4:2 f#4:2 g4:2 a4:4', 'g4:4 d4:4 g4:8']});
+song('d_metel', {title: 'Метелица', key: 'ля минор', bpm: 160, prog: 'Am Am Dm E Am Am E Am', drum: DN, dance: 1,
+  bars: ['a4:1 b4:1 c5:1 d5:1 e5:2 e5:2 e5:2 d5:2 c5:4', 'c5:1 d5:1 e5:1 f5:1 g5:2 f5:2 e5:2 d5:2 e5:4', 'f5:2 e5:2 d5:2 c5:2 a4:2 c5:2 d5:4', 'b4:2 c5:2 d5:2 b4:2 g#4:4 e4:4',
+    'a4:2 a4:2 c5:2 e5:2 a5:2 g5:2 e5:4', 'c5:2 c5:2 e5:2 g5:2 a5:2 g5:2 e5:4', 'd5:2 c5:2 b4:2 a4:2 g#4:2 b4:2 e5:4', 'a4:4 e4:4 a4:8']});
+song('d_nozhi', {title: 'Пляска меж ножей', key: 'ре минор', bpm: 132, prog: 'Dm A Dm A Gm Dm A Dm', drum: 'k1 k1 S2 k2 S2 k1 k1 S2 k2 S2', dance: 1,
+  bars: ['d5:2 r:2 d5:2 c#5:2 d5:2 e5:2 f5:4', 'e5:2 r:2 e5:2 d5:2 c#5:2 a4:2 e4:4', 'f4:2 a4:2 d5:2 a4:2 f5:2 d5:2 a4:4', 'g4:2 a4:2 c#5:2 e5:2 a4:8',
+    'a#4:2 d5:2 g5:2 d5:2 a#4:2 g4:2 a#4:4', 'a4:2 d5:2 f5:2 d5:2 a4:2 f4:2 d4:4', 'e4:2 g4:2 a4:2 c#5:2 e5:2 g5:2 e5:4', 'd5:4 a4:2 a4:2 d4:8']});
+song('d_prisyadka', {title: 'Вприсядку', key: 'ре мажор', bpm: 156, prog: 'D A D A D G A D', drum: 'K2 h2 S2 h2 K2 h2 S2 h2', dance: 1,
+  bars: ['d5:2 d5:2 f#5:2 d5:2 a4:2 a4:2 d5:4', 'e5:2 e5:2 g5:2 e5:2 c#5:2 a4:2 e5:4', 'f#5:2 e5:2 d5:2 c#5:2 b4:2 a4:2 f#4:4', 'g4:2 b4:2 a4:2 c#5:2 d5:4 d5:4',
+    'a4:1 a4:1 d5:2 a4:1 a4:1 f#5:2 a4:1 a4:1 a5:2 f#5:4', 'g5:2 f#5:2 e5:2 d5:2 b4:2 g4:2 b4:4', 'a4:2 c#5:2 e5:2 g5:2 f#5:2 e5:2 c#5:4', 'd5:4 a4:4 d5:8']});
+song('d_sablya', {title: 'С саблей', key: 'ми минор', bpm: 140, prog: 'Em D Em B Em D B Em', drum: 'k2 S1 S1 k2 S2 k2 S1 S1 k2 S2', dance: 1,
+  bars: ['e5:2 b4:2 e5:2 f#5:2 g5:4 f#5:2 e5:2', 'd5:2 a4:2 d5:2 e5:2 f#5:4 e5:2 d5:2', 'e5:2 g5:2 b5:2 g5:2 e5:2 d5:2 e5:4', 'f#5:2 d#5:2 b4:2 d#5:2 f#5:8',
+    'g5:2 f#5:2 e5:2 d5:2 e5:2 g5:2 b4:4', 'a4:2 d5:2 f#5:2 d5:2 a4:4 d5:4', 'd#5:2 f#5:2 b4:2 d#5:2 f#5:2 a5:2 f#5:4', 'e5:4 b4:4 e4:8']});
+song('d_step', {title: 'Степная, с плетью', key: 'ля минор', bpm: 136, prog: 'Am G Am Em Am G Em Am', drum: 'k2 .2 k2 S2 k2 .2 k2 S2', dance: 1,
+  bars: ['a4:2 e5:2 e5:2 d5:2 e5:4 a4:4', 'g4:2 d5:2 d5:2 c5:2 d5:4 g4:4', 'a4:2 c5:2 e5:2 a5:2 g5:2 e5:2 d5:4', 'e5:2 d5:2 b4:2 g4:2 e4:8',
+    'a5:2 g5:2 e5:2 d5:2 e5:2 g5:2 a5:4', 'g5:2 e5:2 d5:2 b4:2 d5:4 g4:4', 'e5:2 d5:2 b4:2 a4:2 g4:2 b4:2 e5:4', 'a4:4 e5:4 a4:8']});
+song('d_ogon', {title: 'Через огонь', key: 'до минор', bpm: 150, prog: 'Cm G Cm G Fm Cm G Cm', drum: 'k2 h2 S2 h2 k2 k2 S2 h2', dance: 1,
+  bars: ['c5:2 d#5:2 g5:2 d#5:2 c5:2 d#5:2 g5:4', 'b4:2 d5:2 g5:2 d5:2 b4:2 d5:2 g5:4', 'c5:2 d5:2 d#5:2 f5:2 g5:2 g#5:2 g5:4', 'f5:2 d5:2 b4:2 d5:2 g4:8',
+    'g#4:2 c5:2 f5:2 c5:2 g#4:2 c5:2 f5:4', 'g5:2 d#5:2 c5:2 d#5:2 g5:4 c6:4', 'b5:2 g5:2 d5:2 b4:2 d5:2 f5:2 d5:4', 'c5:4 g4:4 c5:8']});
+song('d_medved', {title: 'Медвежья, шуточная', key: 'фа мажор', bpm: 100, prog: 'F C F C F Bb C F', drum: 'K4 .2 S2 K4 S4', dance: 1,
+  bars: ['f3:4 f3:2 a3:2 c4:4 a3:4', 'c4:4 e3:2 g3:2 c4:8', 'f3:2 g3:2 a3:2 a#3:2 c4:4 f4:4', 'e4:2 d4:2 c4:2 a#3:2 g3:8',
+    'a3:4 c4:2 a3:2 f3:4 a3:4', 'a#3:4 d4:2 a#3:2 f3:8', 'g3:2 a3:2 a#3:2 g3:2 e3:4 g3:4', 'f3:4 c3:4 f3:8']});
+
 /* какая музыка у какой песни корчмы */
 C.SONG_TUNE = {good: 'ballada', bad: 'nasmeh', none: 'nastroy', treat: 'zaschit', join: 'radost', order: 'perun', buy: 'vesna', laugh: 'nasmeh', tell: 'ballada', stay: ['perun', 'vesna', 'radost', 'ballada', 'mat', 'plut']};
-/* корчма: пока на экране гусляр (событие «guslyar» в корчме) — звучит его песня: о вас — былина, худая молва — насмешка,
-   не о чем петь — настройка; заказали — старина про Перуна, подхватили — плясовая, за серебро — весенняя; велели замолчать — тишина.
-   Ушли из окна события — напев смолкает, снова музыка места. Зовётся из окна сцены (ui.js, showScene). */
-C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; const E = g && g.tl && g.tl.cur;
-    if (id === 'tl_ev' && E && E.id === 'guslyar' && E.step !== 'battle') { const keys = Object.keys(E.tried || {}), k = keys[keys.length - 1], TU = C.SONG_TUNE;
+/* роды песен героя (guslyar_art.js, C.GA_ROD) — какой напев у какого */
+C.ROD_TUNE = {plyas: 'r_plyas', zhal: 'r_zhal', star: 'r_star', kolyb: 'kolybel', shut: 'nasmeh', svad: 'r_svad', obr: {spring: 'r_vesn', summer: 't_kupala', autumn: 'r_ded', winter: 'r_kolyad'},
+  gusli: 'i_gusli', gudok: 'i_gudok', dudka: 'i_dudka', buben: 'i_buben'};
+/* знает ли герой песню этого рода: гусляр — все (его ремесло); прочие — выученные у гусляра или гудошника (h.rep.r — род, h.rep.s — песня того же рода).
+   Пляска и наигрыш на своей снасти — без учёбы */
+C.gaKnowsRod = function (h, rod) { const RD = C.GA_ROD && C.GA_ROD[rod]; if (!RD || RD.kind !== 'song' || !h) return true; if (h.cls === 'guslyar' || (h.ref && h.ref.cls === 'guslyar')) return true;
+  const rp = h.rep || {}; if (rp.r && rp.r[rod]) return true; return Object.keys(rp.s || {}).some(k => C.TD_SONGS && C.TD_SONGS[k] && C.TD_SONGS[k].rod === rod); };
+C.gaLearnable = h => (C.GA_ROD ? Object.keys(C.GA_ROD).filter(rod => C.GA_ROD[rod].kind === 'song' && !C.gaKnowsRod(h, rod)) : []);
+C.gaLearnRod = function (g, h, rod) { h.rep = h.rep || {}; h.rep.r = h.rep.r || {}; h.rep.r[rod] = 1; };
+C.gaTune = function (g, h, rod) { try { const rp = (h && h.rep) || {}, season = C.seasonOf ? C.seasonOf(g) : 'summer';
+    if (rod === 'dance') { const ks = Object.keys(rp.d || {}); if (ks.length) return 'd_' + ks[((g.day || 1) + ks.length) % ks.length]; return h && h.sex === 'f' ? 'd_lebed' : 'd_prisyadka'; }
+    const k = Object.keys(rp.s || {}).find(x => C.TD_SONGS && C.TD_SONGS[x] && C.TD_SONGS[x].rod === rod); if (k) return 't_' + k;
+    const t = C.ROD_TUNE[rod]; return t && typeof t === 'object' ? t[season] || t.summer : t || null; } catch (e) { return null; } };
+
+/* музыка сцены: пока на экране исполняют — звучит напев; ушли — снова музыка места. Зовётся из окна сцены (ui.js, showScene).
+   • корчма, заезжий гусляр (событие «guslyar»): о вас — былина, худая молва — насмешка, не о чем петь — настройка; заказали — старина
+     про Перуна, подхватили — плясовая, за серебро — весенняя, учит песне — её напев; велели замолчать — тишина;
+   • выступление героя (ga_stage, ga_songs) — напев исполненного; плясунья в корчме (td_watch) — её пляска; гудошник у печи (td_learn) — гудок,
+     выучил песню — она. */
+const hs = s => { let h = 0; String(s || '').split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); return h; };
+C.sceneTune = function (g, id) { try {
+    const E = g && g.tl && g.tl.cur, TU = C.SONG_TUNE;
+    if (id === 'tl_ev' && E && E.id === 'guslyar' && E.step !== 'battle') { const keys = Object.keys(E.tried || {}), k = keys[keys.length - 1];
+      if (k && /^learn_/.test(k)) return C.gaTune(g, null, k.slice(6));
       let want = k === 'shut' ? (E.data && E.data.shutOk ? null : TU.bad) : k && TU[k] ? TU[k] : TU[(E.data && E.data.mode) || 'none'];
-      if (Array.isArray(want)) { let h = 0; String(E.seed || '').split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); want = want[h % want.length]; }
-      if (want) C.MUSIC.song(want, 'tavern'); else C.MUSIC.songEnd('tavern'); return; }
-    C.MUSIC.songEnd('tavern'); } catch (e) {} };
+      if (Array.isArray(want)) want = want[hs(E.seed) % want.length]; return want; }
+    if ((id === 'ga_stage' || id === 'ga_songs') && g.ga && g.ga.tune) return g.ga.tune;
+    if (id === 'td_watch' && C.tdTonight && g.tdCur) { const D = C.tdTonight(g).find(x => x.sex === g.tdCur.sex); if (D && D.dances && D.dances.length) return 'd_' + D.dances[((g.day || 1) + (g.time || 0)) % D.dances.length]; }
+    if (id === 'td_learn') return (g.tdCur && g.tdCur.tune) || 'i_gudok';
+  } catch (e) {} return null; };
+C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; const want = C.sceneTune(g, id);
+    if (want) C.MUSIC.song(want, 'tavern'); else C.MUSIC.songEnd('tavern');
+    if (g && g.ga && id !== 'ga_stage' && id !== 'ga_songs' && id !== 'kv_guest') g.ga.tune = null; } catch (e) {} };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* music_nes.js */
@@ -53481,7 +53595,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130955"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130955"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130955"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130955"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130955"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612131012"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612131012"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612131012"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612131012"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612131012"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

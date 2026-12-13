@@ -8307,7 +8307,7 @@ C.gaInst = function (g, h, inst) {
   return false;
 };
 const rodLabel = (g, h, id) => { const r = ROD[id]; return typeof r.t === 'function' ? r.t(id === 'obr' ? season(g) : h) : r.t; };
-const rodsFor = (g, h) => ROD_IDS.filter(id => !ROD[id].inst || C.gaInst(g, h, ROD[id].inst));
+const rodsFor = (g, h) => ROD_IDS.filter(id => (!ROD[id].inst || C.gaInst(g, h, ROD[id].inst)) && (!C.gaKnowsRod || C.gaKnowsRod(h, id)));   /* Ник 13.12: песню, которой не знаешь, не споёшь — учить у гусляров за серебро */
 
 /* ---------- поклонники ---------- */
 const fanKey = (g, h, at) => `${g.camp}|${at == null ? g.loc : at}|${h.id}`;
@@ -8444,10 +8444,11 @@ SC.ga_stage = g => {
   const ch = [];
   if (!h) { ch.push({t: 'Назад', do: g2 => { S(g2).last = null; return backOf(g2); }}); return {title: 'Песни', bg: 'tavern', art: 'tavern', lines: lines.concat([['n', 'Петь в отряде некому.']]), choices: ch}; }
   const L = performers(g);
+  if (C.gaLearnable && C.gaLearnable(h).length) lines.push(['n', `${h.name} знает не все песни: другие можно выучить у заезжего гусляра и у гудошника в корчме — за серебро.`]);
   if (L.length > 1 && !locked) { const nx = L[(L.indexOf(h) + 1) % L.length]; ch.push({t: `Выступать будет ${nx.name}`, do: g2 => { S(g2).who = nx.id; S(g2).last = null; return 'ga_stage'; }}); }
   rodsFor(g, h).forEach(rod => ch.push({own: h.id, t: `${h.name}: ${rodLabel(g, h, rod).replace(/^./, c => c.toLowerCase())}`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
     const hh = heroById(g2, h.id); if (!hh) return 'ga_stage'; g2.perfDay = lockKey(g2);
-    const r = C.gaPerform(g2, hh, rod); S(g2).last = r.err || r.text; g2.perfLast = r.text || null;
+    const r = C.gaPerform(g2, hh, rod); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = !r.err && C.gaTune ? C.gaTune(g2, hh, rod) : null;   /* напев того, что исполнили */
     return r.guest ? 'kv_guest' : 'ga_stage'; }}));
   if (Object.keys(s.songs).length) ch.push({own: h.id, t: `${h.name}: спеть собранное — старины и сказки`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => { S(g2).last = null; return 'ga_songs'; }});
   ch.push({t: court ? 'Уйти со двора' : 'Назад', do: g2 => { const s2 = S(g2); s2.last = null; if (s2.court) s2.court = null; const b = backOf(g2); s2.back = null; return b; }});
@@ -8461,7 +8462,7 @@ SC.ga_songs = g => {
   const ch = [];
   if (h && !s.songLast) C.GA_SONGS.filter(x => s.songs[x.id]).forEach(x => ch.push({own: h.id, t: `«${x.t}»`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
     const hh = heroById(g2, h.id); if (!hh) return 'ga_songs'; g2.perfDay = lockKey(g2);
-    const r = C.gaSing(g2, hh, x.id, aud); S(g2).songLast = r.text; return r.guest ? 'kv_guest' : 'ga_songs'; }}));
+    const r = C.gaSing(g2, hh, x.id, aud); S(g2).songLast = r.text; S(g2).tune = ['r_star', 't_chernaya', 'perun', 'r_ded'][hsh(x.id) % 4]; return r.guest ? 'kv_guest' : 'ga_songs'; }}));
   ch.push({t: 'Назад', do: g2 => { const s2 = S(g2); if (s2.songLast) { s2.last = s2.songLast; s2.songLast = null; } return 'ga_stage'; }});
   return {title: 'Старины и сказки', bg: 'tavern', art: 'tavern_night_song', lines, choices: ch};
 };
@@ -31389,10 +31390,16 @@ SC.td_learn = g => { const h = drinker(g), S = ST(g), key = 'song', lines = [['n
   const pool = Object.keys(C.TD_SONGS).filter(k => !((h && h.rep || {}).s || {})[k]), offer = pool.filter((k, i) => hsh(g.loc + k) % 2 === 0 || i < 2).slice(0, 3);
   if (h && !S.learn[key]) offer.forEach(k => ch.push({t: `Выучить «${C.TD_SONGS[k].n}» — ${R.priceText(K().LEARN_S)}`, own: h.id, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
     const h2 = drinker(g2), S2 = ST(g2); S2.learn[key] = 1; g2.purse -= K().LEARN_S; pass(g2, 2); const r = R.check(h2, 'cha', 'Выступление', K().DC_LEARN - 1);
-    if (r.ok) { h2.rep = h2.rep || {}; h2.rep.s = h2.rep.s || {}; h2.rep.s[k] = 1; g2.tdCur.last = `Гудошник поёт строку, ${h2.name} повторяет — раз, другой, десятый. К ночи «${C.TD_SONGS[k].n}» ложится на голос, будто своя.`; C.note(g2, `${h2.name} ${hx(h2, 'выучил', 'выучила')} песню «${C.TD_SONGS[k].n}».`); }
+    if (r.ok) { h2.rep = h2.rep || {}; h2.rep.s = h2.rep.s || {}; h2.rep.s[k] = 1; g2.tdCur.tune = 't_' + k; g2.tdCur.last = `Гудошник поёт строку, ${h2.name} повторяет — раз, другой, десятый. К ночи «${C.TD_SONGS[k].n}» ложится на голос, будто своя.`; C.note(g2, `${h2.name} ${hx(h2, 'выучил', 'выучила')} песню «${C.TD_SONGS[k].n}».`); }
     else g2.tdCur.last = 'Гудошник морщится: «Мимо лада. Слух у тебя есть, да ленивый. Приходи в другой вечер»';
     g2.lastCheck = Object.assign(r, {stat: 'cha', skill: 'Выступление', who: h2.name, own: 1}); return 'td_learn'; }}));
-  else if (S.learn[key]) lines.push(['n', 'На сегодня гудошник своё отпел.']);
+  /* Ник 13.12: и роды песен (плясовая, жалобная, старина…), каких герой не знает, — тоже у гудошника, за серебро */
+  if (h && !S.learn[key] && C.gaLearnable && C.GA_ROD) C.gaLearnable(h).filter((r, i) => (hsh(g.loc + r) % 3) !== 0 || i < 1).slice(0, 2).forEach(rod => ch.push({t: `Выучить ${C.GA_ROD[rod].n} — ${R.priceText(K().LEARN_S)}`, own: h.id, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
+    const h2 = drinker(g2), S2 = ST(g2); S2.learn[key] = 1; g2.purse -= K().LEARN_S; pass(g2, 2); const r = R.check(h2, 'cha', 'Выступление', K().DC_LEARN - 1);
+    if (r.ok) { C.gaLearnRod(g2, h2, rod); g2.tdCur.tune = C.gaTune ? C.gaTune(g2, null, rod) : null; g2.tdCur.last = `Гудошник заводит ${C.GA_ROD[rod].n}, ${h2.name} подхватывает — с третьего раза в лад, с пятого — в голос.`; C.note(g2, `${h2.name} ${hx(h2, 'выучил', 'выучила')} у гудошника ${C.GA_ROD[rod].n}.`); }
+    else g2.tdCur.last = 'Гудошник морщится: «Мимо лада. Слух у тебя есть, да ленивый. Приходи в другой вечер»';
+    g2.lastCheck = Object.assign(r, {stat: 'cha', skill: 'Выступление', who: h2.name, own: 1}); return 'td_learn'; }}));
+  if (S.learn[key]) lines.push(['n', 'На сегодня гудошник своё отпел.']);
   ch.push({t: 'Вернуться к стойке', free: 1, do: g2 => { g2.tdCur = null; return 'tavern_drink'; }});
   return {title: 'Гудошник у печи', bg: 'tavern', art: 'tavern_night_song', lines, choices: ch}; };
 C.repCount = h => Object.keys((h && h.rep || {}).d || {}).length + Object.keys((h && h.rep || {}).s || {}).length;
