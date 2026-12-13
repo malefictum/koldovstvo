@@ -10277,7 +10277,7 @@ C.SOUL_CFG.veda = Object.assign({DAY0: 3, MOVE: [7, 12], TR_FRIEND: 25, TR_CLOSE
   STORY_DC: 12, STORY_OK: 4, STORY_BAD: 2, STORY_LV: 3, ARG: 3, ARG_SAME_LV: 4, ARG_DIFF_LV: 3, FLAT_DC: 15, FLAT_BAD: -3,
   HELP_DC: 13, HELP_OK: 4, HELP_BAD: 2, HELP_LV: 2, ILL_P: 0.45, ASK_P: 0.4, LIE: -15, TRUTH: 4, PUSH_MAX: 3, CRUEL_MAX: 2,
   CRUEL_TR: -6, MERCY_TR: 3, LETTER: 12, LETTER_P: 0.5, LIFE: 10, NIGHT_GAP: 2, KN_LV: 1.25, KN_DC: 2, WRITE_TR: 1,
-  COPY_DC: 12, COPY_TR: 8, COPY_LV: 5, CHARM_TR: -5, MONEY_TR: -1, BOOK_TR: 5, BOOK_LV: 5, LIFE_TR: 2, BATTLE_STORY: 8, EVE_LV: 3, EVE_TR: 1, SPARK_P: 0.15}, C.SOUL_CFG.veda);
+  COPY_DC: 12, COPY_TR: 8, COPY_LV: 5, CHARM_TR: -5, MONEY_TR: -1, BOOK_TR: 5, BOOK_LV: 5, LIFE_TR: 2, BATTLE_STORY: 8, EVE_LV: 3, EVE_TR: 1, SPARK_P: 0.15, KID_WISH: 30, KID_AGAIN: 60, KID_BORN: 60, KID_TWO: 120, KID_GO: 100}, C.SOUL_CFG.veda);
 const K = () => C.SOUL_CFG.veda;
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
@@ -10294,6 +10294,7 @@ const G2 = (h, m, f) => M(h) ? m : f;
 const adult = h => !(h && h.age != null && h.age < 18);
 const base = id => (R.baseId ? R.baseId(id) : String(id).split('#')[0]);
 const SETTLE = ['село', 'город'];
+const FACE = 'pb04';   /* тёмно-русая коса, молодая — её лицо, больше никому не выпадает */
 
 /* ---------- состояние ---------- */
 const V = g => { g.veda = g.veda || {h: {}, book: []}; return g.veda; };
@@ -10341,12 +10342,15 @@ const SPARK = {kiss: 'Посреди фразы она вдруг целует �
   drag: ['— Пойдём, быстро! — Веда тянет тебя за рукав за околицу. Там, у старой берёзы, жеребится кобыла, и Веда смотрит на это как на чудо — а ты смотришь на неё.', '— Иди сюда, смотри! — Над полем радуга, двойная. Веда стоит, задрав голову, и забыла про бересту в руке.'],
   palm: 'Веда молча берёт твою ладонь и пишет на ней пальцем слово. Какое — не говорит. — Потом прочтёшь. Когда смоется.',
   stars: '— Не спится, — говорит Веда и тащит тебя на сеновал смотреть, как падают звёзды. Она загадывает желание на каждую и ни одного не говорит вслух.',
+  scar: 'Веда режет корень и вдруг показывает тебе ладонь: тонкий белый шрам поперёк. — Мне было семь. Нож соскочил, а бабка сказала: теперь ты знаешь, где у ножа правда. — Она хмыкает. — До сих пор не поняла, что она имела в виду.',
+  laugh: 'Посреди серьёзного разговора Веда вдруг прыскает — громко, невовремя — и не может остановиться. — Прости. Я вспомнила козу. Неважно. — И снова смеётся, закрыв лицо руками.',
+  word: '— Скажи мне слово, которого я не знаю, — просит вдруг Веда. Ты думаешь и говоришь — какое-то словечко из своих краёв. Она повторяет его по слогам, пробует на вкус и записывает, счастливая, будто ты подарил ей серебро. — Вот. Теперь у меня есть твоё слово.',
   herb: 'Веда, не говоря ни слова, вплетает тебе в ворот сухую веточку чабреца. — На удачу. И чтобы пахло не дорогой.'};
 
 /* ---------- тексты ---------- */
 const T = {
-  meet: ['У колодца сидит женщина с сумой трав у ног и связкой бересты на коленях. Пальцы у неё в чернилах по самые костяшки. Напротив старик рассказывает что-то, размахивая руками, а она пишет — быстро, мелко, не глядя на бересту, глядя на него. Потом старик уходит, а она поднимает глаза на тебя.\n— Ты давно смотришь. Хочешь спросить — спрашивай.'],
-  name: '— Меня зовут Веда. — Она дописывает строку и только тогда протягивает руку. Рука жёсткая, в мозолях от ножа и писала. — Хожу по сёлам, лечу, чем умею, и записываю, что люди помнят. Иначе забудут. А ты кто?',
+  meet: ['У колодца сидит девушка — совсем молодая, лет девятнадцати, — с сумой трав у ног и связкой бересты на коленях. Тёмно-русая коса заплетена наспех, и в неё воткнуто писало, чтобы не потерялось. Веснушки — от дороги, пальцы — в чернилах по самые костяшки. Напротив старик рассказывает что-то, размахивая руками, а она пишет — быстро, мелко, не глядя на бересту, глядя на него. Потом старик уходит, а она поднимает глаза на тебя.\n— Ты давно смотришь. Хочешь спросить — спрашивай.'],
+  name: '— Меня зовут Веда. — Она дописывает строку и только тогда протягивает руку. Рука жёсткая, в мозолях от ножа и писала. — Хожу по сёлам — недавно, с весны. Лечу, чем умею, и записываю, что люди помнят. Иначе забудут. — Она смотрит на свою связку бересты, почти чистую, и вдруг смеётся. — Пока записала мало. Но дорога длинная. А ты кто?',
   write: ['— Сегодня — про мельника из Липок. Сорок лет молол чужое зерно и ни разу не спросил, чьё. А вчера спросил. Вот, записываю, что ему ответили.',
     '— Про старуху, которая помнит, как тут был лес. Ей никто не верит. Я верю: у неё до сих пор смола под ногтями.',
     '— Ничего. Думаю, как записать то, что словами не было. Как пахнет дом, когда в нём кто-то умер. Не знаешь?',
@@ -10384,7 +10388,25 @@ const T = {
   clue: ['Веда пришла задумчивая. — В соседнем селе старуха вспомнила: лет тридцать назад через тот перекрёсток шла телега с беженцами из-за реки. Одна женщина всё плакала и оглядывалась. — Веда крутит в пальцах писало. — Может, и не она. Но я записала.',
     '— Смотри. — Веда показывает тебе чужую книгу, раскрытую на полях. — Этот знак был вырезан на моей люльке. Я думала, просто узор. А это метка переписчиков с юга. Выходит, я из писарского рода. — Она смеётся и трёт глаза. — Смешно. Дорога, выходит, не родила. Дорога вернула.'],
   clueEnd: {love: 'Веда садится рядом и долго молчит. — Я могла бы искать дальше. Знаю теперь, куда идти. — Пауза. — Не пойду. Меня держала береста. А теперь… — Она не договаривает: просто кладёт голову тебе на плечо.',
-    friend: '— Я могла бы искать дальше, — говорит Веда. — Знаю теперь, куда идти. Не пойду. Я поняла: мне не нужно знать, откуда я. Мне хватает знать, куда.'},
+    friend: '— Я могла бы искать дальше, — говорит Веда. — Знаю теперь, куда идти. Не пойду. Я поняла: мне не нужно знать, откуда я. Мне хватает знать, куда. — Она улыбается. — Я думала, «Веда» — это «ведать». Знать. А оно ещё и «вести». Свою дорогу вести.'},
+  fear: 'Поздно вечером, когда лучина почти догорела, Веда говорит, не поднимая глаз от бересты: — Хочешь знать, почему я всё записываю? — Пауза. — Я боюсь забыть. Не тебя — вообще. Бабка к старости забыла всё: меня, себя, как зовут кошку. Я тогда поняла: всё, что не записано, однажды пропадёт. — Она касается связки бересты. — Если я когда-нибудь проснусь и ничего не вспомню, я прочту это — и снова узнаю тебя. Я проверяла: по моим записям тебя можно узнать.',
+  fearA: {remind: ['Пообещать, что напомнишь', '— Напомнишь. — Веда долго смотрит на тебя, и что-то в её лице отпускает. — Тогда я спокойна. Ты будешь моей второй книгой. Той, которую не надо носить в суме.'],
+    anew: ['Сказать, что тогда вы познакомитесь заново', '— Заново. — Она тихо смеётся. — А ведь это нестрашно, если так. Я бы снова спросила, что ты смотришь. А ты бы снова не ушёл.'],
+    hold: ['Ничего не говорить — просто обнять', 'Веда замирает, а потом прячет лицо у тебя на плече. Писало выпадает у неё из пальцев, и она не поднимает его до утра.']},
+  nameWhy: '— Знаешь, я сама себе имя выбрала, — вдруг говорит Веда. — Бабка звала меня Найдёной. А в двенадцать я сказала: буду Веда. От «ведать». Чтобы узнать — откуда я, кто меня оставил и зачем. — Она пожимает плечами. — Пока не знаю ничего. Но имя обязывает.',
+  first: '\nВеда показывает тебе связку: береста чистая, и только на первом листе, мелко и ровно, твоё имя. — Ты — первая запись в моей книге. Я долго ждала, с кого начать. Не загордись.',
+  grow: '\nТы замечаешь, что она изменилась с вашей первой встречи: больше не прячет бересту, когда пишет при людях, и в голосе у неё появилось что-то твёрдое. Девчонка с писалом в косе становится травницей, к которой идут.',
+  kidWish: 'Веда долго возится у печи, хотя всё давно готово. Потом садится напротив и смотрит тебе прямо в глаза — как всегда, когда собирается сказать трудное. — Мне снилась девочка. Третью ночь подряд. Задаёт вопросы и не даёт дописать ни строчки. — Она молчит. — Я хочу её. Нашу. Но если ты не хочешь — скажи честно. Я пойму.',
+  kidYes: '— Правда? — Веда не сразу верит, а потом смеётся — громко, невовремя, со слезами. — Ясна. Её будут звать Ясна. Чтобы всё в ней было ясно — и чтобы она не росла на перекрёстке.',
+  kidNo: '— Не сейчас. — Веда кивает. — Спасибо, что не стал врать. Я спрошу ещё раз — потом. Или не спрошу. Посмотрим.',
+  yasna: 'Тебя встречает тишина, и в ней — тонкий новый звук. Веда сидит на лавке, бледная, счастливая, и держит свёрток. — Ясна, — шепчет она. — Смотри: у неё уже сейчас такой вид, будто она хочет спросить «почему». — На столе лежит береста. Первая строка новой книги: «Ясна пришла на рассвете, и дорога тут ни при чём».',
+  zhdan: 'Веда встречает тебя с сыном на руках. — Ждан, — говорит она. — Потому что ждали. Он тихий, не плачет совсем. Только смотрит. — Ясна дёргает тебя за рукав: «А почему он не плачет? А почему он маленький? А почему…»',
+  kidLife: ['Ясна спрашивает, почему небо синее, почему трава не синяя, почему Писарь без хвоста и почему мама пишет. Веда отвечает на всё и не успевает дописать ни строчки. Кажется, она этому рада.',
+    'Ясна не любит писать — зато поёт. Громко, фальшиво, на всё село. Веда слушает, раскрыв рот, и ни разу не поправляет.',
+    'Ждан рисует на бересте карты мест, где никогда не был: реки, горы, город с семью башнями. — Это где? — спрашиваешь ты. — Там, — серьёзно отвечает он и показывает за окно.',
+    'Дети уснули. Веда сидит у лучины и пишет — теперь уже две книги: Книгу дорог и книгу о них. Вторая растёт быстрее.'],
+  kidLet: ' Ясна велела передать, что скучает «вот столько» — и развела руки. Ждан нарисовал тебе карту, как вернуться. Вкладываю.',
+  zhdanGo: 'Утром тебя будит Веда — бледная, но спокойная. — Ждан ушёл. По своей карте, ночью. — Ты вскакиваешь, но она удерживает тебя за руку. — Подожди. Он вернётся к обеду, я знаю. — И он возвращается: исцарапанный, голодный, сияющий. Веда обнимает его, а потом долго сидит на пороге. — Я всю жизнь не знала, — говорит она тебе тихо, — из тех ли я, кто держит, или из тех, кто отпускает. Теперь знаю. Я из тех, кто отпускает — и ждёт у двери. Как ты меня научил.',
   wed: '— Есть. — Веда кивает, будто и так знала. — Спасибо, что сказал. Тогда так: я тебе подруга, и всё. Я не стану третьей ни в чьём доме.',
   truth: '— Спасибо, что не соврал. — Веда кивает. — Мне это важнее, чем ответ.',
   union: '— Жить вместе? — Веда долго молчит. — Я не умею жить на одном месте. Но хочу попробовать — с тобой. Только запомни: дверь не запирать. Ни снаружи, ни изнутри. Уйду в дорогу на седмицу — вернусь. Уйдёшь ты — возвращайся.\nОна оглядывается вокруг. — Здесь. Тут хорошая вода и много старух, которые помнят.',
@@ -10497,7 +10519,7 @@ SC.veda = g => {
     ch.push({own: h.id, t: 'Спросить, как её зовут', do: g2 => { const x = HV(g2, h.id); x.met = d; x.metD = day(g2); return out(g2, '— А ты сперва своё скажи. — Ты называешься. Она кивает, будто проверяет имя на вес. ' + T.name); }});
     if (h.cls === 'charovnik' && !hv.charm) ch.push({own: h.id, t: 'Попробовать очаровать', do: g2 => { const x = HV(g2, h.id); x.charm = 1; trAdd(x, K().CHARM_TR); return out(g2, T.charm); }});
     ch.push({t: 'Пройти мимо', do: back});
-    return {title: P.place, bg: 'village', face: 'p23', faceName: 'Женщина с берестой', faceSub: 'травница', lines, choices: ch};
+    return {title: P.place, bg: 'village', face: FACE, faceName: 'Девушка с берестой', faceSub: 'травница', lines, choices: ch};
   }
   /* сперва — то, что ждёт: конец союза, её вопрос о жестокости, тайна, нить, слух о милосердии */
   if (v.union && v.union.hid === h.id && !hv.shareEnd && otherRecent(g, h, 0, v.union.day)) { hv.shareEnd = 1; hv.love = 0; delete v.union; v.until = d + rint(3, 6); v.last = T.shareEnd; }
@@ -10506,7 +10528,7 @@ SC.veda = g => {
   if (!v.last) lines.push(['n', md.line]);
   if (v.last) lines.push(['n', v.last]);
   if (!v.last && s >= 2 && (hv.sparkD || 0) !== d) { hv.sparkD = d; if (R.rand() < K().SPARK_P) {
-    const open = !closedWhy(g, h, hv) && s >= 3, L = ['herb', 'drag'].concat(md.k === 'fire' || md.k === 'tired' ? ['snap'] : [], open && s === 3 && (hv.kiss || 0) < 2 ? ['kiss', 'kiss'] : [], s >= 4 ? ['palm', 'palm', 'stars'] : []); const k = L[Math.floor(R.rand() * L.length)];
+    const open = !closedWhy(g, h, hv) && s >= 3, L = ['herb', 'drag', 'scar', 'laugh', 'word'].concat(md.k === 'fire' || md.k === 'tired' ? ['snap'] : [], open && s === 3 && (hv.kiss || 0) < 2 ? ['kiss', 'kiss'] : [], s >= 4 ? ['palm', 'palm', 'stars'] : []); const k = L[Math.floor(R.rand() * L.length)];
     lines.push(['n', Array.isArray(SPARK[k]) ? SPARK[k][Math.floor(R.rand() * SPARK[k].length)] : SPARK[k]]);
     if (k === 'kiss') { hv.kiss = (hv.kiss || 0) + 1; lvAdd(g, h, hv, 5); } else trAdd(hv, k === 'snap' ? 1 : 2); } }
   const ws = closedWhy(g, h, hv);
@@ -10514,13 +10536,26 @@ SC.veda = g => {
   if (pendC && !v.last) {
     lines.push(['n', fillT(T.cruelAsk, {why: pendC.why})]);
     Object.entries(T.cruelA).forEach(([k, a]) => ch.push({own: h.id, t: a[0], do: g2 => { const x = HV(g2, h.id); x.cq = x.cq || {}; x.cq[pendC.id] = 1; trAdd(x, K().CRUEL_TR + a[1]); return out(g2, a[2]); }}));
-    return {title: P.place, bg: 'village', face: 'p23', faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
+    return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
   }
   const pendM = (v.mercyQ || []).find(x => !(hv.mq || {})[x.id]);
   if (pendM && !v.last) { hv.mq = hv.mq || {}; hv.mq[pendM.id] = 1; trAdd(hv, K().MERCY_TR); lines.push(['n', fillT(T.mercy, {why: pendM.why})]); }
   if (s >= 3 && !hv.myst && !v.last) { hv.myst = d; lines.push(['n', T.mystery]); }
   else if (s >= 3 && hv.myst && d - hv.myst >= 10 && (hv.clue || 0) < 3 && !v.last && d - (hv.clueD || 0) >= 10) { hv.clueD = d; const c = hv.clue || 0; hv.clue = c + 1;
     lines.push(['n', c < 2 ? T.clue[c] : (s >= 4 ? T.clueEnd.love : T.clueEnd.friend)]); trAdd(hv, 2); }
+  if (s >= 3 && hv.myst && !hv.fear && !v.last && d - hv.myst >= 5) { hv.fear = d; lines.push(['n', T.fear]);
+    Object.entries(T.fearA).forEach(([k, a]) => { if (k === 'hold' && !M(h)) return; ch.push({own: h.id, t: a[0], do: g2 => { const x = HV(g2, h.id), hh = heroById(g2, h.id) || h; x.fearA = k; trAdd(x, 4); lvAdd(g2, hh, x, 4); return out(g2, a[1]); }}); });
+    return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
+  if (s >= 2 && !hv.nameWhy && !v.last && d - (hv.metD || d) >= 7) { hv.nameWhy = d; lines.push(['n', T.nameWhy]); }
+  if (s === 5 && !v.last && v.union) { const ud = v.union.day, kd = v.kids = v.kids || {};
+    if (!kd.yes && d - ud >= K().KID_WISH && d - (kd.ask || -999) >= K().KID_AGAIN) { kd.ask = d; lines.push(['n', T.kidWish]);
+      ch.push({own: h.id, t: 'Сказать, что тоже хочешь', do: g2 => { const k2 = V(g2).kids; k2.yes = day(g2); lvAdd(g2, h, HV(g2, h.id), 5); return out(g2, T.kidYes); }});
+      ch.push({own: h.id, t: 'Честно сказать: не сейчас', do: g2 => out(g2, T.kidNo)});
+      return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
+    if (kd.yes && !kd.yasna && d - kd.yes >= K().KID_BORN) { kd.yasna = d; v.lifeD = d; lines.push(['n', T.yasna]); }
+    else if (kd.yasna && !kd.zhdan && d - kd.yasna >= K().KID_TWO) { kd.zhdan = d; v.lifeD = d; lines.push(['n', T.zhdan]); }
+    else if (kd.zhdan && !kd.go && d - kd.zhdan >= K().KID_GO) { kd.go = d; v.lifeD = d; lines.push(['n', T.zhdanGo]); }
+    else if (kd.yasna && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; kd.n = (kd.n || 0) + 1; const L = kd.zhdan ? T.kidLife : T.kidLife.slice(0, 2).concat(T.kidLife[3]); lines.push(['n', L[(kd.n - 1) % L.length]]); trAdd(hv, K().LIFE_TR); } }
   if (s === 5 && !v.last && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; v.lifeN = (v.lifeN || 0) + 1; lines.push(['n', T.life[(v.lifeN - 1) % T.life.length]]); trAdd(hv, K().LIFE_TR); }
   /* её прямой вопрос — с ответом «правда/ложь» */
   const ask = !v.last && s >= 1 && !used(g, hv, 'ask') && (hv.askD || 0) !== d ? ASKS.find(a => !hv.asked[a.id] && a.ok(g, h)) : null;
@@ -10530,7 +10565,7 @@ SC.veda = g => {
       if (says !== tr) { x.lie = (x.lie || 0) + 1; x.love = 0; trAdd(x, K().LIE); return out(g2, T.lie); }
       trAdd(x, K().TRUTH); return out(g2, ask.after(g2, hh, x, tr)); };
     ch.push({own: h.id, t: ask.yes, do: ans(true)}); ch.push({own: h.id, t: ask.no, do: ans(false)});
-    return {title: P.place, bg: 'village', face: 'p23', faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
+    return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
   }
   /* разговор */
   ch.push({own: h.id, t: 'Спросить, что она пишет', if: g2 => !used(g2, HV(g2, h.id), 'wr'), off: 'уже спрашивал сегодня', do: g2 => { const x = HV(g2, h.id); use(g2, x, 'wr'); const st = stage(g2, x);
@@ -10540,6 +10575,8 @@ SC.veda = g => {
     const kn = hh.cls === 'knizhnik', c = kn ? R.check(hh, 'int', 'Грамота', K().STORY_DC - K().KN_DC) : R.check(hh, 'cha', 'Дипломатия', K().STORY_DC);
     const vv = V(g2); vv.book = (vv.book || []).concat({k: sx.k, t: sx.t, hid: hh.id, d: day(g2)}); const n = vv.book.filter(b => b.hid === hh.id).length;
     let txt = c.ok ? fillT(T.storyOk, {t: sx.t}) + (kn ? T.storyKn : '') : T.storyBad; trAdd(x, c.ok ? K().STORY_OK : K().STORY_BAD); lvAdd(g2, hh, x, c.ok ? K().STORY_LV : 1);
+    if (vv.book.length === 1) txt += T.first;
+    if (n === 6) txt += T.grow;
     if (BOOK[n]) { txt += '\n' + fillT(BOOK[n], {name: hh.name, t: sx.t, mem: memOf(x)}); trAdd(x, K().BOOK_TR); lvAdd(g2, hh, x, K().BOOK_LV); }
     return out(g2, txt); }}));
   else if (!St.length) ch.push({own: h.id, t: 'Рассказать о пройденном', if: () => false, off: 'нечего рассказать, чего она ещё не записала'});
@@ -10579,7 +10616,7 @@ SC.veda = g => {
   const others = alive(g).filter(x => x.id !== h.id && (x.kind === 'hero' || !x.kind));
   if (others.length) ch.push({t: `Говорить будет: ${others[0].name}`, do: g2 => { V(g2).cur = others[0].id; V(g2).last = null; return 'veda'; }});
   ch.push({t: 'Уйти', do: back});
-  return {title: P.place, bg: 'village', face: 'p23', faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
+  return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
 };
 SC.veda_arg = g => {
   const v = V(g), h = speaker(g), tp = TOPICS.find(x => x.id === v.arg);
@@ -10592,7 +10629,7 @@ SC.veda_arg = g => {
     return fin(g2, o.say + tail); }}));
   ch.push({own: h.id, t: 'Спросить, что думает она, и согласиться', do: g2 => { const x = HV(g2, h.id), hh = heroById(g2, h.id) || h; use(g2, x, 'arg');
     const c = R.check(hh, 'cha', 'Обман', K().FLAT_DC); if (!c.ok || ['fire', 'stub'].includes((V(g2).mood || {}).k)) { trAdd(x, K().FLAT_BAD); return fin(g2, T.flatNo); } x.st[tp.id] = tp.her; trAdd(x, 1); return fin(g2, T.flatYes); }});
-  return {title: placeName(g, v.at), bg: 'village', face: 'p23', faceName: 'Веда', faceSub: 'спорит', lines: [['n', tp.q]], choices: ch};
+  return {title: placeName(g, v.at), bg: 'village', face: FACE, faceName: 'Веда', faceSub: 'спорит', lines: [['n', tp.q]], choices: ch};
 };
 Object.values(C.CAMPS).forEach(camp => { camp.scenes = camp.scenes || {}; Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { camp.scenes = camp.scenes || {}; Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
@@ -10605,7 +10642,7 @@ if (inj0) C.Q.inject = function (g, sceneId, choices) {
     const h = speaker(g); if (!h) return out; const hv = HV(g, h.id);
     out = out.slice(); const i = out.length ? Math.max(...out.map(c => (typeof c.i === 'number' ? c.i : 0))) + 1 : 0;
     const leave = out.findIndex(c => /^Уйти на карту|^Уйти$/.test(c.label || ''));
-    out.splice(leave < 0 ? out.length : leave, 0, {i, own: h.id, label: hv.met ? 'Веда' : 'Женщина с берестой у колодца', do: g2 => { V(g2).last = null; return 'veda'; }});
+    out.splice(leave < 0 ? out.length : leave, 0, {i, own: h.id, label: hv.met ? 'Веда' : 'Девушка с берестой у колодца', do: g2 => { V(g2).last = null; return 'veda'; }});
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return out;
 };
@@ -10623,8 +10660,8 @@ const tick = g => { const v = g.veda; if (!v) return; place(g);
   Object.entries(v.h || {}).forEach(([hid, hv]) => { const h = heroById(g, hid); if (!h || !hv.met) return; const s = stage(g, hv);
     if (s < 2 || d - (hv.letterD || hv.met || 0) < K().LETTER || (v.camp === g.camp && v.at === g.loc)) return;
     if (R.rand() > K().LETTER_P) return; hv.letterD = d;
-    const L = !M(h) ? T.lettersSis : T.letters[s] || T.letters[2]; const text = fillT(pk(L, hid + d + (hv.letN = (hv.letN || 0) + 1)), {}) + ` (Писано там, где зовут «${placeName(g, v.at, v.camp)}».)`;
-    g.mail = (g.mail || []).concat({from: 'Веда', t: 'травница', face: 'p23', sex: 'f', kind: 'kv', head: 'От Веды', to: h.name, text, day: d}).slice(-6);
+    const L = !M(h) ? T.lettersSis : T.letters[s] || T.letters[2]; const text = fillT(pk(L, hid + d + (hv.letN = (hv.letN || 0) + 1)), {}) + (s === 5 && v.kids && v.kids.yasna ? T.kidLet : '') + ` (Писано там, где зовут «${placeName(g, v.at, v.camp)}».)`;
+    g.mail = (g.mail || []).concat({from: 'Веда', t: 'травница', face: FACE, sex: 'f', kind: 'kv', head: 'От Веды', to: h.name, text, day: d}).slice(-6);
     if (C.note) C.note(g, `Гонец догоняет отряд с берестяной грамоткой для героя по имени ${h.name}. ${text}`); });
 };
 if (C.KV_TICK) C.KV_TICK.push(tick);
@@ -10632,15 +10669,15 @@ if (C.KV_TICK) C.KV_TICK.push(tick);
 /* окно героя, вкладка «Быт» */
 { const hl0 = C.heroLifeLines; C.heroLifeLines = function (g, h) { const out = (hl0 ? hl0.apply(this, arguments) : []) || [];
   try { const hv = g && g.veda && g.veda.h && g.veda.h[h.id]; if (hv && hv.met) { const s = stage(g, hv), n = (g.veda.book || []).filter(b => b.hid === h.id).length;
-    out.push(`Веда, травница и писарь: ${stageWord(h, s)}.${n ? ' Пишет о ' + G2(h, 'нём', 'ней') + ' в Книге дорог.' : ''}`); } } catch (e) {}
+    out.push(`Веда, травница и писарь: ${stageWord(h, s)}.${n ? ' Пишет о ' + G2(h, 'нём', 'ней') + ' в Книге дорог.' : ''}${s === 5 && g.veda.kids && g.veda.kids.yasna ? ' Дети: Ясна' + (g.veda.kids.zhdan ? ' и Ждан.' : '.') : ''}`); } } catch (e) {}
   return out; }; }
 
 /* её лицо — только её */
-['PORTRAITS_F', 'NEW_F'].forEach(k => { if (Array.isArray(C[k])) C[k] = C[k].filter(f => f !== 'p23'); });
+['PORTRAITS_F', 'NEW_F'].forEach(k => { if (Array.isArray(C[k])) C[k] = C[k].filter(f => f !== FACE); });
 
 /* движок «живой души»: Веда — первая запись. Новое лицо — своя запись с текстами и числами. */
 C.SOUL = C.SOUL || {defs: {}};
-C.SOUL.defs.veda = {id: 'veda', name: 'Веда', face: 'p23', state: V, hero: HV, stage, closedWhy, topics: TOPICS, asks: ASKS, texts: T, cfg: K};
+C.SOUL.defs.veda = {id: 'veda', name: 'Веда', face: FACE, state: V, hero: HV, stage, closedWhy, topics: TOPICS, asks: ASKS, texts: T, cfg: K};
 C.vedaStage = (g, h) => { const hv = g && g.veda && g.veda.h && g.veda.h[h && h.id]; return hv ? stage(g, hv) : 0; };
 
 G.C = C;
