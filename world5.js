@@ -11016,7 +11016,13 @@ const isOko = (g, at) => { try { return C.placeFaith && C.placeFaith(g, at) === 
 const freeOf = (g, key) => { const r = (g.folkRel || {})[key]; return r && r.bond === 'wed' && r.free ? r : null; };
 const allFree = g => Object.entries(g.folkRel || {}).filter(([k, r]) => r && r.bond === 'wed' && r.free && (!r.camp || r.camp === g.camp));
 /* уйти по уговору: без «ещё раз — и уйду» (name_chill) */
-const leave = (g, key, why) => { if (!C.heLeave) return null; try { const H = g.he && g.he.home && g.he.home[key]; if (H) H.warn = day(g) - 99999; } catch (e) {} return C.heLeave(g, key, why); };
+const leave = (g, key, why) => { if (!C.heLeave) return null; try { const H = g.he && g.he.home && g.he.home[key]; if (H) H.warn = day(g) - 99999; } catch (e) {}
+  const away = ((freeOf(g, key) || {}).free || {}).kin === 'away', fix = t => typeof t !== 'string' ? t : t.replace(/Брак расторгнут: [^.]+? больше не (?:женат|замужем)\./, 'Жили без венца — и разошлись без суда.')
+    .replace(/(ушла|ушёл) к своим/g, (m, v) => (away ? v + ' из дома' : m)).replace(/(собрал[а]? узел и )(ушла|ушёл) к своим/g, (m, a, v) => (away ? a + v + ' куда глаза глядят' : m));
+  const n0 = C.note, m0 = (g.mail || []).length; C.note = function (gg, t) { return n0.call(this, gg, fix(t)); };
+  let res; try { res = C.heLeave(g, key, why); } finally { C.note = n0; }
+  try { (g.mail || []).slice(m0 ? Math.max(0, m0 - 1) : 0).forEach(M => { if (M && M.text) M.text = fix(M.text); if (M && /бывш/.test(M.t || '')) M.t = M.sex === 'f' ? 'бывшая любимая' : 'бывший любимый'; }); } catch (e) {}
+  return res; };
 const homeP = (g, key) => { const role = key.split('@')[0], s = (g.homeSp || {})[role] || {}; return {n: s.n || '', sex: s.sex || 'f', face: s.face, kv: s.kv}; };
 C.kvLiveOf = (g, h) => { if (!h || !h.spouse || !h.spouse.free) return null; return freeOf(g, h.spouse.role + '@' + h.spouse.at); };
 
