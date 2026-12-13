@@ -20475,7 +20475,8 @@ const T = C.KVT;
 C.KV = Object.assign({
   DAY: 1, BATTLE: 1, MARSH: 0.4, DUNGEON: 0.25, HUNT: 0.5, CAP: 20, S1: 3, S2: 6, S3: 10,
   INN: {poor: 0, peasant: 2, merchant: 4, noble: 99},
-  P_WASH: 5, P_STEAM: 15, P_BANSH: 150, P_BANSH_CITY: 250, BANSH_DC: 14, P_VES: 600, P_VES_DEAR: 2000, VES_REP: 0.4, IMP: 1.5,
+  P_WASH: 5, P_STEAM: 15, P_BANSH: 150, P_BANSH_CITY: 250, BANSH_DC: 14, P_VES: 600, P_VES_DEAR: 20000, VES_REP: 0.4, IMP: 1.5,   /* Ник 13.12: «лучшая в доме — цену в десять раз» */
+  SAME_REG: 0.35, MARRIED: 0.72, WED_DC: 6, SINGLE_DC: -2, FEUD: 0.5, FEUD_D: 7, GUARD_DC: 14, SICK_N: 10, SICK_D: 2, SICK_DC: [10, 17],
   KNOW: {bansh: 0.4, vesely: 0.6, guest: 0.8, local: 0.5, camp: 1}, HURT: 3,
   SPOUSE: {bansh: 0.25, vesely: 0.35, guest: 0.45, local: 0.5, camp: 0.9}, GOSSIP: [4, 15],
   BETRAY_REL: 35, BETRAY_PTS: 8, SIN_DAYS: 60, SIN_FEE: 50, STEAM_AWAKE: 3,
@@ -20694,6 +20695,21 @@ const BS = {
   noM: ['Банщик отводит глаза: «Ты, хозяйка, это… пар тебе в голову ударил. Квасу выпей»', 'Банщик хмыкает и выходит, не оглядываясь. Видно, не в духе.', 'Банщик смеётся добродушно: «Жена у меня ревнивая, хозяйка. А веник — пожалуйста, ещё разок»'],
 };
 
+/* Ник 13.12: «банщики, банщицы, вышибала — местные: часто женатые, редко одиночки; могут отказать до ссоры; надо ещё понравиться».
+   Женат ли — раз и навсегда по месту (судьба у банщицы-сироты — она одинока). Ссора — несколько дней к нему (к ней) не подойти. */
+C.kvMarried = (g, at, kind, sex) => { try { if (kind === 'bansh' && sex === 'f' && C.banshSpecial && C.banshSpecial(g, at)) return false; } catch (e) {} return hsh([g.camp, at, kind, sex].join('|') + 'wed') % 100 < K().MARRIED * 100; };
+/* мужний, да верный — не уговоришь никакими глазами (каждый второй-третий); неверный — уговоришь, да труднее */
+C.kvFaithful = (g, at, kind, sex) => C.kvMarried(g, at, kind, sex) && hsh([g.camp, at, kind, sex].join('|') + 'loyal') % 100 < (K().LOYAL || 55);
+const feudOn = (g, h, k) => !!(h && h.kvFeud && h.kvFeud[k] >= day(g));
+const feudSet = (g, h, k) => { h.kvFeud = h.kvFeud || {}; h.kvFeud[k] = day(g) + K().FEUD_D; };
+const WED_NO = {
+  f: ['Банщица отдёргивает руку, как от каменки: «Ты что удумал[|а]? У меня муж — вон, дрова колет. Ступай-ка подобру»', 'Банщица выпрямляется, и голос у неё ледяной: «Я мужняя. Ещё раз — и Ивану скажу, а у Ивана кулак с твою голову»'],
+  m: ['Банщик отступает на шаг и говорит глухо: «Жена у меня, хозяйка. И дети. Ступай-ка ты отсюда»', 'Банщик бросает веник в ушат: «Ты меня с кем спутала? Я женатый. Ещё раз — сам до старосты дойду»'],
+  g: ['Вышибала смотрит сверху вниз и сплёвывает: «Я женатый. Плати хозяйке за девок — а меня не тронь»', 'Вышибала берёт тебя за локоть — не больно, но крепко — и выставляет за порог: «Жена у меня. Остынь»']};
+const FEUD_T = {bansh: 'Теперь {n} на {h_a} и не смотрит: «Другой раз сам[|а] себе пар поддавай». С неделю к {n_d} лучше не соваться.', guard: 'Вышибала больше не пускает {h_a} на порог: «Неделю чтоб я тебя тут не видел». Хозяйка разводит руками.'};
+const SICK_T = ['Под утро {h} замечает у вчерашней девицы на шее красное пятно, которое она старательно прячет под платок.', 'Девица кашляет в кулак и отводит глаза. «Пустое, — говорит, — продуло». Хворь, похоже, не пустая.'];
+const SICK_OK = 'Пару дней {h} ждёт худшего — но тело справилось: обошлось.';
+
 /* ---------- сцены ---------- */
 const SC = {};
 const BATH_KINDS = ['село', 'город', 'подворье', 'стан', 'торг'];
@@ -20724,7 +20740,7 @@ SC.kv_banya = g => {
      Обаяния с умением заигрывать (наряд, чистота, годы, слава — через C.kvAttract). Числа не показываем. Весёлый дом — другое дело. */
   heroes(g).forEach(h => {
     const f = h.sex !== 'f', price = Math.round((city ? K().P_BANSH_CITY : K().P_BANSH) * mul), p = {n: C.banyaName ? C.banyaName(g, g.loc, f ? 'f' : 'm') : (f ? 'банщица' : 'банщик'), sex: f ? 'f' : 'm'};
-    ch.push({own: h.id, t: `${h.name}: ${f ? 'позвать банщицу' : 'позвать банщика'} — попарит и разомнёт, ${R.priceText(price)}`, if: g2 => canPay(g2, price) && !svcDone(g2, h), off: g2 => (svcDone(g2, h) ? 'сегодня уже' : 'не хватает денег'), do: g2 => {
+    ch.push({own: h.id, t: `${h.name}: ${f ? 'позвать банщицу' : 'позвать банщика'} — попарит и разомнёт, ${R.priceText(price)}`, if: g2 => canPay(g2, price) && !svcDone(g2, h) && !feudOn(g2, h, 'b|' + g2.loc), off: g2 => (feudOn(g2, h, 'b|' + g2.loc) ? (f ? 'банщица на тебя в обиде' : 'банщик на тебя в обиде') : svcDone(g2, h) ? 'сегодня уже' : 'не хватает денег'), do: g2 => {
       const hh = heroById(g2, h.id); if (!hh || !pay(g2, price)) return 'kv_banya';
       hh.kvSvc = day(g2); hh.kvFresh = day(g2); C.grimeWash(hh); if (C.passH) C.passH(g2, 2);
       if (hh.hpMax) hh.hp = Math.min(hh.hpMax, (hh.hp || 0) + Math.ceil(hh.hpMax / 4));
@@ -20737,14 +20753,16 @@ SC.kv_banya = g => {
     if (h.kvSvc === day(g) && h.kvFresh === day(g) && h.kvBanshTry !== day(g)) ch.push({own: h.id, t: `${h.name}: ${f ? 'заиграть с банщицей' : 'заиграть с банщиком'}`, do: g2 => {
       const hh = heroById(g2, h.id); if (!hh) return 'kv_banya'; hh.kvBanshTry = day(g2);
       const att = C.kvAttract ? C.kvAttract(g2, hh, 22, {rank: 'peasant'}) : 1;
-      const c = R.check(hh, 'cha', 'Убеждение', K().BANSH_DC - Math.round((att - 1) * 4) - (!f && hh.kvBanshEye === day(g2) ? 5 : 0)); // тайный: в g.lastCheck не кладём; приметил красавицу — сам не прочь
+      const wed = C.kvMarried(g2, g2.loc, 'bansh', p.sex), loyal = C.kvFaithful(g2, g2.loc, 'bansh', p.sex);
+      const c = loyal ? {ok: false} : R.check(hh, 'cha', 'Убеждение', K().BANSH_DC + (wed ? K().WED_DC : K().SINGLE_DC) - Math.round((att - 1) * 4) - (!f && hh.kvBanshEye === day(g2) ? 5 : 0)); // тайный: в g.lastCheck не кладём; приметил красавицу — сам не прочь; женатый — куда труднее, одинокий — охотнее
       if (c && c.ok) {
         const hot = !f && C.adultOn && C.adultOn() ? (C.kvVisitGen(g2, hh, {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || p.n || 'банщик', sex: 'm'}, 'banya') || fill(BS.hotM[((hh.kvBanshHot = (hh.kvBanshHot || 0) + 1) - 1 + day(g2)) % BS.hotM.length], {h: hh, p}))
           : f && C.adultOn && C.adultOn() ? (C.kvVisitGen(g2, hh, {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || p.n, sex: 'f'}, 'banya') || '') : ''; /* Ник 9.12: и у героя с банщицей — сцена из генератора */
         g2.kvLast = [fill(pick(f ? BS.yesF : BS.yesM), {h: hh, p}), hot || pick(T.banshFade), fill(pick(T.banshAfter), {h: hh, p})].join(' '); g2.kvArt = C.kvVar(g2, 'banya_maid'); g2.kvWho = {n: (C.kvRegOf && (C.kvRegOf(g2, hh, 'bansh') || {}).n) || p.n, sex: p.sex, k: 'bansh', hid: hh.id};
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'задержалась' : 'задержался'} в бане.`);
-        const more = C.kvAfter(g2, hh, {kind: 'bansh', p, spirit: 2}); if (more.length) g2.kvLast += '\n' + more.join('\n');
-      } else { g2.kvLast = fill(pick(f ? BS.noF : BS.noM), {h: hh, p}); C.note(g2, g2.kvLast); }
+        const more = C.kvAfter(g2, hh, {kind: 'bansh', p, spirit: 2, married: wed}); if (more.length) g2.kvLast += '\n' + more.join('\n');
+      } else if (wed) { g2.kvLast = fill(pick(WED_NO[f ? 'f' : 'm']), {h: hh, p}); if (R.rand() < K().FEUD) { feudSet(g2, hh, 'b|' + g2.loc); g2.kvLast += ' ' + fill(FEUD_T.bansh, {h: hh, p: {n: f ? 'банщица' : 'банщик', sex: p.sex}}); try { if (C.repAdd) C.repAdd(g2, g2.loc, -1, 'лезут к мужним в бане'); } catch (e) {} } C.note(g2, g2.kvLast); }
+      else { g2.kvLast = fill(pick(f ? BS.noF : BS.noM), {h: hh, p}); C.note(g2, g2.kvLast); }
       return 'kv_banya'; }});
   });
   ch.push({t: 'Уйти', do: g2 => { g2.kvLast = null; g2.kvWho = null; delete g2.kvArt; return nodeScene(g2); }});
@@ -20761,15 +20779,33 @@ SC.kv_vesely = g => {
     /* Ник 6.12: «в публичном доме нет мальчиков… за 5 копеек там должен быть один-единственный мужик — он же охранник» */
     const opts = f ? [['к весёлым девицам', p1, T.girl, 1], ['к лучшей в доме', p2, T.girlDear, 2]] : [['к весёлым девицам', p1, T.girlF, 1, 'f'], ['к лучшей в доме', p2, T.girlDearF, 2, 'f'], ['к вышибале', 5, T.guard, 1, 'm']];
     opts.forEach(([lab, price, pool, sp, psx]) => {
-      ch.push({own: h.id, t: `${h.name}: ${lab} — ${R.priceText(price)}`, if: g2 => canPay(g2, price) && !svcDone(g2, h), off: g2 => (svcDone(g2, h) ? 'сегодня уже' : 'не хватает денег'), do: g2 => {
-        const hh = heroById(g2, h.id); if (!hh || !pay(g2, price)) return 'kv_vesely';
-        const guard = psx === 'm', rg = sp === 1 && !guard && C.kvRegOf ? C.kvRegOf(g2, hh, 'vesely') : null; // постоянная — по имени (QA 29.11: «Веселина встречает… мурлычет девица»)
+      const gk = psx === 'm' ? 'g|' + g.loc : null;
+      ch.push({own: h.id, t: psx === 'm' ? `${h.name}: подкатить к вышибале` : `${h.name}: ${lab} — ${R.priceText(price)}`, if: g2 => canPay(g2, price) && !svcDone(g2, h) && !(gk && feudOn(g2, h, 'g|' + g2.loc)), off: g2 => (gk && feudOn(g2, h, 'g|' + g2.loc) ? 'вышибала тебя не пускает' : svcDone(g2, h) ? 'сегодня уже' : 'не хватает денег'), do: g2 => {
+        const hh = heroById(g2, h.id); if (!hh) return 'kv_vesely';
+        const guard = psx === 'm';
+        /* Ник 13.12: вышибала — местный мужик: часто женат, надо понравиться; отказ — бывает, до ссоры. Денег он не берёт */
+        if (guard) { const wed = C.kvMarried(g2, g2.loc, 'guard', 'm'), att = C.kvAttract ? C.kvAttract(g2, hh, 22, {rank: 'peasant'}) : 1;
+          const c = C.kvFaithful(g2, g2.loc, 'guard', 'm') ? {ok: false} : R.check(hh, 'cha', 'Убеждение', K().GUARD_DC + (wed ? K().WED_DC : K().SINGLE_DC) - Math.round((att - 1) * 4)); hh.kvSvc = day(g2);
+          if (!c || !c.ok) { g2.kvLast = wed ? fill(pick(WED_NO.g), {h: hh, p: {n: T.guardName, sex: 'm'}}) : fill('Вышибала окидывает {h_a} взглядом и качает головой: «Не, хозяйка. Не сегодня». И отворачивается к двери.', {h: hh, p: {n: T.guardName, sex: 'm'}});
+            if (R.rand() < K().FEUD * (wed ? 1 : 0.4)) { feudSet(g2, hh, 'g|' + g2.loc); g2.kvLast += ' ' + fill(FEUD_T.guard, {h: hh, p: {n: T.guardName, sex: 'm'}}); }
+            C.note(g2, g2.kvLast); return 'kv_vesely'; }
+          hh.kvGuardWed = wed; }
+        if (!guard && !pay(g2, price)) return 'kv_vesely';
+        const rg0 = sp === 1 && !guard && C.kvRegOf ? C.kvRegOf(g2, hh, 'vesely') : null;   // постоянная — по имени (QA 29.11: «Веселина встречает… мурлычет девица»)
+        /* Ник 13.12: «не всегда попадаешь на одну и ту же» — у простых девиц своя очередь: та же выходит не часто */
+        const other = sp === 1 && !guard && rg0 && R.rand() >= K().SAME_REG, rg = other ? null : rg0;
         const p = guard ? {n: T.guardName, sex: 'm'} : {n: rg ? String(rg.n).split(' ')[0] : 'девица', sex: 'f'};
         hh.kvSvc = day(g2); if (C.passH) C.passH(g2, 3); g2.kvWho = {n: p.n, sex: p.sex, k: guard ? 'guard' : 'vesely', hid: hh.id};   // Ник 11.12: кукла вышибалы/девицы в сцене
         const ff = !f && !guard, ad = C.adultOn && C.adultOn(); g2.kvLast = [fill(pick(pool), {h: hh, p}), pick(T.veselyFade), ad ? ((guard ? C.kvVisitGen(g2, hh, {n: 'вышибала', sex: 'm'}, 'korchma') : ff && C.ffNight ? C.ffNight(g2, hh, p, {place: 'vesely'}) : f && p.n !== 'девица' ? C.kvVisitGen(g2, hh, p, 'svetlica', sp < 2) : f && sp >= 2 ? C.kvVisitGen(g2, hh, {n: (((g2.bansh || {})[g2.camp + '|' + g2.loc + '|f|ves'] || {}).n) || 'девица', sex: 'f'}, 'svetlica') : f ? C.kvVisitGen(g2, hh, {n: 'девица', sex: 'f'}, 'svetlica', true) : '') || fill(pick(guard ? T.guardAdult : ff ? T.ffAdult : ['']), {h: hh, p})) : '', fill(pick(T.veselyAfter), {h: hh, p})].filter(Boolean).join(' '); g2.kvArt = C.kvVar(g2, 'pleasure_room');
         C.note(g2, `${hh.name} ${hh.sex === 'f' ? 'провела' : 'провёл'} вечер в весёлом доме.`);
         try { if (C.repAdd && R.rand() < K().VES_REP && ((g2.rep || {})[g2.loc] || 0) > -1) C.repAdd(g2, g2.loc, -1, 'ходят в весёлый дом'); } catch (e) {} // молва: весёлый дом не скроешь
-        const more = C.kvAfter(g2, hh, {kind: 'vesely', p, spirit: sp, paid: 1, guard, ff}); if (more.length) g2.kvLast += '\n' + more.join('\n');
+        if (other) g2.kvLast = `${rg0.n.split(' ')[0]} нынче занята — выходит другая. ` + g2.kvLast;
+        const more = C.kvAfter(g2, hh, {kind: 'vesely', p, spirit: sp, paid: guard ? 0 : 1, guard, ff, other, married: guard ? hh.kvGuardWed : undefined, kid: sp >= 2 && !guard ? false : undefined}); if (more.length) g2.kvLast += '\n' + more.join('\n');   /* лучшая всегда бережётся */
+        /* Ник 13.12: «у дешёвых девиц можно хворь подхватить: одна из десяти чем-то болеет пару дней» — проверка Стойкости против случайной трудности */
+        try { if (sp === 1 && !guard && C.ailAdd && C.AILS && C.AILS.sram) { const blk = Math.floor(day(g2) / K().SICK_D), sickIdx = hsh(g2.camp + '|' + g2.loc + '|' + blk + 'sick') % K().SICK_N;
+            if (Math.floor(R.rand() * K().SICK_N) === sickIdx) { const [a, b] = K().SICK_DC, dc = a + Math.floor(R.rand() * (b - a + 1)); let fort = 0; try { fort = R.derive(hh).saves.fort || 0; } catch (e) { fort = R.mod((hh.stats || {}).con || 10); }
+              const r = R.d(20), ok = r !== 1 && (r === 20 || r + fort >= dc); g2.kvLast += '\n' + fill(pick(SICK_T), {h: hh, p});
+              if (ok) g2.kvLast += ' ' + fill(SICK_OK, {h: hh, p}); else { C.ailAdd(g2, hh, 'sram', 1); g2.kvLast += ' ' + fill('Через пару дней {h} понимает: не обошлось. Жжёт, к вечеру жар — и стыдно идти к знахарке, а идти придётся.', {h: hh, p}); } } } } catch (e) {}
         return 'kv_vesely'; }});
     });
   });
@@ -26812,6 +26848,8 @@ C.kvAfter = function (g, h, o) {
   try { if (g && h && o && o.paid && (o.kind === 'bansh' || o.kind === 'vesely') && !o.guard && !(o.kind === 'vesely' && (o.spirit || 1) >= 2) && h.kind !== 'merc' && Array.isArray(out)) { // «лучшая в доме» — своя судьба, не постоянная
     const R0 = regs(g), k = keyOf(g, h, o.kind); const r = R0[k] = R0[k] || {key: k, camp: g.camp, at: g.loc, kind: o.kind, hid: h.id, visits: 0};
     if (r.cold || r.done) return out;
+    /* Ник 13.12: простые девицы — не всегда та же (o.other — вышла другая), да и до имени её ещё надо поймать; мужние банщики — изменщики, тепла копится вдвое медленней */
+    if (o.other) return out; if (o.kind === 'vesely' && !r.n && R.rand() >= (K().SAME_NEW || 0.3)) return out; if (o.married && R.rand() < 0.5) return out;
     r.visits++; r.last = day(g);
     if (r.visits === K().VISITS && !r.n) {
       const sx = o.kind === 'vesely' && !o.guard ? 'f' : h.sex === 'f' ? 'm' : 'f'; /* Ник 6.12: в весёлом доме мальчиков нет */ let p = null; try { p = Q.person(g, sx, C.kvPpl ? C.kvPpl(g) : 'nolgrim'); } catch (e) {}

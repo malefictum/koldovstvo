@@ -35912,6 +35912,11 @@ C.AILS = {
     catchTxt: h => `${v(h, 'укушен', 'укушена')} оборотнем`,
     pen: s => ({chk: s >= 2 ? 1 : 0})},
 };
+/* Ник 13.12: срамная хворь — от дешёвых девиц весёлого дома (banya.js): стыдно, жжёт, к утру жар; лечат лекари, проходит и сама */
+C.AILS.sram = {name: 'Срамная хворь', dc: 12, self: 0.35, grow: 0.3,
+  say: ['чешется и жжёт там, где вслух не скажешь', 'по утрам жар, ходить неловко, стыдно до слёз', 'срамная хворь разошлась: жар, ломота, свет не мил'],
+  catchTxt: h => `${v(h, 'подхватил', 'подхватила')} в весёлом доме срамную хворь`,
+  pen: s => ({chk: s >= 2 ? 1 : 0, hp: 0.05 * s, steps: s >= 3 ? 1 : 0})};
 /* «Хворь» чёрной магии: каждые сутки −1d6 хитов и Стойкость, кашель −1 к проверкам и атаке; лечит лекарь или «Исцеление» */
 C.AILS.mor = {name: 'Наведённый мор', dc: 13, self: 0.5, grow: 0.3,
   say: ['кашляет, на щеках лихорадочный румянец', 'заходится кашлем, по ночам жар', 'мор жжёт изнутри, кашель с кровью'],
@@ -53628,7 +53633,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612131122"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612131122"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612131122"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612131122"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612131122"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612131146"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612131146"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612131146"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612131146"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612131146"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

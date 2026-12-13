@@ -1693,7 +1693,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C, Q = C && C.Q, W = G.W;
 if (!R || !C || !Q || !C.kvAfter) return;
-C.BL = Object.assign({HOME: 0.3, LAND: 0.08, FAR: 0.02, KNOW: 2, GONE: 600, YEAR: 360, VES_DAYS: 30, VES_GAP: 3, VES_DC: 13, BUY: 10, TALK: 300}, C.BL || {}); const BL = C.BL; // тайна мастера
+C.BL = Object.assign({HOME: 0.3, LAND: 0.08, FAR: 0.02, KNOW: 2, GONE: 600, YEAR: 360, VES_DAYS: 30, VES_GAP: 3, VES_DC: 16, BUY: 10, TALK: 300, TRUST_STEP: 0.5, BUY_BASE: 2000}, C.BL || {});   /* Ник 13.12: лучшая в доме открывается медленней (VES_DC, TRUST_STEP); выкуп — от прежней цены, не от новой const BL = C.BL; // тайна мастера
 const K = () => C.BL;
 const v = (p, m, f) => p && p.sex === 'f' ? f : m;
 const day = g => g.day || 1;
@@ -1814,11 +1814,11 @@ C.vesPillow = function (g, h, b, B, gap) {
   const att = C.kvAttract ? C.kvAttract(g, h, 19, {rank: 'merchant'}) : 1;
   const c = R.check(h, 'cha', 'Убеждение', K().VES_DC - Math.round((att - 1) * 4)); // тайный бросок
   if (!c || !c.ok) return pk(PILLOW.no);
-  B.trust = (B.trust || 0) + 1;
-  if (B.trust >= 4) { B.plan = day(g); return pk(PILLOW.t4); }
-  return pk(PILLOW['t' + B.trust]);
+  const t0 = Math.floor(B.trust || 0); B.trust = (B.trust || 0) + K().TRUST_STEP; const t1 = Math.floor(B.trust);
+  if (t1 >= 4) { B.plan = day(g); return pk(PILLOW.t4); }
+  return t1 > t0 && t1 >= 1 ? pk(PILLOW['t' + t1]) : t1 >= 1 ? pk(PILLOW['t' + t1]) : pk(PILLOW.no);
 };
-C.vesBuyPrice = (g) => Math.round((C.KV.P_VES_DEAR || 2000) * K().BUY / 10) * 10;
+C.vesBuyPrice = (g) => Math.round((K().BUY_BASE || 2000) * K().BUY / 10) * 10;
 C.vesEscape = function (g, h, b) {
   const c = C.bestCheck ? C.bestCheck(g, 'dex', 'Скрытность', 14) : {ok: R.rand() < 0.5}; g.lastCheck = c;
   if (c.ok) { C.banshRun(g, h, b); return `В ночь торга сторож храпит у бочки. Задняя калитка — на щеколде, как она и говорила. ${b.n} выходит в плаще поверх рубахи, без узла: «Всё моё — на мне». Конь фыркает. К рассвету вы уже за третьим перелеском.`; }
