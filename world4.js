@@ -12267,7 +12267,7 @@ const roll = (g, o) => {
       if (gap >= k.AWAY) C0.push(['away', P.away]);
       const lv = loversKnown(g, o); if (lv.length) { const L1 = lv[hsh(o.key + d) % lv.length]; C0.push(['other', P.other, decl(first(L1.n), L1.sex || (o.h.sex === 'f' ? 'm' : 'f')).a]); }
       if (!o.royal && hearthCoin(g, o.key) < 0) C0.push(['money', P.money]);
-      if (!o.royal) C0.push(['kin', P.kin]);
+      if (!o.royal && !(o.r.free && o.r.free.kin === 'away')) C0.push(['kin', P.kin]); /* kv_live: родня отвернулась */
     }
     const rot = hsh(o.key + '|rot|' + d) % (C0.length || 1), order = C0.slice(rot).concat(C0.slice(0, rot));
     for (const [kk, p, xx] of order) { if (x < p) { if (kk === 'iron') H.ironK = o.h.kills || 0; startQuarrel(g, o, H, kk, xx); return H; } }
@@ -12277,7 +12277,7 @@ const roll = (g, o) => {
   const y = hsh(o.key + '|ev2|' + d) % 100;
   const sOk = !H.sur && (H.surLast == null || d - H.surLast >= k.SUR_GAP), aOk = !H.ask && (H.askLast == null || d - H.askLast >= k.ASK_GAP), gOk = (H.gstDay == null || d - H.gstDay >= k.GST_GAP) && !flGuests(g, o.key);
   if (sOk && y < P.sur) { H.ev = {day: d, k: 'sur'}; H.surLast = d; H.lastEv = d; return H; }
-  if (aOk && y >= P.sur && y < P.sur + P.ask) { const kinds = o.forest ? (sistersAway(g, o).length ? ['sis', 'salt'] : ['salt']) : ['bro', 'dad', 'sis'];
+  if (aOk && !(o.r.free && o.r.free.kin === 'away') && y >= P.sur && y < P.sur + P.ask) { const kinds = o.forest ? (sistersAway(g, o).length ? ['sis', 'salt'] : ['salt']) : ['bro', 'dad', 'sis'];
     const kk = kinds[hsh(o.key + '|ask|' + d) % kinds.length]; const A = {k: kk, day: d, due: d + k.ASK_DAYS, st: 'offer'};
     if (kk === 'sis' && o.forest) { const S = sistersAway(g, o), r0 = S[hsh(o.key + d) % S.length]; A.rid = r0.id; A.to = r0.at; A.who = first(r0.n); }
     else if (kk !== 'salt') A.who = kinName(o, kk);

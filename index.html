@@ -44982,10 +44982,12 @@ C.spouseMove = function (g) {
     if (g.homeSp[role]) return;
     g.homeSp[role] = {hero: h.id, n: s.n, t: s.t, sex: s.sex, face: s.face, ppl: s.ppl, at, from: s.camp};
     g.folkRel = g.folkRel || {};
+    const fr0 = (g.folkRel[s.role + '@' + s.at] || {}).free; /* «живут вместе» (kv_live) — уговор едет следом */
     g.folkRel[role + '@' + at] = {rep: 100, bond: 'wed', who: h.id, camp: g.camp, bondDay: g.day || 1, giftAt: g.day || 1};
+    if (fr0 || s.free) g.folkRel[role + '@' + at].free = Object.assign({}, fr0 || {day: g.day || 1, kin: 'ok', n: 0}, {seen: g.day || 1, prev: g.day || 1, okoD: g.day || 1});
     Object.assign(s, {camp: g.camp, at, role});
     const wife = s.sex === 'f';
-    C.note(g, `${s.n} ${wife ? 'перебралась' : 'перебрался'} следом за ${C.Q.decl(h.name, h.sex).i}. Теперь ваш дом — ${place}: ${wife ? 'жена' : 'муж'} ждёт там, среди мастеров и людей.`);
+    C.note(g, `${s.n} ${wife ? 'перебралась' : 'перебрался'} следом за ${C.Q.decl(h.name, h.sex).i}. Теперь ваш дом — ${place}: ${s.free ? (wife ? 'любимая' : 'любимый') : (wife ? 'жена' : 'муж')} ждёт там, среди мастеров и людей.`);
     moved.push(s.n);
   });
   return moved;
@@ -53633,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612132044"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612132044"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612132044"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612132044"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612132044"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612132215"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612132215"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612132215"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612132215"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612132215"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
