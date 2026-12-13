@@ -8307,11 +8307,12 @@ C.gaInst = function (g, h, inst) {
   return false;
 };
 const rodLabel = (g, h, id) => { const r = ROD[id]; return typeof r.t === 'function' ? r.t(id === 'obr' ? season(g) : h) : r.t; };
-const rodsFor = (g, h) => ROD_IDS.filter(id => (!ROD[id].inst || C.gaInst(g, h, ROD[id].inst)) && (!C.gaKnowsRod || C.gaKnowsRod(h, id)));   /* Ник 13.12: песню, которой не знаешь, не споёшь — учить у гусляров за серебро */
+const rodsFor = (g, h) => ROD_IDS.filter(id => (!ROD[id].inst || C.gaInst(g, h, ROD[id].inst)) && !(C.REPS && ROD[id].kind === 'song'));   /* Ник 13.12: песни — по именам, только выученные (song_rep.js); пляска и наигрыш — как были */   /* Ник 13.12: песню, которой не знаешь, не споёшь — учить у гусляров за серебро */
 
 /* ---------- поклонники ---------- */
 const fanKey = (g, h, at) => `${g.camp}|${at == null ? g.loc : at}|${h.id}`;
 C.gaFans = (g, h, at) => (h ? ((RS(g).fans || {})[fanKey(g, h, at)] || 0) : 0);
+C.gaFanAdd = (g, h, d) => { try { fanAdd(g, h, d); } catch (e) {} };
 C.gaFanWord = function (g, h, at) {
   const n = C.gaFans(g, h, at); if (!n || !h) return '';
   const nd = nodes(g)[at == null ? g.loc : at] || {}, town = TOWN_K.includes(nd.kind), half = town ? 'полгорода' : TRAKT_K.includes(nd.kind) ? 'половина стана' : 'полсела';
@@ -8364,7 +8365,7 @@ C.gaPerform = function (g, h, rod, opt) {
   if (t > 0) { let dice = 0; const L = h.level || 1; for (let k = 0; k < L; k++) dice += R.d(20);
     const w = WEALTH[n.kind] || 0.6, crowd = court ? 1.2 : ((C.PERF_CROWD || [])[(g.time || 0) % 4] || 1), fame = 1 + Math.min(0.5, (g.fame || 0) * 0.05);
     const pir = C.toolHas && C.toolHas(h, 'pir') ? 1.5 : 1, cm = court ? (K().COURT[court.kind] || 1) : 1;
-    pay = Math.max(1, Math.round((dice + R.mod((h.stats || {}).cha || 10) + PERF(h)) * w * crowd * fame * pir * A.money * K().PAY[t] * cm)) * 10;
+    pay = Math.max(1, Math.round((dice + R.mod((h.stats || {}).cha || 10) + PERF(h)) * w * crowd * fame * pir * A.money * K().PAY[t] * cm * (opt.payK || 1))) * 10;   /* opt.payK — повтор песни (song_rep.js) */
     g.purse = (g.purse || 0) + pay; }
   if (pay) parts.push(aud === 'loss' ? `Лоссы серебром платят скупо, но платят: ${R.priceText(pay)}.` : `Брошено серебра: ${R.priceText(pay)}.`);
   if (C.passH) C.passH(g, 1);
@@ -8444,8 +8445,11 @@ SC.ga_stage = g => {
   const ch = [];
   if (!h) { ch.push({t: 'Назад', do: g2 => { S(g2).last = null; return backOf(g2); }}); return {title: 'Песни', bg: 'tavern', art: 'tavern', lines: lines.concat([['n', 'Петь в отряде некому.']]), choices: ch}; }
   const L = performers(g);
-  if (C.gaLearnable && C.gaLearnable(h).length) lines.push(['n', `${h.name} знает не все песни: другие можно выучить у заезжего гусляра и у гудошника в корчме — за серебро.`]);
+  if (C.gaLearnable && C.gaLearnable(h).length) lines.push(['n', C.repKnown && !C.repKnown(h).length ? `Песен ${h.name} пока не знает: их учат у гудошника в корчме и у заезжего гусляра за серебро, а то и просто подслушав, как поёт другой.` : `${h.name} знает не все песни: другие учат у гудошника в корчме и у заезжего гусляра за серебро, а то и просто подслушав, как поёт другой.`]);
   if (L.length > 1 && !locked) { const nx = L[(L.indexOf(h) + 1) % L.length]; ch.push({t: `Выступать будет ${nx.name}`, do: g2 => { S(g2).who = nx.id; S(g2).last = null; return 'ga_stage'; }}); }
+  if (C.repKnown) C.repKnown(h).forEach(id => { const SG = C.REPS[id]; ch.push({own: h.id, t: `${h.name}: спеть «${SG.n}» — ${ROD[SG.rod] ? ROD[SG.rod].n : ''}`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
+    const hh = heroById(g2, h.id); if (!hh) return 'ga_stage'; g2.perfDay = lockKey(g2); const r = C.repSing(g2, hh, id); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = r.err ? null : SG.tune;
+    return r.guest ? 'kv_guest' : 'ga_stage'; }}); });
   rodsFor(g, h).forEach(rod => ch.push({own: h.id, t: `${h.name}: ${rodLabel(g, h, rod).replace(/^./, c => c.toLowerCase())}`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
     const hh = heroById(g2, h.id); if (!hh) return 'ga_stage'; g2.perfDay = lockKey(g2);
     const r = C.gaPerform(g2, hh, rod); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = !r.err && C.gaTune ? C.gaTune(g2, hh, rod) : null;   /* напев того, что исполнили */
@@ -31377,35 +31381,31 @@ SC.td_private = g => { const c = g.tdCur || {}, D = C.tdTonight(g).find(x => x.s
 
 /* ---------- учиться ---------- */
 const learn = (g, h, D, k) => { const S = ST(g); S.learn[D.pid] = 1; g.purse = Math.max(0, (g.purse || 0) - K().LEARN_D); pass(g, 2);
-  const r = R.check(h, 'cha', 'Выступление', K().DC_LEARN), dd = C.TD_DANCES[k];
-  if (r.ok) { h.rep = h.rep || {}; h.rep.d = h.rep.d || {}; h.rep.d[k] = D.n;
+  const ok = C.repRoll ? C.repRoll(h, 'd') : R.check(h, 'cha', 'Выступление', K().DC_LEARN).ok, dd = C.TD_DANCES[k];   /* Ник 13.12: тайный бросок, каждая новая пляска труднее */
+  if (ok) { h.rep = h.rep || {}; h.rep.d = h.rep.d || {}; h.rep.d[k] = D.n;
     g.tdCur.last = `Два часа ${D.n} гоняет ${decl(h.name, h.sex).a} по кругу: «Бёдрами! Не руками — бёдрами!» К концу «${low(dd.n)}» выходит — не так, как у ${sx(D, 'него', 'неё')}, но корчма бы похлопала.`;
     C.note(g, `${h.name} ${hx(h, 'выучил', 'выучила')} пляску «${dd.n}» у ${decl(D.n, D.sex).g}.`); }
   else g.tdCur.last = `${D.n} бьётся с ${decl(h.name, h.sex).i} два часа и машет рукой: «Ноги у тебя упрямые. Приходи в другой вечер». Плата не вернулась.`;
-  g.lastCheck = Object.assign(r, {stat: 'cha', skill: 'Выступление', who: h.name, own: 1}); return 'td_watch'; };
+  return 'td_watch'; };
 C.TD_SONGS = {kovyl: {n: 'Не шуми, ковыль', rod: 'zhal'}, charka: {n: 'Чарка по кругу', rod: 'plyas'}, melnica: {n: 'Как у старой мельницы', rod: 'shut'}, sovyonok: {n: 'Спи, совёнок', rod: 'kolyb'},
   svashka: {n: 'Свашенька', rod: 'svad'}, chernaya: {n: 'Про Чёрную воду', rod: 'star'}, kupala: {n: 'Купальские огни', rod: 'obr'}, kuznec: {n: 'Кузнец и мельничиха', rod: 'shut'}};
 SC.td_learn = g => { const h = drinker(g), S = ST(g), key = 'song', lines = [['n', 'У печи гудошник с бородой до пояса настраивает гудок. «Песне учить? Можно. Серебро вперёд, а голос — свой»']], ch = [];
   if ((g.tdCur || {}).last) lines.push(['n', g.tdCur.last]);
-  const pool = Object.keys(C.TD_SONGS).filter(k => !((h && h.rep || {}).s || {})[k]), offer = pool.filter((k, i) => hsh(g.loc + k) % 2 === 0 || i < 2).slice(0, 3);
-  if (h && !S.learn[key]) offer.forEach(k => ch.push({t: `Выучить «${C.TD_SONGS[k].n}» — ${R.priceText(K().LEARN_S)}`, own: h.id, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
-    const h2 = drinker(g2), S2 = ST(g2); S2.learn[key] = 1; g2.purse -= K().LEARN_S; pass(g2, 2); const r = R.check(h2, 'cha', 'Выступление', K().DC_LEARN - 1);
-    if (r.ok) { h2.rep = h2.rep || {}; h2.rep.s = h2.rep.s || {}; h2.rep.s[k] = 1; g2.tdCur.tune = 't_' + k; g2.tdCur.last = `Гудошник поёт строку, ${h2.name} повторяет — раз, другой, десятый. К ночи «${C.TD_SONGS[k].n}» ложится на голос, будто своя.`; C.note(g2, `${h2.name} ${hx(h2, 'выучил', 'выучила')} песню «${C.TD_SONGS[k].n}».`); }
-    else g2.tdCur.last = 'Гудошник морщится: «Мимо лада. Слух у тебя есть, да ленивый. Приходи в другой вечер»';
-    g2.lastCheck = Object.assign(r, {stat: 'cha', skill: 'Выступление', who: h2.name, own: 1}); return 'td_learn'; }}));
-  /* Ник 13.12: и роды песен (плясовая, жалобная, старина…), каких герой не знает, — тоже у гудошника, за серебро */
-  if (h && !S.learn[key] && C.gaLearnable && C.GA_ROD) C.gaLearnable(h).filter((r, i) => (hsh(g.loc + r) % 3) !== 0 || i < 1).slice(0, 2).forEach(rod => ch.push({t: `Выучить ${C.GA_ROD[rod].n} — ${R.priceText(K().LEARN_S)}`, own: h.id, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
-    const h2 = drinker(g2), S2 = ST(g2); S2.learn[key] = 1; g2.purse -= K().LEARN_S; pass(g2, 2); const r = R.check(h2, 'cha', 'Выступление', K().DC_LEARN - 1);
-    if (r.ok) { C.gaLearnRod(g2, h2, rod); g2.tdCur.tune = C.gaTune ? C.gaTune(g2, null, rod) : null; g2.tdCur.last = `Гудошник заводит ${C.GA_ROD[rod].n}, ${h2.name} подхватывает — с третьего раза в лад, с пятого — в голос.`; C.note(g2, `${h2.name} ${hx(h2, 'выучил', 'выучила')} у гудошника ${C.GA_ROD[rod].n}.`); }
-    else g2.tdCur.last = 'Гудошник морщится: «Мимо лада. Слух у тебя есть, да ленивый. Приходи в другой вечер»';
-    g2.lastCheck = Object.assign(r, {stat: 'cha', skill: 'Выступление', who: h2.name, own: 1}); return 'td_learn'; }}));
+  /* Ник 13.12: учит песням корчмы (song_rep.js, C.REPS) — каких герой не знает; три на вечер, своё у каждой корчмы. Тайный бросок: каждая новая песня труднее */
+  const REPS = C.REPS || {}, pool = h && C.repUnknown ? C.repUnknown(h) : [], offer = pool.slice().sort((a, b) => hsh(g.loc + a) - hsh(g.loc + b)).slice(0, 3);
+  if (h && !S.learn[key]) offer.forEach(k => ch.push({t: `Выучить «${REPS[k].n}» — ${R.priceText(K().LEARN_S)}`, own: h.id, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
+    const h2 = drinker(g2), S2 = ST(g2); S2.learn[key] = 1; g2.purse -= K().LEARN_S; pass(g2, 2);
+    if (C.repLearn(g2, h2, k)) { g2.tdCur.tune = REPS[k].tune; g2.tdCur.last = `Гудошник поёт строку, ${h2.name} повторяет — раз, другой, десятый. К ночи «${REPS[k].n}» ложится на голос, будто своя.`; }
+    else g2.tdCur.last = pk(['Гудошник морщится: «Мимо лада. Слух у тебя есть, да ленивый. Приходи в другой вечер». Серебро он оставил себе.', 'До полуночи бились — не легла песня на голос. «Много уже в голове держишь, новое не лезет», — хмыкает гудошник. Плата не вернулась.'], k + day(g2));
+    return 'td_learn'; }}));
+  if (h && !pool.length) lines.push(['n', `Гудошник разводит руками: «Всё, что знаю, ${h.name} уже знает»`]);
   if (S.learn[key]) lines.push(['n', 'На сегодня гудошник своё отпел.']);
   ch.push({t: 'Вернуться к стойке', free: 1, do: g2 => { g2.tdCur = null; return 'tavern_drink'; }});
   return {title: 'Гудошник у печи', bg: 'tavern', art: 'tavern_night_song', lines, choices: ch}; };
 C.repCount = h => Object.keys((h && h.rep || {}).d || {}).length + Object.keys((h && h.rep || {}).s || {}).length;
 /* выученное — повод выступать и прибавка к выступлению */
 if (C.toolBonus) { const tb0 = C.toolBonus; C.toolBonus = function (h, kind) { const v = tb0.apply(this, arguments); if (kind !== 'music' || !h) return v; const n = C.repCount(h); return v + (n >= 4 ? 2 : n ? 1 : 0); }; }
-if (C.gaPerform) { const gp0 = C.gaPerform; C.gaPerform = function (g, h, rod) { const r = gp0.apply(this, arguments);
+if (C.gaPerform) { const gp0 = C.gaPerform; C.gaPerform = function (g, h, rod, opt) { const r = gp0.apply(this, arguments); if (opt && opt.song) return r;
   try { if (r && r.text && h && h.rep) { let add = '';
     if (rod === 'dance' && h.rep.d) { const ks = Object.keys(h.rep.d); if (ks.length) { const k = ks[(day(g) + ks.length) % ks.length]; add = `Пляшет «${low(C.TD_DANCES[k].n)}» — так, как учил${FN.includes(h.rep.d[k]) ? 'а' : ''} ${h.rep.d[k]}.`; } }
     else if (h.rep.s) { const k = Object.keys(h.rep.s).find(x => C.TD_SONGS[x] && C.TD_SONGS[x].rod === rod); if (k) add = `Поёт «${C.TD_SONGS[k].n}» — гудошникову.`; }
@@ -31474,6 +31474,106 @@ SC.tc_evening = g => { const E = g.tdEve, h = drinker(g); if (!E || !h) return {
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
 G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* song_rep.js */
+/* Колдовство — репертуар корчмы: песни героя по именам (Ник 13.12: «расширь репертуар и эффекты; повторяешься в корчмах — дают меньше;
+   гусляр бесплатно учит с уровнем лишь боевые песни; в корчме можно услышать песню другого гусляра и случайно её освоить или
+   научиться за деньги; каждая новая песня на текущем уровне даётся труднее — тайный бросок»).
+   • C.REPS — песни корчмы: имя, род (C.GA_ROD — плясовая, жалобная, старина, колыбельная, шуточная, величальная, обрядовая), напев
+     (music_songs.js), отклик удачной песни (efx). Герой знает только выученное (h.rep.s); боевой репертуар гусляра (bard.js) — отдельно.
+     Прежние выученные роды (h.rep.r) засчитываются за первую песню рода.
+   • Выступление (guslyar_art.js, ga_stage): поётся песня по имени. Та же песня в том же месте за последние дни — слушают хуже и платят
+     меньше; по всему краю — чуть меньше. Обрядовая не в свою пору — не к месту.
+   • Учёба: за серебро — у гудошника у печи и у заезжего гусляра; даром — случайно, если услышал, как поёт другой гусляр.
+     Тайный бросок (к20 + Очарование + Выступление) против трудности, что растёт с числом уже выученных и падает с уровнем.
+     Игрок видит только слова. Числа — C.REPL (тайна мастера). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C; if (!R || !C) return;
+C.REPL = Object.assign({BASE: 10, STEP: 2, LV: 0.5, HEAR: 6, MIN: 5, REP_K: 0.3, REP_CK: 0.08, REP_D: 7, PAY_MIN: 0.25, REP_ROLL: 2, OFF_SEAS: 3}, C.REPL || {});
+const K = () => C.REPL;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+const EF = {
+  drink: {spirit: 1, say: 'Корчмарь, растрогавшись, наливает отряду за счёт заведения.'},
+  laugh: {fans: 1, say: 'Корчма хохочет до слёз — и запоминает, кто её так насмешил.'},
+  calm: {spirit: 1, say: 'Под колыбельную клюют носом даже бывалые — отряд отдыхает душой.'},
+  old: {fame: 0.05, say: 'Старики кивают: так пели при их дедах. Про певца будут спрашивать.'},
+  widow: {payK: 1.25, say: 'Вдовы утирают глаза и кладут в шапку больше, чем могут.'},
+  wed: {fans: 1, say: 'Девки переглядываются и краснеют: кому-то скоро под венец.'},
+  rite: {spirit: 1, say: 'Старый обряд будит в людях что-то древнее — корчма поёт вместе.'},
+  dance: {fans: 1, say: 'Ноги сами идут в пляс — полкорчмы уже в кругу.'}};
+C.REPS = {
+  hodila: {n: 'Ой, ходила да по улице', rod: 'plyas', tune: 'r_plyas', efx: 'dance'},
+  zhdala: {n: 'Ждала милого с войны', rod: 'zhal', tune: 'r_zhal', efx: 'widow'},
+  zastava: {n: 'Старина про заставу', rod: 'star', tune: 'r_star', efx: 'old'},
+  bayun: {n: 'Кот-баюн', rod: 'kolyb', tune: 'kolybel', efx: 'calm'},
+  melnik: {n: 'Мельник и водяной', rod: 'shut', tune: 'nasmeh', efx: 'laugh'},
+  morem: {n: 'Как по морю синему', rod: 'svad', tune: 'r_svad', efx: 'wed'},
+  vesnyanka: {n: 'Веснянка', rod: 'obr', seas: 'spring', tune: 'r_vesn', efx: 'rite'},
+  dedova: {n: 'Дедова', rod: 'obr', seas: 'autumn', tune: 'r_ded', efx: 'rite'},
+  kolyada: {n: 'Колядка', rod: 'obr', seas: 'winter', tune: 'r_kolyad', efx: 'rite'},
+  perun: {n: 'Как Перун с Велесом спорили', rod: 'star', tune: 'perun', efx: 'old'},
+  vesna: {n: 'Про весну да про девиц', rod: 'plyas', tune: 'vesna', efx: 'dance'},
+  kovyl: {n: 'Не шуми, ковыль', rod: 'zhal', tune: 't_kovyl', efx: 'widow'},
+  charka: {n: 'Чарка по кругу', rod: 'plyas', tune: 't_charka', efx: 'drink'},
+  melnica: {n: 'Как у старой мельницы', rod: 'shut', tune: 't_melnica', efx: 'laugh'},
+  sovyonok: {n: 'Спи, совёнок', rod: 'kolyb', tune: 't_sovyonok', efx: 'calm'},
+  svashka: {n: 'Свашенька', rod: 'svad', tune: 't_svashka', efx: 'wed'},
+  chernaya: {n: 'Про Чёрную воду', rod: 'star', tune: 't_chernaya', efx: 'old'},
+  kupala: {n: 'Купальские огни', rod: 'obr', seas: 'summer', tune: 't_kupala', efx: 'rite'},
+  kuznec: {n: 'Кузнец и мельничиха', rod: 'shut', tune: 't_kuznec', efx: 'laugh'},
+  zhuravli: {n: 'Журавли улетают', rod: 'zhal', tune: 'n_zhuravli', efx: 'widow'},
+  volga: {n: 'Про Вольгу-оборотня', rod: 'star', tune: 'n_volga', efx: 'old'},
+  kosari: {n: 'Косари', rod: 'plyas', tune: 'n_kosari', efx: 'dance'},
+  pryaha: {n: 'Пряха', rod: 'kolyb', tune: 'n_pryaha', efx: 'calm'},
+  koza: {n: 'Коза-дереза', rod: 'shut', tune: 'n_koza', efx: 'laugh'},
+  svetlica: {n: 'Светлица', rod: 'svad', tune: 'n_svetlica', efx: 'wed'},
+  rusalka: {n: 'Русальная', rod: 'obr', seas: 'summer', tune: 'n_rusalka', efx: 'rite'},
+  perepel: {n: 'Перепёлочка', rod: 'plyas', tune: 'n_perepel', efx: 'dance'},
+  poedinok: {n: 'Поединок у брода', rod: 'star', tune: 'n_poedinok', efx: 'old'},
+  vdova: {n: 'Вдовья', rod: 'zhal', tune: 'n_vdova', efx: 'widow'}};
+C.REP_EF = EF;
+const BASE = {plyas: 'hodila', zhal: 'zhdala', star: 'zastava', kolyb: 'bayun', shut: 'melnik', svad: 'morem', obr: 'vesnyanka'};
+const IDS = Object.keys(C.REPS);
+C.repKnows = (h, id) => { const rp = (h && h.rep) || {}, s = C.REPS[id]; return !!(s && ((rp.s && rp.s[id]) || (rp.r && BASE[s.rod] === id && rp.r[s.rod]))); };
+C.repKnown = h => IDS.filter(id => C.repKnows(h, id));
+C.repUnknown = h => IDS.filter(id => !C.repKnows(h, id));
+/* прежние помощники (music_songs.js) — теперь по песням */
+C.gaKnowsRod = (h, rod) => { const RD = C.GA_ROD && C.GA_ROD[rod]; if (!RD || RD.kind !== 'song') return true; return C.repKnown(h).some(id => C.REPS[id].rod === rod); };
+C.gaLearnable = h => C.repUnknown(h);
+/* трудность: каждая новая песня (пляска) на этом уровне — труднее. kind: 's' песни, 'd' пляски */
+C.repDC = (h, kind, hear) => { const rp = (h && h.rep) || {}, n = kind === 'd' ? Object.keys(rp.d || {}).length : C.repKnown(h).length;
+  return Math.max(K().MIN, Math.round(K().BASE + K().STEP * n - K().LV * ((h && h.level) || 1) + (hear ? K().HEAR : 0))); };
+C.repRoll = (h, kind, hear) => { try { return !!R.check(h, 'cha', 'Выступление', C.repDC(h, kind, hear)).ok; } catch (e) { return false; } };   /* тайный: lastCheck не ставится */
+C.repLearn = function (g, h, id, hear) { if (!h || !C.REPS[id] || C.repKnows(h, id)) return false; if (!C.repRoll(h, 's', hear)) return false;
+  h.rep = h.rep || {}; h.rep.s = h.rep.s || {}; h.rep.s[id] = 1; try { C.note(g, `${h.name} ${h.sex === 'f' ? 'выучила' : 'выучил'} песню «${C.REPS[id].n}».`); } catch (e) {} return true; };
+/* услышал, как поёт другой гусляр, — может, и запомнилось */
+C.repOverhear = function (g, h, id) { if (!h || !C.REPS[id] || C.repKnows(h, id)) return null; if (!C.repLearn(g, h, id, true)) return null;
+  return `${h.name} и не ${h.sex === 'f' ? 'заметила' : 'заметил'}, как «${C.REPS[id].n}» легла на память: напев так и вертится на языке — теперь её можно спеть ${h.sex === 'f' ? 'самой' : 'самому'}.`; };
+
+/* повтор: та же песня здесь и по краю за последние дни */
+const HS = g => { g.ga = g.ga || {}; g.ga.heard = g.ga.heard || {}; return g.ga.heard; };
+const cnt = (L, g) => (L || []).filter(d => d > day(g) - K().REP_D).length;
+C.repHeard = (g, id) => { const H = HS(g), here = H[(g.camp || '') + '|' + g.loc] || {}, cp = H['@' + (g.camp || '')] || {}; return {n: cnt(here[id], g), m: cnt(cp[id], g)}; };
+const remember = (g, id) => { const H = HS(g), a = (g.camp || '') + '|' + g.loc, b = '@' + (g.camp || '');
+  [a, b].forEach(k => { H[k] = H[k] || {}; H[k][id] = (H[k][id] || []).filter(d => d > day(g) - K().REP_D).concat([day(g)]); }); };
+const REPT = [null, 'Эту здесь уже слышали — слушают вполуха, кидают меньше.', 'Опять она? — морщатся у стойки. Серебро в шапку падает неохотно.', 'Её тут знают наизусть и подпевают с издёвкой. Платят, лишь бы замолчал{a}.'];
+/* спеть песню по имени: род — для слушателей, повтор — хуже и дешевле, удачная — свой отклик */
+C.repSing = function (g, h, id) { const S = C.REPS[id]; if (!h || !S) return {err: 'нечего исполнить'}; if (!C.repKnows(h, id)) return {err: 'этой песни не знает'};
+  const {n, m} = C.repHeard(g, id), season = C.seasonOf ? C.seasonOf(g) : 'summer', off = S.rod === 'obr' && S.seas && S.seas !== season;
+  const extra = -K().REP_ROLL * n - (off ? K().OFF_SEAS : 0), payK = Math.max(K().PAY_MIN, 1 - K().REP_K * n - K().REP_CK * m);
+  let say = `${h.name} заводит «${S.n}».`; if (n) say += ' ' + REPT[Math.min(3, n)].replace('{a}', h.sex === 'f' ? 'а' : ''); if (off) say += ' Обрядовую не в свою пору слушают с недоумением.';
+  const r = C.gaPerform(g, h, S.rod, {extra, payK, say, song: id}); if (!r || r.err) return r || {err: 'нечего исполнить'};
+  remember(g, id);
+  try { const E = EF[S.efx]; if (E && r.t >= 2 && n === 0) { const add = [E.say];
+      if (E.spirit && C.spiritAdd) C.spiritAdd(g, E.spirit, 'песня');
+      if (E.fame) g.fame = (g.fame || 0) + E.fame;
+      if (E.fans && C.gaFanAdd) C.gaFanAdd(g, h, E.fans);
+      if (E.payK && r.pay) { const x = Math.round(r.pay * (E.payK - 1) / 10) * 10; if (x > 0) { g.purse = (g.purse || 0) + x; r.pay += x; } }
+      r.text += ' ' + add.join(' '); } } catch (e) {}
+  return r; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* body_build.js */
@@ -34349,82 +34449,4 @@ Object.values(C.CAMPS || {}).forEach(putScenes);
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
 void hsh;
 G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* hex_dreams.js */
-/* Колдовство — сны о порче (Ник 10.12: «я как-то должен узнать во снах, кто на меня её наслал»).
-   • Пока на герое порча колдуна (witch_foe.js), изредка под утро он помнит обрывок сна — одну примету того, кто наслал.
-     Имени сон не называет. Приметы: голос (мужчина или женщина), за что (за Око — или кто-то платит серебром, и голос знакомый),
-     знак на нём (бусы, зуб на нитке), место (село с узелками), логово (изба на отшибе у леса, болота…).
-     Каждая примета ложится в журнал. Сопоставлять — игроку.
-   • Сложились село и голос — порча «узнана» (как если бы знахарь сказал). Сложилось и логово — знаешь, где искать.
-   • Нарочно: знахарь-не знахарь, а ведьмак, волхв, чаровник, книжник или жрец в отряде — «Травы под подушку»: наутро сон наверняка.
-     Стоит Силы; колдун может почуять, что его ищут, — и порча ляжет злее (снова, сразу).
-   • Порча из весёлого дома (vesely_hex.js) — один сон: та самая, из того города.
-   Без DOM. Числа — C.HDREAM. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C;
-if (!R || !C || !C.pass || !C.sceneOf) return;
-C.HDREAM = Object.assign({CH: 0.3, RITE_POW: 2, RITE_FEEL: 0.25}, C.HDREAM || {});
-const K = () => C.HDREAM;
-const day = g => (g && g.day) || 1;
-const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
-const pk = (a, s) => a[hsh(s) % a.length];
-const first = n => String(n || '').split(' ')[0];
-const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
-const nodeName = (g, k) => (nodes(g)[k] || {}).name || '';
-const AT = (g, k) => { const n = nodeName(g, k); if (!n) return ''; try { return C.placeAt ? C.placeAt('в', n) : 'в ' + n; } catch (e) { return 'в ' + n; } };
-const heroes = g => (C.alive(g) || []).filter(h => h.kind !== 'merc');
-const RITER = h => ['vedmak', 'volhv', 'knizhnik', 'charovnik'].includes(h.cls) || (h.cls === 'zhrets' && h.school !== 'chernobog');
-const LAIR_G = {лес: 'самого леса', капище: 'старого капища', хутор: 'глухого хутора', болото: 'болота', пещера: 'пещеры в овраге', выселки: 'выселок'};
-
-/* приметы колдуна — по его записи W */
-const omens = (g, W) => { const f = W.sex === 'f', L = [];
-  L.push({k: 'voice', t: f ? pk(['Старушечий смех за спиной — сухой, как треск хвороста.', 'Женский голос напевает без слов, и от напева стынут пальцы.'], W.id) : pk(['Мужской шёпот, хриплый, будто сквозь дым.', 'Кто-то бормочет низким голосом, и слова не разобрать — только злость.'], W.id)});
-  L.push({k: 'why', t: W.why === 'hire' ? `Чьи-то руки отсчитывают серебро в чужую ладонь. Лица не видно, но голос знакомый — так говорит ${W.hirer ? first(W.hirer) : 'тот, кому ты насолил'}.` : pk(['Знак Ока на груди жжёт, как уголь, и кто-то шепчет: «За наших. За старых богов».', 'Горит божница Ока, а кругом пляшут тени и смеются.', 'Звезда Ока чернеет, и голос: «Не твоя это земля. Не твоя вера»'], W.id)});
-  L.push({k: 'sign', t: f ? pk(['На шее — рябиновые бусы, и одна ягода чёрная.', 'Волосы в косах, а в косах — сухая полынь.'], W.id + 's') : pk(['На шее — волчий зуб на нитке.', 'Пальцы в саже, на мизинце — перстень из рога.'], W.id + 's')});
-  if (W.from) L.push({k: 'place', t: `Плетень, колодец с журавлём, у ворот вяжут узелки из полыни и шерсти. Ты знаешь это место — ${nodeName(g, W.from) || 'ближнее село'}.`});
-  if (W.lair && W.lair !== W.from) { const kd = (nodes(g)[W.lair] || {}).kind; L.push({k: 'lair', t: `Изба на отшибе, у ${LAIR_G[kd] || 'чащи'}. Дым из трубы стелется по земле. Тропа к ней — от того села, где вяжут узелки.`}); }
-  return L; };
-
-const ST = g => (g.hdream = g.hdream && typeof g.hdream === 'object' ? g.hdream : {});
-const curW = g => (g.wfoe && g.wfoe.cur && g.wfoe.cur.st !== 'done' ? g.wfoe.cur : null);
-
-/* одна ночь: сон тому, на ком порча */
-const dreamOne = (g, sure) => { const W = curW(g), s = ST(g);
-  if (W) { const h = heroes(g).find(x => x.id === W.hid && x.vhex && x.vhex.wfoe === W.id); if (!h) return false;
-    W.dreams = W.dreams || []; const L = omens(g, W).filter(o => !W.dreams.includes(o.k)); if (!L.length) return false; if (!sure && R.rand() >= K().CH) return false;
-    const ord = ['voice', 'sign', 'why', 'place', 'lair'], o = L.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k))[0]; W.dreams.push(o.k);
-    C.note(g, `${h.name} просыпается с тяжёлой головой. Во сне: ${o.t}`);
-    if (W.st === 'hex' && W.dreams.includes('place') && W.dreams.includes('voice')) { W.st = 'known'; try { if (C.curseLearnAll) C.curseLearnAll(g, h); } catch (e) {} C.note(g, `${h.name}: сны сложились. Это не хворь — это сделано, и руку ту надо искать: ${AT(g, W.from) || 'в ближнем селе'}.`); }
-    if (W.dreams.includes('lair') && W.dreams.includes('place') && (W.st === 'known' || W.st === 'hex')) { W.st = 'found'; C.note(g, `${h.name}: теперь ясно, где искать: ${nodeName(g, W.lair) || 'изба на отшибе'}.`); }
-    return true; }
-  /* весёлый дом */
-  const h = heroes(g).find(x => x.vhex && !x.vhex.wfoe && x.vhex.at && !x.vhex.dreamt); if (!h || (!sure && R.rand() >= K().CH)) return false;
-  h.vhex.dreamt = 1; C.note(g, `${h.name} видит во сне ту самую, из весёлого дома${AT(g, h.vhex.at) ? ' ' + AT(g, h.vhex.at) : ''}. Глаза пустые, на пальце — нитка с узелком. Улыбается: «Не всё тебе брать, что приглянулось»`);
-  return true; };
-
-{ const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments);
-  try { if (g && !g.net && g.heroes && g.day !== d0) { const s = ST(g), sure = s.rite && s.rite >= d0; if (sure) delete s.rite; dreamOne(g, !!sure); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
-  return r; }; }
-
-/* место, где легла порча весёлого дома, — по первому взгляду после неё */
-{ const so0 = C.sceneOf; C.sceneOf = function (g) { try { if (g && g.heroes) g.heroes.forEach(h => { if (h.vhex && !h.vhex.wfoe && !h.vhex.at && g.loc != null) h.vhex.at = g.loc; }); } catch (e) {} return so0.apply(this, arguments); }; }
-
-/* обряд: травы под подушку — в месте, на ночь */
-{ const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
-  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const N = nodes(g)[g.loc]; if (!N || N.scene !== id) return sc;
-    const W = curW(g), hv = W ? heroes(g).find(x => x.id === W.hid && x.vhex) : heroes(g).find(x => x.vhex && !x.vhex.wfoe && x.vhex.at && !x.vhex.dreamt); if (!hv) return sc;
-    if (W && omens(g, W).every(o => (W.dreams || []).includes(o.k))) return sc;
-    const rt = heroes(g).find(x => RITER(x) && x.id !== '-'), s = ST(g); if (!rt || s.rite >= day(g) || s.riteDay === day(g)) return sc;
-    const pw = (rt.power || 0) >= K().RITE_POW, i = Math.max(900000, ...sc.choices.map(c => c.i || 0)) + 1;
-    sc.choices.push({i, t: '', label: `${first(rt.name)}: травы под подушку — увидеть во сне, кто наслал`, free: 1, dis: pw ? '' : 'Не хватает Силы', title: 'Полынь, чертополох, нитка с узлом. Наутро сон наверняка. Тот, кто наслал, может почуять.',
-      do: g2 => { const s2 = ST(g2), r2 = (g2.heroes || []).find(x => x.id === rt.id); if (!r2 || (r2.power || 0) < K().RITE_POW) return id; r2.power -= K().RITE_POW; s2.rite = day(g2); s2.riteDay = day(g2);
-        C.note(g2, `${r2.name} кладёт под изголовье полынь и чертополох, завязывает нитку узлом и шепчет над ней. «Спи. Что увидишь — запомни».`);
-        const W2 = curW(g2); if (W2 && R.rand() < K().RITE_FEEL) { const h2 = (g2.heroes || []).find(x => x.id === W2.hid); if (h2) { h2.vhex = {k: W2.k || 'koshmar', from: day(g2), until: day(g2) + 999, wfoe: W2.id}; W2.hit = day(g2); C.note(g2, `Нитка в руках лопнула сама, едва завязали. ${W2.sex === 'f' ? 'Она' : 'Он'} почуял${W2.sex === 'f' ? 'а' : ''}, что ищут, — и ударил${W2.sex === 'f' ? 'а' : ''} снова.`); } }
-        return id; }}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
-  return sc; }; }
-
-C.hexDreamOmens = omens; C.hexDreamNight = dreamOne;
 })(typeof window !== 'undefined' ? window : globalThis);

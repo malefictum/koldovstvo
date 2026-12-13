@@ -22200,17 +22200,22 @@ def('guslyar', {grp: ['korchma'], safe: 1, w: x => 2 + (x.fame.good >= 3 || x.fa
     return [opt(`Заказать песню: ${price(s)}`, 'order', (g2, X) => { if ((g2.purse || 0) < s) return; FX.money(g2, -s); nar(g2, X, t.order); FX.spirit(g2, 1, 'гусляр пел по заказу'); end(X); }, {if: g2 => (g2.purse || 0) >= s, off: 'не хватает серебра'})]
       .concat(isFree(g) && (g.w2deeds || []).length ? [opt('Рассказать о своих делах', 'tell', (g2, X) => { hsay(g2, X, null, ['Слушай, гусляр. Было дело…']); FX.song(g2); nar(g2, X, t.tell); end(X); })] : []);
   },
-  /* Ник 13.12: «песни, которых не знаешь, учить у гусляров за деньги»: заезжий гусляр учит одной песне за вечер — плата вперёд, проверка Очарования с Выступлением */
   stay: (g, E) => nar(g, E, ['Гусляр поёт своё, и корчма подпевает: сперва вполголоса, потом во всю глотку, и кто-то уже стучит кружкой по столу в такт.', 'Вы остаётесь при своём столе. Гусляр поёт, корчма подпевает, и на пару песен все забывают и про подати, и про Око.']),
 });
-/* Ник 13.12: «песни, которых не знаешь, учить у гусляров за деньги»: заезжий гусляр учит одной песне за вечер — плата вперёд, проверка Очарования с Выступлением */
-{ const ev = EV.guslyar, o0 = ev.opts; ev.opts = (g, E, x) => { const out = o0(g, E, x) || [];
-  try { if (!C.gaLearnable || !C.GA_ROD || (E.data && E.data.learned) || E.data.mode === 'bad') return out; const h = (C.performer && C.performer(g)) || hero(g); if (!h) return out;
-    const L = C.gaLearnable(h), pr = (C.TDANCE && C.TDANCE.LEARN_S) || 200; if (!L.length) return out;
-    const two = L.filter((r, i) => i === hsh(E.seed + 'ln') % L.length || i === (hsh(E.seed + 'ln') + 1) % L.length).slice(0, 2);
-    two.forEach(rod => out.push(opt(`${h.name}: попросить научить — ${C.GA_ROD[rod].n} — ${price(pr)}`, 'learn_' + rod, (g2, X) => { if ((g2.purse || 0) < pr) return; FX.money(g2, -pr); X.data.learned = 1;
-      const h2 = alive(g2).find(z => z.id === h.id) || hero(g2), r = R.check(h2, 'cha', 'Выступление', DC(g2, -1)); g2.lastCheck = Object.assign(r, {stat: 'cha', skill: 'Выступление', who: h2.name, own: 1});
-      if (r.ok) { C.gaLearnRod(g2, h2, rod); nar(g2, X, [`Гусляр поёт ${C.GA_ROD[rod].n} строку за строкой, ${h2.name} повторяет — раз, другой, десятый. К концу вечера песня ложится на голос, будто своя.`]); C.note(g2, `${h2.name} ${h2.sex === 'f' ? 'выучила' : 'выучил'} у гусляра ${C.GA_ROD[rod].n}.`); }
+/* Ник 13.12: «песни, которых не знаешь, — у гусляров за деньги; а можно услышать песню другого гусляра и случайно её освоить»:
+   заезжий гусляр учит одной песне корчмы за вечер (song_rep.js, C.REPS) — плата вперёд, тайный бросок; заказали старину, заплатили
+   за весеннюю, остались слушать — песню слышно, и она может сама лечь на память (тайный бросок труднее) */
+{ const ev = EV.guslyar, o0 = ev.opts, st0 = ev.stay, HEAR = {order: 'perun', buy: 'vesna'};
+  const learner = g => (C.performer && C.performer(g)) || hero(g);
+  const overhear = (g2, X, id) => { try { if (!C.repOverhear || !id || (X.data && X.data.oh)) return; X.data.oh = 1; X.data.heard = id; const t = C.repOverhear(g2, learner(g2), id); if (t) nar(g2, X, [t]); } catch (e) {} };
+  ev.stay = (g, E) => { if (st0) st0(g, E); try { const L = Object.keys(C.REPS || {}); if (L.length) overhear(g, E, L[hsh(E.seed + 'st') % L.length]); } catch (e) {} };
+  ev.opts = (g, E, x) => { const out = (o0(g, E, x) || []).map(o => HEAR[o.k] ? Object.assign({}, o, {do: (g2, X) => { const r = o.do(g2, X); overhear(g2, X, HEAR[o.k]); return r; }}) : o);
+  try { if (!C.repUnknown || !C.REPS || (E.data && E.data.learned) || E.data.mode === 'bad') return out; const h = learner(g); if (!h) return out;
+    const L = C.repUnknown(h), pr = (C.TDANCE && C.TDANCE.LEARN_S) || 200; if (!L.length) return out;
+    const i0 = hsh(E.seed + 'ln') % L.length, two = [L[i0], L[(i0 + 1) % L.length]].filter((v, i, a) => a.indexOf(v) === i);
+    two.forEach(id => out.push(opt(`${h.name}: попросить научить «${C.REPS[id].n}» — ${price(pr)}`, 'learn_' + id, (g2, X) => { if ((g2.purse || 0) < pr) return; FX.money(g2, -pr); X.data.learned = 1;
+      const h2 = alive(g2).find(z => z.id === h.id) || hero(g2);
+      if (C.repLearn(g2, h2, id)) nar(g2, X, [`Гусляр поёт «${C.REPS[id].n}» строку за строкой, ${h2.name} повторяет — раз, другой, десятый. К концу вечера песня ложится на голос, будто своя.`]);
       else nar(g2, X, ['Гусляр морщится: «Мимо лада. Слух есть, да ленивый. Серебро я, уж не обессудь, заработал — сидел-то с тобой честно»']);
       }, {if: g2 => (g2.purse || 0) >= pr, off: 'не хватает серебра'}))); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return out; }; }

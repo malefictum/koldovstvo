@@ -1,3 +1,81 @@
+/* hex_dreams.js */
+/* Колдовство — сны о порче (Ник 10.12: «я как-то должен узнать во снах, кто на меня её наслал»).
+   • Пока на герое порча колдуна (witch_foe.js), изредка под утро он помнит обрывок сна — одну примету того, кто наслал.
+     Имени сон не называет. Приметы: голос (мужчина или женщина), за что (за Око — или кто-то платит серебром, и голос знакомый),
+     знак на нём (бусы, зуб на нитке), место (село с узелками), логово (изба на отшибе у леса, болота…).
+     Каждая примета ложится в журнал. Сопоставлять — игроку.
+   • Сложились село и голос — порча «узнана» (как если бы знахарь сказал). Сложилось и логово — знаешь, где искать.
+   • Нарочно: знахарь-не знахарь, а ведьмак, волхв, чаровник, книжник или жрец в отряде — «Травы под подушку»: наутро сон наверняка.
+     Стоит Силы; колдун может почуять, что его ищут, — и порча ляжет злее (снова, сразу).
+   • Порча из весёлого дома (vesely_hex.js) — один сон: та самая, из того города.
+   Без DOM. Числа — C.HDREAM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.pass || !C.sceneOf) return;
+C.HDREAM = Object.assign({CH: 0.3, RITE_POW: 2, RITE_FEEL: 0.25}, C.HDREAM || {});
+const K = () => C.HDREAM;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const first = n => String(n || '').split(' ')[0];
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const nodeName = (g, k) => (nodes(g)[k] || {}).name || '';
+const AT = (g, k) => { const n = nodeName(g, k); if (!n) return ''; try { return C.placeAt ? C.placeAt('в', n) : 'в ' + n; } catch (e) { return 'в ' + n; } };
+const heroes = g => (C.alive(g) || []).filter(h => h.kind !== 'merc');
+const RITER = h => ['vedmak', 'volhv', 'knizhnik', 'charovnik'].includes(h.cls) || (h.cls === 'zhrets' && h.school !== 'chernobog');
+const LAIR_G = {лес: 'самого леса', капище: 'старого капища', хутор: 'глухого хутора', болото: 'болота', пещера: 'пещеры в овраге', выселки: 'выселок'};
+
+/* приметы колдуна — по его записи W */
+const omens = (g, W) => { const f = W.sex === 'f', L = [];
+  L.push({k: 'voice', t: f ? pk(['Старушечий смех за спиной — сухой, как треск хвороста.', 'Женский голос напевает без слов, и от напева стынут пальцы.'], W.id) : pk(['Мужской шёпот, хриплый, будто сквозь дым.', 'Кто-то бормочет низким голосом, и слова не разобрать — только злость.'], W.id)});
+  L.push({k: 'why', t: W.why === 'hire' ? `Чьи-то руки отсчитывают серебро в чужую ладонь. Лица не видно, но голос знакомый — так говорит ${W.hirer ? first(W.hirer) : 'тот, кому ты насолил'}.` : pk(['Знак Ока на груди жжёт, как уголь, и кто-то шепчет: «За наших. За старых богов».', 'Горит божница Ока, а кругом пляшут тени и смеются.', 'Звезда Ока чернеет, и голос: «Не твоя это земля. Не твоя вера»'], W.id)});
+  L.push({k: 'sign', t: f ? pk(['На шее — рябиновые бусы, и одна ягода чёрная.', 'Волосы в косах, а в косах — сухая полынь.'], W.id + 's') : pk(['На шее — волчий зуб на нитке.', 'Пальцы в саже, на мизинце — перстень из рога.'], W.id + 's')});
+  if (W.from) L.push({k: 'place', t: `Плетень, колодец с журавлём, у ворот вяжут узелки из полыни и шерсти. Ты знаешь это место — ${nodeName(g, W.from) || 'ближнее село'}.`});
+  if (W.lair && W.lair !== W.from) { const kd = (nodes(g)[W.lair] || {}).kind; L.push({k: 'lair', t: `Изба на отшибе, у ${LAIR_G[kd] || 'чащи'}. Дым из трубы стелется по земле. Тропа к ней — от того села, где вяжут узелки.`}); }
+  return L; };
+
+const ST = g => (g.hdream = g.hdream && typeof g.hdream === 'object' ? g.hdream : {});
+const curW = g => (g.wfoe && g.wfoe.cur && g.wfoe.cur.st !== 'done' ? g.wfoe.cur : null);
+
+/* одна ночь: сон тому, на ком порча */
+const dreamOne = (g, sure) => { const W = curW(g), s = ST(g);
+  if (W) { const h = heroes(g).find(x => x.id === W.hid && x.vhex && x.vhex.wfoe === W.id); if (!h) return false;
+    W.dreams = W.dreams || []; const L = omens(g, W).filter(o => !W.dreams.includes(o.k)); if (!L.length) return false; if (!sure && R.rand() >= K().CH) return false;
+    const ord = ['voice', 'sign', 'why', 'place', 'lair'], o = L.sort((a, b) => ord.indexOf(a.k) - ord.indexOf(b.k))[0]; W.dreams.push(o.k);
+    C.note(g, `${h.name} просыпается с тяжёлой головой. Во сне: ${o.t}`);
+    if (W.st === 'hex' && W.dreams.includes('place') && W.dreams.includes('voice')) { W.st = 'known'; try { if (C.curseLearnAll) C.curseLearnAll(g, h); } catch (e) {} C.note(g, `${h.name}: сны сложились. Это не хворь — это сделано, и руку ту надо искать: ${AT(g, W.from) || 'в ближнем селе'}.`); }
+    if (W.dreams.includes('lair') && W.dreams.includes('place') && (W.st === 'known' || W.st === 'hex')) { W.st = 'found'; C.note(g, `${h.name}: теперь ясно, где искать: ${nodeName(g, W.lair) || 'изба на отшибе'}.`); }
+    return true; }
+  /* весёлый дом */
+  const h = heroes(g).find(x => x.vhex && !x.vhex.wfoe && x.vhex.at && !x.vhex.dreamt); if (!h || (!sure && R.rand() >= K().CH)) return false;
+  h.vhex.dreamt = 1; C.note(g, `${h.name} видит во сне ту самую, из весёлого дома${AT(g, h.vhex.at) ? ' ' + AT(g, h.vhex.at) : ''}. Глаза пустые, на пальце — нитка с узелком. Улыбается: «Не всё тебе брать, что приглянулось»`);
+  return true; };
+
+{ const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments);
+  try { if (g && !g.net && g.heroes && g.day !== d0) { const s = ST(g), sure = s.rite && s.rite >= d0; if (sure) delete s.rite; dreamOne(g, !!sure); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+
+/* место, где легла порча весёлого дома, — по первому взгляду после неё */
+{ const so0 = C.sceneOf; C.sceneOf = function (g) { try { if (g && g.heroes) g.heroes.forEach(h => { if (h.vhex && !h.vhex.wfoe && !h.vhex.at && g.loc != null) h.vhex.at = g.loc; }); } catch (e) {} return so0.apply(this, arguments); }; }
+
+/* обряд: травы под подушку — в месте, на ночь */
+{ const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const N = nodes(g)[g.loc]; if (!N || N.scene !== id) return sc;
+    const W = curW(g), hv = W ? heroes(g).find(x => x.id === W.hid && x.vhex) : heroes(g).find(x => x.vhex && !x.vhex.wfoe && x.vhex.at && !x.vhex.dreamt); if (!hv) return sc;
+    if (W && omens(g, W).every(o => (W.dreams || []).includes(o.k))) return sc;
+    const rt = heroes(g).find(x => RITER(x) && x.id !== '-'), s = ST(g); if (!rt || s.rite >= day(g) || s.riteDay === day(g)) return sc;
+    const pw = (rt.power || 0) >= K().RITE_POW, i = Math.max(900000, ...sc.choices.map(c => c.i || 0)) + 1;
+    sc.choices.push({i, t: '', label: `${first(rt.name)}: травы под подушку — увидеть во сне, кто наслал`, free: 1, dis: pw ? '' : 'Не хватает Силы', title: 'Полынь, чертополох, нитка с узлом. Наутро сон наверняка. Тот, кто наслал, может почуять.',
+      do: g2 => { const s2 = ST(g2), r2 = (g2.heroes || []).find(x => x.id === rt.id); if (!r2 || (r2.power || 0) < K().RITE_POW) return id; r2.power -= K().RITE_POW; s2.rite = day(g2); s2.riteDay = day(g2);
+        C.note(g2, `${r2.name} кладёт под изголовье полынь и чертополох, завязывает нитку узлом и шепчет над ней. «Спи. Что увидишь — запомни».`);
+        const W2 = curW(g2); if (W2 && R.rand() < K().RITE_FEEL) { const h2 = (g2.heroes || []).find(x => x.id === W2.hid); if (h2) { h2.vhex = {k: W2.k || 'koshmar', from: day(g2), until: day(g2) + 999, wfoe: W2.id}; W2.hit = day(g2); C.note(g2, `Нитка в руках лопнула сама, едва завязали. ${W2.sex === 'f' ? 'Она' : 'Он'} почуял${W2.sex === 'f' ? 'а' : ''}, что ищут, — и ударил${W2.sex === 'f' ? 'а' : ''} снова.`); } }
+        return id; }}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; }; }
+
+C.hexDreamOmens = omens; C.hexDreamNight = dreamOne;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* dark_faces.js */
 /* Колдовство — лица последствий (Ник 5.12: «все нравится» — последствия не цифрами, а людьми).
    Кого ты убил или сжёг — у того остаются свои: вдова, взрослый сын, ученик, дочь, сестра, внук. И с той, и с другой стороны:
