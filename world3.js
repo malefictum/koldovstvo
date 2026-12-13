@@ -18345,12 +18345,14 @@ const feud = (g, M, k) => {
   try { if (k === 'scare' && isFree(g) && ['bandit', 'steppe', 'smuggler'].includes(M.rod) && C.fameGrudgeAdd && hsh(M.seed + 'gr') % 100 < K().GRUDGE && M.lead.id) C.fameGrudgeAdd(g, M.lead.id, 'scared'); } catch (e) {}
 };
 const fight = (g, M, amb, nar) => {
+  try { if (LAWFUL(M) && g && g.heroes) { g.koLawful = 1; g.heroes.forEach(h => { if (h && !h.dead) { if (h.koPrev === undefined) h.koPrev = !!h.koMode; h.koMode = true; } }); } } catch (e) {}   /* со стражей бьют плашмя: взять живыми, а не убить за мыто */
   if (amb !== 'party') vsay(g, M, 'fight');
   end(g, M, {k: 'battle', amb: amb || null}, nar || pk(M, amb === 'party' ? C.MT_NAR.fightGood : amb === 'foe' ? C.MT_NAR.fightBad : C.MT_NAR.fight, 'f'));
   C.note(g, amb === 'party' ? `Встреча на дороге: ${M.lead.given} не успел${M.lead.sex === 'f' ? 'а' : ''} договорить — отряд ударил первым.`
     : amb === 'foe' ? 'Встреча на дороге: обман раскрыт, встречные обходят отряд с боков.' : `Встреча на дороге: с ${decl(M.lead.full, M.lead.sex).i} не сговорились — бой.`);
 };
-const worse = M => { const i = MOOD.indexOf(M.mood); if (i < 2) { M.mood = MOOD[i + 1]; return false; } return true; };
+const LAWFUL = M => M && (M.rod === 'guard' || M.rod === 'oko');   /* законный дозор: не уговорили — сперва требуют снова (плати или под стражу), и только потом бой (баг из прохождения Claude 13.12) */
+const worse = M => { if (LAWFUL(M) && !M.lastWarn) { M.lastWarn = 1; M.demand = true; return false; } const i = MOOD.indexOf(M.mood); if (i < 2) { M.mood = MOOD[i + 1]; return false; } return true; };
 const better = M => { const i = MOOD.indexOf(M.mood); if (i > 0) M.mood = MOOD[i - 1]; };
 /* бой из разговора: преимущество, помеха, имя вожака */
 C.mtBattle = function (g, M) {
@@ -18520,6 +18522,9 @@ if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g, spe
       if (SIG(nn) === SIG(u.name)) { u.name = nn; u.pname = L.full; u.pgiven = L.given; u.psex = L.sex; if (L.ppl) u.ppl = L.ppl; u.mtLead = 1; } } } } catch (e) {}
   return S; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+;(function (G) { const C = G.C; if (!C || !C.battleEnd) return; const be0 = C.battleEnd; C.battleEnd = function (g) { const r = be0.apply(this, arguments);
+  try { if (g && g.koLawful) { delete g.koLawful; (g.heroes || []).forEach(h => { if (h && h.koPrev !== undefined) { h.koMode = h.koPrev; delete h.koPrev; } }); } } catch (e) {} return r; }; })(typeof window !== 'undefined' ? window : globalThis);
 
 /* captive.js */
 /* Колдовство — «Сдаться» в бою с людьми и плен на дни (решение Ника). Без DOM.
@@ -29298,7 +29303,7 @@ const ce0 = B.checkEnd;
 B.checkEnd = function (S) {
   try { if (S && S.walk && S.walk.wild && S.walk.fight && !S.over) { const live = S.units.some(u => u.side === 'foe' && B.active(u) && u.c != null), mine = heroes(S).length;
       if (mine && !live) { const Wk = S.walk; Wk.fight = 0; Wk.hot = 0; Wk.alarm = 0; S.acted = false; S.bonus = false; S.moved = 0; S.order = (S.order || []).filter(id => { const u = B.U(S, id); return u && u.side === 'party'; });
-        S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); lg(S, 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.', 'round'); try { if (C.walkWake) C.walkWake(S); } catch (e) {} return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); { const beast = S.units.some(u => u.side === 'foe' && !B.active(u) && ((u.civ && u.civ.k === 'beast') || u.beast || u.group === 'звери')); lg(S, beast ? 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.' : 'Схватка кончилась. Тихо — только сердце стучит.', 'round'); } try { if (C.walkWake) C.walkWake(S); } catch (e) {} return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return ce0.apply(this, arguments);
 };
 /* ---------- старт: после обычной расстановки прогулки ---------- */

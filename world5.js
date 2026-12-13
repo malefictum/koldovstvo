@@ -1861,7 +1861,7 @@ if (Q && Q.accept) { const ac0 = Q.accept; Q.accept = function (g, j) { const r 
   try { if (on(g) && j && j.status === 'open') { const t = (Q.title ? Q.title(j) : 'дело') + (Q.giverName ? ' — просит ' + Q.giverName(j) : ''); pend(g, {key: 'job:' + j.id, k: 'job', job: j.id, t});
       const n = nodes(g)[j.node]; if (secret(n)) C.nbHear(g, j.node, 'туда ведёт дело'); } } catch (e) {}
   return r; }; }
-const jobForgot = (g, j) => { if (!on(g) || !j || !j.id) return false; const s = S(g); if (s.wrote['job:' + j.id]) return false; const tk = j.tookDay || day(g); return day(g) - tk > K().MEM && !s.P.some(x => x.key === 'job:' + j.id && remembers(g, x)); };
+const jobForgot = (g, j) => { if (!on(g) || !j || !j.id) return false; try { const p = W.pos(g); if (p && j.site && p.c === j.site.c && p.r === j.site.r) return false; } catch (e) {}   /* стоишь на месте дела — дорогу помнить не нужно (баг из прохождения Claude 13.12) */ const s = S(g); if (s.wrote['job:' + j.id]) return false; const tk = j.tookDay || day(g); return day(g) - tk > K().MEM && !s.P.some(x => x.key === 'job:' + j.id && remembers(g, x)); };
 if (C.exRouteText) { const rt0 = C.exRouteText; C.exRouteText = function (g, j) { if (jobForgot(g, j)) return 'Как туда идти, уже не вспомнить: не записали.'; return rt0.apply(this, arguments); }; }
 if (C.exJobTarget) { const jt0 = C.exJobTarget; C.exJobTarget = function (g, j) { if (jobForgot(g, j)) return null; return jt0.apply(this, arguments); }; }
 
