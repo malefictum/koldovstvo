@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130725"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130725"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130725"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130725"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130725"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130733"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130733"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130733"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130733"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130733"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56298,6 +56298,19 @@ function shySwap(c0, wu) { try { const F = missFig(wu, 'sh'); if (!F) return c0;
     const bb = (cv) => { const d = cv.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, cv.width, cv.height).data, W = cv.width, H2 = cv.height; let t = -1, b = -1, l = W, r = -1; for (let y = 0; y < H2; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 100) { if (t < 0) t = y; b = y; if (x < l) l = x; if (x > r) r = x; } return t < 0 ? null : {t, b, l, r}; };
     const A = bb(c0), Bq = bb(comp); if (!A || !Bq) return c0; const k = (A.b - A.t) / (Bq.b - Bq.t), out = document.createElement('canvas'); out.width = c0.width; out.height = c0.height; const o = out.getContext('2d', {willReadFrequently: true}); o.imageSmoothingQuality = 'high';
     const cxA = (A.l + A.r) / 2, cxB = (Bq.l + Bq.r) / 2; o.drawImage(comp, cxA - cxB * k, A.b - Bq.b * k, 520 * k, 1100 * k); if (c0.__flip) out.__flip = c0.__flip; return out; } catch (e) { return c0; } }
+/* веса поз: нрав (кроткая / спокойная / весёлая / беспокойная), кто он ей (близкий / за плату), жар ночи; набор 3–4 позы без повторов, первая — самая «её» */
+const POSE_W = {
+  krot:   {shy: 3, miss: 2.6, miss2: 1.6, prone: 1.2, behind: 1, kneelBehind: 0.9, pov: 1, fours: 0.6, astride: 0.5, ride: 0.45, sit: 0.4},
+  spok:   {miss: 2, miss2: 1.5, behind: 1.2, prone: 1.2, pov: 1, astride: 1, ride: 1, sit: 1, kneelBehind: 1, fours: 1, shy: 0.8},
+  vesel:  {astride: 2, ride: 2, sit: 2, pov: 1.3, miss2: 1.2, fours: 1.2, behind: 1, kneelBehind: 1, miss: 0.9, prone: 1, shy: 0.35},
+  bespok: {fours: 2, kneelBehind: 1.8, ride: 1.8, sit: 1.6, prone: 1.5, behind: 1.4, astride: 1.4, miss2: 1.2, pov: 1, miss: 0.75, shy: 0.25}};
+const POSE_REL = {close: {miss: 1.6, miss2: 1.4, astride: 1.2, shy: 0.8}, paid: {behind: 1.4, fours: 1.4, pov: 1.3, kneelBehind: 1.2, miss: 0.7, shy: 0.6}};
+function sexPoseSeq(x, AV, TMP, REL, HT) { const W = POSE_W[TMP] || POSE_W.spok, RW = POSE_REL[REL] || {}, hot = {fours: 1, kneelBehind: 1, ride: 1, sit: 0.6, prone: 0.6};
+  let z = (x || 1) >>> 0; const rnd = () => { z = (Math.imul(z, 1103515245) + 12345) >>> 0; return z / 4294967296; }; rnd(); rnd();
+  const left = AV.map(p => [p, (W[p] || 1) * (RW[p] || 1) * (1 + (hot[p] || 0) * 0.6 * ((HT || 0.45) - 0.45))]), out = [], n = Math.min(left.length, 3 + (x % 2));
+  while (out.length < n) { const tot = left.reduce((a, q) => a + q[1], 0); let r = rnd() * tot, k = 0; for (; k < left.length - 1; k++) { r -= left[k][1]; if (r <= 0) break; } out.push(left[k][0]); left.splice(k, 1); }
+  return out; }
+window.__sexPoseSeq = sexPoseSeq;
 function paintShy(bgEl, H, F, K0, O) { O = O || {}; const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[F.wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));
   const B = F.body, L = F.L, bt = F.bodyTop, top = F.top, cx = F.cx || 260, PAD = L * 0.06, CW = Math.ceil(L * 0.56 + PAD * 2), x0 = cx - CW / 2, y0 = top - L * 0.1, CH = Math.ceil(F.bot + L * 0.03 - y0);
   const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
@@ -56686,8 +56699,11 @@ function paintSceneDolls(sface, sc, chk, lines) {
   let pose = 'face'; if (sexS && nu && nu.sex && nu.sex !== hero.sex) { pose = 'behind'; if (C.LIE_ON !== false && IMG.lie && ATLAS.lie && ATLAS.lie.kneel_ladnaya) { let x = 0; const sd = (lines || []).map(l => l[1] || '').join('').slice(0, 300) + (g.day || 0); for (let i = 0; i < sd.length; i++) x = (x * 31 + sd.charCodeAt(i)) >>> 0; /* Ник 13.12: «позиции меняются в сцене — минуту одна, потом другая; какие — что попало в генератор; только для пары мужчина-женщина»:
        из доступных поз зерно сцены выбирает набор из трёх-четырёх и порядок; каждая идёт минуту, потом сцена перерисовывает кукол со следующей */
     const AV = [['behind', 1], ['astride', 1], ['kneelBehind', ATLAS.lie.kneel_kb0], ['fours', ATLAS.fours], ['pov', ATLAS.pov], ['ride', ATLAS.fours], ['miss', IMG.mb_3], ['miss2', IMG.mc_6], ['sit', IMG.sb_0], ['prone', IMG.pr_6], ['shy', IMG.sh_5]].filter(q => q[1]).map(q => q[0]);
-    let z = x || 1; const rnd = () => { z = (Math.imul(z, 1103515245) + 12345) >>> 0; return z / 4294967296; }; for (let i = AV.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [AV[i], AV[j]] = [AV[j], AV[i]]; }
-    const SEQ = AV.slice(0, 3 + (x % 2)), key = (sc && sc.id || '') + '|' + x, R0 = paintSceneDolls.__rot && paintSceneDolls.__rot.k === key ? paintSceneDolls.__rot.i : 0; pose = SEQ[R0 % SEQ.length];
+    /* Ник 13.12 «отличный вывод — внедри»: позу выбирает человек, а не голый случай — её нрав, кто он ей, и жар ночи */
+    let TMP = 'spok', REL = 'any'; const wq = hero.sex === 'f' ? hero : (nu && (nu.ref || nu)); try { TMP = (C.temperOf && C.temperOf(g, wq)) || 'spok'; } catch (e) {}
+    try { const sid = (sc && sc.id) || ''; const nr = nu && (nu.ref || nu); if (/^pillow$|spouse|^tc_|^td_|night/.test(sid) || (nr && (nr.vcComp || nr.fwComp || nr.spouse))) REL = 'close'; else if (/^kv_vesely|^kv_banya|^bansh|^banya/.test(sid)) REL = 'paid'; } catch (e) {}
+    const SEQ = sexPoseSeq(x, AV, TMP, REL, HT); window.__poseWhy = {TMP, REL, HT};
+    const key = (sc && sc.id || '') + '|' + x, R0 = paintSceneDolls.__rot && paintSceneDolls.__rot.k === key ? paintSceneDolls.__rot.i : 0; pose = SEQ[R0 % SEQ.length];
     if (!window.__dollPose && !window.__noPoseRot) { clearTimeout(paintSceneDolls.__rt); paintSceneDolls.__rt = setTimeout(() => { if (!bgEl.isConnected) return; paintSceneDolls.__rot = {k: key, i: R0 + 1}; bgEl.querySelectorAll('.sdoll').forEach(e => e.remove()); try { paintSceneDolls(sface, sc, chk, lines); } catch (e) {} }, (window.__poseRotS || 60) * 1000); } window.__poseSeq = {SEQ, i: R0}; } }   /* Ник 12.12 «да»: пять поз — стоя сзади, сверху, на коленях сзади, на четвереньках, глазами мужчины */
   if (window.__dollPose) pose = window.__dollPose;
   if (pose === 'pov') { pose = 'behind'; try { const wu = hero.sex === 'm' ? nu : hu, LL = IMG.pov && povLayers(wu); if (LL) { paintPov(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'pov'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 12.12: глазами мужчины */
