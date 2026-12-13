@@ -26377,7 +26377,7 @@ C.CL = Object.assign({
   SLIP: {banya: 0.14, inn: 0.08, camp: 0.07}, SLIP_GAP: 12, NO_GAP: 30,
   DOUBT: {banya: 0.08, inn: 0.03, camp: 0.04}, DOUBT_GAP: 20,
   SEE: {banya: 0.7, inn: 0.35, camp: 0.5}, LEAK_DAY: 0.03, LEAK_LOW: 2, LEAK_GONE: 0.5,
-  BANTER_P: 70, PLACE_GAP: 1}, C.CL || {});
+  BANTER_P: 70, PLACE_GAP: 1, SLIP_OK: 0.45, SLIP_MEH: 0.3, SLIP_UP: 0.75, SLIP_DOWN: 1}, C.CL || {});   /* ночь «по ошибке»: удалась / так себе / неловко; прирост — меньше прежнего (было 2) */
 const K = () => C.CL;
 const day = g => (g && g.day) || 1;
 const pick = a => (a && a.length ? a[Math.floor(R.rand() * a.length)] : '');
@@ -26416,6 +26416,8 @@ const TX = {
   },
   yes: {f: ['Свеча гаснет. Ночь проходит… Утром {m} делает вид, что ничего не было, — только напевает всю дорогу.', 'Ночь проходит… Наутро {m} краснеет до ушей, но смотрит на {h_a} так, что всё понятно без слов.'],
     m: ['Ночь проходит… Утром {m} молча седлает {h_d} коня и улыбается в бороду.', 'Ночь проходит… Наутро {m} смотрит на {h_a} так, будто впервые увидел, и весь день не отходит ни на шаг.']},
+  slip_meh: ['Ночь проходит… Наутро оба делают вид, что ничего не было. Было — и было; {m} ни ближе, ни дальше.', 'Ночь проходит торопливо и как-то мимо. Утром {m} здоровается, как всегда, — будто и не было ничего.'],
+  slip_bad: ['Ночь выходит неловкой: не в лад, не ко времени, слова не те. Наутро {m} прячет глаза, и у костра между вами тянет холодком.', 'Ночь проходит… да лучше б не проходила. Утром {m} собирается молча и весь день держится поодаль.'],
   stop: {f: ['{h} мягко отводит её руку. {m} кивает, слишком быстро: «Да. Да, конечно. Забудь. Я дура». И уходит, не оглядываясь.',
       '«Не надо», — говорит {h}. {m} опускает глаза: «Я поняла. Только не смотри на меня завтра так, будто жалеешь».'],
     m: ['{h} качает головой. {m} отступает на шаг: «Понял. Не держи зла. Дурак я». И уходит, ссутулившись.',
@@ -26558,9 +26560,11 @@ SC.cl_slip = g => {
   const done = (g2, txt) => { if (g2.clSlip) g2.clSlip.res = txt; return 'cl_slip'; };
   return {title: m.name, bg, art: bg, face: m.portrait, faceName: m.name, lines, choices: [
     {own: h.id, t: 'Не прогонять', do: g2 => { const hh = heroById(g2, S.hid), mm = (g2.mercs || []).find(x => x.id === S.mid); if (!hh || !mm) return back(g2);
-      mm.kvDay = day(g2); mm.kvN = (mm.kvN || 0) + 1; if (C.mrBig) C.mrBig(g2, mm, 2); const P = mrOf(mm); P.n = (P.n || 0) + 1; P.pos = day(g2);
-      if (C.spiritAdd) { C.spiritAdd(g2, 1, '', mm); C.spiritAdd(g2, 1, '', hh); }
-      let txt = fill(pick(TX.yes[sx(mm)]), hh, mm);
+      /* Ник 13.12: «по ошибке зашёл — ночь проходит как повезёт: отношения в плюс или в минус, и прирост меньше» */
+      mm.kvDay = day(g2); mm.kvN = (mm.kvN || 0) + 1; const P = mrOf(mm), rr = R.rand(), out3 = rr < K().SLIP_OK ? 'ok' : rr < K().SLIP_OK + K().SLIP_MEH ? 'meh' : 'bad';
+      if (out3 === 'ok') { if (C.mrBig) C.mrBig(g2, mm, K().SLIP_UP); P.n = (P.n || 0) + 1; P.pos = day(g2); if (C.spiritAdd) { C.spiritAdd(g2, 1, '', mm); C.spiritAdd(g2, 1, '', hh); } }
+      else if (out3 === 'bad') { if (C.mwAdd) C.mwAdd(g2, mm, -K().SLIP_DOWN); }
+      let txt = fill(pick(out3 === 'ok' ? TX.yes[sx(mm)] : TX['slip_' + out3]), hh, mm);
       const more = C.kvAfter(g2, hh, {kind: 'camp', place: S.place === 'banya' ? 'banya' : S.place === 'inn' ? 'svetlica' : S.place === 'bar' ? 'korchma' : 'koster', p: {n: mm.name, sex: mm.sex}, m: mm, spirit: 1, know: 0.15}); /* сцена — там, где ночь: в бане — баня (Ник 7.12) */ if (more.length) txt = (more[0].length > 200 ? more.concat([txt.replace(/^.*?Ночь проходит…\s*/, '')]) : [txt].concat(more)).join('\n'); /* сначала сама ночь, потом утро */
       const keep = witnesses(g2, hh, mm, S.place); if (keep.length) { secrets(g2).push({id: 'cs' + day(g2) + '_' + mm.id, hid: hh.id, hn: hh.name, hs: hh.sex, mid: mm.id, mn: mm.name, ms: mm.sex, day: day(g2), place: S.place, keep}); txt += ` Наутро ${keep.length > 1 ? keep.map(k => k.n).join(', ') + ' делают вид' : keep[0].n + ' делает вид'}, что ничего не заметил${keep.length > 1 ? 'и' : keep[0].sex === 'f' ? 'а' : ''}. Тайна теперь не только ваша.`; }
       C.note(g2, txt); return done(g2, txt); }},
