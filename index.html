@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130041"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130041"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130041"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130041"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130041"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130703"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130703"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130703"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130703"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130703"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54101,7 +54101,7 @@ let NUDES_P = null; const nudesImg = () => { if (!NUDES_P && ATLAS && ATLAS.nude
 /* Ник 12.12: на телефоне — тот же лист голов вдвое меньше (портреты собеседников из кукол); H2K — масштаб листа к атласу */
 let H2_P = null, H2K = 1; const heads2Img = () => { if (!H2_P && ATLAS && ATLAS.h2) { const sm = innerWidth < 700; H2K = sm ? 0.5 : 1; H2_P = Promise.all([loadImg('heads2', sm ? 'img/heads2s.webp' : 'img/heads2.webp'), loadImg('heads2m', sm ? 'img/heads2ms.webp' : 'img/heads2m.webp')]); } return H2_P; };
 ready.then(() => { if (innerWidth >= 700) setTimeout(heads2Img, 2500); });   // на телефоне кукол в сценах нет — лист не нужен (память)
-let LIE_P = null; const lieImg = () => { if (!LIE_P && ATLAS && ATLAS.lie && C.adultOn && C.adultOn()) LIE_P = Promise.all([loadImg('lie', 'img/lie.webp'), loadImg('liem', 'img/liem.webp')].concat(ATLAS.fours ? [loadImg('fours', 'img/fours.webp')] : []).concat(ATLAS.pov ? [loadImg('pov', 'img/pov.webp')] : [])); return LIE_P; };   /* Ник 12.12: мужчина лёжа и простыни — для позиции «она сверху» */
+let LIE_P = null; const lieImg = () => { if (!LIE_P && ATLAS && ATLAS.lie && C.adultOn && C.adultOn()) LIE_P = Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => loadImg('mc_' + i, 'img/mc_' + i + '.webp')).concat([0, 1].map(i => loadImg('sb_' + i, 'img/sb_' + i + '.webp'))).concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => loadImg('pr_' + i, 'img/pr_' + i + '.webp'))).concat([0, 1, 2, 3, 4, 5, 6, 7].map(i => loadImg('sh_' + i, 'img/sh_' + i + '.webp'))).concat([loadImg('lie', 'img/lie.webp'), loadImg('liem', 'img/liem.webp')].concat(ATLAS.fours ? [loadImg('fours', 'img/fours.webp')] : []).concat(ATLAS.pov ? [loadImg('pov', 'img/pov.webp')] : []).concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => loadImg('mb_' + i, 'img/mb_' + i + '.webp'))))); return LIE_P; };   /* Ник 12.12: мужчина лёжа и простыни — для позиции «она сверху» */
 let MN_P = null; const mnudeImg = () => { if (!MN_P && ATLAS && ATLAS.mnude && C.adultOn && C.adultOn()) MN_P = loadImg('mnude', 'img/mnude.webp'); return MN_P; };   /* Ник 12.12: мужские тела без полотенец — для сцен близости */
 let BIK_P = null; const bikiniImg = () => { if (!BIK_P && ATLAS && ATLAS.bikini) BIK_P = loadImg('bikini', 'img/bikini.webp'); return BIK_P; };   /* Ник 11.12: чёткое тело в белье (бикини) — лист для невзрослого режима и для белья в любом */
 /* лица с другим цветом волос — второй лист (faces_hue.js), грузится после старта, чтобы не задерживать загрузку */
@@ -55920,7 +55920,7 @@ function paintPov(bgEl, H, L) {
   const tmp = document.createElement('canvas'); tmp.width = Math.round(WW * LK); tmp.height = Math.round(L.W0.height * LK); const tx = tmp.getContext('2d', {willReadFrequently: true}); tx.__wk = LK;
   const x = cv.getContext('2d', {willReadFrequently: true}), t0 = performance.now(), Q = () => ({p: 0, v: 0}), st = {ph: 0, last: t0, bl: {}, bR: {}, be: Q(), hl: Q(), hr: Q()}; x.imageSmoothingQuality = 'high';
   const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };   /* Ник 13.12: поза — тридцать кадров в секунду и в журнал */
-  const frame0 = now => { if (!el.isConnected) return; const t = (now - t0) / 1000, rr = Math.min(1, t / (window.__thRamp || 10)), rs = 1 + 1.5 * rr * rr * (3 - 2 * rr), ra = 0.6 + 0.4 * rr, dt = Math.min(0.05, (now - st.last) / 1000);
+  const frame0 = now => { if (!el.isConnected) return; const t = (now - t0) / 1000, rr = Math.min(1, t / (window.__thRamp || 10)), rs = 1 + 1.5 * rr * rr * (3 - 2 * rr), ra = 0.6 + 0.4 * rr, dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000));
     st.ph += dt / (window.__thP || 1.0) * rs; st.last = now; if (window.__kbPh != null) st.ph = window.__kbPh; const bb = thrustK(st.ph) * ra, up = bb * CH * 0.035;   // толчок — её тело чуть вверх
     /* грудь — каждая своя пружина (запаздывает за телом: тело вверх — грудь вниз и в стороны); живот — мягко; бёдра — мелкая дрожь */
     if (slapAt(st.sb || (st.sb = {}), bb)) { st.bl.vy = (st.bl.vy || 0) - 0.9 * ra; st.bR.vy = (st.bR.vy || 0) - 0.8 * ra; }   /* толчок докатился до груди */
@@ -55939,7 +55939,7 @@ let WQ = null; const warpBegin = x => { WQ = {x, l: [], k: x.__wk || 1}; };
 /* Ник 13.12: «лаги на моделях» — позы считаются в размере показа (а не вдвое-втрое крупнее): холст и поле сдвигов меньше */
 const lieK = (wpx, CW) => window.__lieFull ? 1 : Math.min(1, Math.max(0.4, wpx * (window.devicePixelRatio || 1) * 1.25 / CW));
 function warpFlush() { const Q = WQ; WQ = null; if (!Q || !Q.l.length) return; const x = Q.x, cw = x.canvas.width, ch = x.canvas.height;
-  if (Q.k && Q.k !== 1) { const k = Q.k; Q.l = Q.l.map(([cx, cy, rx, ry, dx, dy, M, Dp]) => [cx * k, cy * k, rx * k, ry * k, dx * k, dy * k, M, Dp ? [Dp[0] * k, Dp[1] * k, Dp[2]] : Dp]); }
+  if (Q.k && Q.k !== 1) { const k = Q.k; Q.l = Q.l.map(([cx, cy, rx, ry, dx, dy, M, Dp]) => [cx * k, cy * k, rx * k, ry * k, dx * k, dy * k, M, Array.isArray(Dp) ? [Dp[0] * k, Dp[1] * k, Dp[2]] : Dp]); }
   /* Ник 13.12: «лаги на наших модельках» — поле сдвигов считаем по сетке через пиксель (и только там, где лежит область), между узлами — плавно; сэмплинг — по каждому пикселю, как было */
   let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9; for (const [cx, cy, rx, ry] of Q.l) { X0 = Math.min(X0, cx - rx); Y0 = Math.min(Y0, cy - ry); X1 = Math.max(X1, cx + rx); Y1 = Math.max(Y1, cy + ry); }
   const x0 = Math.max(0, Math.floor(X0 - 2)), y0 = Math.max(0, Math.floor(Y0 - 2)), x1 = Math.min(cw - 1, Math.ceil(X1 + 2)), y1 = Math.min(ch - 1, Math.ceil(Y1 + 2)), w = x1 - x0 + 1, h = y1 - y0 + 1; if (w < 3 || h < 3) return;
@@ -55948,7 +55948,7 @@ function warpFlush() { const Q = WQ; WQ = null; if (!Q || !Q.l.length) return; c
   const S3 = q => q * q * (3 - 2 * q);
   for (let gy = 0; gy < gh; gy++) { const Y = y0 + gy * G; for (let gx = 0; gx < gw; gx++) { const X = x0 + gx * G; let ddx = 0, ddy = 0, any = false;
     for (let r = 0; r < RG.length; r++) { const q = RG[r]; if (X < q.bx0 || X > q.bx1 || Y < q.by0 || Y > q.by1) continue; let wg; const Dp = q.Dp;
-      if (Dp) { const u = Math.abs(X - q.cx) / q.rx; if (u >= 1) continue; const t = (Y - Dp[0]) / (Dp[1] - Dp[0]), tl = Dp[2]; if (t <= 0 || t >= 1 + tl) continue; const wv = t < 1 ? S3(t) : 1 - S3((t - 1) / tl), wu = u < 0.45 ? 1 : S3((1 - u) / 0.55); wg = wv * wu; }
+      if (Dp === 'F') wg = 1; else if (Dp) { const u = Math.abs(X - q.cx) / q.rx; if (u >= 1) continue; const t = (Y - Dp[0]) / (Dp[1] - Dp[0]), tl = Dp[2]; if (t <= 0 || t >= 1 + tl) continue; const wv = t < 1 ? S3(t) : 1 - S3((t - 1) / tl), wu = u < 0.45 ? 1 : S3((1 - u) / 0.55); wg = wv * wu; }
       else { const u = (X - q.cx) / q.rx, v = (Y - q.cy) / q.ry, m = u * u + v * v; if (m >= 1) continue; wg = (1 - m) * (1 - m); }
       let mx = 1, my = 1; const M = q.M; if (M) { const Xc = Math.min((M.w || cw / KQ) - 1, Math.round(X / KQ)), Yc = Math.round(Math.min(ch - 1, Y) / KQ); if (M.f) { mx = M.f(Xc, Yc); my = M.g ? M.g(Xc, Yc) : mx; } else { const k = Yc * M.w + Xc; mx = M.a[k] || 0; my = M.b ? M.b[k] || 0 : mx; } }
       ddx += q.dx * wg * mx; ddy += q.dy * wg * my; any = true; }
@@ -56045,6 +56045,7 @@ function foursFig(wu, kk) {
   wx.save(); wx.translate(B2[0], B2[1] + PAD); wx.rotate(th * (window.__f4Rot != null ? window.__f4Rot : 1.2)); wx.scale(sc, sc); wx.translate(-J1[0], -J1[1]); wx.imageSmoothingQuality = 'high'; wx.drawImage(jc.cv, 0, 0, jc.fw0, jc.fh0); wx.restore();
   return {W0, padT: PAD, kr: r, butt: [kk.butt[0], kk.butt[1] + PAD], edW: ed * sc, body, head: {jc, B2, J1, th, sc}};
 }
+window.__layT = (mu, wu) => ({F: foursLayers(mu, wu), A: lieLayers(mu, wu)});   // проверка поз
 function foursLayers(mu, wu) {
   const LA = ATLAS.fours; if (!LA || !IMG.fours) return null;
   let wb = 'ladnaya'; try { wb = C.buildOf(g, wu.ref || wu) || wb; } catch (e) {}
@@ -56056,6 +56057,345 @@ function foursLayers(mu, wu) {
   if (t < 0) return null; const mH = b - t, ms = HM ? KF.edW * (window.__f4Man || 1.08) / HM.ed : KF.kr[3] * 1.4 / mH;   // он — в меру её головы
   return Object.assign(KF, {man: off, mt: t, mb: b, mcx: (l + r2) / 2, ml: l, mr: r2, ms, crotch: t + mH * (window.__f4Crotch || 0.5)});
 }
+/* Ник 13.12: «лежащий мужчина и она — как на четвереньках, но сидит на нём: опускает и поднимает ягодицы, ищет своё» — тело с четверенек над лежащим;
+   дальняя рука и дальнее колено — за ним, остальное — перед ним (ближнее бедро закрывает пах). Двигается таз: подъём медленнее, опускание быстрее,
+   внизу — упор и волна по ягодицам, временами — притирание кругами; ритм нарастает, на пике — дрожь, потом затихает. Руки и колени стоят. */
+const RIDE_FAR = [[0.45, 0.3], [0.6, 0.3], [0.6, 0.62], [0.612, 0.75], [0.605, 0.85], [0.7, 0.88], [0.77, 0.95], [0.77, 1.08], [0.5, 1.08], [0.515, 0.86], [0.5, 0.72], [0.48, 0.55], [0.46, 0.42]];   // левая (в кадре) рука — по её контуру   /* Ник 13.12: «левая рука — позади мужика, и за его головой» — дальняя рука целиком, от плеча до ладони */
+const RIDE_FARLEG = [];   /* Ник 13.12: колено правой (в кадре) ноги — поверх него, целиком, без обрезки */
+const RIDE_FARTHIGH = [[0.355, 0.6], [0.5, 0.57], [0.535, 0.68], [0.53, 1.02], [0.355, 1.02], [0.35, 0.8]];   /* Ник 13.12: «наша левая нога — за него, правая — перед ним»: левая (дальняя, колено под животом) — за ним; правое бедро с коленом — перед ним */
+function rideProf(t) { const K = window.__rdT || 1; t = t / K;
+  /* такт: подъём ~60%, опускание ~40%; depth — 1 внизу (упор), 0 наверху */
+  const st = [[0, 9, 1.55, 1.0, 0], [9, 18, 1.05, 0.72, 0.34], [18, 24, 0.62, 0.46, 0.2], [24, 27.5, 0, 0, 0], [27.5, 33, 2.6, 0.28, 0]], L = 33;
+  const tt = t % L; let s = st[0]; for (const q of st) if (tt >= q[0] && tt < q[1]) s = q;
+  if (s[2] === 0) { const k = tt - s[0]; return {depth: 0.95 + 0.05 * Math.sin(k * 52), grind: 0.06 * Math.sin(k * 37), climax: Math.max(0, 1 - k / 3.5), stage: 3}; }   // пик — дрожь внизу
+  const P = s[2], ph = (tt - s[0]) / P, f = ph - Math.floor(ph), A = s[3], n = Math.floor(ph);
+  let up; if (f < 0.6) { const q = f / 0.6; up = 0.5 - 0.5 * Math.cos(Math.PI * q); } else { const q = (f - 0.6) / 0.4; up = 1 - q * q * (3 - 2 * q) * 0.999; }   // медленно вверх, быстро вниз
+  let grind = 0; if (s[4] && (n % 3 === 2) && (f > 0.82 || f < 0.12)) grind = Math.sin(((f + 0.18) % 1) * Math.PI * 2 * 3) * 0.5;   // каждый третий раз внизу — притирается
+  return {depth: 1 - up * A, grind, climax: 0, stage: st.indexOf(s)}; }
+window.__rideProf = rideProf;
+function paintRide(bgEl, H, LF, LA) {
+  const W0 = LF.W0, WW = W0.width, WH = W0.height, kr = LF.kr, pT = LF.padT, man = LA.man, mS = (window.__rdMan || 1.45) * kr[2] / 650;
+  const U = (u, v) => [u * kr[2], pT + v * kr[3]];
+  const CR = U(window.__rdCx != null ? window.__rdCx : 0.2, 0.66);   // где она «садится»
+  const tw = LA.mk.towel, mx0 = CR[0] - ((tw[0] + tw[2]) / 2) * mS + kr[2] * (window.__rdMx != null ? window.__rdMx : 0.08), my0 = pT + kr[3] * (window.__rdTw != null ? window.__rdTw : 0.63) - tw[1] * mS;   /* Ник 13.12: он лежит между её рук и между её ног — его пах под её тазом, на уровне коленей */
+  const LIFT = kr[3] * (window.__rdLift || 0.075), DOWN = kr[3] * (window.__rdDown != null ? window.__rdDown : 0.14);   // внизу таз опускается ниже покоя (садится на него)
+  const left = Math.min(0, mx0) - 6, right = Math.max(WW, mx0 + man.width * mS) + 6, top = Math.min(0, pT * 0.3) - 4, bot = Math.max(pT + kr[3] * 0.98, my0 + man.height * mS) + 4;
+  const CW = Math.ceil(right - left), CH = Math.ceil(bot - top), ox = -left, oy = -top;
+  const cv = document.createElement('canvas'); cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
+  const hpx = Math.round(H * (window.__rdH || 0.86)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(20, 170 - Math.round(wpx * 0.12))}px;bottom:${-Math.round(hpx * 0.02)}px;z-index:3;overflow:hidden`;
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
+  /* маска дальних частей (рука и колено за ним) — мягкий край */
+  const poly = (P) => { const c = document.createElement('canvas'); c.width = WW; c.height = WH; const q = c.getContext('2d'); if (!P.length) return c; q.fillStyle = '#000'; q.beginPath(); P.forEach(([u, v], i) => { const [px, py] = U(u, v); if (i) q.lineTo(px, py); else q.moveTo(px, py); }); q.closePath(); q.fill(); return c; };
+  /* Ник 13.12: «каждое тело по контурам» — часть тела вырезается не прямоугольником, а заливкой от точки внутри руки/колена до её тёмной обводки; многоугольник — только граница, куда заливке нельзя */
+  const segM = (bound, seeds) => { const c = document.createElement('canvas'); c.width = WW; c.height = WH; if (!bound.length) return c; const B = poly(bound).getContext('2d').getImageData(0, 0, WW, WH).data, q = c.getContext('2d');
+    let S = W0.__px; if (!S) { const t = document.createElement('canvas'); t.width = WW; t.height = WH; const tq = t.getContext('2d'); tq.drawImage(W0, 0, 0); S = W0.__px = tq.getImageData(0, 0, WW, WH).data; }
+    const ok = i => B[i * 4 + 3] > 127 && S[i * 4 + 3] > 100 && (S[i * 4] * 0.3 + S[i * 4 + 1] * 0.55 + S[i * 4 + 2] * 0.15) > (window.__rdEdge || 112);
+    const M = new Uint8Array(WW * WH), st2 = []; seeds.forEach(([u, v]) => { const [px, py] = U(u, v), i = Math.round(py) * WW + Math.round(px); if (i >= 0 && i < M.length && ok(i)) { M[i] = 1; st2.push(i); } });
+    while (st2.length) { const i = st2.pop(), x2 = i % WW; for (const j of [i - 1, i + 1, i - WW, i + WW]) { if (j < 0 || j >= M.length || M[j] || (j === i - 1 && x2 === 0) || (j === i + 1 && x2 === WW - 1)) continue; if (ok(j)) { M[j] = 1; st2.push(j); } } }
+    const D = q.createImageData(WW, WH), P = D.data, R = window.__rdR || 5; for (let y = 0; y < WH; y++) for (let x2 = 0; x2 < WW; x2++) { let on = M[y * WW + x2]; if (!on) for (let dy = -R; dy <= R && !on; dy++) for (let dx = -R; dx <= R; dx++) { const yy = y + dy, xx = x2 + dx; if (yy >= 0 && yy < WH && xx >= 0 && xx < WW && M[yy * WW + xx] && B[(yy * WW + xx) * 4 + 3] > 127) { on = 1; break; } } if (on) P[(y * WW + x2) * 4 + 3] = 255; }   // обводку берём вместе с частью
+    q.putImageData(D, 0, 0); return c; };
+  /* Ник 13.12 (по рисунку): поверх него — большое бедро, колено под животом и рука посередине; за ним — правая (в кадре) рука у его головы и низ живота между коленом и рукой (там видно его тело) */
+  const ARM_R = segM([[0.735, 0.28], [1.06, 0.28], [1.06, 1.08], [0.76, 1.08], [0.745, 0.62]], [[0.8, 0.45], [0.82, 0.6], [0.86, 0.74], [0.92, 0.86], [0.97, 0.88]]);
+  const KNEE = segM([[0.33, 0.58], [0.52, 0.56], [0.53, 1.05], [0.33, 1.05]], [[0.43, 0.75], [0.42, 0.68], [0.44, 0.82]]), ARM_M = segM([[0.44, 0.3], [0.61, 0.3], [0.62, 0.86], [0.8, 0.9], [0.8, 1.08], [0.48, 1.08]], [[0.55, 0.62], [0.555, 0.75], [0.56, 0.84], [0.62, 0.93]]);
+  const THIGH = segM([[-0.05, 0.1], [0.36, 0.1], [0.4, 0.6], [0.37, 1.05], [-0.05, 1.05]], [[0.15, 0.5], [0.2, 0.7], [0.25, 0.8], [0.1, 0.4]]);   // большое бедро — поверх, по своей обводке
+  const FMK = (() => { const c = poly(window.__rdBelly || [[0.34, 0.55], [0.62, 0.55], [0.62, 1.05], [0.34, 1.05]]), q = c.getContext('2d'); q.globalCompositeOperation = 'destination-out'; q.drawImage(KNEE, 0, 0); q.drawImage(ARM_M, 0, 0); q.drawImage(THIGH, 0, 0); q.globalCompositeOperation = 'source-over'; q.drawImage(ARM_R, 0, 0); return c; })(), LMK = poly([]), TMK = poly([]);   // жёсткий край: где мужчины нет, две части сходятся без шва
+  const BMK = {f: (X, Y) => { const u = X / kr[2]; return sm(0.6, 0.63, u) * (1 - sm(0.73, 0.77, u)); }}, GE = LF.geo || FOURS_GEO[2], EL = ([u0, u1, v0, v1]) => [kr[2] * (u0 + u1) / 2, pT + kr[3] * (v1 - 0.38 * (v1 - v0)), kr[2] * 0.62 * (u1 - u0), kr[3] * 0.62 * (v1 - v0)], E1 = EL(GE.bf), E2 = EL(GE.bn), FM = foursMask(LF);
+  const BT = [LF.butt[0] + kr[2] * 0.11, LF.butt[1] - kr[3] * 0.02], btx = kr[2] * 0.14, bty = kr[3] * 0.18;
+  const sm = (a, b, v) => { const q = Math.max(0, Math.min(1, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+  const FIELD = {f: (X, Y) => { const u = X / kr[2], v = (Y - pT) / kr[3]; return (1 - sm(0.2, 0.5, u)) * (1 - sm(0.6, 0.86, v)); }};   /* таз и бёдра — да; плечи, голова и коса — на месте (Ник: «косичку двигать не надо — это часть головы»), ладони и колени — нет */
+  const tmp = document.createElement('canvas'); tmp.width = Math.round(WW * LK); tmp.height = Math.round(WH * LK); const tx = tmp.getContext('2d', {willReadFrequently: true}); tx.__wk = LK;
+  const fc = document.createElement('canvas'); fc.width = tmp.width; fc.height = tmp.height; const fx = fc.getContext('2d');
+  const x = cv.getContext('2d', {willReadFrequently: true}), t0 = performance.now(), st = {last: t0, b1: {}, b2: {}, gx: {p: 0, v: 0}, gy: {p: 0, v: 0}, d: {p: 1, v: 0}}; x.imageSmoothingQuality = 'high';
+  const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };
+  const frame0 = now => { if (!el.isConnected) return; const t = (window.__rdAt != null ? window.__rdAt : (now - t0) / 1000), dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000)); st.last = now;
+    const P = rideProf(t), dep = jig(st.d, P.depth, dt, 260, 0.55);   // таз — с инерцией, без рывков
+    const dy = -LIFT * (1 - dep) + DOWN * dep, dxp = -LIFT * 0.22 * (1 - dep) + P.grind * kr[2] * 0.02;   // наверху — чуть назад; притирание — вперёд-назад
+    const hit = slapAt(st.sb || (st.sb = {}), dep) && dep > 0.85 && P.stage < 3;
+    if (hit) { st.gy.v -= bty * 2.0; st.gx.v += btx * 0.5; st.b1.vy = (st.b1.vy || 0) + 0.9; st.b2.vy = (st.b2.vy || 0) + 0.85; }   // упор — волна по ягодицам, грудь качнулась
+    if (P.climax) { st.gy.v += (Math.random() - 0.5) * bty * 0.6 * P.climax; }
+    const gx = jig(st.gx, 0, dt, 95, 0.2), gy = jig(st.gy, 0, dt, 110, 0.19);
+    const FO = {f: LF.fat ? 1.7 : 2.0, z: 0.15, G: 1.6, cy: 0.9, lim: 0.5}, [u1, v1] = bSim(st.b1, E1[3], dxp * 0.4, dy * 0.5, dt, {...FO, sg: 1}), [u2, v2] = bSim(st.b2, E2[3], dxp * 0.4, dy * 0.5, dt, {...FO, sg: 1, f: FO.f * 0.94});
+    tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tmp.width, tmp.height); tx.setTransform(LK, 0, 0, LK, 0, 0); tx.imageSmoothingQuality = 'high'; tx.drawImage(W0, 0, 0);
+    warpBegin(tx); if (WQ) WQ.l.push([kr[2] * 0.4, pT + kr[3] * 0.45, kr[2] * 0.62, kr[3] * 0.6, dxp, dy, FIELD, 'F']);
+    const BU = [Math.min(GE.bf[0], GE.bn[0]) - 0.04, Math.max(GE.bf[1], GE.bn[1]), Math.min(GE.bf[2], GE.bn[2]), Math.max(GE.bf[3], GE.bn[3])]; warpDrop(tx, kr[2] * (BU[0] + BU[1]) / 2, pT + kr[3] * BU[2], pT + kr[3] * BU[3], kr[2] * 0.6 * (BU[1] - BU[0]), u1 * E1[2], v1 * E1[3], BMK, 0.25);   /* Ник 13.12: «грудь тут цельная, а не две части» — одна капля, руки по краям не двигаются */
+    warpEll(tx, BT[0] + dxp, BT[1] + dy, btx, bty, gx, gy); warpFlush();
+    /* дальняя рука и колено — отдельно, за ним */
+    fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalCompositeOperation = 'source-over'; fx.clearRect(0, 0, fc.width, fc.height); fx.drawImage(tmp, 0, 0); fx.globalCompositeOperation = 'destination-out'; fx.drawImage(LMK, 0, 0, fc.width, fc.height); fx.globalCompositeOperation = 'source-over';   /* за ним — она целиком (без дальнего колена): где его нет, обе части совпадают, шва нет */
+    tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalCompositeOperation = 'destination-out'; tx.drawImage(FMK, 0, 0, tmp.width, tmp.height); tx.drawImage(LMK, 0, 0, tmp.width, tmp.height); tx.drawImage(TMK, 0, 0, tmp.width, tmp.height); tx.globalCompositeOperation = 'source-over';
+    x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(fc, ox, oy, WW, WH); x.drawImage(man, ox + mx0, oy + my0, man.width * mS, man.height * mS); x.drawImage(tmp, ox, oy, WW, WH);
+    if (window.__rdDebug) { const PL = (P, col) => { x.beginPath(); P.forEach(([u, v], i) => { const [px, py] = U(u, v); if (i) x.lineTo(ox + px, oy + py); else x.moveTo(ox + px, oy + py); }); x.closePath(); x.lineWidth = 4; x.strokeStyle = col; x.stroke(); };
+      [FMK, TMK].forEach(Mk => { const c2 = document.createElement('canvas'); c2.width = WW; c2.height = WH; const q2 = c2.getContext('2d'); q2.drawImage(Mk, 0, 0); q2.globalCompositeOperation = 'source-in'; q2.fillStyle = 'rgba(255,30,50,0.55)'; q2.fillRect(0, 0, WW, WH); x.drawImage(c2, ox, oy); }); x.globalAlpha = 0.35; x.globalCompositeOperation = 'source-atop'; x.restore && 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      const mc = document.createElement('canvas'); mc.width = man.width; mc.height = man.height; const mq = mc.getContext('2d'); mq.drawImage(man, 0, 0); mq.globalCompositeOperation = 'source-in'; mq.fillStyle = 'rgba(40,120,255,0.45)'; mq.fillRect(0, 0, mc.width, mc.height); x.drawImage(mc, ox + mx0, oy + my0, man.width * mS, man.height * mS); }
+    if (!DOLL_STILL) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame); return el; }
+/* Ник 13.12: «миссионерская, вид сверху: она лежит на столе (как у триньки), голова набок; ноги и руки чуть вздымаются и опускаются;
+   где пах — густая тень, будто его волосы, и ничего не видно». Его не рисуем: он ниже края кадра, на ней — только тень там, где он. */
+/* его руки — из мужской фигуры спереди: предплечье с кистью; кладём на стол у её бёдер, пальцами к её голове (Ник 13.12: «руки возле её ног») */
+function missHands(mu) { try { const c = document.createElement('canvas'); c.width = 520; c.height = 1100; const FH = 940, n0 = window.__kldvNoHC; window.__kldvNoHC = 1;
+  try { window.__kldv.drawHero(c, Object.assign({side: 'hero', pose: 'stand'}, mu, {face: 1, __doll: 1}), 260, 1100 * 0.95 - FH / 4.3, FH); } finally { window.__kldvNoHC = n0; }
+  const d = c.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, 520, 1100).data, A = (x, y) => d[(y * 520 + x) * 4 + 3]; let t = -1, b = -1, l = 520, r = 0; for (let y = 0; y < 1100; y++) for (let x = 0; x < 520; x++) if (A(x, y) > 100) { if (t < 0) t = y; b = y; if (x < l) l = x; if (x > r) r = x; }
+  if (t < 0) return null; const H0 = b - t, y0 = Math.round(t + H0 * 0.4), y1 = Math.round(t + H0 * 0.6), out = [];
+  for (const side of [-1, 1]) { /* рука — столбцы у края фигуры, отделённые просветом от тела */ let x0, x1; if (side < 0) { x0 = l; x1 = l; for (let x = l; x < 260; x++) { let n = 0; for (let y = y0; y < y1; y += 3) if (A(x, y) > 100) n++; if (n === 0 && x > l + 10) { x1 = x; break; } } } else { x1 = r; x0 = r; for (let x = r; x > 260; x--) { let n = 0; for (let y = y0; y < y1; y += 3) if (A(x, y) > 100) n++; if (n === 0 && x < r - 10) { x0 = x; break; } } }
+    if (x1 - x0 < 10 || x1 - x0 > (r - l) * 0.22) { /* по одной строке у запястья — где рука отделена от бедра */ const yy = Math.round(t + H0 * 0.5); const run = []; let inR = false, st0 = 0; for (let x = l; x <= r; x++) { const on = A(x, yy) > 100; if (on && !inR) { inR = true; st0 = x; } if (!on && inR) { inR = false; run.push([st0, x]); } } if (inR) run.push([st0, r]); if (run.length >= 3) { const q = side < 0 ? run[0] : run[run.length - 1]; x0 = q[0] - 4; x1 = q[1] + 4; } else { if (side < 0) x1 = l + (r - l) * 0.14; else x0 = r - (r - l) * 0.14; } }
+    const w = Math.ceil(x1 - x0), h = y1 - y0, hc = document.createElement('canvas'); hc.width = w; hc.height = h; hc.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h); out.push(hc); }
+  return {L: out[0], R: out[1], H0}; } catch (e) { return null; } }
+/* тела лёжа — лист Ника (13.12): девять станов спереди, без головы (пятый лист — брак, пропущен); голову берём свою, как у кукол */
+/* Ник 13.12: «физика груди разной массы»: масса — по стати тела (лёгкая грудь — быстро и мелко, тяжёлая — медленнее, шире, дольше) */
+const MISS_M = {hudaya: 0.55, podzhar: 0.62, stroynaya: 0.72, izyash: 0.8, krepkaya: 0.9, ladnaya: 1, statnaya: 1.1, figur: 1.22, pyshnaya: 1.42, polnogr: 1.42};
+/* Ник 13.12: ритм — мягко и медленно → разгон → серия коротких глубоких толчков → спад; цикл ~36 с. per — период толчка (с), amp — глубина, kick — сила удара */
+function missProf(t) { t = (t / (window.__msT || 1)) % 36; const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const e1 = sm(7, 15, t), e2 = sm(15, 17, t), e3 = sm(25, 31, t);   // разгон, серия, спад
+  let per = 1.7 - 0.8 * e1 - 0.42 * e2, amp = 0.55 + 0.25 * e1 + 0.25 * e2, kick = 0.6 + 0.3 * e1 + 0.6 * e2;
+  per += (1.9 - per) * e3; amp += (0.55 - amp) * e3; kick += (0.55 - kick) * e3; const lift = Math.min(1, 0.35 * e1 + 0.65 * e2) * (1 - e3); return {per, amp, kick, lift}; }   /* lift — ноги уходят вверх, в перспективу (глубже) */
+/* лист 2 (art_miss2): 12 тел лёжа, колени согнуты и разведены */
+const MISS_OF2 = {hudaya: 0, podzhar: 2, stroynaya: 1, izyash: 5, krepkaya: 4, ladnaya: 6, statnaya: 7, figur: 3, pyshnaya: 9, polnogr: 11};
+const MISS_OF = {hudaya: 0, podzhar: 2, stroynaya: 1, izyash: 5, krepkaya: 4, ladnaya: 3, statnaya: 7, figur: 6, pyshnaya: 8, polnogr: 8};
+/* ширина шеи на самом листе (первый сплошной ряд + 8) — чтобы тело любого листа подогнать под одну голову */
+function sheetNeckW(BI) { try { const c = document.createElement('canvas'); c.width = BI.width; c.height = Math.min(BI.height, 120); const q = c.getContext('2d', {willReadFrequently: true}); q.drawImage(BI, 0, 0); const d = q.getImageData(0, 0, c.width, c.height).data, W = c.width;
+  let y0 = 0; for (; y0 < c.height - 9; y0++) { let n = 0; for (let x = 0; x < W; x++) if (d[(y0 * W + x) * 4 + 3] > 120) n++; if (n > 4) break; } const y = y0 + 8; let l = -1, r = -1; for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 120) { if (l < 0) l = x; r = x; } return r - l; } catch (e) { return 0; } }
+const SHY_OF = {hudaya: 0, podzhar: 2, stroynaya: 1, izyash: 4, krepkaya: 3, ladnaya: 5, statnaya: 6, figur: 6, pyshnaya: 7, polnogr: 7};
+const SIT_OF = {hudaya: 0, podzhar: 0, stroynaya: 0, izyash: 0, krepkaya: 0, ladnaya: 0, statnaya: 1, figur: 1, pyshnaya: 1, polnogr: 1};
+function missFig(wu, pre) { const PRE = pre || 'mb', MAP = PRE === 'mc' ? MISS_OF2 : PRE === 'sb' ? SIT_OF : PRE === 'sh' ? SHY_OF : MISS_OF;
+  let wb = 'ladnaya'; try { wb = C.buildOf(g, wu.ref || wu) || wb; } catch (e) {} if (window.__msBuild) wb = window.__msBuild; const bi = MAP[wb] != null ? MAP[wb] : 3, BI = IMG[PRE + '_' + bi]; if (!BI) return null;
+  const u1 = Object.assign({side: 'hero', pose: 'stand'}, wu, {face: 1, __doll: 1}); const c0 = document.createElement('canvas'); c0.width = 520; c0.height = 1100; const FH = 940, n0 = window.__kldvNoHC, j0 = window.__noJaw; window.__kldvNoHC = 1; window.__noJaw = 1; window.__hiOut = [];
+  try { window.__kldv.drawHero(c0, u1, 260, 1100 * 0.95 - FH / 4.3, FH); } finally { window.__kldvNoHC = n0; window.__noJaw = j0; } const HO = window.__hiOut[window.__hiOut.length - 1]; window.__hiOut = null; if (!HO) return null;
+  /* тело: высота 940 (как у кукол), по центру холста 520×1100 */
+  const bw = BI.width, bh = BI.height, k = PRE === 'sb' ? (window.__sbK || 0.86) : (FH * (PRE === 'mc' ? (window.__mcK || 0.76) : PRE === 'sh' ? (window.__shK || 0.75) : 0.9)) / bh,   /* сидя спиной лист крупный — масштаб по шее, под голову кукол */   /* лёжа с согнутыми ногами лист короче — торс под ту же голову */ BW = bw * k, BH = bh * k, body = document.createElement('canvas'); body.width = 520; body.height = 1100; const bq = body.getContext('2d', {willReadFrequently: true}); bq.imageSmoothingQuality = 'high';
+  const bx0 = 260 - BW / 2, by0 = 1100 * 0.95 - BH; bq.drawImage(BI, bx0, by0, BW, BH);
+  /* светлая кайма от вырезки листа — срезаем край на пару точек (эрозия: пересечение со сдвинутыми копиями) */
+  { const e = document.createElement('canvas'); e.width = 520; e.height = 1100; const eq = e.getContext('2d'); eq.drawImage(body, 0, 0); const r = window.__msErode != null ? window.__msErode : 1;   /* листы теперь режутся по контуру (art_miss2/cut.py) — кайма почти не остаётся */ bq.globalCompositeOperation = 'destination-in'; [[r, 0], [-r, 0], [0, r], [0, -r]].forEach(([a, b]) => bq.drawImage(e, a, b)); bq.globalCompositeOperation = 'source-over'; }
+  const d = bq.getImageData(0, 0, 520, 1100).data, A = (x, y) => d[(y * 520 + x) * 4 + 3]; const top = Math.round(by0), bot = Math.round(by0 + BH), L = bot - top, cx = 260;
+  let neckW = 0, nkX = 260; { let y0 = top; while (y0 < top + 200) { let n = 0; for (let x = 0; x < 520; x++) if (A(x, y0) > 120) n++; if (n > 4) break; y0++; } const y = y0 + 8; let l = -1, r2 = -1; for (let x = 0; x < 520; x++) if (A(x, y) > 120) { if (l < 0) l = x; r2 = x; } neckW = r2 - l; nkX = (l + r2) / 2; }   /* ось шеи тела — позвоночник */
+  let crotch = Math.round(top + L * 0.5); for (let y = Math.round(top + L * 0.4); y < top + L * (PRE === 'mc' ? 0.8 : 0.62); y++) { let gap = 0; for (let x = cx - 6; x <= cx + 6; x++) if (A(x, y) < 40) gap++; if (gap >= 3) { crotch = y; break; } }
+  /* соски — две розовые кучки в верхней трети */
+  let nip = null; try { const pts = []; for (let y = Math.round(top + L * 0.12); y < top + L * 0.3; y++) for (let x = 0; x < 520; x++) { const q = (y * 520 + x) * 4; if (d[q + 3] > 200 && d[q] > 190 && d[q] - d[q + 1] > 45 && d[q] - d[q + 1] < 110) pts.push([x, y]); }
+    const Lp = pts.filter(p => p[0] < cx), Rp = pts.filter(p => p[0] > cx), avg = P => P.length > 8 ? [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length] : null, a1 = avg(Lp), a2 = avg(Rp); if (a1 && a2) nip = [a1, a2]; } catch (e) {}
+  /* голова — своя: подбородком на шею тела, шириной под шею */
+  const head = document.createElement('canvas'); head.width = 520; head.height = 1100; const hq = head.getContext('2d'); hq.imageSmoothingQuality = 'high';
+  let hk = window.__msHeadK || 1; const /* голова и тело — в одном масштабе кукол (высота 940) */ chinX = HO.ex + 0.15 * HO.ed, chinY = HO.ey + 2.25 * HO.ed;
+  const chY = top + L * (window.__msNeck || (PRE === 'mc' ? 0.06 : PRE === 'sb' ? 0.1 : 0.062)),   /* Ник 13.12: «шея великовата» — голова ниже */ drawH = dx => { hq.clearRect(0, 0, 520, 1100); hq.save(); hq.translate(cx + dx, chY); hq.scale(hk, hk); hq.translate(-chinX, -chinY); hq.drawImage(HO.cv, HO.x, HO.y, HO.w, HO.h); hq.restore(); };
+  drawH(0);
+  /* Ник 13.12: «размер тела может быть больше головы — свести»: на листах не в масштабе кукол шею головы подгоняем по ширине к шее тела */
+  const neckRuns = () => { const ry = Math.round(chY + HO.ed * hk * 0.45), hd = hq.getImageData(0, ry, 520, 1).data; const runs = []; let a = -1; for (let x = 0; x <= 520; x++) { const i = x * 4, sk = x < 520 && hd[i + 3] > 200 && hd[i] > hd[i + 2] + 15 && hd[i + 1] < hd[i] * 0.84; if (sk && a < 0) a = x; if (!sk && a >= 0) { runs.push([a, x - 1]); a = -1; } } return runs.filter(r => r[1] - r[0] > 12).sort((p, q) => Math.abs((p[0] + p[1]) / 2 - cx) - Math.abs((q[0] + q[1]) / 2 - cx)); };
+  if (PRE === 'sb' && !window.__msHeadK) { hk = window.__sbHK || 1.25; drawH(0); }   /* Ник 13.12: «сзади голову не угадал — мелкая» */
+  /* Ник 13.12 (уже проходили): «шея — по позвонку»: ищем ось шеи самой головы (кожа под подбородком, без косы) и ставим её на ось шеи тела, а не подбородок в центр */
+  let hnx = null; { const ry = Math.round(chY + HO.ed * hk * (window.__msNR || 0.45)), hd = hq.getImageData(0, ry, 520, 1).data; const runs = []; let a = -1;
+    for (let x = 0; x <= 520; x++) { const i = x * 4, sk = x < 520 && hd[i + 3] > 200 && hd[i] > hd[i + 2] + 15 && hd[i + 1] < hd[i] * 0.84; if (sk && a < 0) a = x; if (!sk && a >= 0) { runs.push([a, x - 1]); a = -1; } }
+    const ok = runs.filter(r => r[1] - r[0] > neckW * 0.35); if (ok.length) { ok.sort((p, q) => Math.abs((p[0] + p[1]) / 2 - cx) - Math.abs((q[0] + q[1]) / 2 - cx)); hnx = (ok[0][0] + ok[0][1]) / 2; } window.__msRuns = runs; }
+  const hdx = hnx != null ? nkX - hnx + (window.__msHdx || 0) : 0; window.__msNeckDbg = {hnx, nkX, hdx, neckW}; if (hdx) drawH(hdx);
+  /* Ник 13.12 («мы это уже лечили»): как у кукол — у головы срезаем шею по линии челюсти (h2JawCut, своя у каждой головы и эмоции, волосы остаются),
+     шея — целиком своя у тела, её верх уходит под лицо; голова под углом, поэтому ставим по оси шеи, а не в центр */
+  let JC = null; try { if (!window.__noJawMiss && PRE !== 'sb') JC = h2JawCut(HO.cv, HO.fk, HO.w * hk, true);   /* Ник 13.12: сидя спиной — прежняя посадка шеи (своя шея головы на позвонке), срез челюсти там ломал */ } catch (e) {}
+  if (JC) { hq.clearRect(0, 0, 520, 1100); hq.save(); hq.translate(cx + hdx, chY); hq.scale(hk, hk); hq.translate(-chinX, -chinY); hq.drawImage(JC.cv, HO.x, HO.y, HO.w, HO.h); hq.restore(); }
+  if (!JC) { const wq = PRE === 'sb' ? 1.3 : 0.62; bq.clearRect(Math.round(nkX - neckW * wq), 0, Math.round(neckW * wq * 2), Math.round(chY - L * (PRE === 'sb' ? 0.0 : 0.015))); }   /* только столбик шеи — плечи не трогаем */   /* верх обрубка шеи тела (выше подбородка) — прочь, торчал углами */
+  /* Ник 13.12: «шею сажаем на позвоночник, срезая лишнее у кожи» — у головы шея ниже подбородка тает, дальше — шея самого тела */
+  if (!JC) { hq.globalCompositeOperation = 'destination-out'; const gr = hq.createLinearGradient(0, chY + HO.ed * hk * 0.3, 0, chY + HO.ed * hk * 1.1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, '#000'); hq.fillStyle = gr; hq.fillRect(nkX - neckW * 0.75, chY, neckW * 1.5, 1100 - chY);   /* только столбик шеи — коса остаётся */ hq.globalCompositeOperation = 'source-over'; }
+  /* Ник 13.12 «проверь вырезания»: у головы слева за косой торчал клин своей кожи (кусок плеча из листа головы) — кожу ниже челюсти вне столбика шеи убираем, волосы остаются */
+  { const y0 = Math.round(chY + HO.ed * hk * 0.25), D = hq.getImageData(0, y0, 520, 1100 - y0), P = D.data, xl = nkX - neckW * 0.7, xr = nkX + neckW * 0.7;
+    for (let y = 0; y < 1100 - y0; y++) for (let x = 0; x < 520; x++) { if (x > xl && x < xr) continue; const i = (y * 520 + x) * 4; if (P[i + 3] && P[i] > P[i + 2] + 15 && P[i + 1] < P[i] * 0.84) P[i + 3] = 0; } hq.putImageData(D, 0, y0); }
+  return {nk: [nkX, chY], pre: PRE, wb, body, head, HO, top: Math.round(top - HO.h * hk * 0.75), bodyTop: top, bot, L, crotch, nip, cx}; }
+function tableTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4a2e1a'); g.addColorStop(1, '#3a2313'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const ph = Math.max(40, Math.round(h / 5)); for (let i = 0; i * ph < h + ph; i++) { const y = i * ph; x.fillStyle = i % 2 ? 'rgba(255,220,170,0.035)' : 'rgba(0,0,0,0.06)'; x.fillRect(0, y, w, ph); x.fillStyle = 'rgba(15,8,3,0.55)'; x.fillRect(0, y - 1, w, 2);
+    x.strokeStyle = 'rgba(20,10,4,0.18)'; x.lineWidth = 1; for (let k = 0; k < 6; k++) { const yy = y + ph * (0.15 + 0.13 * k); x.beginPath(); x.moveTo(0, yy); for (let xx = 0; xx <= w; xx += 40) x.lineTo(xx, yy + Math.sin((xx + i * 97 + k * 31) / 90) * 2.2); x.stroke(); } }
+  const v = x.createRadialGradient(w * 0.62, h * 0.45, h * 0.2, w * 0.55, h * 0.5, w * 0.75); v.addColorStop(0, 'rgba(255,190,110,0.10)'); v.addColorStop(1, 'rgba(0,0,0,0.55)'); x.fillStyle = v; x.fillRect(0, 0, w, h); return c; }
+/* Ник 13.12: «сидящая сверху» — она на нём спиной к нему, вид его глазами: поднимается и опускается, ягодицы отдают на посадке, грудь сбоку; он — тёмный передний план внизу (живот и бёдра), его самого не видно */
+function sheetTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5a4636'); g.addColorStop(0.55, '#8a7258'); g.addColorStop(1, '#6e5842'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(40,25,15,0.18)'; x.lineWidth = Math.max(2, w * 0.01); for (let i = 0; i < 7; i++) { x.beginPath(); const y = h * (0.2 + i * 0.11); x.moveTo(-10, y); x.bezierCurveTo(w * 0.3, y - h * 0.05, w * 0.6, y + h * 0.06, w + 10, y - h * 0.02); x.stroke(); }
+  const v = x.createRadialGradient(w * 0.5, h * 0.45, h * 0.15, w * 0.5, h * 0.5, w * 0.8); v.addColorStop(0, 'rgba(255,200,130,0.08)'); v.addColorStop(1, 'rgba(0,0,0,0.6)'); x.fillStyle = v; x.fillRect(0, 0, w, h); return c; }
+/* пружины с подшагом: при тяжёлом кадре (dt до 0.05) жёсткие пружины разлетались — у пышной тело улетало из кадра */
+const jigS = (o, t, dt, k, z) => { const n = Math.max(1, Math.ceil(dt / 0.012)); let r = o.p; for (let i = 0; i < n; i++) r = jig(o, t, dt / n, k, z); return r; };
+function paintSit(bgEl, H, F, K0, O) { O = O || {};
+  const B = F.body, top = F.top, L = F.L, bt = F.bodyTop, bb = B.__bb || (B.__bb = (() => { const d = B.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, 520, 1100).data; let x0 = 520, x1 = 0; for (let y = bt; y < F.bot; y += 2) for (let x = 0; x < 520; x++) if (d[(y * 520 + x) * 4 + 3] > 120) { if (x < x0) x0 = x; if (x > x1) x1 = x; } return [x0, x1]; })());
+  const BX = bb[0], BW = bb[1] - bb[0], P = (u, v) => [BX + u * BW, bt + v * L];
+  const cut = bt + L * (window.__sbCut || 0.86), PAD = L * 0.08, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top - L * 0.04, CH = Math.ceil(cut - y0);
+  const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
+  const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
+  const TT = sheetTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
+  const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
+  const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[F.wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));
+  const C1 = P(0.12, 0.74), C2 = P(0.34, 0.77), CR = BW * 0.14, HIP = P(0.24, 0.62), CL = P(0.235, 0.86), SR = BW * 0.065;
+  /* грудь сбоку — ищем сосок (розовое) справа в верхней половине; её центр — чуть внутрь от соска */
+  let SB = P(0.7, 0.37); try { const d = B.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, 520, 1100).data; let sx = 0, sy = 0, n = 0; for (let v = 0.22; v < 0.5; v += 0.004) for (let u = 0.55; u < 0.98; u += 0.004) { const [px, py] = P(u, v), q = ((py | 0) * 520 + (px | 0)) * 4; if (d[q + 3] > 200 && d[q] > 150 && d[q] - d[q + 1] > 55 && d[q] - d[q + 2] > 50) { sx += px; sy += py; n++; } } if (n > 6) SB = [sx / n - SR * 0.9, sy / n]; } catch (e) {}
+  const t0 = performance.now(), st = {last: t0, d: {p: 1, v: 0}, c1: {p: 0, v: 0}, c2: {p: 0, v: 0}, bk: {p: 0, v: 0}, n1: {}}; window.__sitSt = st; let ARM = null;
+  const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };
+  const frame0 = now => { const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000)); st.last = now;
+    const R = rideProf(t), dep = jigS(st.d, R.depth, dt, 260, 0.55), up = (1 - dep) * L * 0.12 * (0.8 + 0.2 * LEN);   // Ник 13.12: попу поднимает выше — на длину хода   // подъём — на длину хода
+    const hit = slapAt(st.sh || (st.sh = {}), dep); if (hit) { const kk = (0.6 + 0.4 * K) * (0.8 + 0.2 * LEN); st.c1.v += CR * 0.85 * kk * MM; st.c2.v += CR * 0.95 * kk * MM; st.c1.h = (st.c1.h || 0) - CR * 0.25 * kk; st.c2.h = (st.c2.h || 0) + CR * 0.25 * kk; st.bk.v += L * 0.025 * kk; st.n1.vy = (st.n1.vy || 0) - 1.8 * kk * MM; }
+    st.c1.hp = jigS(st.c1.hq || (st.c1.hq = {p: 0, v: 0}), 0, dt, 140, 0.18); st.c1.hq.v += (st.c1.h || 0); st.c1.h = 0; st.c2.hp = jigS(st.c2.hq || (st.c2.hq = {p: 0, v: 0}), 0, dt, 130, 0.18); st.c2.hq.v += (st.c2.h || 0); st.c2.h = 0;
+    const vel = st.d.v * L * 0.012 * MM, c1 = jigS(st.c1, -vel * 0.8, dt, 150 / Math.sqrt(MM), 0.1), c2 = jigS(st.c2, -vel, dt, 140 / Math.sqrt(MM), 0.09),   /* Ник 13.12: ягодицы вибрируют — отстают от движения и дрожат после посадки */ spr = dep * CR * 0.07 * LEN, /* он внутри — ягодицы чуть раздвинуты */ bk = jigS(st.bk, 0, dt, 120, 0.3), sq = Math.max(0, dep - 0.9) * 10;   // на упоре — ягодицы приплюснуты
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, 520, 1100); bx.drawImage(B, 0, 0); bx.drawImage(F.head, 0, 0);
+    warpBegin(bx);
+    /* Ник 13.12: «поднимает ягодицы, изгибая спину, и опускает»: плечи и голова почти на месте, таз ходит вверх-вниз, поясница гнётся */
+    { const BU = P(0.24, 0.72), MB = P(0.3, 0.47); warpEll(bx, BU[0], BU[1], BW * 0.62, L * 0.34, 0, -up * 0.8); warpEll(bx, MB[0], MB[1], BW * 0.5, L * 0.2, -up * 0.05, -up * 0.35); }
+    warpEll(bx, C1[0], C1[1], CR * 1.35, CR * 1.3, -sq * CR * 0.08 - R.grind * CR * 0.25 + st.c1.hp * 1.6 - spr, c1 * 1.8 + sq * CR * 0.07); warpEll(bx, C2[0], C2[1], CR * 1.35, CR * 1.3, sq * CR * 0.08 - R.grind * CR * 0.25 + st.c2.hp * 1.6 + spr, c2 * 1.8 + sq * CR * 0.07);   /* ягодицы — основа: отдача вниз-вверх и вбок, приплюснуты на упоре, раздвинуты на глубине */   // ягодицы — отдача и приплюснутость
+    const [a1, b1] = bSim(st.n1, SR, 0, -up * 0.6, dt, {f: 1.5 / Math.sqrt(MM), z: 0.06, G: 1.8 * MM, cx: 0.4, lim: 1.0, sg: 1}); warpEll(bx, SB[0] + SR * 0.5, SB[1] + SR * 0.35, SR * 1.5, SR * 1.7, a1 * SR * 0.5, b1 * SR * 1.5);   /* грудь — каплей: верх прикреплён, ходит низ с соском */   /* грудь сбоку — только сама грудь, рука не трогается */
+    warpFlush();
+    /* Ник 13.12: «руку зафиксируй» — рука поверх, как нарисована (плечо → кисть на колене) */
+    if (!ARM) { ARM = document.createElement('canvas'); ARM.width = 520; ARM.height = 1100; const q = ARM.getContext('2d'); q.beginPath(); [[0.6, 0.15], [0.7, 0.2], [0.735, 0.34], [0.76, 0.5], [0.86, 0.6], [1.02, 0.68], [1.02, 0.8], [0.84, 0.74], [0.7, 0.66], [0.6, 0.56], [0.53, 0.42], [0.52, 0.3]].forEach(([u, v], i) => { const [px, py] = P(u, v); i ? q.lineTo(px, py) : q.moveTo(px, py); }); q.closePath(); q.filter = 'blur(2px)'; q.fill(); q.filter = 'none'; q.globalCompositeOperation = 'source-in'; q.drawImage(B, 0, 0); }
+    bx.drawImage(ARM, 0, 0);
+    x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(TT, 0, 0);
+    const upB = up * 0.2; x.save(); x.translate(-x0, -y0 - upB);   /* всё тело — лишь чуть; таз — варпом выше */
+    x.save(); x.globalAlpha = 0.5; x.filter = 'brightness(0) blur(8px)'; x.drawImage(bc, 4, 10 + up * 0.5); x.restore();
+    /* его силуэт — тёмный, без черт, снизу в ложбинку; виден только когда она поднимается, верх скрыт её телом */
+    { const w = BW * 0.045, yT = CL[1] - L * 0.02 - up * 0.8, yB = cut + L * 0.05 + upB; x.save(); x.filter = `blur(${Math.max(1.5, L * 0.006)}px)`; const gq = x.createLinearGradient(0, yT, 0, yB); gq.addColorStop(0, 'rgba(20,12,8,0.75)'); gq.addColorStop(1, 'rgba(10,6,4,0.9)'); x.fillStyle = gq; x.beginPath(); x.moveTo(CL[0] - w * 0.5, yB); x.lineTo(CL[0] - w * 0.45, yT); x.lineTo(CL[0] + w * 0.45, yT); x.lineTo(CL[0] + w * 0.5, yB); x.closePath(); x.fill(); x.restore(); }
+    x.drawImage(bc, 0, 0); x.restore();
+    /* он — передний план: живот и бёдра в тени, внизу кадра; там, где она садится, — тень гуще */
+    if (window.__sitFG) { const yb = cut - y0, mx = (C1[0] + C2[0]) / 2 - x0; x.save();   /* Ник 13.12: «убери пока тёмное» — его передний план выключен (window.__sitFG — включить) */ x.filter = `blur(${Math.max(3, L * 0.02)}px)`; const g = x.createLinearGradient(0, yb - L * 0.16, 0, yb); g.addColorStop(0, 'rgba(70,45,30,0)'); g.addColorStop(0.45, 'rgba(60,38,26,0.85)'); g.addColorStop(1, 'rgba(30,18,12,0.97)'); x.fillStyle = g;
+      x.beginPath(); x.ellipse(mx, yb + L * 0.05, BW * 0.75, Math.max(2, L * 0.17 - up * 0.3), 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+    if (!DOLL_STILL) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame); }
+/* Ник 13.12: «лёжа на животе, вид сверху его глазами» — голову с этого ракурса не поставить (видна макушка), кадр — от плеч.
+   Толчок сзади: таз и ягодицы отдают, тело чуть уезжает вперёд, на глубине ягодицы раздвинуты; промежность — в тени; его силуэт снизу — тёмный, без черт */
+const PR_OF = {hudaya: 0, podzhar: 2, stroynaya: 1, izyash: 5, krepkaya: 4, ladnaya: 6, statnaya: 7, figur: 3, pyshnaya: 9, polnogr: 10};
+function paintProne(bgEl, H, wu, K0, O) { O = O || {};
+  let wb = 'ladnaya'; try { wb = C.buildOf(g, wu.ref || wu) || wb; } catch (e) {} if (window.__msBuild) wb = window.__msBuild; const BI = IMG['pr_' + (PR_OF[wb] != null ? PR_OF[wb] : 6)]; if (!BI) return false;
+  const k = 900 / BI.height, BW = BI.width * k, L = BI.height * k, BX = 260 - BW / 2, bt = 1100 * 0.95 - L, P = (u, v) => [BX + u * BW, bt + v * L];
+  const B = document.createElement('canvas'); B.width = 520; B.height = 1100; { const q = B.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(BI, BX, bt, BW, L); }
+  const top = bt + L * (window.__prTop || 0.135), cut = bt + L * 1.0, PAD = BW * 0.06, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top, CH = Math.ceil(cut + L * 0.02 - y0);
+  const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
+  const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
+  const TT = sheetTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
+  const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
+  const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));
+  const C1 = P(0.385, 0.46), C2 = P(0.615, 0.46), CR = BW * 0.15, BK = P(0.5, 0.28);
+  /* Ник 13.12: «точка входа снизу, не в анус» — низ ягодиц по самой картинке: идём вниз по середине до просвета между бёдрами, вход — чуть выше него */
+  let crY = 0.66; try { const d = B.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, 520, 1100).data; for (let v = 0.5; v < 0.85; v += 0.002) { const [px, py] = P(0.5, v); if (d[((py | 0) * 520 + (px | 0)) * 4 + 3] < 60) { crY = v; break; } } } catch (e) {}
+  const CRT = P(0.5, (window.__prCrY || crY) - 0.025);
+  const t0 = performance.now(), st = {last: t0, ph: 0, c1: {p: 0, v: 0}, c2: {p: 0, v: 0}, bs: {p: 0, v: 0}, bk: {p: 0, v: 0}}; window.__prSt = st;
+  const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };
+  const frame0 = now => { const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000)); st.last = now; const ra = 0.55 + 0.45 * Math.min(1, t / 14);
+    const MP = missProf(t); st.ph += dt / MP.per; const dpt = thrustK(st.ph) * ra * MP.amp * (0.75 + 0.25 * LEN), kk = MP.kick;
+    const hit = slapAt(st.sh || (st.sh = {}), dpt); if (hit) { const f = K * ra * kk * LEN; st.bs.v -= L * 0.05 * f; st.c1.v -= CR * 0.9 * f * MM; st.c2.v -= CR * 1.0 * f * MM; st.bk.v -= L * 0.03 * f; }
+    const push = -jigS(st.bs, -dpt * L * 0.004 * K, dt, 150, 0.32), c1 = jigS(st.c1, 0, dt, 150 / Math.sqrt(MM), 0.1), c2 = jigS(st.c2, 0, dt, 140 / Math.sqrt(MM), 0.09), bk = jigS(st.bk, 0, dt, 110, 0.25), spr = dpt * CR * 0.06 * LEN;
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, 520, 1100); bx.drawImage(B, 0, 0);
+    warpBegin(bx);
+    warpEll(bx, C1[0], C1[1], CR * 1.35, CR * 1.3, -spr - c1 * 0.15, c1 * 1.6); warpEll(bx, C2[0], C2[1], CR * 1.35, CR * 1.3, spr + c2 * 0.15, c2 * 1.6);   /* ягодицы — волна от удара (вперёд, к голове) и обратно; на глубине — чуть раздвинуты */
+    warpEll(bx, BK[0], BK[1], BW * 0.3, L * 0.16, 0, bk * 0.6);   /* спина — с запаздыванием */
+    warpFlush();
+    /* промежность — в тени: густо, мягко */
+    bx.save(); bx.globalCompositeOperation = 'source-atop'; bx.filter = `blur(${Math.max(2, L * 0.012)}px)`; { const gq = bx.createRadialGradient(CRT[0], CRT[1] + L * 0.02, 0, CRT[0], CRT[1] + L * 0.02, BW * 0.07); gq.addColorStop(0, 'rgba(25,14,8,0.8)'); gq.addColorStop(0.6, 'rgba(25,14,8,0.45)'); gq.addColorStop(1, 'rgba(25,14,8,0)'); bx.fillStyle = gq; } bx.beginPath(); bx.ellipse(CRT[0], CRT[1] + L * 0.02, BW * 0.07, L * 0.05, 0, 0, Math.PI * 2); bx.fill();   /* Ник 13.12: «тёмное пятно не надо» — лишь мягкая тень в складке, где он входит */ bx.filter = 'none'; bx.restore();
+    x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(TT, 0, 0);
+    x.save(); x.translate(-x0, -y0 - push);
+    x.save(); x.globalAlpha = 0.45; x.filter = 'brightness(0) blur(7px)'; x.drawImage(bc, 5, 8); x.restore();
+    /* его силуэт — снизу между её бёдер к промежности; тёмный, без черт; верх уходит под её тело */
+    { const gy = CRT[1] + L * (0.24 - 0.07 * dpt * LEN), w = BW * 0.05, yT = CRT[1], yB = gy; x.save(); x.filter = `blur(${Math.max(1.5, L * 0.005)}px)`; const gq = x.createLinearGradient(0, yT, 0, yB); gq.addColorStop(0, 'rgba(22,13,8,0.7)'); gq.addColorStop(0.7, 'rgba(14,8,5,0.8)'); gq.addColorStop(1, 'rgba(10,6,4,0)'); x.fillStyle = gq; x.beginPath(); x.moveTo(CRT[0] - w * 0.55, yB); x.lineTo(CRT[0] - w * 0.4, yT); x.lineTo(CRT[0] + w * 0.4, yT); x.lineTo(CRT[0] + w * 0.55, yB); x.closePath(); x.fill(); x.restore(); }
+    x.drawImage(bc, 0, 0);
+    /* его пах — тень снизу кадра, ходит с толчком */
+    { const gy = CRT[1] + L * (0.24 - 0.07 * dpt * LEN); x.save(); x.filter = `blur(${Math.max(4, L * 0.03)}px)`; const gg = x.createRadialGradient(CRT[0], gy + L * 0.08, 0, CRT[0], gy + L * 0.08, BW * 0.3); gg.addColorStop(0, 'rgba(12,7,4,0.85)'); gg.addColorStop(1, 'rgba(12,7,4,0)'); x.fillStyle = gg; x.beginPath(); x.ellipse(CRT[0], gy + L * 0.08, BW * 0.3, L * 0.14, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+    x.restore();
+    if (!DOLL_STILL) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame); return true; }
+/* Ник 13.12: «робкая — схватилась за грудь»: стоит нагая, прикрывается руками; дыхание, переминается с ноги на ногу, голову чуть клонит и поднимает взгляд */
+function paintShy(bgEl, H, F, K0, O) { O = O || {}; const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[F.wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));
+  const B = F.body, L = F.L, bt = F.bodyTop, top = F.top, cx = F.cx || 260, PAD = L * 0.06, CW = Math.ceil(L * 0.56 + PAD * 2), x0 = cx - CW / 2, y0 = top - L * 0.08, CH = Math.ceil(F.bot + L * 0.03 - y0);
+  const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
+  const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
+  const x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
+  const BGc = document.createElement('canvas'); BGc.width = CW; BGc.height = CH; { const q = BGc.getContext('2d'), g1 = q.createLinearGradient(0, 0, 0, CH); g1.addColorStop(0, '#3a2a1e'); g1.addColorStop(0.8, '#4a3626'); g1.addColorStop(1, '#2a1e15'); q.fillStyle = g1; q.fillRect(0, 0, CW, CH); const v = q.createRadialGradient(CW * 0.5, CH * 0.4, CH * 0.1, CW * 0.5, CH * 0.5, CH * 0.7); v.addColorStop(0, 'rgba(255,200,130,0.12)'); v.addColorStop(1, 'rgba(0,0,0,0.55)'); q.fillStyle = v; q.fillRect(0, 0, CW, CH); }
+  const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
+  const NK = F.nk || [cx, bt], t0 = performance.now(), ph = Math.random() * 6, st = {last: t0, ph: 0, z: {p: 0, v: 0}, hp: {p: 0, v: 0}, bl: {p: 0, v: 0}, br: {p: 0, v: 0}, th: {p: 0, v: 0}, hd: {p: 0, v: 0}};
+  const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 40) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };
+  /* Ник 13.12: «не то — толчок в ягодицы, вибрации по ней»: он сзади (стоя); удар в таз сзади — тело подаётся вперёд и чуть вверх (на носки), по бёдрам и ягодицам бежит дрожь, живот и грудь в ладонях отдают, голова кивает */
+  const frame0 = now => { const t = (now - t0) / 1000 + ph, dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000)); st.last = now; const ra = 0.55 + 0.45 * Math.min(1, (t - ph) / 14), br = Math.sin(t * 2 * Math.PI / 4.3), sw = Math.sin(t * 2 * Math.PI / 9), glance = Math.max(0, Math.sin(t * 2 * Math.PI / 13)) ** 3;
+    const MP = missProf(t - ph); st.ph += dt / MP.per; const dpt = thrustK(st.ph) * ra * MP.amp * (0.75 + 0.25 * LEN), kk = MP.kick;
+    const hit = slapAt(st.sh || (st.sh = {}), dpt); if (hit) { const f = K * ra * kk * LEN; st.z.v += L * 0.06 * f; st.hp.v += L * 0.09 * f * MM; st.th.v -= L * 0.07 * f * MM; st.bl.v += L * 0.08 * f * MM; st.br.v -= L * 0.06 * f * MM; st.hd.v += 0.25 * f; }
+    const z = jigS(st.z, dpt * L * 0.004, dt, 160, 0.35), hp = jigS(st.hp, 0, dt, 170 / Math.sqrt(MM), 0.1), th = jigS(st.th, 0, dt, 150 / Math.sqrt(MM), 0.11), bl = jigS(st.bl, 0, dt, 140 / Math.sqrt(MM), 0.12), bre = jigS(st.br, 0, dt, 120 / Math.sqrt(MM), 0.1), hd = jigS(st.hd, 0, dt, 90, 0.25);
+    st.zz = z; bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, 520, 1100); bx.drawImage(B, 0, 0);
+    /* голова — клонит, поднимает взгляд; на толчке кивает */
+    bx.save(); bx.translate(NK[0], NK[1]); bx.rotate((-0.035 + 0.015 * sw - 0.03 * glance + 0.05 * hd)); bx.translate(-NK[0], -NK[1]); bx.drawImage(F.head, 0, 0); bx.restore();
+    warpBegin(bx);
+    warpEll(bx, cx, bt + L * 0.2, L * 0.16, L * 0.1, 0, -br * L * 0.003 + bre * 0.5);   // грудь в ладонях — дыхание и отдача
+    warpEll(bx, cx, bt + L * 0.34, L * 0.1, L * 0.07, 0, bl * 0.35);   // живот
+    warpEll(bx, cx - L * 0.12, bt + L * 0.47, L * 0.08, L * 0.1, -hp * 0.35, -hp * 0.12); warpEll(bx, cx + L * 0.12, bt + L * 0.47, L * 0.08, L * 0.1, hp * 0.35, -hp * 0.12);   // бёдра-ягодицы по бокам — дрожь от удара
+    warpEll(bx, cx - L * 0.07, bt + L * 0.6, L * 0.07, L * 0.09, -th * 0.2, th * 0.25); warpEll(bx, cx + L * 0.07, bt + L * 0.6, L * 0.07, L * 0.09, th * 0.2, th * 0.25);   // ляжки
+    warpEll(bx, cx + L * 0.05, bt + L * 0.5, L * 0.13, L * 0.12, sw * L * 0.004, 0);
+    warpFlush();
+    x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(BGc, 0, 0);
+    x.save(); x.translate(-x0, -y0);
+    { const fy = F.bot - L * 0.01; x.save(); x.filter = 'blur(6px)'; x.fillStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.ellipse(cx, fy, L * 0.13, L * 0.018, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+    /* он сзади — тёмный силуэт за ней: плечи и голова выше её, ходит с толчком */
+    { const z2 = st.zz || 0, hy = bt - L * 0.08 - z2 * 0.5; x.save(); x.filter = `blur(${Math.max(4, L * 0.02)}px)`; x.fillStyle = 'rgba(14,9,6,0.55)'; x.beginPath(); x.ellipse(cx + L * 0.09, hy, L * 0.07, L * 0.085, 0, 0, Math.PI * 2); x.fill(); x.beginPath(); x.moveTo(cx - L * 0.2, bt + L * 0.25); x.quadraticCurveTo(cx - L * 0.15, bt - L * 0.02, cx + L * 0.09, bt - z2 * 0.5); x.quadraticCurveTo(cx + L * 0.3, bt + L * 0.0, cx + L * 0.27, bt + L * 0.3); x.closePath(); x.fill(); x.restore(); }
+    { const z2 = st.zz || 0, sc = 1 + z2 / L * 0.6; x.translate(cx, F.bot); x.rotate(sw * 0.004); x.scale(sc, sc); x.translate(0, -z2 * 0.6); x.translate(-cx, -F.bot); } x.drawImage(bc, 0, 0); x.restore();
+    if (!DOLL_STILL) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame); }
+function paintMiss(bgEl, H, F, K0, O) { O = O || {}; const FULL = !!O.full; window.__msF = {top: F.top, bot: F.bot, L: F.L, crotch: F.crotch, nip: F.nip};
+  const B = F.body, top = F.top, L = F.L, cx = F.cx || 260, hip = F.crotch - L * (FULL ? (window.__mcHip || 0.1) : 0.06), cut = FULL ? F.bot + L * 0.02 : F.crotch + L * (window.__msCut || 0.025);   // Ник 13.12: кадр — сразу под промежностью
+  const headRoom = L * 0.03, len = (cut - top) + headRoom, wid = L * (FULL ? 0.82 : 0.6);   // длина вдоль тела (с головой), ширина — плечи и руки
+  const PAD = L * 0.06, CW = Math.ceil(wid + PAD * 2), CH = Math.ceil(len + PAD);   /* Ник 13.12: «она лежит вертикально — вид сверху на стол»: голова вверху, ноги уходят за нижний край */
+  const cv = document.createElement('canvas'); cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
+  const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
+  const TT = tableTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
+  /* тело в своих координатах (стоя), потом поворачиваем: голова — вправо, ноги — влево за край */
+  const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
+  /* Ник 13.12: «руки и ноги не мыль — чётко линиями раздели»: каждая нога вырезается заливкой до своей обводки, граница с тазом — по паховой складке (от края бедра к промежности) */
+  const BD = B.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, 520, 1100).data;
+  const legMask = sg => { const Pb = [[cx + sg * L * (FULL ? 0.5 : 0.4), hip - L * 0.02], [cx + sg * L * 0.004, F.crotch - L * 0.012], [cx + sg * L * 0.004, 1100], [cx + sg * L * 0.4, 1100]], c = document.createElement('canvas'); c.width = 520; c.height = 1100; const q = c.getContext('2d');
+    q.fillStyle = '#000'; q.beginPath(); Pb.forEach(([px, py], k) => k ? q.lineTo(px, py) : q.moveTo(px, py)); q.closePath(); q.fill(); c.__poly = (() => { const m = document.createElement('canvas'); m.width = 520; m.height = 1100; m.getContext('2d').drawImage(c, 0, 0); return m; })(); q.globalCompositeOperation = 'source-in'; q.drawImage(B, 0, 0); return c; };   /* нога — от паховой складки (линия от края бедра к промежности) вниз; ниже промежности ноги и так раздельны */
+  const LEG = [legMask(-1), legMask(1)], TOR = document.createElement('canvas'); TOR.width = 520; TOR.height = 1100; { const q = TOR.getContext('2d'); q.drawImage(B, 0, 0); q.globalCompositeOperation = 'destination-out'; LEG.forEach(c => q.drawImage(c.__poly, 0, 0)); }
+  const t0 = performance.now(), st = {ph: 0, lp: 0, last: t0, n1: {}, n2: {}};
+  const NP = F.nip && F.nip.length === 2 ? F.nip : [[cx - L * 0.07, top + L * 0.2], [cx + L * 0.07, top + L * 0.2]], NR = L * 0.045;
+  const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };
+  /* Ник 13.12: «просчитать само проникновение»: поршень — глубина d(t); на входе толчок отдаётся в таз (тело едет к голове на пружине), ноги расходятся шире на глубине,
+     живот вздрагивает с запаздыванием, грудь — от ускорения тела. Сила толчка K — от мужчины (стать, сила): вяло у слабого, крепко у сильного */
+  const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[F.wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));   /* Ник 13.12: длина у мужчины — глубина хода и сила отдачи: короткий — вяло, длинный — глубже и сильнее; сам он под тенью */ st.bs = {p: 0, v: 0}; st.bel = {p: 0, v: 0}; st.sp = {p: 0, v: 0};
+  const frame0 = now => { if (!el.isConnected) return; const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000)); st.last = now; const rr = Math.min(1, t / 14), ra = 0.55 + 0.45 * rr;
+    const MP = missProf(t); st.ph += dt / (MP.per * (window.__msP || 1)); const dpt = thrustK(st.ph) * ra * MP.amp * (0.75 + 0.25 * LEN), kk = MP.kick, legs = 0.5 - 0.5 * Math.cos(t * 2 * Math.PI / 6), arms = 0.5 - 0.5 * Math.cos(t * 2 * Math.PI / 7 + 1.3);
+    const hit = slapAt(st.sh || (st.sh = {}), dpt); st.ev = st.ev || [];
+    /* Ник 13.12: «проникновение даёт импульс — там точка приложения»: удар в промежность — таз вздрагивает сразу, живот — чуть позже, грудь — ещё позже (волна снизу вверх) */
+    if (hit) { st.bs.v -= L * 0.08 * K * ra * Math.pow(kk, 1.5) * LEN;   /* резкий удар — тело уходит сильнее */ st.pel = {p: (st.pel && st.pel.p) || 0, v: ((st.pel && st.pel.v) || 0) + L * 0.12 * K * ra * kk}; st.lg = (st.lg || 0) + 0.03 * K * kk; st.ev.push([now + 70, 'bel'], [now + 140, 'br']); st.sp.v += 0.35 * K; }
+    st.ev = st.ev.filter(([te, k]) => { if (now < te) return true; if (k === 'bel') st.bel.v += L * 0.22 * K * ra * kk * (0.75 + 0.25 * MM) * LEN; if (k === 'br') { st.n1.vy = (st.n1.vy || 0) - 1.6 * K * ra * kk; st.n2.vy = (st.n2.vy || 0) - 1.5 * K * ra * kk; st.n1.vx = (st.n1.vx || 0) - 0.5 * K; st.n2.vx = (st.n2.vx || 0) + 0.5 * K; } return false; });
+    st.pel = st.pel || {p: 0, v: 0}; const pel = jigS(st.pel, 0, dt, 220, 0.2);
+    const bs = jigS(st.bs, -dpt * L * 0.006 * K, dt, 140, 0.32), bel = jigS(st.bel, 0, dt, 150, 0.14), sp = jigS(st.sp, dpt * 0.12 * K, dt, 40, 0.5);
+    const push = -bs;   // сдвиг к голове
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, 520, 1100);
+    /* ноги разведены (миссионерская): каждая — от своего тазобедренного сустава наружу; сверху колени согнуты — бедро короче; на глубине — ещё шире */
+    st.lg = (st.lg || 0) * Math.exp(-dt * 3); const lift = MP.lift || 0; const ang = (FULL ? 0.015 + 0.05 * dpt * K * kk + 0.012 * legs + 2 * st.lg + 0.07 * lift : 0.012 + 0.03 * dpt * K + 0.01 * legs + st.lg) * (window.__msSpread || 1), sY = (FULL ? 1 - 0.13 * lift - 0.03 * dpt : 1) * (window.__msLeg || 1), ov = L * 0.05;
+    const JX = L * (FULL ? 0.1 : 0.085); if (!FULL) bx.drawImage(B, 0, 0);   /* в полном кадре под ногами пусто — иначе видно вторую пару ног */ if (!window.__msNoLegs) [[-1, LEG[0]], [1, LEG[1]]].forEach(([sg, lc]) => { bx.save(); bx.translate(cx + sg * JX, hip); bx.rotate(-sg * ang); bx.scale(1, sY); bx.drawImage(lc, -(cx + sg * JX), -hip); bx.restore(); });   // ноги — под тазом
+    bx.drawImage(TOR, 0, 0); bx.drawImage(F.head, 0, 0);   /* ног в кадре почти нет — тело целиком, без швов по паху; разведение — через бёдра (варп) */   // таз и тело — поверх ног, по паховой складке; голова — на шее
+    /* живот — волна после удара */
+    /* Ник 13.12: «толчка живота не видно; ноги раздвигаются — это раздвигает ягодицы/бёдра»: на глубине бёдра у таза расходятся в стороны, на ударе — вздрагивают; живот — волна вверх и вширь */
+    const hsp = pel * 0.3;   /* ноги не гнём: расходятся целиком, поворотом в тазобедренном (выше) */
+    warpBegin(bx); warpEll(bx, cx, F.crotch - L * 0.12, L * 0.15, L * 0.09, 0, -bel * 1.1); warpEll(bx, cx - L * 0.1, F.crotch - L * 0.12, L * 0.07, L * 0.07, -bel * 0.25, 0); warpEll(bx, cx + L * 0.1, F.crotch - L * 0.12, L * 0.07, L * 0.07, bel * 0.25, 0);   /* Ник 13.12: «грудную клетку закрепи» — живот ниже рёбер */
+    warpEll(bx, cx - L * 0.13, F.crotch - L * 0.03, L * 0.1, L * 0.1, -hsp, -pel * 0.3); warpEll(bx, cx + L * 0.13, F.crotch - L * 0.03, L * 0.1, L * 0.1, hsp, -pel * 0.3); warpFlush();   /* живот — волной; бёдра у таза — лёгкий отскок от удара */
+    /* грудь — от толчка, руки — дыхание и скольжение по столу */
+    
+    const SO = {f: 1.45 / Math.sqrt(MM), z: 0.05 + 0.03 * (1 - MM), G: (1.25 + 0.6 * K) * Math.pow(MM, 1.3), cx: 0.8 + 0.3 * MM, lim: 0.5 + 0.35 * MM},   /* лёжа на спине грудь — студнем: мягче, дольше дрожит, ходит и вбок */ [a1, b1] = bSim(st.n1, NR, 0, -push, dt, {...SO, sg: -1}), [a2, b2] = bSim(st.n2, NR, 0, -push, dt, {...SO, sg: 1, f: SO.f * 0.95});
+    warpBegin(bx); warpEll(bx, NP[0][0], NP[0][1] - NR * 0.85, NR * 1.75, NR * 2.15, Math.max(-NR * 0.35, a1 * NR * 0.9), b1 * NR * 1.05);   /* Ник 13.12: наружу грудь не тянем — под ней у бока открывался стол */ warpEll(bx, NP[1][0], NP[1][1] - NR * 0.85, NR * 1.75, NR * 2.15, Math.min(NR * 0.35, a2 * NR * 0.9), b2 * NR * 1.05);   /* лёжа грудь чуть расходится в стороны */
+    warpFlush();   /* Ник 13.12: «рёбра не должны плыть» — грудь только до своего нижнего края, руки не двигаем */
+    /* тень — где он: густая, мягкая, «его волосы», и его тень вниз по её бёдрам */
+    /* Ник 13.12: «не просто пятно — тень его головы, в такт»: свет сверху-сбоку, его голова над ней; тень — голова и плечи, ходит с толчком; сквозь неё угадывается её тело, не более */
+    const CY = F.crotch - L * (FULL ? 0.065 : 0.03) - push * 1.4 - dpt * L * 0.025; bx.save(); bx.globalCompositeOperation = 'source-atop'; bx.filter = `blur(${Math.max(2, L * 0.012)}px)`; bx.fillStyle = FULL ? 'rgba(10,6,3,0.9)' : 'rgba(12,7,4,0.78)';   /* в полном кадре промежность нарисована на листе — тень гуще и ниже */
+    bx.beginPath(); bx.ellipse(cx + L * 0.01, CY + L * 0.02, L * 0.08, L * 0.1, 0.08, 0, Math.PI * 2); bx.fill();   // голова
+    if (FULL) bx.fillStyle = 'rgba(10,6,3,0.42)'; bx.beginPath(); bx.moveTo(cx - L * 0.045, CY + L * 0.07); bx.quadraticCurveTo(cx - L * 0.2, CY + L * 0.13, cx - L * 0.28, CY + L * 0.4); bx.lineTo(cx + L * 0.3, CY + L * 0.4); bx.quadraticCurveTo(cx + L * 0.21, CY + L * 0.13, cx + L * 0.05, CY + L * 0.07); bx.closePath(); bx.fill();   // шея и плечи — вниз, за край
+    bx.filter = 'none'; bx.restore();
+    /* на стол */
+    x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(TT, 0, 0);
+    const ox = CW / 2 - cx, oy = PAD + headRoom - top - push;   // голова вверху, толчок — к голове (вверх)
+    x.save(); x.translate(ox, oy);
+    x.save(); x.globalAlpha = 0.45; x.filter = 'brightness(0) blur(6px)'; x.drawImage(bc, 6, 8); x.restore();   // тень под телом
+    /* его тень на столе — плечи и руки, там где он над ней (между её ног и ниже) */
+    { const CYs = F.crotch - L * 0.03 - push * 1.4 - dpt * L * 0.025; x.save(); x.filter = `blur(${Math.max(3, L * 0.02)}px)`; x.fillStyle = 'rgba(10,6,3,0.8)'; x.beginPath(); x.moveTo(cx - L * 0.06, CYs + L * 0.06); x.quadraticCurveTo(cx - L * 0.24, CYs + L * 0.14, cx - L * 0.34, CYs + L * 0.5); x.lineTo(cx + L * 0.36, CYs + L * 0.5); x.quadraticCurveTo(cx + L * 0.25, CYs + L * 0.14, cx + L * 0.06, CYs + L * 0.06); x.closePath(); x.fill(); x.restore(); }
+    x.drawImage(bc, 0, 0);
+    /* Ник 13.12: его силуэт снизу — тёмный, без черт, уходит в тень; ходит в такт и даёт толчки, видно лишь что это он */
+    { const tip = F.crotch + L * (0.03 - 0.022 * dpt * LEN) + push * 0.4, w = L * (0.03 + 0.004 * dpt), bot2 = (FULL ? F.crotch + L * 0.16 : cut + L * 0.05) + push; x.save(); x.filter = `blur(${Math.max(1.5, L * 0.004)}px)`;
+      const gq = x.createLinearGradient(0, tip, 0, bot2); gq.addColorStop(0, 'rgba(18,10,6,0.35)'); gq.addColorStop(0.35, 'rgba(14,8,5,0.6)'); gq.addColorStop(1, 'rgba(8,4,2,0.72)');   /* Ник 13.12: «еле-еле угадывается» */ x.fillStyle = gq;
+      x.beginPath(); x.moveTo(cx - w * 0.5, bot2); x.lineTo(cx - w * 0.45, tip + w * 0.5); x.quadraticCurveTo(cx, tip - w * 0.15, cx + w * 0.45, tip + w * 0.5); x.lineTo(cx + w * 0.5, bot2); x.closePath(); x.fill(); x.restore(); }
+    /* его руки — на столе у её бёдер, пальцами к её голове; ходят с ним в такт */
+    if (F.hands && window.__msHands) { const HK = L / F.hands.H0 * 1.0, hy = F.crotch + L * (window.__msHandY != null ? window.__msHandY : -0.1) - push * 1.2 - dpt * L * 0.02; [[-1, F.hands.L], [1, F.hands.R]].forEach(([sg, hc]) => { if (!hc) return; x.save(); x.translate(cx + sg * L * (window.__msHandX || 0.25), hy); x.rotate(Math.PI + sg * 0.12); x.scale(HK, HK); x.globalAlpha = 1; x.drawImage(hc, -hc.width / 2, -hc.height); x.restore(); }); }
+    x.restore();
+    if (!DOLL_STILL) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame); return el; }
 function paintFours(bgEl, H, L) {
   const WW = L.W0.width, WH = L.W0.height, mS = L.ms, mW = 520 * mS;
   const mx0 = L.butt[0] + WW * (window.__f4In2 != null ? window.__f4In2 : 0.25) - L.mcx * mS - (L.mr - L.mcx) * mS * 0.55, my0 = L.butt[1] + L.kr[3] * 0.02 - L.crotch * mS;   // его пах — у её ягодиц
@@ -56071,7 +56411,7 @@ function paintFours(bgEl, H, L) {
   const tmp = document.createElement('canvas'); tmp.width = Math.round(WW * LK); tmp.height = Math.round(WH * LK); const tx = tmp.getContext('2d', {willReadFrequently: true}); tx.__wk = LK;
   const x = cv.getContext('2d', {willReadFrequently: true}), t0 = performance.now(), st = {ph: 0, last: t0, bj: {p: 0, v: 0}, b1: {}, b2: {}, gx: {p: 0, v: 0}, gy: {p: 0, v: 0}, bl: {p: 0, v: 0}}; x.imageSmoothingQuality = 'high';
   const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };   /* Ник 13.12: поза — тридцать кадров в секунду и в журнал */
-  const frame0 = now => { if (!el.isConnected) return; const t = (now - t0) / 1000, rr = Math.min(1, t / (window.__thRamp || 10)), rs = 1 + 1.5 * rr * rr * (3 - 2 * rr), ra = 0.6 + 0.4 * rr, dt = Math.min(0.05, (now - st.last) / 1000);
+  const frame0 = now => { if (!el.isConnected) return; const t = (now - t0) / 1000, rr = Math.min(1, t / (window.__thRamp || 10)), rs = 1 + 1.5 * rr * rr * (3 - 2 * rr), ra = 0.6 + 0.4 * rr, dt = Math.max(0, Math.min(0.05, (now - st.last) / 1000));
     st.ph += dt / (window.__thP || 1.0) * rs; st.last = now; if (window.__kbPh != null) st.ph = window.__kbPh; const bb = thrustK(st.ph) * ra, push = bb * WW * (window.__thAmp || 0.065);
     if (slapAt(st.sb || (st.sb = {}), bb)) { st.b1.vx = (st.b1.vx || 0) + 1.1 * ra; st.b2.vx = (st.b2.vx || 0) + 1.0 * ra; }   /* удар доходит до груди */ const FO = {f: L.fat ? 1.8 : 2.15, z: 0.14, G: 1.8, cy: 0.9, lim: 0.45}, [u1, v1] = bSim(st.b1, E1[2], push * 0.6, 0, dt, {...FO, sg: 1}), [u2, v2] = bSim(st.b2, E2[2], push * 0.6, 0, dt, {...FO, sg: 1, f: FO.f * 0.94}), sx = u1 * E1[2], sy = v1 * E1[3], sx2 = u2 * E2[2], sy2 = v2 * E2[3];   /* Ник 12.12: висящая грудь — маятник: качается вперёд-назад от удара и на краях хода чуть поднимается (восьмёрка сбоку) */
     if (slapAt(st, bb)) { st.gx.v -= btx * 1.6 * ra; st.gy.v += bty * 1.2 * ra; st.bl.v += BLY[3] * 1.4 * ra; }   // шлепок
@@ -56337,11 +56677,18 @@ function paintSceneDolls(sface, sc, chk, lines) {
   /* Ник 12.12: позиции близости — «мужчина сзади, женщина спиной к нему» (оба смотрят в одну сторону, он за ней); вторая — он лежит, она сверху (ждёт листов);
      две женщины — лицом друг к другу, как было */
   /* Ник 12.12 «включай»: мужчина и женщина — одна из трёх, по зерну сцены: стоя сзади, она сверху (он лежит), на коленях сзади. Две женщины — лицом друг к другу */
-  let pose = 'face'; if (sexS && nu && nu.sex && nu.sex !== hero.sex) { pose = 'behind'; if (C.LIE_ON !== false && IMG.lie && ATLAS.lie && ATLAS.lie.kneel_ladnaya) { let x = 0; const sd = (lines || []).map(l => l[1] || '').join('').slice(0, 300) + (g.day || 0); for (let i = 0; i < sd.length; i++) x = (x * 31 + sd.charCodeAt(i)) >>> 0; const r = x % 5; if (r === 1) pose = 'astride'; else if (r === 2 && ATLAS.lie.kneel_kb0) pose = 'kneelBehind'; else if (r === 3 && ATLAS.fours) pose = 'fours'; else if (r === 4 && ATLAS.pov) pose = 'pov'; } }   /* Ник 12.12 «да»: пять поз — стоя сзади, сверху, на коленях сзади, на четвереньках, глазами мужчины */
+  let pose = 'face'; if (sexS && nu && nu.sex && nu.sex !== hero.sex) { pose = 'behind'; if (C.LIE_ON !== false && IMG.lie && ATLAS.lie && ATLAS.lie.kneel_ladnaya) { let x = 0; const sd = (lines || []).map(l => l[1] || '').join('').slice(0, 300) + (g.day || 0); for (let i = 0; i < sd.length; i++) x = (x * 31 + sd.charCodeAt(i)) >>> 0; const r = x % 11; if (r >= 5) { const NP = ['ride', 'miss', 'miss2', 'sit', 'prone', 'shy'][r - 5], need = {ride: ATLAS.fours, miss: IMG.mb_3, miss2: IMG.mc_6, sit: IMG.sb_0, prone: IMG.pr_6, shy: IMG.sh_5}[NP]; if (need) pose = NP; } /* Ник 13.12 «включай»: ещё шесть — она на четвереньках на нём, две миссионерские сверху, сидя спиной, лёжа на животе, робкая стоя */ if (r === 1) pose = 'astride'; else if (r === 2 && ATLAS.lie.kneel_kb0) pose = 'kneelBehind'; else if (r === 3 && ATLAS.fours) pose = 'fours'; else if (r === 4 && ATLAS.pov) pose = 'pov'; } }   /* Ник 12.12 «да»: пять поз — стоя сзади, сверху, на коленях сзади, на четвереньках, глазами мужчины */
   if (window.__dollPose) pose = window.__dollPose;
   if (pose === 'pov') { pose = 'behind'; try { const wu = hero.sex === 'm' ? nu : hu, LL = IMG.pov && povLayers(wu); if (LL) { paintPov(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'pov'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 12.12: глазами мужчины */
   if (pose === 'fours') { pose = 'behind'; try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LL = IMG.fours && foursLayers(mu, wu); if (LL) { paintFours(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'fours'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 12.12: на четвереньках */
   if ((pose === 'kneelBehind' || (pose === 'behind' && window.__lieOn)) && IMG.lie && ATLAS.lie && ATLAS.lie.kneel_kb0) { pose = 'behind'; try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LL = kbLayers(mu, wu); if (LL) { paintKneelBehind(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'kneelBehind'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }
+  if (pose === 'shy') { pose = 'behind'; try { const wu = hero.sex === 'm' ? nu : hu, mu = hero.sex === 'm' ? hu : nu, F = missFig(wu, 'sh'); let K0 = 0.75, LEN = 1; try { const mr = mu.ref || mu, sd = String(mr.id || mr.name || ''); let hv = 0, h2 = 7; for (let i2 = 0; i2 < sd.length; i2++) { hv = (hv * 31 + sd.charCodeAt(i2)) >>> 0; h2 = (h2 * 37 + sd.charCodeAt(i2)) >>> 0; } K0 = 0.45 + 0.4 * ((hv % 100) / 100); LEN = 0.7 + 0.6 * ((h2 % 97) / 96); } catch (e) {} if (window.__msLen != null) LEN = window.__msLen; if (F) { paintShy(bgEl, H, F, K0, {len: LEN}); return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 13.12: робкая, прикрывает грудь (просмотр) */
+  if (pose === 'prone') { pose = 'behind'; try { const wu = hero.sex === 'm' ? nu : hu, mu = hero.sex === 'm' ? hu : nu; let K0 = 0.75, LEN = 1; try { const mr = mu.ref || mu, sd = String(mr.id || mr.name || ''); let hv = 0, h2 = 7; for (let i2 = 0; i2 < sd.length; i2++) { hv = (hv * 31 + sd.charCodeAt(i2)) >>> 0; h2 = (h2 * 37 + sd.charCodeAt(i2)) >>> 0; } K0 = 0.45 + 0.4 * ((hv % 100) / 100); LEN = 0.7 + 0.6 * ((h2 % 97) / 96); } catch (e) {} if (window.__msLen != null) LEN = window.__msLen;
+    if (paintProne(bgEl, H, wu, K0, {len: LEN})) return; } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 13.12: лёжа на животе, его глазами сверху */
+  if (pose === 'sit') { pose = 'behind'; try { const wu = hero.sex === 'm' ? nu : hu, mu = hero.sex === 'm' ? hu : nu, F = missFig(wu, 'sb'); let K0 = 0.75, LEN = 1; try { const mr = mu.ref || mu, sd = String(mr.id || mr.name || ''); let hv = 0, h2 = 7; for (let i2 = 0; i2 < sd.length; i2++) { hv = (hv * 31 + sd.charCodeAt(i2)) >>> 0; h2 = (h2 * 37 + sd.charCodeAt(i2)) >>> 0; } K0 = 0.45 + 0.4 * ((hv % 100) / 100); LEN = 0.7 + 0.6 * ((h2 % 97) / 96); } catch (e) {} if (window.__msLen != null) LEN = window.__msLen;
+    if (F) { paintSit(bgEl, H, F, K0, {len: LEN}); return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 13.12: сидящая сверху, спиной, его глазами */
+  if (pose === 'miss' || pose === 'miss2') { const P2 = pose === 'miss2'; pose = 'behind'; try { const wu = hero.sex === 'm' ? nu : hu, mu = hero.sex === 'm' ? hu : nu, F = missFig(wu, P2 ? 'mc' : 'mb'); if (F) { const mu2 = Object.assign({}, mu); delete mu2.__mnude; F.hands = missHands(mu2); } let K0 = 0.75; try { const mr = mu.ref || mu, sd = String(mr.id || mr.name || ''); let hv = 0; for (let i2 = 0; i2 < sd.length; i2++) hv = (hv * 31 + sd.charCodeAt(i2)) >>> 0; const S0 = (mr.stats && (mr.stats.str || mr.stats.STR)) || 10; K0 = 0.45 + 0.35 * ((hv % 100) / 100) + Math.max(0, Math.min(0.3, (S0 - 10) * 0.04)); } catch (e) {} if (window.__msK != null) K0 = window.__msK; let LEN = 1; try { const mr = mu.ref || mu, sd = 'len' + String(mr.id || mr.name || ''); let hv = 7; for (let i2 = 0; i2 < sd.length; i2++) hv = (hv * 37 + sd.charCodeAt(i2)) >>> 0; LEN = 0.7 + 0.6 * ((hv % 97) / 96); } catch (e) {} if (window.__msLen != null) LEN = window.__msLen; if (F) { paintMiss(bgEl, H, F, K0, {full: P2, len: LEN}); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'miss'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 13.12: миссионерская сверху */
+  if (pose === 'ride') { pose = 'behind'; try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LF = IMG.fours && foursLayers(mu, wu), LA = lieLayers(mu, wu); if (LF && LA) { paintRide(bgEl, H, LF, LA); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = 'ride'; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } }   /* Ник 13.12: она на нём, как на четвереньках */
   if (pose === 'astride') { try { const mu = hero.sex === 'm' ? hu : nu, wu = hero.sex === 'm' ? nu : hu, LL = lieLayers(mu, wu); if (LL) { paintAstride(bgEl, H, LL); if (window.__bodyLog && window.__bodyLog.length) window.__bodyLog[window.__bodyLog.length - 1].pose = pose; return; } } catch (e) { if (C.BF_DEBUG) console.error(e); } pose = 'behind'; }
   if (pose === 'face' && !bedS) { delete hu.__mnude; if (nu) delete nu.__mnude; }   /* Ник 13.12: «мужика без гениталий не показывать — хоть прикрыть»: лицом к нам он в полотенце; сзади и в постели пах и так скрыт */
   const cvn = nu ? dollCrop(nu, W * 2, H * 2, pose !== 'behind', sexS) : null; NW = cvn ? Math.round(cvn.width / 2) : W;   // ширина собеседника — герой встаёт рядом, а не поверх
