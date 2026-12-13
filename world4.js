@@ -30695,7 +30695,7 @@ SC.pillow = g => { const c = g.plCur || {}, W = c.key && whoOf(g, c.key), back =
     g2.fsCur = {key: x.key, at: x.at, mode: 'tell', back: 'pillow'}; return 'fs_talk'; }});
   ch.push({t: c.second ? 'Уснуть — теперь уже по-настоящему' : ch.length ? 'Уснуть' : 'Уснуть — всё уже сказано', do: g2 => { const r = c.second ? null : C.pillowSecond(g2, c.key);
     if (r) { g2.plCur = Object.assign({}, g2.plCur, {night: r, second: 1, log: []}); C.note(g2, r); return 'pillow'; } g2.plCur = null; if (C.pillowSleep(g2, c.key)) C.note(g2, 'Сон до самого утра — крепкий, без снов. Отряд проснулся выспавшимся.'); return back === 'he_night' ? 'he_morning' : back; }}); /* уснули — сразу утро, ночь второй раз не показываем */
-  return {title: 'Постельный разговор', bg: c.bg || 'tavern', face: W.face, faceName: W.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', C.buildWords ? C.buildWords(g, Object.assign({}, W.ref || {}, {n: W.n, sex: W.sex})) : ''].filter(Boolean).join(', '), lines, choices: ch}; };
+  return {title: 'Постельный разговор', bg: c.bg || 'tavern', art: c.art || undefined, face: W.face, faceName: W.n, faceSub: [C.TEMPER_LBL ? C.TEMPER_LBL[T] : '', C.buildWords ? C.buildWords(g, Object.assign({}, W.ref || {}, {n: W.n, sex: W.sex})) : ''].filter(Boolean).join(', '), lines, choices: ch}; };
 Object.values(C.CAMPS).forEach(camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes) Object.assign(camp.scenes, SC); } catch (e) {} return r; }; }
 /* ---------- «Уснуть»? Не сейчас (Ник 6.12): ночь была с огоньком — кто-то против конца; губами будит другого — и второй заход, уже до сна ---------- */
@@ -30727,7 +30727,7 @@ C.pillowSecond = function (g, key) { try { const P = C.pillowOn(g, key), W = P &
     try { if (C.spiritAdd) C.spiritAdd(g, 1, 'Ночь не кончилась.', W.h); } catch (e) {}
     return fill([intro].concat(S).concat([pickH(P2.sleep, s + 'z')]).join(' '), W); } catch (e) { if (C.BF_DEBUG) console.error(e); return null; } };
 C.pillowWho = (g, key) => whoOf(g, key); C.pillowTemper = (g, W) => temperOf(g, W); C.pillowClose = (g, W) => closeness(g, W); C.pillowFill = (t, W) => fill(t, W); C.PILLOW_QS = QS;
-C.pillowOpen = (g, key, back, bg) => { g.plCur = {key, back, bg, log: []}; return 'pillow'; };
+C.pillowOpen = (g, key, back, bg, art) => { g.plCur = {key, back, bg, art: art || null, log: []}; try { const P = C.pillowOn(g, key); if (P) P.opened = day(g); } catch (e) {} return 'pillow'; };   /* Ник 13.12: «вышел из постельного — он исчезает, повторно нельзя»; фон — та же комната, где было */
 
 /* кнопка «Постельный разговор» у неё */
 const keyHere = (g, id) => { if (id === 'kv_local' && g.kvCur) return 'kv:' + g.kvCur; if (id === 'folk' && g.folkRole) return 'm:' + g.folkRole + '@' + (g.folkAt || g.loc); if (id === 'kv_banya' || id === 'kv_vesely') return 'bv:' + g.loc; return null; };
@@ -30738,9 +30738,9 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
         return Object.assign({}, c, {plW: 1, do: function (g2) { const out = d0.apply(this, arguments); try { const fr = (g2.folkRel || {})[role + '@' + at] || {}, h = heroById(g2, fr.who || c.own) || C.alive(g2)[0]; mark(g2, 'm:' + role + '@' + at, h); } catch (e) {} return out; }}); }); } } catch (e) {}
   try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const key = keyHere(g, id), P = key && C.pillowOn(g, key); if (!P) return sc;
     if (id === 'kv_banya' && P.ves) return sc; if (id === 'kv_vesely' && !P.ves) return sc;
-    const left = ['news', 'me', 'bed', 'love', 'hide', 'talk'].some(k => !P.asked[k]); if (!left) return sc;
+    const left = !P.opened && ['news', 'me', 'bed', 'love', 'hide', 'talk'].some(k => !P.asked[k]); if (!left) return sc;
     const i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0, back = sc.choices.findIndex(c => /^(Уйти|Назад|Распрощаться|Отойти)/.test(c.label || c.t || ''));
-    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, {i, own: P.hid, label: 'Постельный разговор', t: '', do: g2 => C.pillowOpen(g2, key, id, sc.bg)}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, {i, own: P.hid, label: 'Постельный разговор', t: '', do: g2 => C.pillowOpen(g2, key, id, sc.bg, sc.art || (sc.raw && sc.raw.art))}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 
 /* спутники: те же вопросы в окне разговора по душам */
@@ -33329,7 +33329,7 @@ C.sceneOf = function (g, id) {
       if (txt && !lines.some(l => l[1] === txt)) { const base = String((lines[0] || [])[1] || ''), i = base.indexOf('Ночь проходит…'), sup = i >= 0 ? base.slice(i + 'Ночь проходит…'.length).trim() : '';
         lines = (sup ? [['n', sup]] : []).concat([['n', txt]], lines.slice(1)); } // общий «сеновал» сцены не дублирует описание ночи; ужин — до ночи
       const key = N && 'm:' + N.key, P = key && C.pillowOn && C.pillowOn(g, key), ch = sc.choices.slice();
-      if (P && ['me', 'love', 'hide', 'talk'].some(k => !P.asked[k]) && !ch.some(c => /Постельный/.test(c.label || c.t || ''))) ch.unshift({i: 98, t: '', label: 'Постельный разговор', free: 1, do: g2 => C.pillowOpen(g2, key, 'he_night', 'hut')});
+      if (P && !P.opened && ['me', 'love', 'hide', 'talk'].some(k => !P.asked[k]) && !ch.some(c => /Постельный/.test(c.label || c.t || ''))) ch.unshift({i: 98, t: '', label: 'Постельный разговор', free: 1, do: g2 => C.pillowOpen(g2, key, 'he_night', 'hut')});
       return Object.assign({}, sc, {lines, choices: ch}); }
     /* «что на душе» у сельской пастушки — не «товар сам себя не продаст» */
     if (id === 'tt_ask' && sc.lines) sc.lines = sc.lines.map(l => (l && /товар сам себя не продаст/.test(l[1] || '') && !(g.ttCur && /^trd|kupec|torg/.test(String(g.ttCur.who || '')))) ? [l[0], String(l[1]).replace('товар сам себя не продаст', 'хозяйство само себя не вспашет')] : l);

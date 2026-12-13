@@ -8637,7 +8637,7 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
     /* утро — отдельным экраном: сперва проснулись, потом уже обычный день у неё (ревность, разговоры, молва) */
     if (B.woke) return Object.assign({}, sc, {lines, choices: [{i: 930003, t: '', label: 'Дальше', do: g2 => { delete g2.kvBed; g2.kvLast = null; return 'kv_local'; }}], art: g.kvArt || sc.art});
     const key = 'kv:' + B.id, P = C.pillowOn ? C.pillowOn(g, key) : null, ch = [];
-    if (P && QK.some(k => !P.asked[k])) ch.push({i: 930001, own: P.hid, t: '', label: 'Постельный разговор', do: g2 => C.pillowOpen(g2, key, 'kv_local', sc.bg)});
+    if (P && !P.opened && QK.some(k => !P.asked[k])) ch.push({i: 930001, own: P.hid, t: '', label: 'Постельный разговор', do: g2 => C.pillowOpen(g2, key, 'kv_local', sc.bg, sc.art || (sc.raw && sc.raw.art))});
     ch.push({i: 930002, own: P && P.hid, t: '', label: 'Уснуть', do: g2 => { if (C.pillowSleep) C.pillowSleep(g2, key); else wake(g2); return 'kv_local'; }});
     return Object.assign({}, sc, {lines, choices: ch, art: sc.art || g.kvArt}); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
