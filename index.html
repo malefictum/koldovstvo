@@ -4838,7 +4838,7 @@ Q.report = function (g, j, mode) {
   if (tw === 'short' && mode === 'wait') { g.fame = (g.fame || 0) + 1; }
   g.purse += pay; j.paid = pay; j.status = 'paid'; g.fame = (g.fame || 0) + 1;
   Q.gift(g, j, Q.GIVER[j.giverId], j.ex);
-  C.note(g, `${Q.title(j)}: ${Q.giverName(j)} платит ${R.priceText(pay)}${j.giftItem ? ' и дарит ' + ((R.item(j.giftItem) || {}).name || '').toLowerCase() : ''}.`);
+  if (j.nravPay !== 'refuse') C.note(g, `${Q.title(j)}: ${Q.giverName(j)} платит ${R.priceText(pay)}${j.giftItem ? ' и дарит ' + ((R.item(j.giftItem) || {}).name || '').toLowerCase() : ''}.`);
 };
 /* исход дела — заказчику (Ник 30.11: «отдал другому — что скажет тот, кто дал; и надо ли к нему идти»).
    j.ex.how: other — отдали вещь настоящему хозяину: к заказчику идти незачем, платы нет, доверие его и молва в селе падают, весть доходит сама;
@@ -39497,7 +39497,7 @@ const resolve = (g, m, cell) => {
 };
 const st0 = W.step;
 W.step = function (g, cell, isLast) {
-  const r = st0.apply(this, arguments); const m = W.markAt(g, cell);
+  const r = st0.apply(this, arguments); const m0 = W.markAt(g, cell), m = m0 && m0.kept && !isLast ? null : m0;   /* запомненное место не встаёт поперёк пути: раскрывается, только если идёшь именно туда (баг из прохождения Claude 13.12) */
   if (r) return m && r.enc ? resolve(g, m, cell) : r; // на клетке со знаком случайная встреча уступает знаку: иначе отряд стоит на «?», а знак не раскрыт
   if (m) return resolve(g, m, cell);
   if (!W.visibleNode(g, cell) && R.rand() < W.spotChance(g, cell)) { const s = W.spot(g, cell, 2, 3); if (s && !isLast) return {spot: s}; }
@@ -39518,7 +39518,7 @@ W.scout = function (g) {
 const SC = {mark_hole: g => { const H = g.markHole || {kind: 'kurgan'}, nm = {kurgan: 'Старый курган', peshchera: 'Пещера', ruiny: 'Развалины', podval: 'Подвал'}[H.kind];
   return {title: nm, bg: 'kurgan', art: 'kurgan', lines: [['n', H.see ? `Вблизи видно ясно: ${H.see}. Изнутри тянет холодом и такой тишиной, что слышно, как капает вода.` : 'Вход уходит в темноту, и свет дня гаснет в двух шагах от порога.'], ['n', 'Там может лежать чьё-то добро, а может, и тот, кто его сторожит. Кто спустится — тот и узнает.']],
     choices: [{t: 'Спуститься с факелами', do: g2 => { const k = (g2.markHole || {}).kind || 'kurgan'; g2.markHole = null; return C.dungeonEnter(g2, k, {back: 'map'}); }},
-      {t: 'Запомнить место и уйти', do: g2 => { const H2 = g2.markHole || {}; if (H2.m) g2.marks = (g2.marks || []).concat(Object.assign({}, H2.m, {until: g2.day + 3})); g2.markHole = null; return 'map'; }}]}; }};
+      {t: 'Запомнить место и уйти', do: g2 => { const H2 = g2.markHole || {}; if (H2.m) g2.marks = (g2.marks || []).concat(Object.assign({}, H2.m, {until: g2.day + 3, kept: 1})); g2.markHole = null; return 'map'; }}]}; }};
 Object.values(C.CAMPS).forEach(camp => { if (camp.map && camp.map.hex) Object.assign(camp.scenes, SC); });
 if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); if (camp.map && camp.map.hex) Object.assign(camp.scenes, SC); return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -53633,7 +53633,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612132019"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612132019"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612132019"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612132019"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612132019"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612132044"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612132044"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612132044"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612132044"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612132044"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

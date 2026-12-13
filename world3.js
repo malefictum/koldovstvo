@@ -429,7 +429,7 @@ function payScene(g, sc) {
   const dc = Q.dc(g, j, 2);
   insertAfter(sc, /^Получить плату/, [
     {t: 'Не брать платы: «Не за серебро старались»', nrav: 'U', do: g2 => { const jj = Q.byId(g2, j.id); if (!jj || jj.status === 'paid') return 'q_report';
-      Q.report(g2, jj); const p = jj.paid || 0; g2.purse = Math.max(0, (g2.purse || 0) - p); jj.paid = 0; jj.nravPay = 'refuse'; jj.nravBack = p; g2.fame = (g2.fame || 0) + 1;
+      jj.nravPay = 'refuse'; Q.report(g2, jj); const p = jj.paid || 0; g2.purse = Math.max(0, (g2.purse || 0) - p); jj.paid = 0;   /* отказ от платы — до расчёта: без строк «платит» (баг из прохождения Claude 13.12) */ jj.nravBack = p; g2.fame = (g2.fame || 0) + 1;
       if (jj.folk && jj.folkAt && C.relAdd) { try { C.relAdd(g2, jj.folk, jj.folkAt, 5); } catch (e) {} }
       if (C.repAdd && jj.node) { try { C.repAdd(g2, jj.node, 1, 'не взяли платы'); } catch (e) {} }
       C.note(g2, `${Q.title(jj)}: плату не взяли. ${Q.giverName(jj)} кланяется в пояс.`); return 'q_report'; }},

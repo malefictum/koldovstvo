@@ -6765,7 +6765,7 @@ const GIV = {good: ['«Слыхал{/а} уже, слыхал{/а}. Вот — �
   bad: ['«Не уберегли… Плачу, что положено, — но больше ко мне с этим не ходите».', '«Ошиблись, говорите? За такие ошибки у нас головы теряют. Берите — и идите».', '«Не того, значит, обвинили. Люди теперь на меня косятся. Вот ваше — и прощайте».'],
   badRep: ['«И молва про вас худая, и дело худое. Берите своё — и с глаз долой».']};
 const rp0 = Q.report; Q.report = function (g, j) { const p0 = g ? g.purse : 0; const r = rp0.apply(this, arguments);
-  try { const out = j && j.jfRes; if (!out || j.jfSaid || j.status !== 'paid') return r; j.jfSaid = 1; const gv = (j.v || {}).giver || {}, rep = C.repOf ? C.repOf(g, j.node) : 0;
+  try { const out = j && j.jfRes; if (!out || j.jfSaid || j.status !== 'paid' || j.nravPay === 'refuse') return r; j.jfSaid = 1; const gv = (j.v || {}).giver || {}, rep = C.repOf ? C.repOf(g, j.node) : 0;
     const bad = ['escLost', 'wrong', 'peaceFail'].includes(out), half = ['herbHalf', 'peaceHalf'].includes(out); let L = bad ? (rep <= -2 ? GIV.badRep : GIV.bad) : half ? GIV.half : rep >= 2 ? GIV.goodRep : GIV.good;
     let line = `${first(gv.n) || 'Заказчик'}: ${fill(pk(L, j.id + 'giv'), {ns: gv.sex})}`;
     if (!bad && !half && rep >= 2 && (j.paid || 0) > 0) { const add = Math.max(10, Math.round(j.paid * 0.1 / 10) * 10); g.purse = (g.purse || 0) + add; j.paid += add; line += ` (сверху — ${R.priceText ? R.priceText(add) : add})`; }
