@@ -95,6 +95,10 @@ button{font:inherit;cursor:pointer}
 .btn.ch{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;font-size:15px;line-height:1.25;counter-increment:ch;position:relative}
 .btn.ch .ui-i{width:28px;height:28px;filter:drop-shadow(0 1px 2px #000)}
 .btn.ch .ct{flex:1;min-width:0}
+/* Ник 13.12: «кнопки песен компактнее, как в диалогах» — строка без иконки и рамки, полоска слева при наведении */
+.btn.ch.cmp{background:none;border:0;border-left:3px solid transparent;border-radius:0 6px 6px 0;box-shadow:none;padding:5px 10px 5px 9px;gap:8px;font:16px/1.35 var(--t-text);letter-spacing:0;color:var(--paper)}
+.btn.ch.cmp:hover:not([disabled]),.btn.ch.cmp:focus-visible{border-left-color:var(--brass);background:rgba(200,160,90,.1)}
+.btn.ch.cmp .ui-i{display:none}
 .btn.ch::after{content:counter(ch);font:700 11px var(--t-label);color:var(--brass);opacity:.6;align-self:flex-start}
 .btn.ch:hover .ui-i{transform:scale(1.08)}
 .qm{display:inline-grid;place-items:center;width:20px;height:20px;margin:0 7px 0 0;border-radius:50%;font:800 15px/1 var(--t-text);vertical-align:-3px;border:1.5px solid currentColor;background:radial-gradient(circle at 50% 35%,rgba(40,30,20,.55),rgba(0,0,0,.75));box-shadow:0 0 6px currentColor,inset 0 0 3px rgba(0,0,0,.8);text-shadow:0 0 4px currentColor;letter-spacing:0;font-style:normal;flex:none}
@@ -42133,12 +42137,12 @@ C.sceneTune = function (g, id) { try {
       if ((k === 'stay' || k === 'order' || k === 'buy') && E.data && E.data.heard && C.REPS && C.REPS[E.data.heard]) return C.REPS[E.data.heard].tune;
       let want = k === 'shut' ? (E.data && E.data.shutOk ? null : TU.bad) : k && TU[k] ? TU[k] : TU[(E.data && E.data.mode) || 'none'];
       if (Array.isArray(want)) want = want[hs(E.seed) % want.length]; return want; }
-    if ((id === 'ga_stage' || id === 'ga_songs') && g.ga && g.ga.tune) return g.ga.tune;
+    if ((id === 'ga_stage' || id === 'ga_songs') && g.ga && g.ga.tune) return g.ga.tuneSour ? {id: g.ga.tune, sour: g.ga.tuneSour} : g.ga.tune;   /* спето плохо — тот же напев, расстроенный */
     if (id === 'td_watch' && C.tdTonight && g.tdCur) { const D = C.tdTonight(g).find(x => x.sex === g.tdCur.sex); if (D && D.dances && D.dances.length) return 'd_' + D.dances[((g.day || 1) + (g.time || 0)) % D.dances.length]; }
     if (id === 'td_learn') return (g.tdCur && g.tdCur.tune) || 'i_gudok';
   } catch (e) {} return null; };
 C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; const want = C.sceneTune(g, id);
-    if (want) C.MUSIC.song(want, 'tavern'); else C.MUSIC.songEnd('tavern');
+    if (want && typeof want === 'object') C.MUSIC.song(want.id, 'tavern', {sour: want.sour}); else if (want) C.MUSIC.song(want, 'tavern'); else C.MUSIC.songEnd('tavern');
     if (g && g.ga && id !== 'ga_stage' && id !== 'ga_songs' && id !== 'kv_guest') g.ga.tune = null; } catch (e) {} };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -42312,7 +42316,7 @@ C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; 
   const LOOK = 0.12, IV = 25;
   function Player(c, dest, id, at, o) {
     o = o || {}; const T = TRK[id]; const K = compile(T, id); const B = bank(c);
-    const P = {c, id, K, T, B, at, maxLoops: o.loops || 0, offline: !!o.offline, probe: !!o.probe, done: false, audible: o.audible || (() => true)};
+    const P = {c, id, K, T, B, at, det: o.detune || null, maxLoops: o.loops || 0, offline: !!o.offline, probe: !!o.probe, done: false, audible: o.audible || (() => true)};
     P.out = c.createGain(); P.out.gain.value = o.fadeIn ? 0 : 1; P.out.gain.setValueAtTime(o.fadeIn ? 0 : 1, at); if (o.fadeIn) P.out.gain.linearRampToValueAtTime(1, at + o.fadeIn);
     const tg = c.createGain(); tg.gain.value = T.gain != null ? T.gain : 1; tg.connect(P.out); P.out.connect(dest);
     const wet = T.rev != null ? T.rev : 0.12;
@@ -42337,6 +42341,7 @@ C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; 
       const a = Math.max(0.03, (e.arp || V.arp || 1) * st), n = e.m.length; let i = 0;
       for (let tt = t; tt < t + dur + 0.01; tt += a, i++) o.frequency.setValueAtTime(hz(e.m[i % n] + sh), tt);
     } else o.frequency.setValueAtTime(hz(e.m + sh), t);
+    if (P.det && !P.probe && o.detune) o.detune.value = (P.det[e.voice] || 0) + (Math.random() - 0.5) * (P.det.wob || 0);   /* Ник 13.12: плохо спето — инструменты расстроены */
     const E = ENV[e.env || V.env || (kind === 'tri' ? 'tri' : 'pl')] || ENV.pl;
     const peak = kind === 'tri' ? (e.v > 0 ? 1 : 0) * Math.min(1, e.v / 12) : e.v / 15;
     const tStop = envelope(g.gain, t, dur, Math.max(0.0001, peak), E);
@@ -42510,7 +42515,7 @@ C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; 
       setTimeout(() => { P.dead = true; try { P.out.disconnect(); } catch (e) {} }, 1100); });
     if (id && TRK[id]) {
       const bus = sfx()._bus().musBus;
-      const P = Player(c, bus, id, now + 0.06, {fadeIn: S.players.length ? 0.6 : 0.25, audible});
+      const P = Player(c, bus, id, now + 0.06, {fadeIn: S.players.length ? 0.6 : 0.25, audible, detune: id === S.song ? S.songDet : null});
       S.players.push(P); pump(P, now + LOOK);
       if (!S.timer) S.timer = setInterval(tickAll, IV);
     }
@@ -42529,14 +42534,16 @@ C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; 
   }
   // отрисовать трек в чужой (например, Offline) контекст: вступление + loops циклов
   function renderTo(c, dest, id, o) {
-    o = o || {}; const P = Player(c, dest, id, o.at || 0.05, {loops: o.loops || 1, offline: true, probe: o.probe});
+    o = o || {}; const P = Player(c, dest, id, o.at || 0.05, {loops: o.loops || 1, offline: true, probe: o.probe, detune: o.detune || null});
     pump(P, Infinity); const K = P.K; return {dur: (o.at || 0.05) + (K.intro.len + K.loop.len * (o.loops || 1)) * K.step, introSec: K.intro.len * K.step, loopSec: K.loop.len * K.step};
   }
 
   /* напев гусляра поверх музыки места: song(id, src) — включить (тот же — не перезапускать), songEnd(src) — вернуть музыку места */
-  function song(id, src) { const tid = TRK['song_' + id] ? 'song_' + id : TRK[id] ? id : null; if (!tid) return false; S.songSrc = src || 'song'; if (S.song === tid) return true;
+  function song(id, src, o) { const tid = TRK['song_' + id] ? 'song_' + id : TRK[id] ? id : null; if (!tid) return false; S.songSrc = src || 'song'; const sour = (o && o.sour) || 0;
+    if (S.song === tid && (S.songSour || 0) === sour) return true;
+    S.songSour = sour; S.songDet = sour >= 2 ? {p1: 38, p2: -46, tr: 22, wob: 34} : sour === 1 ? {p1: 14, p2: -18, tr: 8, wob: 14} : null;
     S.song = tid; S.track = tid; if (liveCtx()) startTrack(tid); return true; }
-  function songEnd(src) { if (!S.song || (src && S.songSrc !== src)) return false; S.song = null; S.songSrc = null; const id = trackFor(S.mood, S.lastG); S.track = id; if (liveCtx()) startTrack(id); return true; }
+  function songEnd(src) { if (!S.song || (src && S.songSrc !== src)) return false; S.song = null; S.songSrc = null; S.songSour = 0; S.songDet = null; const id = trackFor(S.mood, S.lastG); S.track = id; if (liveCtx()) startTrack(id); return true; }
   C.MUSIC = {
     song, songEnd, get songNow() { return S.song; },
     tracks: TRK, MOODS, ENV, compile: id => compile(TRK[id], id), parsePat, trackFor, renderTo,
@@ -53621,7 +53628,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612131104"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612131104"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612131104"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612131104"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612131104"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612131122"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612131122"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612131122"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612131122"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612131122"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57209,6 +57216,7 @@ if (C.checkPreview && !C.checkPreview._pv) { const cp0 = C.checkPreview; C.check
     let k = ''; try { k = [PV_GEN, sid, idx, gg.day, gg.time, gg.purse, gg.claimHero || '', (gg.journal || []).length, gg.scene || '', (gg.heroes || []).map(h => h.id + ':' + h.hp + ':' + h.level + ':' + (h.inv || []).length).join(',')].join('|'); } catch (e) { k = ''; }
     if (k && PV_MEMO.has(k)) return PV_MEMO.get(k); const r = cp0.apply(this, arguments); if (k) { if (PV_MEMO.size > 400) PV_MEMO.clear(); PV_MEMO.set(k, r); } return r; }; C.checkPreview._pv = 1; }
 function choiceBtn0(id, c) {
+  if (c.cmp) return `<button class="btn ch cmp" data-ch="${c.i}"${c.dis ? ` disabled title="${esc(c.dis)}"` : ''}><span class="ct">${qmHTML(c)}${esc(c.label)}${c.dis ? `<small class="dis-why"> — ${esc(c.dis)}</small>` : ''}</span></button>`;   /* компактная строка, как в диалогах */
   let label = c.label, chk = ''; const cl0 = g.claimHero; if (NET() && CLAIM && myHeroes().some(h => h.id === CLAIM)) g.claimHero = CLAIM; let pv; try { pv = C.checkPreview(g, id, c.i); } finally { g.claimHero = cl0; }
   // проверка — отдельной строкой под действием: само действие читается первым
   if (pv) { const sn = C.STAT_NAME[pv.stat];

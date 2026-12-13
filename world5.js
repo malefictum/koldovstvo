@@ -1,3 +1,85 @@
+/* curse_know.js */
+/* Колдовство — узнать, что проклят (Ник 5.12: «распознание проклятий у нас можно узнать по статусу героя. Теперь мы это прячем.
+   Человек может узнать, что проклят, только если: разбирается в этом заклинании (сразу отображается); молился (с шансом может узнать);
+   внёс деньги в капище или храм Ока — шанс 60% на минимальном и 95% на среднем подношении»).
+   • Порча на героя (сухота, неудача, кошмары, дурная хворь) и приворот — не видны, пока не узнал. Видно только, как худо.
+   • Узнать: 1) в отряде кто-то знает это заклинание — видно сразу; 2) молитва — с шансом; 3) подношение в капище или храме Ока:
+     малое — чаще всего, среднее — почти наверняка.
+   • Пока не узнал — служители не предлагают снять, в «Состоянии» пусто. Отворотное зелье действует и вслепую.
+   Проклятые вещи — как были (их видно, когда вещь распознана).
+   Без DOM. Числа — C.CKNOW. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.cursedOn) return;
+C.CKNOW = Object.assign({PRAY: 0.3, GIFT: [0.6, 0.95], PRICE: [50, 300]}, C.CKNOW || {});
+const K = () => C.CKNOW;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const NAME = {suhota: 'сухота', neud: 'неудача', koshmar: 'кошмары', hvor: 'дурная хворь'};
+/* кто какое заклинание знает — тот и видит */
+const SPELL = {suhota: ['black_porcha', 'black_proklyatie'], neud: ['black_neudacha', 'black_proklyatie'], koshmar: ['black_sglaz', 'black_proklyatie'], hvor: ['black_hvor', 'black_proklyatie'],
+  priv: ['black_privorot', 'black_ocharovanie', 'astro_ocharovat_personu']};
+C.CKNOW_SPELL = SPELL;
+/* порчи на герое: ключ — на этот раз (новая порча — снова тайна) */
+const list = (g, h) => { const L = []; if (!h) return L;
+  if (h.vhex && (!g || day(g) <= h.vhex.until)) L.push({key: 'hex:' + h.vhex.k + ':' + h.vhex.from, kind: h.vhex.k, n: 'порча: ' + (NAME[h.vhex.k] || 'порча')});
+  if (h.priv && (!g || day(g) <= h.priv.until)) L.push({key: 'priv:' + h.priv.from, kind: 'priv', n: 'приворот'});
+  return L; };
+const party = g => (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead));
+const spellSees = (g, x) => party(g).some(p => Array.isArray(p.spells) && (SPELL[x.kind] || []).some(id => p.spells.includes(id)));
+const knows = (g, h, x) => !!((h.curseKnow || {})[x.key]) || spellSees(g, x);
+C.curseList = (g, h) => list(g, h).map(x => Object.assign({}, x, {known: knows(g, h, x)}));
+C.curseKnown = (g, h) => C.curseList(g, h).filter(x => x.known);
+const learn = (g, h, x) => { (h.curseKnow = h.curseKnow || {})[x.key] = day(g); };
+C.curseLearnAll = (g, h) => { const L = list(g, h).filter(x => !knows(g, h, x)); L.forEach(x => learn(g, h, x)); return L; };
+/* знающий в отряде — сразу скажет */
+C.curseLearnAuto = (g, h) => { try { list(g, h).forEach(x => { if ((h.curseKnow || {})[x.key]) return; const p = party(g).find(q => Array.isArray(q.spells) && (SPELL[x.kind] || []).some(id => q.spells.includes(id)));
+  if (!p) return; learn(g, h, x); C.note(g, `${p.name}${p.id === h.id ? '' : ' смотрит на ' + h.name + ' и'} узнаёт знакомую работу: ${x.kind === 'priv' ? 'это приворот, а не любовь' : 'это ' + x.n}.`); }); } catch (e) {} };
+const say = (L, h) => L.map(x => x.kind === 'priv' ? `на ${h.name} — приворот: тянет не сердце, а чужая ворожба` : `на ${h.name} — ${x.n}`).join('; ');
+/* ---------- прячем: служители и «Снять проклятие» видят только то, что знают ---------- */
+let SEEN = null; // пока считаем «что показать» — незнаемое не в счёт
+const co0 = C.cursedOn;
+C.cursedOn = function (h) { const L = co0.apply(this, arguments); if (!SEEN || !h || h.kind === 'merc' && !h.vhex && !h.priv) return L;
+  const kn = C.curseList(SEEN, h); return L.filter(id => { const m = /^(hex|priv):/.exec(String(id)); if (!m) return true; return kn.some(x => x.known && (m[1] === 'priv' ? x.kind === 'priv' : x.kind !== 'priv')); }); };
+const seen = (g, fn) => { const s0 = SEEN; SEEN = g; try { return fn(); } finally { SEEN = s0; } };
+{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { return id === 'svc_temple' ? seen(g, () => so0.apply(this, arguments)) : so0.apply(this, arguments); }; }
+if (C.Q && C.Q.inject) { const in0 = C.Q.inject; C.Q.inject = function (g) { return seen(g, () => in0.apply(this, arguments)); }; }
+if (C.outCastOpts) { const oc0 = C.outCastOpts; C.outCastOpts = function (g) { return seen(g, () => oc0.apply(this, arguments)); }; }
+/* ---------- «Состояние»: что знаешь — то и видно ---------- */
+if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
+  try { if (Array.isArray(out)) C.curseKnown(g, h).forEach(x => out.push({t: x.n, cls: 'bad', why: x.kind === 'priv' ? 'Тянет только к той, кто ворожила; с другими — не выходит. Снять — жрецу, в храме или отворотным зельем.' : 'Порча. Снять — жрецу, в храме или отворотным зельем; или переждать.'})); } catch (e) {}
+  return out; }; }
+/* ---------- молитва ---------- */
+if (C.abil) { const ab0 = C.abil; C.abil = function (g, h, arg) { const r = ab0.apply(this, arguments);
+  try { if (arg === 'fp_pray' && r && r.ok && h) { const L = list(g, h).filter(x => !knows(g, h, x)); if (L.length && R.rand() < K().PRAY) { L.forEach(x => learn(g, h, x));
+    const t = `Посреди молитвы приходит ясное, как холодная вода: ${say(L, h)}.`; r.text += ' ' + t; C.note(g, t); } } } catch (e) {}
+  return r; }; }
+/* ---------- подношение в капище или храме Ока ---------- */
+C.ckPlaceKind = (g, at) => placeKind(g, at);
+const placeKind = (g, at) => { const n = nodes(g)[at]; if (!n) return null; if (n.kind === 'капище') return 'kap'; if (n.kind === 'храм') return 'oko';
+  if (n.kind === 'город') { try { return !C.placeFaith || C.placeFaith(g, at) === 'oko' ? 'oko' : null; } catch (e) { return 'oko'; } } return null; };
+const SC = {};
+SC.ck_gift = g => { const k = placeKind(g, g.loc), lines = []; if (g.ckLast) lines.push(['n', g.ckLast]);
+  lines.unshift(['n', k === 'kap' ? 'У капища дымится жертвенник. Старый волхв кивает: что положишь — то боги и увидят, и тебе покажут.' : 'Служитель Ока у жертвенника принимает подношения и записывает в книгу. За щедрых молятся вслух — и иногда видят больше, чем просили.']);
+  const ch = [], done = (g.ckGift || {})[g.loc] === day(g);
+  ['малое', 'среднее'].forEach((w, i) => { const p = K().PRICE[i]; ch.push({t: `Подношение — ${w}: ${R.priceText(p)}`, if: g2 => (g2.purse || 0) >= p && (g2.ckGift || {})[g2.loc] !== day(g2), off: g2 => ((g2.ckGift || {})[g2.loc] === day(g2) ? 'сегодня уже' : 'не хватает серебра'),
+    do: g2 => { g2.purse -= p; (g2.ckGift = g2.ckGift || {})[g2.loc] = day(g2); try { if (C.trust && g2.chron && R.rand() < (i ? 0.5 : 0.2)) C.trust(g2, k === 'kap' ? 'kap' : 'oko', 1); } catch (e) {}
+      const hs = (C.alive(g2) || []).filter(h => h.kind !== 'merc'), out = [];
+      hs.forEach(h => { const L = list(g2, h).filter(x => !knows(g2, h, x)); if (!L.length) return; if (R.rand() < K().GIFT[i]) { L.forEach(x => learn(g2, h, x)); out.push(say(L, h)); } });
+      const who = k === 'kap' ? 'Волхв' : 'Служитель';
+      g2.ckLast = out.length ? `${who} долго смотрит в огонь, потом на вас: «${out.join('. ').replace(/^./, c => c.toUpperCase())}». И добавляет: «Снимать — это к жрецу или в храм. А то — отворотное зелье»` : `${who} принимает подношение и благодарит. Огонь горит ровно — боги ничего дурного вам не показали.`;
+      return 'ck_gift'; }}); });
+  ch.push({t: 'Назад', free: 1, do: g2 => { g2.ckLast = null; const n = nodes(g2)[g2.loc]; return (n && n.scene) || 'map'; }});
+  void done; return {title: k === 'kap' ? 'Капище' : 'Жертвенник Ока', bg: k === 'kap' ? 'forest' : 'church', lines, choices: ch}; };
+const putScenes = camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); };
+Object.values(C.CAMPS || {}).forEach(putScenes);
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
+void hsh;
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* hex_dreams.js */
 /* Колдовство — сны о порче (Ник 10.12: «я как-то должен узнать во снах, кто на меня её наслал»).
    • Пока на герое порча колдуна (witch_foe.js), изредка под утро он помнит обрывок сна — одну примету того, кто наслал.

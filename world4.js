@@ -8445,14 +8445,15 @@ SC.ga_stage = g => {
   const ch = [];
   if (!h) { ch.push({t: 'Назад', do: g2 => { S(g2).last = null; return backOf(g2); }}); return {title: 'Песни', bg: 'tavern', art: 'tavern', lines: lines.concat([['n', 'Петь в отряде некому.']]), choices: ch}; }
   const L = performers(g);
+  if (C.repKnown && C.repKnown(h).length) lines.push(['n', `Выступает ${h.name}. Что спеть?`]);
   if (C.gaLearnable && C.gaLearnable(h).length) lines.push(['n', C.repKnown && !C.repKnown(h).length ? `Песен ${h.name} пока не знает: их учат у гудошника в корчме и у заезжего гусляра за серебро, а то и просто подслушав, как поёт другой.` : `${h.name} знает не все песни: другие учат у гудошника в корчме и у заезжего гусляра за серебро, а то и просто подслушав, как поёт другой.`]);
   if (L.length > 1 && !locked) { const nx = L[(L.indexOf(h) + 1) % L.length]; ch.push({t: `Выступать будет ${nx.name}`, do: g2 => { S(g2).who = nx.id; S(g2).last = null; return 'ga_stage'; }}); }
-  if (C.repKnown) C.repKnown(h).forEach(id => { const SG = C.REPS[id]; ch.push({own: h.id, t: `${h.name}: спеть «${SG.n}» — ${ROD[SG.rod] ? ROD[SG.rod].n : ''}`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
-    const hh = heroById(g2, h.id); if (!hh) return 'ga_stage'; g2.perfDay = lockKey(g2); const r = C.repSing(g2, hh, id); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = r.err ? null : SG.tune;
+  if (C.repKnown) C.repKnown(h).forEach(id => { const SG = C.REPS[id]; ch.push({own: h.id, cmp: 1, t: `«${SG.n}» — ${ROD[SG.rod] ? ROD[SG.rod].n : ''}`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
+    const hh = heroById(g2, h.id); if (!hh) return 'ga_stage'; g2.perfDay = lockKey(g2); const r = C.repSing(g2, hh, id); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = r.err ? null : SG.tune; S(g2).tuneSour = r.err ? 0 : r.t === 0 ? 2 : r.t === 1 ? 1 : 0;
     return r.guest ? 'kv_guest' : 'ga_stage'; }}); });
   rodsFor(g, h).forEach(rod => ch.push({own: h.id, t: `${h.name}: ${rodLabel(g, h, rod).replace(/^./, c => c.toLowerCase())}`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
     const hh = heroById(g2, h.id); if (!hh) return 'ga_stage'; g2.perfDay = lockKey(g2);
-    const r = C.gaPerform(g2, hh, rod); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = !r.err && C.gaTune ? C.gaTune(g2, hh, rod) : null;   /* напев того, что исполнили */
+    const r = C.gaPerform(g2, hh, rod); S(g2).last = r.err || r.text; g2.perfLast = r.text || null; S(g2).tune = !r.err && C.gaTune ? C.gaTune(g2, hh, rod) : null; S(g2).tuneSour = r.err ? 0 : r.t === 0 ? 2 : r.t === 1 ? 1 : 0;   /* напев того, что исполнили */
     return r.guest ? 'kv_guest' : 'ga_stage'; }}));
   if (Object.keys(s.songs).length) ch.push({own: h.id, t: `${h.name}: спеть собранное — старины и сказки`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => { S(g2).last = null; return 'ga_songs'; }});
   ch.push({t: court ? 'Уйти со двора' : 'Назад', do: g2 => { const s2 = S(g2); s2.last = null; if (s2.court) s2.court = null; const b = backOf(g2); s2.back = null; return b; }});
@@ -8464,9 +8465,9 @@ SC.ga_songs = g => {
   const lines = [['n', 'Что из собранного спеть? Старое здесь слышат иначе, чем корчемное: кто-то узнает, кто-то вспомнит своё.']];
   if (s.songLast) lines.push(['n', s.songLast]);
   const ch = [];
-  if (h && !s.songLast) C.GA_SONGS.filter(x => s.songs[x.id]).forEach(x => ch.push({own: h.id, t: `«${x.t}»`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
+  if (h && !s.songLast) C.GA_SONGS.filter(x => s.songs[x.id]).forEach(x => ch.push({own: h.id, cmp: 1, t: `«${x.t}»`, if: g2 => court ? true : g2.perfDay !== lockKey(g2), off: 'сегодня здесь уже играли', do: g2 => {
     const hh = heroById(g2, h.id); if (!hh) return 'ga_songs'; g2.perfDay = lockKey(g2);
-    const r = C.gaSing(g2, hh, x.id, aud); S(g2).songLast = r.text; S(g2).tune = ['r_star', 't_chernaya', 'perun', 'r_ded'][hsh(x.id) % 4]; return r.guest ? 'kv_guest' : 'ga_songs'; }}));
+    const r = C.gaSing(g2, hh, x.id, aud); S(g2).songLast = r.text; S(g2).tune = ['r_star', 't_chernaya', 'perun', 'r_ded'][hsh(x.id) % 4]; S(g2).tuneSour = r && r.t === 0 ? 2 : r && r.t === 1 ? 1 : 0; return r.guest ? 'kv_guest' : 'ga_songs'; }}));
   ch.push({t: 'Назад', do: g2 => { const s2 = S(g2); if (s2.songLast) { s2.last = s2.songLast; s2.songLast = null; } return 'ga_stage'; }});
   return {title: 'Старины и сказки', bg: 'tavern', art: 'tavern_night_song', lines, choices: ch};
 };
@@ -31393,7 +31394,7 @@ SC.td_learn = g => { const h = drinker(g), S = ST(g), key = 'song', lines = [['n
   if ((g.tdCur || {}).last) lines.push(['n', g.tdCur.last]);
   /* Ник 13.12: учит песням корчмы (song_rep.js, C.REPS) — каких герой не знает; три на вечер, своё у каждой корчмы. Тайный бросок: каждая новая песня труднее */
   const REPS = C.REPS || {}, pool = h && C.repUnknown ? C.repUnknown(h) : [], offer = pool.slice().sort((a, b) => hsh(g.loc + a) - hsh(g.loc + b)).slice(0, 3);
-  if (h && !S.learn[key]) offer.forEach(k => ch.push({t: `Выучить «${REPS[k].n}» — ${R.priceText(K().LEARN_S)}`, own: h.id, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
+  if (h && !S.learn[key]) offer.forEach(k => ch.push({t: `Выучить «${REPS[k].n}» — ${R.priceText(K().LEARN_S)}`, own: h.id, cmp: 1, if: g2 => (g2.purse || 0) >= K().LEARN_S, off: 'не хватает серебра', do: g2 => {
     const h2 = drinker(g2), S2 = ST(g2); S2.learn[key] = 1; g2.purse -= K().LEARN_S; pass(g2, 2);
     if (C.repLearn(g2, h2, k)) { g2.tdCur.tune = REPS[k].tune; g2.tdCur.last = `Гудошник поёт строку, ${h2.name} повторяет — раз, другой, десятый. К ночи «${REPS[k].n}» ложится на голос, будто своя.`; }
     else g2.tdCur.last = pk(['Гудошник морщится: «Мимо лада. Слух у тебя есть, да ленивый. Приходи в другой вечер». Серебро он оставил себе.', 'До полуночи бились — не легла песня на голос. «Много уже в голове держишь, новое не лезет», — хмыкает гудошник. Плата не вернулась.'], k + day(g2));
@@ -31574,6 +31575,43 @@ C.repSing = function (g, h, id) { const S = C.REPS[id]; if (!h || !S) return {er
       if (E.payK && r.pay) { const x = Math.round(r.pay * (E.payK - 1) / 10) * 10; if (x > 0) { g.purse = (g.purse || 0) + x; r.pay += x; } }
       r.text += ' ' + add.join(' '); } } catch (e) {}
   return r; };
+
+/* Ник 13.12: «знание песни не равно успеху: кубики, тебя могут отвлекать — пошло шутить, смеяться; но чем чаще исполняешь, тем выше шансы».
+   Бросок исполнения — в C.gaRoll (к20 + Очарование + искусство + снасть + нрав слушателей). Сверху:
+   • навык песни: чем чаще её (пляску, наигрыш) исполнял где угодно — тем увереннее (h.rep.p, прибавка ступенями, тайно);
+   • помехи: пьяные сальности, гогот, свист посреди песни — чаще ночью в корчме, реже на свадьбе и при дворе; тайный бросок
+     Очарования с Выступлением — отшутиться и повернуть корчму на свою сторону, или сбиться. */
+C.REPL.MASTER = C.REPL.MASTER || [2, 5, 10, 20];   // сколько раз исполнить для следующей ступени уверенности
+C.REPL.DIST = C.REPL.DIST || {night: 0.35, day: 0.15, court: 0.08, DC: 12, WIN: 1, LOSE: 3};
+const mastery = (h, key) => { const n = ((h && h.rep && h.rep.p) || {})[key] || 0; return K().MASTER.filter(x => n >= x).length; };
+C.repMastery = mastery;
+const DIST = {
+  m: ['Пьяный возчик у стойки орёт сальность про гусляра — и сам же ржёт громче всех.', 'Двое за дальним столом гогочут над чем-то своим, да так, что заглушают струны.', 'Кто-то пошло подсвистывает на каждом высоком звуке.', 'У двери затевают спор о долге — на всю корчму.'],
+  f: ['Пьяный возчик у стойки орёт сальность про гуслярку — и сам же ржёт громче всех.', 'Двое за дальним столом гогочут и тычут в певицу пальцами, перешёптываясь о своём.', 'Кто-то пошло подсвистывает на каждом высоком звуке и зовёт «посидеть на коленках».', 'Молодчик лезет к самому кругу с кружкой: «Спой лучше про то, как ты…» — дальше не разобрать за гоготом.']};
+const WIN = ['{h} не сбивается: отвечает шуткой поострее — и корчма хохочет уже над шутником, а песню слушает вдвое внимательней.', '{h} доигрывает колено и, не глядя, бросает словцо — шутник краснеет, корчма на стороне певца.'];
+const LOSE = ['{h} сбивается — строка уходит, лад плывёт, и пока ловишь его снова, половина слушателей отвернулась.', '{h} теряет нить: голос дрогнул, струна взвизгнула. Шутник доволен.'];
+const pkr = L => L[Math.floor(R.rand() * L.length)];
+/* Ник 13.12: «если песня плохо исполнена — добавь текста» */
+const BAD0 = ['Струна лопается на середине и хлещет по пальцам; {h} доигрывает на оставшихся — выходит что-то совсем другое.', 'Голос даёт петуха на самой высокой ноте. Кто-то у стойки радостно повторяет его — и корчма покатывается.',
+  'Лад плывёт, гусли будто кто подменил: струны врут одна громче другой. Пёс под столом подвывает — единственный, кому нравится.', '{h} путает слова и поёт второй куплет вместо третьего, потом первый. Корчмарь демонстративно гремит кружками.',
+  'Из угла кидают обглоданную кость — мимо, но смысл понятен. Хозяин шепчет: «Ты бы, мил{a} человек, отдохнул{a}…»', 'Под конец слушают уже не песню, а скрип двери: люди уходят по одному, не допив.'];
+const BAD1 = ['Пару раз струна звякнула мимо лада — заметили немногие, но заметили.', 'Голос к середине устал, последние строки — вполсилы.', 'Слушали, жуя: не мешали — и не слушали толком.', 'Вышло ровно, без огня: похлопали из вежливости.'];
+if (C.gaPerform) { const gp1 = C.gaPerform; C.gaPerform = function (g, h, rod, opt) {
+  opt = Object.assign({}, opt || {}); const key = opt.song || 'rod:' + rod, pre = [];
+  try { if (h && C.GA_ROD && C.GA_ROD[rod]) {
+      const mk = mastery(h, key); opt.extra = (opt.extra || 0) + mk;
+      const court = g.ga && g.ga.court && g.ga.court.at === g.loc, night = (g.time || 0) % 4 >= 2, D = K().DIST, p = court ? D.court : night ? D.night : D.day;
+      if (R.rand() < p) { const nm = h.name, fill = t => t.replace(/\{h\}/g, nm); pre.push(pkr(DIST[h.sex === 'f' ? 'f' : 'm']));
+        let ok = false; try { ok = !!R.check(h, 'cha', 'Выступление', D.DC).ok; } catch (e) {}
+        opt.extra += ok ? D.WIN : -D.LOSE; pre.push(fill(pkr(ok ? WIN : LOSE))); } } } catch (e) {}
+  if (pre.length && opt.say) { opt.say += ' ' + pre.join(' '); pre.length = 0; }
+  const r = gp1.call(this, g, h, rod, opt);
+  try { if (r && !r.err && h) { h.rep = h.rep || {}; h.rep.p = h.rep.p || {}; const m0 = mastery(h, key); h.rep.p[key] = (h.rep.p[key] || 0) + 1; const m1 = mastery(h, key);
+      if (pre.length) { const k = r.text.search(/[.!?…»] /); r.text = k > 0 ? r.text.slice(0, k + 1) + ' ' + pre.join(' ') + r.text.slice(k + 1) : pre.join(' ') + ' ' + r.text; }   /* помеха — посреди, после первой фразы */
+      if (r.t === 0) r.text += ' ' + pkr(BAD0).replace(/\{h\}/g, h.name).replace(/\{a\}/g, h.sex === 'f' ? 'а' : '');
+      else if (r.t === 1 && R.rand() < 0.6) r.text += ' ' + pkr(BAD1).replace(/\{h\}/g, h.name).replace(/\{a\}/g, h.sex === 'f' ? 'а' : '');
+      if (m1 > m0) r.text += ' ' + ['Песня понемногу садится в пальцы.', 'Теперь её и спросонья не собьёшь.', 'Это уже не выученное — это своё.', 'Так её не поёт никто в округе.'][Math.min(3, m1 - 1)]; } } catch (e) {}
+  return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* body_build.js */
@@ -34366,87 +34404,5 @@ if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day;
 if (C.cursedOn) { const co0 = C.cursedOn; C.cursedOn = function (h) { const L = co0.apply(this, arguments); return h && h.priv && (!GG || day(GG) <= h.priv.until) ? L.concat(['priv:' + first(h.priv.n)]) : L; }; }
 if (C.cleanse) { const cl0 = C.cleanse; C.cleanse = function (g, h) { const had = h && h.priv; if (had) delete h.priv; const n = cl0.apply(this, arguments); if (had) C.cleanseLast = (C.cleanseLast || []).concat(['приворот']); return n + (had ? 1 : 0); }; }
 if (C.removeCurse) { const rc0 = C.removeCurse; C.removeCurse = function (h, id) { if (/^priv:/.test(String(id || '')) && h && h.priv) { delete h.priv; return 'priv'; } return rc0.apply(this, arguments); }; }
-G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* curse_know.js */
-/* Колдовство — узнать, что проклят (Ник 5.12: «распознание проклятий у нас можно узнать по статусу героя. Теперь мы это прячем.
-   Человек может узнать, что проклят, только если: разбирается в этом заклинании (сразу отображается); молился (с шансом может узнать);
-   внёс деньги в капище или храм Ока — шанс 60% на минимальном и 95% на среднем подношении»).
-   • Порча на героя (сухота, неудача, кошмары, дурная хворь) и приворот — не видны, пока не узнал. Видно только, как худо.
-   • Узнать: 1) в отряде кто-то знает это заклинание — видно сразу; 2) молитва — с шансом; 3) подношение в капище или храме Ока:
-     малое — чаще всего, среднее — почти наверняка.
-   • Пока не узнал — служители не предлагают снять, в «Состоянии» пусто. Отворотное зелье действует и вслепую.
-   Проклятые вещи — как были (их видно, когда вещь распознана).
-   Без DOM. Числа — C.CKNOW. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C;
-if (!R || !C || !C.cursedOn) return;
-C.CKNOW = Object.assign({PRAY: 0.3, GIFT: [0.6, 0.95], PRICE: [50, 300]}, C.CKNOW || {});
-const K = () => C.CKNOW;
-const day = g => (g && g.day) || 1;
-const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
-const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
-const NAME = {suhota: 'сухота', neud: 'неудача', koshmar: 'кошмары', hvor: 'дурная хворь'};
-/* кто какое заклинание знает — тот и видит */
-const SPELL = {suhota: ['black_porcha', 'black_proklyatie'], neud: ['black_neudacha', 'black_proklyatie'], koshmar: ['black_sglaz', 'black_proklyatie'], hvor: ['black_hvor', 'black_proklyatie'],
-  priv: ['black_privorot', 'black_ocharovanie', 'astro_ocharovat_personu']};
-C.CKNOW_SPELL = SPELL;
-/* порчи на герое: ключ — на этот раз (новая порча — снова тайна) */
-const list = (g, h) => { const L = []; if (!h) return L;
-  if (h.vhex && (!g || day(g) <= h.vhex.until)) L.push({key: 'hex:' + h.vhex.k + ':' + h.vhex.from, kind: h.vhex.k, n: 'порча: ' + (NAME[h.vhex.k] || 'порча')});
-  if (h.priv && (!g || day(g) <= h.priv.until)) L.push({key: 'priv:' + h.priv.from, kind: 'priv', n: 'приворот'});
-  return L; };
-const party = g => (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead));
-const spellSees = (g, x) => party(g).some(p => Array.isArray(p.spells) && (SPELL[x.kind] || []).some(id => p.spells.includes(id)));
-const knows = (g, h, x) => !!((h.curseKnow || {})[x.key]) || spellSees(g, x);
-C.curseList = (g, h) => list(g, h).map(x => Object.assign({}, x, {known: knows(g, h, x)}));
-C.curseKnown = (g, h) => C.curseList(g, h).filter(x => x.known);
-const learn = (g, h, x) => { (h.curseKnow = h.curseKnow || {})[x.key] = day(g); };
-C.curseLearnAll = (g, h) => { const L = list(g, h).filter(x => !knows(g, h, x)); L.forEach(x => learn(g, h, x)); return L; };
-/* знающий в отряде — сразу скажет */
-C.curseLearnAuto = (g, h) => { try { list(g, h).forEach(x => { if ((h.curseKnow || {})[x.key]) return; const p = party(g).find(q => Array.isArray(q.spells) && (SPELL[x.kind] || []).some(id => q.spells.includes(id)));
-  if (!p) return; learn(g, h, x); C.note(g, `${p.name}${p.id === h.id ? '' : ' смотрит на ' + h.name + ' и'} узнаёт знакомую работу: ${x.kind === 'priv' ? 'это приворот, а не любовь' : 'это ' + x.n}.`); }); } catch (e) {} };
-const say = (L, h) => L.map(x => x.kind === 'priv' ? `на ${h.name} — приворот: тянет не сердце, а чужая ворожба` : `на ${h.name} — ${x.n}`).join('; ');
-/* ---------- прячем: служители и «Снять проклятие» видят только то, что знают ---------- */
-let SEEN = null; // пока считаем «что показать» — незнаемое не в счёт
-const co0 = C.cursedOn;
-C.cursedOn = function (h) { const L = co0.apply(this, arguments); if (!SEEN || !h || h.kind === 'merc' && !h.vhex && !h.priv) return L;
-  const kn = C.curseList(SEEN, h); return L.filter(id => { const m = /^(hex|priv):/.exec(String(id)); if (!m) return true; return kn.some(x => x.known && (m[1] === 'priv' ? x.kind === 'priv' : x.kind !== 'priv')); }); };
-const seen = (g, fn) => { const s0 = SEEN; SEEN = g; try { return fn(); } finally { SEEN = s0; } };
-{ const so0 = C.sceneOf; C.sceneOf = function (g, id) { return id === 'svc_temple' ? seen(g, () => so0.apply(this, arguments)) : so0.apply(this, arguments); }; }
-if (C.Q && C.Q.inject) { const in0 = C.Q.inject; C.Q.inject = function (g) { return seen(g, () => in0.apply(this, arguments)); }; }
-if (C.outCastOpts) { const oc0 = C.outCastOpts; C.outCastOpts = function (g) { return seen(g, () => oc0.apply(this, arguments)); }; }
-/* ---------- «Состояние»: что знаешь — то и видно ---------- */
-if (C.heroStatus) { const hs0 = C.heroStatus; C.heroStatus = function (g, h) { const out = hs0.apply(this, arguments) || [];
-  try { if (Array.isArray(out)) C.curseKnown(g, h).forEach(x => out.push({t: x.n, cls: 'bad', why: x.kind === 'priv' ? 'Тянет только к той, кто ворожила; с другими — не выходит. Снять — жрецу, в храме или отворотным зельем.' : 'Порча. Снять — жрецу, в храме или отворотным зельем; или переждать.'})); } catch (e) {}
-  return out; }; }
-/* ---------- молитва ---------- */
-if (C.abil) { const ab0 = C.abil; C.abil = function (g, h, arg) { const r = ab0.apply(this, arguments);
-  try { if (arg === 'fp_pray' && r && r.ok && h) { const L = list(g, h).filter(x => !knows(g, h, x)); if (L.length && R.rand() < K().PRAY) { L.forEach(x => learn(g, h, x));
-    const t = `Посреди молитвы приходит ясное, как холодная вода: ${say(L, h)}.`; r.text += ' ' + t; C.note(g, t); } } } catch (e) {}
-  return r; }; }
-/* ---------- подношение в капище или храме Ока ---------- */
-C.ckPlaceKind = (g, at) => placeKind(g, at);
-const placeKind = (g, at) => { const n = nodes(g)[at]; if (!n) return null; if (n.kind === 'капище') return 'kap'; if (n.kind === 'храм') return 'oko';
-  if (n.kind === 'город') { try { return !C.placeFaith || C.placeFaith(g, at) === 'oko' ? 'oko' : null; } catch (e) { return 'oko'; } } return null; };
-const SC = {};
-SC.ck_gift = g => { const k = placeKind(g, g.loc), lines = []; if (g.ckLast) lines.push(['n', g.ckLast]);
-  lines.unshift(['n', k === 'kap' ? 'У капища дымится жертвенник. Старый волхв кивает: что положишь — то боги и увидят, и тебе покажут.' : 'Служитель Ока у жертвенника принимает подношения и записывает в книгу. За щедрых молятся вслух — и иногда видят больше, чем просили.']);
-  const ch = [], done = (g.ckGift || {})[g.loc] === day(g);
-  ['малое', 'среднее'].forEach((w, i) => { const p = K().PRICE[i]; ch.push({t: `Подношение — ${w}: ${R.priceText(p)}`, if: g2 => (g2.purse || 0) >= p && (g2.ckGift || {})[g2.loc] !== day(g2), off: g2 => ((g2.ckGift || {})[g2.loc] === day(g2) ? 'сегодня уже' : 'не хватает серебра'),
-    do: g2 => { g2.purse -= p; (g2.ckGift = g2.ckGift || {})[g2.loc] = day(g2); try { if (C.trust && g2.chron && R.rand() < (i ? 0.5 : 0.2)) C.trust(g2, k === 'kap' ? 'kap' : 'oko', 1); } catch (e) {}
-      const hs = (C.alive(g2) || []).filter(h => h.kind !== 'merc'), out = [];
-      hs.forEach(h => { const L = list(g2, h).filter(x => !knows(g2, h, x)); if (!L.length) return; if (R.rand() < K().GIFT[i]) { L.forEach(x => learn(g2, h, x)); out.push(say(L, h)); } });
-      const who = k === 'kap' ? 'Волхв' : 'Служитель';
-      g2.ckLast = out.length ? `${who} долго смотрит в огонь, потом на вас: «${out.join('. ').replace(/^./, c => c.toUpperCase())}». И добавляет: «Снимать — это к жрецу или в храм. А то — отворотное зелье»` : `${who} принимает подношение и благодарит. Огонь горит ровно — боги ничего дурного вам не показали.`;
-      return 'ck_gift'; }}); });
-  ch.push({t: 'Назад', free: 1, do: g2 => { g2.ckLast = null; const n = nodes(g2)[g2.loc]; return (n && n.scene) || 'map'; }});
-  void done; return {title: k === 'kap' ? 'Капище' : 'Жертвенник Ока', bg: k === 'kap' ? 'forest' : 'church', lines, choices: ch}; };
-const putScenes = camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); };
-Object.values(C.CAMPS || {}).forEach(putScenes);
-if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
-void hsh;
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
