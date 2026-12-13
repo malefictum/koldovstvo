@@ -10294,7 +10294,7 @@ const G2 = (h, m, f) => M(h) ? m : f;
 const adult = h => !(h && h.age != null && h.age < 18);
 const base = id => (R.baseId ? R.baseId(id) : String(id).split('#')[0]);
 const SETTLE = ['село', 'город'];
-const FACE = 'pb04';   /* тёмно-русая коса, молодая — её лицо, больше никому не выпадает */
+const FACE = 'pv01';   /* её собственное лицо — она выбрала его сама (Ник 13.12); больше ни у кого его нет */
 
 /* ---------- состояние ---------- */
 const V = g => { g.veda = g.veda || {h: {}, book: []}; return g.veda; };
@@ -10846,6 +10846,12 @@ if (C.mwOf) { const mo0 = C.mwOf; C.mwOf = function (m) { if (m && m.vedaComp) r
     out.push(`Веда, травница и писарь: ${stageWord(h, s)}.${n ? ' Пишет о ' + G2(h, 'нём', 'ней') + ' в Книге дорог.' : ''}${s === 5 && g.veda.kids && g.veda.kids.yasna ? ' Дети: Ясна' + (g.veda.kids.zhdan ? ' и Ждан.' : '.') : ''}`); } } catch (e) {}
   return out; }; }
 
+/* её портрет — её собственный: в окне сцены не заменять куклой (ui.js bustKeep: один человек на лицо), кукла — женская */
+C.FACE_FEM = (C.FACE_FEM || []).concat(FACE); C.SPEAKERS = C.SPEAKERS || {}; C.SPEAKERS.veda = ['Веда, травница и писарь', FACE];
+/* её фигура в сцене: не праздничный сарафан, а дорожное платье некрашеного льна */
+if (C.civDress) { const cd0 = C.civDress; C.civDress = function (u) { const r = cd0.apply(this, arguments); try { if (u && (u.n === 'Веда' || u.name === 'Веда')) u.look = Object.assign({}, u.look || {}, {base: 'f_dress', tint: '#7a7658', helm: null, weapon: null, wm: null}); } catch (e) {} return r; }; }
+/* её лицо в окне сцены (сцены с сырым лицом в raw — как у kv_, banya.js) */
+{ const sf0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = sf0.apply(this, arguments); try { if (sc && /^veda/.test(id) && sc.raw && sc.raw.face && !sc.face) Object.assign(sc, {face: sc.raw.face, faceName: sc.raw.faceName, faceSub: sc.raw.faceSub}); } catch (e) {} return sc; }; }
 /* выучился у неё травам: свой глаз на траву */
 { const ck0 = R.check; R.check = function (h, stat, skill, dc) { if (h && h.vedaHerb && /Знахарство|Медицина/.test(String(skill || ''))) return ck0.call(this, h, stat, skill, dc - 2); return ck0.apply(this, arguments); }; }
 /* её лицо — только её */
