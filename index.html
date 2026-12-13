@@ -53366,7 +53366,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130807"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130807"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130807"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130807"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130807"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130810"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130810"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130810"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130810"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130810"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56105,8 +56105,9 @@ function paintRide(bgEl, H, LF, LA) { const SL = sexLen();
   const BMK = {f: (X, Y) => { const u = X / kr[2]; return sm(0.6, 0.63, u) * (1 - sm(0.73, 0.77, u)); }}, GE = LF.geo || FOURS_GEO[2], EL = ([u0, u1, v0, v1]) => [kr[2] * (u0 + u1) / 2, pT + kr[3] * (v1 - 0.38 * (v1 - v0)), kr[2] * 0.62 * (u1 - u0), kr[3] * 0.62 * (v1 - v0)], E1 = EL(GE.bf), E2 = EL(GE.bn), FM = foursMask(LF);
   const BT = [LF.butt[0] + kr[2] * 0.11, LF.butt[1] - kr[3] * 0.02], btx = kr[2] * 0.14, bty = kr[3] * 0.18;
   /* Ник 13.12: «грудь повредилась — дефект обводки»: у фигуристой заливка правой руки протекала в ближнюю грудь, и её низ уходил за мужчину. Ближняя грудь — всегда поверх */
-  /* Ник 13.12: «грудь должна быть поверх тела мужика» — обе груди (дальняя и ближняя) целиком спереди, с запасом вниз на то, как они висят и качаются; дальняя рука рядом остаётся за ним */
-  { const q = FMK.getContext('2d'); q.globalCompositeOperation = 'destination-out'; [[GE.bf, 0.03, 0.0], [GE.bn, 0.03, 0.012]].forEach(([B2, l, r]) => { const [x1, y1] = U(B2[0] - l, B2[2] - 0.02), [x2, y2] = U(B2[1] - r, B2[3] + 0.13); q.beginPath(); q.ellipse((x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2, 0, 0, Math.PI * 2); q.fill(); }); q.globalCompositeOperation = 'source-over'; }
+  /* Ник 13.12: левая (дальняя от руки) грудь — поверх него целиком; правая, что у дальней руки, — за ним, вместе с этой рукой («как и левую руку прятать за мужика») */
+  { const q = FMK.getContext('2d'), ell = (B2, l, r, dn) => { const [x1, y1] = U(B2[0] - l, B2[2] - 0.02), [x2, y2] = U(B2[1] + r, B2[3] + dn); q.beginPath(); q.ellipse((x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2, 0, 0, Math.PI * 2); q.fill(); };
+    q.globalCompositeOperation = 'destination-out'; ell(GE.bf, 0.03, 0.0, 0.13); q.globalCompositeOperation = 'source-over'; q.fillStyle = '#000'; ell(GE.bn, 0.005, 0.03, 0.16); }
   const sm = (a, b, v) => { const q = Math.max(0, Math.min(1, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
   const FIELD = {f: (X, Y) => { const u = X / kr[2], v = (Y - pT) / kr[3]; return (1 - sm(0.2, 0.5, u)) * (1 - sm(0.6, 0.86, v)); }};   /* таз и бёдра — да; плечи, голова и коса — на месте (Ник: «косичку двигать не надо — это часть головы»), ладони и колени — нет */
   const tmp = document.createElement('canvas'); tmp.width = Math.round(WW * LK); tmp.height = Math.round(WH * LK); const tx = tmp.getContext('2d', {willReadFrequently: true}); tx.__wk = LK;
