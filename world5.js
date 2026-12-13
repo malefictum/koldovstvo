@@ -10277,7 +10277,7 @@ C.SOUL_CFG.veda = Object.assign({DAY0: 3, MOVE: [7, 12], TR_FRIEND: 25, TR_CLOSE
   STORY_DC: 12, STORY_OK: 4, STORY_BAD: 2, STORY_LV: 3, ARG: 3, ARG_SAME_LV: 4, ARG_DIFF_LV: 3, FLAT_DC: 15, FLAT_BAD: -3,
   HELP_DC: 13, HELP_OK: 4, HELP_BAD: 2, HELP_LV: 2, ILL_P: 0.45, ASK_P: 0.4, LIE: -15, TRUTH: 4, PUSH_MAX: 3, CRUEL_MAX: 2,
   CRUEL_TR: -6, MERCY_TR: 3, LETTER: 12, LETTER_P: 0.5, LIFE: 10, NIGHT_GAP: 2, KN_LV: 1.25, KN_DC: 2, WRITE_TR: 1,
-  COPY_DC: 12, COPY_TR: 8, COPY_LV: 5, CHARM_TR: -5, MONEY_TR: -1, BOOK_TR: 5, BOOK_LV: 5, LIFE_TR: 2, BATTLE_STORY: 8, EVE_LV: 3, EVE_TR: 1, SPARK_P: 0.15, KID_WISH: 30, KID_AGAIN: 60, KID_BORN: 60, KID_TWO: 120, KID_GO: 100}, C.SOUL_CFG.veda);
+  COPY_DC: 12, COPY_TR: 8, COPY_LV: 5, CHARM_TR: -5, MONEY_TR: -1, BOOK_TR: 5, BOOK_LV: 5, LIFE_TR: 2, BATTLE_STORY: 8, EVE_LV: 3, EVE_TR: 1, SPARK_P: 0.15, JOIN_GAP: 30, JOIN_BACK: 20, ROAM_D: 40, ROAM_P: 0.03, ROAM_AWAY: [7, 10], MEND: 0.2, KID_WISH: 30, KID_AGAIN: 60, KID_BORN: 60, KID_TWO: 120, KID_GO: 100}, C.SOUL_CFG.veda);
 const K = () => C.SOUL_CFG.veda;
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
@@ -10301,9 +10301,11 @@ const V = g => { g.veda = g.veda || {h: {}, book: []}; return g.veda; };
 const HV = (g, hid) => { const v = V(g); try { MUL = v.mood && v.mood.d === day(g) ? MOODS[v.mood.k].m : 1; } catch (e) { MUL = 1; } v.h[hid] = v.h[hid] || {tr: 0, lv: 0, st: {}, asked: {}, gifts: {}, dd: {d: 0}, wr: 0}; return v.h[hid]; };
 const spot = (g, avoid) => { const L = Object.entries(nodes(g)).filter(([id, n]) => SETTLE.includes(n.kind) && id !== avoid).map(([id]) => id); return L.length ? L[Math.floor(R.rand() * L.length)] : null; };
 const place = g => { const v = V(g);
-  if (v.union) return;
+  if (v.dead || v.party) return;
+  if (v.union && !v.away) return;
   if (v.camp !== g.camp || !v.at || !nodes(g)[v.at] || day(g) >= (v.until || 0)) { const at = spot(g, v.camp === g.camp ? v.at : null); if (!at) return; v.camp = g.camp; v.at = at; v.until = day(g) + rint(K().MOVE[0], K().MOVE[1]); } };
-const hereNow = g => { const v = V(g); return day(g) >= K().DAY0 && v.camp === g.camp && v.at === g.loc && !g.folkAt; };
+const hereNow = g => { const v = V(g); if (v.dead) return false; if (v.party) return !!partyM(g) && !!nodeOf(g) && !g.folkAt; return day(g) >= K().DAY0 && v.camp === g.camp && v.at === g.loc && !g.folkAt; };
+const partyM = g => ((g.mercs || []).find(m => m && m.vedaComp && !m.dead) || null);
 const married = (g, h) => { if (!h || !h.spouse) return false; const sp = h.spouse; if (typeof sp === 'object' && (sp.dead || sp.gone)) return false; return true; };
 /* почему любви не будет (или null) */
 const closedWhy = (g, h, hv) => {
@@ -10393,6 +10395,16 @@ const T = {
   fearA: {remind: ['Пообещать, что напомнишь', '— Напомнишь. — Веда долго смотрит на тебя, и что-то в её лице отпускает. — Тогда я спокойна. Ты будешь моей второй книгой. Той, которую не надо носить в суме.'],
     anew: ['Сказать, что тогда вы познакомитесь заново', '— Заново. — Она тихо смеётся. — А ведь это нестрашно, если так. Я бы снова спросила, что ты смотришь. А ты бы снова не ушёл.'],
     hold: ['Ничего не говорить — просто обнять', 'Веда замирает, а потом прячет лицо у тебя на плече. Писало выпадает у неё из пальцев, и она не поднимает его до утра.']},
+  joinAsk: 'Веда долго молчит, крутя в пальцах писало, а потом говорит — быстро, чтобы не передумать: — Возьми меня с собой. Не ради тебя — ради книги. Мне нужны твои дороги: одна я за всю жизнь столько не пройду. — Она поднимает глаза. — Ладно. Не только ради книги.',
+  joinYes: 'Веда собирается быстрее, чем ты успеваешь передумать: сума с травами, связка бересты, нож, кусок хлеба. — Я не воин, — предупреждает она. — Но перевязать умею так, что ваш лекарь обзавидуется. И платы не беру — даже не начинай.',
+  joinNo: '— Опасно. — Веда усмехается. — Я сама решу, что мне опасно. Но ладно. Спрошу ещё раз — потом.',
+  joinFull: '— У тебя и так полный отряд, — Веда смотрит на твоих людей. — Мне там негде будет даже бересту развернуть.',
+  joinAgain: '— Опять в дорогу? — Веда уже затягивает суму. — Я ждала, когда ты позовёшь.',
+  bye: '— Своей дорогой так своей дорогой. — Веда закидывает суму на плечо. — Найдёшь меня — я не прячусь. И книгу без тебя дописывать не стану: оставлю место.',
+  leaveCruel: 'Утром Веды нет у костра. На твоей суме лежит береста, всего одна строка: «Этой дорогой я с тобой не пойду. Найдёшь меня потом — если захочешь говорить».',
+  roam: 'Вечером Веда садится рядом и говорит, глядя в огонь: — Мне надо побыть одной. С книгой, с дорогой. Седмицу, может, чуть больше. — Она касается твоей руки. — Это не от тебя. Это я такая. Я вернусь — найдёшь меня в каком-нибудь селе, и я сама спрошу, можно ли снова с вами.',
+  mend: ['Веда обходит раненых с сумой трав: тут подорожник, тут отвар, тут просто «не дёргайся, я знаю, что делаю». Через час все живы и все ворчат — значит, всё правильно.', 'После боя Веда молча садится перевязывать — сначала чужих, потом своих, себя в последнюю очередь. Руки дрожат, узлы — крепкие. Потом она долго пишет, и ты не спрашиваешь что.'],
+  dead: 'Веда пала. Её сума с травами осталась у костра, связка бересты — у тебя. Ты открываешь последний лист: там твоё имя и неоконченная строка.',
   nameWhy: '— Знаешь, я сама себе имя выбрала, — вдруг говорит Веда. — Бабка звала меня Найдёной. А в двенадцать я сказала: буду Веда. От «ведать». Чтобы узнать — откуда я, кто меня оставил и зачем. — Она пожимает плечами. — Пока не знаю ничего. Но имя обязывает.',
   first: '\nВеда показывает тебе связку: береста чистая, и только на первом листе, мелко и ровно, твоё имя. — Ты — первая запись в моей книге. Я долго ждала, с кого начать. Не загордись.',
   grow: '\nТы замечаешь, что она изменилась с вашей первой встречи: больше не прячет бересту, когда пишет при людях, и в голосе у неё появилось что-то твёрдое. Девчонка с писалом в косе становится травницей, к которой идут.',
@@ -10510,7 +10522,7 @@ SC.veda = g => {
   if (!h || !hereNow(g)) return {title: 'Веда', bg: 'village', lines: [['n', 'Веды здесь уже нет: ушла дальше по своей дороге.']], choices: [{t: 'Уйти', do: g2 => nodeScene(g2)}]};
   const hv = HV(g, h.id), s = stage(g, hv), d = day(g), lines = [], ch = [];
   const back = g2 => { V(g2).last = null; return nodeScene(g2); };
-  const P = {name: h.name, place: placeName(g, v.at)};
+  const P = {name: h.name, place: v.party ? placeName(g, g.loc) : placeName(g, v.at)};
   const out = (g2, txt) => { V(g2).last = txt; return 'veda'; };
   if (!hv.met) {
     lines.push(['n', T.meet[0]]);
@@ -10547,7 +10559,7 @@ SC.veda = g => {
     Object.entries(T.fearA).forEach(([k, a]) => { if (k === 'hold' && !M(h)) return; ch.push({own: h.id, t: a[0], do: g2 => { const x = HV(g2, h.id), hh = heroById(g2, h.id) || h; x.fearA = k; trAdd(x, 4); lvAdd(g2, hh, x, 4); return out(g2, a[1]); }}); });
     return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
   if (s >= 2 && !hv.nameWhy && !v.last && d - (hv.metD || d) >= 7) { hv.nameWhy = d; lines.push(['n', T.nameWhy]); }
-  if (s === 5 && !v.last && v.union) { const ud = v.union.day, kd = v.kids = v.kids || {};
+  if (s === 5 && !v.last && v.union && !v.party) { const ud = v.union.day, kd = v.kids = v.kids || {};
     if (!kd.yes && d - ud >= K().KID_WISH && d - (kd.ask || -999) >= K().KID_AGAIN) { kd.ask = d; lines.push(['n', T.kidWish]);
       ch.push({own: h.id, t: 'Сказать, что тоже хочешь', do: g2 => { const k2 = V(g2).kids; k2.yes = day(g2); lvAdd(g2, h, HV(g2, h.id), 5); return out(g2, T.kidYes); }});
       ch.push({own: h.id, t: 'Честно сказать: не сейчас', do: g2 => out(g2, T.kidNo)});
@@ -10556,7 +10568,11 @@ SC.veda = g => {
     else if (kd.yasna && !kd.zhdan && d - kd.yasna >= K().KID_TWO) { kd.zhdan = d; v.lifeD = d; lines.push(['n', T.zhdan]); }
     else if (kd.zhdan && !kd.go && d - kd.zhdan >= K().KID_GO) { kd.go = d; v.lifeD = d; lines.push(['n', T.zhdanGo]); }
     else if (kd.yasna && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; kd.n = (kd.n || 0) + 1; const L = kd.zhdan ? T.kidLife : T.kidLife.slice(0, 2).concat(T.kidLife[3]); lines.push(['n', L[(kd.n - 1) % L.length]]); trAdd(hv, K().LIFE_TR); } }
-  if (s === 5 && !v.last && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; v.lifeN = (v.lifeN || 0) + 1; lines.push(['n', T.life[(v.lifeN - 1) % T.life.length]]); trAdd(hv, K().LIFE_TR); }
+  if (s === 5 && !v.last && !v.party && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; v.lifeN = (v.lifeN || 0) + 1; lines.push(['n', T.life[(v.lifeN - 1) % T.life.length]]); trAdd(hv, K().LIFE_TR); }
+  if (!v.party && !v.dead && !(v.kids && v.kids.yasna) && s >= 3 && !v.last && hv.myst && d - hv.myst >= 3 && (v.joinBlock || 0) <= d && d - (v.joinAsk || -999) >= K().JOIN_GAP) { v.joinAsk = d; lines.push(['n', T.joinAsk]);
+    ch.push({own: h.id, t: 'Взять её с собой', do: g2 => join(g2, h, T.joinYes)});
+    ch.push({own: h.id, t: 'Сказать: дорога слишком опасная', do: g2 => out(g2, T.joinNo)});
+    return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
   /* её прямой вопрос — с ответом «правда/ложь» */
   const ask = !v.last && s >= 1 && !used(g, hv, 'ask') && (hv.askD || 0) !== d ? ASKS.find(a => !hv.asked[a.id] && a.ok(g, h)) : null;
   if (ask && hsh(h.id + d + ask.id) % 100 < K().ASK_P * 100) {
@@ -10615,6 +10631,8 @@ SC.veda = g => {
     return out(g2, pk(T.night, h.id + x.nights) + '\n' + pk(T.morning, x.nights + h.id)); }});
   const others = alive(g).filter(x => x.id !== h.id && (x.kind === 'hero' || !x.kind));
   if (others.length) ch.push({t: `Говорить будет: ${others[0].name}`, do: g2 => { V(g2).cur = others[0].id; V(g2).last = null; return 'veda'; }});
+  if (v.party) ch.push({own: h.id, t: 'Отпустить её своей дорогой', do: g2 => { leave(g2, 'bye'); return nodeScene(g2); }});
+  else if (s >= 3 && !v.dead && !(v.kids && v.kids.yasna) && (v.joinBlock || 0) <= d) ch.push({own: h.id, t: 'Позвать её в дорогу с отрядом', do: g2 => join(g2, h, T.joinAgain)});
   ch.push({t: 'Уйти', do: back});
   return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
 };
@@ -10650,12 +10668,12 @@ if (inj0) C.Q.inject = function (g, sceneId, choices) {
 /* слухи о делах героев доходят до неё */
 if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
   try { const v = g && g.veda; if (v && Object.values(v.h || {}).some(x => x.met) && why) {
-    if (d < 0 && CRUEL.test(why)) { v.cruel = (v.cruel || 0) + 1; v.cruelQ = (v.cruelQ || []).concat({id: 'c' + day(g) + '_' + (v.cruel), why}).slice(-4); }
+    if (d < 0 && CRUEL.test(why)) { if (v.party) v.leaveWhy = 'cruel'; v.cruel = (v.cruel || 0) + 1; v.cruelQ = (v.cruelQ || []).concat({id: 'c' + day(g) + '_' + (v.cruel), why}).slice(-4); }
     else if (d > 0 && MERCY.test(why)) v.mercyQ = (v.mercyQ || []).concat({id: 'm' + day(g) + '_' + hsh(why) % 999, why}).slice(-4); } } catch (e) {}
   return r; }; }
 
 /* ход дней: переходит с места на место, пишет грамотки */
-const tick = g => { const v = g.veda; if (!v) return; place(g);
+const tick = g => { const v = g.veda; if (!v || v.dead) return; place(g); if (v.party) return;
   const d = day(g);
   Object.entries(v.h || {}).forEach(([hid, hv]) => { const h = heroById(g, hid); if (!h || !hv.met) return; const s = stage(g, hv);
     if (s < 2 || d - (hv.letterD || hv.met || 0) < K().LETTER || (v.camp === g.camp && v.at === g.loc)) return;
@@ -10666,9 +10684,38 @@ const tick = g => { const v = g.veda; if (!v) return; place(g);
 };
 if (C.KV_TICK) C.KV_TICK.push(tick);
 
+/* в отряде: идёт сама, платы не берёт, перевязывает после боя, может уйти — своей волей */
+const STATS = {str: 9, dex: 12, con: 11, int: 15, wis: 14, cha: 13};
+function join(g, h, txt) { const v = V(g);
+  if (C.MERC_ROOM && C.MERC_ROOM(g) <= 0) { v.last = T.joinFull; return 'veda'; }
+  let m = v.hero ? JSON.parse(JSON.stringify(v.hero)) : null; delete v.hero;
+  if (!m) { const lv = Math.max(1, ((h && h.level) || 1) - 1); const c = R.CLASSES.knizhnik || {}, st = Object.assign({}, STATS); Object.entries(c.req || {}).forEach(([k, x]) => { if ((st[k] || 0) < x) st[k] = x; });
+    m = R.newHero({id: 'merc_veda', name: 'Веда', portrait: FACE, level: lv, cls: 'knizhnik', people: 'nolgrim', sex: 'f', stats: st}); m.gold = 0; }
+  Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g), mercId: 'veda', dead: false, age: 19, vedaComp: {hero: h.id, day: day(g)}});
+  m.name = 'Веда'; m.portrait = FACE; m.hp = m.hpMax || Math.max(1, m.hp || 1); if (R.powerMax) try { m.power = R.powerMax(m); } catch (e) {}
+  g.mercs = (g.mercs || []).concat(m); v.party = day(g); v.camp = g.camp; delete v.leaveWhy; if (C.note) C.note(g, 'Веда идёт с отрядом.'); v.last = txt; return 'veda'; }
+function leave(g, why) { const v = V(g), i = (g.mercs || []).findIndex(m => m && m.vedaComp); if (i >= 0) { const m = g.mercs[i]; g.mercs.splice(i, 1); const c = JSON.parse(JSON.stringify(m)); delete c.vedaComp; c.dead = false; c.hp = c.hpMax || c.hp; v.hero = c; }
+  v.party = 0; v.camp = g.camp; v.at = v.union && v.union.camp === g.camp ? v.union.at : (spot(g, g.loc) || g.loc); v.until = day(g) + rint(K().MOVE[0], K().MOVE[1]);
+  const t = why === 'cruel' ? T.leaveCruel : why === 'roam' ? T.roam : T.bye;
+  if (why === 'cruel') v.joinBlock = day(g) + K().JOIN_BACK; else if (why === 'roam') v.joinBlock = day(g) + rint(K().ROAM_AWAY[0], K().ROAM_AWAY[1]); else v.joinBlock = day(g);
+  v.last = why === 'bye' ? null : null; if (C.note) C.note(g, t); return t; }
+const partyTick = g => { const v = g.veda; if (!v || !v.party || v.dead) return; const m = partyM(g);
+  if (!m) { if (!(g.mercs || []).some(x => x && x.vedaComp)) { v.party = 0; v.camp = g.camp; v.at = spot(g, g.loc) || g.loc; v.until = day(g) + 7; } return; }
+  if (v.leaveWhy === 'cruel') { leave(g, 'cruel'); return; }
+  if (day(g) - v.party >= K().ROAM_D && R.rand() < K().ROAM_P) leave(g, 'roam'); };
+if (C.KV_TICK) C.KV_TICK.push(partyTick);
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S) { const res = be0.apply(this, arguments);
+  try { if (g && g.heroes && S && ['win', 'fled'].includes(S.over)) { const m = partyM(g); if (m && m.hp > 0) { const L = alive(g).concat(g.mercs || []).filter(x => x && !x.dead && x.hp > 0 && x.hp < x.hpMax);
+    if (L.length) { L.forEach(x => { x.hp = Math.min(x.hpMax, x.hp + Math.max(1, Math.ceil(x.hpMax * K().MEND))); }); if (C.note) C.note(g, T.mend[Math.floor(R.rand() * T.mend.length)]); } } } } catch (e) {}
+  return res; }; }
+if (C.dropMerc) { const dr0 = C.dropMerc; C.dropMerc = function (g, id, why) { const m = (g.mercs || []).find(x => x && x.mercId === id);
+  if (m && m.vedaComp) { if (/смерт|гибел|погиб|пал|поле боя/.test(String(why || ''))) { const v = V(g); v.dead = day(g); v.party = 0; delete v.union; if (C.note) C.note(g, T.dead); return dr0.apply(this, arguments); } leave(g, 'bye'); return m; }
+  return dr0.apply(this, arguments); }; }
+if (C.mwOf) { const mo0 = C.mwOf; C.mwOf = function (m) { if (m && m.vedaComp) return null; return mo0.apply(this, arguments); }; }
+
 /* окно героя, вкладка «Быт» */
 { const hl0 = C.heroLifeLines; C.heroLifeLines = function (g, h) { const out = (hl0 ? hl0.apply(this, arguments) : []) || [];
-  try { const hv = g && g.veda && g.veda.h && g.veda.h[h.id]; if (hv && hv.met) { const s = stage(g, hv), n = (g.veda.book || []).filter(b => b.hid === h.id).length;
+  try { const hv = g && g.veda && g.veda.h && g.veda.h[h.id]; if (hv && hv.met && g.veda.dead) out.push('Веда пала. Её Книга дорог — у ' + G2(h, 'него', 'неё') + '.'); else if (hv && hv.met) { const s = stage(g, hv), n = (g.veda.book || []).filter(b => b.hid === h.id).length;
     out.push(`Веда, травница и писарь: ${stageWord(h, s)}.${n ? ' Пишет о ' + G2(h, 'нём', 'ней') + ' в Книге дорог.' : ''}${s === 5 && g.veda.kids && g.veda.kids.yasna ? ' Дети: Ясна' + (g.veda.kids.zhdan ? ' и Ждан.' : '.') : ''}`); } } catch (e) {}
   return out; }; }
 
