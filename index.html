@@ -41901,6 +41901,107 @@ C.heroStatus = function (g, h) {
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* music_songs.js */
+/* Колдовство — напевы гусляра (Ник 13.12: «гусляр и песни в корчме не немые; музыка на каждую из известных и неизвестных песен и танцев»).
+   Свои напевы, сложенные для игры (не чужие мелодии): двенадцать из репертуара гусляра (песни, танцы, мелодии — и те, что
+   герой уже знает, и те, что ещё нет) и четыре корчемных (старина про Перуна с Велесом, весенняя про девиц, насмешка, настройка).
+   Голоса: гусли — щипковый пульс, перебор — короткие аккорды, бас — треугольник, в плясовых — бубен. Запись — как в music_nes.js.
+   Каждый такт проверяется на длину при загрузке: сбитый такт — ошибка в журнал, трек не ставится. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C) return;
+const T = C.MUSIC_TRACKS = C.MUSIC_TRACKS || {};
+const CH = {Dm: ['d4 f4 a4', 'd2', 'a2'], Am: ['a3 c4 e4', 'a2', 'e2'], C: ['c4 e4 g4', 'c2', 'g2'], F: ['f3 a3 c4', 'f2', 'c3'], G: ['g3 b3 d4', 'g2', 'd2'],
+  Em: ['e3 g3 b3', 'e2', 'b2'], D: ['d4 f#4 a4', 'd2', 'a2'], A: ['a3 c#4 e4', 'a2', 'e2'], Bm: ['b3 d4 f#4', 'b1', 'f#2'], E: ['e3 g#3 b3', 'e2', 'b2'],
+  Gm: ['g3 a#3 d4', 'g2', 'd2'], Cm: ['c4 d#4 g4', 'c2', 'g2'], Fm: ['f3 g#3 c4', 'f2', 'c3'], Bb: ['a#3 d4 f4', 'a#1', 'f2']};
+const len = s => s.trim().split(/\s+/).reduce((a, t) => a + (/:(\d+)$/.test(t) ? +t.split(':').pop() : 0), 0);
+const dlen = s => s.trim().split(/\s+/).reduce((a, t) => a + (+(t.slice(1)) || 1), 0);
+/* o: {title, bpm, bar (16|12), bars: [...], prog: 'Dm C ...', drum: 'k4 h4 ...' | null, slow, key, gain, dance} */
+function song(id, o) {
+  try {
+    const bar = o.bar || 16, P = o.prog.split(' ');
+    o.bars.forEach((b, i) => { if (len(b) !== bar) throw new Error(`${id}: такт ${i + 1} — ${len(b)} шагов, надо ${bar}`); });
+    if (P.length !== o.bars.length) throw new Error(`${id}: аккордов ${P.length}, тактов ${o.bars.length}`);
+    if (o.drum && dlen(o.drum) !== bar) throw new Error(`${id}: бубен ${dlen(o.drum)} шагов, надо ${bar}`);
+    const strum = k => { const c = CH[k][0]; return bar === 12 ? `r:2 [${c}]:2 r:2 [${c}]:2 r:2 [${c}]:2` : o.slow ? `[${c}]:8 [${c}]:8` : `r:2 [${c}]:2 r:2 [${c}]:2 r:2 [${c}]:2 r:2 [${c}]:2`; };
+    const bass = k => { const [, r, f] = CH[k]; return bar === 12 ? `${r}:4 ${f}:4 ${f}:4` : o.slow ? `${r}:8 ${f}:8` : `${r}:4 ${f}:4 ${r}:4 ${f}:4`; };
+    const pat = {M: (o.gl ? o.gl + ' ' : '') + o.bars.join(' '), S: P.map(strum).join(' '), B: P.map(bass).join(' ')};
+    if (o.drum) pat.D = Array(o.bars.length).fill(o.drum).join(' ');
+    const sec = {A: {p1: 'M', p2: 'S', tr: 'B'}, A2: {p1: o.slow ? 'M' : 'M^12@v10', p2: o.slow ? '=p1/4/.3' : 'S', tr: 'B'}};
+    if (o.drum) { sec.A.nz = 'D'; sec.A2.nz = 'D'; }
+    T['song_' + id] = {title: o.title, src: 'свой напев гусляра', key: o.key || '', bpm: o.bpm, div: 4, rev: o.slow ? 0.35 : 0.16, gain: o.gain || (o.slow ? 0.8 : 0.5), song: 1,
+      ch: {p1: {w: 'pulse', duty: 1, vol: 0.15, env: 'pl', pan: -0.15, vib: o.slow ? [0.4, 9, 4.5] : undefined},
+        p2: {w: 'pulse', duty: 0, vol: o.slow ? 0.07 : 0.06, env: o.slow ? 'pl' : 'st', pan: 0.3},
+        tr: {w: 'tri', vol: o.slow ? 0.22 : 0.3}, nz: {w: 'noise', vol: 0.12, pan: 0.1}},
+      pat, sec, intro: '', loop: 'A A2'};
+  } catch (e) { try { console.error(e.message); } catch (e2) {} }
+}
+
+/* ---------- репертуар гусляра (bard.js, C.REPERT) ---------- */
+song('ballada', {title: 'Баллада', key: 'ре дорийский', bpm: 84, prog: 'Dm Am C Dm Dm F C Dm Dm C F Dm Dm F C Dm', drum: 'k4 h4 S4 h4',
+  bars: ['d4:4 f4:2 g4:2 a4:4 a4:4', 'c5:4 a4:2 g4:2 a4:8', 'g4:4 f4:2 e4:2 c4:4 e4:4', 'f4:2 e4:2 d4:4 d4:8',
+    'a4:4 c5:2 d5:2 c5:4 a4:4', 'c5:2 a4:2 g4:2 f4:2 g4:8', 'a4:4 g4:2 f4:2 e4:2 c4:2 e4:4', 'd4:4 r:4 d4:8',
+    'd5:4 d5:2 c5:2 a4:4 c5:4', 'd5:2 e5:2 f5:4 e5:8', 'd5:4 c5:2 a4:2 g4:4 a4:4', 'c5:2 a4:2 g4:2 e4:2 d4:8',
+    'a4:4 c5:2 d5:2 c5:4 a4:4', 'c5:2 a4:2 g4:2 f4:2 g4:8', 'a4:4 g4:2 f4:2 e4:2 c4:2 e4:4', 'd4:4 r:4 d4:8']});
+song('radost', {title: 'Танец Радости', key: 'соль мажор', bpm: 150, prog: 'G C D G G C D G', drum: 'k2 h2 S2 h2 k2 h2 S2 h2', dance: 1,
+  bars: ['g4:2 b4:2 d5:2 b4:2 g4:2 b4:2 d5:4', 'e5:2 d5:2 c5:2 b4:2 a4:4 a4:4', 'c5:2 b4:2 a4:2 g4:2 f#4:2 a4:2 d5:4', 'c5:2 a4:2 f#4:2 a4:2 g4:4 g4:4',
+    'b4:1 c5:1 d5:2 d5:2 d5:2 e5:2 d5:2 c5:2 b4:2', 'c5:1 d5:1 e5:2 e5:2 e5:2 f#5:2 e5:2 d5:2 c5:2', 'b4:2 d5:2 a4:2 d5:2 g4:2 b4:2 a4:2 f#4:2', 'g4:4 d4:4 g4:8']});
+song('marsh', {title: 'Боевой марш', key: 'ре минор', bpm: 112, prog: 'Dm Gm Gm A Dm Gm A Dm', drum: 'k4 S2 S2 k4 S4',
+  bars: ['d4:2 d4:2 d4:2 f4:2 a4:4 a4:4', 'a#4:4 a4:2 g4:2 a4:8', 'g4:2 g4:2 g4:2 a#4:2 a4:4 f4:4', 'e4:4 c#4:2 e4:2 d4:8',
+    'a4:2 a4:2 d5:2 d5:2 c5:4 a4:4', 'a#4:2 a#4:2 a4:2 g4:2 a4:8', 'f4:2 g4:2 a4:2 f4:2 e4:2 d4:2 c#4:2 e4:2', 'd4:4 a3:4 d4:8']});
+song('besstrash', {title: 'Бесстрашные', key: 'ля минор', bpm: 96, prog: 'Am Em C Am C G Em Am', drum: 'k4 h4 S4 h4',
+  bars: ['a4:4 a4:2 b4:2 c5:4 a4:4', 'e5:4 d5:2 c5:2 b4:8', 'c5:4 b4:2 a4:2 g4:4 e4:4', 'a4:2 b4:2 c5:2 b4:2 a4:8',
+    'e5:4 e5:2 g5:2 e5:4 d5:4', 'c5:4 d5:2 e5:2 d5:8', 'c5:2 b4:2 a4:2 g4:2 e4:4 g4:4', 'a4:4 e4:4 a4:8']});
+song('ochar', {title: 'Танец Очарования', key: 'ми фригийский', bpm: 104, prog: 'E E Am E E E F E', drum: 'k3 h1 h2 S2 k2 h2 S4', dance: 1,
+  bars: ['e4:3 f4:1 g#4:4 f4:2 e4:2 f4:4', 'g#4:2 a4:2 b4:4 a4:2 g#4:2 f4:4', 'e4:3 f4:1 g#4:2 a4:2 b4:2 c5:2 b4:4', 'a4:2 g#4:2 f4:2 g#4:2 e4:8',
+    'b4:3 c5:1 b4:2 a4:2 g#4:3 a4:1 g#4:2 f4:2', 'e4:2 f4:2 g#4:2 a4:2 b4:8', 'c5:2 b4:2 a4:2 g#4:2 a4:2 g#4:2 f4:4', 'g#4:2 f4:2 e4:12']});
+song('pechal', {title: 'Печальная мелодия', key: 'си минор', bpm: 60, slow: 1, prog: 'Bm Em A Bm D Em A Bm',
+  bars: ['b4:6 a4:2 f#4:4 d4:4', 'e4:4 f#4:4 g4:4 f#4:4', 'e4:6 d4:2 c#4:4 e4:4', 'd4:4 c#4:4 b3:8',
+    'd5:6 c#5:2 b4:4 a4:4', 'g4:4 a4:4 b4:8', 'g4:4 f#4:2 e4:2 d4:4 c#4:4', 'd4:2 c#4:2 b3:12']});
+song('zaschit', {title: 'Песнь защитников', key: 'до мажор', bpm: 90, prog: 'C F F G C F G C', drum: 'k4 h2 h2 S4 h4',
+  bars: ['c4:4 e4:4 g4:4 g4:4', 'a4:4 g4:2 f4:2 e4:8', 'f4:4 a4:4 g4:2 f4:2 e4:4', 'd4:2 e4:2 f4:2 d4:2 g4:8',
+    'c5:4 b4:2 a4:2 g4:4 e4:4', 'a4:4 g4:2 f4:2 e4:4 c4:4', 'd4:4 f4:2 e4:2 d4:2 b3:2 d4:4', 'c4:4 g3:4 c4:8']});
+song('plut', {title: 'Танец Плута', key: 'фа мажор', bpm: 140, prog: 'F C F C F C Bb F', drum: 'k2 h2 S2 h1 h1 k2 h2 S2 h2', dance: 1, gl: '@g.55',
+  bars: ['f4:2 a4:2 c5:2 a4:2 f4:2 r:2 c5:2 r:2', 'a#4:2 g4:2 e4:2 g4:2 c5:4 r:4', 'a4:1 a#4:1 c5:2 d5:2 c5:2 a#4:2 a4:2 g4:4', 'f4:2 e4:2 g4:2 e4:2 f4:4 r:4',
+    'c5:2 c5:1 d5:1 c5:2 a4:2 a#4:2 a#4:1 c5:1 a#4:2 g4:2', 'a4:2 a4:1 a#4:1 a4:2 f4:2 g4:2 e4:2 c4:4', 'd4:2 f4:2 a#4:2 d5:2 c5:2 a4:2 g4:2 e4:2', 'f4:4 c4:4 f4:4 r:4']});
+song('kolybel', {title: 'Колыбельная', key: 'фа мажор', bpm: 56, bar: 12, slow: 1, prog: 'F C F C F Bb C F',
+  bars: ['c5:4 a4:4 a4:4', 'a#4:4 g4:4 g4:4', 'a4:4 f4:2 g4:2 a4:4', 'g4:8 r:4', 'c5:4 a4:4 c5:4', 'd5:4 c5:2 a#4:2 a4:4', 'g4:4 a4:2 g4:2 e4:4', 'f4:8 r:4']});
+song('mat', {title: 'Родная песня Матери', key: 'соль минор', bpm: 66, slow: 1, prog: 'Gm Bb Cm D Bb F D Gm',
+  bars: ['g4:6 a4:2 a#4:4 a4:4', 'g4:4 f4:4 d4:8', 'd#4:4 f4:2 g4:2 f4:4 d#4:4', 'd4:4 c4:4 d4:8',
+    'a#4:6 c5:2 d5:4 c5:4', 'a#4:4 a4:2 g4:2 a4:8', 'a#4:4 a4:2 g4:2 f#4:4 a4:4', 'g4:4 d4:4 g4:8']});
+song('kobra', {title: 'Взгляд Кобры', key: 'ре хиджаз', bpm: 100, prog: 'D D Gm D Gm D D D', drum: 'k2 .2 k2 S2 .2 k2 S4', dance: 1,
+  bars: ['d4:4 d#4:2 f#4:2 g4:4 f#4:4', 'd#4:2 f#4:2 g4:2 a4:2 f#4:8', 'a4:4 a#4:2 a4:2 g4:2 f#4:2 g4:4', 'f#4:2 d#4:2 f#4:2 d#4:2 d4:8',
+    'a4:2 a#4:2 c5:4 a#4:2 a4:2 g4:4', 'a4:2 g4:2 f#4:2 g4:2 a4:8', 'g4:2 f#4:2 d#4:2 f#4:2 g4:2 f#4:2 d#4:4', 'd4:16']});
+song('simfon', {title: 'Симфония о Проклятой Судьбе', key: 'до минор', bpm: 72, prog: 'Cm Fm Fm G Cm Fm G Cm', drum: 'k4 .4 k2 k2 S4',
+  bars: ['c4:2 c4:2 c4:2 g4:10', 'g#4:4 g4:2 f4:2 d#4:8', 'f4:2 f4:2 f4:2 c5:10', 'b4:4 g#4:2 f4:2 g4:8',
+    'c5:4 d#5:4 d5:2 c5:2 b4:4', 'c5:4 g4:4 g#4:2 g4:2 f4:4', 'd#4:4 f4:2 d#4:2 d4:4 b3:4', 'c4:16']});
+
+/* ---------- корчемные: старина, весенняя, насмешка, настройка ---------- */
+song('perun', {title: 'Как Перун с Велесом спорили', key: 'ля дорийский', bpm: 70, slow: 1, prog: 'Am G Am Em C G G Am',
+  bars: ['a4:4 a4:2 g4:2 e4:4 g4:4', 'a4:2 b4:2 c5:4 b4:2 a4:2 g4:4', 'a4:4 e4:4 g4:2 f#4:2 e4:4', 'd4:4 e4:4 e4:8',
+    'c5:4 d5:2 c5:2 b4:4 a4:4', 'b4:2 c5:2 d5:4 e5:8', 'd5:2 c5:2 b4:2 a4:2 g4:4 b4:4', 'a4:4 e4:4 a4:8']});
+song('vesna', {title: 'Про весну да про девиц', key: 'до мажор', bpm: 120, prog: 'C G F C C G G C', drum: 'k2 h2 S2 h2 k2 h2 S2 h2', dance: 1,
+  bars: ['e4:2 g4:2 c5:2 g4:2 e4:2 g4:2 c5:4', 'd5:2 c5:2 b4:2 a4:2 g4:8', 'a4:2 b4:2 c5:2 a4:2 g4:2 e4:2 d4:4', 'e4:2 g4:2 d4:2 e4:2 c4:8',
+    'g4:2 g4:2 a4:2 b4:2 c5:4 e5:4', 'd5:2 e5:2 d5:2 c5:2 b4:4 g4:4', 'a4:2 c5:2 b4:2 d5:2 c5:2 a4:2 g4:2 b4:2', 'c5:4 g4:4 c5:8']});
+song('nasmeh', {title: 'Насмешка', key: 'соль минор', bpm: 132, prog: 'Gm Cm F D Gm Cm D Gm', drum: 'k2 h2 S2 h2 k2 h2 S2 h2', dance: 1, gl: '@g.6',
+  bars: ['g4:2 g4:1 a4:1 a#4:2 g4:2 d5:4 d4:4', 'd#5:2 d5:2 c5:2 a#4:2 a4:4 d4:4', 'a4:2 a4:1 a#4:1 c5:2 a4:2 a#4:2 a#4:1 c5:1 d5:2 a#4:2', 'a4:2 f#4:2 d4:2 f#4:2 g4:4 r:4',
+    'g4:2 g4:1 a4:1 a#4:2 g4:2 d5:4 d4:4', 'd#5:2 d5:2 c5:2 a#4:2 a4:4 d4:4', 'c5:2 a#4:2 a4:2 g4:2 a4:2 f#4:2 d4:4', 'g4:2 d4:2 g4:4 g3:4 r:4']});
+song('nastroy', {title: 'Гусляр подкручивает колки', key: 'ре', bpm: 70, slow: 1, prog: 'D D A D',
+  bars: ['d4:4 r:4 a4:4 r:4', 'd5:2 a4:2 d5:2 a4:2 d5:8', 'e4:4 r:2 e4:2 a4:4 r:4', 'f#4:2 g4:2 a4:4 d4:8']});
+
+/* какая музыка у какой песни корчмы */
+C.SONG_TUNE = {good: 'ballada', bad: 'nasmeh', none: 'nastroy', treat: 'zaschit', join: 'radost', order: 'perun', buy: 'vesna', laugh: 'nasmeh', tell: 'ballada', stay: ['perun', 'vesna', 'radost', 'ballada', 'mat', 'plut']};
+/* корчма: пока на экране гусляр (событие «guslyar» в корчме) — звучит его песня: о вас — былина, худая молва — насмешка,
+   не о чем петь — настройка; заказали — старина про Перуна, подхватили — плясовая, за серебро — весенняя; велели замолчать — тишина.
+   Ушли из окна события — напев смолкает, снова музыка места. Зовётся из окна сцены (ui.js, showScene). */
+C.tavernMusic = function (g, id) { try { if (!C.MUSIC || !C.MUSIC.song) return; const E = g && g.tl && g.tl.cur;
+    if (id === 'tl_ev' && E && E.id === 'guslyar' && E.step !== 'battle') { const keys = Object.keys(E.tried || {}), k = keys[keys.length - 1], TU = C.SONG_TUNE;
+      let want = k === 'shut' ? (E.data && E.data.shutOk ? null : TU.bad) : k && TU[k] ? TU[k] : TU[(E.data && E.data.mode) || 'none'];
+      if (Array.isArray(want)) { let h = 0; String(E.seed || '').split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); want = want[h % want.length]; }
+      if (want) C.MUSIC.song(want, 'tavern'); else C.MUSIC.songEnd('tavern'); return; }
+    C.MUSIC.songEnd('tavern'); } catch (e) {} };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* music_nes.js */
 /* ---------- музыка в духе приставки NES (2A03): два пульса, треугольник, шум ----------
    Данные треков — C.MUSIC_TRACKS (src/music_data.js), здесь — разбор записи, синтез и планировщик.
@@ -42179,6 +42280,7 @@ C.heroStatus = function (g, h) {
     return false;
   }
   function trackFor(mood, g) {
+    if (S.song && TRK[S.song]) return S.song;   /* Ник 13.12: пока гусляр играет — звучит его напев */
     if (!mood) return null;
     if (mood === 'map' && g && steppe(g)) return TRK.steppe ? 'steppe' : MOODS.map;
     // бой: трек, выбранный под этот бой (battleFor), иначе прежний по настроению
@@ -42251,7 +42353,7 @@ C.heroStatus = function (g, h) {
     S.pick = {mood, kind, id}; S.lastBattle = id; S.picks.push({kind, id}); if (S.picks.length > 50) S.picks.shift();
     return S.pick;
   }
-  const S = {mood: null, track: null, players: [], timer: null, switches: 0, ctx: null, pick: null, lastBattle: null, turn: {}, picks: []};
+  const S = {song: null, songSrc: null, lastG: null, mood: null, track: null, players: [], timer: null, switches: 0, ctx: null, pick: null, lastBattle: null, turn: {}, picks: []};
   const sfx = () => C.SFX || null;
   function liveCtx() { const X = sfx(); const c = X && X.ready ? X.ctx : null; return c && c.state !== 'closed' ? c : null; }
   const audible = () => { const X = sfx(); return !X || (!X.muted && X.vol.music > 0); };
@@ -42276,7 +42378,8 @@ C.heroStatus = function (g, h) {
   }
   function setMood(mood, g, force) {
     if (mood && !MOODS[mood]) return S.mood;
-    S.mood = mood || null;
+    if (S.song && (S.songSrc === 'bard' ? (mood || null) !== S.mood : mood === 'battle' || mood === 'boss')) { S.song = null; S.songSrc = null; }   /* сменилось место (бой кончился, ушли из корчмы) — напев гусляра смолкает */
+    S.mood = mood || null; S.lastG = g || S.lastG;
     const id = trackFor(S.mood, g);
     if (!force && id === S.track && S.players.some(P => !P.leaving && !P.dead)) return S.mood;
     const was = S.track; S.track = id;
@@ -42290,7 +42393,12 @@ C.heroStatus = function (g, h) {
     pump(P, Infinity); const K = P.K; return {dur: (o.at || 0.05) + (K.intro.len + K.loop.len * (o.loops || 1)) * K.step, introSec: K.intro.len * K.step, loopSec: K.loop.len * K.step};
   }
 
+  /* напев гусляра поверх музыки места: song(id, src) — включить (тот же — не перезапускать), songEnd(src) — вернуть музыку места */
+  function song(id, src) { const tid = TRK['song_' + id] ? 'song_' + id : TRK[id] ? id : null; if (!tid) return false; S.songSrc = src || 'song'; if (S.song === tid) return true;
+    S.song = tid; S.track = tid; if (liveCtx()) startTrack(tid); return true; }
+  function songEnd(src) { if (!S.song || (src && S.songSrc !== src)) return false; S.song = null; S.songSrc = null; const id = trackFor(S.mood, S.lastG); S.track = id; if (liveCtx()) startTrack(id); return true; }
   C.MUSIC = {
+    song, songEnd, get songNow() { return S.song; },
     tracks: TRK, MOODS, ENV, compile: id => compile(TRK[id], id), parsePat, trackFor, renderTo,
     has: m => !!MOODS[m], mood: (m, g, force) => setMood(m, g, force),
     BATTLE, BATTLE_NAME, battleKind, battleFor, get pick() { return S.pick; }, get picks() { return S.picks; },
@@ -45177,6 +45285,13 @@ C.songLine = function (S, u, fresh) {
 };
 if (B.perform) { const pf0 = B.perform; B.perform = function (S, u, id) { const w = pf0.apply(this, arguments); if (!w && u.performing) C.songLine(S, u, true); return w; }; }
 if (B.keep) { const kp0 = B.keep; B.keep = function (S, u) { const w = kp0.apply(this, arguments); if (!w && u.performing) C.songLine(S, u); return w; }; }
+/* Ник 13.12: «гусляр не немой»: завёл песнь (танец, мелодию) — звучит её напев (music_songs.js) вместо музыки боя; оборвалась — бой снова свой */
+const bardTune = S => { try { if (!C.MUSIC || !C.MUSIC.song) return; const p = (S && S.units || []).find(x => x && x.performing && !x.dead && x.hp > 0);
+  if (p) C.MUSIC.song(p.performing.id, 'bard'); else C.MUSIC.songEnd('bard'); } catch (e) {} };
+if (B.perform) { const pf1 = B.perform; B.perform = function (S) { const w = pf1.apply(this, arguments); bardTune(S); return w; }; }
+if (B.stopPerform) { const sp1 = B.stopPerform; B.stopPerform = function (S) { const w = sp1.apply(this, arguments); bardTune(S); return w; }; }
+if (B.keep) { const kp1 = B.keep; B.keep = function (S) { const w = kp1.apply(this, arguments); bardTune(S); return w; }; }
+C.bardTune = bardTune;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* belt.js */
@@ -53366,7 +53481,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130944"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130944"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130944"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130944"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130944"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612130955"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612130955"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612130955"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612130955"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612130955"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57404,6 +57519,7 @@ let SC_PREV = null, SC_CUR = null; // какая сцена была перед 
 function showScene(id, talk) {
   TALK_OK = false; SC_PREV = SC_CUR; SC_CUR = id;
   if (!(battle && NET() && fwAwayOf(myPid()))) battle = null; // в сети отошёл с поля в дом или разговор — поле живёт дальше (free_walk)
+  try { if (C.tavernMusic && g) C.tavernMusic(g, id); } catch (e) {}   /* Ник 13.12: гусляр в корчме поёт вслух */
   if (id === 'map') return showMap();
   try { if (g && g.kvLast && !/^(kv_|pillow|tl_ev)/.test(id)) g.kvLast = null; } catch (e) {}   /* Ник 12.12: рассказ о прошлом паре/ночи не висит на каждом следующем заходе в баню */
   /* Ник 12.12: «цельное подземелье, как открытый мир»: после боя или события в каморе — сразу снова на поле, туда же, где стоял, без окна подземелья */
