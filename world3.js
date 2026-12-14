@@ -34996,6 +34996,54 @@ C.civDress = function (u) { const r = cd0.apply(this, arguments);
   return r; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* rabble_dolls.js */
+/* Колдовство — простой люд в бою куклами (Ник 14.12: «вместо мужиков — ассеты с Королевства; лучше заменить их на рандомных кукол
+   мужиков с разными палками, вилами и прочим; аналогично — обычных татей, прочих: запускать до боя генератор таких кукол»).
+   Перед боем (и для подошедших по ходу) каждому мужику, татю, разбойнику, ополченцу и прочей голытьбе собирается своя кукла:
+   рубаха или свита из народных нарядов, шапка или без, голова — своя по зерну бойца, в руках — то, чем он бьёт (по его удару),
+   а если удар безымянный — что под руку попало: дубина, топорик, рогатина, посох. Правила боя не трогаем — только облик. */
+(function (G) {
+'use strict';
+const B = G.B, C = G.C; if (!B || !C || !B.start) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s || '')) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 13; return x >>> 0; };
+const AT = () => (typeof window !== 'undefined' && window.ATLAS && window.ATLAS.heroes) || null;
+const has = b => { const A = AT(); return !!A && Object.keys(A).some(k => k === b || k.startsWith(b + '_') || k.startsWith(b + '|')); };
+const pick = (L, k) => L[k % L.length];
+/* кто: по id существа и по имени (люди, не именные, не жрецы и не чародеи) */
+const IDS = new Set(['civ_muzhik', 'tat', 'razboynik', 'opolchenets', 'naemnik']);
+const NAME = /^(Мужик|Ольшанский мужик|Тать|Ночной тать|Разбойник|Ополченец|Душегуб|Лиходей|Головорез|Бродяга|Грабитель|Беглый|Конокрад|Ушкуйник|Шиш|Наёмник)\b/;
+/* наряды: голытьба — рубахи и свиты; разбойники и наёмники — кожа и стёганки */
+const BODY = {
+  rabble: ['m_shirt', 'm_shirt', 'm_nar2', 'm_nar3', 'm_svita', 'm_votola'],
+  rough: ['m_leather', 'm_gambeson', 'm_svita', 'm_nar4', 'm_leather'],
+  militia: ['m_gambeson', 'm_svita', 'm_leather']};
+const HAT = {rabble: ['', '', 'cap', 'cap', 'fur'], rough: ['', 'cap', 'fur', 'hood'], militia: ['cap', '', 'fur']};
+const TINT = ['#6a5a48', '#55604a', '#5a4a3e', '#6e6352', '#4c5560', '#7a6a50', '#5e5040', null, null];
+/* что в руках — по названию удара */
+const WPN = [[/топор/i, ['hatchet', 'axe']], [/секир/i, ['greataxe']], [/дубин|палиц|кистен|цеп/i, ['club']], [/булав|молот/i, ['mace']],
+  [/нож|кинжал|засапож/i, ['dagger']], [/копь|рогатин|вил/i, ['spear']], [/посох|клюк|жердь|шест/i, ['staff']], [/меч/i, ['sword']],
+  [/праща/i, ['sling']], [/лук/i, ['bow']], [/самостр|арбал/i, ['crossbow']]];
+const ANY = {rabble: ['club', 'hatchet', 'staff', 'spear', 'club', 'axe'], rough: ['axe', 'club', 'dagger', 'spear', 'hatchet', 'mace'], militia: ['spear', 'axe', 'club']};
+const kindOf = u => { const id = u.ref && u.ref.id || '', n = String(u.name || ''); if (/razboynik|naemnik|tat/.test(id) || /Разбойник|Душегуб|Лиходей|Головорез|Тать|Грабитель|Ушкуйник|Наёмник|Конокрад/.test(n)) return 'rough'; if (/opolchenets/.test(id) || /Ополченец/.test(n)) return 'militia'; return 'rabble'; };
+const wantDoll = u => u && u.kind === 'monster' && !u.look && !u.dead && u.ref && (IDS.has(u.ref.id) || NAME.test(String(u.name || ''))) && !/^f/.test(String(u.ref.sex || '')) && (u.ref.group === 'люди' || u.ref.group === 'мирные' || !u.ref.group);
+C.rabbleDoll = function (u) {
+  if (!wantDoll(u) || !AT()) return false;
+  const k = hsh(u.id || u.name), kd = kindOf(u), bodies = BODY[kd].filter(has); if (!bodies.length) return false;
+  const body = pick(bodies, k), hat = pick(HAT[kd], k >>> 5), aN = [].concat(u.attacks || [], u.ranged ? [u.ranged] : []).map(a => a && a.name || '').join(' ');
+  const w = (WPN.find(x => x[0].test(aN)) || [null, ANY[kd]])[1].filter(x => has('w_' + x)); const wpn = w.length ? pick(w, k >>> 9) : null;
+  const shield = kd !== 'rabble' && !/bow|crossbow|sling|staff|spear|greataxe/.test(wpn || '') && (k >>> 13) % 3 === 0 && has('s_round') ? 'round' : null;
+  u.look = {base: body, tint: body === 'm_shirt' || body === 'm_svita' ? pick(TINT, k >>> 3) : null, helm: hat && has('h_' + hat) ? hat : null, weapon: wpn, wm: wpn, wr: null, off: null, shield, cloak: null, torch: !!u.torch};
+  if (u.civAge == null) u.civAge = 19 + (k >>> 11) % 38;   // голова — по возрасту: от парня до седого
+  u.sprite = null; u.art = null; u.beast = null; u.bsize = null; u.btint = null; u.rabble = kd;
+  return true;
+};
+const dressAll = S => { (S && S.units || []).forEach(u => { try { C.rabbleDoll(u); } catch (e) {} }); };
+const st0 = B.start;
+B.start = function () { const S = st0.apply(this, arguments); try { dressAll(S); } catch (e) {} return S; };
+/* подошедшие по ходу боя (подмога, поднятые на драку мирные) — тоже куклами */
+if (B.checkEnd) { const ce0 = B.checkEnd; B.checkEnd = function (S) { try { dressAll(S); } catch (e) {} return ce0.apply(this, arguments); }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* qt_engine.js */
 /* Колдовство — нити заданий (Ник 27.11: «задание → два-три исхода → под каждый ещё два-три задания со связанным сюжетом → и дальше бифуркации»;
    «самое бедное в квестах — что рассказывается»). Разобрано по char-gen и tabletopgenerator, свод правил — в доке проекта koldovstvo-quest-threads.md.
