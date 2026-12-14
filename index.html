@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142344"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142344"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142344"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142344"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142344"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142346"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142346"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142346"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142346"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142346"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56837,7 +56837,7 @@ function paintAstride(bgEl, H, L) { const SL = sexLen();
   const mW = L.man.width, mH = L.man.height, ks = L.ks, WW = L.WW * ks, WH = L.WH * ks;
   const wx0 = L.seat[0] - L.crotch[0] * ks + WW * (window.__axK != null ? window.__axK : 0.22), wy0 = L.seat[1] - L.crotch[1] * ks - WH * (window.__axUp != null ? window.__axUp : 0.05);   /* Ник 12.12: «чуть выше посадить — наслаивается, и вторая нога снизу торчит» */   /* Ник 12.12: «женщину сместить вправо на его полотенце» */   // пах — на полотенце
   /* Ник 14.12: «у дамы ногу удлинить, а не укоротить, и положить её поверх его руки»: ближняя нога ниже паха — длиннее, колено ложится на него спереди */
-  const NL = window.__nearLen != null ? window.__nearLen : 1.3, XL = (WH - L.crotch[1] * ks) * (NL - 1);
+  const NL = window.__nearLen != null ? window.__nearLen : window.__pillowNow ? 1.3 : 1,   /* только в постельном разговоре (лежат после), не в самой позе */ XL = (WH - L.crotch[1] * ks) * (NL - 1);
   const topY = Math.min(0, wy0) - 6, CH = Math.ceil(Math.max(mH, wy0 + WH + XL) - topY + 4), CW = Math.ceil(Math.max(mW, wx0 + WW)), oy = -topY;
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * 0.95), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 190 - Math.round(wpx * 0.2))}px;bottom:${-Math.round(hpx * 0.03)}px;z-index:3`;
@@ -57022,7 +57022,7 @@ function lieLit(el, cv) {
   a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'source-in'; g = a.createLinearGradient(gx0, gy0, gx1, gy1); g.addColorStop(0, col(0.5)); g.addColorStop(0.5, col(0.18)); g.addColorStop(1, col(0)); a.fillStyle = g; a.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'screen'; x.drawImage(LIT_T[0], 0, 0); x.drawImage(LIT_T[1], 0, 0); x.restore();
 }
-function paintSceneDolls(sface, sc, chk, lines) {
+function paintSceneDolls(sface, sc, chk, lines) { try { window.__pillowNow = !!(sc && (sc.id === 'pillow' || sc.title === 'Постельный разговор')); } catch (e) {}
   const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; const PHONE = innerWidth < 700;   /* на телефоне кукол нет — только портрет собеседника из куклы */
   if (ATLAS.h2 && !(IMG.heads2 && IMG.heads2m)) { const P = heads2Img(); if (P && !paintSceneDolls.waitH2) { paintSceneDolls.waitH2 = 1; P.then(() => { paintSceneDolls.waitH2 = 0; if (IMG.heads2 && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
   /* Ник 11.12: «с цветом лажа на моём костюме» — лист нарядов по стати (dolls.webp) грузится чуть позже; если сцена открылась раньше,
