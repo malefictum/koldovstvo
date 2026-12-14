@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142320"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142320"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142320"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142320"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142320"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142338"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142338"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142338"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142338"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142338"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56549,11 +56549,13 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
   let wb = 'ladnaya'; try { wb = C.buildOf(g, wu.ref || wu) || wb; } catch (e) {} if (window.__msBuild) wb = window.__msBuild; const BI = IMG['pr_' + (PR_OF[wb] != null ? PR_OF[wb] : 6)]; if (!BI) return false;
   const k = 900 / BI.height, BW = BI.width * k, L = BI.height * k, BX = 260 - BW / 2, bt = 1100 * 0.95 - L, P = (u, v) => [BX + u * BW, bt + v * L];
   const B = document.createElement('canvas'); B.width = 520; B.height = 1100; { const q = B.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(BI, BX, bt, BW, L); }
-  const top = bt + L * (window.__prTop || 0.135), cut = bt + L * 1.0, PAD = BW * 0.06, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top, CH = Math.ceil(cut + L * 0.02 - y0);
+  /* Ник 14.12: «обрезала руки и положила её по центру — опусти ниже»: кадр начинается над её руками, с запасом сверху */
+  const top = bt + L * (window.__prTop != null ? window.__prTop : -0.06), cut = bt + L * 1.0, PAD = BW * 0.06, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top, CH = Math.ceil(cut + L * 0.02 - y0);
   const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
   el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
-  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); el.__nlie = 1; if (bgEl.__nl) el.classList.add('nlit'); bgEl.appendChild(el);   /* свет здесь — свой (сверху слева), общий слой не нужен */
+  const PL = document.createElement('canvas'); PL.width = 520; PL.height = 1100; const plx = PL.getContext('2d');
   const TT = sheetTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
   const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
   const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));
@@ -56575,13 +56577,19 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
     warpEll(bx, BK[0], BK[1], BW * 0.3, L * 0.16, 0, bk * 0.6);   /* спина — с запаздыванием */
     warpFlush();
     x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(TT, 0, 0);
+    x.fillStyle = 'rgba(12,7,4,.52)'; x.fillRect(0, 0, CW, CH);   /* Ник 14.12: «стол темнее — чтобы тот самый силуэт почти сливался» */
     x.save(); x.translate(-x0, -y0 - push);
-    x.save(); x.globalAlpha = 0.45; x.filter = 'brightness(0) blur(7px)'; x.drawImage(bc, 5, 8); x.restore();
+    x.save(); x.globalAlpha = 0.74; x.filter = 'brightness(0) blur(9px)'; x.drawImage(bc, 16, 22); x.restore();   /* тень на стол — темнее, от света сверху слева */
     /* Ник 13.12: его силуэт — тёмный, без черт, снизу; под ней: верх уходит под её тело (Ник: «тут силуэт должен быть снизу») */
     { const gy = CRT[1] + L * (0.3 - 0.05 * dpt * LEN), w = BW * 0.06, yT = CRT[1] + L * 0.01, yB = gy; x.save(); x.filter = `blur(${Math.max(1.5, L * 0.005)}px)`; const gq = x.createLinearGradient(0, yT, 0, yB); gq.addColorStop(0, 'rgba(14,8,5,0.96)'); gq.addColorStop(0.75, 'rgba(10,6,4,0.94)'); gq.addColorStop(1, 'rgba(10,6,4,0)'); x.fillStyle = gq; x.beginPath(); x.moveTo(CRT[0] - w * 0.55, yB); x.lineTo(CRT[0] - w * 0.4, yT); x.lineTo(CRT[0] + w * 0.4, yT); x.lineTo(CRT[0] + w * 0.55, yB); x.closePath(); x.fill(); x.restore(); }
     x.drawImage(bc, 0, 0);
+    /* свет — сверху слева (лучина у изголовья): тёплое у плеч, к ногам и правому боку тело уходит в тень; только по телу */
+    { const nl = bgEl.__nl, c = nl ? nl.c : [255, 190, 120]; plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in'; const gl = plx.createLinearGradient(BX, bt, BX + BW, bt + L);
+      gl.addColorStop(0, '#fff'); gl.addColorStop(0.45, nl ? 'rgb(176,166,160)' : 'rgb(214,206,200)'); gl.addColorStop(1, nl ? 'rgb(52,48,62)' : 'rgb(110,104,112)'); plx.fillStyle = gl; plx.fillRect(0, 0, 520, 1100);
+      x.globalCompositeOperation = 'multiply'; x.drawImage(PL, 0, 0); plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in';
+      const gw = plx.createLinearGradient(BX, bt, BX + BW * 0.7, bt + L * 0.7); gw.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${nl ? 0.42 : 0.22})`); gw.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`); plx.fillStyle = gw; plx.fillRect(0, 0, 520, 1100);
+      x.globalCompositeOperation = 'screen'; x.drawImage(PL, 0, 0); x.globalCompositeOperation = 'source-over'; }
     x.restore();
-    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return true; }
 /* Ник 13.12: «робкая — схватилась за грудь»: стоит нагая, прикрывается руками; дыхание, переминается с ноги на ногу, голову чуть клонит и поднимает взгляд */
@@ -56828,7 +56836,9 @@ function paintKneelBehind(bgEl, H, L) { const SL = sexLen();
 function paintAstride(bgEl, H, L) { const SL = sexLen();
   const mW = L.man.width, mH = L.man.height, ks = L.ks, WW = L.WW * ks, WH = L.WH * ks;
   const wx0 = L.seat[0] - L.crotch[0] * ks + WW * (window.__axK != null ? window.__axK : 0.22), wy0 = L.seat[1] - L.crotch[1] * ks - WH * (window.__axUp != null ? window.__axUp : 0.05);   /* Ник 12.12: «чуть выше посадить — наслаивается, и вторая нога снизу торчит» */   /* Ник 12.12: «женщину сместить вправо на его полотенце» */   // пах — на полотенце
-  const topY = Math.min(0, wy0) - 6, CH = Math.ceil(Math.max(mH, wy0 + WH) - topY + 4), CW = Math.ceil(Math.max(mW, wx0 + WW)), oy = -topY;
+  /* Ник 14.12: «у дамы ногу удлинить, а не укоротить, и положить её поверх его руки»: ближняя нога ниже паха — длиннее, колено ложится на него спереди */
+  const NL = window.__nearLen != null ? window.__nearLen : 1.3, XL = (WH - L.crotch[1] * ks) * (NL - 1);
+  const topY = Math.min(0, wy0) - 6, CH = Math.ceil(Math.max(mH, wy0 + WH + XL) - topY + 4), CW = Math.ceil(Math.max(mW, wx0 + WW)), oy = -topY;
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; cv.getContext('2d', {willReadFrequently: true}); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * 0.95), wpx = Math.round(hpx * CW / CH); el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(30, 190 - Math.round(wpx * 0.2))}px;bottom:${-Math.round(hpx * 0.03)}px;z-index:3`;
   cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); bgEl.appendChild(el);
@@ -56836,7 +56846,9 @@ function paintAstride(bgEl, H, L) { const SL = sexLen();
   const NP0 = L.nip, NP = NP0 && NP0.map(([nx, ny]) => [wx0 + nx * ks, oy + wy0 + ny * ks]), NR = NP ? Math.max(6, Math.abs(NP[1][0] - NP[0][0]) * 0.55) : 0; st.n1 = {}; st.n2 = {};
   const AB = L.hip && [wx0 + L.hip[0] * ks, oy + wy0 + L.hip[1] * ks, L.hip[2] * ks, L.hip[3] * ks]; st.gx = {p: 0, v: 0}; st.gy = {p: 0, v: 0}; st.bl = {p: 0, v: 0};   /* Ник 12.12: «рука жёсткая, ягодиц нет»: ягодица и бедро — снаружи слева, ниже линии руки (рука не двигается) */
   const cyS = L.crotch[1];   // выше паха — едет вверх, ниже — тянется от колен
-  const part = (img, up, c2) => { const q = c2 || x; q.drawImage(img, 0, 0, L.WW, cyS, wx0, oy + wy0 - up, WW, cyS * ks); q.drawImage(img, 0, cyS, L.WW, L.WH - cyS, wx0, oy + wy0 + cyS * ks - up, WW, (L.WH - cyS) * ks + up); };
+  const part = (img, up, c2) => { const q = c2 || x; q.drawImage(img, 0, 0, L.WW, cyS, wx0, oy + wy0 - up, WW, cyS * ks); if (!c2) { q.drawImage(img, 0, cyS, L.WW, L.WH - cyS, wx0, oy + wy0 + cyS * ks - up, WW, (L.WH - cyS) * ks + up); return; }
+    const sx = L.crotch[0] * 1.02; q.drawImage(img, 0, cyS, sx, L.WH - cyS, wx0, oy + wy0 + cyS * ks - up, sx * ks, ((L.WH - cyS) * ks + up) * NL);   /* ближняя нога (левее паха) — длиннее */
+    q.drawImage(img, sx, cyS, L.WW - sx, L.WH - cyS, wx0 + sx * ks, oy + wy0 + cyS * ks - up, (L.WW - sx) * ks, (L.WH - cyS) * ks + up); };   /* руки и прочее правее — как были */
   /* Ник 13.12: «у банщика не должно дрожать колено» — её тело качается на своём холсте, он под ней не задевается */
   const wcv = document.createElement('canvas'); wcv.width = CW; wcv.height = CH; const wx = wcv.getContext('2d', {willReadFrequently: true}); wx.imageSmoothingQuality = 'high';
   const frame = now => { if (!el.isConnected) return; if (now - (frame.__t || 0) < 32) { if (!DOLL_STILL) requestAnimationFrame(frame); return; } frame.__t = now; const T0p = performance.now(); try { frame0(now); } finally { if (PERF) PLOG.cur['куклы'] = (PLOG.cur['куклы'] || 0) + performance.now() - T0p; } };   /* Ник 13.12: поза — тридцать кадров в секунду и в журнал */
@@ -57078,7 +57090,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
      Ритм — от сцены: всплеск в начале (влюблённость, радость встречи) гаснет за ~10 с; вдохи неровные, изредка глубокий вздох. */
   const BH = 0.27, BR = 0.64;
   const moodS = sexS ? 'heart' : sceneMood(sc, chk, lines), bedS = /^pillow$|^tc_morning$|^td_private$/.test((sc && sc.id) || '');
-  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [1.45 - 0.55 * HT, 1.026 + 0.01 * HT]   /* жарче — чаще и глубже. Ник 11.12 (по тесту): самая жаркая — втрое быстрее прежнего (такт около трети секунды), без покачивания, размах вверх-вниз втрое; холодная — почти как было */ : bedS ? [1.6, 1.026] : moodS === 'heart' ? [2.4, 1.022] : moodS === 'smile' ? [3.0, 1.02] : moodS === 'sad' ? [5.4, 1.016] : [4.2, 1.017];
+  const HT = C._sexHeat != null ? C._sexHeat : 0.45, BRE = sexS ? [1.45 - 0.55 * HT, 1.026 + 0.01 * HT]   /* жарче — чаще и глубже. Ник 11.12 (по тесту): самая жаркая — втрое быстрее прежнего (такт около трети секунды), без покачивания, размах вверх-вниз втрое; холодная — почти как было */ : bedS ? [1.6, 1.036] : moodS === 'heart' ? [2.4, 1.034] : moodS === 'smile' ? [3.0, 1.03] : moodS === 'sad' ? [5.4, 1.025] : [4.2, 1.027];   /* Ник 14.12: «дыхание еле заметное» — вдох в полтора раза глубже (колебание груди — отдельно, тихое, как было) */
   const SPIKE = sexS ? 0 : bedS ? 0.35 : moodS === 'heart' ? 0.9 : moodS === 'smile' ? 0.6 : 0;
   /* Ник 12.12: лица кукол — обычное, улыбка, восторг, грусть, злость; по строкам сцены, итогу проверки и близости */
   try { const txt = (lines || []).slice(-3).map(l => l[1] || '').join(' ');

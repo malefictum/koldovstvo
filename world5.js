@@ -11835,3 +11835,44 @@ if (C.nightGen) { const ng0 = C.nightGen; C.nightGen = function (g, h, mode, o) 
   return out; }; }
 C.LEX_PH = PH;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* choice_once.js */
+/* Колдовство — выбранное в сцене гаснет (Ник 14.12: «я уже помылся, а кнопки остались и меня раздело; если ты выбрал опцию —
+   лишние пропадают; а то много кнопок в диалоге остаются активными»).
+   Общее правило для всех сцен: выбор, после которого сцена осталась та же (сделал дело и стоишь там же), в этот заход больше не
+   показывается; вместе с ним гаснут его соседи по делу (помыться / попариться / на реку — одно дело). Заход кончается, когда
+   ушёл в другую сцену, на карту, в бой — или сменился день либо место.
+   Не трогаем то, что по смыслу повторяется: ждать, пить, купить и продать, сыграть, листать, назад и выйти. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C || !C.choose || !C.sceneOf) return;
+const REPEAT = /^(Ждать|Подождать|Выпить|Заказать|Купить|Продать|Торг|Сыграть|Ещё|ещё|Показать|Скрыть|Свернуть|Развернуть|Назад|Выйти|Уйти|Вернуться|Дальше|Далее|Отдохнуть|Лечь|Спать|Встать на привал)/;
+/* соседи по делу: одно сделано — другие того же дела гаснут */
+const GROUPS = [[/^(Помыться всем|Попариться|Сходить на реку)/, 'wash'], [/^Остаться дома на ночь|^Остаться на ночь|^Заночевать/, 'night']];
+const keyOf = c => String(c && (c.label || c.t) || '').replace(/\s+[—–]\s.*$/, '').replace(/\s*\(.*?\)\s*$/, '').replace(/\d+/g, '#').trim();
+const grpOf = c => c && c.grp || (GROUPS.find(x => x[0].test(String(c && (c.label || c.t) || ''))) || [])[1] || null;
+const stamp = g => (g && g.day || 0) + '|' + (g && g.loc || '');
+const ch0 = C.choose;
+C.choose = function (g, sceneId, idx) {
+  let lab = null, grp = null; try { const sc = C.sceneOf(g, sceneId), c = sc && sc.choices && (sc.choices.find(x => x.i === idx) || sc.choices[idx]); if (c && !c.dis) { lab = keyOf(c); grp = grpOf(c); if (c.rep || REPEAT.test(String(c.label || ''))) lab = grp = null; } } catch (e) {}
+  const res = ch0.apply(this, arguments);
+  try { const back = res && res.scene === sceneId;
+    if (!back) { if (g && g._chOnce && g._chOnce.sid === sceneId) delete g._chOnce; }
+    else if (lab) { let T = g._chOnce; if (!T || T.sid !== sceneId || T.st !== stamp(g)) T = g._chOnce = {sid: sceneId, st: stamp(g), k: [], gr: []};
+      if (!T.k.includes(lab)) T.k.push(lab); if (grp && !T.gr.includes(grp)) T.gr.push(grp); } } catch (e) {}
+  return res;
+};
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) {
+  const sc = so0.apply(this, arguments);
+  /* Ник 14.12: «подсесть — во время тааакой сцены уже не в тему: тут только постельный разговор или тихо уйти» */
+  try { if (sc && Array.isArray(sc.choices) && sc.choices.some(c => /^Постельный разговор/.test(String(c && c.label || '')))) {
+      const keep = sc.choices.filter(c => /^(Постельный разговор|Уйти|Выйти|Тихо уйти|Уснуть|Остаться до утра|Остаться на ночь)/.test(String(c && c.label || '')));
+      if (keep.length) sc.choices = keep.map(c => /^(Уйти|Выйти)$/.test(String(c.label || '').trim()) ? Object.assign({}, c, {label: 'Тихо уйти'}) : c); } } catch (e) {}
+  try { const T = g && g._chOnce; if (!T || !sc || !Array.isArray(sc.choices)) return sc;
+    if (T.sid !== id) return sc; if (T.st !== stamp(g)) { delete g._chOnce; return sc; }
+    const keep = sc.choices.filter(c => { if (!c || c.rep || REPEAT.test(String(c.label || ''))) return true; const gp = grpOf(c); if (gp && T.gr.includes(gp)) return false; return !T.k.includes(keyOf(c)); });
+    if (keep.length && keep.length !== sc.choices.length) sc.choices = keep; } catch (e) {}
+  return sc;
+};
+})(typeof window !== 'undefined' ? window : globalThis);
