@@ -10566,6 +10566,55 @@ const stories = (g, hv) => { const out = [], told = new Set((V(g).book || []).ma
 
 /* ---------- сцена ---------- */
 const SC = {};
+/* ---------- её ночи: своя копия генератора (Ник 14.12) — силуэт у лучины и затемнение, слова до, после и наутро; без повторов ---------- */
+const VN = {
+  before: ['Веда сидит у лучины и медленно распускает косу — прядь за прядью, не глядя на тебя. Потом всё-таки глядит. И гасит свет сама.',
+    'Она дописывает строку, кладёт писало и долго смотрит на огонь. — Иди сюда, — говорит она так тихо, что ты больше угадываешь, чем слышишь.',
+    'Веда снимает с шеи шнурок с берестяным оберегом и кладёт его на Книгу дорог — будто закрывает её на ночь. Тень от лучины ползёт по стене.',
+    'Она расчёсывает волосы у бочки с водой, видит в тёмной воде твоё отражение за своим плечом — и улыбается воде, а не тебе. Смущённо.'],
+  first: ['Первые ночи ещё неловкие: вы оба не знаете, куда девать руки, и смеётесь над этим в темноте. Смех помогает больше слов.',
+    'Она долго не решается, а потом сама находит твою руку — сначала мизинцем, будто случайно. Не отпускает.'],
+  habit: ['Веда помнит, что ты мёрзнешь под утро, и тянет на тебя второе одеяло, не просыпаясь до конца — как когда-то бабка укрывала её.',
+    'Она засыпает, держа тебя за палец, — её привычка. Говорит, так снится меньше дурного.',
+    'Перед сном она шёпотом пересказывает, кого записала за день. Ты засыпаешь на середине, она смеётся и укрывает тебя.',
+    'Веда кладёт голову тебе на плечо и пальцем пишет у тебя на груди невидимые буквы. Ты не угадываешь ни одной. Она и не ждёт.'],
+  reunion: ['Вас долго не было. Она не спрашивает, где ты был, — просто держит так, будто проверяет, весь ли ты вернулся. Страх потерять — изнанка любви; сегодня он у неё на лице.',
+    'Она встречает тебя молча и не отпускает до самой ночи. — Я считала дни, — признаётся она уже в темноте. — Глупо. Я же не из тех, кто держит.'],
+  hurt: ['Сегодня — только спать. Она ложится осторожно, чтобы не задеть повязку, и всю ночь дышит тише обычного, будто боится разбудить твою боль.',
+    'Веда не даёт тебе и шевельнуться. — Лежи. — Сама пристраивается рядом и до утра держит ладонь у твоего лба, проверяя жар.'],
+  no: ['— Не сегодня, ладно? — Она целует тебя в висок и устраивается рядом. — Просто будь. — И этого хватает: ничего не испорчено, так тоже бывает.',
+    'Она устала и не скрывает. — Обними и всё. — Ты обнимаешь. Она засыпает раньше, чем гаснет лучина.'],
+  season: {winter: 'За ставнями метёт. Под овчиной тесно и тепло, и вылезать утром не хочется никому.', summer: 'Ночь душная. Вы спите у открытого окна, и в избу тянет липой.',
+    spring: 'За окном капает с крыши. Веда говорит, что весной пишется лучше всего.', autumn: 'Дождь стучит по крыше. В такие ночи особенно хорошо, что вас двое.'},
+  after: ['Дальше — тишина, тепло и ничего, что стоило бы записывать. Это не попадёт в Книгу дорог.',
+    'Лучина догорает. Остальное — только ваше.',
+    'Темнота. Её дыхание. Больше ничего не нужно знать никому.'],
+  mem: ['В темноте она вспоминает, как вы встретились: «Ты тогда так долго называл своё имя, будто проверял его на вес. Я сразу поняла — запишу тебя первым».',
+    '— Знаешь, чего я боюсь? — шепчет она. — Забыть. Поэтому и пишу. А тебя я не боюсь забыть. Тебя я помню без бересты.',
+    'Она говорит в темноте: — Первая страница была пустой, пока ты не пришёл. Теперь там ты. Не смейся. — Ты не смеёшься.'],
+  morning: ['Утром она уже сидит у окна с писалом. — Не смотри так. Про это я не пишу. Почти.',
+    'Утром на столе отвар с мятой и береста с одной строкой: «Хорошо». Без подписи.',
+    'Она будит тебя, щекоча пером нос, и делает вид, что это не она.',
+    'Утром Веда долго заплетает косу и смотрит на тебя в отражении воды. Смущается, когда ты ловишь взгляд, — и всё равно смотрит.']};
+const vnPick = (x, key, L, salt) => { x.vnSaid = x.vnSaid || {}; let used = (x.vnSaid[key] || []).filter(i => i < L.length); if (used.length >= L.length) used = used.slice(-1);
+  const free = L.map((_, i) => i).filter(i => !used.includes(i)), i = free[hsh(salt + key) % free.length]; x.vnSaid[key] = used.concat(i); return L[i]; };
+const vedaNight = (g, h, x) => { const d = day(g), gap = x.lastNightD ? d - x.lastNightD : 0, salt = h.id + d + (x.nights || 0), out = [];
+  const hurt = h.hpMax && h.hp < h.hpMax * 0.6, se = C.seasonOf ? C.seasonOf(g) : '';
+  if (hurt) out.push(vnPick(x, 'hurt', VN.hurt, salt));
+  else if ((x.nights || 0) > 3 && hsh('no' + salt) % 100 < 12) out.push(vnPick(x, 'no', VN.no, salt));
+  else {
+    out.push(vnPick(x, 'before', VN.before, salt));
+    if (gap >= 14) out.push(vnPick(x, 'reunion', VN.reunion, salt)); else if ((x.nights || 0) <= 2) out.push(vnPick(x, 'first', VN.first, salt)); else out.push(vnPick(x, 'habit', VN.habit, salt));
+    if (VN.season[se] && hsh('se' + salt) % 3 === 0) out.push(VN.season[se]);
+    out.push(vnPick(x, 'after', VN.after, salt));
+    if ((x.nights || 0) > 2 && hsh('mem' + salt) % 100 < 35) out.push(vnPick(x, 'mem', VN.mem, salt));
+  }
+  out.push(vnPick(x, 'morning', VN.morning, salt)); x.lastNightD = d; return out.join('\n'); };
+C.vedaNight = vedaNight;
+/* объятие при встрече: давно не виделись или ты ранен (Ник 13.12: «в мире игры я бы хотел тебя просто обнять иногда») */
+const HUG = ['Веда видит тебя издалека, бросает всё и идёт навстречу — быстро, почти бегом. Обнимает крепко, ненадолго, по-своему. — Живой. — И отступает, будто ничего не было.',
+  'Она обнимает тебя молча, уткнувшись лбом в плечо, и стоит так дольше, чем нужно. Потом отстраняется и ворчит, что от тебя пахнет дорогой.',
+  'Веда обнимает тебя одной рукой — в другой писало, не выпустила. — Не уходи так надолго, — говорит она в плечо. — Мне не с кем спорить.'];
 SC.veda = g => {
   const v = V(g), h = speaker(g);
   if (!h || !hereNow(g)) return {title: 'Веда', bg: 'village', lines: [['n', 'Веды здесь уже нет: ушла дальше по своей дороге.']], choices: [{t: 'Уйти', do: g2 => nodeScene(g2)}]};
@@ -10584,8 +10633,9 @@ SC.veda = g => {
   }
   /* сперва — то, что ждёт: конец союза, её вопрос о жестокости, тайна, нить, слух о милосердии */
   if (v.union && v.union.hid === h.id && !hv.shareEnd && otherRecent(g, h, 0, v.union.day)) { hv.shareEnd = 1; hv.love = 0; delete v.union; v.until = d + rint(3, 6); v.last = T.shareEnd; }
-  const md = moodOf(g, hv); HV(g, h.id); hv.seen = d;
+  const md = moodOf(g, hv); HV(g, h.id); const gapS = hv.seen ? d - hv.seen : 0; hv.seen = d;
   lines.push(['n', !M(h) && s >= 3 ? T.greetSis[0] : pk(T.greet[Math.max(1, s)], h.id + d)]);
+  if (s >= 2 && hv.hugD !== d && (gapS >= 10 || (h.hpMax && h.hp < h.hpMax / 2))) { hv.hugD = d; lines.push(['n', pk(HUG, h.id + d).replace('Живой.', h.sex === 'f' ? 'Живая.' : 'Живой.')]); }
   if (!v.last) lines.push(['n', md.line]);
   if (v.last) lines.push(['n', v.last]);
   if (!v.last && s >= 2 && (hv.sparkD || 0) !== d) { hv.sparkD = d; if (R.rand() < K().SPARK_P) {
@@ -10716,7 +10766,7 @@ SC.veda = g => {
     vv.union = {hid: h.id, at: vv.at, camp: g2.camp, day: day(g2)}; return out(g2, fillT(T.union, {place: placeName(g2, vv.at)})); }});
   if (s >= 4 && C.adultOn && C.adultOn()) ch.push({own: h.id, t: 'Остаться у неё до утра', if: g2 => day(g2) - (HV(g2, h.id).nightD || -99) >= K().NIGHT_GAP, off: 'не сегодня', do: g2 => { const x = HV(g2, h.id), hh = heroById(g2, h.id) || h; x.nightD = day(g2); x.nights = (x.nights || 0) + 1;
     if (C.spiritAdd) try { C.spiritAdd(g2, 1, '', hh); } catch (e) {} if ((V(g2).mood || {}).k === 'tired' && R.rand() < 0.5) return out(g2, 'Веда засыпает раньше, чем гаснет лучина, — прямо у тебя на плече, с писалом в пальцах. Ты так и сидишь до утра, боясь пошевелиться. Утром она смущённо смеётся: — Хороша любовница, да? — И целует тебя в небритую щёку.');
-    return out(g2, pk(T.night, h.id + x.nights) + '\n' + pk(T.morning, x.nights + h.id)); }});
+    return out(g2, vedaNight(g2, hh, x)); }});
   const others = alive(g).filter(x => x.id !== h.id && (x.kind === 'hero' || !x.kind));
   if (others.length) ch.push({t: `Говорить будет: ${others[0].name}`, do: g2 => { V(g2).cur = others[0].id; V(g2).last = null; return 'veda'; }});
   if (v.party) ch.push({own: h.id, t: 'Отпустить её своей дорогой', do: g2 => { leave(g2, 'bye'); return nodeScene(g2); }});
@@ -11291,7 +11341,7 @@ const warm = (g, a, b, n, gest) => { const P = D(g, a, b); P.w = Math.min(K().W_
 C.duoWarm = (g, a, b) => (a && b ? (D(g, a, b).w || 0) : 0);
 const lit = h => (C.literate ? C.literate(h) : !!h.literate);
 const fill = (t, a, b) => String(t).replace(/\{a\}/g, a.name).replace(/\{b\}/g, b.name).replace(/\{a_d\}/g, decl(a.name, a.sex).d).replace(/\{b_d\}/g, decl(b.name, b.sex).d)
-  .replace(/\{b_a\}/g, decl(b.name, b.sex).a).replace(/\{a_g\}/g, decl(a.name, a.sex).g).replace(/\{b_g\}/g, decl(b.name, b.sex).g).replace(/\{b_i\}/g, decl(b.name, b.sex).i).replace(/\{a_x\}/g, a.sex === 'f' ? 'а' : '')
+  .replace(/\{b_a\}/g, decl(b.name, b.sex).a).replace(/\{a_a\}/g, decl(a.name, a.sex).a).replace(/\{a_g\}/g, decl(a.name, a.sex).g).replace(/\{b_g\}/g, decl(b.name, b.sex).g).replace(/\{b_i\}/g, decl(b.name, b.sex).i).replace(/\{a_x\}/g, a.sex === 'f' ? 'а' : '')
   .replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, m, f) => (a.sex === 'f' ? f : m)).replace(/<([^|>]*)\|([^>]*)>/g, (_, m, f) => (b.sex === 'f' ? f : m));
 
 /* ---------- слова ---------- */
@@ -11300,6 +11350,16 @@ const T = {
     '{a} отдаёт свою долю {b_d}: — Тебе нужнее. — {b} хочет спорить, но {a} уже отвернул[ся|ась] к огню.',
     'У {a_g} в суме последнее, и это последнее достаётся {b_d}. Сам[|а] {a} ложится на пустой живот, и почему-то от этого спокойнее.'],
   shareBack: '{b} наутро замечает, что {a} ничего не ел[|а], и долго молчит. Такое не забывают.',
+  tendVoice: ['В бреду {b} зовёт кого-то по имени — не тебя, кого-то из прошлого. Потом открывает глаза, узнаёт {a_a} и шепчет: «А, это ты. Тогда ладно».',
+    '{b} через силу шутит: «Если помру — книжки мои не продавай. Хотя кому они нужны». {a} не смеётся.',
+    '— Пить, — просит {b}. {a} поит <его|её> с ладони, и <он|она> ловит {a_a} за пальцы: — Не уходи. Просто посиди.',
+    '{b} лежит с закрытыми глазами и вдруг говорит: «Знаешь, а я не боюсь. Только когда ты рядом. Странно, да?»'],
+  tendMorning: ['Под утро {b} открывает глаза и говорит самое простое: «Есть хочу». И {a_g} отпускает так, что впору сесть прямо на землю.',
+    'На рассвете {b} садится сам<|а>, без помощи, морщится и улыбается: «<Живой|Живая>. Кажется». {a} отворачивается, чтобы не было видно лица.'],
+  pinky: ['У догорающего костра {a} и {b} сидят на одной коряге. Руки рядом. Мизинец к мизинцу — на ширину травинки. Никто не убирает руку до рассвета, и никто об этом не говорит.',
+    '{b} передаёт {a_d} кружку с отваром, и пальцы встречаются на тёплой глине. Чуть дольше, чем нужно. Оба делают вид, что ничего не было, и оба помнят.',
+    'В дозоре {b} засыпает сидя и клонится {a_d} на плечо. {a} не шевелится до самого рассвета — боится спугнуть.'],
+  fade: '{a} и {b} давно не делили ни дозора, ни хлеба. Что-то между ними остыло — не ссора, просто тишина там, где раньше было тепло.',
   tend: ['{a} всю ночь сидит у {b_g}: меняет тряпицу на лбу, поит водой с ложки, не даёт сбиться повязке. Под утро {b} спит спокойно, а у {a_g} глаза красные от дыма и недосыпа.',
     '{a} не ложится: то подбросит хвороста, то поправит {b_d} изголовье, то просто сидит рядом и слушает, ровно ли <он|она> дышит. К рассвету жар у {b_g} спадает.'],
   cloak: ['{a} снимает плащ и укрывает им {b_a}. — Мне не холодно, — говорит [он|она] и всю ночь стучит зубами у костра.',
@@ -11381,7 +11441,7 @@ C.restRun = function (g) {
     if (night && !fought) {
       tasks.forEach(({a, t}) => { const [bid, what] = String(t.arg || '').split('~'), b = byId(g, bid);
         if (t.k === 'dtend' && b) { const add = Math.ceil((b.hpMax || 8) / K().TEND), cost = Math.ceil((a.hpMax || 8) / K().TEND_COST);
-          b.hp = Math.min(b.hpMax, b.hp + add); a.hp = Math.max(1, a.hp - cost); lines.push(fill(pk(T.tend, a.id + day(g)), a, b)); warm(g, a, b, K().W_TEND, 'tend'); }
+          b.hp = Math.min(b.hpMax, b.hp + add); a.hp = Math.max(1, a.hp - cost); lines.push(fill(pk(T.tend, a.id + day(g)), a, b)); lines.push(fill(pk(T.tendVoice, b.id + day(g)), a, b)); lines.push(fill(pk(T.tendMorning, a.id + b.id + day(g)), a, b)); warm(g, a, b, K().W_TEND, 'tend'); }
         if (t.k === 'dcloak' && b) { b.hp = Math.min(b.hpMax, b.hp + K().CLOAK); a.hp = Math.max(1, a.hp - K().CLOAK); lines.push(fill(pk(T.cloak, a.id + day(g)), a, b)); warm(g, a, b, K().W_CLOAK, 'cloak'); }
         if (t.k === 'dteach' && b && what === 'song') { const L = C.repKnown(a).filter(id => !C.repKnows(b, id)); if (L.length) { const id = L[hsh(a.id + b.id + day(g)) % L.length];
           let ok = false; const n0 = C.note; C.note = () => {}; try { ok = C.repLearn(g, b, id, true); } finally { C.note = n0; }
@@ -11394,13 +11454,17 @@ C.restRun = function (g) {
         const gm = gs.find(x => day(g) - x.day >= 1); let t;
         if (gm) { gm.said = 1; const giver = gm.by === a.id ? a : b, other = giver === a ? b : a; t = fill(T.watch[gm.k + 'Mem'] || pk(T.watch.mid, a.id + b.id + day(g)), giver, other); }
         else t = fill(pk(w >= 15 ? T.watch.warm : w >= 5 ? T.watch.mid : T.watch.cold, a.id + b.id + day(g)), a, b);
-        lines.push(t); }
+        lines.push(t);
+        const adultP = x => !(x.age != null && x.age < 18); if (a.sex !== b.sex && adultP(a) && adultP(b) && w >= 10 && !Pd.pinky0 && hsh(a.id + b.id + '|pk|' + day(g)) % 100 < 40) { Pd.pinky0 = day(g); lines.push(fill(pk(T.pinky, a.id + b.id), a, b)); }
+        else if (a.sex !== b.sex && w >= 14 && Pd.pinky0 && day(g) - Pd.pinky0 >= 7 && hsh(a.id + b.id + '|pk2|' + day(g)) % 100 < 25) { Pd.pinky0 = day(g); lines.push(fill(pk(T.pinky, a.id + b.id + day(g)), a, b)); } }
       /* надпись прочёл книжник — гусляр сложил песню */
       if (/прочит|надпис|прочёл|прочла/i.test(news.join(' '))) { const bard = team(g).find(x => x.cls === 'guslyar' && (watchers.includes(x) || tasks.some(y => y.a === x)));
         if (bard && !(g.duoStone === day(g))) { g.duoStone = day(g); lines.push(fill(T.songOfStone, bard, bard)); } }
       /* дневник */
       team(g).forEach(a => diaryWrite(g, a, {news}));
     }
+    try { Object.entries(g.duo || {}).forEach(([k, P]) => { if (!P || !P.w || day(g) - (P.last || 0) < 20 || (P.fadeD && day(g) - P.fadeD < 10)) return; P.fadeD = day(g); P.w = Math.max(0, P.w - 2);
+      if (P.w < 5 && !P.fadeSaid) { const [x1, x2] = k.split('|').map(id => byId(g, id)); if (x1 && x2) { P.fadeSaid = 1; lines.push(fill(T.fade, x1, x2)); } } }); } catch (e) {}
     tasks.filter(x => x.t.k === 'dread').forEach(({a, t}) => { const au = byId(g, t.arg); if (!au) return; const L = (au.diary || []).slice(-3);
       lines.push(L.length ? fill(T.diaryRead, au, a) + ' ' + L.map(e => '«' + e.t + '»').join(' ') : fill(T.diaryNone, au, a)); });
     if (lines.length) { lines.forEach(t => C.note(g, t)); res.lines = (res.lines || []).concat(lines); }
@@ -11554,6 +11618,91 @@ if (C.dropMerc) { const dr0 = C.dropMerc; C.dropMerc = function (g, id, why) { c
   if (m && m.rcComp && !/погиб|пал|смерт|умер|убит/i.test(String(why || ''))) { sendHome(g, m.id, true); return m; } return dr0.apply(this, arguments); }; }
 if (C.closeCampaign) { const cc0 = C.closeCampaign; C.closeCampaign = function (g) { try { mercs(g).filter(m => m && m.rcComp).map(m => m.id).forEach(id => sendHome(g, id, true)); } catch (e) {} return cc0.apply(this, arguments); }; }
 if (C.mercByeText) { const bt0 = C.mercByeText; C.mercByeText = function (g, h) { if (h && h.rcComp) return `${h.name} вернётся домой, со всем, что при ${h.sex === 'f' ? 'ней' : 'нём'}. Позвать снова можно там же.`; return bt0.apply(this, arguments); }; }
+
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* family_newborn.js */
+/* Колдовство — family_newborn: первые месяцы младенца — разговорами, а не кнопками (Ник 14.12: «уход за детьми в игре упрощён;
+   я бы отдал это не механикам, а диалогам; многие вещи решала бы семья — лучше, чем кнопки как в Sims»). Без DOM.
+   Дома у жены (spouse_life: C.splCtx), пока младшему меньше C.NB.DAYS дней:
+   • Она сама заводит разговор про ночи — раз в несколько дней, по-своему (простая, купчиха, лесная — словами).
+     Ответ героя — слова: «Встану к нему, спи» (ей легче, он невыспавшийся), «Позовём твою мать» (родня поможет, если не отвернулась),
+     «Потерпи, мне в дорогу» (капля в чашу обид). Сказанное мир помнит: обещал встать и ушёл — она припомнит.
+   • Маленькие тёплые мгновения — только когда герой дома: первая улыбка, уснул у него на руках, схватил за палец. По одной строке, редко.
+   • Герой долго в отъезде — грамотка: «опять полночи не спала».
+   Только герой-мужчина и жена дома (у героини-матери — свои сцены беременности и родов). Числа — C.NB. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf || !C.kidsFams) return;
+C.NB = Object.assign({DAYS: 90, TALK_GAP: 4, AWAY: 7, WARM_GAP: 6, TIRED_H: 6}, C.NB || {});
+const K = () => C.NB;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const babyOf = (g, key, hid) => { let best = null; try { C.kidsFams(g).forEach(F => { if (F.key !== key || (hid && F.hero !== hid) || F.ex) return;
+  (F.kids || []).forEach(k => { if (!k || k.step || k.went) return; const age = day(g) - (k.born || 0); if (age >= 0 && age < K().DAYS && (!best || k.born > best.k.born)) best = {k, age, F}; }); }); } catch (e) {} return best; };
+const S = (g, key) => { g.nb = g.nb && typeof g.nb === 'object' ? g.nb : {}; return (g.nb[key] = g.nb[key] || {}); };
+const kidW = k => (k.n ? k.n : k.sex === 'f' ? 'малая' : 'малый');
+const T = {
+  ask: ['{n} качает люльку ногой и не поднимает глаз: «Он опять полночи не спал. Животик, наверное. Я уже не помню, когда спала больше трёх часов подряд». Потом всё-таки смотрит на тебя — с надеждой.',
+    '{n} зевает так, что сама смеётся: «Знаешь, я сегодня заснула стоя, у печки. С ложкой в руке. Ты сегодня ночью дома?»',
+    '{n} садится рядом и кладёт голову тебе на плечо. «Я его люблю больше жизни, — говорит она. — Но если ещё одну ночь не посплю, начну разговаривать с ухватом»'],
+  forest: ['{n} прижимает малыша к груди и шепчет ему что-то по-лесному. Потом тебе: «Сёстры по бане помогают, но ночью он хочет только меня. А я хочу спать. Ты встанешь?»'],
+  duty: 'Ночью ты встаёшь к нему сам: носишь по избе, напеваешь что-то без слов, пока он не затихает у тебя на плече. {n} спит до самого утра — впервые за много дней. Утром она смотрит на тебя так, будто ты вынес её из пожара.',
+  dutyBroke: '{n} поджимает губы: «Ты обещал встать к нему — и ушёл. Ладно. Я не в обиде. Почти». Видно, что в обиде.',
+  kin: '«Мама и так рвётся, — {n} заметно светлеет. — Позову. Пусть ворчит на меня, зато я высплюсь». Через пару дней в доме новая хозяйка у печи — тёща, с пирогами и советами.',
+  kinAway: '{n} отводит глаза: «Мои ко мне не придут. Ты знаешь почему». И качает люльку дальше. Сама.',
+  road: '{n} кивает, не споря: «Иди. Дело есть дело. Справлюсь». Справится. Но голос у неё тихий, а глаза — уставшие.',
+  warm: {smile: 'Когда ты наклоняешься над люлькой, {k} впервые улыбается — не во сне, а тебе. Беззубо, во всё лицо. {n} ахает: «Видел? Он тебя узнал!»',
+    sleep: '{k} засыпает у тебя на руках, пока ты рассказываешь {n} про дорогу. Ты замолкаешь на полуслове и боишься пошевелиться.',
+    finger: '{k} хватает тебя за палец и держит так крепко, что не отнять. {n} смеётся: «Вот и весь ты. Если вцепился — не отпустит»'},
+  letter: 'Грамотка от {n}: «Опять полночи не спала. {k} растёт, уже держит голову и смотрит на дверь — тебя, наверное, ждёт. Возвращайся. Мы скучаем»'
+};
+const fill = (t, o, k) => String(t).replace(/\{n\}/g, first(o.p.n)).replace(/\{k\}/g, k ? kidW(k) : 'малый');
+const backIx = sc => { const L = sc.choices || []; return L.length && /^(Уйти|Назад|На дорогу|Отойти)/.test(L[L.length - 1].label || L[L.length - 1].t || '') ? L.length - 1 : L.length; };
+const nextI = sc => (sc.choices || []).length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0;
+const rel = (g, o, d) => { try { if (C.relAdd) C.relAdd(g, o.role, o.at, d); } catch (e) {} };
+const cup = (g, o, d, why) => { try { if (C.heCupAdd) C.heCupAdd(g, o.key, d, why); } catch (e) {} };
+
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (id !== 'folk' || !sc || !g || g.net || !Array.isArray(sc.choices) || !C.splCtx) return sc;
+    const o = C.splCtx(g); if (!o || !o.h || o.h.sex !== 'm' || o.p.sex !== 'f') return sc;
+    const B = babyOf(g, o.key, o.h.id), st = S(g, o.key), d = day(g); if (!B) return sc;
+    const lines = [];
+    /* обещал встать и ушёл, не переночевав */
+    if (st.duty && st.duty.day < d && !st.duty.done) { lines.push(['n', fill(T.dutyBroke, o, B.k)]); cup(g, o, 0.5, 'обещал встать к малому'); delete st.duty; }
+    /* тёплое мгновение */
+    if (d - (st.warmD || -99) >= K().WARM_GAP) { const done = st.warm = st.warm || {}; const kinds = ['smile', 'sleep', 'finger'].filter(x => !done[x] && (x !== 'smile' || B.age >= 30));
+      if (kinds.length && hsh(o.key + d) % 3 === 0) { const kk = kinds[0]; done[kk] = d; st.warmD = d; lines.push(['n', fill(T.warm[kk], o, B.k)]); rel(g, o, 1); } }
+    /* она заводит разговор про ночи */
+    if (d - (st.askD || -99) >= K().TALK_GAP && !st.duty) {
+      st.askShown = d; lines.push(['n', fill(pk(o.forest ? T.forest : T.ask, o.key + d), o, B.k)]);
+      const free = o.r && o.r.free, kinAway = free && free.kin === 'away';
+      const add = [
+        {label: 'Встану к нему ночью — спи', do: g2 => { const s2 = S(g2, o.key); s2.askD = day(g2); s2.duty = {day: day(g2)}; g2.folkLast = '«Правда?» — она смотрит недоверчиво, потом улыбается так, что усталость будто сходит с лица.'; rel(g2, o, 2); return 'folk'; }},
+        {label: o.forest ? 'Попросить сестёр по бане посидеть с ним' : 'Позовём твою мать на подмогу', do: g2 => { const s2 = S(g2, o.key); s2.askD = day(g2);
+          g2.folkLast = fill(kinAway && !o.forest ? T.kinAway : T.kin, o, B.k).replace('тёща', o.forest ? 'лесная сестра' : 'тёща'); if (!kinAway) rel(g2, o, 1); return 'folk'; }},
+        {label: 'Потерпи, мне в дорогу', do: g2 => { const s2 = S(g2, o.key); s2.askD = day(g2); g2.folkLast = fill(T.road, o, B.k); cup(g2, o, 0.5, 'одна с малым'); return 'folk'; }}];
+      const ch = sc.choices.slice(); let i = nextI(sc); ch.splice(backIx(sc), 0, ...add.map(c => Object.assign({i: i++}, c))); sc.choices = ch; }
+    if (lines.length) sc.lines = (sc.lines || []).concat(lines);
+    /* ночь дома после обещания — он встаёт к малому */
+    if (st.duty && st.duty.day === d) sc.choices = sc.choices.map(c => /^Остаться дома на ночь/.test(c.label || c.t || '') && c.do && !c.nbWrap ? Object.assign({}, c, {nbWrap: 1, do: function (g2) {
+      const s2 = S(g2, o.key); if (s2.duty) { s2.duty.done = 1; g2.awake = (g2.awake || 0) + K().TIRED_H; C.note(g2, fill(T.duty, o, B.k)); rel(g2, o, 2); delete s2.duty; } return c.do.apply(this, arguments); }}) : c);
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* в отъезде — грамотка */
+const tick = g => { if (!g || g.net || !C.splCtx) return; try {
+  Object.entries(g.folkRel || {}).forEach(([key, r]) => { if (!r || r.bond !== 'wed' || !/^sp_/.test(key)) return; const h = (g.heroes || []).find(x => x.id === r.who && !x.dead); if (!h || h.sex !== 'm') return;
+    const B = babyOf(g, key, h.id); if (!B) return; const st = S(g, key), s0 = (g.homeSp || {})[key.split('@')[0]] || {}; if (s0.sex !== 'f') return;
+    const seen = (g.spl && g.spl[key] && g.spl[key].lastSeen) || st.seen || B.k.born; if (g.loc === key.split('@')[1]) { st.seen = day(g); return; }
+    if (day(g) - (st.seen || B.k.born) >= K().AWAY && !st.letter) { st.letter = day(g); const o = {p: {n: s0.n || ''}}; const line = fill(T.letter, o, B.k);
+      g.mail = (g.mail || []).concat({from: s0.n, t: s0.t || 'жена', face: s0.face, sex: 'f', kind: 'wed', head: 'От жены', to: h.name, text: line.replace(/^Грамотка от [^:]+: /, ''), day: day(g)}).slice(-6); C.note(g, line); } }); } catch (e) {} };
+if (C.KV_TICK) C.KV_TICK.push(tick);
 
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
