@@ -11868,11 +11868,11 @@ C.sceneOf = function (g, id) {
   /* Ник 14.12: «подсесть — во время тааакой сцены уже не в тему: тут только постельный разговор или тихо уйти» */
   try { if (sc && Array.isArray(sc.choices) && sc.choices.some(c => /^Постельный разговор/.test(String(c && c.label || '')))) {
       const keep = sc.choices.filter(c => /^(Постельный разговор|Уйти|Выйти|Тихо уйти|Уснуть|Остаться до утра|Остаться на ночь)/.test(String(c && c.label || '')));
-      if (keep.length) sc.choices = keep.map(c => /^(Уйти|Выйти)$/.test(String(c.label || '').trim()) ? Object.assign({}, c, {label: 'Тихо уйти'}) : c); } } catch (e) {}
+      if (keep.some(c => !/^Постельный разговор/.test(String(c.label || '')))) sc.choices = keep.map(c => /^(Уйти|Выйти)$/.test(String(c.label || '').trim()) ? Object.assign({}, c, {label: 'Тихо уйти'}) : c); } } catch (e) {}
   try { const T = g && g._chOnce; if (!T || !sc || !Array.isArray(sc.choices)) return sc;
-    if (T.sid !== id) return sc; if (T.st !== stamp(g)) { delete g._chOnce; return sc; }
+    if (T.sid !== id || /^(pillow|fs_|cl_slip)/.test(String(id || ''))) return sc; if (T.st !== stamp(g)) { delete g._chOnce; return sc; }   /* постельный разговор и его ответвления — своим порядком */
     const keep = sc.choices.filter(c => { if (!c || c.rep || REPEAT.test(String(c.label || ''))) return true; const gp = grpOf(c); if (gp && T.gr.includes(gp)) return false; return !T.k.includes(keyOf(c)); });
-    if (keep.length && keep.length !== sc.choices.length) sc.choices = keep; } catch (e) {}
+    if (keep.some(c => !c.dis) && keep.length !== sc.choices.length) sc.choices = keep; } catch (e) {}   /* хоть один живой выход — иначе не трогаем */
   return sc;
 };
 })(typeof window !== 'undefined' ? window : globalThis);
