@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142359"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142359"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142359"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142359"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142359"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612150004"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612150004"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612150004"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612150004"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612150004"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56549,24 +56549,25 @@ function paintSit(bgEl, H, F, K0, O) { O = O || {};
 const PR_OF = {hudaya: 0, podzhar: 2, stroynaya: 1, izyash: 5, krepkaya: 4, ladnaya: 6, statnaya: 7, figur: 3, pyshnaya: 9, polnogr: 10};
 function paintProne(bgEl, H, wu, K0, O) { O = O || {};
   let wb = 'ladnaya'; try { wb = C.buildOf(g, wu.ref || wu) || wb; } catch (e) {} if (window.__msBuild) wb = window.__msBuild; const BI = IMG['pr_' + (PR_OF[wb] != null ? PR_OF[wb] : 6)]; if (!BI) return false;
-  const k = 900 / BI.height, BW = BI.width * k, L = BI.height * k, BX = 260 - BW / 2, bt = 1100 * 0.95 - L, P = (u, v) => [BX + u * BW, bt + v * L];
-  const B = document.createElement('canvas'); B.width = 520; B.height = 1100; { const q = B.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(BI, BX, bt, BW, L); }
+  /* Ник 14.12: «кадрирование всё режет» — лист шире полотна в 520: бока с руками срезались прямо; полотно — по ширине листа */
+  const k = 900 / BI.height, BW = BI.width * k, L = BI.height * k, PW = Math.max(520, Math.ceil(BW + 40)), BX = PW / 2 - BW / 2, bt = 1100 * 0.95 - L, P = (u, v) => [BX + u * BW, bt + v * L];
+  const B = document.createElement('canvas'); B.width = PW; B.height = 1100; { const q = B.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(BI, BX, bt, BW, L); }
   /* Ник 14.12: на листе лёжа на животе нет головы, а руки кончаются у верхнего края — кадр снова срезает их краем (как было), пока нет листа с головой и руками */
-  const top = bt + L * (window.__prTop != null ? window.__prTop : 0.135), cut = bt + L * 1.0, PAD = BW * 0.06, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top, CH = Math.ceil(cut + L * 0.02 - y0);
+  const top = bt + L * (window.__prTop != null ? window.__prTop : 0.135), cut = bt + L * 1.0, PAD = BW * 0.14, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top, CH = Math.ceil(cut + L * 0.02 - y0);
   const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
-  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;-webkit-mask-image:radial-gradient(ellipse 62% 58% at 50% 60%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 62% 58% at 50% 60%,#000 55%,transparent 100%)`;   /* Ник 14.12: без рамки — края тают в темноте сцены */
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 7%,#000 93%,transparent 100%)`;   /* Ник 14.12: «кадрирование всё режет — расширь границу»: гаснут только самые края, руки целиком */   /* Ник 14.12: без рамки — края тают в темноте сцены */
   cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); el.__nlie = 1; cv.style.filter = 'brightness(.8) sepia(.25) saturate(.92)';
   /* Ник 14.12: «сцена тёмная: свет еле-еле освещает таз снизу, кисти рук видны, а спина со столом уходит в темноту — чёрное». Одна неподвижная пелена поверх кадра (дёшево) */
-  { const dk = document.createElement('div'); dk.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 32% at 50% 80%,rgba(255,150,70,.16),rgba(255,150,70,0) 70%),linear-gradient(to bottom,rgba(0,0,0,.96) 0%,rgba(0,0,0,.9) 20%,rgba(0,0,0,.55) 36%,rgba(0,0,0,.18) 50%,rgba(0,0,0,.08) 66%,rgba(0,0,0,.22) 86%,rgba(0,0,0,.55) 100%)'; el.appendChild(dk); }
+  { const dk = document.createElement('div'); dk.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 32% at 50% 80%,rgba(255,150,70,.16),rgba(255,150,70,0) 70%),linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.86) 13%,rgba(0,0,0,.48) 25%,rgba(0,0,0,.16) 37%,rgba(0,0,0,.06) 60%,rgba(0,0,0,.2) 86%,rgba(0,0,0,.5) 100%)'; el.appendChild(dk); }
   bgEl.appendChild(el);   /* свет здесь — свой (сверху слева), общий слой не нужен */
-  const PL = document.createElement('canvas'); PL.width = 520; PL.height = 1100; const plx = PL.getContext('2d');
+  const PL = document.createElement('canvas'); PL.width = PW; PL.height = 1100; const plx = PL.getContext('2d');
   const TT = sheetTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
-  const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
+  const bc = document.createElement('canvas'); bc.width = PW; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
   const K = Math.max(0.35, Math.min(1.1, K0 || 0.75)), MM = MISS_M[wb] || 1, LEN = Math.max(0.6, Math.min(1.35, O.len || 1));
   const C1 = P(0.385, 0.46), C2 = P(0.615, 0.46), CR = BW * 0.15, BK = P(0.5, 0.28);
   /* Ник 13.12: «точка входа снизу, не в анус» — низ ягодиц по самой картинке: идём вниз по середине до просвета между бёдрами, вход — чуть выше него */
-  let crY = 0.66; try { const d = B.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, 520, 1100).data; for (let v = 0.5; v < 0.85; v += 0.002) { const [px, py] = P(0.5, v); if (d[((py | 0) * 520 + (px | 0)) * 4 + 3] < 60) { crY = v; break; } } } catch (e) {}
+  let crY = 0.66; try { const d = B.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, PW, 1100).data; for (let v = 0.5; v < 0.85; v += 0.002) { const [px, py] = P(0.5, v); if (d[((py | 0) * PW + (px | 0)) * 4 + 3] < 60) { crY = v; break; } } } catch (e) {}
   const CRT = P(0.5, (window.__prCrY || crY) - 0.025);
   /* Ник 13.12: «у фигурок с ягодицами сверху просто вырежи это — его не существует»: клин от конца ложбинки до нижнего края ягодиц убираем — там просвет, в нём только его силуэт снизу */
   { const yb = bt + L * crY, ya = yb - L * (window.__prCutH || 0.075), hw = BW * (window.__prCutW || 0.075), q = B.getContext('2d'); q.save(); q.globalCompositeOperation = 'destination-out'; q.beginPath(); q.moveTo(CRT[0], ya); q.quadraticCurveTo(CRT[0] - hw * 0.25, yb - L * 0.02, CRT[0] - hw, yb + L * 0.012); q.lineTo(CRT[0] + hw, yb + L * 0.012); q.quadraticCurveTo(CRT[0] + hw * 0.25, yb - L * 0.02, CRT[0], ya); q.closePath(); q.filter = 'blur(1px)'; q.fill(); q.restore(); }
@@ -56576,7 +56577,7 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
     const AR = sexArc(now), MP = missProf(t); st.ph += dt * AR.tempo / MP.per; const dpt = thrustK(st.ph) * ra * MP.amp * (0.75 + 0.25 * LEN) * AR.amp, kk = MP.kick;
     const hit = slapAt(st.sh || (st.sh = {}), dpt); if (hit) { const f = K * ra * kk * LEN; st.bs.v -= L * 0.05 * f; st.c1.v -= CR * 0.9 * f * MM; st.c2.v -= CR * 1.0 * f * MM; st.bk.v -= L * 0.03 * f; }
     const push = -jigS(st.bs, -dpt * L * 0.004 * K, dt, 150, 0.32), c1 = jigS(st.c1, 0, dt, 150 / Math.sqrt(MM), 0.1), c2 = jigS(st.c2, 0, dt, 140 / Math.sqrt(MM), 0.09), bk = jigS(st.bk, 0, dt, 110, 0.25), spr = dpt * CR * 0.06 * LEN;
-    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, 520, 1100); bx.drawImage(B, 0, 0);
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, PW, 1100); bx.drawImage(B, 0, 0);
     warpBegin(bx);
     warpEll(bx, C1[0], C1[1], CR * 1.35, CR * 1.3, -spr - c1 * 0.15, c1 * 1.6); warpEll(bx, C2[0], C2[1], CR * 1.35, CR * 1.3, spr + c2 * 0.15, c2 * 1.6);   /* ягодицы — волна от удара (вперёд, к голове) и обратно; на глубине — чуть раздвинуты */
     warpEll(bx, BK[0], BK[1], BW * 0.3, L * 0.16, 0, bk * 0.6);   /* спина — с запаздыванием */
@@ -56590,9 +56591,9 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
     x.drawImage(bc, 0, 0);
     /* свет — сверху слева (лучина у изголовья): тёплое у плеч, к ногам и правому боку тело уходит в тень; только по телу */
     if (window.__prLight) { const nl = bgEl.__nl, c = nl ? nl.c : [255, 190, 120]; plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in'; const gl = plx.createLinearGradient(BX + BW / 2, bt, BX + BW / 2, bt + L);   /* Ник 14.12: «свет надо бросить сверху» */
-      gl.addColorStop(0, '#fff'); gl.addColorStop(0.45, nl ? 'rgb(176,166,160)' : 'rgb(214,206,200)'); gl.addColorStop(1, nl ? 'rgb(52,48,62)' : 'rgb(110,104,112)'); plx.fillStyle = gl; plx.fillRect(0, 0, 520, 1100);
+      gl.addColorStop(0, '#fff'); gl.addColorStop(0.45, nl ? 'rgb(176,166,160)' : 'rgb(214,206,200)'); gl.addColorStop(1, nl ? 'rgb(52,48,62)' : 'rgb(110,104,112)'); plx.fillStyle = gl; plx.fillRect(0, 0, PW, 1100);
       x.globalCompositeOperation = 'multiply'; x.drawImage(PL, 0, 0); plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in';
-      const gw = plx.createLinearGradient(BX + BW / 2, bt, BX + BW / 2, bt + L * 0.65); gw.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${nl ? 0.42 : 0.22})`); gw.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`); plx.fillStyle = gw; plx.fillRect(0, 0, 520, 1100);
+      const gw = plx.createLinearGradient(BX + BW / 2, bt, BX + BW / 2, bt + L * 0.65); gw.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${nl ? 0.42 : 0.22})`); gw.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`); plx.fillStyle = gw; plx.fillRect(0, 0, PW, 1100);
       x.globalCompositeOperation = 'screen'; x.drawImage(PL, 0, 0); x.globalCompositeOperation = 'source-over'; }
     x.restore();
     if (!DOLL_STILL) requestAnimationFrame(frame); };
