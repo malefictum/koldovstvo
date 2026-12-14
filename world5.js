@@ -10598,6 +10598,7 @@ const VN = {
     'Утром Веда долго заплетает косу и смотрит на тебя в отражении воды. Смущается, когда ты ловишь взгляд, — и всё равно смотрит.']};
 const vnPick = (x, key, L, salt) => { x.vnSaid = x.vnSaid || {}; let used = (x.vnSaid[key] || []).filter(i => i < L.length); if (used.length >= L.length) used = used.slice(-1);
   const free = L.map((_, i) => i).filter(i => !used.includes(i)), i = free[hsh(salt + key) % free.length]; x.vnSaid[key] = used.concat(i); return L[i]; };
+let VN_LOOK = false;
 const vedaNight = (g, h, x) => { const d = day(g), gap = x.lastNightD ? d - x.lastNightD : 0, salt = h.id + d + (x.nights || 0), out = [];
   const hurt = h.hpMax && h.hp < h.hpMax * 0.6, se = C.seasonOf ? C.seasonOf(g) : '';
   if (hurt) out.push(vnPick(x, 'hurt', VN.hurt, salt));
@@ -10609,7 +10610,7 @@ const vedaNight = (g, h, x) => { const d = day(g), gap = x.lastNightD ? d - x.la
     out.push(vnPick(x, 'after', VN.after, salt));
     if ((x.nights || 0) > 2 && hsh('mem' + salt) % 100 < 35) out.push(vnPick(x, 'mem', VN.mem, salt));
   }
-  out.push(vnPick(x, 'morning', VN.morning, salt)); x.lastNightD = d; return out.join('\n'); };
+  out.push(vnPick(x, 'morning', VN.morning, salt)); x.lastNightD = d; const txt = out.join('\n'); try { V(g).nightTxt = txt; } catch (e) {} return txt; };
 C.vedaNight = vedaNight;
 /* объятие при встрече: давно не виделись или ты ранен (Ник 13.12: «в мире игры я бы хотел тебя просто обнять иногда») */
 const HUG = ['Веда видит тебя издалека, бросает всё и идёт навстречу — быстро, почти бегом. Обнимает крепко, ненадолго, по-своему. — Живой. — И отступает, будто ничего не было.',
@@ -10899,9 +10900,9 @@ if (C.mwOf) { const mo0 = C.mwOf; C.mwOf = function (m) { if (m && m.vedaComp) r
 /* её портрет — её собственный: в окне сцены не заменять куклой (ui.js bustKeep: один человек на лицо), кукла — женская */
 C.FACE_FEM = (C.FACE_FEM || []).concat(FACE); C.SPEAKERS = C.SPEAKERS || {}; C.SPEAKERS.veda = ['Веда, травница и писарь', FACE];
 /* её фигура в сцене: не праздничный сарафан, а дорожное платье некрашеного льна */
-if (C.civDress) { const cd0 = C.civDress; C.civDress = function (u) { const r = cd0.apply(this, arguments); try { if (u && (u.n === 'Веда' || u.name === 'Веда')) u.look = Object.assign({}, u.look || {}, {base: 'f_dress', tint: '#7a7658', helm: null, weapon: null, wm: null}); } catch (e) {} return r; }; }
+if (C.civDress) { const cd0 = C.civDress; C.civDress = function (u) { const r = cd0.apply(this, arguments); try { if (u && (u.n === 'Веда' || u.name === 'Веда')) u.look = Object.assign({}, u.look || {}, VN_LOOK ? {base: 'f_vednight', tint: null, helm: null, weapon: null, wm: null} : {base: 'f_dress', tint: '#7a7658', helm: null, weapon: null, wm: null}); } catch (e) {} return r; }; }
 /* её лицо в окне сцены (сцены с сырым лицом в raw — как у kv_, banya.js) */
-{ const sf0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = sf0.apply(this, arguments); try { if (sc && /^veda/.test(id) && sc.raw && sc.raw.face && !sc.face) Object.assign(sc, {face: sc.raw.face, faceName: sc.raw.faceName, faceSub: sc.raw.faceSub}); } catch (e) {} return sc; }; }
+{ const sf0 = C.sceneOf; C.sceneOf = function (g, id) { try { const vv = g && g.veda; VN_LOOK = !!(vv && /^veda/.test(id) && vv.nightTxt && vv.last === vv.nightTxt); } catch (e) { VN_LOOK = false; } const sc = sf0.apply(this, arguments); try { if (sc && VN_LOOK) sc.bg = 'hut'; } catch (e) {} try { if (sc && /^veda/.test(id) && sc.raw && sc.raw.face && !sc.face) Object.assign(sc, {face: sc.raw.face, faceName: sc.raw.faceName, faceSub: sc.raw.faceSub}); } catch (e) {} return sc; }; }
 /* выучился у неё травам: свой глаз на траву */
 { const ck0 = R.check; R.check = function (h, stat, skill, dc) { if (h && h.vedaHerb && /Знахарство|Медицина/.test(String(skill || ''))) return ck0.call(this, h, stat, skill, dc - 2); return ck0.apply(this, arguments); }; }
 /* её лицо — только её */
