@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142351"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142351"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142351"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142351"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142351"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142354"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142354"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142354"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142354"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142354"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56556,7 +56556,7 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
   const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
   el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
-  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); el.__nlie = 1; if (bgEl.__nl) el.classList.add('nlit'); bgEl.appendChild(el);   /* свет здесь — свой (сверху слева), общий слой не нужен */
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); el.__nlie = 1; if (bgEl.__nl) cv.style.filter = 'brightness(.66) sepia(.28) saturate(.95)'; bgEl.appendChild(el);   /* свет здесь — свой (сверху слева), общий слой не нужен */
   const PL = document.createElement('canvas'); PL.width = 520; PL.height = 1100; const plx = PL.getContext('2d');
   const TT = sheetTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
   const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
@@ -56586,7 +56586,7 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
     { const gy = CRT[1] + L * (0.3 - 0.05 * dpt * LEN), w = BW * 0.06, yT = CRT[1] + L * 0.01, yB = gy; x.save(); x.filter = `blur(${Math.max(1.5, L * 0.005)}px)`; const gq = x.createLinearGradient(0, yT, 0, yB); gq.addColorStop(0, 'rgba(14,8,5,0.96)'); gq.addColorStop(0.75, 'rgba(10,6,4,0.94)'); gq.addColorStop(1, 'rgba(10,6,4,0)'); x.fillStyle = gq; x.beginPath(); x.moveTo(CRT[0] - w * 0.55, yB); x.lineTo(CRT[0] - w * 0.4, yT); x.lineTo(CRT[0] + w * 0.4, yT); x.lineTo(CRT[0] + w * 0.55, yB); x.closePath(); x.fill(); x.restore(); }
     x.drawImage(bc, 0, 0);
     /* свет — сверху слева (лучина у изголовья): тёплое у плеч, к ногам и правому боку тело уходит в тень; только по телу */
-    { const nl = bgEl.__nl, c = nl ? nl.c : [255, 190, 120]; plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in'; const gl = plx.createLinearGradient(BX + BW / 2, bt, BX + BW / 2, bt + L);   /* Ник 14.12: «свет надо бросить сверху» */
+    if (window.__prLight) { const nl = bgEl.__nl, c = nl ? nl.c : [255, 190, 120]; plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in'; const gl = plx.createLinearGradient(BX + BW / 2, bt, BX + BW / 2, bt + L);   /* Ник 14.12: «свет надо бросить сверху» */
       gl.addColorStop(0, '#fff'); gl.addColorStop(0.45, nl ? 'rgb(176,166,160)' : 'rgb(214,206,200)'); gl.addColorStop(1, nl ? 'rgb(52,48,62)' : 'rgb(110,104,112)'); plx.fillStyle = gl; plx.fillRect(0, 0, 520, 1100);
       x.globalCompositeOperation = 'multiply'; x.drawImage(PL, 0, 0); plx.globalCompositeOperation = 'copy'; plx.drawImage(bc, 0, 0); plx.globalCompositeOperation = 'source-in';
       const gw = plx.createLinearGradient(BX + BW / 2, bt, BX + BW / 2, bt + L * 0.65); gw.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${nl ? 0.42 : 0.22})`); gw.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`); plx.fillStyle = gw; plx.fillRect(0, 0, 520, 1100);
@@ -56994,19 +56994,21 @@ function nightDoll(bgEl, el, cvs) {
       const L = ndl * att * 1.25 + rim;   /* Ник 14.12: «в одежде чуток подсветить» */
       d[i] = Math.min(255, d[i] * (AMB * AT[0] + L * wr)); d[i + 1] = Math.min(255, d[i + 1] * (AMB * AT[1] + L * wg)); d[i + 2] = Math.min(255, d[i + 2] * (AMB * AT[2] + L * wb)); }
     x2.putImageData(im, 0, 0); }
-  el.classList.add('nlit'); if (nl.kind === 'fire') el.classList.add('nlf'); if (nl.kind === 'stove') el.classList.add('nls');
+  /* мерцание яркостью фигуры выключено: на слабых видеокартах дорого (мерцает сам огонь в слое света) */
 }
 /* Ник 14.12: «на голых телах затенение не применилось» — позы близости рисуются заново каждый кадр, запечь свет в заготовку нельзя.
    Здесь — живой слой: сама фигура приглушена в ночь (фильтр холста), а поверх, режимом «экран», — контровой свет по краю со стороны огня
    (UV-сдвиг: непрозрачное здесь, прозрачное на шаг к огню) и мягкий тёплый перелив по телу от огня к тени. Пересчёт ~10 раз в секунду — за движением. */
 function nightLie(bgEl, el) {
   const nl = bgEl.__nl, cv = el.querySelector('canvas'); if (!nl || !cv || el.__nlie) return; el.__nlie = 1; el.classList.add('nlit'); if (nl.kind === 'fire') el.classList.add('nlf'); if (nl.kind === 'stove') el.classList.add('nls');
-  const x = cv.getContext('2d'); if (!x.__nlc) { const o = x.clearRect; x.clearRect = function () { cv.__fresh = 1; return o.apply(this, arguments); }; x.__nlc = 1; }
+  /* Ник 14.12: «тут эффектов много… туши» (куклы ~100 мс на кадр на встроенной видеокарте) — свет на позах близости теперь один раз фильтром холста, без пересчёта в каждом кадре и без мерцания */
+  el.classList.remove('nlit', 'nlf', 'nls'); cv.style.filter = nl.kind === 'fire' ? 'brightness(.66) sepia(.28) saturate(.95)' : 'brightness(.6) sepia(.32) saturate(.9)';
 }
 /* Ник 14.12: «при движении белый силуэт шлейфом и лаги» — свет больше не отдельным слоем с опозданием: кладётся прямо в кадр позы,
    в конце её же отрисовки (тот же кадр, без размытия). Кладётся только на свежеочищенный кадр — дважды не темнеет */
 const LIT_T = [null, null];
 function lieLit(el, cv) {
+  return;   /* выключено (см. nightLie) */
   if (!cv.__fresh) return; cv.__fresh = 0; const bgEl = el.parentElement, nl = bgEl && bgEl.__nl; if (!nl || !el.__nlie) return;
   const W = cv.width, H = cv.height; if (!W || !H) return; for (let i = 0; i < 2; i++) { if (!LIT_T[i]) LIT_T[i] = document.createElement('canvas'); if (LIT_T[i].width !== W || LIT_T[i].height !== H) { LIT_T[i].width = W; LIT_T[i].height = H; } }
   const br = bgEl.__nlR && bgEl.__nlR.t > performance.now() - 500 ? bgEl.__nlR : (bgEl.__nlR = {r: bgEl.getBoundingClientRect(), e: cv.getBoundingClientRect(), t: performance.now()}), er = br.e, k = W / (er.width || 1);
