@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142354"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142354"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142354"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142354"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142354"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142359"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142359"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142359"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142359"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142359"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56555,8 +56555,11 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
   const top = bt + L * (window.__prTop != null ? window.__prTop : 0.135), cut = bt + L * 1.0, PAD = BW * 0.06, x0 = BX - PAD, CW = Math.ceil(BW + PAD * 2), y0 = top, CH = Math.ceil(cut + L * 0.02 - y0);
   const cv = document.createElement('canvas'); const el = document.createElement('div'); el.className = 'sdoll sx lie';
   const hpx = Math.round(H * (window.__msH || 0.98)), wpx = Math.round(hpx * CW / CH), LK = lieK(wpx, CW); cv.width = Math.round(CW * LK); cv.height = Math.round(CH * LK);
-  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)`;
-  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); el.__nlie = 1; if (bgEl.__nl) cv.style.filter = 'brightness(.66) sepia(.28) saturate(.95)'; bgEl.appendChild(el);   /* свет здесь — свой (сверху слева), общий слой не нужен */
+  el.style.cssText = `height:${hpx}px;width:${wpx}px;right:${Math.max(40, 300 - Math.round(wpx * 0.3))}px;bottom:${Math.round(H * 0.01)}px;z-index:3;overflow:hidden;-webkit-mask-image:radial-gradient(ellipse 62% 58% at 50% 60%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 62% 58% at 50% 60%,#000 55%,transparent 100%)`;   /* Ник 14.12: без рамки — края тают в темноте сцены */
+  cv.style.cssText = 'display:block;width:100%;height:100%'; el.appendChild(cv); el.__nlie = 1; cv.style.filter = 'brightness(.8) sepia(.25) saturate(.92)';
+  /* Ник 14.12: «сцена тёмная: свет еле-еле освещает таз снизу, кисти рук видны, а спина со столом уходит в темноту — чёрное». Одна неподвижная пелена поверх кадра (дёшево) */
+  { const dk = document.createElement('div'); dk.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 32% at 50% 80%,rgba(255,150,70,.16),rgba(255,150,70,0) 70%),linear-gradient(to bottom,rgba(0,0,0,.96) 0%,rgba(0,0,0,.9) 20%,rgba(0,0,0,.55) 36%,rgba(0,0,0,.18) 50%,rgba(0,0,0,.08) 66%,rgba(0,0,0,.22) 86%,rgba(0,0,0,.55) 100%)'; el.appendChild(dk); }
+  bgEl.appendChild(el);   /* свет здесь — свой (сверху слева), общий слой не нужен */
   const PL = document.createElement('canvas'); PL.width = 520; PL.height = 1100; const plx = PL.getContext('2d');
   const TT = sheetTex(CW, CH), x = cv.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high';
   const bc = document.createElement('canvas'); bc.width = 520; bc.height = 1100; const bx = bc.getContext('2d', {willReadFrequently: true}); bx.__wk = 1;
@@ -56579,7 +56582,7 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
     warpEll(bx, BK[0], BK[1], BW * 0.3, L * 0.16, 0, bk * 0.6);   /* спина — с запаздыванием */
     warpFlush();
     x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(TT, 0, 0);
-    x.fillStyle = 'rgba(12,7,4,.6)'; x.fillRect(0, 0, CW, CH);   /* Ник 14.12: «стол темнее — чтобы тот самый силуэт почти сливался» */
+    x.fillStyle = 'rgba(6,4,2,.8)'; x.fillRect(0, 0, CW, CH);   /* стол — почти чёрный */   /* Ник 14.12: «стол темнее — чтобы тот самый силуэт почти сливался» */
     x.save(); x.translate(-x0, -y0 - push);
     x.save(); x.globalAlpha = 0.88; x.filter = 'brightness(0) blur(11px)'; x.drawImage(bc, 4, 30); x.restore();   /* Ник 14.12: «сильнее тень» — от света сверху, вниз на стол */
     /* Ник 13.12: его силуэт — тёмный, без черт, снизу; под ней: верх уходит под её тело (Ник: «тут силуэт должен быть снизу») */
