@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142318"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142318"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142318"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142318"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142318"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142320"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142320"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142320"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142320"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142320"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58892,11 +58892,28 @@ function drawWorld() {
       const closed = gi < 0 && runs.length === 1 && !far(runs[0][runs[0].length - 1], runs[0][0]);
       const path = run => { const P = run.map(x => x.p); if (closed) P.push(P[0], P[1] || P[0]); x2.moveTo(P[0].x, P[0].y); if (P.length === 2) { x2.lineTo(P[1].x, P[1].y); return; }
         for (let k = 1; k < P.length - 1; k++) { const m = {x: (P[k].x + P[k + 1].x) / 2, y: (P[k].y + P[k + 1].y) / 2}; x2.quadraticCurveTo(P[k].x, P[k].y, m.x, m.y); } if (!closed) x2.lineTo(P[P.length - 1].x, P[P.length - 1].y); };
-      x2.lineCap = 'round'; x2.lineJoin = 'round';
-      [[Math.max(4, s * 0.5), 'rgba(28,22,16,.9)'], [Math.max(2.5, s * 0.32), '#8c8172'], [Math.max(1, s * 0.09), '#b3a894']].forEach(([lw, col]) => { x2.strokeStyle = col; x2.lineWidth = lw; x2.beginPath(); runs.forEach(r => { if (r.length > 2) path(r); }); x2.stroke(); });
-      /* башни: в воротах — по краям проёма; по стене — редкие */
-      const tw = (p, rr) => { x2.beginPath(); x2.arc(p.x, p.y, rr, 0, Math.PI * 2); x2.fillStyle = '#7a6f62'; x2.fill(); x2.lineWidth = 2; x2.strokeStyle = 'rgba(28,22,16,.9)'; x2.stroke(); };
-      runs.forEach(r => { if (r.length < 3) return; tw(r[0].p, s * 0.26); tw(r[r.length - 1].p, s * 0.26); for (let k = 6; k < r.length - 3; k += 7) tw(r[k].p, s * 0.2); }); }); } catch (e) {}
+      /* Ник 14.12: «вокруг Эдвина нарисуй красивую стену — эта линия костыль»: каменная стена с кладкой и зубцами, круглые башни с тесовыми шатрами */
+      const bw = Math.max(4, s * 0.42), all = () => { x2.beginPath(); runs.forEach(r => { if (r.length > 2) path(r); }); }, st = (col, lw, dx, dy, dash, cap) => { x2.save(); x2.translate(dx || 0, dy || 0); x2.setLineDash(dash || []); x2.lineCap = cap || 'round'; x2.lineJoin = 'round'; x2.strokeStyle = col; x2.lineWidth = lw; all(); x2.stroke(); x2.restore(); };
+      st('rgba(0,0,0,.32)', bw * 1.2, s * 0.08, s * 0.14);                                   // тень стены на землю
+      st('rgba(30,24,18,.95)', bw + 3); st('#776c5e', bw);                                     // тело стены
+      st('#a39884', bw * 0.5, 0, -bw * 0.22);                                                  // верх (боевой ход) — светлее
+      st('rgba(40,33,26,.5)', bw * 0.95, 0, 0, [Math.max(1, s * 0.035), s * 0.2], 'butt');     // швы кладки поперёк
+      st('rgba(40,33,26,.35)', Math.max(1, bw * 0.06), 0, bw * 0.12);                          // шов вдоль
+      st('rgba(30,24,18,.95)', bw * 0.3 + 2.5, 0, -bw * 0.55, [s * 0.15, s * 0.11], 'butt');   // зубцы: тёмный край
+      st('#b2a68f', bw * 0.3, 0, -bw * 0.55, [s * 0.15, s * 0.11], 'butt');                    // зубцы
+      /* башни: в воротах — по краям проёма, по стене — через несколько клеток; камень снизу, тесовый шатёр сверху */
+      const tw = (p, rr) => { const x = p.x, y = p.y + rr * 0.3, hgt = rr * 1.7;
+        x2.beginPath(); x2.ellipse(x + rr * 0.25, y + rr * 0.15, rr * 1.15, rr * 0.45, 0, 0, Math.PI * 2); x2.fillStyle = 'rgba(0,0,0,.3)'; x2.fill();
+        const gr = x2.createLinearGradient(x - rr, 0, x + rr, 0); gr.addColorStop(0, '#5c5347'); gr.addColorStop(0.45, '#a0947f'); gr.addColorStop(1, '#5a5145');
+        x2.beginPath(); x2.moveTo(x - rr, y - hgt); x2.lineTo(x - rr, y); x2.ellipse(x, y, rr, rr * 0.38, 0, Math.PI, 0, true); x2.lineTo(x + rr, y - hgt); x2.closePath(); x2.fillStyle = gr; x2.fill(); x2.lineWidth = 1.5; x2.strokeStyle = 'rgba(30,24,18,.95)'; x2.stroke();
+        x2.save(); x2.clip(); x2.strokeStyle = 'rgba(40,33,26,.45)'; x2.lineWidth = 1; for (let k = 1; k < 4; k++) { const yy = y - hgt * k / 4; x2.beginPath(); x2.ellipse(x, yy, rr, rr * 0.38, 0, 0, Math.PI); x2.stroke(); } x2.restore();
+        x2.beginPath(); x2.ellipse(x, y - hgt * 0.55, rr * 0.16, rr * 0.28, 0, 0, Math.PI * 2); x2.fillStyle = '#1e1812'; x2.fill();   // бойница
+        const rg = x2.createLinearGradient(x - rr, 0, x + rr, 0); rg.addColorStop(0, '#4a3220'); rg.addColorStop(0.5, '#8a6440'); rg.addColorStop(1, '#3e2a1a');
+        x2.beginPath(); x2.moveTo(x - rr * 1.22, y - hgt); x2.quadraticCurveTo(x - rr * 0.3, y - hgt - rr * 0.6, x, y - hgt - rr * 1.75); x2.quadraticCurveTo(x + rr * 0.3, y - hgt - rr * 0.6, x + rr * 1.22, y - hgt); x2.ellipse(x, y - hgt, rr * 1.22, rr * 0.42, 0, 0, Math.PI); x2.closePath();
+        x2.fillStyle = rg; x2.fill(); x2.lineWidth = 1.5; x2.strokeStyle = 'rgba(24,16,10,.95)'; x2.stroke();
+        x2.beginPath(); x2.moveTo(x, y - hgt - rr * 1.75); x2.lineTo(x, y - hgt - rr * 2.2); x2.strokeStyle = '#2a1e14'; x2.lineWidth = 1.5; x2.stroke(); };
+      const T = []; runs.forEach(r => { if (r.length < 3) return; T.push([r[0].p, s * 0.34], [r[r.length - 1].p, s * 0.34]); for (let k = 5; k < r.length - 3; k += 6) T.push([r[k].p, s * 0.27]); });
+      T.sort((a, b) => a[0].y - b[0].y).forEach(([p, rr]) => tw(p, rr)); }); } catch (e) {}
   // туман
   /* неразведанное — чистый пергамент, как на векторной карте (Ник 9.12): ни рельефа, ни картинок, грузить нечего.
      У кромки разведанного — светлее, дальше от «радиуса» — затемнение густеет */
