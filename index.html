@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612150023"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612150023"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612150023"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612150023"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612150023"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612150033"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612150033"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612150033"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612150033"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612150033"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57106,7 +57106,12 @@ function paintSceneDolls(sface, sc, chk, lines) { try { if (!document.getElement
   /* Ник 12.12: лица кукол — обычное, улыбка, восторг, грусть, злость; по строкам сцены, итогу проверки и близости */
   try { const txt = (lines || []).slice(-3).map(l => l[1] || '').join(' ');
     const ne = sexS ? 'joy' : /злит|злоб|сердит|гнев|кричит|рявк|ярост|угрож|орёт|бранит|ругает|скалится|сжимает кулак/i.test(txt) ? 'angry' : moodS === 'heart' || /восторг|сияет|хохочет|ликует|радостно|счастлив|обнимает/i.test(txt) ? 'joy' : moodS === 'sad' || /плачет|слёз|печал|тоск|горе|опускает глаза/i.test(txt) ? 'sad' : moodS === 'smile' ? 'smile' : 'n';
-    if (nu) nu.__emo = ne; hu.__emo = sexS ? 'smile' : chk && chk.ok === false ? 'sad' : chk && chk.ok ? 'smile' : ne === 'joy' ? 'smile' : ne === 'angry' ? 'n' : ne; } catch (e) {}
+    /* Ник 15.12: «а чего она грустная?» — после близости (та же сцена, постель) по умолчанию нега: грусть — только если прямо плачет или больно;
+       «вздыхает», «выдыхает», «прячет лицо» — нега, не печаль; проваленный бросок (банщик не заиграл) на её лицо не ложится */
+    const post = bedS || /близост|ласк|кожа горит|поцелу|нег[аиуе]\b|последней волне|отпускаешь себя|дрожь|обнимаешь его|прижимаешься|в его руках|в её руках|голая|нагая/i.test(txt);
+    if (post && !sexS) { const hard = /плачет|слёз|больно/i.test(txt); const ne2 = hard ? 'sad' : ne === 'angry' ? 'angry' : ne === 'sad' || ne === 'n' || !ne ? 'smile' : ne;
+      if (nu) nu.__emo = ne2; hu.__emo = hard ? 'sad' : 'smile'; }
+    else { if (nu) nu.__emo = ne; hu.__emo = sexS ? 'smile' : chk && chk.ok === false ? 'sad' : chk && chk.ok ? 'smile' : ne === 'joy' ? 'smile' : ne === 'angry' ? 'n' : ne; } } catch (e) {}
   /* Ник 13.12: «у мужика всегда одна голова — улыбка; у женщины эмоции ярче»: в постельном разговоре мужчины и женщины он улыбается всегда,
      её лицо идёт за разговором — её вопрос, её память, ответ на твои слова (C.sceneOf('pillow') кладёт g.plCur.emo); строки с горем и злостью — сильнее */
   try { if (bedS && !sexS && nu && nu.sex && nu.sex !== hero.sex) { const fu = hero.sex === 'f' ? hu : nu, mu0 = hero.sex === 'f' ? nu : hu, last = String(((lines || []).slice(-1)[0] || [])[1] || '');
