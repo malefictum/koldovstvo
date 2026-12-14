@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612141127"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612141127"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612141127"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612141127"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612141127"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612141305"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612141305"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612141305"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612141305"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612141305"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56202,6 +56202,7 @@ function paintPov(bgEl, H, L) { const SL = sexLen();
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tmp.width, tmp.height); tx.setTransform(LK, 0, 0, LK, 0, 0); tx.imageSmoothingQuality = 'high'; tx.drawImage(L.W0, 0, 0);
     warpBegin(tx); warpDrop(tx, B1.cx, B1.top, B1.bot, B1.rx, lx, ly, null, 0.12); warpDrop(tx, B2.cx, B2.top, B2.bot, B2.rx, rx2, ry2, null, 0.12); warpEll(tx, BEL[0], BEL[1], BEL[2], BEL[3], 0, be); warpEll(tx, HIPL[0], HIPL[1], HIPL[2], HIPL[3], 0, hl); warpEll(tx, HIPR[0], HIPR[1], HIPR[2], HIPR[3], 0, hr); warpFlush();
     x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(tmp, M, M - (window.__noUp ? 0 : up), WW, L.W0.height);   // __noUp — проверка: тело на месте, видно, что двигается само по себе
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return el;
 }
@@ -56417,6 +56418,7 @@ function paintRide(bgEl, H, LF, LA) { const SL = sexLen(), STILL = !!window.__ri
     if (window.__rdDebug) { const PL = (P, col) => { x.beginPath(); P.forEach(([u, v], i) => { const [px, py] = U(u, v); if (i) x.lineTo(ox + px, oy + py); else x.moveTo(ox + px, oy + py); }); x.closePath(); x.lineWidth = 4; x.strokeStyle = col; x.stroke(); };
       [FMK, TMK].forEach(Mk => { const c2 = document.createElement('canvas'); c2.width = WW; c2.height = WH; const q2 = c2.getContext('2d'); q2.drawImage(Mk, 0, 0); q2.globalCompositeOperation = 'source-in'; q2.fillStyle = 'rgba(255,30,50,0.55)'; q2.fillRect(0, 0, WW, WH); x.drawImage(c2, ox, oy); }); x.globalAlpha = 0.35; x.globalCompositeOperation = 'source-atop'; x.restore && 0; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
       const mc = document.createElement('canvas'); mc.width = man.width; mc.height = man.height; const mq = mc.getContext('2d'); mq.drawImage(man, 0, 0); mq.globalCompositeOperation = 'source-in'; mq.fillStyle = 'rgba(40,120,255,0.45)'; mq.fillRect(0, 0, mc.width, mc.height); x.drawImage(mc, ox + mx0, oy + my0, man.width * mS, man.height * mS); }
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return el; }
 /* Ник 13.12: «миссионерская, вид сверху: она лежит на столе (как у триньки), голова набок; ноги и руки чуть вздымаются и опускаются;
@@ -56537,6 +56539,7 @@ function paintSit(bgEl, H, F, K0, O) { O = O || {};
     /* он — передний план: живот и бёдра в тени, внизу кадра; там, где она садится, — тень гуще */
     if (window.__sitFG) { const yb = cut - y0, mx = (C1[0] + C2[0]) / 2 - x0; x.save();   /* Ник 13.12: «убери пока тёмное» — его передний план выключен (window.__sitFG — включить) */ x.filter = `blur(${Math.max(3, L * 0.02)}px)`; const g = x.createLinearGradient(0, yb - L * 0.16, 0, yb); g.addColorStop(0, 'rgba(70,45,30,0)'); g.addColorStop(0.45, 'rgba(60,38,26,0.85)'); g.addColorStop(1, 'rgba(30,18,12,0.97)'); x.fillStyle = g;
       x.beginPath(); x.ellipse(mx, yb + L * 0.05, BW * 0.75, Math.max(2, L * 0.17 - up * 0.3), 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); }
 /* Ник 13.12: «лёжа на животе, вид сверху его глазами» — голову с этого ракурса не поставить (видна макушка), кадр — от плеч.
@@ -56578,6 +56581,7 @@ function paintProne(bgEl, H, wu, K0, O) { O = O || {};
     { const gy = CRT[1] + L * (0.3 - 0.05 * dpt * LEN), w = BW * 0.06, yT = CRT[1] + L * 0.01, yB = gy; x.save(); x.filter = `blur(${Math.max(1.5, L * 0.005)}px)`; const gq = x.createLinearGradient(0, yT, 0, yB); gq.addColorStop(0, 'rgba(14,8,5,0.96)'); gq.addColorStop(0.75, 'rgba(10,6,4,0.94)'); gq.addColorStop(1, 'rgba(10,6,4,0)'); x.fillStyle = gq; x.beginPath(); x.moveTo(CRT[0] - w * 0.55, yB); x.lineTo(CRT[0] - w * 0.4, yT); x.lineTo(CRT[0] + w * 0.4, yT); x.lineTo(CRT[0] + w * 0.55, yB); x.closePath(); x.fill(); x.restore(); }
     x.drawImage(bc, 0, 0);
     x.restore();
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return true; }
 /* Ник 13.12: «робкая — схватилась за грудь»: стоит нагая, прикрывается руками; дыхание, переминается с ноги на ногу, голову чуть клонит и поднимает взгляд */
@@ -56687,6 +56691,7 @@ function paintShy(bgEl, H, F, K0, O) { O = O || {}; const K = Math.max(0.35, Mat
     if (F.man) { const z2 = st.zz || 0; x.save(); x.filter = 'brightness(0.72)'; x.translate(L * (window.__shMX || 0.05) + z2 * 0.3, -z2 * 0.4); x.drawImage(F.man, 0, 0); x.restore(); }
     { const z2 = st.zz || 0, sc = 1 + z2 / L * 0.6; x.translate(cx, F.bot); x.rotate(sw * 0.004); x.scale(sc, sc); x.translate(0, -z2 * 0.6); x.translate(-cx, -F.bot); } x.drawImage(bc, 0, 0);
     x.restore();
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); }
 function paintMiss(bgEl, H, F, K0, O) { O = O || {}; const FULL = !!O.full; window.__msF = {top: F.top, bot: F.bot, L: F.L, crotch: F.crotch, nip: F.nip};
@@ -56754,6 +56759,7 @@ function paintMiss(bgEl, H, F, K0, O) { O = O || {}; const FULL = !!O.full; wind
     /* его руки — на столе у её бёдер, пальцами к её голове; ходят с ним в такт */
     if (F.hands && window.__msHands) { const HK = L / F.hands.H0 * 1.0, hy = F.crotch + L * (window.__msHandY != null ? window.__msHandY : -0.1) - push * 1.2 - dpt * L * 0.02; [[-1, F.hands.L], [1, F.hands.R]].forEach(([sg, hc]) => { if (!hc) return; x.save(); x.translate(cx + sg * L * (window.__msHandX || 0.25), hy); x.rotate(Math.PI + sg * 0.12); x.scale(HK, HK); x.globalAlpha = 1; x.drawImage(hc, -hc.width / 2, -hc.height); x.restore(); }); }
     x.restore();
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return el; }
 function paintFours(bgEl, H, L) { const SL = sexLen();
@@ -56778,6 +56784,7 @@ function paintFours(bgEl, H, L) { const SL = sexLen();
     const gx = jig(st.gx, -bb * btx * 0.06, dt, 160, 0.14), gy = jig(st.gy, bb * bty * 0.05, dt, 200, 0.13), bl = jig(st.bl, bb * BLY[3] * 0.08, dt, 120, 0.15);   // ягодицы и живот — от шлепка
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tmp.width, tmp.height); tx.setTransform(LK, 0, 0, LK, 0, 0); tx.imageSmoothingQuality = 'high'; tx.drawImage(L.W0, 0, 0); warpBegin(tx); const DR = ([u0, u1, v0, v1], ddx, ddy, m) => warpDrop(tx, kr[2] * (u0 + u1) / 2, L.padT + kr[3] * v0, L.padT + kr[3] * v1, kr[2] * 0.62 * (u1 - u0), ddx, ddy, m); DR(GE.bf, sx, sy, FM); DR(GE.bn, sx2, sy2, FM); if (FM && FM.side) DR(FOURS_SIDE[L.fi].b, sx * 0.7, sy * 0.6, FM.side);   /* Ник 12.12: «левая грудь стоит» — обе груди отдельно */ warpEll(tx, BT[0], BT[1], btx, bty, gx, gy); if (L.fat) warpEll(tx, BLY[0], BLY[1], BLY[2], BLY[3], 0, bl, FM && FM.rear); if (slapAt(st.sv || (st.sv = {}), bb)) st.bj.v += kr[2] * 0.25 * (window.__f4Sway || 2) * ra; const bj = jig(st.bj, bb * kr[2] * 0.012 * (window.__f4Sway || 2), dt, 90, 0.16);   /* Ник 12.12: «понравилась плавность — прикрутить амплитуду, мягкость оставить»: размах вдвое, пружина та же */ warpEll(tx, kr[2] * 0.2, L.padT + kr[3] * 0.42, kr[2] * 0.3, kr[3] * 0.62, bj, -Math.abs(bj) * 0.15, FM && FM.rear);   /* Ник 12.12: «тело само от толчка — лёгкая вибрация сзади», но «руки жёсткие»: качается только зад и бёдра (мягкая область сзади), плечи и руки на месте */ warpFlush();
     x.setTransform(LK, 0, 0, LK, 0, 0); x.clearRect(0, 0, CW, CH); x.drawImage(L.man, ox + mx0 + push * 0.4 + WW * (window.__thAmp || 0.065) * ra * 0.6, oy + my0, mW, 1100 * mS);   /* Ник 12.12: «не надо чтобы так далеко отдалялся — писюна нету»: прижат как прежде, назад отходит втрое меньше */ x.drawImage(tmp, ox, oy, WW, WH);
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return el;
 }
@@ -56814,6 +56821,7 @@ function paintKneelBehind(bgEl, H, L) { const SL = sexLen();
       const gx = jig(st.gx, -bb * btx * 0.1, dt2, 110, 0.13), gy = jig(st.gy, bb * bty * 0.1, dt2, 130, 0.12), bl = jig(st.bl, bb * 0.25, dt2, 95, 0.14), bxx = jig(st.bx, bb * 0.2, dt2, 80, 0.15);
       if (BTp) { const tx2 = jig(st.tx || (st.tx = {p: 0, v: 0}), gx * 0.85, dt2, 70, 0.12), ty2 = jig(st.ty || (st.ty = {p: 0, v: 0}), gy * 0.85, dt2, 70, 0.12); warpEll(tkx, BTp[0] + btx * 0.8, BTp[1], btx * 1.1, bty * 1.1, gx, gy); warpEll(tkx, BTp[0] + btx * 1.0, BTp[1] + bty * 1.3, btx * 1.1, bty * 1.1, tx2, ty2); }   /* Ник 12.12: «нет волнообразных движений ягодиц»: удар — в ягодицу, от неё с запаздыванием в бедро ниже — волна */
       const BR2 = [L.kr[2] * 0.6, L.padT + L.kr[3] * 0.52, L.kr[2] * (L.fat ? 0.17 : 0.12), L.kr[3] * (L.fat ? 0.1 : 0.07)]; warpEll(tkx, BR2[0], BR2[1], BR2[2], BR2[3], bxx * BR2[2] * 0.25, bl * BR2[3] * 0.35); }   /* живот: вздрагивает вниз и чуть вперёд */ warpFlush(); x.drawImage(tmpK, -WW * 0.5 + (window.__noUp ? 0 : push * 0.35), -WH, WW, WH); x.restore();
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return el;
 }
@@ -56836,6 +56844,7 @@ function paintAstride(bgEl, H, L) { const SL = sexLen();
     const dtA = Math.min(0.05, (now - st.last) / 1000); st.ph += Math.min(0.06, (now - st.last) / 1000) / (window.__axP || 1.45) * (1 + (rs - 1) * 0.55) * sexArc(now).tempo; st.last = now; if (window.__kbPh != null) st.ph = window.__kbPh; const b = thrustK(st.ph) * ra * (0.75 + 0.25 * SL) * sexArc(now).amp, up = window.__noUp ? 0 : b * WH * 0.04;   /* Ник 12.12: «сверху — не сильно быстро скакала» — свой, более медленный такт */
     x.clearRect(0, 0, CW, CH); part(L.far, up); x.drawImage(L.man, 0, oy); wx.clearRect(0, 0, CW, CH); part(L.near, up, wx); warpBegin(wx); if (NP) { if (slapAt(st.sb || (st.sb = {}), b)) { st.n1.vy = (st.n1.vy || 0) - 0.8 * ra; st.n2.vy = (st.n2.vy || 0) - 0.7 * ra; } const AO = {f: L.fat ? 2.05 : 2.45, z: 0.17, G: 1.3, cx: 0.8}, [w1, q1] = bSim(st.n1, NR, 0, -up, dtA, {...AO, sg: -1}), [w2, q2] = bSim(st.n2, NR, 0, -up, dtA, {...AO, sg: 1, f: AO.f * 0.95});   /* Ник 12.12: грудь — масса на связках: тело вверх — грудь отстаёт, на верху хода по инерции подлетает и мягко гаснет; бок — на двойной частоте, сосок рисует петлю */ const AM = L.armF && {f: (X, Y) => L.armF.f((X - wx0) / ks, (Y - oy - wy0 + up) / ks), g: (X, Y) => L.armF.g((X - wx0) / ks, (Y - oy - wy0 + up) / ks)}; warpDrop(wx, NP[0][0], NP[0][1] - up - NR * 1.35, NP[0][1] - up + NR * 0.5, NR * 1.05, w1 * NR, q1 * NR * 1.15, AM); warpDrop(wx, NP[1][0], NP[1][1] - up - NR * 1.35, NP[1][1] - up + NR * 0.5, NR * 1.05, w2 * NR, q2 * NR * 1.15, AM); }   /* Ник 12.12: «сверху грудь неподвижна» — каждая грудь своя пружина: тело вверх — грудь отстаёт вниз */
     if (AB) { if (slapAt(st, b)) { st.gy.v += AB[3] * 1.9 * ra * SL; st.gx.v -= AB[2] * 0.8 * ra * SL; st.bl.v += AB[3] * 2.2 * ra * SL; } const gx = jig(st.gx, b * AB[2] * 0.04, dtA, 85, 0.22), gy = jig(st.gy, -b * AB[3] * 0.08, dtA, 95, 0.22), bl = jig(st.bl, 0, dtA, 95, 0.14);   /* Ник 12.12: «сверху почти нет ягодиц» — удар о него сильнее отдаётся в ягодицу, пружина мягче */ warpEll(wx, AB[0], AB[1] - up * 0.5, AB[2], AB[3], gx, gy, L.hipF && {f: (X, Y) => L.hipF.f((X - wx0) / ks, (Y - oy - wy0 + up * 0.5) / ks), g: (X, Y) => L.hipF.g((X - wx0) / ks, (Y - oy - wy0 + up * 0.5) / ks)}); if (L.fat && L.belly) warpEll(wx, wx0 + L.belly[0] * ks, oy + wy0 + L.belly[1] * ks - up, L.belly[2] * ks, L.belly[3] * ks, 0, bl * 0.7);   /* живот — у пупка, между руками (раньше съезжал к руке) */ }   /* ягодицы дрожат отдельно */ warpFlush(); x.drawImage(wcv, 0, 0);
+    try { if (el.__nlie) lieLit(el, cv); } catch (e) {}
     if (!DOLL_STILL) requestAnimationFrame(frame); };
   requestAnimationFrame(frame); return el;
 }
@@ -56914,7 +56923,7 @@ function mercDoll(m, W, H, flip) { if (!m || !IMG.heroes || !ATLAS) return null;
    живое дрожание. Лучина — тонко и часто, костёр — шире и медленнее, каменка — ровный красный жар. Ложится на любые фигуры и ракурсы
    (сбоку и сверху): это слой поверх всей сцены, а не кадр позы. На телефоне ночные сцены — текстом, слой не нужен. */
 function nightLight(bgEl, sc, sexS, bed) {
-  bgEl.querySelectorAll('.nlight').forEach(n => n.remove());
+  bgEl.querySelectorAll('.nlight').forEach(n => n.remove()); bgEl.__nl = null; if (bgEl.__nlo) { bgEl.__nlo.disconnect(); bgEl.__nlo = null; }
   if (!bgEl || innerWidth < 700) return;
   const id = (sc && sc.id) || '', bgk = String((sc && (sc.art || sc.bg)) || ''), txt = ((sc && sc.lines) || []).slice(-3).map(l => (l && l[1]) || '').join(' ');
   const veda = /^veda/.test(id) && window.__kldv && (() => { try { const g = window.__kldv.g(), v = g && g.veda; return !!(v && v.nightTxt && v.last === v.nightTxt); } catch (e) { return false; } })();
@@ -56922,21 +56931,84 @@ function nightLight(bgEl, sc, sexS, bed) {
   if (!night) return;
   const kind = /banya|bath|steam|бан/i.test(bgk + id) ? 'stove' : /camp|fire|koster|костр/i.test(bgk + id + txt) ? 'fire' : 'luchina';
   if (!document.getElementById('nlight-css')) { const st = document.createElement('style'); st.id = 'nlight-css'; st.textContent = `
-.nlight{position:absolute;inset:0;pointer-events:none;z-index:40}
+.nlight{position:absolute;inset:0;pointer-events:none;z-index:1}\n.sdoll.nlit{animation:nlDoll 1.7s steps(9,end) infinite}.sdoll.nlit.nlf{animation-duration:2.6s;animation-timing-function:ease-in-out}.sdoll.nlit.nls{animation:nlDollS 5s ease-in-out infinite}\n@keyframes nlDoll{0%{filter:brightness(1)}13%{filter:brightness(.9)}27%{filter:brightness(1.07)}41%{filter:brightness(.95)}58%{filter:brightness(1.03)}72%{filter:brightness(.9)}86%{filter:brightness(1.02)}100%{filter:brightness(1)}}@keyframes nlDollS{0%,100%{filter:brightness(.96)}50%{filter:brightness(1.03)}}
 .nlight .nd{position:absolute;inset:-4%;}
 .nlight .ng{position:absolute;inset:0;mix-blend-mode:screen}
 @keyframes nlLuch{0%{opacity:.92;transform:scale(1)}13%{opacity:.78;transform:scale(.985)}27%{opacity:1;transform:scale(1.01)}41%{opacity:.86}58%{opacity:.97;transform:scale(1.005)}72%{opacity:.8;transform:scale(.99)}86%{opacity:.95}100%{opacity:.92;transform:scale(1)}}
 @keyframes nlFire{0%{opacity:.85;transform:scale(1)}30%{opacity:1;transform:scale(1.03)}55%{opacity:.8;transform:scale(.98)}80%{opacity:.95;transform:scale(1.02)}100%{opacity:.85;transform:scale(1)}}
 @keyframes nlStove{0%,100%{opacity:.9}50%{opacity:1}}
 @keyframes nlOut{to{opacity:0}}`; document.head.appendChild(st); }
-  const P = kind === 'fire' ? {x: 50, y: 92, c: '255,150,60', r: 52, dark: .88, anim: 'nlFire 2.6s ease-in-out infinite'} : kind === 'stove' ? {x: 12, y: 78, c: '255,90,40', r: 50, dark: .84, anim: 'nlStove 5s ease-in-out infinite'}
-    : {x: sexS ? 14 : 22, y: 36, c: '255,185,100', r: 44, dark: .9, anim: 'nlLuch 1.7s steps(9,end) infinite'};
+  /* Ник 14.12: «местоположение лучины может меняться от дома к дому, как и костра — не фиксировано»: место огня — по зерну дома (место + фон сцены) */
+  let sd = 2166136261; try { const g = window.__kldv && window.__kldv.g(); const t = String((g && (g.loc || '')) + '|' + bgk + '|' + kind); for (let i = 0; i < t.length; i++) { sd ^= t.charCodeAt(i); sd = Math.imul(sd, 16777619); } } catch (e) {} sd >>>= 0;
+  const rr = k => ((sd >>> (k * 5)) % 1000) / 1000, side = rr(1) < 0.5;
+  const P = kind === 'fire' ? {x: 32 + 36 * rr(0), y: 92, c: '255,150,60', r: 52, dark: .88, anim: 'nlFire 2.6s ease-in-out infinite'} : kind === 'stove' ? {x: side ? 6 + 8 * rr(0) : 86 + 8 * rr(0), y: 74 + 8 * rr(2), c: '255,90,40', r: 50, dark: .84, anim: 'nlStove 5s ease-in-out infinite'}
+    : sexS ? {x: side ? 5 + 12 * rr(0) : 83 + 12 * rr(0), y: 6 + 8 * rr(2), c: '255,185,100', r: 48, dark: .9, anim: 'nlLuch 1.7s steps(9,end) infinite'}   /* Ник 14.12: в близости лучина — сбоку и высоко: свет по косой сверху вниз, низ тел уходит в тень */
+    : {x: side ? 8 + 22 * rr(0) : 70 + 22 * rr(0), y: 30 + 12 * rr(2), c: '255,185,100', r: 44, dark: .9, anim: 'nlLuch 1.7s steps(9,end) infinite'};
+  bgEl.__nl = {x: P.x / 100, y: P.y / 100, kind, c: P.c.split(',').map(Number)};
+  /* позы близости рисуются своими холстами (каждый кадр заново) — свет на них кладём живым слоем поверх (см. nightLie) */
+  try { const ob = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('sdoll') && n.classList.contains('lie')) setTimeout(() => { try { nightLie(bgEl, n); } catch (e) { if (C.BF_DEBUG) console.error(e); } }, 0); });
+    ob.observe(bgEl, {childList: true}); bgEl.__nlo = ob; bgEl.querySelectorAll('.sdoll.lie').forEach(n => setTimeout(() => { try { nightLie(bgEl, n); } catch (e) {} }, 0)); } catch (e) {}
   const L = document.createElement('div'); L.className = 'nlight';
   L.innerHTML = `<div class="nd" style="background:radial-gradient(circle at ${P.x}% ${P.y}%, rgba(${P.c},.06) 0%, rgba(24,11,4,.42) ${Math.round(P.r * .38)}%, rgba(8,4,1,${P.dark}) ${P.r}%, rgba(4,2,0,.94) 100%);animation:${P.anim};transform-origin:${P.x}% ${P.y}%"></div>`
     + `<div class="ng" style="background:radial-gradient(circle at ${P.x}% ${P.y}%, rgba(${P.c},.65) 0%, rgba(${P.c},.25) ${Math.round(P.r * .4)}%, rgba(${P.c},0) ${Math.round(P.r * .9)}%);animation:${P.anim};animation-delay:-.4s;transform-origin:${P.x}% ${P.y}%"></div>`
     + (kind !== 'stove' ? `<div class="nf" style="position:absolute;left:calc(${P.x}% - ${kind === 'fire' ? 26 : 5}px);top:calc(${P.y}% - ${kind === 'fire' ? 40 : 16}px);width:${kind === 'fire' ? 52 : 10}px;height:${kind === 'fire' ? 44 : 20}px;border-radius:50% 50% 45% 45%;background:radial-gradient(ellipse at 50% 70%, rgba(255,250,220,.95) 0%, rgba(255,200,110,.85) 35%, rgba(255,120,40,.0) 75%);filter:blur(.6px);animation:${P.anim};transform-origin:50% 90%"></div>` : '');
   if (getComputedStyle(bgEl).position === 'static') bgEl.style.position = 'relative';
   bgEl.appendChild(L);
+}
+/* Ник 14.12: «лучина должна всегда освещать объект — условно контуры там, где она горит».
+   Свет по контуру спрайта без карт нормалей: альфа, размытая в «рельеф» (поле высот), даёт нормаль N у каждого пикселя;
+   свет L — от точки огня в сцене (лучина, костёр, печь) к пикселю. Яркость = ночная тень (холодная) + тёплый N·L с затуханием по расстоянию
+   + контровой свет у края со стороны огня. Запекается в заготовку куклы (дыхание её только сдвигает), мерцание — яркостью всей фигуры. */
+function nightDoll(bgEl, el, cvs) {
+  const nl = bgEl.__nl; if (!nl || !el.isConnected) return; const br = bgEl.getBoundingClientRect(), er = el.getBoundingClientRect(); if (er.width < 4 || er.height < 4) return;
+  const lxS = br.left + nl.x * br.width, lyS = br.top + nl.y * br.height;
+  const base = cvs[0], W = base.width, Hc = base.height, kx = W / er.width, ky = Hc / (er.height || 1);   // экран → пиксели заготовки (высота заготовки — как у видимой части)
+  const lx = (lxS - er.left) * kx, ly = (lyS - er.top) * kx, lz = 0.2 * W;   // огонь чуть впереди фигуры
+  const R = Hc * 2.4, [cr, cg, cb] = nl.c, wr = cr / 255, wg = cg / 255, wb = cb / 255;
+  const ab = document.createElement('canvas'); ab.width = W; ab.height = Hc; const ax = ab.getContext('2d', {willReadFrequently: true});
+  ax.filter = 'blur(' + Math.max(2, Math.round(W * 0.035)) + 'px)'; ax.drawImage(base, 0, 0); ax.filter = 'none';
+  const A = ax.getImageData(0, 0, W, Hc).data; ax.clearRect(0, 0, W, Hc); ax.filter = 'blur(' + Math.max(1, Math.round(W * 0.006)) + 'px)'; ax.drawImage(base, 0, 0); ax.filter = 'none';
+  const F = ax.getImageData(0, 0, W, Hc).data;   /* рельеф складок — по яркости рисунка (светлое выпуклое, тёмная складка — впадина), как Height/Luminance в Laigter */
+  const hgt = (x, y) => { const j = ((y < 0 ? 0 : y >= Hc ? Hc - 1 : y) * W + (x < 0 ? 0 : x >= W ? W - 1 : x)) * 4; return A[j + 3] / 255 + (F[j + 3] > 200 ? 0.22 * (F[j] * 0.3 + F[j + 1] * 0.59 + F[j + 2] * 0.11) / 255 : 0); }, S = Math.max(2, Math.round(W * 0.012));
+  const AMB = nl.kind === 'fire' ? 0.31 : 0.27,   /* Ник 14.12: «где тень — больше затемнение, переход темнее» */ AT = [0.72, 0.76, 0.95];   // ночь — холодная и тёмная
+  for (const cv of cvs) { if (!cv || !cv.width) continue; const x2 = cv.getContext('2d', {willReadFrequently: true}), w2 = Math.min(W, cv.width), h2 = Math.min(Hc, cv.height), im = x2.getImageData(0, 0, w2, h2), d = im.data;
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { const i = (y * w2 + x) * 4; if (d[i + 3] < 8) continue;
+      let nx = (hgt(x - S, y) - hgt(x + S, y)) * 2.2, ny = (hgt(x, y - S) - hgt(x, y + S)) * 2.2, nz = 0.55; const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
+      let vx = lx - x, vy = ly - y; const vz = lz, dist = Math.hypot(vx, vy, vz); vx /= dist; vy /= dist; const vzn = vz / dist;
+      const ndl = Math.max(0, nx * vx + ny * vy + nz * vzn), att = 0.55 + 0.45 / (1 + (dist / R) * (dist / R));   // лучина всегда достаёт до фигуры: свет слабеет с расстоянием, но не гаснет
+      const rim = (1 - nz) * (1 - nz) * Math.max(0, (nx * vx + ny * vy) / Math.max(0.2, Math.hypot(nx, ny))) * att * 2.4;
+      const L = ndl * att * 1.25 + rim;   /* Ник 14.12: «в одежде чуток подсветить» */
+      d[i] = Math.min(255, d[i] * (AMB * AT[0] + L * wr)); d[i + 1] = Math.min(255, d[i + 1] * (AMB * AT[1] + L * wg)); d[i + 2] = Math.min(255, d[i + 2] * (AMB * AT[2] + L * wb)); }
+    x2.putImageData(im, 0, 0); }
+  el.classList.add('nlit'); if (nl.kind === 'fire') el.classList.add('nlf'); if (nl.kind === 'stove') el.classList.add('nls');
+}
+/* Ник 14.12: «на голых телах затенение не применилось» — позы близости рисуются заново каждый кадр, запечь свет в заготовку нельзя.
+   Здесь — живой слой: сама фигура приглушена в ночь (фильтр холста), а поверх, режимом «экран», — контровой свет по краю со стороны огня
+   (UV-сдвиг: непрозрачное здесь, прозрачное на шаг к огню) и мягкий тёплый перелив по телу от огня к тени. Пересчёт ~10 раз в секунду — за движением. */
+function nightLie(bgEl, el) {
+  const nl = bgEl.__nl, cv = el.querySelector('canvas'); if (!nl || !cv || el.__nlie) return; el.__nlie = 1; el.classList.add('nlit'); if (nl.kind === 'fire') el.classList.add('nlf'); if (nl.kind === 'stove') el.classList.add('nls');
+  const x = cv.getContext('2d'); if (!x.__nlc) { const o = x.clearRect; x.clearRect = function () { cv.__fresh = 1; return o.apply(this, arguments); }; x.__nlc = 1; }
+}
+/* Ник 14.12: «при движении белый силуэт шлейфом и лаги» — свет больше не отдельным слоем с опозданием: кладётся прямо в кадр позы,
+   в конце её же отрисовки (тот же кадр, без размытия). Кладётся только на свежеочищенный кадр — дважды не темнеет */
+const LIT_T = [null, null];
+function lieLit(el, cv) {
+  if (!cv.__fresh) return; cv.__fresh = 0; const bgEl = el.parentElement, nl = bgEl && bgEl.__nl; if (!nl || !el.__nlie) return;
+  const W = cv.width, H = cv.height; if (!W || !H) return; for (let i = 0; i < 2; i++) { if (!LIT_T[i]) LIT_T[i] = document.createElement('canvas'); if (LIT_T[i].width !== W || LIT_T[i].height !== H) { LIT_T[i].width = W; LIT_T[i].height = H; } }
+  const br = bgEl.__nlR && bgEl.__nlR.t > performance.now() - 500 ? bgEl.__nlR : (bgEl.__nlR = {r: bgEl.getBoundingClientRect(), e: cv.getBoundingClientRect(), t: performance.now()}), er = br.e, k = W / (er.width || 1);
+  const lx = (br.r.left + nl.x * br.r.width - er.left) * k, ly = (br.r.top + nl.y * br.r.height - er.top) * k; let dx = lx - W / 2, dy = ly - H / 2; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  if (dy > -0.55) { dy = -0.55; dx = Math.sign(dx || 1) * Math.sqrt(1 - dy * dy); }   /* свет всегда по косой сверху: низ — в тени */
+  const gx0 = W / 2 + dx * W * 0.55, gy0 = H / 2 + dy * H * 0.55, gx1 = W / 2 - dx * W * 0.45, gy1 = H / 2 - dy * H * 0.45, c = nl.c, col = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const x = cv.getContext('2d'), a = LIT_T[0].getContext('2d'), b = LIT_T[1].getContext('2d');
+  // ночь и тень: умножение (только по телу) — у огня приглушено, к теневой стороне всё темнее и холоднее
+  a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'source-in'; let g = a.createLinearGradient(gx0, gy0, gx1, gy1);
+  g.addColorStop(0, 'rgb(142,132,121)'); g.addColorStop(0.45, 'rgb(106,101,108)'); g.addColorStop(1, 'rgb(30,30,46)');   /* Ник 14.12: «чуууть лучше осветить» */ a.fillStyle = g; a.fillRect(0, 0, W, H);
+  // свет: тёплый перелив по телу + контровая кромка со стороны огня (UV-сдвиг)
+  b.globalCompositeOperation = 'copy'; b.drawImage(cv, 0, 0); b.globalCompositeOperation = 'destination-out'; b.drawImage(cv, -dx * Math.max(1.5, W * 0.004), -dy * Math.max(1.5, W * 0.004));
+  b.globalCompositeOperation = 'source-in'; b.fillStyle = col(0.5); b.fillRect(0, 0, W, H);   /* кромка тише — без засвета по контуру */
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = 'none'; x.globalCompositeOperation = 'multiply'; x.drawImage(LIT_T[0], 0, 0);
+  a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'source-in'; g = a.createLinearGradient(gx0, gy0, gx1, gy1); g.addColorStop(0, col(0.5)); g.addColorStop(0.5, col(0.18)); g.addColorStop(1, col(0)); a.fillStyle = g; a.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'screen'; x.drawImage(LIT_T[0], 0, 0); x.drawImage(LIT_T[1], 0, 0); x.restore();
 }
 function paintSceneDolls(sface, sc, chk, lines) {
   const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; const PHONE = innerWidth < 700;   /* на телефоне кукол нет — только портрет собеседника из куклы */
@@ -57066,6 +57138,7 @@ function paintSceneDolls(sface, sc, chk, lines) {
       if (l >= 0) { const back = c0.__flip ? r : l, rx = (r - l) * 0.28; BT = {x: back + (c0.__flip ? -rx * 0.75 : rx * 0.75), y: yy, rx, ry: ch * 0.07, dir: c0.__flip ? 1 : -1, gx: {p: 0, v: 0}, gy: {p: 0, v: 0}}; let wb0 = ''; try { wb0 = C.buildOf(g, (hero.sex === 'f' ? hero : (nu && nu.ref) || nu)) || ''; } catch (e) {} if (FAT(wb0)) { BT.bl = {p: 0, v: 0}; BT.bx = (l + r) / 2 + (c0.__flip ? -1 : 1) * (r - l) * 0.12; BT.by = ch * 0.53; } } } catch (e) {}
     DOLL_ANIM.add({el, cv, src, head, cw, ch, sh, sy, OH, BB, BT, t0: now, last: now, ph: Math.random(), cyc: 0, depth: 1, pmul: 1, nextSigh: now + 12000 + Math.random() * 15000, x: 0, v: 0, kick: (() => { const k0 = 0.35 + Math.random() * 0.25 + (moodS === 'heart' ? 0.2 : moodS === 'smile' ? 0.1 : 0), id = (fem && cls) + '|' + (hero && hero.id), T = (DOLL_KICK[id] || 0); DOLL_KICK[id] = Date.now(); return Date.now() - T < 20000 ? k0 * 0.3 : k0; })(),   /* Ник 11.12: «при нажатии на разговор грудь сильно прыгает — амплитуды меньше»: толчок мягче, а при каждой новой реплике той же сцены — едва заметный */   /* Ник 11.12 (вечер, по записи пяти сил): толчок каждый раз при появлении — между «заметнее» и «сильно»; на радости и влюблённости — сильнее */
       P: sexS && nu && !fem ? 1.45 - 0.55 * HT : BRE[0], amp: BRE[1] - 1,   /* ускорена только героиня (Ник: «вдвое быстрее именно её») */ spike: SPIKE, sex: sexS && !!nu, sway: 0, bk: sexS && nu && fem ? 1 + 1.4 * HT : 1,   /* Ник 11.12: «покачивание не надо» — только вверх-вниз */ soft: ADULT ? 0.2 : 0.32});
+    if (bgEl.__nl) setTimeout(() => { try { nightDoll(bgEl, el, [src, head]); } catch (e) { if (C.BF_DEBUG) console.error(e); } }, 0);   /* Ник 14.12: лучина всегда освещает фигуру — по контуру, со стороны огня */
     dollLoop(); return {el, src}; };
   /* Ник 12.12: позиции близости — «мужчина сзади, женщина спиной к нему» (оба смотрят в одну сторону, он за ней); вторая — он лежит, она сверху (ждёт листов);
      две женщины — лицом друг к другу, как было */
@@ -58607,17 +58680,50 @@ function mapFigs() {
   MAP_FIGS = {key, list}; return list;
 }
 const FIG_POS = [[[0, 0]], [[-0.3, -0.05], [0.3, 0.05]], [[0, -0.12], [-0.42, 0.06], [0.42, 0.06]], [[-0.22, -0.14], [0.26, -0.12], [-0.46, 0.08], [0.48, 0.1]]];
+/* Ник 14.12: «фигурка отбрасывает тень от солнца». Восход и закат — по времени года и месяцу (три месяца в сезоне):
+   зима 8 → 17·16·17, весна 7 → 17·18·19, лето 6 → 20·21·20, осень 7 → 19·18·17; ночь — когда солнца нет.
+   Солнце идёт с востока через юг на запад, тень — от фигурки на север малым кругом (утром на запад, в полдень на север, вечером на восток);
+   длина — по высоте солнца (зимой низкое — тень долгая, летом в полдень — короткая). В непогоду тень бледнее. */
+const SUN_RISE = {winter: 8, spring: 7, summer: 6, autumn: 7}, SUN_SET = {winter: [17, 16, 17], spring: [17, 18, 19], summer: [20, 21, 20], autumn: [19, 18, 17]}, SUN_EL = {winter: 15, spring: 38, summer: 58, autumn: 30};
+function sunNow(hr, wx) {
+  if (!g) return null; const se = (C.seasonOf && C.seasonOf(g)) || 'summer'; let mi = 1; try { if (C.CAMPS[g.camp] && C.CAMPS[g.camp].free && C.seasonDay) mi = Math.min(2, Math.floor((C.seasonDay(g) - 1) / 30)); } catch (e) {}
+  const h = ((hr != null ? hr : (C.hourOf ? C.hourOf(g) : 12)) % 24 + 24) % 24, r0 = SUN_RISE[se] || 6, s0 = (SUN_SET[se] || [20, 20, 20])[mi]; if (h <= r0 || h >= s0) return null;
+  const t = (h - r0) / (s0 - r0), sh = Math.sin(Math.PI * t), el = Math.max(4, (SUN_EL[se] || 40) * sh) * Math.PI / 180, L = Math.max(0.45, Math.min(3.2, 1 / Math.tan(el)));
+  const az = (90 + 180 * t + 180) * Math.PI / 180, w = wx || (C.weather ? C.weather(g) : 'clear'), wk = /cloud|rain|fog|snow|blizz|down/.test(w || '') ? 0.35 : 1;
+  return {t, se, ux: Math.sin(az), uy: -Math.cos(az), L, a: 0.42 * Math.min(1, sh * 4) * wk, wk};
+}
+/* тень фигурки: сама фигурка, сплющенная на землю по солнцу (рисуется во вспомогательный холст и кладётся чёрным, полупрозрачно) */
+let SUN_OFF = null;
+function sunShadow(draw, fx, fy, H, sun, hexS) {
+  if (!sun || sun.a < 0.02) return; const W = Math.ceil(H * 1.4), Hh = Math.ceil(H * 1.25); if (W < 4 || Hh < 4 || W > 2000 || Hh > 2000) return;
+  const ox0 = fx - W / 2, oy0 = fy - Hh * 0.92; if (!SUN_OFF) SUN_OFF = document.createElement('canvas'); if (SUN_OFF.width < W || SUN_OFF.height < Hh) { SUN_OFF.width = Math.max(SUN_OFF.width, W); SUN_OFF.height = Math.max(SUN_OFF.height, Hh); }
+  const o = SUN_OFF.getContext('2d'), keep = ctx; o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, W, Hh); o.translate(-(fx - W / 2), -(fy - Hh * 0.92));
+  ctx = o; try { ctx.save(); draw(); ctx.restore(); } catch (e) {} finally { ctx = keep; }
+  /* точка опоры тени — настоящие ступни: нижний непрозрачный ряд фигурки в холсте (центр — по ширине этого ряда) */
+  try { const D = o.getImageData(0, 0, W, Hh).data; let by = -1; for (let y = Hh - 1; y >= 0 && by < 0; y--) for (let x = 0; x < W; x += 2) if (D[(y * W + x) * 4 + 3] > 90) { by = y; break; }
+    if (by > 0) fy = oy0 + by - 1; } catch (e) {}
+  /* Ник 14.12: «тень — лишь прозрачное затемнение за фигуркой, длина в рамках гекса»: длина — от трети до целого гекса по высоте солнца */
+  const Ln = Math.max(0, Math.min(1, (sun.L - 0.45) / 2.75)), LL = hexS ? hexS * (0.35 + 0.65 * Ln) / Math.max(1, H) : sun.L, c = -sun.ux * LL, d = -sun.uy * LL * 0.6;
+  ctx.save(); ctx.translate(fx, fy); ctx.transform(1, 0, c, d, 0, 0); ctx.translate(-fx, -fy); ctx.globalAlpha = sun.a; ctx.filter = 'brightness(0) blur(' + Math.max(0.8, H * 0.01).toFixed(1) + 'px)';
+  ctx.drawImage(SUN_OFF, 0, 0, W, Hh, ox0, oy0, W, Hh); ctx.restore();
+}
+/* лёгкое тонирование мира от солнца: заря и закат — тёпло-рыжие, полдень — светлый, зима — прохладнее */
+function sunTint(x, W, H, sun) {
+  if (!sun) return; const dawn = 1 - Math.min(1, Math.min(sun.t, 1 - sun.t) * 5), col = dawn > 0.02 ? `rgba(255,${Math.round(150 + 60 * (1 - dawn))},${Math.round(90 + 80 * (1 - dawn))},${(0.16 * dawn + 0.05).toFixed(3)})` : sun.se === 'winter' ? 'rgba(190,210,255,.07)' : 'rgba(255,244,215,.06)';
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'soft-light'; x.fillStyle = col; x.fillRect(0, 0, W, H); x.restore();
+}
 function drawMapFigs(x2, pp, s, moving) {
   if (!IMG.heroes || !ATLAS.heroes) return false;
   const figs = mapFigs(); if (!figs.length) return false;
   const pos = FIG_POS[figs.length - 1], H = s * (figs.some(u => u.mount) ? 1.45 : 1.6), face = (WM.face || 1) < 0 ? -1 : 1;
-  x2.beginPath(); x2.ellipse(pp.x, pp.y + s * 0.55, s * (0.35 + 0.22 * figs.length), s * 0.2, 0, 0, Math.PI * 2); x2.fillStyle = 'rgba(0,0,0,.35)'; x2.fill();
+  x2.beginPath(); x2.ellipse(pp.x, pp.y + s * 0.55, s * (0.35 + 0.22 * figs.length), s * 0.2, 0, 0, Math.PI * 2); x2.fillStyle = WM && WM.sun ? 'rgba(0,0,0,.2)' : 'rgba(0,0,0,.35)'; x2.fill();
   const order = figs.map((u, i) => ({u, d: pos[i]})).sort((a, b) => a.d[1] - b.d[1]);
   // каждая фигурка — со своим save/restore в finally: сбой одной не оставляет холст карты испорченным (Ник 25.11, сеть: «карта крашится»)
   const keep = [ctx, geo]; let drawn = 0;
   try { ctx = x2; geo = {s: H / 2.15};
     order.forEach(({u, d}) => { u.face = face; u.pose = moving && !u.mount ? 'walk' : 'stand';
       const p = {x: pp.x + d[0] * s * face, y: pp.y + s * 0.55 + d[1] * s - geo.s * 0.5};
+      const sun = WM && WM.sun; if (sun) try { sunShadow(() => { if (!(u.mount && drawMounted(u, p, H))) drawHero(u, p, H); }, p.x, p.y + geo.s * 0.5, H * (u.mount ? 1.3 : 1.05), sun, s); } catch (e) {}
       ctx.save(); try { let done = u.mount ? drawMounted(u, p, H) : false; if (!done) { ctx.restore(); ctx.save(); done = drawHero(u, p, H) !== false; } if (done) drawn++; } catch (e) {} finally { ctx.restore(); } });
   } finally { [ctx, geo] = keep; }
   return drawn > 0; // ни одной фигурки не вышло — пусть рисуется простая фишка отряда
@@ -58626,6 +58732,7 @@ function drawMapFigs(x2, pp, s, moving) {
 function presentWorld() {
   if (!WM || !WM.bcv || !$('#wmap')) return; const x2 = WM.ctx, s = WM.s, now = performance.now();
   x2.save(); x2.setTransform(1, 0, 0, 1, 0, 0); x2.clearRect(0, 0, WM.cv.width, WM.cv.height); x2.drawImage(WM.bcv, 0, 0); x2.restore();
+  try { WM.sun = sunNow(WM.clockH != null ? WM.clockH : null); sunTint(x2, WM.cv.width, WM.cv.height, WM.sun); } catch (e) { WM.sun = null; }
   let pp = wxy(g.pos.c, g.pos.r), moving = false;
   if (WM.tok) { const t = Math.min(1, (now - WM.tok.t0) / WM.tok.dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     pp = {x: WM.tok.a.x + (WM.tok.b.x - WM.tok.a.x) * e, y: WM.tok.a.y + (WM.tok.b.y - WM.tok.a.y) * e - Math.sin(t * Math.PI * 3) * s * 0.06}; moving = t < 1; if (!moving) WM.tok = null; }
@@ -59384,7 +59491,8 @@ function frameDraw(noFollow, now) {
 }
 let DRAW_MS = 0; // сколько заняла последняя отрисовка поля — по ней редкие «живые» перерисовки сбавляют ход
 let DRAWN = 0, INDRAW = false;
-function drawField(noFollow) { const t0df = performance.now(); DRAWN++; const in0 = INDRAW; INDRAW = true; try { return battle ? fwView(battle, () => drawField0(noFollow)) : drawField0(noFollow); } finally { INDRAW = in0; if (!WARM.on) { DRAW_MS = performance.now() - t0df; warmKick(); } } }
+function battleSun(S) { try { if (!S || !S.field || (S.field.bf && S.field.bf.kind === 'dungeon') || S.field.night || (S.wx && S.wx.night)) return null; const now = performance.now(); if (S.__sunT && now - S.__sunT < 2000) return S.__sun0; S.__sunT = now; S.__sun0 = sunNow(null, S.wx && S.wx.kind); return S.__sun0; } catch (e) { return null; } }
+function drawField(noFollow) { const t0df = performance.now(); DRAWN++; const in0 = INDRAW; INDRAW = true; if (battle) battle.__sun = battleSun(battle); try { const r = battle ? fwView(battle, () => drawField0(noFollow)) : drawField0(noFollow); if (battle && battle.__sun && ctx && cv) sunTint(ctx, cv.width, cv.height, battle.__sun); return r; } finally { INDRAW = in0; if (!WARM.on) { DRAW_MS = performance.now() - t0df; warmKick(); } } }
 /* прогрев поля (Ник 30.11: «первый шаг героя дёргается», «скорость критична»): пока игрок думает, поле по кускам рисуется в запасной холст
    при других положениях камеры — так заранее собираются куски земли, избы со срезами и сжатые спрайты. Камера потом едет по готовому. */
 const WARM = {key: '', i: 0, pts: null, on: false, t: 0, cv: null};
@@ -61003,6 +61111,7 @@ function drawUnit0(u) {
   if (aK.includes('sly')) ctx.globalAlpha *= 0.6; /* невидим, затаился, размыт — фигурка полупрозрачна */
   if (aK.includes('fear')) ctx.translate(Math.sin(performance.now() / 28) * Math.max(1, s * 0.035), 0); /* страх — дрожь */
   const H0 = s * 2.15 * (u.scale || 1);
+  if (!u.dead && !u.down && !SIL_NOW && u.look && IMG.heroes && S && S.__sun) try { sunShadow(() => { if (!(u.mount && drawMounted(u, p, H0))) drawHero(u, p, H0); }, p.x, p.y + s * 0.45, H0 * (u.mount ? 1.3 : 1.05), S.__sun, s); } catch (e) {}
   if (u.mount && u.look && IMG.heroes && !u.dead && !u.down && drawMounted(u, p, H0)) { /* верхом */ }
   else if (u.look && IMG.heroes && drawHero(u, p, H0)) { /* нарисован из нового набора */ }
   else if (u.art && IMG.heroes && ATLAS.heroes[u.art + '_stand']) {
