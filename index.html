@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142314"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142314"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142314"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142314"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142314"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612142318"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612142318"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612142318"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612142318"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612142318"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58694,23 +58694,29 @@ function sunNow(hr, wx) {
 }
 /* тень фигурки: сама фигурка, сплющенная на землю по солнцу (рисуется во вспомогательный холст и кладётся чёрным, полупрозрачно) */
 let SUN_OFF = null;
-function sunShadow(draw, fx, fy, H, sun, hexS) {
+/* Ник 14.12: «что-то случилось с частотой кадра на открытой местности» — тень дешевле: ступни ищем один раз на бойца (чтение пикселей
+   с видеокарты — дорогое), силуэт — заливкой в том же холсте (без фильтров и размытия на каждом кадре) */
+const SUN_FEET = new Map();
+function sunShadow(draw, fx, fy, H, sun, hexS, key) {
   if (!sun || sun.a < 0.02) return; const W = Math.ceil(H * 1.4), Hh = Math.ceil(H * 1.25); if (W < 4 || Hh < 4 || W > 2000 || Hh > 2000) return;
   const ox0 = fx - W / 2, oy0 = fy - Hh * 0.92; if (!SUN_OFF) SUN_OFF = document.createElement('canvas'); if (SUN_OFF.width < W || SUN_OFF.height < Hh) { SUN_OFF.width = Math.max(SUN_OFF.width, W); SUN_OFF.height = Math.max(SUN_OFF.height, Hh); }
-  const o = SUN_OFF.getContext('2d'), keep = ctx; o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, W, Hh); o.translate(-(fx - W / 2), -(fy - Hh * 0.92));
+  const o = SUN_OFF.getContext('2d'), keep = ctx; o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, W, Hh); o.translate(-ox0, -oy0);
   ctx = o; try { ctx.save(); draw(); ctx.restore(); } catch (e) {} finally { ctx = keep; }
-  /* точка опоры тени — настоящие ступни: нижний непрозрачный ряд фигурки в холсте (центр — по ширине этого ряда) */
-  try { const D = o.getImageData(0, 0, W, Hh).data; let by = -1; for (let y = Hh - 1; y >= 0 && by < 0; y--) for (let x = 0; x < W; x += 2) if (D[(y * W + x) * 4 + 3] > 90) { by = y; break; }
-    if (by > 0) fy = oy0 + by - 1; } catch (e) {}
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-in'; o.fillStyle = '#000'; o.fillRect(0, 0, W, Hh); o.globalCompositeOperation = 'source-over';
+  /* точка опоры тени — настоящие ступни: нижний непрозрачный ряд фигурки; ищется один раз на бойца и размер */
+  const fk = key != null ? key + '|' + Math.round(H) : null; let rel = fk != null ? SUN_FEET.get(fk) : undefined;
+  if (rel === undefined) { rel = 0; try { const D = o.getImageData(0, 0, W, Hh).data; let by = -1; for (let y = Hh - 1; y >= 0 && by < 0; y--) for (let x = 0; x < W; x += 2) if (D[(y * W + x) * 4 + 3] > 90) { by = y; break; }
+      if (by > 0) rel = (oy0 + by - 1 - fy) / H; } catch (e) {} if (fk != null) { if (SUN_FEET.size > 600) SUN_FEET.clear(); SUN_FEET.set(fk, rel); } }
+  fy += rel * H;
   /* Ник 14.12: «тень — лишь прозрачное затемнение за фигуркой, длина в рамках гекса»: длина — от трети до целого гекса по высоте солнца */
   const Ln = Math.max(0, Math.min(1, (sun.L - 0.45) / 2.75)), LL = hexS ? hexS * (0.35 + 0.65 * Ln) / Math.max(1, H) : sun.L, c = -sun.ux * LL, d = -sun.uy * LL * 0.6;
-  ctx.save(); ctx.translate(fx, fy); ctx.transform(1, 0, c, d, 0, 0); ctx.translate(-fx, -fy); ctx.globalAlpha = sun.a; ctx.filter = 'brightness(0) blur(' + Math.max(0.8, H * 0.01).toFixed(1) + 'px)';
+  ctx.save(); ctx.translate(fx, fy); ctx.transform(1, 0, c, d, 0, 0); ctx.translate(-fx, -fy); ctx.globalAlpha = sun.a;
   ctx.drawImage(SUN_OFF, 0, 0, W, Hh, ox0, oy0, W, Hh); ctx.restore();
 }
 /* лёгкое тонирование мира от солнца: заря и закат — тёпло-рыжие, полдень — светлый, зима — прохладнее */
-function sunTint(x, W, H, sun) {
-  if (!sun) return; const dawn = 1 - Math.min(1, Math.min(sun.t, 1 - sun.t) * 5), col = dawn > 0.02 ? `rgba(255,${Math.round(150 + 60 * (1 - dawn))},${Math.round(90 + 80 * (1 - dawn))},${(0.16 * dawn + 0.05).toFixed(3)})` : sun.se === 'winter' ? 'rgba(190,210,255,.07)' : 'rgba(255,244,215,.06)';
-  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'soft-light'; x.fillStyle = col; x.fillRect(0, 0, W, H); x.restore();
+function sunTint(x, W, H, sun) {   /* лёгкое тонирование — простой полупрозрачной заливкой (без режимов смешивания: на слабых видеокартах они дороги) */
+  if (!sun) return; const dawn = 1 - Math.min(1, Math.min(sun.t, 1 - sun.t) * 5), col = dawn > 0.02 ? `rgba(255,${Math.round(140 + 60 * (1 - dawn))},${Math.round(70 + 80 * (1 - dawn))},${(0.1 * dawn + 0.03).toFixed(3)})` : sun.se === 'winter' ? 'rgba(170,195,255,.05)' : 'rgba(255,236,190,.035)';
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = col; x.fillRect(0, 0, W, H); x.restore();
 }
 function drawMapFigs(x2, pp, s, moving) {
   if (!IMG.heroes || !ATLAS.heroes) return false;
@@ -58723,7 +58729,7 @@ function drawMapFigs(x2, pp, s, moving) {
   try { ctx = x2; geo = {s: H / 2.15};
     order.forEach(({u, d}) => { u.face = face; u.pose = moving && !u.mount ? 'walk' : 'stand';
       const p = {x: pp.x + d[0] * s * face, y: pp.y + s * 0.55 + d[1] * s - geo.s * 0.5};
-      const sun = WM && WM.sun; if (sun) try { sunShadow(() => { if (!(u.mount && drawMounted(u, p, H))) drawHero(u, p, H); }, p.x, p.y + geo.s * 0.5, H * (u.mount ? 1.3 : 1.05), sun, s); } catch (e) {}
+      const sun = WM && WM.sun; if (sun) try { sunShadow(() => { if (!(u.mount && drawMounted(u, p, H))) drawHero(u, p, H); }, p.x, p.y + geo.s * 0.5, H * (u.mount ? 1.3 : 1.05), sun, s, 'm' + (u.id || u.name)); } catch (e) {}
       ctx.save(); try { let done = u.mount ? drawMounted(u, p, H) : false; if (!done) { ctx.restore(); ctx.save(); done = drawHero(u, p, H) !== false; } if (done) drawn++; } catch (e) {} finally { ctx.restore(); } });
   } finally { [ctx, geo] = keep; }
   return drawn > 0; // ни одной фигурки не вышло — пусть рисуется простая фишка отряда
@@ -61111,7 +61117,7 @@ function drawUnit0(u) {
   if (aK.includes('sly')) ctx.globalAlpha *= 0.6; /* невидим, затаился, размыт — фигурка полупрозрачна */
   if (aK.includes('fear')) ctx.translate(Math.sin(performance.now() / 28) * Math.max(1, s * 0.035), 0); /* страх — дрожь */
   const H0 = s * 2.15 * (u.scale || 1);
-  if (!u.dead && !u.down && !SIL_NOW && u.look && IMG.heroes && S && S.__sun) try { sunShadow(() => { if (!(u.mount && drawMounted(u, p, H0))) drawHero(u, p, H0); }, p.x, p.y + s * 0.45, H0 * (u.mount ? 1.3 : 1.05), S.__sun, s); } catch (e) {}
+  if (!u.dead && !u.down && !SIL_NOW && u.look && IMG.heroes && S && S.__sun) try { sunShadow(() => { if (!(u.mount && drawMounted(u, p, H0))) drawHero(u, p, H0); }, p.x, p.y + s * 0.45, H0 * (u.mount ? 1.3 : 1.05), S.__sun, s, 'b' + u.id); } catch (e) {}
   if (u.mount && u.look && IMG.heroes && !u.dead && !u.down && drawMounted(u, p, H0)) { /* верхом */ }
   else if (u.look && IMG.heroes && drawHero(u, p, H0)) { /* нарисован из нового набора */ }
   else if (u.art && IMG.heroes && ATLAS.heroes[u.art + '_stand']) {
