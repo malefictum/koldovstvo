@@ -46421,7 +46421,15 @@ FX.mokosh_pokrov = (S, u, s) => { const L = u.level || 1; allies(S, u, u, 3).for
 FX.svarog_ogonyok = (S, u, s) => { allies(S, u, u, 2).forEach(x => { x.torch = true; x.nightSight = Math.max(x.nightSight || 0, 6); }); say(S, 'Над своими загорается огонёк Сварога — светло, как от факела.'); };
 FX.svarog_zakalit = (S, u, s, t) => { const x = ally1(u, t); add(x, 'tempered', 99, {atk: 1, dmg: 1}); say(S, `${x.name}: оружие закалено — +1 к атаке и урону.`); };
 FX.svarog_zhar_gorna = (S, u, s) => { const L = u.level || 1; allies(S, u, u, 3).forEach(x => { const v = R.dice('2d8') + L; x.thp = Math.max(x.thp || 0, v); say(S, `${x.name}: жар горна — ${v} временных хитов.`, 'heal'); }); };
-FX.svarog_mech = (S, u, s) => { add(u, 'svarogSword', dur(s, u) + 5, {atk: 3, dmgDice: '2d6'}); say(S, `${u.name}: в руке огненный меч Сварога — +3 к атаке, +2d6 огнём.`); };
+FX.svarog_mech = (S, u, s) => { add(u, 'svarogSword', dur(s, u) + 5, {atk: 3, dmgDice: '2d6'}); say(S, `${u.name}: в руке огненный меч Сварога — +3 к атаке, +2d6 огнём; кого рубит — вспыхивает, и пламя лижет врагов рядом.`); };
+/* Ник 15.12: «оставь меч, но пусть палит» — как Солнцелом: каждое попадание огненным мечом вспыхивает, и всех врагов рядом с целью
+   обжигает на 1d6. Божественный огонь своих не трогает. */
+{ const dh0 = B.dmgHook; B.dmgHook = function (S, u, t, ranged, i, sneaky) { const d = dh0 ? dh0.apply(this, arguments) : 0;
+  try { if (!ranged && u && t && u.fx && u.fx.svarogSword && !u._svBurst) { const near = S.units.filter(x => x !== t && x.side !== u.side && live(x) && !x.down && B.dist(x, t) <= 1);
+      if (near.length) { u._svBurst = 1; try { const parts = near.map(x => { const f = R.dice('1d6'); B.damage(S, x, f, 'меч Сварога', u); return `${x.name} ${f}`; });
+        B.log(S, `Меч Сварога вспыхивает — пламя обжигает стоящих рядом: ${parts.join(', ')}.`, 'hit', 'вспышка меча: 1d6 огнём врагам рядом с целью, своих не трогает'); } finally { delete u._svBurst; } } } } catch (e) {}
+  return d; }; }
+try { const sp = DATA.spellById && DATA.spellById.svarog_mech; if (sp && !/вспыхивает/.test(sp.effect)) sp.effect = 'В руке жреца — огненный меч Сварога: +3 к атаке, урон 2d6 огнём вплотную; каждое попадание вспыхивает и обжигает врагов рядом с целью на 1d6 (своих не трогает). 10 ходов.'; } catch (e) {}
 FX.stribog_svist = (S, u, s, t) => { const x = ally1(u, t); add(x, 'whistle', 2, {steps: 2}); say(S, `${x.name}: свист ветра — +2 шага.`); };
 FX.stribog_zaschita_ot_stihiy = (S, u, s) => allies(S, u, u, 2).forEach(x => { add(x, 'elemWard', Math.max(10, (fx(x, 'elemWard') || {}).n || 0)); say(S, `${x.name}: защита от стихий — огонь, холод и молния на треть слабее.`); });
 FX.stribog_veshniy_veter = (S, u, s) => { const L = u.level || 1; allies(S, u, u, 3).forEach(x => heal(S, x, R.dice('2d6') + L, 'вешний ветер')); };
@@ -53635,7 +53643,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612152111"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612152111"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612152111"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612152111"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612152111"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612152308"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612152308"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612152308"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612152308"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612152308"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
