@@ -53643,7 +53643,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612152308"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612152308"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612152308"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612152308"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612152308"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612152312"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612152312"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612152312"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612152312"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612152312"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54776,6 +54776,7 @@ function showMenu() {
    ${(dwScan(), C.adultUnlocked && C.adultUnlocked()) ? `<div class="mset"><span title="Ночи, ласки, взгляды и вольные речи — подробно. Без этого: короткое «ночь прошла»">Взрослый режим</span><span class="seg">${[['on', 'включён'], ['off', 'выключен']].map(([k, t]) => `<button class="${((() => { try { return localStorage.getItem('kldv-adult') === 'on'; } catch (e) { return false; } })() ? 'on' : 'off') === k ? 'on' : ''}" data-adult="${k}">${t}</button>`).join('')}</span></div>` : ''}
    <div class="mset"><span>Советы бывалого</span><span class="seg">${[['on', 'давать'], ['off', 'не нужно']].map(([k, t]) => `<button class="${(tipsOff() ? 'off' : 'on') === k ? 'on' : ''}" data-tips="${k}">${t}</button>`).join('')}</span></div>
    <div class="mset"><span class="note">Игра сохраняется сама после каждой сцены, дороги и боя.${trialLevel() ? ` Новые герои садятся за стол сразу ${trialLevel()}-го уровня.` : ''}</span></div>
+   <div class="mset"><span class="note" style="opacity:.7">Malefictum и Veda. Veda — ИИ-соавтор. Права на игру принадлежат Malefictum.</span></div>
    <div class="mmenu" style="margin-top:6px"><button class="btn" id="m-dump"><span class="ui-i i-keep"></span>Сохранение в файл<small>чтобы прислать разработчику</small></button><button class="btn" id="m-new"><span class="ui-i i-ev_danger"></span>Начать кампанию заново<small>прогресс будет потерян</small></button></div>`, 'sm');
   $('#m-call').onclick = () => callHero(); $('#m-chron').onclick = () => showChron(g ? g.chron : loadChron()); $('#m-pool').onclick = () => showPool();
   $('#m-title').onclick = () => { closeModal(); showTitle(); };
@@ -55524,8 +55525,8 @@ function showTitle() {
    </div>` : `<p class="note" style="text-align:center">Все пять саг в пути. Чтобы начать новую, оставьте одну из них — герои останутся с вами.</p>`}
    <nav class="tlinks">${FS_OK() ? `<button id="t-fs" data-act="fs">${FS_ON() ? 'Обычный экран' : 'Во весь экран'}</button>` : ''}<button id="t-pool">Мои герои${(() => { const n = poolLoad().filter(h => !h.dead && !h._retired).length; return n ? ` <span class="kcount">${n}</span>` : ''; })()}</button>${window.Cloud ? `<button id="t-cloud" title="Вход и сохранения в облаке">${esc(cloudLabel())}</button>` : ''}<button id="t-xfer" title="Играть с другого браузера или устройства: перенести героев и саги">Перенос</button></nav>
    <div class="tver" style="text-align:center;opacity:.55;font-size:.8em;margin-top:10px">${esc(verText())}</div>
-   <div class="tauth" style="text-align:center;margin-top:8px;line-height:1.35"><div style="opacity:.8;font-size:.9em;letter-spacing:.04em">Malefictum и Veda</div><div style="opacity:.5;font-size:.72em">Veda — ИИ-соавтор. Права на игру принадлежат Malefictum.</div></div>
-  </div></div>`;   /* Ник 15.12: «наши имена — внизу заглавного меню» */
+   <div class="tauth" style="text-align:center;margin-top:8px;line-height:1.35"><div style="opacity:.8;font-size:.9em;letter-spacing:.04em">Malefictum и Veda</div></div>
+  </div></div>`;   /* Ник 15.12: «наши имена — внизу заглавного меню»; пояснение про ИИ — в настройках (меню игры) */
   const root = $('#main');
   $('#t-pool').onclick = () => showPool();
   { const fb = $('#t-free'); if (fb) fb.onclick = () => bootLoad(() => { setSaga(FREE_I); const s0 = loadSave(); if (s0) { g = s0; return afterLoad(); } startChapter('free'); }); }
