@@ -12090,3 +12090,91 @@ if (C.tfFlirt) { const tf0 = C.tfFlirt; C.tfFlirt = function (g, hh, at, pid) { 
       if (sex === 'f') { const fake = {id: at + '|' + pid, tf: at + '|' + pid, sex: 'f', hid: hh.id, at}; WB = Math.max(-3, Math.min(3, C.kvWantFit(g, hh, fake))); } } } catch (e) { WB = 0; }
   try { return tf0.apply(this, arguments); } finally { WB = 0; } }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* kv_preg2.js */
+/* Колдовство — беременность героини, четыре поправки (Ник 15.12, разбор сейва Малефикты: понесла от банщика, а журнал молчал).
+   1. ПРИЗНАКИ. Двадцать дней тишины — долго: с 10–14-го дня героиня сама замечает — утром мутит, тянет на солёное, «запаздывает».
+      Только ей самой, заметкой (Ник 27.11: в чужих разговорах ни намёка). Прямая весть — как прежде, на 20-й день.
+   2. ОТЕЦ-БАНЩИК. Банщик живой, местный, с именем — записывается отцом. Придёт весть — героиня скажет ему, когда будет там же;
+      он ответит по-своему: женатый — испугается и откупится, вольный — признает. В родах: «Отец — такой-то».
+   3. ПОСТОЯННОЕ «ХОЧУ РЕБЁНКА». Рядом с дневной кнопкой — «всегда»: держится, пока сама не сменишь; дневная — передумать на одну ночь.
+      Без «всегда» — как решено 9.12: по умолчанию «беречься».
+   4. ШАНС ПРИ «ХОЧУ». Удвоение при одном-двух из ста почти ничего не давало: при «хочу» к обычному броску — свой, заметный
+      (в плодные дни, «думает о любимом», — вчетверо). Отвар пустоцвета сильнее всего — как было. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C; if (!R || !C || !C.kvMaybeKid) return;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const pk = (L, s) => L[hsh(s) % L.length];
+const first = n => String(n || '').split(' ')[0];
+const K = C.KV_PREG2 = {YES_BASE: 0.12, FERT_MUL: 4, SIGN1: [10, 14], SIGN2: [15, 18], PAY: 3000};
+const fams = g => Object.values(((g && g.w2kids) || {}).fam || {}).filter(F => F && F.kv);
+const heroById = (g, id) => (g && g.heroes ? C.alive(g) : []).find(x => x.id === id) || null;
+const fill = (t, h) => (C.kvFill ? C.kvFill(t, {h}) : t);
+
+/* ---------- 3. постоянное «хочу ребёнка» ---------- */
+const STD = {no: 'беречься', fate: 'как выйдет', yes: 'хочу ребёнка'};
+const applyStd = (g, h) => { if (!g || !h || h.sex !== 'f' || !h.kidWishStd || h.kidWishStd === 'no') return; if (h.kidWishDay === day(g)) return; h.kidWish = h.kidWishStd; h.kidWishDay = day(g); };
+const applyAll = g => { try { (g && g.heroes ? C.alive(g) : []).forEach(h => applyStd(g, h)); } catch (e) {} };
+if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h) { applyStd(g, h); return ka0.apply(this, arguments); }; }
+const NIGHT = /^(Остаться на ночь|Остаться дома на ночь|Провести ночь|Заночевать у|Пойти с ним|[^:]{1,30}: позвать молодца|[^:]{1,30}: к знатным гулякам|[^:]{1,30}: к вышибале|[^:]{1,30}: подкатить к вышибале|[^:]{1,30}: заиграть с банщиком)/;
+const NIGHTBTN = /этой ночью — (беречься|как выйдет|хочу ребёнка) \(сменить на/;
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { applyAll(g); const sc = so0.apply(this, arguments);
+  try { if (!sc || !Array.isArray(sc.choices)) return sc;
+    /* дневной кнопки нет, а ночь в сцене есть (её добавили поверх — героиня не успела спросить себя): ставим дневную сами */
+    if (!sc.choices.some(c => c && NIGHTBTN.test(c.label || '')) && !g.net) { const at = sc.choices.findIndex(c => c && NIGHT.test(c.label || c.t || ''));
+      let skip = false; if (id === 'kv_local' && C.kvLocOf) { const r = C.kvLocOf(g, g.kvCur); if (r && r.sex !== 'm') skip = true; }
+      const W = (C.alive(g) || []).filter(h => h.sex === 'f' && h.kind !== 'merc' && !h.lich);
+      if (at >= 0 && W.length && !skip && C.hkWish && C.hkSet && C.HK_LBL) W.forEach((h, k) => { const w = C.hkWish(h), nx = w === 'no' ? 'yes' : w === 'yes' ? 'fate' : 'no';
+        sc.choices.splice(at + k, 0, {i: 912000 + k, t: '', free: 1, own: h.id, label: `${W.length > 1 ? h.name + ': ' : ''}этой ночью — ${C.HK_LBL[w]} (сменить на «${C.HK_LBL[nx]}»)`,
+          do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); C.hkSet(hh, nx, g2); C.note(g2, `${hh.name}: этой ночью — ${C.HK_LBL[nx]}.`); return id; }}); }); }
+    const idx = []; sc.choices.forEach((c, i) => { if (c && NIGHTBTN.test(c.label || '')) idx.push(i); }); if (!idx.length) return sc;
+    for (let j = idx.length - 1; j >= 0; j--) { const c = sc.choices[idx[j]], h = (g.heroes || []).find(x => x.id === c.own); if (!h) continue; const cur = h.kidWishStd || 'no', nx = cur === 'no' ? 'yes' : cur === 'yes' ? 'fate' : 'no';
+      const multi = idx.length > 1;
+      sc.choices.splice(idx[j] + 1, 0, {i: 911000 + j, t: '', free: 1, own: h.id, label: `${multi ? h.name + ': ' : ''}всегда — ${STD[cur]} (сменить на «${STD[nx]}»)`,
+        do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); if (!hh) return id; hh.kidWishStd = nx; hh.kidWish = nx; hh.kidWishDay = day(g2); C.note(g2, `${hh.name}: теперь всегда — ${STD[nx]}, пока сама не передумает.`); return id; }}); } } catch (e) {}
+  return sc; };
+if (C.heroStatus) { const hst = C.heroStatus; C.heroStatus = function (g, h) { applyStd(g, h); const out = hst.apply(this, arguments) || [];
+  try { if (Array.isArray(out) && h && h.sex === 'f' && h.kidWishStd && h.kidWishStd !== 'no') out.push({t: 'всегда: ' + STD[h.kidWishStd], cls: '', why: 'Так решено надолго — пока сама не сменит в сцене, где ночь.'}); } catch (e) {}
+  return out; }; }
+
+/* ---------- 4 и 2. шанс при «хочу»; отец — банщик ---------- */
+const wantsKid = (g, h) => { try { return !!(h && h.sex === 'f' && C.hkWish && C.hkWish(h) === 'yes' && !(C.cupOn ? C.cupOn(g, h) : h.noKidTo && day(g) <= h.noKidTo)); } catch (e) { return false; } };
+const mk0 = C.kvMaybeKid;
+C.kvMaybeKid = function (g, h, o, force) { applyStd(g, h); let r = mk0.apply(this, arguments);
+  try { if (!r && !force && o && o.p && o.p.sex === 'm' && wantsKid(g, h)) { const fert = C.hcFertile && C.hcFertile(g, h); const p = K.YES_BASE * (fert ? K.FERT_MUL : 1);
+      if (R.rand() < Math.min(0.9, p)) r = mk0.call(this, g, h, o, true); }
+    if (r && typeof r === 'object' && r.kv && r.kv.mom === 'hero' && r.kv.father === 'none' && o && o.kind === 'bansh' && o.p && o.p.n) {
+      r.kv.father = 'bansh'; r.sp = {n: o.p.n, sex: 'm', ppl: (r.sp && r.sp.ppl) || 'nolgrim'}; r.kv.bansh = {n: o.p.n, at: g.loc, wed: o.married != null ? !!o.married : hsh(o.p.n + g.loc) % 3 !== 0}; } } catch (e) {}
+  return r; };
+
+/* ---------- 1. признаки до вести; 2. сказать банщику ---------- */
+const S1 = ['Утром {h} мутит — от запаха каши, от дыма, от всего. К полудню отпускает, а на душе неспокойно.',
+  '{h} просыпается с тяжёлой головой, и от вида еды её воротит. «Съела что-то», — думает она. Или не что-то.',
+  'Третье утро подряд {h} выходит за угол, чтобы её никто не видел. Потом долго умывается холодной водой.'];
+const S2 = ['{h} ловит себя на том, что ест солёные огурцы прямо из кадки, пальцами. И считает дни: запаздывает.',
+  'Грудь у {h} налилась и ноет, а того, что должно прийти в свой срок, всё нет. Она молчит и считает.',
+  '{h} засыпает посреди дня, где присела. Тянет то на кислое, то на солёное. Счёт дней не сходится.'];
+const TELL_WED = ['{b} бледнеет и оглядывается на дверь: «Тише ты… У меня жена, детишки». Суёт тебе в руку кошель: «Возьми. На дитя. И чтоб никто не знал, чьё». Больше он к тебе не выходит.',
+  '{b} долго молчит, мнёт веник в руках: «Жена убьёт. И меня, и тебя». Потом тише: «Серебро дам. Сколько надо. Только молчи».'];
+const TELL_FREE = ['{b} сперва не верит, потом садится прямо на мокрую лавку: «Моё, значит». И вдруг улыбается во весь рот: «Будет мальчишка — научу парить. Девчонка — тоже научу». Обещает заходить.',
+  '{b} гладит тебя по плечу распаренной ладонью: «Не брошу. Не жена ты мне — так хоть дитю буду отцом». Говорит без красивых слов, но видно: не врёт.'];
+const nodeName = (g, at) => { try { return ((((C.CAMPS[g.camp] || {}).map || {}).nodes || {})[at] || {}).name || ''; } catch (e) { return ''; } };
+const daily = g => { try { if (!g || !g.w2kids || g.kvP2D === day(g)) return; g.kvP2D = day(g); const d = day(g);
+  fams(g).forEach(F => { const P = F.kvPreg; if (!P || F.kv.mom !== 'hero') return; const h = heroById(g, F.hero); if (!h) return;
+    const k1 = K.SIGN1[0] + hsh(F.id + P.start) % (K.SIGN1[1] - K.SIGN1[0] + 1), k2 = K.SIGN2[0] + hsh(F.id + P.start + 'b') % (K.SIGN2[1] - K.SIGN2[0] + 1);
+    if (!P.told && !P.sg1 && d >= P.start + k1) { P.sg1 = d; C.note(g, fill(pk(S1, F.id + 's1'), h)); }
+    if (!P.told && !P.sg2 && d >= P.start + k2) { P.sg2 = d; C.note(g, fill(pk(S2, F.id + 's2'), h)); }
+    const B = F.kv.bansh; if (B && P.told && !B.said && g.loc === B.at) { B.said = d; const L = B.wed ? TELL_WED : TELL_FREE;
+      C.note(g, fill(`${h.name} говорит банщику ${B.n}, что ждёт от него дитя. `, h) + pk(L, F.id + 'tell').replace(/\{b\}/g, first(B.n)));
+      if (B.wed) g.purse = (g.purse || 0) + K.PAY; else F.kv.fatherKnows = 1; } }); } catch (e) {} };
+C.kvPreg2Daily = daily;
+['pass', 'rest'].forEach(fn => { if (C[fn]) { const f0 = C[fn]; C[fn] = function (g) { const r = f0.apply(this, arguments); daily(g); return r; }; } });
+/* в вести — кто отец, если банщик */
+if (C.note) { const n0 = C.note; let inN = 0; C.note = function (g, t) { const r = n0.apply(this, arguments);
+  try { if (!inN && g && typeof t === 'string' && /под сердцем — ребёнок/.test(t)) { const F = fams(g).find(f => f.kv.mom === 'hero' && f.kvPreg && f.kv.bansh && f.kvPreg.told === day(g) && !f.kv.bansh.noted);
+      if (F) { F.kv.bansh.noted = 1; inN = 1; try { n0.call(this, g, `Отец — банщик ${F.kv.bansh.n}${nodeName(g, F.kv.bansh.at) ? ' (' + nodeName(g, F.kv.bansh.at) + ')' : ''}. Ему ещё предстоит узнать.`); } finally { inN = 0; } } } } catch (e) {}
+  return r; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
