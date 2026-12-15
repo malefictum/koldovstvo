@@ -12147,11 +12147,13 @@ C.kvMaybeKid = function (g, h, o, force) { applyStd(g, h); let r = mk0.apply(thi
   try { if (!r && !force && o && o.p && o.p.sex === 'm' && wantsKid(g, h)) { const fert = C.hcFertile && C.hcFertile(g, h); const p = K.YES_BASE * (fert ? K.FERT_MUL : 1);
       if (R.rand() < Math.min(0.9, p)) r = mk0.call(this, g, h, o, true); }
     if (r && typeof r === 'object' && r.kv && r.kv.mom === 'hero' && r.kv.father === 'none' && o && o.kind === 'bansh' && o.p && o.p.n) {
-      r.kv.father = 'bansh'; r.sp = {n: o.p.n, sex: 'm', ppl: (r.sp && r.sp.ppl) || 'nolgrim'}; r.kv.bansh = {n: o.p.n, at: g.loc, wed: o.married != null ? !!o.married : hsh(o.p.n + g.loc) % 3 !== 0}; } } catch (e) {}
+      const wed = o.married != null ? !!o.married : hsh(o.p.n + g.loc) % 3 !== 0; r.kv.bansh = {n: o.p.n, at: g.loc, wed};
+      /* Ник 15.12: банщики почти все женаты и на стороне дитя не признают — в записи «отец неизвестен»; знает только она. Вольный — признаёт */
+      if (!wed) { r.kv.father = 'bansh'; r.sp = {n: o.p.n, sex: 'm', ppl: (r.sp && r.sp.ppl) || 'nolgrim'}; } } } catch (e) {}
   return r; };
 
 /* ---------- 1. признаки до вести; 2. сказать банщику ---------- */
-const S1 = ['Утром {h} мутит — от запаха каши, от дыма, от всего. К полудню отпускает, а на душе неспокойно.',
+const S1 = ['Утром {h} встаёт, и её тут же мутит — от запаха каши, от дыма, от всего. К полудню отпускает, а на душе неспокойно.',
   '{h} просыпается с тяжёлой головой, и от вида еды её воротит. «Съела что-то», — думает она. Или не что-то.',
   'Третье утро подряд {h} выходит за угол, чтобы её никто не видел. Потом долго умывается холодной водой.'];
 const S2 = ['{h} ловит себя на том, что ест солёные огурцы прямо из кадки, пальцами. И считает дни: запаздывает.',
@@ -12175,6 +12177,6 @@ C.kvPreg2Daily = daily;
 /* в вести — кто отец, если банщик */
 if (C.note) { const n0 = C.note; let inN = 0; C.note = function (g, t) { const r = n0.apply(this, arguments);
   try { if (!inN && g && typeof t === 'string' && /под сердцем — ребёнок/.test(t)) { const F = fams(g).find(f => f.kv.mom === 'hero' && f.kvPreg && f.kv.bansh && f.kvPreg.told === day(g) && !f.kv.bansh.noted);
-      if (F) { F.kv.bansh.noted = 1; inN = 1; try { n0.call(this, g, `Отец — банщик ${F.kv.bansh.n}${nodeName(g, F.kv.bansh.at) ? ' (' + nodeName(g, F.kv.bansh.at) + ')' : ''}. Ему ещё предстоит узнать.`); } finally { inN = 0; } } } } catch (e) {}
+      if (F) { F.kv.bansh.noted = 1; inN = 1; try { n0.call(this, g, `Отец — банщик ${F.kv.bansh.n}${nodeName(g, F.kv.bansh.at) ? ' (' + nodeName(g, F.kv.bansh.at) + ')' : ''}. ${F.kv.bansh.wed ? 'Он женат — вряд ли признает.' : 'Ему ещё предстоит узнать.'}`); } finally { inN = 0; } } } } catch (e) {}
   return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
