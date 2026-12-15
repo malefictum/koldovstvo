@@ -2297,7 +2297,7 @@ S_.cast = function (S, u, s, target) {
   u.power -= cost; S.acted = true; u.pose = 'cast';
   const dc = S_.dc ? S_.dc(s, u) : 10 + 2 * s.circle + mod + (u.dcBonus || 0);
   B.log(S, G.N ? G.N.cast(S, u, s) : `${u.name} творит «${s.name}».`, 'spell', `«${s.name}»: ${cost} Силы`);
-  B.fx(S, {kind: 'cast', el: G.N && G.N.element ? G.N.element(s) : 'arcane', from: {c: u.c, r: u.r}, to: target && target.c != null ? {c: target.c, r: target.r} : {c: u.c, r: u.r}, shape: s.area && s.area.shape, size: s.area && s.area.size, heal: s.kind.includes('heal') && !s.kind.includes('damage'), drain: s.kind.includes('heal') && s.kind.includes('damage'), self: S_.targetMode(s) === 'self'});
+  B.fx(S, {kind: 'cast', el: G.N && G.N.element ? G.N.element(s) : 'arcane', from: {c: u.c, r: u.r}, to: target && target.c != null ? {c: target.c, r: target.r} : {c: u.c, r: u.r}, shape: s.area && s.area.shape, size: s.area && s.area.size, heal: s.kind.includes('heal') && !s.kind.includes('damage'), drain: s.kind.includes('heal') && s.kind.includes('damage'), self: S_.targetMode(s) === 'self', sid: s.id || s.name, sname: s.name, seff: s.effect, school: s.school, circle: s.circle, skind: s.kind});
   /* заклинатель выкрикивает слова силы — облачко как в комиксах */
   B.fx(S, {kind: 'shout', from: {c: u.c, r: u.r}, to: {c: u.c, r: u.r}, text: s.runes ? s.runes.replace(/\s+/g, ' ').trim() + '!' : s.name + '!', school: s.school, side: u.side});
   // срыв: если по заклинателю ударили в этот ход — не моделируем, срыв по ранению при сотворении: проверка, если ниже трети хитов
@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612152019"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612152019"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612152019"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612152019"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612152019"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612152032"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612152032"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612152032"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612152032"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612152032"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -59223,6 +59223,25 @@ let hover = null;
 /* вспышки боя: стрелы, удары, чары по стихиям */
 const FXC = {fire: ['#fff1a8', '#ff9a2e', '#d2361a'], ice: ['#ffffff', '#a8e2ff', '#3f8fe0'], storm: ['#ffffff', '#cfe3ff', '#6f8fff'], poison: ['#eaffb0', '#8fdc4a', '#3c7d22'],
   holy: ['#ffffff', '#ffe58a', '#e0a92a'], dark: ['#f0d8ff', '#a45cff', '#2c0b45'], wind: ['#ffffff', '#d8eeee', '#7aa'], earth: ['#f3dfb0', '#b98a4a', '#5a3d1e'], arcane: ['#ffffff', '#c8a8ff', '#6a3fe0'], heal: ['#ffffff', '#c9ffb0', '#4fbf4a']};
+/* Ник 15.12: «своя графика заклинаний — как ты чувствуешь». У каждого заклинания свой облик: форма (снаряд, луч, столп, дождь с неба,
+   волна, рой, путы, порча, оберег, призыв, морок), цвет стихии с оттенком школы, знак школы у заклинателя и своё зерно —
+   число искр, их ход и завиток, чтобы два заклинания одной стихии не были близнецами. */
+const SCH_TINT = {holy: '#ffe9a0', necro: '#7dffcf', black: '#ff4d5e', druid: '#9fe36a', astro: '#9fb4ff', alchem: '#ffb15a', song: '#e3a0ff', white: '#bfe3ff'};
+const fxHash = t => { let h = 2166136261; t = String(t || ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; return h >>> 0; };
+const FX_LOOK = new Map();
+function fxLook(f) { const key = f.sid || ''; if (!key) return null; let L = FX_LOOK.get(key); if (L) return L;
+  const e = String((f.sname || '') + ' ' + (f.seff || '')).toLowerCase(), kd = f.skind || [], dmg = kd.includes && kd.includes('damage'), h = fxHash(key);
+  const form = /град|дожд|метеор|звездопад|камнепад|с неба|ливень/.test(e) ? 'rain' : /луч|копь[её] света|взгляд/.test(e) ? 'beam' : /столп|колонн|столб/.test(e) ? 'pillar'
+    : /рой|насеком|пчёл|пчел|мух|саранч|ос[ыа]? /.test(e) ? 'swarm' : /пут[аы]|корн|лоз|оплета|сковыва|паутин|цеп/.test(e) ? 'bind' : /волн|кольц|ударн|сотряс|раскат/.test(e) ? 'wave'
+    : /призыв|призва|вызыва|подним[ае]т мертв|поднять/.test(e) ? 'summon' : /страх|ужас|сон|усып|морок|очаров|приворож|смятен|безум|наваждение/.test(e) ? 'mind'
+    : /прокля|порч|сглаз|недуг|хвор|чахот|слабост|немочь/.test(e) ? 'curse' : /щит|защит|оберег|кольчуг|бронь|заслон|покров/.test(e) ? 'ward'
+    : /благослов|сил[аеу] |ярост|ускор|крепост|бодрост|доблест/.test(e) && !dmg ? 'buff' : dmg ? (h % 5 === 0 ? 'beam' : 'bolt') : 'buff';
+  L = {form, n: 6 + h % 9, spin: ((h >>> 4) % 7 - 3) * 0.6, wob: 0.2 + ((h >>> 8) % 5) * 0.12, sz: 0.85 + ((h >>> 11) % 6) * 0.07, tw: (h >>> 14) % 3, tint: SCH_TINT[f.school] || null, sch: f.school || ''};
+  FX_LOOK.set(key, L); if (FX_LOOK.size > 600) FX_LOOK.delete(FX_LOOK.keys().next().value); return L; }
+/* знак школы у рук заклинателя: тонкий круг и свой рисунок внутри */
+function fxSigil(x, y, r, a, col, sch, rot) { ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, r * 0.09); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+  const n = sch === 'holy' ? 8 : sch === 'astro' ? 5 : sch === 'black' ? 3 : sch === 'necro' ? 6 : sch === 'druid' ? 4 : sch === 'alchem' ? 3 : 6, inner = sch === 'black' ? -1 : 1;
+  ctx.beginPath(); for (let i = 0; i <= n; i++) { const t = i / n * 6.2832 * (sch === 'astro' ? 2 : 1), rr = r * (sch === 'astro' || sch === 'holy' ? (i % 2 ? 0.45 : 0.82) : 0.78); const px = Math.cos(t) * rr, py = Math.sin(t) * rr * inner; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); ctx.restore(); }
 let fxRaf = 0;
 function fxDur(f) { return f.kind === 'slash' ? 340 : f.kind === 'shot' ? 400 : f.kind === 'shout' ? 1900 : 1150; }
 /* выкрик заклинателя: облачко с хвостиком над головой, цвет — школы */
@@ -59493,6 +59512,39 @@ function drawFx() {
     if (f.el === 'storm') { if (k < 0.55 && Math.floor(k * 20) % 2 === 0) { ctx.strokeStyle = C[0]; ctx.lineWidth = s * 0.08; ctx.shadowColor = C[2]; ctx.shadowBlur = s * 0.5; ctx.beginPath(); ctx.moveTo(ax, ay);
         for (let i = 1; i < 8; i++) { const t = i / 8; ctx.lineTo(ax + (bx - ax) * t + (Math.random() - 0.5) * s * 0.6, ay + (by - ay) * t + (Math.random() - 0.5) * s * 0.6); } ctx.lineTo(bx, by); ctx.stroke(); ctx.shadowBlur = 0; }
       if (k > 0.2) glow(bx, by, rad * 0.8, 1 - k, C); return; }
+    /* свой облик заклинания */
+    const LK = f.sid ? fxLook(f) : null;
+    if (LK) { const T2 = LK.tint ? [C[0], LK.tint, C[2]] : C; const n = LK.n, sz = LK.sz;
+      if (k < 0.35) fxSigil(ax, ay, s * 0.42 * sz, 0.8 * (1 - k / 0.35), T2[1], LK.sch, k * 3 + LK.spin);
+      const fade = k > 0.75 ? (1 - k) / 0.25 : 1;
+      if (LK.form === 'rain') { const area = rad * 0.9; for (let i = 0; i < n + 6; i++) { const ph = (i * 0.137 + (i % 3) * 0.21) % 1, q = (k * 1.6 - ph * 0.7); if (q < 0 || q > 1) continue; const ox2 = Math.sin(i * 12.9898) * area, oy2 = Math.cos(i * 78.233) * area * 0.55, sx2 = bx + ox2, sy2 = by + oy2;
+          const yy = sy2 - s * 3 * (1 - q); if (q < 0.85) { glow(sx2 - s * 0.3 * (1 - q), yy, s * 0.16 * sz, 0.9, T2); ctx.strokeStyle = T2[1]; ctx.globalAlpha = 0.5; ctx.lineWidth = s * 0.05; ctx.beginPath(); ctx.moveTo(sx2 - s * 0.3 * (1 - q) - s * 0.25, yy - s * 0.6); ctx.lineTo(sx2 - s * 0.3 * (1 - q), yy); ctx.stroke(); ctx.globalAlpha = 1; } else glow(sx2, sy2, s * 0.3 * sz, (1 - q) * 6, T2); }
+        if (k > 0.5) glow(bx, by, rad * 0.7, 0.5 * (1 - k), T2); return; }
+      if (LK.form === 'beam') { const q = Math.min(1, k * 2.2); const ex = ax + (bx - ax) * q, ey = ay + (by - ay) * q; ctx.save(); ctx.lineCap = 'round';
+        [[s * 0.34 * sz, 0.35], [s * 0.16 * sz, 0.75], [s * 0.06, 1]].forEach(([w, a2], j) => { ctx.strokeStyle = j === 2 ? T2[0] : T2[1]; ctx.globalAlpha = a2 * fade; ctx.lineWidth = w * (1 + 0.15 * Math.sin(k * 60 + j)); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey); ctx.stroke(); }); ctx.restore(); ctx.globalAlpha = 1;
+        glow(ex, ey, s * 0.5 * sz, fade, T2); for (let i = 0; i < n; i++) { const tt = ((i / n) + k * 2) % 1; glow(ax + (ex - ax) * tt + Math.sin(i * 5 + k * 20) * s * 0.12, ay + (ey - ay) * tt, s * 0.08, 0.8 * fade, T2); } return; }
+      if (LK.form === 'pillar') { const q = Math.min(1, k * 1.8), H2 = s * 3.2 * q, w = s * 0.55 * sz * (1 - Math.max(0, k - 0.7) * 2); const gg = ctx.createLinearGradient(bx, by - H2, bx, by); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(0.3, T2[1]); gg.addColorStop(1, T2[0]);
+        ctx.globalAlpha = 0.8 * fade; ctx.fillStyle = gg; ctx.fillRect(bx - w / 2, by - H2, w, H2); ctx.globalAlpha = 1; glow(bx, by, s * 0.9 * sz, fade, T2); for (let i = 0; i < n; i++) { const ph = (i / n + k * 1.5) % 1; glow(bx + Math.sin(i * 2.1 + k * 8) * w * 0.6, by - ph * H2, s * 0.1, fade, T2); } return; }
+      if (LK.form === 'wave') { const q = Math.max(0, (k - 0.2) / 0.8); if (k < 0.3) glow(bx, by, s * 0.5, k / 0.3, T2); for (let j = 0; j < 3; j++) { const qq = q - j * 0.15; if (qq <= 0 || qq > 1) continue; ctx.strokeStyle = T2[1]; ctx.globalAlpha = (1 - qq) * 0.9; ctx.lineWidth = s * 0.14 * (1 - qq) + 1; ctx.beginPath(); ctx.ellipse(bx, by, rad * qq, rad * qq * 0.6, 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; return; }
+      if (LK.form === 'swarm') { const q = Math.min(1, k * 1.4); for (let i = 0; i < n * 3; i++) { const tt = Math.min(1, q * (0.7 + (i % 5) * 0.08)), ang2 = i * 2.4 + k * (8 + LK.spin * 3); const cx2 = ax + (bx - ax) * tt, cy2 = ay + (by - ay) * tt - Math.sin(tt * Math.PI) * s * 0.6; const rr = s * (0.25 + 0.5 * tt) * LK.wob * 2;
+          glow(cx2 + Math.cos(ang2) * rr, cy2 + Math.sin(ang2 * 1.3) * rr * 0.7, s * 0.07, fade, T2); } return; }
+      if (LK.form === 'bind') { const q = Math.min(1, k * 1.5); ctx.save(); ctx.strokeStyle = T2[1]; ctx.lineWidth = s * 0.07; ctx.globalAlpha = 0.9 * fade; for (let j = 0; j < 4; j++) { ctx.beginPath(); for (let i = 0; i <= 16; i++) { const tt = i / 16 * q, a3 = tt * 6.2832 * 1.5 + j * 1.57 + LK.spin; const r3 = s * 0.55 * (1 - tt * 0.4), px = bx + Math.cos(a3) * r3, py = by + s * 0.35 - tt * s * 1.1 + Math.sin(a3) * r3 * 0.35; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); } ctx.restore(); ctx.globalAlpha = 1;
+        if (k < 0.3) { const t3 = k / 0.3; glow(ax + (bx - ax) * t3, ay + (by - ay) * t3, s * 0.2, 1, T2); } return; }
+      if (LK.form === 'curse') { const q = Math.min(1, k * 1.3); for (let i = 0; i < n + 4; i++) { const a3 = i / (n + 4) * 6.2832 + k * (4 + LK.spin), r3 = s * 1.2 * (1 - q) + s * 0.25; glow(bx + Math.cos(a3) * r3, by - s * 0.3 + Math.sin(a3) * r3 * 0.5, s * 0.1, fade, T2); }
+        if (k > 0.5) { ctx.globalCompositeOperation = 'source-over'; fxSigil(bx, by - s * 0.2, s * 0.5, (k - 0.5) * 2 * fade * 0.7, T2[2], LK.sch, -k * 2); ctx.globalCompositeOperation = 'lighter'; } return; }
+      if (LK.form === 'ward' || LK.form === 'buff') { const q = Math.min(1, k * 1.6); if (LK.form === 'ward') { ctx.strokeStyle = T2[1]; ctx.lineWidth = s * 0.08; ctx.globalAlpha = 0.7 * fade; ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a3 = i / 6 * 6.2832 + k * LK.spin * 0.3, px = bx + Math.cos(a3) * s * 0.75 * q, py = by - s * 0.35 + Math.sin(a3) * s * 0.85 * q; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); ctx.globalAlpha = 1; glow(bx, by - s * 0.35, s * 0.8, 0.35 * fade, T2); }
+        else { ctx.strokeStyle = T2[1]; ctx.globalAlpha = 0.6 * fade; ctx.lineWidth = s * 0.06; ctx.beginPath(); ctx.ellipse(bx, by + s * 0.35, s * 0.6 * q, s * 0.25 * q, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; for (let i = 0; i < n; i++) { const ph = (i * 0.29 + k * 1.2) % 1; glow(bx + Math.sin(i * 2.7) * s * 0.5, by + s * 0.35 - ph * s * 1.6, s * 0.09, (1 - ph) * fade, T2); } }
+        if (k < 0.35 && (bx !== ax || by !== ay)) { const t3 = k / 0.35; glow(ax + (bx - ax) * t3, ay + (by - ay) * t3 - Math.sin(t3 * Math.PI) * s * 0.4, s * 0.2, 1, T2); } return; }
+      if (LK.form === 'summon') { const q = Math.min(1, k * 1.5); ctx.strokeStyle = T2[1]; ctx.globalAlpha = 0.85 * fade; ctx.lineWidth = s * 0.07; ctx.beginPath(); ctx.ellipse(bx, by + s * 0.3, s * 0.85 * q, s * 0.35 * q, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; fxSigil(bx, by + s * 0.3, s * 0.5 * q, 0.6 * fade, T2[1], LK.sch, k * 2);
+        for (let i = 0; i < n; i++) { const ph = (i * 0.31 + k) % 1; glow(bx + Math.cos(i * 1.9) * s * 0.7 * q, by + s * 0.3 - ph * s * 1.4, s * 0.1, (1 - ph) * fade, T2); } return; }
+      if (LK.form === 'mind') { const q = Math.min(1, k * 1.4); for (let i = 0; i < n; i++) { const a3 = i / n * 6.2832 + k * 6 * (LK.spin >= 0 ? 1 : -1), r3 = s * (0.5 + 0.2 * Math.sin(k * 9 + i)); glow(bx + Math.cos(a3) * r3, by - s * 1.1 + Math.sin(a3) * r3 * 0.35, s * 0.1, fade * q, T2); }
+        if (k < 0.4) { const t3 = k / 0.4; glow(ax + (bx - ax) * t3, ay + (by - ay) * t3 - Math.sin(t3 * Math.PI) * s * 0.3, s * 0.18, 1, T2); } return; }
+      /* снаряд: свой хвост, свой завиток, свой разрыв */
+      const t4 = Math.min(1, k / 0.45);
+      if (k < 0.45) { const arc = s * (0.2 + LK.wob), x = ax + (bx - ax) * t4, y = ay + (by - ay) * t4 - Math.sin(t4 * Math.PI) * arc; glow(x, y, s * 0.3 * sz, 1, T2);
+        for (let i = 1; i < n; i++) { const tt = Math.max(0, t4 - i * 0.035), sw = Math.sin(tt * 18 + i) * s * 0.12 * LK.tw; glow(ax + (bx - ax) * tt + sw, ay + (by - ay) * tt - Math.sin(tt * Math.PI) * arc + sw, s * 0.22 * sz * (1 - i / n), 0.6, T2); } }
+      else { const q = (k - 0.45) / 0.55; glow(bx, by, rad * (0.45 + q * 0.7) * sz, 1 - q, T2); const m2 = n + 4; for (let i = 0; i < m2; i++) { const a2 = i / m2 * 6.283 + q * LK.spin, d = rad * 0.9 * q * (0.7 + (i % 3) * 0.15); glow(bx + Math.cos(a2) * d, by + Math.sin(a2) * d * 0.6, s * 0.13, 1 - q, T2); } }
+      return; }
     // снаряд и разрыв
     const t = Math.min(1, k / 0.45);
     if (k < 0.45) { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t - Math.sin(t * Math.PI) * s * 0.4; glow(x, y, s * 0.35, 1, C); for (let i = 1; i < 6; i++) { const tt = Math.max(0, t - i * 0.05); glow(ax + (bx - ax) * tt, ay + (by - ay) * tt - Math.sin(tt * Math.PI) * s * 0.4, s * 0.25 * (1 - i / 6), 0.6, C); } }

@@ -11921,3 +11921,172 @@ const mend = g => {
 if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { gapBirth(g); mend(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return g; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* kv_wants.js */
+/* Колдовство — хотелки знакомых (Ник 15.12: «механика что хотят женщины в игре: кому-то нравятся кони, кто-то засматривается на мужчину
+   с домом, кому-то подавай сильных или мудрых, а кто-то хочет дорогие подарки… Список широкий, и каждая женщина получает 2–3 таких вкуса,
+   о которых может рассказать и напоминать». «Не терпит» — расширить. Веду не трогать — она живёт отдельно, в g.veda, сюда не попадает).
+   • ВКУСЫ. У каждой знакомой героя (и у женщины места, с которой он заигрывает) — два-три вкуса из широкого списка, от её ключа раз и
+     навсегда; знатным и купчихам ближе дорогое, простым — крепкие руки и свой двор. У многих — одно «не терпит».
+   • РАЗГОВОР. В «Поговорить» она иногда сама заводит речь о своём вкусе: мечтает вслух (если у героя этого нет) или радуется (если есть).
+     Можно пообещать — она запомнит: исполнил за месяц — расцветёт; нет — тихо обидится. О «не терпит» — тоже скажет, без чисел.
+   • ПОСТЕЛЬ. После ночи её мечта иногда всплывает в постельном разговоре.
+   • ТЕПЛО. Раз в седмицу то, как герой ложится на её вкусы, понемногу греет или студит чувство; при заигрывании с чужой — поправка к броску.
+   • Только женщины и только к мужчине-герою (однополые — дружба); зеркало для героини — потом. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C; if (!R || !C || !C.kvLocOf) return;
+const hsh = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return h >>> 0; };
+const day = g => (g && g.day) || 1;
+const st = (h, s) => (((h && h.stats) || {})[s] || 10);
+const sk = (h, n) => ((h && h.skills) || {})[n] || 0;
+const alive = g => (g && g.heroes ? C.alive(g) : []);
+const heroOf = (g, r) => alive(g).find(x => x.id === r.hid) || null;
+const price = id => { try { if (!id) return 0; if (/^m:/.test(id)) return 9999; const base = String(id).split('~')[0].split(':')[0]; const it = R.item && R.item(base); return (it && it.price) || 0; } catch (e) { return 0; } };
+const MAGIC = ['knizhnik', 'charovnik', 'dushegub', 'vedmak', 'volhv'];
+const WAR = ['druzhinnik', 'yaryi', 'obetnik'];
+const homes = g => { try { return (C.homeNodes ? C.homeNodes(g) : []) || []; } catch (e) { return []; } };
+const lovers = (g, h) => Object.values(g.kvLoc || {}).filter(x => x && x.hid === h.id && !['gone'].includes(x.st));
+const rankHi = r => { const RK = C.KV_RANK && C.KV_RANK[r.rank || 'muzhik']; return !!(RK && (RK.power || RK.m >= 2)); };
+const songs = g => Object.keys((g && g.flags) || {}).filter(k => /^ga_k_/.test(k)).length;
+const langs = h => { try { return C.speakLangs ? C.speakLangs(h).length : 1; } catch (e) { return 1; } };
+
+/* ---------- вкусы: проверка (true — есть, false — нет), слова мечты и радости. {n} — она, [|а] — по полу героя ---------- */
+const WANTS = {
+  str: {w: 'сильных', ok: (g, h) => st(h, 'str') >= 15, dream: ['«Мне по сердцу, кто подкову разогнёт. Вот у кузнеца руки — загляденье», — {n} вздыхает и косится на твои плечи.', '{n} задумчиво: «Мой бы ведро с колодца одной рукой нёс — и не морщился»'], glad: ['{n} кладёт ладонь тебе на плечо и не убирает: «Сила в тебе есть. Люблю таких»', '«Ну и ручищи», — {n} смеётся и сжимает твоё запястье, будто меряет']},
+  wis: {w: 'мудрых', ok: (g, h) => st(h, 'wis') >= 15, dream: ['«Мне бы такого, чтоб совета у него спросить — и не пожалеть», — говорит {n}.', '{n} вздыхает: «Молодые все горячие. А мне бы рассудительного»'], glad: ['«С тобой спокойно, — {n} подпирает щёку. — Ты думаешь, прежде чем сказать. Редкость»', '{n} слушает тебя внимательно, потом кивает: «Мудро. Мне такое по сердцу»']},
+  int: {w: 'книжных', ok: (g, h) => st(h, 'int') >= 15 || langs(h) >= 3, dream: ['«Почитал бы мне кто вечером… Я буквы-то не все знаю», — {n} смущённо улыбается.', '{n} вертит в руках чужую грамотку: «Хотела бы я, чтоб мой умел такое разбирать»'], glad: ['«Расскажи ещё что-нибудь из книг, — просит {n}. — Ты столько знаешь»', '{n} смотрит с уважением: «Умный ты. Мне такие всегда нравились»']},
+  dex: {w: 'ловких', ok: (g, h) => st(h, 'dex') >= 15, dream: ['{n} засматривается на канатоходца на ярмарке: «Вот бы мой так умел»', '«Неуклюжих не люблю, — честно говорит {n}. — Мне бы лёгкого, быстрого»'], glad: ['«Двигаешься, как кот, — {n} улыбается. — Смотреть приятно»', '{n} смеётся: «Ловкий ты. И в танце, поди, тоже»']},
+  cha: {w: 'речистых', ok: (g, h) => st(h, 'cha') >= 15, dream: ['«Сказал бы мне кто слово красивое… А то всё «ну» да «давай»», — {n} обиженно поджимает губы.', '{n} вздыхает: «Люблю, когда говорят красиво»'], glad: ['{n} заслушалась и забыла про веретено: «Говори, говори ещё»', '«Язык у тебя медовый, — смеётся {n}. — Опасный ты»']},
+  con: {w: 'выносливых', ok: (g, h) => st(h, 'con') >= 15, dream: ['«Мне бы такого, что неделю в дороге — и не охнет», — {n} мечтательно смотрит на тракт.', '{n}: «Хилых жалко. А любить хочется крепкого»'], glad: ['«Ты будто из дуба, — {n} стучит костяшками тебе по груди. — Ничто тебя не берёт»', '{n} смеётся: «Выносливый. И до утра, поди, тоже»']},
+  scars: {w: 'бывалых', ok: (g, h) => (h.kills || 0) >= 40, dream: ['«Гладкие мальчики мне скучны, — признаётся {n}. — Мне бы бывалого, со шрамами»', '{n} слушает чужие байки про битвы, приоткрыв рот'], glad: ['{n} проводит пальцем по твоему шраму: «Расскажи, откуда этот»', '«Сколько ж ты повидал, — тихо говорит {n}. — По глазам видно»']},
+  young: {w: 'молодых', ok: (g, h) => (C.ageOf ? C.ageOf(h) : 25) <= 28, dream: ['«Мне бы ровесника, — смеётся {n}. — Чтоб и плясать, и дурачиться»'], glad: ['{n} толкает тебя в бок: «Хорошо, что ты молодой. С тобой весело»']},
+  mature: {w: 'зрелых', ok: (g, h) => (C.ageOf ? C.ageOf(h) : 25) >= 35, dream: ['«Мальчишки мне неинтересны, — {n} пожимает плечами. — Мне бы мужа постарше, чтоб за ним как за стеной»'], glad: ['«С тобой надёжно, — {n} прижимается. — Ты уже не мальчик, и это хорошо»']},
+  own: {w: 'своих', ok: (g, h, r) => !!(r.ppl && h.people === r.ppl), dream: ['«Мне бы своего, — говорит {n}. — Чтоб обычаи одни и песни одни»'], glad: ['{n} напевает песню вашего народа и улыбается: «Хорошо, что ты свой»']},
+  exotic: {w: 'иноземцев', ok: (g, h, r) => !!(r.ppl && h.people && h.people !== r.ppl), dream: ['«Свои мне скучны, — шепчет {n}. — Мне бы издалека, чтоб рассказывал про чужие края»'], glad: ['«Скажи что-нибудь по-своему, — просит {n}. — Мне нравится, как у тебя звучит»']},
+  songs: {w: 'песни', ok: (g, h) => h.cls === 'guslyar' || songs(g) >= 2, dream: ['«Спел бы мне кто… ту самую, про реку», — {n} мечтательно прикрывает глаза.', '{n}: «Люблю, когда мужчина поёт. Не всякий осмелится»'], glad: ['«Спой мне ещё, — просит {n}. — Ту, вчерашнюю»', '{n} подпевает тебе вполголоса и краснеет']},
+  dance: {w: 'танцоров', ok: (g, h) => (h.tnDance || 0) >= 5 || st(h, 'dex') >= 16, dream: ['«Вот бы на празднике кто позвал плясать — а я бы пошла», — {n} притопывает ногой.'], glad: ['{n} смеётся: «Как ты тогда плясал — до сих пор вспоминаю»']},
+  healer: {w: 'знахарей', ok: (g, h) => sk(h, 'Знахарство') >= 2 || sk(h, 'Медицина') >= 2 || h.cls === 'zhrets', dream: ['«Мне бы мужа, что от хвори спасёт, — говорит {n}. — Страшно, когда дети болеют, а знахарка за три версты»'], glad: ['«Руки у тебя лечебные, — {n} берёт твою ладонь. — Спокойно с тобой»']},
+  hunter: {w: 'охотников', ok: (g, h) => sk(h, 'Выживание') >= 2 || h.cls === 'lovchiy', dream: ['«Мой бы зайца к обеду приносил, а зимой — шкуру на шубу», — мечтает {n}.'], glad: ['{n} гладит шкуру у порога: «Хорошо, когда в доме охотник»']},
+  mage: {w: 'чары', ok: (g, h) => MAGIC.includes(h.cls), dream: ['«Покажи огонёк на ладони… Не умеешь? Жаль. Я таких, кто чары знает, страсть как люблю», — шепчет {n}.'], glad: ['«Покажи ещё раз, — просит {n}, глядя на твои руки. — Страшно и красиво»']},
+  warrior: {w: 'воинов', ok: (g, h) => WAR.includes(h.cls) || (h.kills || 0) >= 80, dream: ['«Мне бы витязя, — говорит {n}. — Чтоб меч у бедра и рассказы о сечах»'], glad: ['{n} трогает рукоять твоего меча: «Воин. Мой воин»']},
+  langs: {w: 'языки', ok: (g, h) => langs(h) >= 3, dream: ['«Скажи мне что-нибудь нежное на чужом языке, — просит {n}. — Не знаешь? Жаль…»'], glad: ['«Скажи ещё раз то слово, по-чужому», — {n} закрывает глаза и слушает']},
+  horse: {w: 'коней', ok: (g, h) => { const m = h.eq && h.eq.mount; return !!m && (C.isHorseGood ? C.isHorseGood(m) : price(m) >= 3000); }, dream: ['«Вон у кузнеца Ждана какой гнедой… Эх, прокатиться бы», — {n} провожает коня взглядом.', '{n} вздыхает: «Мне бы с ветерком, в седле, чтоб ты сзади держал»'], glad: ['«Прокати меня ещё, — просит {n}. — На твоём красавце»', '{n} гладит морду твоего коня: «Хорош. Как и хозяин»']},
+  house: {w: 'свой двор', ok: g => homes(g).length > 0, dream: ['«Мне бы своего угла, — говорит {n}. — Чтоб печь своя и ставни свои»', '{n} засматривается на чужой новый сруб: «Вот бы так…»'], glad: ['«У тебя свой дом, — {n} улыбается. — Хозяин. Это мне по сердцу»']},
+  estate: {w: 'хозяйство', ok: g => Array.isArray(g.estate) ? g.estate.length > 0 : !!(g.estate && Object.keys(g.estate).length), dream: ['«Хозяйка я в душе, — признаётся {n}. — Мне бы хозяйство, чтоб было куда руки приложить»'], glad: ['«Расскажи про своё хозяйство, — просит {n}. — Мне всё интересно»']},
+  money: {w: 'серебро', ok: g => (g.purse || 0) >= 60000, dream: ['«Хорошо, когда в кошеле звенит, — {n} ничуть не стесняется. — Бедность любовь гасит»'], glad: ['{n} лукаво: «Щедрый ты. Люблю щедрых»']},
+  arms: {w: 'дорогое оружие', ok: (g, h) => price(h.eq && h.eq.weapon) >= 2000, dream: ['«Мне нравится, когда мужчина при хорошем мече, — {n} косится на твой пояс. — Не при ржавом»'], glad: ['{n} с восхищением смотрит на твоё оружие: «Красивая работа»']},
+  garb: {w: 'наряды', ok: (g, h) => price(h.eq && (h.eq.dress || h.eq.body)) >= 1500 || price(h.eq && h.eq.cloak) >= 1500, dream: ['«Мужчина в добром кафтане — глаз не отвести, — говорит {n}. — А в рванине — и смотреть не хочется»'], glad: ['{n} поправляет тебе ворот: «Нарядный. Мне нравится»']},
+  rank: {w: 'чин', ok: (g, h) => !!h.title || (C.wrTier ? C.wrTier(h) >= 2 : false), dream: ['«Мне бы мужа с чином, — говорит {n}. — Чтоб кланялись»'], glad: ['«Мне все завидуют, — шепчет {n}. — Знаешь почему? Из-за тебя»']},
+  fame: {w: 'славу', ok: g => (g.fame || 0) >= 4, dream: ['«Вот бы про моего гусляры пели», — мечтает {n}.'], glad: ['«Про тебя поют, слыхал[|а]? — {n} сияет. — А я знаю, какой ты на самом деле»']},
+  gifts: {w: 'подарки', ok: (g, h, r) => !!(r.giftDay && day(g) - r.giftDay <= 21), dream: ['«Видела на ярмарке бусы, синие, как вода», — как бы между прочим говорит {n}.', '{n} вздыхает: «Давно мне никто ничего не дарил»'], glad: ['{n} трогает твой подарок и улыбается: «Помню. Ношу»']},
+  together: {w: 'время вместе', ok: (g, h, r) => !!(r.seen && day(g) - r.seen <= 5), dream: ['«Ты всё в пути да в пути, — {n} не смотрит в глаза. — Я тебя забывать начинаю»'], glad: ['«Ты часто приходишь, — {n} довольна. — Мне это дороже подарков»']},
+  faithful: {w: 'верных', ok: (g, h) => lovers(g, h).length <= 1, dream: ['«Мне бы такого, чтоб ни на кого больше не глядел», — тихо говорит {n}.'], glad: ['«Ты только мой, правда? — {n} прижимается. — Я знаю, что правда»']},
+  kind: {w: 'добрых', ok: (g, h) => { const n = h.w2nrav || {}; return (n.slovo || n.word || 0) >= 2 && !((n.ruka || n.hand || 0) >= 3); }, dream: ['«Мне бы доброго, — говорит {n}. — Злых я и так навидалась»'], glad: ['«Ты добрый, — {n} смотрит серьёзно. — Таких мало»']},
+  bold: {w: 'дерзких', ok: (g, h) => { const n = h.w2nrav || {}; return (n.ruka || n.hand || 0) >= 2; }, dream: ['«Тихони мне скучны, — смеётся {n}. — Мне бы дерзкого, чтоб боялись»'], glad: ['«О тебе такое рассказывают… — {n} прикусывает губу. — И мне это нравится»']},
+  family: {w: 'семью', ok: (g, h) => h.kidWish === 'yes' || !!h.spouse, dream: ['«Мне бы деток, — {n} смотрит на соседских ребятишек. — Двоих. Или троих»'], glad: ['«Ты бы был хорошим отцом, — {n} говорит это и краснеет»']}
+};
+/* знатным и купчихам — дорогое; простым — двор, руки, хозяйство */
+const W_HI = {money: 3, rank: 3, garb: 3, arms: 2, horse: 2, gifts: 2, fame: 2, cha: 2, int: 2, langs: 2, estate: 1};
+const W_LO = {house: 3, str: 3, con: 2, hunter: 2, healer: 2, estate: 2, family: 2, together: 2, faithful: 2, own: 2, kind: 2, dance: 2, songs: 2};
+
+/* ---------- «не терпит»: проверка (true — у героя это есть), слова ---------- */
+const HATES = {
+  drunk: {ok: (g, h) => !!(C.isDrunk && C.isDrunk(h)), say: ['{n} морщится: «Опять хмелем несёт. Не люблю пьяных — у меня отец пил»']},
+  rake: {ok: (g, h) => (h.vesVisits || []).filter(d => day(g) - d <= 30).length >= 2 || lovers(g, h).length >= 4, say: ['«Говорят, ты в весёлый дом захаживаешь, — {n} холодна. — Бабников не терплю»']},
+  dirty: {ok: (g, h) => !!(C.grimeStage && C.grimeStage(h) >= 1), say: ['«Сначала в баню, — {n} отодвигается. — С дороги — и ко мне? Нет уж»']},
+  stingy: {ok: (g, h, r) => (g.purse || 0) >= 60000 && !(r.giftDay && day(g) - r.giftDay <= 60), say: ['«Кошель у тебя тугой, а мне ни ленточки, — {n} усмехается. — Скупых не люблю»']},
+  spender: {ok: g => (g.purse || 0) < 1500, say: ['«Опять пусто в кошеле? — {n} качает головой. — Мотов не терплю, мне ж хозяйство держать»']},
+  warlock: {ok: (g, h) => MAGIC.includes(h.cls), say: ['{n} шепчет оберег и отходит на шаг: «Чары… Боюсь я этого. Не люблю»']},
+  black: {ok: (g, h) => h.cls === 'dushegub', say: ['«От тебя смертью тянет, — шепчет {n}. — Чёрных колдунов я боюсь пуще волков»']},
+  stranger: {ok: (g, h, r) => !!(r.ppl && h.people && h.people !== r.ppl), say: ['«Чужой ты, — {n} говорит без злобы, но твёрдо. — У нас за своих выходят»']},
+  vagrant: {ok: g => !homes(g).length, say: ['«Ни угла у тебя, ни двора, — {n} вздыхает. — Бродягу в мужья — мать не позволит»']},
+  boor: {ok: (g, h) => st(h, 'cha') <= 8, say: ['«Грубый ты, — {n} поджимает губы. — Слова доброго не дождёшься»']},
+  dull: {ok: (g, h) => st(h, 'int') <= 8, say: ['«Тебе хоть кол на голове теши, — {n} смеётся, но невесело. — Мне бы кого посмекалистее»']},
+  weak: {ok: (g, h) => st(h, 'str') <= 9 && st(h, 'con') <= 9, say: ['«Хлипкий ты, — {n} меряет тебя взглядом. — Мне бы богатыря»']},
+  old: {ok: (g, h) => (C.ageOf ? C.ageOf(h) : 25) >= 45, say: ['«Ты мне в отцы годишься, — {n} отводит глаза. — Не моё это»']},
+  young: {ok: (g, h) => (C.ageOf ? C.ageOf(h) : 25) <= 19, say: ['«Мальчишка ещё, — {n} треплет тебя по волосам. — Подрасти сперва»']},
+  wed: {ok: (g, h) => !!h.spouse, say: ['«Женатый, — {n} отворачивается. — Чужого мужа не возьму, хоть золотом осыпь»']},
+  fame: {ok: (g, h, r) => (C.repOf ? C.repOf(g, r.at) : 0) < 0 || (g.fame || 0) < 0, say: ['«Про тебя дурное говорят, — {n} понижает голос. — Мне за такого стыдно будет»']},
+  rags: {ok: (g, h) => !!(C.dressTorn && C.dressTorn(h)), say: ['«Ходишь в рванине, — {n} морщит нос. — Хоть бы заштопал»']}
+};
+/* ---------- набор вкусов знакомой (от её ключа — раз и навсегда) ---------- */
+const keyOf = r => r.tf || r.id;
+const pickW = (key, hi) => { const ids = Object.keys(WANTS), wt = id => 1 + ((hi ? W_HI : W_LO)[id] || 0), out = [];
+  const n = 2 + (hsh('wn|' + key) % 3 === 0 ? 1 : 0);
+  for (let i = 0; out.length < n && i < 40; i++) { const pool = ids.filter(id => !out.includes(id) && !(id === 'young' && out.includes('mature')) && !(id === 'mature' && out.includes('young')) && !(id === 'own' && out.includes('exotic')) && !(id === 'exotic' && out.includes('own')) && !(id === 'kind' && out.includes('bold')) && !(id === 'bold' && out.includes('kind')));
+    const tot = pool.reduce((a, id) => a + wt(id), 0); let x = hsh('w' + i + '|' + key) % Math.max(1, tot); for (const id of pool) { x -= wt(id); if (x < 0) { out.push(id); break; } } }
+  return out; };
+const pickH = (key, wants) => { const k = hsh('ht|' + key); if (k % 100 >= 65) return []; const ids = Object.keys(HATES).filter(id => !(id === 'stranger' && wants.includes('exotic')) && !(id === 'young' && wants.includes('young')) && !(id === 'old' && wants.includes('mature')) && !(id === 'warlock' && wants.includes('mage')) && !(id === 'black' && wants.includes('mage')) && !(id === 'vagrant' && wants.includes('exotic')));
+  return [ids[(k >>> 7) % ids.length]]; };
+const applies = (g, r) => { if (!r || r.sex !== 'f') return false; const h = heroOf(g, r); return !!(h && h.sex !== 'f'); };
+C.kvWants = r => { if (!r) return []; if (!r.wants) r.wants = pickW(keyOf(r), rankHi(r)); return r.wants; };
+C.kvHates = r => { if (!r) return []; if (!r.hates) r.hates = pickH(keyOf(r), C.kvWants(r)); return r.hates; };
+const okW = (g, h, r, id) => { try { return !!WANTS[id].ok(g, h, r); } catch (e) { return false; } };
+const okH = (g, h, r, id) => { try { return !!HATES[id].ok(g, h, r); } catch (e) { return false; } };
+/* как герой ложится на её вкусы: + за каждый исполненный, − вдвое за «не терпит» */
+C.kvWantFit = (g, h, r) => { if (!g || !h || !r) return 0; const W = C.kvWants(r).filter(id => okW(g, h, r, id)).length, Hn = C.kvHates(r).filter(id => okH(g, h, r, id)).length; return W - 2 * Hn; };
+const pk = (a, s) => a[hsh(s) % a.length];
+
+/* ---------- разговор: при встрече она сама заводит речь — мечта, радость, «не терпит»; ответ — кнопками ---------- */
+const YES = 1.5, MEH = 0.5, NO = -2;
+const topicOf = (g, h, r) => { const seen = r.wSaid || {}, d = day(g);
+  const hate = C.kvHates(r).find(id => okH(g, h, r, id) && d - (seen['h:' + id] || -99) >= 10);
+  if (hate) return {k: 'h:' + hate};
+  const W = C.kvWants(r).filter(id => d - (seen[id] || -99) >= 7); if (!W.length) return null;
+  const id = W[hsh(r.id + '|' + d) % W.length]; return {k: id, glad: okW(g, h, r, id)}; };
+const buildTopic = (g, h, r, T) => { const s = r.id + day(g);
+  if (/^h:/.test(T.k)) { const id = T.k.slice(2), H = HATES[id]; return {o: pk(H.say, s), r: [
+    ['Повиниться: «Исправлюсь»', '{n} смотрит недоверчиво: «Поглядим». Но голос уже мягче', MEH],
+    ['Сказать: «Какой есть»', '«Вот и ступай такой, какой есть», — {n} отворачивается', NO],
+    ['Отшутиться', '«Всё тебе смешки», — {n} хмурится', NO / 2]]}; }
+  const W = WANTS[T.k];
+  if (T.glad) return {o: pk(W.glad, s), r: [['Обнять', '{n} прижимается и долго не отпускает', YES], ['Сказать: «Для тебя стараюсь»', '«Знаю, — улыбается {n}. — Вижу»', YES]]};
+  return {o: pk(W.dream, s), r: [
+    ['Пообещать: «Будет тебе»', '{n} вспыхивает: «Гляди, я запомню!»', YES, 'promise'],
+    ['Посмеяться: «Мечтать не вредно»', '«Тебе смешно, а мне — нет», — {n} поджимает губы', NO / 2],
+    ['Сказать: «Это не про меня»', '{n} пожимает плечами: «Жаль». И будто немного гаснет', NO]]}; };
+const wrapChat = () => { const SC = C.KV_SC || {}; const sc0 = SC.kv_local; if (!sc0 || sc0._wants) return;
+  const sc = function (g) { const out = sc0.apply(this, arguments);
+    try { const r = C.kvLocOf(g, g.kvCur); if (!out || !out.choices || !applies(g, r) || r.cold) return out; const h = heroOf(g, r), d = day(g);
+      /* раз в день, при встрече — сама заводит речь о своём */
+      if (!r.wNow || r.wNow.d !== d) { if (r.wTry === d) return out; r.wTry = d; const T = R.rand() < 0.45 ? topicOf(g, h, r) : null; if (!T) return out;
+        const tp = buildTopic(g, h, r, T); r.wNow = {d, k: T.k, o: C.kvFill(tp.o, {h, p: {n: String(r.n).split(' ')[0], sex: 'f'}}), r: tp.r};
+        r.wSaid = r.wSaid || {}; r.wSaid[T.k] = d; if (!/^h:/.test(T.k)) r.wKnown = [...new Set((r.wKnown || []).concat(T.k))]; }
+      const N = r.wNow; out.lines = (out.lines || []).concat([['n', N.o]]); if (N.ans) { out.lines.push(['n', N.ans]); return out; }
+      const reps = N.r.map(a => ({own: h.id, _dwq: false, t: a[0], do: g2 => { const x = C.kvLocOf(g2, r.id); if (!x || !x.wNow) return 'kv_local';
+        x.rel = Math.max(0, Math.min(C.kvRelMax ? C.kvRelMax(x) : 100, (x.rel || 0) + a[2] * 2)); if (a[3] === 'promise') x.wProm = {k: x.wNow.k, d: day(g2)};
+        x.wNow.ans = C.kvEndP ? C.kvEndP(C.kvFill(a[1], {h, p: {n: String(x.n).split(' ')[0], sex: 'f'}})) : a[1]; return 'kv_local'; }}));
+      out.choices = reps.concat(out.choices); } catch (e) {}
+    return out; };
+  sc._wants = 1; sc._chat = sc0._chat; sc._kids = sc0._kids; SC.kv_local = sc; Object.values(C.CAMPS || {}).forEach(camp => { if (camp.scenes && camp.scenes.kv_local === sc0) camp.scenes.kv_local = sc; }); };
+wrapChat();
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); try { if (camp && camp.scenes && C.KV_SC && C.KV_SC.kv_local) camp.scenes.kv_local = C.KV_SC.kv_local; } catch (e) {} return r; }; }
+
+/* ---------- постельный разговор: её мечта иногда всплывает ---------- */
+if (C.pillowNight) { const pn0 = C.pillowNight; C.pillowNight = function (g, W) { let t = pn0.apply(this, arguments);
+  try { const r = W && W.kv; if (t && r && applies(g, r) && R.rand() < 0.3) { const h = heroOf(g, r), un = C.kvWants(r).filter(id => !okW(g, h, r, id)); if (un.length) { const id = un[hsh(r.id + 'pl' + day(g)) % un.length], L = WANTS[id].dream;
+    const q = /«([^»]+)»/.exec(pk(L, r.id + day(g) + 'pl')); if (q) t += ' ' + C.kvFill(`Уже засыпая, ${String(r.n).split(' ')[0]} шепчет: «${q[1]}»`, {h, p: {n: r.n, sex: r.sex}});
+    r.wKnown = [...new Set((r.wKnown || []).concat(id))]; } } } catch (e) {}
+  return t; }; }
+
+/* ---------- седмица: вкусы греют или студят; обещание — она помнит ---------- */
+const weekly = g => { const d = day(g);
+  Object.values(g.kvLoc || {}).forEach(r => { try { if (!applies(g, r) || ['gone'].includes(r.st)) return; const h = heroOf(g, r); if (!h) return;
+    if (r.wProm) { const p = r.wProm; if (WANTS[p.k] && okW(g, h, r, p.k)) { r.rel = Math.min(C.kvRelMax ? C.kvRelMax(r) : 100, (r.rel || 0) + 5); delete r.wProm;
+        C.note(g, C.kvFill(`${String(r.n).split(' ')[0]} помнит, что ты [ей обещал|ей обещала] — и сдержал[|а] слово. Сияет, когда видит тебя.`, {h, p: {n: r.n, sex: r.sex}})); }
+      else if (d - p.d > 30) { r.rel = Math.max(0, (r.rel || 0) - 3); delete r.wProm; C.note(g, C.kvFill(`${String(r.n).split(' ')[0]} больше не напоминает о твоём обещании. Видно, перестала ждать.`, {h, p: {n: r.n, sex: r.sex}})); } }
+    if (r.wWk && d - r.wWk < 7) return; r.wWk = d;
+    const f = Math.max(-3, Math.min(3, C.kvWantFit(g, h, r))); if (!f) return;
+    const cap = C.kvRelCap ? C.kvRelCap(r) : 100; r.rel = Math.max(0, Math.min(Math.max(r.rel || 0, cap), (r.rel || 0) + f)); } catch (e) {} }); };
+const daily = g => { try { if (!g || !g.heroes || !g.kvLoc || g.kvWD === g.day) return; g.kvWD = g.day; weekly(g); } catch (e) {} };
+C.kvWantsDaily = daily;
+['pass', 'rest'].forEach(fn => { if (C[fn]) { const f0 = C[fn]; C[fn] = function (g) { const r = f0.apply(this, arguments); daily(g); return r; }; } });
+
+/* ---------- заигрывание с женщиной места: вкусы — поправка к броску ---------- */
+let WB = 0; const ck0 = R.check;
+R.check = function (h, stat, skill, dc) { if (WB && stat === 'cha') { const b = WB; WB = 0; return ck0.call(this, h, stat, skill, dc - b); } return ck0.apply(this, arguments); };
+if (C.tfFlirt) { const tf0 = C.tfFlirt; C.tfFlirt = function (g, hh, at, pid) { try { if (hh && hh.sex !== 'f') { let sex = 'f'; try { const p = C.folkPerson ? C.folkPerson(g, pid, at) : null; if (p && p.sex) sex = p.sex; } catch (e) {}
+      if (sex === 'f') { const fake = {id: at + '|' + pid, tf: at + '|' + pid, sex: 'f', hid: hh.id, at}; WB = Math.max(-3, Math.min(3, C.kvWantFit(g, hh, fake))); } } } catch (e) { WB = 0; }
+  try { return tf0.apply(this, arguments); } finally { WB = 0; } }; }
+})(typeof window !== 'undefined' ? window : globalThis);
