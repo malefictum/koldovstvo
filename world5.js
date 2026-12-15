@@ -11876,3 +11876,48 @@ C.sceneOf = function (g, id) {
   return sc;
 };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* kv_gap_birth.js */
+/* Колдовство — дитя, рождённое между главами (Ник 15.12: «перешёл из кампании в кампанию — беременность исчезла»).
+   Между главами идут годы. Если героиня понесла без венца и срок прошёл, пока шли годы, раньше в первый же день главы
+   сыпались три строки разом («понимает, что под сердцем», «последние месяцы», «родила у добрых людей — <здешнее место>»),
+   а дитя оставалось без имени. Теперь — одна запись: родилась дочь (сын), сколько лет, где растёт, кто отец.
+   Старые сохранения, где такое дитя уже родилось без имени, получают имя и ту же запись один раз. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C) return;
+const day = g => (g && g.day) || 1;
+const Y = () => C.AGE_YEAR || 360;
+const yrs = n => { const a = n % 10, b = n % 100; return n + ' ' + (a === 1 && b !== 11 ? 'год' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'года' : 'лет'); };
+const fams = g => Object.values(((g && g.w2kids) || {}).fam || {}).filter(F => F && F.kv && !F.gone);
+const placeOf = (g, at) => { try { const ns = (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {}; return (ns[at] || {}).name || ''; } catch (e) { return ''; } };
+const nameIt = k => { if (!k.n) { k.n = (k.opts || [])[0] || (k.sex === 'f' ? 'Милава' : 'Ждан'); k.byMom = 1; } };
+const say = (g, F, k) => {
+  const hi = F.hi || {}, f = k.sex === 'f', age = Math.max(0, Math.floor((day(g) - (k.born || day(g))) / Y())), pl = placeOf(g, F.at);
+  const fa = F.kv.father === 'none' ? 'Отец неизвестен.' : F.sp && F.sp.n && F.sp.n !== 'Повитуха' ? `Отец — ${F.sp.n}.` : '';
+  const t = `${hi.name || 'Героиня'}: пока шли годы между главами, у неё ${f ? 'родилась дочь' : 'родился сын'} — ${k.n}. ` +
+    `${age < 1 ? 'Дитя ещё в люльке' : (f ? 'Ей' : 'Ему') + ' уже ' + yrs(age)}, растёт у кормилицы${pl ? ' (' + pl + ')' : ''}. ${fa}`.trim();
+  try { C.note(g, t); } catch (e) {}
+  k.gapSaid = 1; };
+/* срок прошёл между главами — рожаем сразу, тихо, с датой рождения по сроку */
+const gapBirth = g => {
+  if (!g || !C.kvBorn) return;
+  fams(g).forEach(F => { const P = F.kvPreg; if (!P || !F.kv || F.kv.mom !== 'hero' || !(P.due <= day(g))) return;
+    const at0 = F.at, due = P.due, n0 = C.note; let k = null;
+    C.note = () => {}; try { k = C.kvBorn(g, F); } catch (e) { if (C.BF_DEBUG) console.error(e); } finally { C.note = n0; }
+    if (!k) return; k.born = due; F.at = at0; nameIt(k);
+    try { const S = g.w2kids; if (S && S.nameAsk === k.id) S.nameAsk = null; } catch (e) {}
+    try { if (g._kvDue) { delete g._kvDue[F.id]; if (!Object.keys(g._kvDue).length) delete g._kvDue; } } catch (e) {}
+    say(g, F, k); }); };
+if (C.worldUnpack) { const wu0 = C.worldUnpack; C.worldUnpack = function (g) { const r = wu0.apply(this, arguments); try { gapBirth(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return r; }; }
+/* старые сохранения: глава уже начата, а дитя из межглавья ещё «в тягости» со сроком в прошлом — рожаем при загрузке;
+   родилось без имени — дать имя и сказать о нём один раз */
+const mend = g => {
+  if (!g) return;
+  fams(g).forEach(F => { if (!F.kv || F.kv.mom !== 'hero') return;
+    (F.kids || []).forEach(k => { if (k.went || k.dead || k.gapSaid || k.n) return; if (day(g) - (k.born || day(g)) < Y()) return;
+      nameIt(k); try { const S = g.w2kids; if (S && S.nameAsk === k.id) S.nameAsk = null; } catch (e) {} say(g, F, k); }); }); };
+if (C.load) { const ld0 = C.load; C.load = function () { const g = ld0.apply(this, arguments); try { gapBirth(g); mend(g); } catch (e) { if (C.BF_DEBUG) console.error(e); } return g; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
