@@ -32346,14 +32346,35 @@ const FILL = {big: ['Ты ахаешь, когда он входит, — так
 const statOf = (g, who) => { try { const b = C.buildOf ? C.buildOf(g, who) : 'statny'; const h0 = hsh(first(who.n) + '|stat') % 100;
   const base = b === 'dorodny' || b === 'krepky' ? 55 : b === 'statny' ? 40 : 25; return h0 < base ? 'big' : h0 < base + 45 ? 'mid' : 'small'; } catch (e) { return 'mid'; } };
 C.manStat = statOf;
+/* Ник 15.12: женская сторона — ожидание, «меня видят», право сказать «подожди», её почин, нежность после */
+const WAITF = ['Весь день ты ловила себя на том, что смотришь на {mA}: как он чинил ремень, как смеялся с хозяином. И теперь, когда дверь закрыта, сердце стучит так, будто ты бежала.',
+  'Ещё за ужином он коснулся твоей руки — будто случайно, передавая хлеб. Ты весь вечер помнила это место на коже.',
+  'Ты долго решала, распустить ли косу на ночь. Распустила. И когда {m} это заметил, у тебя потеплели щёки.',
+  'Днём он сказал тебе одно-единственное доброе слово — и ты носила его в себе до самой темноты.'];
+const SEEN = ['{m} вдруг останавливается и просто смотрит на тебя, долго, будто запоминает. «Что?» — шепчешь ты. «Ничего. Красивая».',
+  'Он находит пальцами старый шрам у тебя на плече и целует его, не спрашивая, откуда. Тебя будто впервые видят целиком.',
+  'Он замечает то, чего ты сама в себе не любишь, и гладит именно это — так бережно, что тебе больше не хочется прятаться.',
+  '«Не прячься», — говорит {m}, когда ты тянешь на себя край рубахи. И ты отпускаешь ткань.'];
+const SAFE = ['На миг тебе становится слишком — и ты шепчешь: «Подожди». {m} замирает сразу, не споря, только дышит тебе в висок. От этого ты доверяешь ему больше, чем от любых слов, и сама тянешь его обратно.',
+  '«Так хорошо?» — спрашивает он тихо, и ты киваешь, потому что голоса нет. Тебе нравится, что он спросил.',
+  'Ты берёшь его ладонь и сама переносишь туда, где хочется. Он понимает с полуслова и больше не ошибается.'];
+const HER_INIT = ['Сегодня первой целуешь ты — встаёшь на носки, берёшь его лицо в ладони, и он от неожиданности смеётся тебе в губы.',
+  'Ты сама развязываешь его пояс, не глядя ему в глаза, и чувствуешь, как он перестаёт дышать.',
+  'Ты толкаешь его на постель — легко, одной ладонью — и садишься рядом, разглядывая, будто он твой и спешить некуда.'];
+const AFTERF = ['Потом ты лежишь у него на плече, и он перебирает твои волосы, прядь за прядью, пока ты не засыпаешь.',
+  'Он натягивает на вас обоих одеяло и, уже засыпая, находит твою руку. Мизинцем к мизинцу.',
+  'Ты слушаешь, как успокаивается его сердце у тебя под щекой, и думаешь, что этого, пожалуй, хотелось больше всего — не огня, а вот этого тепла после.'];
 const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (p.n || '') + '|' + day(g) + '|' + h.id + '|' + mode;
   const who = Object.assign({}, o.ref || {}, {n: p.n, sex: 'm'}), t = C.manLove(g, who); learn(g, h, p, t);
   const md = mode === 'wild' || mode === 'forest' ? 'hot' : OPEN[mode] ? mode : 'usual', cold = md === 'cold' || !!o.cold;
   const fl = x => String(x).replace(/\{m\}/g, m).replace(/\{mA\}/g, decl(m, 'a'));
   const P = [placeLine(g, o.place || 'izba', s), fl(pick(OPEN[cold ? 'cold' : md], s + 'o'))];
+  if (!cold && hsh(s + 'wf') % 2 === 0) P.splice(1, 0, fl(pick(WAITF, s + 'wf')));
+  if (!cold && t !== 'rough' && hsh(s + 'hi') % 4 === 0) P.push(fl(pick(HER_INIT, s + 'hi')));
   if (!cold) P.push(pick(md === 'hot' || md === 'hungry' ? UND_HOT : UND, s + 'u'));
   try { const fig = C.figureOf ? C.figureOf(g, who, s) : ''; if (fig) P.push(fig); } catch (e) {}
   if (!cold && !o.cold && md !== 'cold') P.push(pick(LOOK, s + 'lk'));
+  if (!cold && !o.cold && md !== 'cold' && hsh(s + 'sn') % 2 === 0) P.push(fl(pick(SEEN, s + 'sn')));
   if (cold) { P.push(pick(PEAK.cold, s + 'k'), fl(pick(SAY.cold, s + 'y')), pick(END.cold, s + 'e')); return {text: P.filter(Boolean).join(' '), t, n: 0, ok: false}; }
   /* без повторов в одной ночи */
   const used = new Set(), pk = (L, salt) => { const A = L.filter(x => !used.has(x)); const r = pick(A.length ? A : L, salt); used.add(r); return r; }, mot = (zone, salt) => { for (let k = 0; k < 4; k++) { const x = C.motionLine ? C.motionLine(g, h, zone, 'you', salt + k) : ''; if (x && !used.has(x)) { used.add(x); return x; } } return ''; };
@@ -32362,6 +32383,7 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   P.push(pk(TOUCH, s + 't1')); P.push(pk(SENSE, s + 'se1'));
   if (t === 'tender' || t === 'tireless') P.push(pk(TOUCH, s + 't2'));
   P.push(pick(RISE, s + 'r')); P.push(pick(WANT, s + 'wa'));
+  if (t !== 'quick' && hsh(s + 'sf') % 5 < 2) P.push(fl(pick(SAFE, s + 'sf')));
   const n = waves(t, s, md === 'hungry'), luck = (t === 'quick' || t === 'steady') && n >= 2, herLead = luck && hsh(s + 'hl') % 10 < 7;
   if (herLead) P.push(fl(pick(HER_LEAD, s + 'hl2'))); else if (t === 'quick' && n >= 1) P.push(fl(pick(MOVE.steady, s + 'm'))); else P.push(pick(MOVE[t], s + 'm'));
   /* позы (poses_more.js) и как движется её тело */
@@ -32374,7 +32396,7 @@ const femNight = (g, h, mode, o) => { const p = o.p || {}, m = first(p.n), s = (
   /* волны: сколько выпало */
   if (n === 0) { P.push(fl(pick(SAY.quick && t === 'quick' ? SAY.quick : SAY[t], s + 'y'))); P.push(pick(t === 'quick' ? PEAK.none : PEAK.none, s + 'n')); P.push(pick(AFTER0, s + 'a0')); }
   else { for (let i = 0; i < n; i++) { let w = pk(WAVE[Math.min(2, i)], s + 'w' + i); if (herLead) w = w.replace('но он не останавливается', 'но ты не останавливаешься').replace('а он целует тебя в шею и не отпускает', 'а он гладит тебя по спине, не смея торопить'); P.push(w); if (i < n - 1) P.push(pk(BETWEEN, s + 'b' + i).replace(herLead ? 'а он целует тебя в шею и не отпускает' : '@@', 'а он гладит тебя по бёдрам, не смея торопить')); }
-    if (hsh(s + 'tg') % 2) P.push(pick(PEAK.together, s + 'tg')); P.push(fl(pick(SAY[luck ? 'steady' : t], s + 'y'))); P.push(pick(AFTER, s + 'af')); }
+    if (hsh(s + 'tg') % 2) P.push(pick(PEAK.together, s + 'tg')); P.push(fl(pick(SAY[luck ? 'steady' : t], s + 'y'))); P.push(pick(AFTER, s + 'af')); if (t !== 'quick' && hsh(s + 'aff') % 2 === 0) P.push(fl(pick(AFTERF, s + 'aff'))); }
   /* чем кончилось: беречься или ребёнок (heroine_kid.js) */
   try { const kx = C.hkEnding ? C.hkEnding(g, h, p, t, n, s) : ''; if (kx) { const iS = P.length; P.splice(iS - (n ? 2 : 3), 0, kx); } } catch (e) {}
   /* что она поняла о нём */
