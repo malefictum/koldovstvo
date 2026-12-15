@@ -53635,7 +53635,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612151121"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612151121"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612151121"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612151121"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612151121"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612151134"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612151134"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612151134"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612151134"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612151134"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57032,7 +57032,7 @@ function lieLit(el, cv) {
   a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0); a.globalCompositeOperation = 'source-in'; g = a.createLinearGradient(gx0, gy0, gx1, gy1); g.addColorStop(0, col(0.5)); g.addColorStop(0.5, col(0.18)); g.addColorStop(1, col(0)); a.fillStyle = g; a.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'screen'; x.drawImage(LIT_T[0], 0, 0); x.drawImage(LIT_T[1], 0, 0); x.restore();
 }
-function paintSceneDolls(sface, sc, chk, lines) { try { if (!document.getElementById('scene-z')) { const st = document.createElement('style'); st.id = 'scene-z'; st.textContent = '#main .scene .choices,#main .scene .lines{position:relative;z-index:30}'; document.head.appendChild(st); } } catch (e) {}   /* Ник 15.12: «надо её назад за текст» — кукла, что выходит ниже картинки, — под текстом и кнопками */
+function paintSceneDolls(sface, sc, chk, lines) { try { if (!document.getElementById('scene-z')) { const st = document.createElement('style'); st.id = 'scene-z'; st.textContent = '#main .scene .choices,#main .scene .lines{position:relative;z-index:4}'; document.head.appendChild(st); } } catch (e) {}   /* Ник 15.12: «надо её назад за текст» — кукла, что выходит ниже картинки, — под текстом и кнопками */
   try { window.__pillowNow = !!(sc && (sc.id === 'pillow' || sc.title === 'Постельный разговор')); } catch (e) {}
   const bgEl = $('#main .scene .bg'); if (!bgEl || !window.__kldv || !IMG.heroes || !ATLAS) return; const PHONE = innerWidth < 700;   /* на телефоне кукол нет — только портрет собеседника из куклы */
   if (ATLAS.h2 && !(IMG.heads2 && IMG.heads2m)) { const P = heads2Img(); if (P && !paintSceneDolls.waitH2) { paintSceneDolls.waitH2 = 1; P.then(() => { paintSceneDolls.waitH2 = 0; if (IMG.heads2 && bgEl.isConnected) paintSceneDolls(sface, sc, chk, lines); }); } if (P) return; }
