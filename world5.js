@@ -7330,6 +7330,30 @@ const reveal = (S, g, u, t, kinds) => { const W = S.walk, D = st(t), out = [];
   try { lg(S, `${nm(t)} рассказывает: ${o.label} — ${dirWord(u, x).dir}. На поле — круг.`, 'buff'); } catch (e) {}
   return fx(o.text, sxOf(t) === 'f'); };
 
+/* ---------- молва: как вы обошлись с людьми на поле, узнают в селе (Ник 18.12) ---------- */
+const acc = (n, sx) => { try { return Q.decl(n, sx).a; } catch (e) { return n; } };
+const nodeOf = g => (g && ((g.twalk && g.twalk.node) || g.loc)) || null;
+const memOf = g => { if (!g) return null; const k = nodeOf(g); if (!k) return null; g.fdMem = g.fdMem || {}; return (g.fdMem[k] = g.fdMem[k] || {ev: [], told: 0}); };
+const remember = (g, t, k) => { const m = memOf(g); if (!m) return; m.ev.push({k, n: first(nm(t)), sx: sxOf(t), d: (g && g.day) || 0}); m.ev = m.ev.slice(-10); m.told = Math.min(m.told, m.ev.length - 1);
+  const cnt = x => m.ev.filter(e => e.k === x).length, node = nodeOf(g);
+  try { if (cnt('fear') >= 2 && !m.repF && C.repAdd) { m.repF = 1; C.repAdd(g, node, -1, 'чужие людей в поле стращают'); }
+    if (cnt('kind') >= 3 && !m.repK && C.repAdd) { m.repK = 1; C.repAdd(g, node, 1, 'чужие обходительные: и выслушают, и о житье спросят'); } } catch (e) {} };
+const heard = (g, t) => { const m = memOf(g); if (!m || !m.ev.length) return null; const last = k => m.ev.filter(e => e.k === k && e.n !== first(nm(t))).pop();
+  const f = last('fear'), kd = last('kind'), py = last('pay');
+  if (f) return {d: -1, line: `«Это вы, что ли, ${acc(f.n, f.sx)} в поле стращали? Слыхал[|а]…» Глядит с опаской.`};
+  if (kd) return {d: 1, line: `«${kd.n} сказывал${kd.sx === 'f' ? 'а' : ''} — вы люди обходительные. Ну, коли так — здравствуйте».`};
+  if (py) return {d: 0, line: '«Слыхал[|а], вы за слово серебром платите…» Глаза блестят.', greedy: 1};
+  return null; };
+const sc1 = C.sceneOf; if (sc1) C.sceneOf = function (g, id) { const sc = sc1.apply(this, arguments);
+  try { const N = g && C.CAMPS[g.camp] && C.CAMPS[g.camp].map.nodes, n = N && N[g.loc]; if (!sc || !n || id !== n.scene || !Array.isArray(sc.lines) || !g.fdMem || !g.fdMem[g.loc]) return sc;
+    const m = g.fdMem[g.loc], fresh = m.ev.slice(m.told); if (!fresh.length) return sc; m.told = m.ev.length;
+    const F = fresh.filter(e => e.k === 'fear').map(e => acc(e.n, e.sx)), feared = new Set(m.ev.filter(e => e.k === 'fear').map(e => e.n)), K2 = fresh.filter(e => e.k === 'kind' && !feared.has(e.n)).map(e => e.n), P2 = fresh.filter(e => e.k === 'pay');
+    const list = a => [...new Set(a)].slice(0, 3).join(' и ');
+    if (F.length) sc.lines.push(['n', `У колодца судачат: чужие в поле застращали ${list(F)}. Хозяйки уводят детей со двора, когда вы проходите.`]);
+    if (K2.length) sc.lines.push(['n', `${list(K2)} всем ${K2.length > 1 ? 'рассказывают' : 'рассказывает'}, какие вы обходительные: и выслушали, и о житье спросили. Вам кивают у ворот.`]);
+    if (P2.length && !F.length) sc.lines.push(['n', 'По селу пошёл слух, что чужие за слово серебром платят. Теперь каждый второй что-то «видал».']); } catch (e) {}
+  return sc; };
+
 /* ---------- темы и способы ---------- */
 const CLS_POWER = ['volhv', 'zhrets', 'vedma', 'charovnik', 'vedmak', 'znahar'], CLS_BEAST = ['lovchiy', 'ohotnik', 'druid'], CLS_TAT = ['tat', 'dushegub'];
 const clsOf = u => (u && (u.cls || (u.ref && u.ref.cls))) || '';
@@ -7381,8 +7405,8 @@ C.walkDoX.ftalk = function (S, u, a, t, g0) { const g = g0 || gOf(); curU = u; i
   if (t.civ.wasFoe || (t.civ.jf === 'sus' && t.civ.fCharm) || t.civ.jf === 'kin') return f0.apply(this, arguments);
   const D = st(t), f = sxOf(t) === 'f', hf = (u.ref || {}).sex === 'f'; B.faceTo && B.faceTo(u, t);
   const lines = [];
-  if (!D.met) { D.met = 1; lines.push({who: 'h', text: fx(pk(S.walk.night ? ['Не пугайся — свои.', 'Тише, тише. Мы с миром.'] : ['Здравствуй, добрый человек.', 'Помогай тебе боги.', 'Мир дому твоему — хоть он у тебя и под небом.'], u.id + '|' + t.id), hf)});
-    lines.push(fx(pk(S.walk.night ? HELLO.night : HELLO[D.trait], t.id + '|' + ((g && g.day) || 0)), f)); }
+  if (!D.met) { const hz = heard(g, t); if (hz) { D.tr += hz.d; if (hz.greedy && D.trait !== 'proud') D.trait = 'greedy'; } D.met = 1; D.hz = hz ? hz.line : ''; lines.push({who: 'h', text: fx(pk(S.walk.night ? ['Не пугайся — свои.', 'Тише, тише. Мы с миром.'] : ['Здравствуй, добрый человек.', 'Помогай тебе боги.', 'Мир дому твоему — хоть он у тебя и под небом.'], u.id + '|' + t.id), hf)});
+    lines.push(fx(D.hz || pk(S.walk.night ? HELLO.night : HELLO[D.trait], t.id + '|' + ((g && g.day) || 0)), f)); }
   else lines.push({who: 'h', text: fx(pk(['Ещё словечко…', 'А вот ещё что спросить хотел[|а]…'], u.id + '|' + D.n), hf)}, D.n >= K.MAX && !deedActs(S, u, t, g).length ? fx(pk(BYE, t.id), f) : fx(pk(['«Ну?»', '«Чего ещё?»', '«Спрашивай, коли надо»'], t.id + D.n), f));
   pop(S, t, lines, roots(S, u, t, g)); t.civ.fTalk = (t.civ.fTalk || 0) + 1; return ''; };
 
@@ -7400,6 +7424,7 @@ C.walkDoX.fdlg = function (S, u, a, t, g0) { const g = g0 || gOf(); curU = u; if
   const k = P[1];
   if (k === 'bye') { me(pk(['Прощай. Спасибо за слово.', 'Бывай. Живы будем — свидимся.'], t.id)); say(pk(['«И вам не хворать»', '«Ступайте с миром»', '«Ну, ступайте, да хранят вас деды»'], t.id)); pop(S, t, lines, []); return ''; }
   if (k === 'self') { D.asked.self = 1; me(pk(['Сам-то кто будешь?', 'Как тебе тут живётся?'], t.id)); const r = roleOf(t); say(r ? SELF[r][0] : pk(SELF0, t.id) + '»');
+    remember(g, t, 'kind');
     const warm = D.trait === 'talk' || D.trait === 'shy' ? 2 : D.trait === 'proud' ? 2 : 1; D.tr += warm;
     say(D.trait === 'proud' ? 'Видно, что ему приятно: спросили по-людски.' : D.trait === 'wary' ? 'Плечи чуть опускаются — уже не так косится.' : D.trait === 'shy' ? 'Улыбается робко: не ждал[|а], что спросят.' : 'Расцветает: о себе поговорить — милое дело.'); }
   else if (k === 'job') { D.asked.job = 1; me('Не видал[|а] ли чего неладного?'); if (D.tr < NEED[D.trait]) { D.gate = 1; say(pk(REFUSE[D.trait] || REFUSE.wary, t.id + 'job')); }
@@ -7417,12 +7442,12 @@ C.walkDoX.fdlg = function (S, u, a, t, g0) { const g = g0 || gOf(); curU = u; if
   else if (k === 'cache') { me(pk(['А кто тут добро от чужих глаз прячет?', 'Слышь… а где тут люди кубышки держат?'], t.id)); informed('cache', ['cache'], ['«Чего не знаю, того не знаю». Смотрит с подозрением.', '«Ишь, чего захотел[|а]… Не знаю я ничего такого»']);
     if (D.trait === 'shy' || D.trait === 'wary') D.tr -= 1; }
   else if (k === 'persuade') { D.tried.persuade = 1; me('Мы не со злом. Помоги — и тебе добром отплатим.'); const dc = K.DC + Math.floor(lvl(g) / 3) + (D.trait === 'proud' ? 2 : D.trait === 'shy' ? -2 : 0), r = roll(u, 'cha', 'Дипломатия', dc);
-    if (r.ok) { D.tr = Math.max(D.tr, NEED[D.trait] + 1); say(pk(['«Ну… ладно. Вижу, люди вы не пустые. Спрашивайте»', '«Эх, уговорил[|а]. Только я тебе ничего не говорил[|а], понял[|а]?»'], t.id)); lg(S, `${nm(u)} находит нужные слова — ${nm(t)} оттаивает.`, 'buff'); }
+    if (r.ok) { remember(g, t, 'kind'); D.tr = Math.max(D.tr, NEED[D.trait] + 1); say(pk(['«Ну… ладно. Вижу, люди вы не пустые. Спрашивайте»', '«Эх, уговорил[|а]. Только я тебе ничего не говорил[|а], понял[|а]?»'], t.id)); lg(S, `${nm(u)} находит нужные слова — ${nm(t)} оттаивает.`, 'buff'); }
     else { D.tr -= 1; say(pk(['«Красно говоришь. Да не верю я красным словам»', '«Добром отплатишь? Все так говорят»'], t.id)); lg(S, `${nm(u)} уговаривает — ${nm(t)} не верит.`, 'bad'); } }
-  else if (k === 'pay') { const c = payOf(g, t); if (!g || g.purse < c) return 'Не хватает серебра.'; D.tried.pay = 1; g.purse -= c; me(`Держи — за труды. (${R.priceText(c)})`);
+  else if (k === 'pay') { const c = payOf(g, t); if (!g || g.purse < c) return 'Не хватает серебра.'; D.tried.pay = 1; g.purse -= c; remember(g, t, 'pay'); me(`Держи — за труды. (${R.priceText(c)})`);
     if (D.trait === 'proud') { say('«Убери. Я не торгую словом». Монету всё же берёт — но смотрит холоднее.'); D.tr -= 1; }
     else { D.tr = Math.max(D.tr, NEED[D.trait] + (D.trait === 'greedy' ? 2 : 0)); say(D.trait === 'greedy' ? '«Вот это дело! Вот это по-людски!» Монета исчезает, как не было. «Спрашивай»' : '«Ну… раз так. Спасибо». Прячет за пазуху.'); } }
-  else if (k === 'press') { D.tried.press = 1; me('Скажешь — уйдём. Не скажешь — пожалеешь.'); const dc = K.DC + Math.floor(lvl(g) / 3) + (D.trait === 'shy' ? -4 : D.trait === 'proud' ? 4 : 0), r = roll(u, 'str', 'Запугивание', dc);
+  else if (k === 'press') { D.tried.press = 1; remember(g, t, 'fear'); me('Скажешь — уйдём. Не скажешь — пожалеешь.'); const dc = K.DC + Math.floor(lvl(g) / 3) + (D.trait === 'shy' ? -4 : D.trait === 'proud' ? 4 : 0), r = roll(u, 'str', 'Запугивание', dc);
     if (r.ok) { D.tr = 9; D.n = Math.max(D.n, K.MAX - 1); say(pk(['«Ладно, ладно! Не надо… Скажу, что знаю — и уходите»', 'Бледнеет. «Только не трогайте… Спрашивайте. Одно — и всё»'], t.id)); lg(S, `${nm(u)} нависает над ${nm(t)} — ${f ? 'та' : 'тот'} сдаётся.`, '');
       const s = reveal(S, g, u, t, ['danger', 'cache', 'area', 'herb', 'power', 'sign']); if (s) { say(s); D.n = K.MAX; } }
     else { D.n = K.MAX; say(pk(['«А ты меня не пугай! Пуганые!» Отворачивается и больше слова не скажет.', '«Иди-иди, пока своих не кликнул[|а]»'], t.id)); lg(S, `${nm(u)} грозит — ${nm(t)} не из пугливых.`, 'bad'); } }
