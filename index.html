@@ -53643,7 +53643,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612170049"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612170049"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612170049"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612170049"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612170049"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612171809"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612171809"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612171809"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612171809"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612171809"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -60479,20 +60479,24 @@ function ragStrip(D, fname, W, st, adult, F) { try {
       for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (Ud[o + 3] < 40) continue;
         const bx = (cx + (x / w > cx ? 0.085 : -0.085)) * w, by = (top + (0.29 - 0.08) / 0.92 * Math.max(0.2, 1 - top)) * h;
         let ex = (x + 0.5 - bx) / bw, ey = (y + 0.5 - by) / bh; if (ey < 0) ey /= 1.5;   /* верх капли пологий */
-        const r2 = ex * ex + ey * ey; let f;
-        if (r2 < 1) { const nz = Math.sqrt(1 - r2); f = 0.62 + 0.5 * Math.max(0, ex * Lx + ey * Ly + nz * Lz); }
-        else f = ey > 0.6 && r2 < 2.2 ? 0.7 + 0.12 * (r2 - 1) : 0.86;   /* под складкой — тень, дальше ровная кожа */
-        const mxc = Math.max(Ud[o], Ud[o + 1], Ud[o + 2]), cloth = mxc > 140 && (mxc - Math.min(Ud[o], Ud[o + 1], Ud[o + 2])) / mxc < 0.2, lu = (Ud[o] * 0.3 + Ud[o + 1] * 0.59 + Ud[o + 2] * 0.11) / 225, base = adult && sk && cloth ? [sk[0] * 1.12 * lu, sk[1] * 1.1 * lu, sk[2] * 1.08 * lu] : [Ud[o], Ud[o + 1], Ud[o + 2]];   /* кожа — по светлоте исподнего, чтобы контур и складки остались */
+        const r2 = ex * ex + ey * ey, wB = Math.min(1, (Yn - 0.17) / 0.05, (0.4 - Yn) / 0.05);   /* края полосы мягкие — без горизонтальных швов (прогон-фотограф 17.12) */
+        let f = 1;
+        if (r2 < 1) { const nz = Math.sqrt(1 - r2), lam = Math.max(0, ex * Lx + ey * Ly + nz * Lz); f = 1 + (lam - 0.55) * 0.42 * Math.sqrt(1 - r2); }
+        else if (ey > 0.55 && r2 < 2.4) f = 1 - 0.2 * Math.max(0, 1 - (r2 - 1) / 1.4);   /* тень под складкой, к краю сходит на нет */
+        f = 1 + (f - 1) * wB;
+        const mxc = Math.max(Ud[o], Ud[o + 1], Ud[o + 2]), cloth = mxc > 140 && (mxc - Math.min(Ud[o], Ud[o + 1], Ud[o + 2])) / mxc < 0.2, lu = (Ud[o] * 0.3 + Ud[o + 1] * 0.59 + Ud[o + 2] * 0.11) / 225, base = adult && sk && cloth && wB > 0.5 ? [sk[0] * 1.12 * lu, sk[1] * 1.1 * lu, sk[2] * 1.08 * lu] : [Ud[o], Ud[o + 1], Ud[o + 2]];   /* кожа — по светлоте исподнего, чтобы контур и складки остались */
         for (let q = 0; q < 3; q++) Ud[o + q] = Math.max(0, Math.min(255, base[q] * f)); } } }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) { const X = x + (sx + 0.5) / 4, Y = y + (sy + 0.5) / 4, jx = vn(X, Y) * J * 2, jy = vn(X + 57, Y + 91) * J * 2; if (zone((X + jx) / w, (Y + jy) / h)) n++; } cov[y * w + x] = n / 16; }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, o = i * 4, c = cov[i]; if (!c && !(x > 0 && cov[i - 1]) && !(x < w - 1 && cov[i + 1]) && !(y > 0 && cov[i - w]) && !(y < h - 1 && cov[i + w])) continue;
     const nb2 = Math.max(x > 0 ? cov[i - 1] : 0, x < w - 1 ? cov[i + 1] : 0, y > 0 ? cov[i - w] : 0, y < h - 1 ? cov[i + w] : 0), dk = 1 - 0.3 * Math.min(1, nb2 * 2) * (1 - c);   /* бахрома */
     if (!F && y < h * 0.21 && Math.abs(x / w - cx) < 0.14) { if (Ud[o + 3] > 60) { const k3 = c; for (let q = 0; q < 3; q++) d[o + q] = d[o + q] * (1 - k3) + Ud[o + q] * k3; } continue; }   /* у шеи очертание прежнее — по нему встаёт голова */
-    const fa = d[o + 3] / 255 * (1 - c), ua2 = Ud[o + 3] / 255 * c, A2 = fa + ua2 * (1 - fa); if (A2 <= 0.001) { d[o + 3] = 0; continue; }
+    const cU = F ? c * Math.min(1, Ud[o + 3] / 220) : c;   /* поле: где под нарядом нет тела (рукав, подол шире фигуры) — ткань остаётся, сквозной дыры в фон нет */
+    const fa = d[o + 3] / 255 * (1 - cU), ua2 = Ud[o + 3] / 255 * cU, A2 = fa + ua2 * (1 - fa); if (A2 <= 0.001) { d[o + 3] = 0; continue; }
     for (let q = 0; q < 3; q++) d[o + q] = (d[o + q] * dk * fa + Ud[o + q] * ua2 * (1 - fa)) / A2; d[o + 3] = A2 * 255; }
   D.getContext('2d').putImageData(Im, 0, 0);
 } catch (e) { if (C.BF_DEBUG) console.error(e); } }
-window.__kldvWear = (f, L) => { WEAR_CACHE.clear(); return wearSprite(f, ATLAS.heroes[f], null, L); };   /* для проверки износа в тестах */
+window.__kldvWear = (f, L) => { WEAR_CACHE.clear(); return wearSprite(f, ATLAS.heroes[f], null, L); };
+window.__kldvRaw = (f, w, h) => { const a = ATLAS.heroes[f]; if (!a) return null; const c = document.createElement('canvas'); c.width = w || a[2]; c.height = h || a[3]; c.getContext('2d').drawImage(IMG.heroes, a[0], a[1], a[2], a[3], 0, 0, c.width, c.height); return c; };   /* для прогона-фотографа */   /* для проверки износа в тестах */
 function wearSprite(fname, a, src, L) {
   const W = L.wear; if (!W) return null; const SG = ragStage(fname, W), ADL = !!(C.adultOn && C.adultOn()) && innerWidth >= 700;
   if (SG && (!IMG.bikini || (ADL && fname[0] === 'f' && !IMG.nudes))) { const Ps = [bikiniImg(), ADL ? nudesImg() : null].filter(Boolean); if (Ps.length) Promise.all(Ps).then(() => { try { redraw(); } catch (e) {} }); }
