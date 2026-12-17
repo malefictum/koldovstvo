@@ -27007,7 +27007,7 @@ S.lm_papert = {title: 'Ступени храма', bg: 'church', art: 'edvin_khr
   lines: g => [L('n', 'Ревнители лежат на ступенях. Тихие вокруг храма не двинулись — только смотрят. Двери стоят открытыми.'), g.flags.hod === 'znak' ? L(VLAD(g), 'Мои старики удержат двери, сколько смогут. Идите вниз и не оглядывайтесь на нас.') : L('n', 'Изнутри тянет тёплым и сладким.')],
   onEnter(g) { g.flags.papert = g.flags.papert || 'boy'; }, choices: [{t: 'Войти в храм', go: 'khram'}]};
 S.lm_papert_sila = {title: 'Ступени храма', bg: 'church', art: 'edvin_khram',
-  lines: [L('n', 'Стража Раки отступает, унося раненых. Писцы разбегаются, роняя свитки, и ветер гонит листы по паперти. Паломники жмутся к стенам и молчат. Палата этого не простит.')],
+  lines: [L('n', 'Стража Раки отступает, унося раненых. Писцы разбегаются, роняя свитки, и ветер гонит листы по ступеням храма. Паломники жмутся к стенам и молчат. Палата этого не простит.')],
   onEnter(g) { if (!g.flags.papert) { g.flags.papert = 'sila'; C.trust(g, 'oko', -1); g.flags.oko_angry = 1; } }, choices: [{t: 'Войти в храм', go: 'khram'}]};
 S.lm_seals = g => ({
   title: 'Двенадцать печатей', bg: 'church', art: 'edvin_khram',
@@ -39111,7 +39111,7 @@ C.compose = function (ids, budget) {
      люди помнят кражи и брошенные дела (проверки Обаяния ± молва, цены ± 5% за шаг).
    • Стороны края видны в мелочах: стража Ока кивает или косится, тихие люди узнают своих, на капище ждут или нет.
    • Худая слава у Ока (кражи, заказы, навь, брошенные дела) копится «подозрением»; когда его много — в селе отряд
-     встречает дознаватель: оправдаться, откупиться, принять епитимью или взяться за оружие. Без DOM. */
+     встречает дознаватель: оправдаться, откупиться, принять покаяние или взяться за оружие. Без DOM. */
 (function (G) {
 'use strict';
 const R = G.R, C = G.C, Q = C.Q;
@@ -39179,7 +39179,7 @@ SC.oko_visit = g => {
     g2.okoLast2 = 'Дознаватель качает головой: «Путаетесь». Стражники перехватывают бердыши. Выбирайте дальше.'; return 'oko_visit'; }});
   ch.push({t: `Откупиться: ${R.priceText(fine)}`, if: g2 => g2.purse >= fine, off: 'не хватает серебра', do: g2 => { g2.purse -= fine; g2.okoCleared = (g2.okoCleared || 0) + 1;
     return done(g2, `Кошель переходит из рук в руки. «Пожертвование на храм, — кивает дознаватель. — Записано». Подозрение ушло — вместе с серебром.`); }});
-  ch.push({t: 'Принять епитимью: три дня работ при храме', do: g2 => { if (C.pass) C.pass(g2, 12); g2.okoCleared = (g2.okoCleared || 0) + 2;
+  ch.push({t: 'Принять покаяние: три дня работ при храме', do: g2 => { if (C.pass) C.pass(g2, 12); g2.okoCleared = (g2.okoCleared || 0) + 2;
     return done(g2, 'Три дня вы таскаете камни для новой стены и стоите на вечерней службе. Дознаватель вычёркивает вас из списка.', {oko: 1, fame: 1}); }});
   ch.push({t: 'Взяться за оружие', do: g2 => { g2.okoLast2 = null;
     return {battle: {title: 'Стража Ока', foes: C.fit(g2, ['strazhnik', 'ratnik_edinogo', 'strazhnik', 'ratnik_edinogo', 'griden'], 1, 2), field: C.fieldFor('village'), win: 'oko_win', lose: 'oko_lose', noFlee: false}}; }});
@@ -49547,7 +49547,7 @@ const FIELD_KINDS = ['село', 'мельница', 'подворье', 'пас
 const HERD_KINDS = ['стан', 'лагерь', 'пастбище'];
 const FIELD_T = {spring: 'Помочь с севом', summer: 'Помочь на сенокосе', autumn: 'Помочь в жатву'};
 C.rawChoice('free', 'free_place', g => { const n = nodeOf(g); if (!n) return null; const out = [], sea = C.seasonOf ? C.seasonOf(g) : 'summer', sk = seasonKey(g);
-  if (FIELD_KINDS.includes(n.kind) && FIELD_T[sea] && once(g, 'fld:' + g.loc + ':' + sk)) out.push({ix: 0, t: FIELD_T[sea] + ' (Сила, Земледелие)', place: 'hub', do: g2 => {
+  if (FIELD_KINDS.includes(n.kind) && FIELD_T[sea] && ((g.time || 0) % 4) < 2 && once(g, 'fld:' + g.loc + ':' + sk)) /* в поле — утром и днём, не ночью (17.12) */ out.push({ix: 0, t: FIELD_T[sea] + ' (Сила, Земледелие)', place: 'hub', do: g2 => {
     mark(g2, 'fld:' + g2.loc + ':' + sk); C.pass(g2, 2); const r = chk(g2, 'str', 'Земледелие', dcW(g2, 11));
     if (r.ok) { const pay = 60 * lvl(g2); g2.purse += pay; if (C.repAdd) C.repAdd(g2, g2.loc, 1, 'помогли в поле'); give(g2, 'zerno_1_funt', 2);
       C.note(g2, fill(`{h} идёт в ряд с мужиками и не отстаёт до вечера. Хозяева кормят всех у межи, дают ${R.priceText(pay)} и мешочек зерна, а наутро про отряд по селу говорят без худого.`, r.hero)); }
@@ -53644,7 +53644,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612172047"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612172047"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612172047"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612172047"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612172047"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612172110"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612172110"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612172110"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612172110"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612172110"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
