@@ -53644,7 +53644,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612172304"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612172304"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612172304"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612172304"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612172304"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180024"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180024"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180024"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180024"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180024"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -61670,6 +61670,11 @@ function drawPanel0() {
 let TP_SEEN = 0;
 function walkTalkPop() { try { const W = battle && battle.walk, P = W && W.talkPop; if (!P || !$('#modal').hidden) return;
   if (NET()) { if (P.pid && P.pid !== myPid()) return; if (P.n && P.n === TP_SEEN) return; TP_SEEN = P.n || 0; } else W.talkPop = null; // в сети окно — тому, кто говорил; у хозяина не гасим (уйдёт гостю)
+  /* беседа с выбором (field_dialog.js) — тем же окном, что разговор с наёмником (Ник 18.12) */
+  if (P.dlg || P.opts) { const L = P.L || (P.lines || []).map(t => /^— /.test(t) ? {who: 'h', text: t.slice(2)} : {who: /^«/.test(t) ? 'o' : 'n', text: t});
+    const go = o => () => { closeModal(); bdo('bf', {k: 'tw', v: 'fdlg', t: P.tid, p: o.p}); };
+    const opts = (P.opts || []).length ? P.opts.map(o => ({t: o.label, dis: o.dis || '', end: o.p === 'T|bye', nar: /^A\|/.test(o.p) ? 0 : 0, grp: /^A\|/.test(o.p) ? 'По делу' : /^T\|(persuade|pay|press)$/.test(o.p) ? 'Разговорить' : o.p === 'T|bye' ? '' : 'Спросить', on: go(o)})) : [{t: 'Дальше', end: 1, on: () => closeModal()}];
+    talkWin({who: {name: P.name || 'Разговор', face: P.face || '', head: P.head || 'Разговор', sub: P.sub || ''}, hero: P.hero || {}, lines: L, opts}); return; }
   openModal(`<div class="row" style="gap:12px;align-items:flex-start">${P.face ? heroFace({portrait: P.face}, 'face') : ''}<div style="min-width:0"><h3>${esc(P.name || 'Разговор')}</h3>${P.lines.map(t => `<p>${esc(t)}</p>`).join('')}</div></div><div class="row" style="justify-content:flex-end"><button class="btn" id="tp-ok">Дальше</button></div>`);
   paintFaces($('#modal')); const b = $('#tp-ok'); if (b) b.onclick = () => closeModal(); } catch (e) { if (C.BF_DEBUG) console.error(e); } }
 function redraw() { if (battle && battle.over === 'walk' && battle.walk && !battle.walk.fight && !NETG()) return finishBattle(); // прогулка кончилась или ушли в лавку (town_walk.js)
