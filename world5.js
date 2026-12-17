@@ -12335,6 +12335,9 @@ const okH = (g, h, r, id) => { try { return !!HATES[id].ok(g, h, r); } catch (e)
 /* как герой ложится на её вкусы: + за каждый исполненный, − вдвое за «не терпит» */
 C.kvWantFit = (g, h, r) => { if (!g || !h || !r) return 0; const W = C.kvWants(r).filter(id => okW(g, h, r, id)).length, Hn = C.kvHates(r).filter(id => okH(g, h, r, id)).length; return W - 2 * Hn; };
 const pk = (a, s) => a[hsh(s) % a.length];
+/* что из её вкусов у героя есть и что из «не терпит» (для знаков внимания у незнакомок — maid_signs.js) */
+C.kvWantMet = (g, h, r) => { if (!g || !h || !r) return {w: [], h: []}; return {w: C.kvWants(r).filter(id => okW(g, h, r, id)), h: C.kvHates(r).filter(id => okH(g, h, r, id))}; };
+C.KV_WANT_W = id => (WANTS[id] || {}).w || '';
 
 /* ---------- разговор: при встрече она сама заводит речь — мечта, радость, «не терпит»; ответ — кнопками ---------- */
 const YES = 1.5, MEH = 0.5, NO = -2;
@@ -12397,6 +12400,125 @@ R.check = function (h, stat, skill, dc) { if (WB && stat === 'cha') { const b = 
 if (C.tfFlirt) { const tf0 = C.tfFlirt; C.tfFlirt = function (g, hh, at, pid) { try { if (hh && hh.sex !== 'f') { let sex = 'f'; try { const p = C.folkPerson ? C.folkPerson(g, pid, at) : null; if (p && p.sex) sex = p.sex; } catch (e) {}
       if (sex === 'f') { const fake = {id: at + '|' + pid, tf: at + '|' + pid, sex: 'f', hid: hh.id, at}; WB = Math.max(-3, Math.min(3, C.kvWantFit(g, hh, fake))); } } } catch (e) { WB = 0; }
   try { return tf0.apply(this, arguments); } finally { WB = 0; } }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* maid_signs.js */
+/* Колдовство — девушки на улице: облик, знаки внимания по вкусу и малые хозяйские просьбы (Ник 18.12).
+   «Когда видишь девушку — описание фигуры, цвета волос и глаз; при разговоре она может высказать мужчине знак внимания, если он ей
+   приглянулся по вкусу (хотелки)». «Девицы могут просить мужчину сделать что-то не эпического уровня: сходить на рынок купить платье
+   или мяса набрать — смотря кто по сословию. Хозяйские просьбы. Делаешь — и репутация растёт. Просит нарубить дров: постоял пару
+   часов, порубил, а она на твои мышцы засматривается, если такое нравится».
+   • ОБЛИК: при первой встрече с взрослой женщиной на улице (tf_talk) — описание целиком (C.npcLook: годы, стать, наряд, волосы, глаза).
+   • ВКУСЫ: у каждой — два-три вкуса и, бывает, «не терпит» (те же, что у знакомых, kv_wants.js), от неё раз и навсегда.
+     Раз в день, если герой подходит хоть под один вкус, — знак внимания словами, по самому вкусу (сильным — взгляд на плечи, конь —
+     «справный конь, сам растил?»). Два и больше — знак яснее: яблоко на дорогу, лента «нечаянно», зов на вечорки; и прибавка к
+     её расположению. Попал в «не терпит» — холодеет. Только к мужчине-герою; замужних знаки не касаются.
+   • ПРОСЬБЫ: иногда (не каждый день) она сама просит о малом. Работа руками — нарубить дров, натаскать воды, поправить плетень,
+     отнести мешки на мельницу: пара часов, бросок по силе или ловкости; если работа ложится на её вкус — она засматривается.
+     Купить на торгу — по сословию: простой — мяса, муки, соли, иглу, ленту; мастеровой — холст, мёд; купчихе и знатной — сарафан,
+     ленты, крепкий мёд. Деньги она отдаёт, когда принесёшь (знатная — с прибавкой). Сделал — она теплеет, село говорит добром.
+   Без DOM. Числа — C.MAID. */
+(function (G) {
+'use strict';
+const C = G.C, R = G.R;
+if (!C || !R || !C.tfPeople || !C.kvWantMet) return;
+const K = C.MAID = Object.assign({ASK: 0.4, REL_SIGN: 4, REL_SIGN2: 8, REL_JOB: 12, REL_BUY: 15}, C.MAID || {});
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const day = g => (g && g.day) || 1;
+const fx = (s, p, h) => String(s).replace(/\{n\}/g, p.n.split(' ')[0]).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (h && h.sex === 'f' ? b : a));
+const relOf = (g, p) => { g.tf = g.tf || {}; const A = g.tf[g.camp + '|' + g.loc] = g.tf[g.camp + '|' + g.loc] || {}; return (A[p.id] = A[p.id] || {rel: 0, met: 0}); };
+const ageN = p => (typeof p.age === 'number' ? p.age : p.age === 'kid' ? 10 : p.st === 'old' ? 62 : null);
+const adultF = p => p && p.sex === 'f' && p.age !== 'kid' && !(ageN(p) != null && ageN(p) < 18);
+const young = p => adultF(p) && p.st !== 'old' && !(ageN(p) != null && ageN(p) >= 50);
+const wed = p => p.st === 'wife' || /жена\b|мужн/.test(String(p.t || ''));
+const rankOf = p => { const t = String(p.t || '') + ' ' + String(p.talk || ''); return /боя|княж/.test(t) ? 'boyar' : /куп/.test(t) ? 'kupec' : /кузн|мельн|мастер|ткач|гонча|шве|kuz|mel/.test(t) ? 'master' : 'muzhik'; };
+const tasteR = (g, p, h) => { g.tfTaste = g.tfTaste || {}; const k = 'tf:' + g.camp + ':' + g.loc + ':' + p.id; const r = g.tfTaste[k] || (g.tfTaste[k] = {tf: k, sex: 'f', ppl: p.ppl, rank: rankOf(p), n: p.n});
+  r.hid = h.id; return r; };
+const lead = g => { const hs = (C.alive ? C.alive(g) : g.heroes || []).filter(x => x.kind !== 'merc'); return (C.actorHero && C.actorHero(g)) || hs[0] || null; };
+
+/* ---------- знак внимания — по самому вкусу ---------- */
+const SIGN = {
+  str: ['{n} невзначай задерживает взгляд на твоих плечах и руках — и прячет улыбку в ладонь.', '{n} косится на твои руки: «Ишь, лапищи. Такими и подкову разогнёшь»'],
+  wis: ['{n} слушает тебя, чуть приоткрыв губы, будто каждое слово дорого.'], int: ['{n} косится на грамотки у тебя в суме: «Ты, видно, грамотный?» — и смотрит уважительно.'],
+  dex: ['{n} смеётся, когда ты на лету подхватываешь упавшее у неё ведро: «Ишь, проворный!»'], cha: ['{n} краснеет от твоего слова и отвечает уже мягче, тише.'],
+  con: ['{n} оглядывает тебя: «Видать, издалека идёшь — а и не устал вовсе»'], scars: ['{n} разглядывает шрам у тебя на руке и не сразу отводит глаза.'],
+  young: ['{n} задорно толкает тебя локтем, как ровесника, и смеётся.'], mature: ['{n} глядит на тебя по-взрослому, без смешков, и голос у неё становится ниже.'],
+  own: ['{n} слышит твой говор и светлеет лицом: «Свой! По речи слышу»'], exotic: ['{n} с любопытством разглядывает твой чужой наряд и всё расспрашивает, откуда ты.'],
+  songs: ['{n} замечает гусли у тебя за спиной: «Сыграешь вечером? Я бы послушала»'], dance: ['{n} притопывает ногой и поглядывает на тебя: «А плясать умеешь?»'],
+  healer: ['{n} примечает травы в твоей суме: «Знахарь? У нас таких уважают»'], hunter: ['{n} смотрит на твой лук: «Охотник… Значит, мясо в доме будет»'],
+  mage: ['{n} глядит на тебя опасливо и восхищённо разом: про чары она уже наслышана.'], warrior: ['{n} провожает взглядом твой меч и чуть дольше смотрит тебе в лицо.'],
+  langs: ['{n} удивлённо: «Ты и по-ихнему можешь? Вот бы мне так»'], horse: ['{n} гладит морду твоего коня: «Справный конь. Сам растил?»'],
+  house: ['{n} спрашивает будто между делом: «А свой-то двор у тебя есть?» — и, услышав ответ, улыбается.'], estate: ['{n} расспрашивает про твоё хозяйство — и слушает, как сказку.'],
+  money: ['{n} примечает тугой кошель и становится приветливее.'], arms: ['{n} засматривается на твоё оружие: «Дорогое… Не всякий такое носит»'],
+  garb: ['{n} оглядывает твой наряд: «Нарядный какой!» — и поправляет свою косу.'], rank: ['{n} кланяется пониже, чем принято: чин видно сразу.'],
+  fame: ['{n} шепчет: «А я про тебя слыхала… Неужто правда?»'], gifts: ['{n} вертит в пальцах ленту и поглядывает на тебя: от подарка, видно, не откажется.'],
+  together: ['{n} не торопится уходить, хоть дома дела ждут.'], faithful: ['{n} спрашивает: «А ждёт тебя кто дома?» — и долго смотрит.'],
+  kind: ['{n} видела, как ты подал нищему у колодца, и смотрит теплее.'], bold: ['{n} смеётся твоей дерзости и не отводит глаз.'], family: ['{n} спрашивает, любишь ли ты детей, — и слушает очень внимательно.']};
+const MORE = ['Уходя, {n} оборачивается — дважды.', '{n} суёт тебе в руку яблоко: «На дорогу». Пальцы задерживаются на миг дольше нужного.', '{n} роняет ленту — будто нечаянно — и ждёт, поднимешь ли.', '«Приходи вечером на вечорки к колодцу, — шепчет {n}. — Поглядим, как пляшешь»'];
+const COLD = {drunk: '{n} морщит нос: от тебя несёт хмельным.', rags: '{n} оглядывает твою потрёпанную одёжку и отворачивается.', old: '{n} вежлива, но смотрит мимо тебя.', young: '{n} снисходительно усмехается: молод ещё.',
+  boor: '{n} хмурится от твоего грубого слова.', stingy: '{n} поджимает губы: про твою скупость она уже слыхала.', black: '{n} отступает на шаг: от тебя тянет чёрным.', warlock: '{n} плюёт через плечо и отходит подальше.'};
+const COLD0 = '{n} отвечает сухо и смотрит в сторону.';
+
+/* ---------- просьбы ---------- */
+const JOBS = [
+  {k: 'drova', t: 'нарубить дров', ask: '«Слушай, раз уж ты тут… Дрова у меня не колоты, а топор мне не в руку. Не поможешь?»', h: 2, st: 'str', sk: 'Атлетика', w: 'str',
+    ok: 'Пара часов — и у сарая ровная поленница, а у тебя рубаха мокрая насквозь.', bad: 'Топор то и дело вязнет в сучковатых чурках, но к вечеру поленница всё же растёт.',
+    look: '{n} то и дело выходит на крыльцо «за водой» — и всё смотрит, как ходят мышцы у тебя на спине.'},
+  {k: 'voda', t: 'натаскать воды', ask: '«Помоги воды натаскать, а? Бочка рассохлась — пока доверху не нальёшь, течёт»', h: 1, st: 'con', sk: 'Атлетика', w: 'con',
+    ok: 'Ведро за ведром — бочка полна, разбухла и больше не течёт.', bad: 'Половину расплескал по дороге, но бочку всё-таки налил.', look: '{n} подаёт тебе ковш и смеётся: «Двужильный ты, что ли?»'},
+  {k: 'pleten', t: 'поправить плетень', ask: '«Плетень у меня завалился — козы в огород лезут. Подправишь?»', h: 2, st: 'dex', sk: 'Ремесло', w: 'dex',
+    ok: 'Колья вбиты, лоза вплетена — плетень стоит ровнёхонько.', bad: 'Плетень стоит, хоть и кривовато. Козы пока не лезут.', look: '{n} смотрит, как ловко ходят твои руки: «И это умеешь…»'},
+  {k: 'meshki', t: 'отнести мешки на мельницу', ask: '«Мешки с зерном на мельницу снести надо, а отец спину сорвал. Пособишь?»', h: 2, st: 'str', sk: 'Атлетика', w: 'str',
+    ok: 'Мешки на плечах, мельник принимает зерно и смотрит с уважением.', bad: 'Под конец ноги гудят, но мешки на месте.', look: '{n} идёт рядом и не сводит глаз с твоих плеч под мешком.'}];
+const BUY = {muzhik: [['myaso_1_funt', 2, 'мяса фунта два'], ['muka_1_funt', 3, 'муки фунта три'], ['sol_1_funt', 1, 'соли фунт'], ['igla_shveynaya', 1, 'иглу швейную'], ['lenta_krasnaya', 1, 'ленту красную']],
+  master: [['holst_arshin', 2, 'холста два аршина'], ['igla_shveynaya', 1, 'иглу швейную'], ['med_stavlenyy_kovsh', 1, 'мёду ставленого ковш']],
+  kupec: [['nar_f2', 1, 'сарафан крашеный'], ['lenta_krasnaya', 2, 'лент красных пару'], ['krepkiy_med_charka', 1, 'крепкого мёду чарку']],
+  boyar: [['nar_f3', 1, 'рубаху вышитую с понёвой'], ['lenta_krasnaya', 2, 'лент красных пару']]};
+const BUY_ASK = {muzhik: '«На торг пойдёшь — возьми мне {what}. Деньги отдам, как принесёшь»', master: '«Будешь на торгу — купи {what}, а? Я тебе отдам, не сомневайся»',
+  kupec: '«Мне бы {what}… Самой некогда, а приказчику не доверю — выберет не то. Возьмёшь? Деньги отдам сразу, как принесёшь»', boyar: '«Купишь мне {what}? Отдам с лихвой — за труды»'};
+const priceOf = id => { try { return (R.item(id) || {}).price || 0; } catch (e) { return 0; } };
+const hasN = (h, id) => (h.inv || []).filter(x => (R.baseId ? R.baseId(x) : x) === id).length;
+const takeN = (h, id, n) => { for (let i = 0; i < n; i++) { const j = (h.inv || []).findIndex(x => (R.baseId ? R.baseId(x) : x) === id); if (j >= 0) h.inv.splice(j, 1); } };
+const roll = (h, st, sk) => { let b = 0; try { b = R.mod((h.stats || {})[st] || 10) + (R.skill ? R.skill(h, sk) : 0); } catch (e) {} const r = R.d(20); return r + b >= 12; };
+
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || id !== 'tf_talk' || !g.tfCur || !Array.isArray(sc.choices)) return sc;
+    const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p || !adultF(p)) return sc; const h = lead(g); if (!h) return sc;
+    const rr = relOf(g, p), d = day(g), L = sc.lines = sc.lines || [];
+    /* облик — при первой встрече, мужчине-герою (героине о мужчине — allure_gaze.js) */
+    if (h.sex === 'm' && !rr.lookD && C.npcLook) { rr.lookD = d; const lk = C.npcLook(g, {n: p.n, sex: 'f', age: ageN(p), st: p.st, ppl: p.ppl, face: p.face, id: p.id, rank: rankOf(p)}, {salt: p.id}); if (lk) L.splice(1, 0, ['n', lk]); }
+    /* знак внимания по вкусу — раз в день */
+    if (h.sex === 'm' && young(p) && !wed(p) && rr.signD !== d && (!rr.signLast || hsh(p.id + '|sg|' + d) % 2 === 0)) { rr.signD = d; rr.signLast = d; const M = C.kvWantMet(g, h, tasteR(g, p, h));
+      if (M.h.length) { L.push(['n', fx(COLD[M.h[0]] || COLD0, p, h)]); rr.rel = Math.max(0, (rr.rel || 0) - 2); }
+      else if (M.w.length) { const w = M.w[hsh(p.id + '|' + d) % M.w.length]; L.push(['n', fx(pk(SIGN[w] || ['{n} поглядывает на тебя с интересом.'], p.id + w), p, h)]);
+        if (M.w.length >= 2) L.push(['n', fx(pk(MORE, p.id + '|' + d), p, h)]); rr.rel = Math.min(100, (rr.rel || 0) + (M.w.length >= 2 ? K.REL_SIGN2 : K.REL_SIGN)); rr.liked = M.w.slice(); } }
+    /* просьба: открытая покупка — «отдать»; иначе — иногда новая */
+    const q = rr.req;
+    if (q && q.k === 'buy') { const it = R.item(q.item) || {name: q.what}; const have = hasN(h, q.item);
+      sc.choices.unshift({i: 990600, free: 1, label: have >= q.n ? `Отдать: ${q.what}` : `Обещано: ${q.what} — купить на торгу`, dis: have >= q.n ? '' : 'ещё не куплено', do: g2 => { const p2 = C.tfPeople(g2, g2.loc).find(x => x.id === g2.tfCur), r2 = p2 && relOf(g2, p2), hh = lead(g2); if (!r2 || !r2.req || !hh) return 'tf_talk';
+        const Q2 = r2.req; if (hasN(hh, Q2.item) < Q2.n) return 'tf_talk'; takeN(hh, Q2.item, Q2.n); const pay = Math.round(priceOf(Q2.item) * Q2.n * (Q2.rank === 'boyar' ? 1.3 : 1)); g2.purse += pay; delete r2.req;
+        r2.rel = Math.min(100, (r2.rel || 0) + K.REL_BUY); try { if (C.repAdd && r2.repD !== day(g2)) { r2.repD = day(g2); C.repAdd(g2, g2.loc, 1, 'услужили по-соседски'); } } catch (e) {}
+        g2.tfLast = fx(pk(['{n} разворачивает свёрток, ахает и прижимает к груди: «Угодил[|а]! Вот, держи, как уговаривались»', '{n} пересчитывает покупку, кивает и отдаёт деньги: «Спасибо тебе. Не всякий бы взялся»'], p2.id), p2, hh) + (pay ? ` Она отдаёт ${R.priceText(pay)}.` : '');
+        C.note(g2, g2.tfLast); return 'tf_talk'; }}); }
+    else if (!q) {
+      if (rr.askD !== d && !(rr.offer && rr.offer.d === d) && (hsh(p.id + '|ask|' + d) % 100) / 100 < K.ASK) { rr.askD = d; const rk = rankOf(p), poor = rk === 'muzhik' || rk === 'master';
+        if (!poor || (hsh(p.id + '|kind|' + d) % 3 === 0)) { const B = BUY[rk] || BUY.muzhik, b = B[hsh(p.id + '|b|' + d) % B.length]; rr.offer = {d, k: 'buy', item: b[0], n: b[1], what: b[2], rank: rk}; L.push([p.n, fx(BUY_ASK[rk].replace('{what}', b[2]), p, h)]); }
+        else { const J = JOBS[hsh(p.id + '|j|' + d) % JOBS.length]; rr.offer = {d, k: 'job', j: J.k}; L.push([p.n, fx(J.ask, p, h)]); } }
+      const O = rr.offer && rr.offer.d === d ? rr.offer : null;
+      if (O && O.k === 'buy') sc.choices.unshift({i: 990601, free: 1, label: `Обещать купить: ${O.what}`, do: g2 => { const p2 = C.tfPeople(g2, g2.loc).find(x => x.id === g2.tfCur); if (!p2) return 'tf_talk'; const r2 = relOf(g2, p2); const o2 = r2.offer; if (!o2) return 'tf_talk';
+        r2.req = {d: day(g2), k: 'buy', item: o2.item, n: o2.n, what: o2.what, rank: o2.rank}; delete r2.offer; g2.tfLast = fx('{n} кивает: «Вот и славно. Я тут буду — приноси»', p2, lead(g2)); return 'tf_talk'; }});
+      if (O && O.k === 'job') { const J = JOBS.find(x => x.k === O.j) || JOBS[0];
+        sc.choices.unshift({i: 990602, free: 1, label: `${J.t[0].toUpperCase() + J.t.slice(1)} — ${J.h === 1 ? 'час' : 'пару часов'}`, do: g2 => { const p2 = C.tfPeople(g2, g2.loc).find(x => x.id === g2.tfCur), hh = lead(g2); if (!p2 || !hh) return 'tf_talk'; const r2 = relOf(g2, p2); delete r2.offer;
+          if (C.passH) C.passH(g2, J.h); const ok = roll(hh, J.st, J.sk); let t = ok ? J.ok : J.bad; r2.rel = Math.min(100, (r2.rel || 0) + (ok ? K.REL_JOB : Math.round(K.REL_JOB / 2)));
+          try { if (C.repAdd && r2.repD !== day(g2)) { r2.repD = day(g2); C.repAdd(g2, g2.loc, 1, 'помогли по хозяйству'); } } catch (e) {}
+          if (hh.sex === 'm' && young(p2) && !wed(p2)) { const M = C.kvWantMet(g2, hh, tasteR(g2, p2, hh)); if (M.w.includes(J.w)) { t += ' ' + J.look; r2.rel = Math.min(100, r2.rel + K.REL_SIGN); } }
+          t += ' ' + pk(['«Спасибо тебе. Вот, хоть кваса испей»', '«Выручил[|а]. Заходи, коли мимо пойдёшь»', '«Дай тебе боги здоровья»'], p2.id + J.k);
+          g2.tfLast = fx(t, p2, hh); C.note(g2, g2.tfLast); return 'tf_talk'; }}); }
+      if (O) sc.choices.splice(1, 0, {i: 990603, free: 1, label: 'Не сейчас', do: g2 => { const p2 = C.tfPeople(g2, g2.loc).find(x => x.id === g2.tfCur); if (p2) delete relOf(g2, p2).offer; g2.tfLast = fx('{n} пожимает плечами: «Ну, нет так нет»', p, lead(g2)); return 'tf_talk'; }}); }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* kv_preg2.js */

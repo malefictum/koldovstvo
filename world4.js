@@ -32966,6 +32966,28 @@ if (C.banterShout && B) { const bs0 = C.banterShout;
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* face_eyes.js */
+/* Колдовство — цвет глаз с портретов (Ник 18.12: «цвет — с портретов»). Женские лица просмотрены глазами по одному:
+   g — серые, b — голубые, z — зелёные, k — карие, t — тёмные, почти чёрные, raz — разные. Лицо, которого в наборе нет
+   (собранное из головы куклы), — по волосам: светлым чаще голубые и серые, рыжим — зелёные, тёмным — карие. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C; if (!C) return;
+const E = 'pa02 k pa04 g pa06 g pa08 t pa10 k pa12 k pa14 z pb04 g pb06 k pb08 g pb10 t pb12 g p16 k p17 k p18 g p19 k p20 k p21 k p22 g p23 k p36 k p37 k p38 k p44 k p45 k p46 t ' +
+  'pc01 b pc02 g pc03 b pc04 z pc05 g pc06 g pc07 z pc08 g pc09 k pc10 g pc11 b pc12 g pc13 g pc14 g pc15 b pc16 k pd01 b pd02 b pd03 k pd04 g pd05 t pd06 t pd07 k pd08 k pd09 k pd10 k pd11 k pd12 k pd13 k pd15 t pd16 g ' +
+  'pe01 g pe02 g pe03 g pe04 z pe05 k pe06 g pe07 g pe08 z pe09 g pe10 k pe11 b pe12 k pe13 g pe14 k pe15 g pe16 k pf01 g pf02 g pf03 k pf04 k pf05 g pf06 k pf07 g pf08 g pf09 g pf10 z pf11 g pf12 g pf13 g pf14 k pf15 g pf16 g ' +
+  'pi01 b pi02 k pi03 b pi04 raz pi05 k pi06 g pi07 k pi08 k pi09 g pi10 g pi11 b pi12 z pi13 g pi14 z pi15 k pi16 b';
+const M = {}; { const a = E.split(' '); for (let i = 0; i + 1 < a.length; i += 2) M[a[i]] = a[i + 1]; }
+C.FACE_EYES = M;
+const W = {g: ['серые', 'серые, как речная галька', 'серо-стальные'], b: ['голубые', 'светло-голубые', 'синие, как васильки'], z: ['зелёные', 'зеленоватые, как вода в омуте', 'серо-зелёные'],
+  k: ['карие', 'светло-карие, ореховые', 'медовые, с тёплой искрой'], t: ['тёмные, почти чёрные', 'чёрные, как смородина'], raz: ['разные: один голубой, другой карий']};
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const BY_HAIR = {l: 'bbgg', r: 'zzgk', b: 'gkzk', d: 'kkkt', g: 'ggk', w: 'gg'};
+C.faceEyeKey = function (id) { if (!id) return null; if (M[id]) return M[id]; try { const f2 = C.fightFace ? C.fightFace(/^m/.test(id) ? 'm' : 'f', id) : null; if (f2 && M[f2]) return M[f2]; } catch (e) {}
+  const f = C.faceOf ? C.faceOf(id) : null, p = BY_HAIR[(f && f.hair) || 'b'] || 'gk'; return p[hsh(id + '|eye') % p.length]; };
+C.faceEyes = function (x) { const id = x && (x.face || x.portrait); const k = C.faceEyeKey(id); if (!k || !W[k]) return ''; return W[k][hsh(String(id) + '|ew') % W[k].length]; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* npc_look.js */
 /* Колдовство — как выглядят люди и как они глядят на героя (Ник 6.12: «описание фигур из генератора — в описание людей: фигуры,
    одежду и внешность, с учётом положения и возраста; и как человек глядит на героя другого пола, если у него появился интерес»).
@@ -33071,6 +33093,7 @@ C.npcLook = function (g, x, o) { if (!g || !x || !x.n) return ''; o = o || {}; c
   const dress = C.npcDress(g, x, s), lv = RICH[x.rank] || 0;
   let t = `${nm} — ${aw ? aw + ', ' : ''}${body}; ${dress}.`;
   t += ' ' + hairOf(g, x, f, a, x.st, lv >= 2);
+  try { const ey = C.faceEyes ? C.faceEyes(x) : ''; if (ey && (a == null || a < 55)) t += ` Глаза ${ey}.`; } catch (e) {} /* цвет глаз — с портрета (face_eyes.js) */
   const mk = markOf(g, x, a); if (mk) t += ` ${cap(mk)} — примета, по которой её не спутаешь.`.replace('её', f ? 'её' : 'его');
   if (o.short) return `${nm} нынче ${dress}.`;
   return t; };
