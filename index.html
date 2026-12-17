@@ -53689,7 +53689,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180052"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180052"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180052"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180052"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180052"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180059"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180059"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180059"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180059"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180059"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57779,6 +57779,25 @@ function showTalkScene(id, sc) {
   $('#tk-back').onclick = () => showTalkScene(id, sc); // окно закрыли крестиком — разговор не потерян
   talkWin({who: T.who || {}, hero: T.hero || {}, lines: (T.log && T.log.length ? T.log : (sc.lines || []).map(l => ({who: 'n', text: Array.isArray(l) ? l[1] : (l.text || l.t || '')}))), opts: sc.choices.map(c => ({t: c.label, nar: !!c.nar, end: !!c.end, dis: c.dis || '', on: () => { closeModal(); choose(id, c.i); }}))});
 }
+/* разговор с жителем в селе — тем же окном, что беседа в поле и по душам (Ник 18.12): лицо, имя, лента реплик с памятью
+   на время разговора, ответы — списком; выбранная реплика ложится в ленту голосом героя */
+const FOLK_TALK = new Set(['tf_talk', 'tt_ask']);
+let FT = null;
+function folkTalkOf(id, sc) { try { if (!FOLK_TALK.has(id) || !sc || !(sc.choices || []).length) return null; const f = sceneFace(sc, id, null, sc.lines); if (!f || !f.id) return null;
+    const hs = C.alive(g), lead = hs[0], hn = new Set(hs.map(h => h.name).concat(hs.map(h => String(h.name).split(' ')[0]), hs.map(h => h.id)));
+    const fn = String(f.n || '').split(' ')[0];
+    const L = (sc.lines || []).map(l => { const w = Array.isArray(l) ? l[0] : 'n', t = Array.isArray(l) ? l[1] : (l && (l.text || l.t)) || ''; if (!t) return null; if (w === 'n') return {who: 'n', text: t};
+      if (hn.has(w)) return {who: 'h', text: t}; const S = C.SPEAKERS[w]; const nm = S ? S[0].split(',')[0] : w; const mine = nm === f.n || String(nm).split(' ')[0] === fn;
+      return mine ? {who: 'o', text: t} : {who: 'o', name: nm, face: S && S[1] ? S[1] : '', text: t}; }).filter(Boolean);
+    const key = f.n + '|' + g.loc + '|' + g.day; let log = L;
+    if (FT && FT.key === key) { log = FT.log.concat(FT.pick ? [{who: 'h', text: FT.pick}] : []); const tail = JSON.stringify(log.slice(-L.length)); if (JSON.stringify(L) !== tail) log = log.concat(L); }
+    FT = {key, log: log.slice(-16), pick: null};
+    return {who: {name: f.n, face: f.id, sub: f.sub || '', head: 'Разговор'}, hero: lead ? {name: String(lead.name).split(' ')[0], face: lead.portrait || ''} : {}, log: FT.log}; } catch (e) { return null; } }
+function showFolkTalk(id, sc, T) { renderTop(); save();
+  $('#main').innerHTML = `<div class="screen scene"><div class="bg" style="background-image:${sceneBg(sc, BG[sc.bg] || 'cover')}"><h2>${esc(sc.title)}</h2></div><div class="body"><div class="lines"></div><div class="choices"><button class="btn primary" id="tk-back">Вернуться к разговору</button></div></div></div>`;
+  $('#tk-back').onclick = () => showScene(id);
+  const nav = c => /^(Отойти|Назад|Уйти|Дальше)$/.test(String(c.label || '').replace(/^💡 /, ''));
+  talkWin({who: T.who, hero: T.hero, lines: T.log, opts: sc.choices.map(c => ({t: c.label, end: nav(c), dis: c.dis || '', on: () => { if (FT && !nav(c)) FT.pick = String(c.label || '').replace(/^💡 /, '').replace(/\s*\([^)]*\)\s*$/, ''); closeModal(); choose(id, c.i); }}))}); }
 /* уйти из разговора: слова по времени суток */
 const TALK_GAP_H = 3; // часов пути между окнами разговоров
 const talkBye = () => { const hr = g && C.hourOf ? C.hourOf(g) : 12; return hr >= 21 || hr < 5 ? 'Доброй ночи. Отдыхай.' : 'Ладно, пойду. Ещё поговорим.'; };
@@ -57925,6 +57944,7 @@ function showScene(id, talk) {
   if (g && g.net) g._viewPid = myPid(); // кто смотрит: тринька за общим столом показывает каждому своё (trinka.js)
   const sc = talk !== undefined || view ? C.sceneOf(g, id) : C.enter(g, id); if (!sc) return showMap();
   if (!view && sc.id && sc.id !== id && g.scene === sc.id) id = sc.id; // сцена перенаправила (годы, корни): выборы — от показанной сцены
+  if (!view && !NET() && !(sc.raw && sc.raw.talk)) { const FTk = folkTalkOf(id, sc); if (FTk) return showFolkTalk(id, sc, FTk); }
   if (!view && (!NET() || (battle && fwAwayOf(myPid()))) && sc.raw && sc.raw.talk) return showTalkScene(id, sc); // в сети — свой разговор с улицы (отошёл с поля) тоже окном // волна D1: пир, дух павшего — окном разговора
   if (sc.raw && sc.raw.zrn && window.__zrnUI) { renderTop(); if (!view) save(); if (window.__zrnUI(id, sc, {choose: i => choose(id, i), faceHTML, paintFaces, toast})) return; }   /* Ник 12.12: зернь — стол с костями (zern_ui.js) */
   if (sc.raw && sc.raw.trk && window.__trkUI) { renderTop(); if (!view) save(); if (window.__trkUI(id, sc, {choose: i => choose(id, i), faceHTML, paintFaces, toast, step: () => { if (C.trkStep && C.trkStep(g) !== null) { save(); showScene(id); } }})) { if (NET()) { try { netBanners(); } catch (e) {} } return; } } // тринька: стол в корчме (trinka_ui.js), и за общим столом — у каждого свой вид
