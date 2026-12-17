@@ -29229,6 +29229,7 @@ const subOf = (k, list, ppl) => { const D = DIST[k];
     return a.join(', ') || D.sub; }
   if (k === 'kuznya') { const f = ppl.some(r => FORGE.test(r)) || list.some(c => FORGE.test(c.tcRole || '')); return (f ? 'кузнец, ремесленники' : 'ремесленники') + (list.some(c => c.folkHub || c.placeHub) ? ', все мастера' : ''); }
   if (k === 'hram' && isKap(list)) return D.kap.sub;
+  if (k === 'vesely' && C.adultOn && !C.adultOn()) return 'тринька и зернь'; /* без взрослого режима там только игра (Ник 17.12) */
   return D.sub; };
 /* люди мастеров (folk.js) — по районам; один человек на всё место — он и есть кнопка «мастера и люди» */
 const FOLK_KEYS = () => Object.keys(C.FOLK || {});
@@ -29348,11 +29349,11 @@ C.DIST_RELABEL = {
   ulica: [[/^Улица: поболтать с людьми$/, 'Поболтать с людьми']],
   kuznya: [[/^По (городу|селу|подворью|стану|лагерю)?:? ?мастера и люди$/, 'Все мастера и люди'], [/мастера и люди$/, 'Все мастера и люди']],
   torg: [[/^Торг$/, 'Ряды и лавки']],
-  vesely: [[/^(Дом приятных бесед|Весёлый дом)$/, 'Войти: вино, музыка, беседы']],
+  vesely: [[/^(Дом приятных бесед|Весёлый дом)$/, () => (C.adultOn && !C.adultOn()) ? 'Войти: тринька и зернь' : 'Войти: вино, музыка, беседы']],
 };
 const relabel = (k, c, t) => { let s = L(c);
   if (k === 'kuznya' && !(c.folkHub || c.placeHub)) return null;
-  for (const [rx, to] of (C.DIST_RELABEL[k] || [])) if (rx.test(s)) return to;
+  for (const [rx, to] of (C.DIST_RELABEL[k] || [])) if (rx.test(s)) return typeof to === 'function' ? to() : to;
   if (t && s.startsWith(t + ': ') && s.length > t.length + 3) { s = s.slice(t.length + 2); return s[0].toUpperCase() + s.slice(1); }
   return null; };
 function distScene(g, full) {
@@ -29362,7 +29363,7 @@ function distScene(g, full) {
   if (full.id && full.id !== n.scene) return full;
   const k = g.dist.k, sp = C.distSplit(g, full), list = sp.d[k] || [], D = DIST[k], t = titleOf(k, list, sp.p[k] || []), kap = k === 'hram' && isKap(list);
   const ppl = (sp.p[k] || []).length ? pure(g, () => sp.p[k].map(r => { try { return personBtn(g, r, sp.goals); } catch (e) { return null; } }).filter(Boolean)) : [];
-  const lines = [['n', kap ? D.kap.line : D.line]];
+  const lines = [['n', kap ? D.kap.line : (k === 'vesely' && C.adultOn && !C.adultOn()) ? 'Гомон, стук костяшек, серебро на столах.' : D.line]];
   // кто здесь с поручением
   const who = list.filter(c => c.tc && c.tcName).map(c => c.tcName); if (who.length) lines.push(['n', `Ждут вас здесь: ${who.join('; ')}.`]);
   // ответ на то, что сделали в этом районе (корчмарь, банщица, улица…) — его строки из сцены места (они там разбиты на абзацы)
