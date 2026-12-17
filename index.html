@@ -3093,7 +3093,7 @@ C.inherit = function (g, b) {
   const h = b.hero, heirs = C.alive(g), out = {};
   const left = (h.inv || []).slice(); Object.values(h.eq || {}).forEach(id => { const i = id ? left.indexOf(id) : -1; if (i >= 0) left.splice(i, 1); });
   if (!heirs.length) { /* живых героев нет — узел павшего ждёт того, кто сядет на его место (Ник 18.12: «прибей и посмотри»: раньше всё пропадало) */
-    if (left.length || (h.gold || 0) > 0) g.legacy = (g.legacy || []).concat([{from: h.name, sex: h.sex, items: left, gold: Math.max(0, h.gold || 0), day: g.day}]);
+    if (left.length || (h.gold || 0) > 0) g.legacyKnot = (g.legacyKnot || []).concat([{from: h.name, sex: h.sex, items: left, gold: Math.max(0, h.gold || 0), day: g.day}]);
     h.inv = Object.values(h.eq || {}).filter(Boolean); h.gold = 0; return out; }
   left.forEach((id, i) => { const x = heirs[(i + g.day) % heirs.length]; x.inv.push(id); (out[x.name] = out[x.name] || {items: [], gold: 0}).items.push(id); });
   const gold = Math.max(0, h.gold || 0), sh = Math.floor(gold / heirs.length);
@@ -28705,13 +28705,47 @@ if (C.Q) C.Q.inject = function (g, sceneId, choices) {
 };
 /* наследство павшего — новому герою, что сел на его место: узел передают спутники (или хозяин корчмы) */
 { const ah1 = C.addHero; if (ah1) C.addHero = function (g, h) { const r = ah1.apply(this, arguments);
-  try { if (g && h && h.kind !== 'merc' && (g.legacy || []).length) { const L = g.legacy; g.legacy = [];
+  try { if (g && h && h.kind !== 'merc' && h.kinOf && (g.legacyKnot || []).length) { const L = g.legacyKnot; g.legacyKnot = [];
       const by = (g.mercs || [])[0], giver = by ? by.name : 'Хозяин корчмы';
       L.forEach(x => { (x.items || []).forEach(id => h.inv.push(id)); if (x.gold) g.purse += x.gold;
         const n = (x.items || []).length;
         const gen = (() => { try { return C.Q.decl(x.from, x.sex).g; } catch (e) { return x.from; } })(), she = x.sex === 'f';
         C.note(g, `${giver} отдаёт ${h.name.split(' ')[0]} узел ${gen}: ${n ? 'всё, что ' + (she ? 'она носила' : 'он носил') + ' с собой, кроме того, в чём ' + (she ? 'её' : 'его') + ' схоронили' : ''}${x.gold ? (n ? ', и ' : '') + 'кошель' : ''}. «${she ? 'Она' : 'Он'} бы хотел${she ? 'а' : ''}, чтоб это досталось своему».`); }); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* heir_kin.js */
+/* Колдовство — новый герой после павшего: родня или чужой (Ник 18.12: «при создании нового героя — опция: выбрать, что ты
+   родня прошлого героя, или отказаться и начать с нуля. Родня отменяет все бонусы при создании героя. В наследство переходит
+   лишь часть денег и имущество»).
+   • C.kinCand(g) — павший, чьё место пустует: последний из павших, кого не вернули из Нави и чьё наследство ещё не разобрано.
+   • Родня (брат, сестра, сын, дочь, племянник, племянница): без даров судьбы, без корней и нрава — только кровь; тот же народ.
+     Наследство: имущество павшего (владения, узел вещей) и часть денег — половина кошеля (если за столом не осталось живых;
+     остальное — на тризну, вдове и долги).
+   • Чужой: всё как обычно, но наследства нет: владения павшего остаются его семье, узел — вдове, кошель отряда пуст.
+   Узел отдаёт raise.js (C.addHero, h.kinOf). Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C, R = G.R;
+if (!C || !C.addHero) return;
+const Q = () => C.Q;
+const gen = (n, sx) => { try { return Q().decl(n, sx).g; } catch (e) { return n; } };
+C.KIN_REL = {m: ['брат', 'сын', 'племянник', 'внук'], f: ['сестра', 'дочь', 'племянница', 'внучка']};
+C.kinCand = function (g) { if (!g || !Array.isArray(g.fallen) || !g.fallen.length || g.net) return null; const f = g.fallen[g.fallen.length - 1];
+  if (!f || f.raised || f.kinDone || f.merc) return null; if (C.alive(g).some(h => h.id === f.id)) return null;
+  if ((g.bodies || []).some(b => b.id === f.id)) return null; // тело ещё при отряде — могут вернуть из Нави
+  return f; };
+C.kinApply = function (g, h, mode, rel) { const f = C.kinCand(g); if (!f || !h) return null; f.kinDone = 1; const solo = !C.alive(g).length, out = [];
+  if (mode === 'kin') { h.kinOf = {id: f.id, name: f.name, sex: f.sex, rel: rel || (h.sex === 'f' ? 'сестра' : 'брат')}; delete h.startGifts; delete h.origin;
+    if (solo && g.purse > 0) { const keep = Math.floor(g.purse / 2 / 10) * 10; out.push('половина кошеля ушла на тризну, вдове и в уплату долгов'); g.purse = keep; }
+    try { (C.estates ? C.estates(g) : (g.estate || [])).forEach(e => { if (e.owner === f.id || e.owner == null) e.owner = h.id; }); } catch (e) {}
+    C.note(g, `${h.name.split(' ')[0]} — ${h.kinOf.rel} ${gen(f.name, f.sex)}. ${f.sex === 'f' ? 'Её' : 'Его'} имущество теперь за родом${out.length ? '; ' + out.join('; ') : ''}.`); }
+  else { h.kinNone = f.id;
+    if ((g.legacyKnot || []).length) { g.legacyKnot = []; out.push(`узел ${gen(f.name, f.sex)} отдали ${f.sex === 'f' ? 'её' : 'его'} семье`); }
+    try { const E = C.estates ? C.estates(g) : (g.estate || []), mine = E.filter(e => e.owner === f.id || (solo && e.owner == null)); if (mine.length) { g.estate = E.filter(e => !mine.includes(e)); out.push('владения остались за семьёй павшего'); } } catch (e) {}
+    if (solo && g.purse > 0) { g.purse = 0; out.push('кошель павшего ушёл на тризну и вдове'); }
+    if (out.length) C.note(g, `Чужой человек за столом. ${out.join('; ').replace(/^./, c => c.toUpperCase())}.`); }
+  return {mode, f}; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* escort.js */
@@ -53655,7 +53689,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180041"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180041"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180041"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180041"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180041"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180052"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180052"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180052"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180052"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180052"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55730,10 +55764,12 @@ function showCreate(first, opts) {
   renderTop();
   const NO = opts || null, LV = NO ? NO.level : !NET() && trialLevel() ? trialLevel() : (g && C.newHeroLevel ? C.newHeroLevel(g) : g.startLevel), G0 = g || {fallen: [], heroes: [], flags: {}};
   const st = {cls: 'druzhinnik', sex: 'm', people: 'nolgrim', name: '', rolls: null, assign: null, portrait: null, school: 'white', picks: [], step: 'ppl', seen: {ppl: 1}, faith: '', lookOpen: false};
+  /* место павшего: родня или чужой (heir_kin.js, Ник 18.12) */
+  const KC = !NO && g && C.kinCand ? C.kinCand(g) : null; if (KC) { st.kin = null; st.step = 'kin'; st.seen = {kin: 1}; }
   const NAMES_M = ['Ратибор', 'Всеслав', 'Милонег', 'Добрян', 'Гостомысл', 'Будимир', 'Ждан', 'Твердислав', 'Остромир', 'Вышеслав', 'Радим', 'Борислав'];
   const NAMES_F = ['Милава', 'Забава', 'Любава', 'Веселина', 'Ярослава', 'Злата', 'Велимира', 'Негода', 'Голуба', 'Росава'];
   /* броски (Ник 29.11): каждый бросок — свой набор и свои дары судьбы, случайно; все прежние броски сохраняются — можно вернуться к любому */
-  const rollGifts = rolls => { if (!C.sgTier || !C.SG_ORDER) return []; const N = C.sgTier(rolls.reduce((o, v, i) => (o['s' + i] = v, o), {})); const pool = C.SG_ORDER.slice(), out = []; for (let i = 0; i < N && pool.length; i++) out.push(pool.splice(Math.floor(R.rand() * pool.length), 1)[0]); return out; };
+  const rollGifts = rolls => { if (!C.sgTier || !C.SG_ORDER || (st && st.kin && st.kin.mode === 'kin')) return []; const N = C.sgTier(rolls.reduce((o, v, i) => (o['s' + i] = v, o), {})); const pool = C.SG_ORDER.slice(), out = []; for (let i = 0; i < N && pool.length; i++) out.push(pool.splice(Math.floor(R.rand() * pool.length), 1)[0]); return out; };
   const reroll = () => { st.rolls = Array.from({length: 6}, () => R.roll4d6()).sort((a, b) => b - a); st.gifts = rollGifts(st.rolls); st.hist = (st.hist || []).concat({rolls: st.rolls.slice(), gifts: st.gifts.slice()}); st.histI = st.hist.length - 1; autoAssign(); };
   const autoAssign = () => {
     // под класс: главная характеристика, затем те, что ремесло требует (большие требования — раньше), затем прочие
@@ -55757,6 +55793,7 @@ function showCreate(first, opts) {
   const card = cd => cd ? `<div class="crcard"><h4 class="crct">${esc(cd.title)}</h4>${cd.sub ? `<p class="crsub">${esc(cd.sub)}</p>` : ''}${cd.ways && cd.ways.length ? `<div class="crways">${cd.ways.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}${cd.parts.map(p => `<div class="crpart${p.small ? ' sm' : ''}"><b>${esc(p.h)}</b><p>${esc(p.t)}</p></div>`).join('')}</div>` : '';
   const WANT_W = ['', 'одно', 'два', 'три'];
   const draw = () => {
+    if (st.kin && st.kin.mode === 'kin' && !(C.KIN_REL[st.sex] || []).includes(st.kin.rel)) st.kin.rel = (C.KIN_REL[st.sex] || C.KIN_REL.m)[0];
     if (st.origin && !ORIG().some(o => o.id === st.origin)) st.origin = '';
     if (!canFaith()) st.faith = '';
     const c = R.CLASSES[st.cls], h = preview(), D = h ? R.derive(h) : null, hl = hlOf(), ppl = R.PEOPLES[st.people] || {};
@@ -55768,13 +55805,15 @@ function showCreate(first, opts) {
     const want = c.power && c.power.per >= 2 ? 2 : 1, need = Math.min(want, pool.length);
     const ORl = ORIG(), dndOn = !!C.dndbCreateHTML, magicOn = pool.length > 0 || !!(c.pickSchool && !c.pickGod);
     const spellsOk = !pool.length || st.picks.length === need;
-    const why = !reqOk() ? 'не хватает характеристик для ремесла — «Расставить под класс» или «Бросить заново» на шаге «Характеристики»' : !st.name.trim() ? 'нужно имя' : !spellsOk ? `выбери заклинания 1-го круга: ${need} (шаг «Чары»)` : '';
+    const why = KC && !st.kin ? 'выбери, кто сядет на место павшего: родня или чужой человек' : !reqOk() ? 'не хватает характеристик для ремесла — «Расставить под класс» или «Бросить заново» на шаге «Характеристики»' : !st.name.trim() ? 'нужно имя' : !spellsOk ? `выбери заклинания 1-го круга: ${need} (шаг «Чары»)` : '';
+    const KIN = !!(st.kin && st.kin.mode === 'kin');
     const STEPS = [
+      {id: 'kin', n: 'Место павшего', on: !!KC, bad: !st.kin, hint: KC ? `Место ${C.Q && C.Q.decl ? C.Q.decl(KC.name, KC.sex).g : KC.name} за столом пустует. Кто на него сядет: родня — без даров судьбы и корней, зато с имуществом и частью денег; или чужой человек — с нуля, со всеми дарами, но без наследства.` : ''},
       {id: 'ppl', n: 'Пол и народ', hint: 'Мужчина или женщина — кнопками под именем. Откуда герой родом: народ даёт прибавку к одной характеристике и навык с рождения, а воинам — свою лестницу званий.'},
       {id: 'cls', n: 'Ремесло', hint: 'Ремесло решает, как герой бьётся и чем живёт вне боя. Фигура слева сразу берёт снаряжение ремесла.'},
       {id: 'faith', n: 'Вера', on: !!C.FAITH || !!c.pickGod, hint: c.pickGod ? 'Жрец служит одному богу — от него и молитвы. Выбор делается раз и навсегда.' : fixedFaith() ? 'Вера дана ремеслом.' : 'Веру можно принять сейчас или позже, у святыни, — или прожить без неё.'},
       {id: 'stats', n: 'Характеристики', bad: !reqOk(), hint: 'Шесть бросков: из четырёх костей берутся три лучшие. Значения можно менять местами в списке под каждой характеристикой.'},
-      {id: 'roots', n: ORl.length ? 'Корни' : 'Нрав', on: ORl.length > 0 || dndOn, hint: ORl.length ? 'Корни — связь с миром: свой человек, долг или враг и личные сказания. Ниже — правда, привязанность и слабость: поступки по ним дают удаль.' : 'Правда, привязанность и слабость: поступки по ним дают удаль.'},
+      {id: 'roots', n: ORl.length ? 'Корни' : 'Нрав', on: !KIN && (ORl.length > 0 || dndOn), hint: ORl.length ? 'Корни — связь с миром: свой человек, долг или враг и личные сказания. Ниже — правда, привязанность и слабость: поступки по ним дают удаль.' : 'Правда, привязанность и слабость: поступки по ним дают удаль.'},
       {id: 'magic', n: 'Чары', on: magicOn, bad: !spellsOk, hint: c.pickSchool && !c.pickGod ? 'Школа — на всю жизнь; первые заклинания — из неё.' : 'Первые заклинания героя.'},
       {id: 'face', n: 'Облик', hint: 'Лица подобраны по годам героя.'},
       {id: 'sheet', n: 'Лист', sheet: 1, hint: 'Всё, что получилось, — одним листом.'}].filter(s => s.on !== false);
@@ -55790,6 +55829,10 @@ function showCreate(first, opts) {
     const P = {};
     P.cls = `<div class="crsplit"><div class="cls crlist">${Object.entries(R.CLASSES).map(([k, x]) => `<button type="button" data-cls="${k}" class="${st.cls === k ? 'on' : ''}"><b>${esc(st.sex === 'f' && C.CR_F_NAME && C.CR_F_NAME[k] ? C.CR_F_NAME[k] : x.name)}</b>${esc(x.was)}${x.power ? ' · <i class="clsp">чары</i>' : ''}</button>`).join('')}</div>
       <div class="crdesc">${card(C.crClassCard ? C.crClassCard(st.cls, hl) : {title: c.name, sub: c.was, parts: [{h: 'Из правил', t: c.note}]})}</div></div>`;
+    if (KC) { const rels = C.KIN_REL[st.sex] || C.KIN_REL.m, pplN = (R.PEOPLES[KC.people] || {})[st.sex === 'f' ? 'f' : 'name'] || '';
+      P.kin = `<div class="cls crlist one"><button type="button" data-kin="kin" class="${KIN ? 'on' : ''}"><b>Родня ${esc(C.Q && C.Q.decl ? C.Q.decl(KC.name, KC.sex).g : KC.name)}</b>без даров судьбы, без корней и нрава — только кровь. Тот же народ${pplN ? ' (' + esc(pplN) + ')' : ''}. В наследство — имущество и часть денег</button>
+        <button type="button" data-kin="zero" class="${st.kin && st.kin.mode === 'zero' ? 'on' : ''}"><b>Чужой человек — с нуля</b>все дары судьбы и корни, но наследства нет: имущество и деньги павшего остаются его семье</button></div>
+        ${KIN ? `<h4 class="jh">Кем приходишься</h4><div class="cls crlist">${rels.map(r => `<button type="button" data-krel="${esc(r)}" class="${st.kin.rel === r ? 'on' : ''}"><b>${esc(r[0].toUpperCase() + r.slice(1))}</b></button>`).join('')}</div>` : ''}`; }
     P.ppl = `<div class="crsplit"><div class="cls crlist">${Object.entries(R.PEOPLES).map(([k, p]) => `<button type="button" data-ppl="${k}" class="${st.people === k ? 'on' : ''}"><b>${esc(st.sex === 'f' ? p.f : p.name)}</b>${esc(R.STAT_NAME[p.stat])}, ${esc(p.skill)}</button>`).join('')}</div>
       <div class="crdesc">${card(C.crPeopleCard ? C.crPeopleCard(st.people, st.sex) : {title: ppl.name, parts: [{h: 'Даёт', t: `+1 ${R.STAT_NAME[ppl.stat]}, ${ppl.skill}`}]})}</div></div>`;
     if (c.pickGod) P.faith = `<div class="crsplit"><div class="cls crlist">${c.schools.map(s => `<button type="button" data-school="${s}" class="${st.school === s ? 'on' : ''}"><b>${esc(C.GOD_NAME ? C.GOD_NAME[s] : R.SCHOOL[s])}</b>${esc(FA[s] ? 'знак — ' + FA[s].sign : R.SCHOOL[s] || '')}</button>`).join('')}</div>
@@ -55830,7 +55873,7 @@ function showCreate(first, opts) {
         <div class="crpart"><b>Снаряжение</b><p>${esc(invText)}. В кошеле: ${esc(R.priceText(h.gold))}.</p></div>
         ${C.ageLine ? `<div class="crpart"><b>Годы</b><p>${esc(C.ageLine(h).replace(/^Возраст:\s*/, ''))}</p></div>` : ''}
       </div></div>`; })() : '<p class="note">Лист не собрался — проверь характеристики.</p>';
-    const fallenNote = NO ? `<p class="note">Герой ${LV}-го уровня, со снаряжением по уровню и своим кошелём. Он останется в вашем списке героев и после этого стола.</p>` : G0.fallen.length ? `<p class="note">На смену павшему: ${esc(C.lastFallen(g).name)}. Новый герой входит в кампанию на её стартовом уровне — ${LV}-м, со снаряжением по уровню и небольшим запасом денег. Дело, вещи отряда и память павших остаются.</p>` : `<p class="note">«${esc(CAMP_OF().name)}» начинается с ${LV}-го уровня. У огня каждому — свой герой: спутников нанимают в корчмах за серебро, живых товарищей зовут к столу.</p>`;
+    const fallenNote = NO ? `<p class="note">Герой ${LV}-го уровня, со снаряжением по уровню и своим кошелём. Он останется в вашем списке героев и после этого стола.</p>` : G0.fallen.length ? `<p class="note">На смену ${C.lastFallen(g).sex === 'f' ? 'павшей' : 'павшему'}: ${esc(C.lastFallen(g).name)}. Новый герой входит в кампанию на её стартовом уровне — ${LV}-м, со снаряжением по уровню и небольшим запасом денег. Дело, вещи отряда и память павших остаются.</p>` : `<p class="note">«${esc(CAMP_OF().name)}» начинается с ${LV}-го уровня. У огня каждому — свой герой: спутников нанимают в корчмах за серебро, живых товарищей зовут к столу.</p>`;
     const m0 = $('#modal'), keepSc = !m0.hidden && m0.querySelector('.crw') && m0.dataset.crstep === st.step ? (m0.querySelector('.paper') || {}).scrollTop || 0 : 0;
     openModal(`<h3 class="ttl">${first ? 'Новый герой' : 'Герой за стол'}</h3>${fallenNote}
     <div class="cr crw">
@@ -55860,7 +55903,7 @@ function showCreate(first, opts) {
     const pp = m.querySelector('.paper'); if (pp) { pp.classList.add('crx'); pp.scrollTop = keepSc; pp.classList.toggle('scrolls', pp.scrollHeight > pp.clientHeight + 2); }
     m.querySelector('.x').hidden = true;
     if (h) try { paintDoll(h); } catch (e) {}
-    const valid = () => reqOk() && st.name.trim() && spellsOk;
+    const valid = () => reqOk() && st.name.trim() && spellsOk && (!KC || !!st.kin);
     const go = id => { st.step = id; st.seen[id] = 1; draw(); const p2 = $('#modal .paper'); if (p2) p2.scrollTop = 0; };
     m.querySelector('#c-name').oninput = e => { st.name = e.target.value; st.ownName = true; m.querySelector('#c-go').disabled = !valid(); const w = m.querySelector('#c-who'); if (w) w.textContent = st.name || 'Безымянный'; };
     m.querySelector('#c-rname').onclick = () => { st.ownName = false; st.name = R.pick(st.sex === 'f' ? NAMES_F : NAMES_M); draw(); };
@@ -55869,7 +55912,10 @@ function showCreate(first, opts) {
     const pv = m.querySelector('#c-prev'); if (pv) pv.onclick = () => { if (SI > 0) go(STEPS[SI - 1].id); };
     const nx = m.querySelector('#c-next'); if (nx) nx.onclick = () => { if (NEXT) go(NEXT.id); };
     const lk = m.querySelector('#c-look'); if (lk) lk.onclick = () => { st.lookOpen = !st.lookOpen; draw(); };
-    m.querySelectorAll('[data-ppl]').forEach(b => b.onclick = () => { st.people = b.dataset.ppl; draw(); });
+    m.querySelectorAll('[data-ppl]').forEach(b => b.onclick = () => { if (st.kin && st.kin.mode === 'kin' && KC) return toast('Родня — того же народа, что и павший.'); st.people = b.dataset.ppl; draw(); });
+    m.querySelectorAll('[data-kin]').forEach(b => b.onclick = () => { const md = b.dataset.kin; st.kin = {mode: md, rel: md === 'kin' ? (C.KIN_REL[st.sex] || C.KIN_REL.m)[0] : null};
+      if (md === 'kin') { if (KC.people && R.PEOPLES[KC.people]) st.people = KC.people; st.gifts = []; st.origin = ''; if (st.hist) st.hist.forEach(x => { x.gifts = []; }); } else { st.gifts = rollGifts(st.rolls); if (st.hist && st.hist[st.histI]) st.hist[st.histI].gifts = st.gifts.slice(); } draw(); });
+    m.querySelectorAll('[data-krel]').forEach(b => b.onclick = () => { if (st.kin) st.kin.rel = b.dataset.krel; draw(); });
     m.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { st.cls = b.dataset.cls; st.picks = []; { const cc = R.CLASSES[st.cls]; if (cc && cc.pickSchool && !cc.schools.includes(st.school)) st.school = cc.schools[0]; } autoAssign(); draw(); });
     m.querySelectorAll('[data-faith]').forEach(b => b.onclick = () => { if (!canFaith()) return; st.faith = b.dataset.faith; draw(); });
     m.querySelectorAll('[data-origin]').forEach(b => b.onclick = () => { st.origin = b.dataset.origin; draw(); });
@@ -55889,13 +55935,14 @@ function showCreate(first, opts) {
     m.querySelector('#c-go').onclick = () => {
       if (!valid()) return;
       const hh = preview(); if (!hh) return;
-      if ((st.gifts || []).length) hh.startGifts = st.gifts.slice(); // приданое судьбы — выпало вместе с броском (start_gifts.js)
-      if (C.dndbApply) { const o0 = hh.origin; try { hh.origin = st.origin || o0; C.dndbApply(hh, st.dnd); } catch (e) {} if (o0) hh.origin = o0; else delete hh.origin; }
+      if ((st.gifts || []).length && !(st.kin && st.kin.mode === 'kin')) hh.startGifts = st.gifts.slice(); // приданое судьбы — выпало вместе с броском (start_gifts.js)
+      if (C.dndbApply && !(st.kin && st.kin.mode === 'kin')) { const o0 = hh.origin; try { hh.origin = st.origin || o0; C.dndbApply(hh, st.dnd); } catch (e) {} if (o0) hh.origin = o0; else delete hh.origin; }
       // вера по выбору — как принятая у святыни (faith_path.js): несведущий, растёт молитвой и делами
       if (st.faith && canFaith() && C.FAITH && C.FAITH[st.faith]) hh.fp = {f: st.faith, pts: 0, read: {}, seen: {}};
       if (NO) { closeModal(); return NO.done(hh); }
       if (!NET() && trialLevel()) g.trial = 1;
-      C.addHero(g, hh); if (st.origin && C.originSet) try { C.originSet(g, hh, st.origin); } catch (e) {} save(); closeModal(); renderTop();
+      if (KC && st.kin && C.kinApply) try { C.kinApply(g, hh, st.kin.mode, st.kin.rel); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+      C.addHero(g, hh); if (st.origin && !(st.kin && st.kin.mode === 'kin') && C.originSet) try { C.originSet(g, hh, st.origin); } catch (e) {} save(); closeModal(); renderTop();
       if (first) return askMore();
       if (g.flags.newcomer) return showScene('newcomer');
       showScene(g.scene && g.scene !== 'map' ? g.scene : startScene());
