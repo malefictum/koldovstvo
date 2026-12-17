@@ -24389,7 +24389,7 @@ const resolveHero = (g, F) => {
   (F.kids || []).forEach(k => { if (!k.n) nameKid(g, k, k.opts[hsh(k.id) % k.opts.length], true); }); // имени не дали — назовёт мать (отец)
   if (F.preg && F.preg.mom === 'hero') F.preg = null;
   // наследник-дитя (если ещё не записан уходом во сне)
-  const kid = !g.net ? C.kidHeirKid(g, {id: F.hero}) : null;
+  const kid = !g.net && isFree(g) ? C.kidHeirKid(g, {id: F.hero}) : null;
   if (kid) { g.ageHeirs = g.ageHeirs || []; let rec = g.ageHeirs.find(x => x.of && x.of.id === F.hero);
     if (!rec) { rec = {id: 'heir_' + F.hero, of: Object.assign({id: F.hero}, F.hi, {spouse: F.sp.n}), kind: 'child', kid: kid.id, fam: F.id, items: (F.share || []).slice(), gold: 100 * Math.max(1, F.hi.level || 1), day: g.day || 1};
       g.ageHeirs.push(rec); F.share = []; } }
@@ -24407,7 +24407,7 @@ const resolveHeir = (g, F) => {
   const hs = homeSpOf(g, F); if (hs && hs[1].hero === F.heir) hs[1].hero = null;
 };
 C.kidsResolve = function (g) {
-  if (!isFree(g)) return;
+  if (!famOn(g)) return; /* вдовство — и в главах саг; наследник-дитя — только в Вечном мире (Ник 18.12) */
   C.kidsFams(g).forEach(F => {
     if (!F.gone && goneFor(g, F.hero)) resolveHero(g, F);
     if (F.heir && !F.heirGone && goneFor(g, F.heir)) resolveHeir(g, F);

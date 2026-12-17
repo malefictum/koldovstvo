@@ -3092,7 +3092,9 @@ C.bodies = g => { const live = (g.bodies || []).filter(b => g.day - b.day <= C.R
 C.inherit = function (g, b) {
   const h = b.hero, heirs = C.alive(g), out = {};
   const left = (h.inv || []).slice(); Object.values(h.eq || {}).forEach(id => { const i = id ? left.indexOf(id) : -1; if (i >= 0) left.splice(i, 1); });
-  if (!heirs.length) return out;
+  if (!heirs.length) { /* живых героев нет — узел павшего ждёт того, кто сядет на его место (Ник 18.12: «прибей и посмотри»: раньше всё пропадало) */
+    if (left.length || (h.gold || 0) > 0) g.legacy = (g.legacy || []).concat([{from: h.name, sex: h.sex, items: left, gold: Math.max(0, h.gold || 0), day: g.day}]);
+    h.inv = Object.values(h.eq || {}).filter(Boolean); h.gold = 0; return out; }
   left.forEach((id, i) => { const x = heirs[(i + g.day) % heirs.length]; x.inv.push(id); (out[x.name] = out[x.name] || {items: [], gold: 0}).items.push(id); });
   const gold = Math.max(0, h.gold || 0), sh = Math.floor(gold / heirs.length);
   if (gold) heirs.forEach((x, i) => { const v = sh + (i === 0 ? gold - sh * heirs.length : 0); if (!v) return; if (g.net) x.gold = (x.gold || 0) + v; else g.purse += v; (out[x.name] = out[x.name] || {items: [], gold: 0}).gold += v; });
@@ -28625,7 +28627,7 @@ C.nearestRaise = function (g) {
 const SCENES = {
   carry_dead: g => { const k = g.carryDead, bs = C.bodies(g); if (!k || !bs.length) return {title: 'Дорога', bg: 'road', lines: [['n', 'Нести больше некого. Дорога ведёт дальше.']], choices: [{t: 'Дальше', go: 'map'}]};
     const n = C.CAMPS[g.camp].map.nodes[k.to] || {name: 'храм', kind: 'храм'}, ms = g.mercs.map(m => m.name).join(', '), b = bs[bs.length - 1];
-    return {title: 'Тело несут', bg: 'road', lines: [['n', `${b.name} пал${(b.hero || b).sex === 'f' ? 'а' : ''}. ${ms} ${g.mercs.length > 1 ? 'не бросили: заворачивают тело в плащ и несут' : ((g.mercs[0] || {}).sex === 'f' ? 'не бросила' : 'не бросил') + ': заворачивает тело в плащ и несёт'} ${C.placeAt ? C.placeAt('в_', n.name) : 'в ' + n.name} — туда, где ещё могут вернуть из Нави.`]],
+    return {title: 'Тело несут', bg: 'road', lines: [['n', `${b.name} пал${(b.hero || b).sex === 'f' ? 'а' : ''}. ${ms} ${g.mercs.length > 1 ? 'не бросили: заворачивают тело в плащ и несут' : ((g.mercs[0] || {}).sex === 'f' ? 'не бросила' : 'не бросил') + ': заворачивает тело в плащ и несёт'} туда, где ещё могут вернуть из Нави: ${n.name}.`]],
       choices: [{t: k.h ? `Донести до места: ${n.name} (${C.hoursText ? C.hoursText(k.h) : k.h + ' ч'})` : 'Внести внутрь', do: g2 => { const kk = g2.carryDead; if (!kk) return 'map'; if (kk.h) C.passH(g2, kk.h); g2.loc = kk.to; g2.pos = null; g2.posNode = null; if (W && W.isHex && W.isHex(g2)) W.pos(g2); return 'carry_dead2'; }}]};
   },
   carry_dead2: g => { const bs = C.bodies(g), n = C.CAMPS[g.camp].map.nodes[g.loc] || {kind: 'храм'}, oko = n.kind !== 'капище';
@@ -28633,7 +28635,7 @@ const SCENES = {
       lines: [oko ? ['n', 'Служитель смотрит на тело, потом на усталых людей, что его принесли. «Отпетого Око может вернуть, пока не минула седмица. Только плата за такое чудо велика, и Навь всё равно возьмёт своё».'] : ['n', 'Старый волхв кладёт ладонь на холодный лоб и долго не убирает. «Велес отпускает тех, по ком ещё плачут. Вижу, слёзы у вас ещё не высохли. Принесите дар — и я позову назад».']],
       choices: bs.map(b => { const price = C.raisePrice(b); return {t: `Вернуть ${acc(b)} — ${R.priceText(price)}`, if: g2 => canPay(g2, b, price), off: 'не хватает серебра',
         do: g2 => { const bb = (g2.bodies || []).find(x => x.id === b.id); if (!bb || !pay(g2, bb, price)) return 'carry_dead2'; delete g2.carryDead; g2.lastRaise = {name: bb.name, sex: bb.hero.sex, oko}; C.raise(g2, bb.id, false); if (!oko) C.trust(g2, 'kap', 1); return 'r_raised'; }}; })
-        .concat([{t: 'Проститься и предать земле', do: g2 => { delete g2.carryDead; const old = (g2.bodies || []).slice(); g2.bodies = [];
+        .concat([{t: 'Проститься и предать земле', do: g2 => { delete g2.carryDead; const old = (g2.bodies || []).slice(); try { old.forEach(b => C.inherit(g2, b)); } catch (e) {} g2.bodies = [];
           old.forEach(b => C.note(g2, `${b.name} предан${b.hero.sex === 'f' ? 'а' : ''} земле. Из Нави ${b.hero.sex === 'f' ? 'её' : 'его'} уже не вернуть.`));
           g2.wipes++; g2.pendingCreate = 1; return {create: true}; }}])};
   },
@@ -28701,6 +28703,15 @@ if (C.Q) C.Q.inject = function (g, sceneId, choices) {
   if (C.Q.TOWN_KINDS.includes(node.kind) && !g.necro && C.bodies(g).some(b => C.necroOk(g, b))) out.push({i: i++, label: 'Спросить в корчме о тех, кто говорит с мёртвыми', go: 'r_rumor'});
   return out;
 };
+/* наследство павшего — новому герою, что сел на его место: узел передают спутники (или хозяин корчмы) */
+{ const ah1 = C.addHero; if (ah1) C.addHero = function (g, h) { const r = ah1.apply(this, arguments);
+  try { if (g && h && h.kind !== 'merc' && (g.legacy || []).length) { const L = g.legacy; g.legacy = [];
+      const by = (g.mercs || [])[0], giver = by ? by.name : 'Хозяин корчмы';
+      L.forEach(x => { (x.items || []).forEach(id => h.inv.push(id)); if (x.gold) g.purse += x.gold;
+        const n = (x.items || []).length;
+        const gen = (() => { try { return C.Q.decl(x.from, x.sex).g; } catch (e) { return x.from; } })(), she = x.sex === 'f';
+        C.note(g, `${giver} отдаёт ${h.name.split(' ')[0]} узел ${gen}: ${n ? 'всё, что ' + (she ? 'она носила' : 'он носил') + ' с собой, кроме того, в чём ' + (she ? 'её' : 'его') + ' схоронили' : ''}${x.gold ? (n ? ', и ' : '') + 'кошель' : ''}. «${she ? 'Она' : 'Он'} бы хотел${she ? 'а' : ''}, чтоб это досталось своему».`); }); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* escort.js */
@@ -53644,7 +53655,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180030"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180030"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180030"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180030"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180030"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180041"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180041"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180041"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180041"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180041"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
