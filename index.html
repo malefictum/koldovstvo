@@ -3409,9 +3409,16 @@ C.lodge = function (g, perHead, place) {
   C.rest(g, true);
   C.note(g, paid < cost ? `${place}: денег не хватило — пустили переночевать на сеновал. Отряд выспался, раны затянулись.` : `${place}: ночлег и ужин. Отряд выспался, раны затянулись, Сила вернулась.`);
 };
-C.rest = function (g, full) {
+/* сон лечит не всё (Ник 18.12): без лекаря — кость хитов ремесла (с Телосложением), крепкий сон в постели — две кости;
+   сыт — ещё кость; лекарь в отряде (Медицина) — ещё кость, мастер-лекарь или перевязка у знахарки в этот день — до здоровья */
+C.hitDie = h => ((R.CLASSES || {})[h && h.cls] || {}).hd || 6;
+C.restHeal = function (g, h, dice) { const hd = C.hitDie(h), con = (() => { try { return R.mod((h.stats || {}).con || 10); } catch (e) { return 0; } })(); let add = 0;
+  for (let i = 0; i < dice; i++) add += Math.max(1, R.d(hd) + con); return add; };
+C.restMed = g => { let t = 0; try { C.alive(g).concat(g.mercs || []).forEach(x => { t = Math.max(t, (x.prof && x.prof.medicina) || 0); }); } catch (e) {} return t; };
+C.rest = function (g, full) { const med = C.restMed(g);
   C.alive(g).concat(g.mercs).forEach(h => {
-    h.hp = full ? h.hpMax : Math.min(h.hpMax, h.hp + Math.ceil(h.hpMax / 2));
+    if (h.medFull === g.day || med >= 2) h.hp = h.hpMax;
+    else { const fed = !(h.hunger > 0), dice = (full ? 2 : 1) + (fed && full ? 1 : 0) + (med >= 1 ? 1 : 0); h.hp = Math.min(h.hpMax, h.hp + C.restHeal(g, h, dice)); }
     if (full) h.power = R.powerMax(h);
   });
   if (full) { C.pass(g, (4 - g.time % 4) % 4 || 4); }
@@ -33018,7 +33025,7 @@ W.nightCamp = function (g) {
   // отдых: ночь проходит (если бой — после боя отряд всё равно отдохнёт меньше)
   g._sleeping = true; try { C.passH(g, sleepH); } finally { g._sleeping = false; }
   g.awake = 0;
-  team(g).forEach(h => { if (h.hunger > 0) return; /* голодный на привале не лечится и Силы не набирает */ const b = bonus[h.id] || {}; const heal = Math.ceil(h.hpMax / 4) + (h.level || 1) + (b.hp || 0) - (enc ? Math.ceil(h.hpMax / 8) : 0);
+  team(g).forEach(h => { if (h.hunger > 0) return; /* голодный на привале не лечится и Силы не набирает */ const b = bonus[h.id] || {}; const med = C.restMed ? C.restMed(g) : 0; const heal = (h.medFull === g.day || med >= 2) ? h.hpMax : (C.restHeal ? C.restHeal(g, h, 1 + (med >= 1 ? 1 : 0)) : Math.ceil(h.hpMax / 4)) + (b.hp || 0) - (enc ? Math.ceil(C.hitDie ? C.hitDie(h) / 2 : 2) : 0); /* привал у костра — кость хитов (Ник 18.12) */
     h.hp = Math.min(h.hpMax, h.hp + Math.max(1, heal)); if (R.powerMax) h.power = Math.min(R.powerMax(h), (h.power || 0) + Math.ceil(R.powerMax(h) / 2) + (b.pw || 0)); });
   const calm = ['Ночь проходит спокойно, только костёр потрескивает до утра.', 'Ночь проходит тихо: где-то кричит ночная птица, но к лагерю никто не подходит.', 'Ночь проходит спокойно, и к рассвету угли ещё тлеют.'];
   C.note(g, `Привал на ночь (${risk.why}). ${watch ? watch.name + (watch.sex === 'f' ? ' первой' : ' первым') + ' встаёт в дозор. ' : ''}${text || calm[(g.day || 0) % calm.length]} Утром, выспавшись, отряд снова в пути.`);
@@ -53689,7 +53696,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180133"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180133"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180133"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180133"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180133"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180138"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180138"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180138"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180138"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180138"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

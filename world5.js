@@ -12610,3 +12610,27 @@ if (C.note) { const n0 = C.note; let inN = 0; C.note = function (g, t) { const r
       if (F) { F.kv.bansh.noted = 1; inN = 1; try { n0.call(this, g, `Отец — банщик ${F.kv.bansh.n}${nodeName(g, F.kv.bansh.at) ? ' (' + nodeName(g, F.kv.bansh.at) + ')' : ''}. ${F.kv.bansh.wed ? 'Он женат — вряд ли признает.' : 'Ему ещё предстоит узнать.'}`); } finally { inN = 0; } } } } catch (e) {}
   return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* plain_folk.js */
+/* Колдовство — простой человек в отряде (Ник 18.12): девушка из села без ремесла — первого уровня, не растёт в бою,
+   при первой же драке уходит в сторону (за обоз, за деревья) — без внеочередных ударов по ней, раз уходит заранее;
+   кормит, шьёт, смотрит за скотиной — по своему ремеслу (профессии в h.prof). Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C, B = G.B, R = G.R;
+if (!C) return;
+const fem = h => h && h.sex === 'f';
+/* ремесло в листе: «простая девушка» вместо класса */
+if (C.clsName) { const cn0 = C.clsName; C.clsName = function (h) { if (h && h.prost) return fem(h) ? 'Простая девушка' : 'Простой человек'; return cn0.apply(this, arguments); }; }
+if (C.clsNm) { const cm0 = C.clsNm; C.clsNm = function (h) { if (h && h.prost) return fem(h) ? 'Простая девушка' : 'Простой человек'; return cm0.apply(this, arguments); }; }
+/* не растёт уровнем от боёв */
+if (C.giveXP) { const gx0 = C.giveXP; C.giveXP = function (g) { const keep = (g && g.mercs || []).filter(m => m.prost).map(m => [m, m.level, m.xp || 0, m.hpMax]); const r = gx0.apply(this, arguments);
+  keep.forEach(([m, lv, xp, hm]) => { m.level = lv; m.xp = xp; if (m.hpMax > hm) { m.hp = Math.min(m.hp, hm); m.hpMax = hm; } }); return r; }; }
+/* в драке — уходит в сторону на своём первом ходу */
+if (B && B.ai) { const ai0 = B.ai; const LINE = {f: ['{n} подхватывает подол и убегает за обоз — драка не её дело.', '{n} прячется за деревьями и зажимает рот ладонью, чтоб не закричать.', '{n} отбегает подальше и приседает за кустом.'],
+    m: ['{n} пятится за обоз и пережидает драку.', '{n} убегает подальше от свалки.']};
+  const fight = S => !S.walk || !!S.walk.fight;
+  B.ai = function (S, u) { try { if (u && u.ref && u.ref.prost && u.side === 'party' && fight(S) && !u.gone) { u.gone = true; u.escaped = true; u.prostHid = 1; S.acted = true; if (u.conds) delete u.conds.hidden;
+      const L = LINE[fem(u.ref) ? 'f' : 'm']; B.log(S, L[(u.id + '').length % L.length].replace('{n}', String(u.name || u.ref.name).split(' ')[0]), 'flee', 'ушла в сторону'); return; } } catch (e) {}
+    return ai0.apply(this, arguments); }; }
+})(typeof window !== 'undefined' ? window : globalThis);

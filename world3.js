@@ -15746,7 +15746,7 @@ const heal = (h, part) => { const capH = C.ailHpCap ? C.ailHpCap(h) : h.hpMax; h
 const room = (g, days, name) => { const t = TS(g); t.room = t.room || {}; t.room[g.loc] = {until: g.day + days - 1, name}; };
 S.banya = g => { g.awake = 0; return 'Баня натоплена от души: веники, квас, холодная вода после пара. Усталость как рукой сняло.'; };
 S.stirka = g => { g.awake = Math.max(0, (g.awake || 0) - 2); return 'Рубахи выстираны и высушены у печи. В чистом и шагается легче.'; };
-S.lekar_perevyazat_rany = g => { team(g).forEach(h => heal(h, 0.5)); return 'Знахарка промывает раны отваром и туго перевязывает чистым полотном. К вечеру боль отпускает.'; };
+S.lekar_perevyazat_rany = g => { team(g).forEach(h => { heal(h, 0.5); h.medFull = g.day; }); /* перевязанным сон в эту ночь — до здоровья */ return 'Знахарка промывает раны отваром и туго перевязывает чистым полотном. К вечеру боль отпускает.'; };
 S.lekar_lechit_bolezn = g => { let n = 0; team(g).forEach(h => { (C.ailsOf ? C.ailsOf(h) : []).slice().forEach(a => { if (C.ailEase) { C.ailEase(h, a.id, 2); n++; } }); });
   return n ? 'Знахарка поит отряд горьким отваром и шепчет над каждым. Хворь отступает.' : 'Знахарка оглядывает всех и машет рукой: «Здоровы вы, как кони. Отвар выпейте — и ступайте»'; };
 S.kuznets_podkovat_konya = (g, h) => { if (DATA.items.podkovy_s_podkovkoy) h.inv.push('podkovy_s_podkovkoy'); return 'Кузнец ставит коню новые подковы. Конь пробует копытом землю и фыркает: доволен.'; };

@@ -5635,6 +5635,8 @@ PB.where = (g, pid) => { const r = PB.get(g, pid); if (!r) return ''; if (r.is =
 
 /* ---------- житель → спутник ---------- */
 const CLS_BY = [[/кузнец|мельник|плотник|дружинник/, 'druzhinnik'], [/пастух|пастушк|рыбак|охотник/, 'lovchiy'], [/писарь|грамот/, 'knizhnik'], [/служанк|гусл/, 'guslyar'], [/подмастер/, 'tat'], [/пряха|повитух/, 'volhv']];
+PB.plainOf = p => !!(p && p.sex === 'f' && !/дружинниц|охотниц|ловчая|знахар|ведьм|волхв|гусля|воительниц/.test(String(p.t || '')));
+PB.plainProf = p => { const t = String(p.t || ''); return /кузн/.test(t) ? {kuzn: 1} : /мельн|пахар|огород/.test(t) ? {zemled: 1} : /пастуш|доярк|коз/.test(t) ? {zhivotn: 1} : /пряха|шве|ткач/.test(t) ? {torgovlya: 1} : /повитух|травниц/.test(t) ? {travy: 1, medicina: 1} : /плясун|служанк/.test(t) ? {tanec: 1} : {}; };
 PB.clsFor = p => { const t = String(p.t || ''); for (const [rx, c] of CLS_BY) if (rx.test(t) && R.CLASSES[c]) return c; return ['druzhinnik', 'lovchiy', 'druzhinnik', 'tat'][hsh(p.pid || p.n) % 4]; };
 const NRAV_OF = {laska: 'chestny', shutnik: 'lihoy', hozyain: 'zhadny', tihiy: null};
 const kvLinked = (g, at, p) => Object.values(g.kvLoc || {}).some(k => k && !k.gone && (k.tf === at + '|' + p.id || (p.pid && k.pid === p.pid)));
@@ -5654,6 +5656,11 @@ PB.makeHero = function (g, p) {
   const id = 'merc_pb' + (++S(g).seq);
   const h = R.newHero({id, name: p.n, sex: p.sex, cls, people: ppl, stats: st, level: L, portrait: p.face || R.pick(p.sex === 'f' ? C.PORTRAITS_F : C.PORTRAITS_M), school: c.pickSchool ? R.pick(c.schools) : undefined});
   h.kind = 'merc'; h.mercId = 'pb_' + id; h.road = true; h.wageDay = day(g);
+  /* простая девушка из села — без ремесла (Ник 18.12: «дочь кузнеца — просто человек без класса, первого уровня; из боя всегда
+     бежит, без внеочередных атак; зато может готовить и прочее») */
+  if (PB.plainOf(p)) { const lv1 = R.newHero({id, name: p.n, sex: p.sex, cls: 'druzhinnik', people: ppl, stats: {str: 9, dex: 10, con: 11, wis: 10, int: 10, cha: 11}, level: 1, portrait: h.portrait});
+    Object.assign(h, {level: 1, xp: 0, stats: lv1.stats, hpMax: lv1.hpMax, hp: lv1.hpMax, spells: [], prost: 1}); try { h.power = 0; } catch (e) {}
+    h.prof = Object.assign({}, {povar: 1}, PB.plainProf(p)); h.eq = {}; h.inv = (h.inv || []).filter(x => /harch|hleb|myaso/.test(x)); }
   if (C.compInit) C.compInit(h, NRAV_OF[p.nrav] || (hsh(p.pid + 'nv') % 2 ? 'nabozhny' : 'star'));
   return h;
 };
