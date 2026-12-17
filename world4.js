@@ -904,7 +904,8 @@ const bd1 = Q.board;
 Q.board = function (g) {
   const fresh = !(g.jobBoard && g.jobBoard[g.loc] && g.day - g.jobBoard[g.loc].day < 3);
   const offers = bd1.apply(this, arguments);
-  try { if (fresh && offers.length > 1 && R.rand() < QT.GEN.HIDE && QT.open(g).length < QT.P.OPEN) { const plain = offers.filter(o => !o.thread && !o.hidThread && o.src === 'town'); if (plain.length) R.pick(plain).hidThread = 1; } } catch (e) {}
+  try { if (fresh && offers.length > 1 && R.rand() < QT.GEN.HIDE && QT.open(g).length < QT.P.OPEN) { const freeAt = at => (C.tfPeople ? C.tfPeople(g, at) : []).filter(p => p.age !== 'kid' && !p.qt && !(g.qtUsed || {})[g.camp + '|' + at + '|' + p.id]).length; /* хватит ли жителей на тайную нить — иначе прятать нечего (17.12) */
+      const plain = offers.filter(o => !o.thread && !o.hidThread && o.src === 'town' && freeAt(o.node || g.loc) >= 4); if (plain.length) R.pick(plain).hidThread = 1; } } catch (e) {}
   return offers;
 };
 const fin1 = Q.finish;
@@ -1693,7 +1694,7 @@ G.C = C;
 'use strict';
 const R = G.R, C = G.C, Q = C && C.Q, W = G.W;
 if (!R || !C || !Q || !C.kvAfter) return;
-C.BL = Object.assign({HOME: 0.3, LAND: 0.08, FAR: 0.02, KNOW: 2, GONE: 600, YEAR: 360, VES_DAYS: 30, VES_GAP: 3, VES_DC: 16, BUY: 10, TALK: 300, TRUST_STEP: 0.5, BUY_BASE: 2000}, C.BL || {});   /* Ник 13.12: лучшая в доме открывается медленней (VES_DC, TRUST_STEP); выкуп — от прежней цены, не от новой const BL = C.BL; // тайна мастера
+C.BL = Object.assign({HOME: 0.3, LAND: 0.08, FAR: 0.02, KNOW: 2, GONE: 600, YEAR: 360, VES_DAYS: 30, VES_GAP: 3, VES_DC: 16, BUY: 10, TALK: 300, TRUST_STEP: 0.5, BUY_BASE: 2000}, C.BL || {});   /* Ник 13.12: лучшая в доме открывается медленней (VES_DC, TRUST_STEP); выкуп — от прежней цены, не от новой */ const BL = C.BL; // тайна мастера
 const K = () => C.BL;
 const v = (p, m, f) => p && p.sex === 'f' ? f : m;
 const day = g => g.day || 1;
@@ -34363,68 +34364,5 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       if ((Wf.crypts || []).some(c => c.at === g.loc && c.st === 'shown')) sc.choices.unshift({i: i++, t: '', label: `Склеп, что показала ${first(Wf.n)}`, free: 1, go: 'bw_crypt'}); }
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
-G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* priv_curse.js */
-/* Колдовство — приворот на героя (Ник 5.12: «если приворотили героя — это проклятие: или у тебя будет только жаркий секс с тем, кто
-   тебя приворотил, или неудачный всегда с кем угодно. Это не радужное заклинание»).
-   • Кто ворожит: лесные. Банщица, которой ты поддался в пару, — может заодно и привязать. Лесная любовница, которая знает, что ты
-     ходишь к другим, — может привязать из ревности.
-   • Что делает: с ней — ночи жаркие, дикие, как никогда. С любой другой (и с женой) — не выходит ничего: тело чужое, перед глазами она.
-     Дух от такой ночи не растёт, а падает.
-   • Это проклятие: снимает жрец («Снять проклятие», обряд в храме), отворотное зелье — или само выветрится через долгое время.
-     Знахарь, ведьмак, волхв или книжник в отряде распознают: «Это не любовь. Это сделано».
-   Одержимость — другое: чёрное заклинание, человек в беспамятстве, потом пусто (charms.js). Приворот — в ясном уме, но тянет.
-   Без DOM. Числа — C.PRIVC. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C;
-if (!R || !C || !C.kvAfter || !C.nightHeat) return;
-C.PRIVC = Object.assign({LURE: 0.35, JEALOUS: 0.08, JEAL_REL: 60, DAYS: 90}, C.PRIVC || {});
-const K = () => C.PRIVC;
-const day = g => (g && g.day) || 1;
-const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
-const first = n => String(n || '').split(' ')[0];
-const pick = (L, s) => L[hsh(s) % L.length];
-const okoSign = h => { try { return !!(h && h.eq && h.eq.neck && C.signFaith && C.signFaith(h.eq.neck) === 'oko' && C.faithOf && C.faithOf(h) === 'oko'); } catch (e) { return false; } };
-let GG = null;
-const privOf = (g, h) => h && h.priv && (!g || day(g) <= h.priv.until) ? h.priv : null;
-C.privOf = privOf;
-const bind = (g, h, who, why) => { if (!h || h.kind === 'merc' || privOf(g, h) || okoSign(h)) return false;
-  h.priv = {n: who.n, key: who.key || who.n, from: day(g), until: day(g) + K().DAYS, why};
-  C.note(g, `${h.name} не может выкинуть ${first(who.n)} из головы — ни днём, ни ночью. Странно это. Не к добру.`);
-  try { if (C.curseLearnAuto) C.curseLearnAuto(g, h); } catch (e) {}
-  return true; };
-C.privBind = bind;
-/* ---------- откуда берётся ---------- */
-const ka0 = C.kvAfter;
-C.kvAfter = function (g, h, o) { const out = ka0.apply(this, arguments);
-  try { if (g && h && o && !g.net && h.kind !== 'merc') { GG = g;
-    /* банщица-лесная, которой поддался */
-    if (o.kind === 'bansh' && o.forest && g.lureCur && R.rand() < K().LURE) { const b = (g.bansh || {})[g.lureCur.key]; if (b && bind(g, h, {n: b.n, key: 'b:' + b.key}, 'lure') && Array.isArray(out)) out.push(`Уходя, ты замечаешь: в волосах у тебя — травинка, завязанная узелком. Ты её не завязывал.`); }
-    /* ревность лесной любовницы */
-    const pn = first((o.p && o.p.n) || ''); const L = Object.values(g.kvLoc || {}).filter(r => r && r.forest && r.hid === h.id && r.st !== 'gone' && (r.rel || 0) >= K().JEAL_REL && first(r.n) !== pn);
-    if (false && L.length && R.rand() < K().JEALOUS) /* Ник 6.12: лесные между собой привороты на тебя не устраивают */ { const r = L[hsh(h.id + day(g)) % L.length]; bind(g, h, {n: r.n, key: 'kv:' + r.id}, 'jealous'); } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
-  return out; };
-/* ---------- ночь: с ней — жарко, с другими — ничего ---------- */
-const FAIL = ['Только ничего у вас не выходит. Тело будто чужое, руки помнят другую, а перед глазами стоит {b} — и смеётся. {p} отворачивается к стене.',
-  'А дальше — пусто. Ты стараешься, злишься, снова стараешься — и ничего. Думаешь не о той, кто рядом, а о {b}. {p} молча одевается.',
-  'Ты касаешься её — и будто воды холодной глотнул. Желания нет, есть только {b}, и тянет к ней так, что ломит зубы. Ночь кончается ничем.'];
-const nh0 = C.nightHeat;
-C.nightHeat = function (g, h, o) { const P = privOf(g, h);
-  try { if (P && o && o.p && o.p.n) {
-    if (first(o.p.n) === first(P.n)) return C.nightGen ? C.nightGen(g, h, o.forest ? 'wild' : 'hot', o) : nh0.apply(this, arguments);
-    try { if (C.spiritAdd) C.spiritAdd(g, -2, 'Приворот: с другой не вышло.', h); } catch (e) {}
-    return pick(FAIL, h.id + day(g) + o.p.n).replace(/\{b\}/g, first(P.n)).replace(/\{p\}/g, first(o.p.n)); } } catch (e) {}
-  return nh0.apply(this, arguments); };
-/* ---------- снять: жрец, храм, отворотное ---------- */
-if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments); GG = g;
-  try { if (g && g.day !== d0) (C.alive(g) || []).forEach(h => { if (h.priv && !privOf(g, h)) { delete h.priv; C.note(g, `${h.name}: приворот выветрился — отпустило.`); } }); } catch (e) {}
-  return r; }; }
-{ const so0 = C.sceneOf; C.sceneOf = function (g) { if (g && g.heroes) GG = g; return so0.apply(this, arguments); }; }
-if (C.cursedOn) { const co0 = C.cursedOn; C.cursedOn = function (h) { const L = co0.apply(this, arguments); return h && h.priv && (!GG || day(GG) <= h.priv.until) ? L.concat(['priv:' + first(h.priv.n)]) : L; }; }
-if (C.cleanse) { const cl0 = C.cleanse; C.cleanse = function (g, h) { const had = h && h.priv; if (had) delete h.priv; const n = cl0.apply(this, arguments); if (had) C.cleanseLast = (C.cleanseLast || []).concat(['приворот']); return n + (had ? 1 : 0); }; }
-if (C.removeCurse) { const rc0 = C.removeCurse; C.removeCurse = function (h, id) { if (/^priv:/.test(String(id || '')) && h && h.priv) { delete h.priv; return 'priv'; } return rc0.apply(this, arguments); }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
