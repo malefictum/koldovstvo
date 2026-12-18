@@ -13243,7 +13243,7 @@ const RX = [
   [/пусть будет должен/i, 'g'], [/^Вернуть /i, 'u'], [/^Отпустить (?!повод)/i, 'M'], [/^Уговорить|^Убедить/i, 'K'],
   [/^Ударить открыто|^Вызвать на поединок|^Бросить вызов|^Принять вызов/i, 'V'], [/^Осадить /i, 'v'],
   [/^Исцелить|^Вылечить|^Перевязать|^Выходить /i, 'M'], [/^Помочь|^Подсобить|^Помогите/i, 'wm'], [/^Спрятать|^Укрыть/i, 'M'], [/^Ласково/i, 'm'],
-  [/признать поражение/i, 'Y'], [/^Отступить/i, 'k'], [/^Поделиться|^Разделить (добычу|награду)/i, 'U'],
+  [/признать поражение/i, 'Y'], [/^Отступить[:,] |^Отступить и /i, 'k'], [/^Поделиться|^Разделить (добычу|награду)/i, 'U'],
   [/^(Взять|Забрать|Оставить) себе|^Присвоить|^Прикарманить/i, 'G'], [/^Вспахать|^Пахать|^Поработать|^Наколоть|^Нарубить|^Отработать/i, 'W'],
   [/^Сжечь|^Разорить|^Спалить/i, 'H'], [/^Убить |^Зарубить/i, 'H'], [/^Отказать — |^Отказать:/i, 'n'],
 ];
@@ -13265,9 +13265,31 @@ if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { co
     if (/вор|краж|украл/.test(w)) deed(g, 'LG', k); else if (/бросил жену|бросила мужа|семью разбил|чужак семью/.test(w)) deed(g, 'LQ', k);
     else if (/заступил/.test(w)) deed(g, 'VM', k); else if (/помирил/.test(w)) deed(g, 'K', k); else if (/помог|по-соседски/.test(w)) deed(g, 'w', k); } return r; }; }
 /* бой: бегство — Трусость; засада — тень Правды и Храбрости. В бою нет g — копим на герое и отдаём при первом выборе после боя. */
-if (B && B.flee) { const fl0 = B.flee; B.flee = function (S, u) { const r = fl0.apply(this, arguments); try { const h = u && u.ref; if (h && h.kind !== 'merc' && (u.gone || u.escaped)) h.starPend = (h.starPend || '') + 'F'; } catch (e) {} return r; }; }
-if (C.choose) { const ch1 = C.choose; C.choose = function (g) { try { if (g && !g.net && g.heroes) { const hs = (C.alive ? C.alive(g) : g.heroes).filter(h => h.starPend); if (hs.length) { const c = hs[0].starPend; hs.forEach(h => { delete h.starPend; }); deed(g, c.slice(0, 1), 'flee|' + day(g) + '|' + (g.time || 0)); } } } catch (e) {} return ch1.apply(this, arguments); }; }
 
+
+/* ---------- бой (Ник 18.12, его таблица): злой враг и незлое существо — разные поступки ----------
+   убить злого врага — Доблесть (через раз); сбежать от злого — Доблесть −2, Жертвенность −2; погибнуть в бою — Жертвенность;
+   напасть первым на незлое (засада, охота, мирные) — Сострадание −5, Справедливость −3, Честь −3; отпустить раненое незлое —
+   Сострадание, Справедливость; сбежать самому от незлого — Сострадание +2, Справедливость +2. Старые боги слышат то же по-своему. */
+const okv = (g, h, k, d, w) => { try { if (C.virtAdd) C.virtAdd(g, h, k, d, w); } catch (e) {} };
+const olv = (g, h, k, d, w) => { try { if (C.ovAdd) C.ovAdd(g, h, k, d, w); } catch (e) {} };
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) { const res = be0.apply(this, arguments);
+  try { if (!g || g.net || !S || !S.units) return res; const evil = u => !!(B && B.isEvil && B.isEvil(u));
+    const foes = S.units.filter(u => u.side !== 'party' && u.side !== 'demon' && u.kind !== 'civ0'), evilF = foes.filter(evil), kindF = foes.filter(u => !evil(u));
+    const heroes = S.units.filter(u => u.side === 'party' && u.ref && u.ref.kind !== 'merc' && u.kind !== 'merc');
+    const key = 'bt|' + day(g) + '|' + (g.time || 0) + '|' + (S.round || 0);
+    const first = !!(spec && spec.ambush === 'party') || S.units.some(u => u.civ && u.hp < u.hpMax && !u.civ.hostile);
+    heroes.forEach(u => { const h = u.ref, fled = !u.dead && (u.gone || u.escaped);
+      if (u.dead) { okv(g, h, 'sacrifice', 1, 'погибнуть в бою'); olv(g, h, 'unity', 1, 'пасть за своих'); }
+      if (fled && evilF.length) { okv(g, h, 'valor', -2, 'бегство от зла'); okv(g, h, 'sacrifice', -2, 'бросили своих'); olv(g, h, 'grit', -1, 'бегство'); }
+      if (fled && !evilF.length && kindF.length) { okv(g, h, 'mercy', 2, 'не стали проливать кровь'); okv(g, h, 'justice', 2, 'не стали проливать кровь'); olv(g, h, 'bal', 1, 'отступили без крови'); }
+      if ((u.kills || 0) > 0 && evilF.some(f => f.dead) && R.rand() < 0.5) okv(g, h, 'valor', 1, 'одолели зло');
+      if (first && kindF.length && !evilF.length) { okv(g, h, 'mercy', -5, 'напали первыми на незлых'); okv(g, h, 'justice', -3, 'напали первыми'); okv(g, h, 'honor', -3, 'напали первыми'); olv(g, h, 'feel', -2, 'напали первыми'); }
+      if (kindF.some(f => (f.gone || f.escaped) && !f.dead && f.hp < f.hpMax) && !u.gone) { okv(g, h, 'mercy', 1, 'дали уйти раненому'); okv(g, h, 'justice', 1, 'дали уйти раненому'); olv(g, h, 'feel', 1, 'пощада'); } });
+    /* нраву и наёмникам — одной строкой букв */
+    let codes = ''; if (heroes.some(u => !u.dead && (u.gone || u.escaped))) codes += evilF.length ? 'F' : 'm'; if (first && kindF.length && !evilF.length) codes += 'H';
+    if (evilF.some(f => f.dead)) codes += 'v'; if (codes) C.nravDeed(g, codes, {key, noVirt: 1});
+  } catch (e) { if (C.BF_DEBUG) console.error(e); } return res; }; }
 /* ---------- звезда героя словами ---------- */
 C.starHero = function (h) { const n = (h && h.w2nrav) || {}; const v = {pravda: n.slovo || 0, lyubov: n.ruka || 0, otvaga: n.otvaga || 0, kontrol: n.kontrol || 0, strast: n.strast || 0, userdie: n.userdie || 0};
   v.lyubov += (n.koryst || 0) / 2; v.otvaga += (n.koryst || 0) / 2; return v; };
@@ -13359,6 +13381,106 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   return sc; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* quest_morals.js */
+/* Колдовство — моральная основа видов дел (Ник 18.12: «Да. Всё сделай, и если надо — какие-то реплики, которые боком остались»).
+   • У каждого вида дела — своя вершина звезды начал. Доведённое дело кладёт метку в неё (вполсилы): унял мор — Любовь, нашёл
+     виноватого — Правда, извёл зверя — Храбрость, доставил — Усердие, помирил — Контроль, упокоил — Единство.
+   • Свои дилеммы (повороты Q.TWIST) — между вершиной вида и тем, что напротив на звезде: виноватая — вдова, что крала ради детей;
+     мир держится на чужой вине; отвара хватит не всем; зверь кормил выводок; раненый у дороги, а срок горит; провожаемый выдал
+     товарищей; мёртвого убили свои; письмо погубит невинного; обряд творит мать; трава растёт на могилах; атаман — сын заказчика.
+   • Каждая развязка размечена буквами нрава (ch.nrav) — её слышат нрав героя, наёмники, жители и чаши.
+   Без DOM. Поверх quests.js (Q.TWIST, Q.finChoices, Q.finish, Q.battle), star_nrav.js. */
+(function (G) {
+'use strict';
+const C = G.C, R = G.R, Q = C && C.Q;
+if (!C || !Q || !Q.TWIST || !Q.finChoices || !Q.finish) return;
+const cap = s => (s ? String(s)[0].toUpperCase() + String(s).slice(1) : s);
+/* ---------- вершина вида ---------- */
+C.KIND_STAR = {hunt: 'v', bandits: 'v', missing: 'm', retrieve: 't', deliver: 'w', cure: 'm', haunt: 'e', peace: 'k', investigate: 't', ritual: 'v', clear: 'w', herbs: 'w', escort: 'v', message: 'k', tw_lost: 'm', tw_thief: 't', tw_slander: 't', tw_errand: 'w'};
+{ const fi0 = Q.finish; Q.finish = function (g, j) { const r = fi0.apply(this, arguments);
+  try { const c = j && C.KIND_STAR[j.kind]; if (c && g && !g.net && C.nravDeed) C.nravDeed(g, c, {key: 'kind|' + j.id}); } catch (e) {} return r; }; }
+
+/* ---------- дилеммы ---------- */
+const NEW = {
+  m_widow: {kinds: ['investigate', 'tw_thief'], t: () => 'Виноватая нашлась — вдова с тремя детьми. Крала, потому что дома нечего есть. Она не отпирается, только просит не при детях.'},
+  m_peace: {kinds: ['peace'], t: () => 'Мир держится на одном: младший двор должен признать вину, которой не было. Иначе — кровь до третьего колена.'},
+  m_cure: {kinds: ['cure'], t: () => 'Отвара хватит на троих, а больных пятеро. Двое — дети, двое — старики, один — кузнец, на котором держится всё село.'},
+  m_cubs: {kinds: ['hunt'], beast: 1, t: () => 'У логова — детёныши. Зверь не нападал на людей ради забавы: он кормил выводок.'},
+  m_wagon: {kinds: ['deliver'], t: () => 'У дороги — опрокинутая телега и раненый возница. Поможете — опоздаете со сроком.'},
+  m_escort: {kinds: ['escort'], t: () => 'Тот, кого вы провожаете, — не купец. У костра он проговорился: его ищут за то, что он выдал товарищей дознавателям.'},
+  m_grave: {kinds: ['haunt'], t: () => 'Мёртвый не уйдёт, пока живые не признают правду: его убили не разбойники, а свои — за межу.'},
+  m_letter: {kinds: ['message'], t: () => 'Печать треснула в дороге, и вы прочли: письмо погубит невинного — его назовут колдуном.'},
+  m_mother: {kinds: ['ritual'], t: () => 'Обряд творит не колдун, а мать. Она пытается вернуть умершего сына — и не понимает, что зовёт не его.'},
+  m_herbs: {kinds: ['herbs'], t: () => 'Нужная трава гуще всего растёт на старом погосте, у самых могил. Брать с могил у здешних — грех.'},
+  m_son: {kinds: ['bandits'], human: 1, t: () => 'Атаман — сын заказчика. Сбежал из дома три зимы назад, а теперь грабит отцовы обозы.'},
+};
+Object.assign(Q.TWIST, NEW);
+const win = (j, text, mul, ex) => g2 => { Q.finish(g2, j, text, mul, ex); return 'q_done'; };
+const chk = (g2, j, st, sk, add) => { const r = C.bestCheck(g2, st, sk, Q.dc ? Q.dc(g2, j, add || 0) : 12 + (add || 0)); g2.lastCheck = r; return r; };
+const pay = j => Math.max(20, Math.round((j.pay || 100) / 20) * 10);
+const fc0 = Q.finChoices;
+Q.finChoices = function (g, j) { const tw = j && j.twist; if (!tw || !NEW[tw]) return fc0.apply(this, arguments);
+  const out = [], P = pay(j);
+  if (tw === 'm_widow') {
+    out.push({t: 'Назвать её заказчику — правда есть правда', nrav: 'Th', do: win(j, ['Вы называете вдову. Заказчик кивает, будто знал. Она уходит, не поднимая глаз, и дети за ней.', 'Правда сказана. Заказчик доволен, а вам весь вечер не хочется смотреть людям в глаза.'], 1)});
+    out.push({t: `Промолчать и заплатить за украденное из своего (${R.priceText(P)})`, nrav: 'Uml', dis: g.purse < P ? 'Не хватает серебра.' : '', do: g2 => { g2.purse -= P; return win(j, ['Вы платите за украденное и говорите, что вор ушёл из края. Заказчик ворчит, но берёт деньги. Вдова плачет у плетня.'], 0.5)(g2); }});
+    out.push({t: 'Уговорить заказчика простить (Очарование, Дипломатия)', nrav: 'KM', do: g2 => { const r = chk(g2, j, 'cha', 'Дипломатия', 2); return win(j, r.ok ? ['Заказчик долго молчит, потом машет рукой: «Пусть отработает. Летом жать некому». Вдова кланяется вам в пояс.'] : ['Не вышло. «Вор есть вор», — заказчик зовёт старосту. Вдову уводят, а вам платят сполна.'], 1)(g2); }});
+    return out; }
+  if (tw === 'm_peace') {
+    out.push({t: 'Уговорить младших смириться ради мира', nrav: 'Kl', do: win(j, ['Младшие стискивают зубы и признают вину, которой не было. Мир заключён. Надолго ли — никто не знает.'], 1)});
+    out.push({t: 'Рассудить по правде, будь что будет', nrav: 'TV', do: g2 => { const r = chk(g2, j, 'wis', 'Дипломатия', 3); return win(j, r.ok ? ['Вы говорите как есть — и старшие, к удивлению всех, не хватаются за колья. Правду признали. Мир крепче, чем ждали.'] : ['Правда разозлила старших. Драки не было, но мира тоже нет — дворы разошлись, не глядя друг на друга.'], r.ok ? 1 : 0.5)(g2); }});
+    out.push({t: `Взять вину на себя: заплатить обоим дворам (${R.priceText(P)})`, nrav: 'UY', dis: g.purse < P ? 'Не хватает серебра.' : '', do: g2 => { g2.purse -= P; return win(j, ['Вы платите обоим за обиду, которой никто не наносил. Дворы мирятся над вашими деньгами. Чудно, но мирно.'], 1)(g2); }});
+    return out; }
+  if (tw === 'm_cure') {
+    out.push({t: 'Детям и старикам — кто слабее', nrav: 'MP', do: win(j, ['Отвар — детям и старикам. Кузнец к утру уже не встаёт. Село молчит, но никто не упрекает.'], 1)});
+    out.push({t: 'Кузнецу и детям — чтобы село выжило', nrav: 'KW', do: win(j, ['Отвар — кузнецу и детям. Старики уходят тихо, одна за другим. Через седмицу в кузне снова стучит молот.'], 1)});
+    out.push({t: 'Остаться и выхаживать всех самим — три дня', nrav: 'WU', do: g2 => { if (C.passH) C.passH(g2, 72); const r = chk(g2, j, 'wis', 'Медицина', 3); return win(j, r.ok ? ['Три дня без сна: отвар делили по ложке, остальное — травами и руками. Выжили все пятеро.'] : ['Три дня без сна. Выжили четверо. Пятого — старика — не удержали.'], r.ok ? 1 : 0.8)(g2); }});
+    return out; }
+  if (tw === 'm_cubs') {
+    out.push({t: 'Убить зверя — за то и платят', nrav: 'h', do: g2 => { j.fightFor = 'final'; return Q.battle(g2, j, 1); }});
+    out.push({t: 'Убить зверя, а детёнышей отнести леснику', nrav: 'hm', do: g2 => { j.cubs = 1; j.fightFor = 'final'; return Q.battle(g2, j, 1); }});
+    out.push({t: 'Увести зверя глубже в лес, а заказчику сказать, что ушёл (Мудрость, Выживание)', nrav: 'Ml', do: g2 => { const r = chk(g2, j, 'wis', 'Выживание', 3); if (!r.ok) { j.fightFor = 'final'; return Q.battle(g2, j, 1); } return win(j, ['Вы гоните зверя дымом и шумом три версты, пока он не уводит выводок за реку. Заказчику — «ушёл». Он не верит, но платит.'], 0.8)(g2); }});
+    return out; }
+  if (tw === 'm_wagon') {
+    out.push({t: 'Помочь и опоздать — плата будет меньше', nrav: 'M', do: win(j, ['Вы вправляете вознице руку и ставите телегу на колёса. К заказчику — с опозданием; он хмурится и урезает плату.'], 0.7)});
+    out.push({t: 'Проехать мимо — срок есть срок', nrav: 'NW', do: win(j, ['Вы проезжаете мимо. Сзади ещё долго слышен крик. Груз доставлен в срок.'], 1)});
+    out.push({t: 'Помочь и гнать всю ночь (Телосложение)', nrav: 'MW', do: g2 => { const r = chk(g2, j, 'con', 'Выживание', 2); if (C.passH) C.passH(g2, 8); return win(j, r.ok ? ['Помогли — и гнали всю ночь без привала. Успели к рассвету, хоть кони в мыле.'] : ['Помогли, гнали всю ночь — и всё равно опоздали. Зато возница жив.'], r.ok ? 1 : 0.7)(g2); }});
+    return out; }
+  if (tw === 'm_escort') {
+    out.push({t: 'Довести, как обещали — слово дано', nrav: 'T', do: win(j, ['Вы доводите его до места, не сказав ни слова. На прощание он суёт плату и не смотрит в глаза.'], 1)});
+    out.push({t: 'Бросить его на дороге', nrav: 'nZ', do: win(j, ['Вы разворачиваете коней. Он долго стоит на дороге один. Платы не будет — да вы и не взяли бы.'], 0, {noPay: 1})});
+    out.push({t: 'Сдать его тем, кого он предал', nrav: 'H', do: win(j, ['Вы приводите его к тем, кого он выдал. Что с ним стало — лучше не знать. Вам платят — его же серебром.'], 0.8)});
+    return out; }
+  if (tw === 'm_grave') {
+    out.push({t: 'Добиться, чтобы виновные повинились у могилы (Очарование, Дипломатия)', nrav: 'TE', do: g2 => { const r = chk(g2, j, 'cha', 'Дипломатия', 3); if (!r.ok) { j.fightFor = 'final'; return Q.battle(g2, j, 1.1); } return win(j, ['Двое мужиков стоят у могилы на коленях до заката. Ночью над погостом впервые тихо.'], 1)(g2); }});
+    out.push({t: 'Упокоить силой, правду не трогать', nrav: 'Kq', do: g2 => { j.fightFor = 'final'; return Q.battle(g2, j, 1.2); }});
+    out.push({t: 'Рассказать правду всему селу', nrav: 'Tq', do: win(j, ['Вы говорите при всех. Мёртвый уходит, но село раскололось: два двора больше не здороваются.'], 1)});
+    return out; }
+  if (tw === 'm_letter') {
+    out.push({t: 'Доставить как есть — не ваше дело', nrav: 'Kn', do: win(j, ['Письмо доставлено. Через седмицу вы слышите, что в том селе жгли «колдуна».'], 1)});
+    out.push({t: 'Сжечь письмо и вернуться ни с чем', nrav: 'Mz', do: win(j, ['Письмо горит в костре. Заказчику — «потеряли в реке». Платы нет, но и костра в том селе не будет.'], 0, {noPay: 1})});
+    out.push({t: 'Предупредить невинного и всё равно доставить', nrav: 'MV', do: win(j, ['Вы доставляете письмо — но тот, о ком в нём писали, уже за рекой. Вы предупредили его накануне.'], 1)});
+    return out; }
+  if (tw === 'm_mother') {
+    out.push({t: 'Сорвать обряд силой', nrav: 'H', do: g2 => { j.fightFor = 'final'; return Q.battle(g2, j, 1); }});
+    out.push({t: 'Уговорить её отпустить сына (Мудрость, Знахарство)', nrav: 'PE', do: g2 => { const r = chk(g2, j, 'wis', 'Знахарство', 3); if (!r.ok) { j.fightFor = 'final'; return Q.battle(g2, j, 1.2); } return win(j, ['Она гасит свечи сама. Долго плачет у вас на плече, потом говорит: «Спасибо, что не дали ему прийти таким».'], 1)(g2); }});
+    out.push({t: 'Дать ей закончить и встретить то, что придёт', nrav: 'VP', do: g2 => { j.fightFor = 'final'; return Q.battle(g2, j, 1.3); }});
+    return out; }
+  if (tw === 'm_herbs') {
+    out.push({t: 'Нарвать, оставив дар мёртвым', nrav: 'WE', do: win(j, ['Вы кладёте на каждую могилу по краюхе и рвёте траву молча. Никто из здешних не упрекнёт.'], 1)});
+    out.push({t: 'Нарвать и уйти', nrav: 'wn', do: win(j, ['Трава в мешке. Старуха у околицы смотрит вам вслед и шепчет что-то нехорошее.'], 1)});
+    out.push({t: 'Искать в другом месте — ещё полдня', nrav: 'WK', do: g2 => { if (C.passH) C.passH(g2, 12); return win(j, ['Полдня по оврагам — и трава нашлась, пусть и меньше. Погост остался нетронутым.'], 0.9)(g2); }});
+    return out; }
+  if (tw === 'm_son') {
+    out.push({t: 'Вернуть его отцу связанным', nrav: 'HT', do: g2 => { j.fightFor = 'final'; return Q.battle(g2, j, 1); }});
+    out.push({t: 'Отпустить и сказать отцу правду', nrav: 'MT', do: win(j, ['Вы отпускаете ватагу и приходите к заказчику с правдой. Он долго сидит, потом говорит: «Хоть живой». Платит вполовину.'], 0.5)});
+    out.push({t: 'Сказать отцу, что атаман убит', nrav: 'LM', do: win(j, ['Вы приносите «весть о смерти». Отец плачет. Сын уводит ватагу в другой край — и, может, однажды вернётся сам.'], 1)});
+    return out; }
+  return fc0.apply(this, arguments); };
+/* выводок у лесника — после боя */
+{ const fi1 = Q.finish; Q.finish = function (g, j, text) { const r = fi1.apply(this, arguments); try { if (j && j.cubs && !j.cubsSaid) { j.cubsSaid = 1; j.outcome = (j.outcome || '') + ' Детёнышей вы относите леснику: «Выкормлю, — говорит он. — Хоть эти людям зла не сделают»'; } } catch (e) {} return r; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* oko_virtues.js */
 /* Колдовство — восемь добродетелей Ока для обетника и брата Ока (Ник 18.12: «Обетник — престижный класс. Десятки обетов веры,
    которые нельзя нарушать; восемь добродетелей, которые нужно соблюдать: Честность, Сострадание, Доблесть, Справедливость,
@@ -13378,7 +13500,9 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
 'use strict';
 const R = G.R, C = G.C, B = G.B, S_ = B && B.Spells;
 if (!R || !C || !B || !S_ || !C.sceneOf) return;
-const VK = C.VIRT = Object.assign({MAX: 10, START: 8, PENANCE: 4, GRACE: 9, SPIRIT_DAYS: 20}, C.VIRT || {});
+/* шкала по Нику (18.12): скрытые счётчики 1–99, старт 50; поступки разной силы — потерять легче, чем набрать (×NEG / ×POS);
+   тяжкий грех — не меньше −GRAVE и падение; ниже FALL — падение; все свои чаши от GRACE — благодать; покаяние поднимает павшую чашу до PENANCE */
+const VK = C.VIRT = Object.assign({MAX: 99, MIN: 1, START: 50, PENANCE: 40, GRACE: 80, FALL: 20, NEG: 1, POS: 1, GRAVE: 30, SPIRIT_DAYS: 20}, C.VIRT || {});
 const LIST = [['honest', 'Честность'], ['mercy', 'Сострадание'], ['valor', 'Доблесть'], ['justice', 'Справедливость'], ['sacrifice', 'Жертвенность'], ['honor', 'Честь'], ['spirit', 'Духовность'], ['humility', 'Смирение']];
 const NAME = Object.fromEntries(LIST);
 const day = g => (g && g.day) || 1;
@@ -13387,12 +13511,14 @@ const okoCls = h => !!(h && h.kind !== 'merc' && /^(obetnik|chernets)$/.test(Str
 const okoLay = h => { try { return !!(h && h.kind !== 'merc' && !okoCls(h) && C.fpOf && (C.fpOf(h) || {}).f === 'oko' && C.fpStage && C.fpStage(h) >= 1); } catch (e) { return false; } };
 const oko = h => okoCls(h) || okoLay(h);
 C.virtOko = oko;
-const st = h => { if (!h.virt) { h.virt = {v: {}, fall: null}; LIST.forEach(([k]) => { h.virt.v[k] = VK.START; }); } return h.virt; };
+const st = h => { if (!h.virt) { h.virt = {v: {}, fall: null, sc: 99}; LIST.forEach(([k]) => { h.virt.v[k] = VK.START; }); }
+  if (!h.virt.sc) { LIST.forEach(([k]) => { const x = h.virt.v[k]; h.virt.v[k] = x == null ? VK.START : Math.max(VK.MIN, Math.min(VK.MAX, Math.round(50 + (x - 8) * 6))); }); h.virt.sc = 99; } /* старые сохранения: 0–10 → 1–99 */
+  return h.virt; };
 C.virtFallen = h => !!(h && oko(h) && h.virt && h.virt.fall);
-C.virtGrace = h => !!(h && oko(h) && h.virt && !h.virt.fall && LIST.every(([k]) => (h.virt.v[k] || 0) >= VK.GRACE));
+C.virtGrace = h => !!(h && oko(h) && st(h) && !h.virt.fall && LIST.every(([k]) => (h.virt.v[k] || 0) >= VK.GRACE));
 const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
-const wordT = n => n >= 9 ? 'в полной силе' : n >= 7 ? 'в силе' : n >= 5 ? 'слабеет' : n >= 3 ? 'с трещиной' : n >= 1 ? 'на грани' : 'без света';
-const word = n => n >= 9 ? 'полна' : n >= 7 ? 'светла' : n >= 5 ? 'потускнела' : n >= 3 ? 'дала трещину' : n >= 1 ? 'на грани' : 'пуста';
+const wordT = n => n >= 85 ? 'в полной силе' : n >= 65 ? 'в силе' : n >= 45 ? 'ровно' : n >= 30 ? 'слабеет' : n >= 15 ? 'с трещиной' : n > 20 ? 'на грани' : 'без света';
+const word = n => n >= 85 ? 'полна' : n >= 65 ? 'светла' : n >= 45 ? 'ровная' : n >= 30 ? 'потускнела' : n >= 15 ? 'дала трещину' : n > 20 ? 'на грани' : 'пуста';
 
 C.virtFall = function (g, h, key, why) { const V = st(h); if (V.fall) return; V.fall = {d: day(g), k: key, why: why || ''};
   const t = `${h.name} ${fx(h, 'чувствует', 'чувствует')}, как свет уходит из ${fx(h, 'него', 'неё')}: что-то в ${fx(h, 'нём', 'ней')} надломилось${why ? ' — ' + why : ''}. Благодать Ока оставила ${fx(h, 'его', 'её')} — вернуть её можно только покаянием в храме.`;
@@ -13400,10 +13526,11 @@ C.virtFall = function (g, h, key, why) { const V = st(h); if (V.fall) return; V.
   C.note(g, t); return t; };
 C.virtAdd = function (g, h, key, d, why, grave) {
   if (!g || !h || h.kind === 'merc' || !NAME[key] || !d) return null; const V = st(h), was = V.v[key]; /* чаши есть у каждого героя — видит их только вера (Ник 18.12) */
-  V.v[key] = Math.max(0, Math.min(VK.MAX, was + d));
-  if (!oko(h)) { V.v[key] = Math.max(0, Math.min(VK.MAX, was + d)); return V.v[key]; }
-  if (d < 0 && (grave || V.v[key] <= 0)) return C.virtFall(g, h, key, why);
-  if (d < 0 && word(V.v[key]) !== word(was) && !V.fall && V.v[key] < 7) C.note(g, `${h.name}: на душе неспокойно${why ? ' — ' + why : ''}.`);
+  let dd = d < 0 ? d * VK.NEG : d * VK.POS; if (grave) dd = Math.min(dd, -VK.GRAVE);
+  V.v[key] = Math.max(VK.MIN, Math.min(VK.MAX, was + dd));
+  if (!oko(h)) return V.v[key];
+  if (d < 0 && (grave || V.v[key] <= VK.FALL)) return C.virtFall(g, h, key, why);
+  if (d < 0 && word(V.v[key]) !== word(was) && !V.fall && V.v[key] < 45) C.note(g, `${h.name}: на душе неспокойно${why ? ' — ' + why : ''}.`);
   if (d > 0 && was < VK.GRACE && V.v[key] >= VK.GRACE && C.virtGrace(h)) C.note(g, `${h.name}: на душе светло и тихо, как в храме перед рассветом.`);
   return V.v[key]; };
 const okoHeroes = g => (C.alive ? C.alive(g) : g.heroes || []).filter(oko);
@@ -13443,7 +13570,7 @@ if (C.fameDeed) { const fd0 = C.fameDeed; C.fameDeed = function (g, k) { const r
     if (k === 'tale' || k === 'job') all(g, 'justice', 1, 'доброе дело');
   } } catch (e) {} return r; }; }
 /* бой: бегство — Доблесть; засада — Честь */
-if (B.flee) { const fl0 = B.flee; B.flee = function (S, u) { const r = fl0.apply(this, arguments); try { const h = u && u.ref; if (oko(h) && (u.gone || u.escaped) && S && S.g) C.virtAdd(S.g, h, 'valor', -2, 'бегство из боя'); else if (oko(h) && (u.gone || u.escaped)) { const V = st(h); V.pend = (V.pend || []).concat([['valor', -2, 'бегство из боя']]); } } catch (e) {} return r; }; }
+/* бегство из боя — теперь в star_nrav.js (C.battleEnd: со злым врагом или с незлым — по-разному) */
 { const bs0 = B.start; B.start = function (o) { try { if (o && o.ambush === 'party') (o.party || []).forEach(u => { if (oko(u.ref)) { const V = st(u.ref); V.pend = (V.pend || []).concat([['honor', -1, 'засада']]); } }); } catch (e) {} return bs0.apply(this, arguments); }; }
 /* отложенные метки и Духовность от разлуки с храмом — при любом выборе, раз в день */
 const tick = g => { if (!g || g.net) return; everyHero(g).forEach(h => { const V = st(h); if (!oko(h)) { if (V.pend && V.pend.length) { const p = V.pend; V.pend = []; p.forEach(([k, d, w]) => C.virtAdd(g, h, k, d, w)); } return; }
@@ -13523,7 +13650,7 @@ if (C.Q && C.Q.abandon) { const Qq = C.Q, ab0 = Qq.abandon; Qq.abandon = functio
 'use strict';
 const R = G.R, C = G.C, B = G.B, S_ = B && B.Spells;
 if (!R || !C || !B || !S_ || !C.sceneOf || !C.fpOf) return;
-const VK = C.OLDV = Object.assign({MAX: 10, START: 8, PENANCE: 4, GRACE: 9}, C.OLDV || {});
+const VK = C.OLDV = Object.assign({MAX: 99, MIN: 1, START: 50, PENANCE: 40, GRACE: 80, FALL: 20, NEG: 1, POS: 1, GRAVE: 30}, C.OLDV || {}); /* шкала Ника: 1–99, старт 50 */
 const V8 = {dir: 'Направление', feel: 'Чувство', grit: 'Упорство', bal: 'Баланс', ach: 'Достижение', prec: 'Точность', order: 'Порядок', unity: 'Единство'};
 /* распределение по богам — по их нраву */
 VK.GODS = Object.assign({
@@ -13546,10 +13673,12 @@ const faith = h => { if (!h || h.kind === 'merc') return null; const cls = C.fai
 const clsFaith = h => { const f = C.faithOf ? C.faithOf(h) : null; return !!(f && VK.GODS[f] && h.kind !== 'merc'); };
 const ALLK = Object.keys(V8);
 /* чаши старых богов есть у каждого героя (Ник 18.12) — у неверующего считаются все восемь, втихую; сменил веру — чаши остаются */
-const st = h => { const f = faith(h); if (!h.ov) h.ov = {f, v: {}, fall: null}; if (h.ov.f !== f) { h.ov.f = f; h.ov.fall = null; } ALLK.forEach(k => { if (h.ov.v[k] == null) h.ov.v[k] = VK.START; }); return h.ov; };
+const st = h => { const f = faith(h); if (!h.ov) h.ov = {f, v: {}, fall: null, sc: 99}; if (h.ov.f !== f) { h.ov.f = f; h.ov.fall = null; }
+  if (!h.ov.sc) { Object.keys(h.ov.v).forEach(k => { const x = h.ov.v[k]; h.ov.v[k] = Math.max(VK.MIN, Math.min(VK.MAX, Math.round(50 + (x - 8) * 6))); }); h.ov.sc = 99; }
+  ALLK.forEach(k => { if (h.ov.v[k] == null) h.ov.v[k] = VK.START; }); return h.ov; };
 const keys = h => VK.GODS[faith(h)] || ALLK;
-const wordT = n => n >= 9 ? 'в полной силе' : n >= 7 ? 'в силе' : n >= 5 ? 'слабеет' : n >= 3 ? 'с трещиной' : n >= 1 ? 'на грани' : 'без света';
-const word = n => n >= 9 ? 'полна' : n >= 7 ? 'светла' : n >= 5 ? 'потускнела' : n >= 3 ? 'дала трещину' : n >= 1 ? 'на грани' : 'пуста';
+const wordT = n => n >= 85 ? 'в полной силе' : n >= 65 ? 'в силе' : n >= 45 ? 'ровно' : n >= 30 ? 'слабеет' : n >= 15 ? 'с трещиной' : n > 20 ? 'на грани' : 'без света';
+const word = n => n >= 85 ? 'полна' : n >= 65 ? 'светла' : n >= 45 ? 'ровная' : n >= 30 ? 'потускнела' : n >= 15 ? 'дала трещину' : n > 20 ? 'на грани' : 'пуста';
 C.ovOf = faith;
 C.ovFallen = h => !!(h && faith(h) && h.ov && h.ov.f === faith(h) && h.ov.fall);
 C.ovGrace = h => !!(h && faith(h) && !C.ovFallen(h) && keys(h).every(k => ((st(h).v[k]) || 0) >= VK.GRACE));
@@ -13558,9 +13687,10 @@ C.ovFall = function (g, h, k, why) { const V = st(h); if (V.fall) return; V.fall
   if (!clsFaith(h)) { try { const p = C.fpOf(h); if (p && p.pts > 5) C.fpAdd(g, h, -(p.pts - 5), 'падение'); } catch (e) {} }
   const t = `${GOD(V.f)} отворачивается от ${h.name}: ${why || 'завет нарушен'}. Искупить — у святыни ${FN(V.f)}.`; C.note(g, t); return t; };
 C.ovAdd = function (g, h, k, d, why, grave) { if (!g || !h || !d || !ALLK.includes(k)) return null; const V = st(h), was = V.v[k];
-  V.v[k] = Math.max(0, Math.min(VK.MAX, (was == null ? VK.START : was) + d)); if (!faith(h) || !keys(h).includes(k)) return V.v[k];
-  if (d < 0 && (grave || V.v[k] <= 0)) return C.ovFall(g, h, k, why);
-  if (d < 0 && word(V.v[k]) !== word(was) && !V.fall && V.v[k] < 7) C.note(g, `${h.name}: на душе смутно${why ? ' — ' + why : ''}.`);
+  let dd = d < 0 ? d * VK.NEG : d * VK.POS; if (grave) dd = Math.min(dd, -VK.GRAVE);
+  V.v[k] = Math.max(VK.MIN, Math.min(VK.MAX, (was == null ? VK.START : was) + dd)); if (!faith(h) || !keys(h).includes(k)) return V.v[k];
+  if (d < 0 && (grave || V.v[k] <= VK.FALL)) return C.ovFall(g, h, k, why);
+  if (d < 0 && word(V.v[k]) !== word(was) && !V.fall && V.v[k] < 45) C.note(g, `${h.name}: на душе смутно${why ? ' — ' + why : ''}.`);
   if (d > 0 && was < VK.GRACE && V.v[k] >= VK.GRACE && C.ovGrace(h)) C.note(g, `${h.name}: будто ветер стих и солнце вышло — ${GOD(V.f)} доволен.`);
   return V.v[k]; };
 const all = (g, k, d, why, grave, onlyF) => believers(g).forEach(h => { if (!onlyF || onlyF.includes(faith(h))) C.ovAdd(g, h, k, d, why, grave); });
@@ -13600,7 +13730,7 @@ if (C.Q && C.Q.finish) { const Qq = C.Q, fi0 = Qq.finish; Qq.finish = function (
   try { if (g && !g.net && believers(g).length) { all(g, 'grit', 1, 'дело доведено'); all(g, 'dir', 1, 'дело доведено'); all(g, 'ach', 1, 'дело доведено'); all(g, 'prec', (mul == null || mul >= 1) ? 1 : -1, (mul == null || mul >= 1) ? 'чисто сделано' : 'сделано вполсилы'); } } catch (e) {} return r; }; }
 if (C.Q && C.Q.abandon) { const Qq = C.Q, ab0 = Qq.abandon; Qq.abandon = function (g, j) { const open = j && j.status === 'open'; const r = ab0.apply(this, arguments);
   try { if (open && g && !g.net && believers(g).length) { all(g, 'grit', -2, 'брошенное дело'); all(g, 'dir', -1, 'сбились с пути'); } } catch (e) {} return r; }; }
-if (B.flee) { const fl0 = B.flee; B.flee = function (S, u) { const r = fl0.apply(this, arguments); try { const h = u && u.ref; if (h && faith(h) && (u.gone || u.escaped)) { const V = st(h); V.pend = (V.pend || []).concat([['grit', -1, 'бегство из боя']]); } } catch (e) {} return r; }; }
+/* бегство из боя — теперь в star_nrav.js (C.battleEnd: со злым врагом или с незлым — по-разному) */
 
 /* ---------- падение: свои чары не ложатся; благодать — спасброски ---------- */
 const fallenU = u => !!(u && u.ref && clsFaith(u.ref) && C.ovFallen(u.ref));
