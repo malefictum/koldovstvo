@@ -14270,3 +14270,95 @@ C.folkJudge = function (g, p, h, st) { if (!p || !h) return null; const P = pubO
   if (fv) t = fv; else { const pool = (T[D.est] || []).concat(T.all || []); t = pk(pool, p.id + k + day(g)); }
   return {t: C.fvFx(h, p, t), d: v > 0 ? K.REL : -K.REL, k, side, est: D.est}; };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* family_virtue.js */
+/* Колдовство — семья, верность, обещания и дела в чашах (Ник 18.12: «Семейные проступки и измены тоже влияют на чаши? Или не сделанные
+   дела, или нарушенные обещания?» → «Подарки любимым, детям — все опции, что у нас есть»).
+   • ИЗМЕНА бьёт по чашам и тайно — сердце знает (C.kvAfter): женатый герой с кем-то кроме своей половины — Око: Честь, Честность;
+     старые боги: Порядок и Единство (у Мокоши, чья это вотчина, — вдвое). С чужой женой или мужем — Честь и Справедливость, Порядок.
+     Ночь со своей половиной — Чувство. Молва — только когда узнали (C.kvBetray): Честь, Честность, Единство в молве.
+   • ВЕРНОСТЬ: женат(а) и месяц ни с кем на стороне — Честь и Порядок понемногу, раз в месяц.
+   • СЕМЬЯ — кнопки: гостинцы и подарки любимым — Бескорыстие и Чувство; детям и брошенным — Бескорыстие и Милость; праздники,
+     общий стол, ночь дома, уступить половине — Чувство, Смирение, Единство. «Только ты» — правда или ложь по тому, что было на самом деле.
+   • ОБЕЩАНИЯ: «обещаю вернуться / приду / на обратном пути / посватаюсь…» записываются на героя вместе с местом. Вернулся в срок —
+     Честь и Честность; не вернулся — Честь падает сильнее, чем за брошенное дело, и молва: «слово твоё ничего не стоит».
+   • ДЕЛА: вышел срок (Q.tick → late) — Честь, Упорство, Направление. Дело без срока, к которому не возвращались сорок дней, — то же, один раз.
+   Без DOM. Поверх banya.js (C.kvAfter, C.kvBetray), w2_nrav.js (C.choose, C._lastCh), quests.js (Q.tick), oko_virtues.js, old_virtues.js,
+   folk_judge.js (C.pubOf). */
+(function (G) {
+'use strict';
+const C = G.C, Q = C && C.Q;
+if (!C || !C.virtAdd || !C.ovAdd) return;
+const K = C.FAMV = Object.assign({FAITH_DAYS: 30, PROM_DAYS: 30, FORGET_DAYS: 40}, C.FAMV || {});
+const day = g => (g && g.day) || 1;
+const heroes = g => (C.alive ? C.alive(g) : (g && g.heroes) || []).filter(h => h && h.kind !== 'merc');
+const lead = g => { try { const a = C.actorHero && C.actorHero(g); if (a && a.kind !== 'merc') return a; } catch (e) {} return heroes(g)[0] || null; };
+const ok = (g, h, k, d, w) => { try { C.virtAdd(g, h, k, d, w); } catch (e) {} };
+const ol = (g, h, k, d, w) => { try { C.ovAdd(g, h, k, d, w); } catch (e) {} };
+const pub = (h, k, d) => { try { const P = C.pubOf(h); P[k] = Math.max(-10, Math.min(10, (P[k] || 0) + d)); } catch (e) {} };
+const nodeName = (g, at) => { try { const n = ((C.CAMPS[g.camp] || {}).map || {}).nodes[at]; return (n && (n.name || n.n)) || 'там'; } catch (e) { return 'там'; } };
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const isMokosh = h => { try { return C.ovOf && C.ovOf(h) === 'mokosh'; } catch (e) { return false; } };
+
+/* ---------- измена и верность ---------- */
+const ownSpouse = (h, o) => { const s = h && h.spouse; if (!s || !o) return false;
+  if (o.m && s.mw && (o.m.id === s.mw.id || o.m.id === s.mw)) return true; return !!(o.p && o.p.n && s.n && String(o.p.n).split(' ')[0] === String(s.n).split(' ')[0]); };
+if (C.kvAfter) { const ka0 = C.kvAfter; C.kvAfter = function (g, h, o) { const r = ka0.apply(this, arguments);
+  try { if (g && !g.net && h && h.kind !== 'merc') { o = o || {}; const own = ownSpouse(h, o);
+    if (h.spouse && !own) { const m = isMokosh(h) ? 2 : 1; ok(g, h, 'honor', -3, 'измена'); ok(g, h, 'honest', -1, 'обман своей половины');
+      ol(g, h, 'order', -2 * m, 'измена дому'); ol(g, h, 'unity', -1 * m, 'измена'); h.cheatD = day(g); h.cheatN = (h.cheatN || 0) + 1; h.faithD = day(g); }
+    if (o.married && !own) { ok(g, h, 'honor', -2, 'чужое ложе'); ok(g, h, 'justice', -1, 'чужое ложе'); ol(g, h, 'order', -1, 'чужое ложе'); }
+    if (own) ol(g, h, 'feel', 1, 'ночь со своей половиной');
+  } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+if (C.kvBetray) { const kb0 = C.kvBetray; C.kvBetray = function (g, h) { const r = kb0.apply(this, arguments);
+  try { if (h && h.kind !== 'merc') { pub(h, 'honor', -2); pub(h, 'honest', -1); pub(h, 'unity', -1); } } catch (e) {} return r; }; }
+
+/* ---------- обещания ---------- */
+const PROM = /(^|[«\s])(обещаю|пообещать|обещать|даю слово|слово даю|клянусь)/i;
+const NOT_PROM = /^(«?Не обещ|Ничего не обещ|Не давать слов)/i;
+const RETURN = /верн(усь|уться|ёмся)|на обратном пути|приду|загляну|заберу|заберёте|посватат|в другой раз|скоро|за .{1,12} дн|до конца седмицы/i;
+const dueOf = lab => /седмиц/i.test(lab) ? 7 : /двадцат/i.test(lab) ? 20 : /скоро/i.test(lab) ? 10 : /в другой раз/i.test(lab) ? 14 : K.PROM_DAYS;
+const promTick = g => { if (!g || g.net) return; const d = day(g);
+  heroes(g).forEach(h => { if (!Array.isArray(h.prom) || !h.prom.length) return; const keep = [];
+    h.prom.forEach(P => {
+      if (g.loc === P.at && d > P.d) { ok(g, h, 'honor', 1, 'слово сдержано'); ok(g, h, 'honest', 0.5, 'слово сдержано'); ol(g, h, 'order', 0.5, 'слово сдержано'); pub(h, 'honor', 1); return; }
+      if (d > P.due) { ok(g, h, 'honor', -2, 'слово не сдержано'); ok(g, h, 'honest', -1, 'обещание пустое'); ol(g, h, 'order', -1, 'слово не сдержано'); ol(g, h, 'dir', -0.5, 'не дошёл'); pub(h, 'honor', -2);
+        C.note(g, `${h.name}: вспоминается обещание вернуться — ${P.name}, «${P.lab}». Срок давно вышел, а ${fx(h, 'он', 'она')} так и не ${fx(h, 'пришёл', 'пришла')}.`); return; }
+      keep.push(P); });
+    h.prom = keep; }); };
+if (C.choose) { const ch0 = C.choose; C.choose = function (g) { const c0 = C._lastCh; const r = ch0.apply(this, arguments);
+  try { const L = C._lastCh; if (g && !g.net && L && L !== c0 && PROM.test(L.label) && !NOT_PROM.test(L.label) && RETURN.test(L.label)) { const h = lead(g);
+      if (h) { h.prom = (Array.isArray(h.prom) ? h.prom : []).filter(P => P.at !== g.loc).concat({at: g.loc, name: nodeName(g, g.loc), d: day(g), due: day(g) + dueOf(L.label), lab: L.label.slice(0, 60)}).slice(-8); } }
+    promTick(g); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+
+/* ---------- день: верность, обещания, забытые дела ---------- */
+const forgetTick = g => { if (!Q || !g.jobs) return; const d = day(g);
+  g.jobs.forEach(j => { if (!j || j.status !== 'open' || !j.noDl || j.forgot || !j.tookDay) return; if (d - j.tookDay < K.FORGET_DAYS) return; if (j.at && g.loc === j.at) return;
+    j.forgot = d; heroes(g).forEach(h => { ok(g, h, 'honor', -1, 'дело забыто'); ol(g, h, 'grit', -1, 'дело забыто'); ol(g, h, 'dir', -1, 'дело забыто'); pub(h, 'honor', -1); }); }); };
+if (C.pass) { const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments);
+  try { if (g && g.heroes && !g.net && g.day > d0) { const d = day(g);
+    heroes(g).forEach(h => { if (!h.spouse) { delete h.faithD; return; } if (h.faithD == null) { h.faithD = d; return; }
+      if (d - h.faithD >= K.FAITH_DAYS) { h.faithD = d; ok(g, h, 'honor', 1, 'верность'); ol(g, h, 'order', 1, 'верность дому'); pub(h, 'honor', 0.5); } });
+    promTick(g); forgetTick(g); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+if (Q && Q.tick) { const qt0 = Q.tick; Q.tick = function (g) { const open = new Set(((g && g.jobs) || []).filter(j => j && j.status === 'open').map(j => j.id)); const r = qt0.apply(this, arguments);
+  try { if (g && !g.net) (g.jobs || []).forEach(j => { if (j && j.status === 'late' && open.has(j.id)) heroes(g).forEach(h => { ok(g, h, 'honor', -1, 'срок вышел'); ol(g, h, 'grit', -1, 'срок вышел'); ol(g, h, 'dir', -1, 'не успели'); pub(h, 'honor', -1); }); }); } catch (e) {}
+  return r; }; }
+
+/* ---------- семейные кнопки → буквы ---------- */
+const FAM_RX = [
+  [/Оставить гостинцы детям|Оставить серебро на|Дать на дитя|Дать на своих|тайком сунуть .{0,20}серебра|подарок на зубок/i, 'UM'],
+  [/гостин|Сделать подарок|^Подарить|Принести ей что-нибудь яркое|Подарить молодым/i, 'Up'],
+  [/^Уступить:/i, 'Yp'],
+  [/^Праздновать|Посидеть с сёстрами|Сесть с ней за общий стол|колядовать|Прыгнуть с ней через костёр|Пустить венки|Сжечь с ней чучело|Собирать травы с ней|просто уснуть рядом|^Зов домой|^Домой — спать|остаться дома$|Пойти с ней|Кричать журавлям вместе/i, 'pe'],
+  [/^Утешить|Промолчать и обнять/i, 'M'],
+  [/«Правду\? Нет, не /i, 'T'],
+  [/^Не обещать того, в чём не уверен|«Не обещаю\. Дорога решает/i, 'T']];
+{ const tg0 = C.nravTagOf; C.nravTagOf = function (g, sceneId, ch) { const t = tg0.apply(this, arguments); if (t || !ch) return t;
+  const lab = String(ch.label || (typeof ch.t === 'string' ? ch.t : '') || '');
+  if (/Только ты/.test(lab)) { const h = g && lead(g); return h && (h.spouse || h.cheatN) ? "L" : "T"; } /* «Один. Только ты» — правда, если и правда никого */
+  for (const [rx, c] of FAM_RX) if (rx.test(lab)) return c;
+  return ''; }; }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -349,7 +349,7 @@ C.choose = function (g, sceneId, idx) {
   try { res = ch0.apply(this, arguments); } finally { CAP = prev; }
   try {
     const sc = cap0.sc, ch = sc && sc.choices && (sc.choices.find(c => c.i === idx) || sc.choices[idx]);
-    if (ch && !ch.dis) { const codes = C.nravTagOf(g, sceneId, ch);
+    if (ch && !ch.dis) { C._lastCh = {id: sceneId, label: String(ch.label || ch.t || ''), day: g.day}; const codes = C.nravTagOf(g, sceneId, ch);
       if (codes) { const s = S(g), job = g.curJob && /^q_/.test(sceneId) ? g.curJob : '', key = sceneId + '|' + baseLabel(ch.label || ch.t) + '|' + (job || g.day);
         if (!s.once.includes(key)) { s.once = s.once.concat(key).slice(-80);
           C.nravDeed(g, codes, {key});
