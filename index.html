@@ -2605,6 +2605,12 @@ B.ai = function (S, u) {
     if (backR && shoot2.length && (!adj2.length || u.attacks[0].dmg === '1d3')) { const t = shoot2.sort((a, b) => (a.hp - b.hp))[0]; if (t && B.active(u)) { B.attack(S, u, t, true); S.acted = true; return; } }
     if (!backR && shootable.length && (!adj.length || u.attacks[0].dmg === '1d3')) {
       if (adj.length && S.moved === 0) { const away = B.stepAway(S, u, en); if (away) B.move(S, u, away.c, away.r); }
+      /* стрелок-человек держит дистанцию (Ник 18.12: «лучник может постоянно отбегать и стрелять»): враг ближе пяти клеток — отбежать, не теряя цели, и стрелять */
+      else if (!B.NOKITE && !adj.length && S.moved === 0 && u.kind !== 'monster' && en.some(e => !e.down && B.dist(u, e) <= 5)) { const reach = B.reach(S, u); let bst = null;
+        for (const k in reach) { const x = reach[k], v = {c: x.c, r: x.r}; if (B.unitAt(S, x.c, x.r) && (x.c !== u.c || x.r !== u.r)) continue; const dmin = Math.min(...en.filter(e => !e.down).map(e => B.dist(v, e)));
+          const keeps = en.some(e => !e.down && B.rangeBand(Object.assign({}, u, v), e) !== null && (!B.seen || B.seen(S, Object.assign({}, u, v), e))); if (!keeps) continue;
+          const val = dmin * 10 - x.cost; if (!bst || val > bst.v) bst = {c: x.c, r: x.r, v: val}; }
+        if (bst && (bst.c !== u.c || bst.r !== u.r)) B.move(S, u, bst.c, bst.r); if (!B.active(u)) return; }
       const t = en.filter(e => B.rangeBand(u, e) !== null).sort((a, b) => (a.hp - b.hp))[0];
       if (t && B.active(u)) { B.attack(S, u, t, true); S.acted = true; return; }
     }
@@ -33561,7 +33567,7 @@ S_.cast = function (S, u, s, target) {
   return r;
 };
 /* Луч смерти: бьёт недалеко, описание по правилам Ника */
-{ const ls = DATA.spellById.black_luch_smerti; if (ls) { ls.range = 4; ls.save = {kind: 'Стойкость', result: 'смерть или урон'}; ls.effect = 'Великое чудо: чёрный луч в одного врага, недалеко — заклинатель должен ясно видеть цель сам. Сперва попасть, как стрелой. Сила луча — d10 × ур: провалил Стойкость и хитов не больше силы — падает замертво; иначе 10d6, Воля — половина. На нежить, бесов, духов и истуканов не действует вовсе. Цена: ещё 1d6 хитов.'; } }
+{ const ls = DATA.spellById.black_luch_smerti; if (ls) { ls.range = 4; ls._rangeUp = 1; ls.save = {kind: 'Стойкость', result: 'смерть или урон'}; ls.effect = 'Великое чудо: чёрный луч в одного врага, недалеко — заклинатель должен ясно видеть цель сам. Сперва попасть, как стрелой. Сила луча — d10 × ур: провалил Стойкость и хитов не больше силы — падает замертво; иначе 10d6, Воля — половина. На нежить, бесов, духов и истуканов не действует вовсе. Цена: ещё 1d6 хитов.'; } }
 /* «Дьявольская иллюзия» в бою: видение преисподней — страх по кругу */
 { const di = DATA.spellById.black_dyavolskaya_illyuziya; if (di && !di.kind.includes('control')) { di.kind = ['control', 'utility']; di.effect += ' В бою — видение преисподней: враги в 3 клетках бросают Волю или бегут в страхе, Воля каждый ход.'; } }
 /* выучить можно и мирные чары, у которых есть дело вне боя (Личина, Отвод глаз) */
@@ -53709,7 +53715,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181411"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181411"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181411"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181411"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181411"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181642"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181642"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181642"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181642"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181642"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
