@@ -13524,9 +13524,11 @@ C.virtFall = function (g, h, key, why) { const V = st(h); if (V.fall) return; V.
   const t = `${h.name} ${fx(h, 'чувствует', 'чувствует')}, как свет уходит из ${fx(h, 'него', 'неё')}: что-то в ${fx(h, 'нём', 'ней')} надломилось${why ? ' — ' + why : ''}. Благодать Ока оставила ${fx(h, 'его', 'её')} — вернуть её можно только покаянием в храме.`;
   if (okoLay(h) && C.fpAdd) { try { const p = C.fpOf(h); if (p && p.pts > 5) C.fpAdd(g, h, -(p.pts - 5), 'падение'); } catch (e) {} }
   C.note(g, t); return t; };
+C.virtFillK = v => v >= 85 ? 0.25 : v >= 65 ? 0.5 : 1;
 C.virtAdd = function (g, h, key, d, why, grave) {
   if (!g || !h || h.kind === 'merc' || !NAME[key] || !d) return null; const V = st(h), was = V.v[key]; /* чаши есть у каждого героя — видит их только вера (Ник 18.12) */
   let dd = d < 0 ? d * VK.NEG : d * VK.POS; if (grave) dd = Math.min(dd, -VK.GRAVE);
+  if (dd > 0) dd *= C.virtFillK(was); /* полную чашу наполнять труднее: потерять легко, заслужить — долго */
   V.v[key] = Math.max(VK.MIN, Math.min(VK.MAX, was + dd));
   if (!oko(h)) return V.v[key];
   if (d < 0 && (grave || V.v[key] <= VK.FALL)) return C.virtFall(g, h, key, why);
@@ -13541,13 +13543,21 @@ const actor = g => { const hs = okoHeroes(g); return (g.claimHero && hs.find(h =
 
 /* ---------- метки: один поток со звездой начал (star_nrav.js → C.nravDeed). Своих надписей больше нет ---------- */
 const CODEV = {L: [['honest', -1]], C: [['honest', -1]], T: [['honest', 1]], M: [['mercy', 1]], H: [['mercy', -1]], G: [['sacrifice', -1], ['justice', -1]], U: [['sacrifice', 1]],
-  V: [['valor', 1]], F: [['valor', -2]], Z: [['honor', -1]], X: [['humility', -1]], N: [['mercy', -1]], Y: [['humility', 1]], B: [['humility', -2]], E: [['spirit', 1]], Q: [['honor', -3]]};
+  V: [['valor', 1]], F: [['valor', -2]], Z: [['honor', -1]], X: [['humility', -1]], N: [['mercy', -1]], Y: [['humility', 1]], K: [['humility', 0.5]], B: [['humility', -2]], E: [['spirit', 1]], Q: [['honor', -3]]};
 const WHYV = {L: 'ложь', C: 'ложь вскрылась', T: 'правда', M: 'милость', H: 'жестокость', G: 'корысть', U: 'бескорыстие', V: 'храбрость', F: 'трусость', Z: 'брошенное слово', X: 'гнев', N: 'чёрствость', Y: 'смирение', B: 'гордыня', E: 'молитва', Q: 'раскол'};
 C.virtCodes = function (g, codes) { if (!g || g.net || !codes || !everyHero(g).length) return; const cs = String(codes), up = cs.toUpperCase();
   cs.split('').forEach(ch => { const U = ch.toUpperCase(), w = ch === U ? 1 : 0.5; (CODEV[U] || []).forEach(([k, d]) => all(g, k, d * w, WHYV[U])); });
   if (/V/.test(up) && /M/.test(up)) all(g, 'justice', 1, 'заступничество');
+  if (/T/.test(up) && /M/.test(up)) all(g, 'justice', 1, 'по правде и по совести');
+  if (/T/.test(up) && /V/.test(up)) all(g, 'honor', 1, 'прямо и не таясь');
   if (/L/.test(up) && /F/.test(up)) all(g, 'honor', -2, 'удар исподтишка'); };
 { const nd0 = C.nravDeed; C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments); try { if (!(o && o.noVirt)) C.virtCodes(g, codes); } catch (e) {} return r; }; }
+/* дело: взялся — значит дал слово (Честь); нашёл виноватого, вернул чужое, помирил — Справедливость */
+const JUST_K = /^(investigate|retrieve|peace|tw_thief|tw_slander)$/;
+if (C.Q && C.Q.finish) { const fiO = C.Q.finish; C.Q.finish = function (g, j, text, mul) { const r = fiO.apply(this, arguments);
+  try { if (g && !g.net && everyHero(g).length && j) { const clean = mul == null || mul >= 1; if (clean) all(g, 'honor', 1, 'слово сдержано'); if (clean && JUST_K.test(String(j.kind || ''))) all(g, 'justice', 1, 'по справедливости'); } } catch (e) {} return r; }; }
+if (C.Q && C.Q.abandon) { const abO = C.Q.abandon; C.Q.abandon = function (g, j) { const open = j && j.status === 'open'; const r = abO.apply(this, arguments);
+  try { if (open && g && !g.net && everyHero(g).length) all(g, 'honor', -1, 'слово не сдержано'); } catch (e) {} return r; }; }
 /* молва */
 if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
   try { const w = String(why || ''); if (g && !g.net && w && everyHero(g).length) {
@@ -13687,7 +13697,7 @@ C.ovFall = function (g, h, k, why) { const V = st(h); if (V.fall) return; V.fall
   if (!clsFaith(h)) { try { const p = C.fpOf(h); if (p && p.pts > 5) C.fpAdd(g, h, -(p.pts - 5), 'падение'); } catch (e) {} }
   const t = `${GOD(V.f)} отворачивается от ${h.name}: ${why || 'завет нарушен'}. Искупить — у святыни ${FN(V.f)}.`; C.note(g, t); return t; };
 C.ovAdd = function (g, h, k, d, why, grave) { if (!g || !h || !d || !ALLK.includes(k)) return null; const V = st(h), was = V.v[k];
-  let dd = d < 0 ? d * VK.NEG : d * VK.POS; if (grave) dd = Math.min(dd, -VK.GRAVE);
+  let dd = d < 0 ? d * VK.NEG : d * VK.POS; if (grave) dd = Math.min(dd, -VK.GRAVE); if (dd > 0 && C.virtFillK) dd *= C.virtFillK(was == null ? VK.START : was);
   V.v[k] = Math.max(VK.MIN, Math.min(VK.MAX, (was == null ? VK.START : was) + dd)); if (!faith(h) || !keys(h).includes(k)) return V.v[k];
   if (d < 0 && (grave || V.v[k] <= VK.FALL)) return C.ovFall(g, h, k, why);
   if (d < 0 && word(V.v[k]) !== word(was) && !V.fall && V.v[k] < 45) C.note(g, `${h.name}: на душе смутно${why ? ' — ' + why : ''}.`);
@@ -13698,9 +13708,10 @@ const actor = g => { const hs = believers(g); return (g.claimHero && hs.find(h =
 const OLD = ['perun', 'veles', 'mokosh', 'svarog', 'stribog', 'chernobog', 'dedy'];
 
 /* ---------- метки: один поток со звездой начал (star_nrav.js → C.nravDeed) ---------- */
-const CODEV = {M: [['feel', 1]], H: [['feel', -1]], G: [['unity', -1]], U: [['unity', 1], ['ach', 1]], F: [['grit', -1]], W: [['grit', 1], ['ach', 1], ['prec', 1]], Z: [['grit', -2], ['dir', -1]],
-  K: [['bal', 1]], X: [['bal', -1]], P: [['feel', 1]], N: [['feel', -1]], Y: [['order', 1]], B: [['order', -1]], E: [['order', 1], ['unity', 1]], Q: [['unity', -2]], C: [['order', -1]]};
-const WHYV = {M: 'милость', H: 'жестокость', G: 'корысть', U: 'для общего', F: 'бегство', W: 'труд', Z: 'брошенное дело', K: 'сдержанность', X: 'сорвались', P: 'сердце', N: 'бесчувствие', Y: 'почтение', B: 'гордыня', E: 'обряд', Q: 'раскол', C: 'ложь вскрылась'};
+const CODEV = {M: [['feel', 1]], H: [['feel', -1], ['bal', -0.5]], G: [['unity', -1]], U: [['unity', 1]], F: [['grit', -1], ['dir', -1]], W: [['grit', 1], ['ach', 1], ['prec', 1]], Z: [['grit', -2], ['dir', -1], ['ach', -1]],
+  K: [['bal', 1]], X: [['bal', -1]], P: [['feel', 1]], N: [['feel', -1]], Y: [['order', 1]], B: [['order', -1]], E: [['unity', 1]], Q: [['unity', -2], ['order', -1]], C: [['order', -1]],
+  L: [['order', -0.5]], V: [['dir', 0.5]]}; /* аудит 18.12: лжец рушит ряд, трус сбивается с пути, жестокий теряет меру; U и E больше не кладут по две чаши */
+const WHYV = {L: 'ложь', V: 'смелость', M: 'милость', H: 'жестокость', G: 'корысть', U: 'для общего', F: 'бегство', W: 'труд', Z: 'брошенное дело', K: 'сдержанность', X: 'сорвались', P: 'сердце', N: 'бесчувствие', Y: 'почтение', B: 'гордыня', E: 'обряд', Q: 'раскол', C: 'ложь вскрылась'};
 C.ovCodes = function (g, codes) { if (!g || g.net || !codes || !believers(g).length) return; String(codes).split('').forEach(ch => { const U = ch.toUpperCase(), w = ch === U ? 1 : 0.5; (CODEV[U] || []).forEach(([k, d]) => all(g, k, d * w, WHYV[U])); }); };
 { const nd0 = C.nravDeed; if (nd0) C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments); try { if (!(o && o.noVirt)) C.ovCodes(g, codes); } catch (e) {} return r; }; }
 if (C.choose) { const ch0 = C.choose; C.choose = function (g) { const r = ch0.apply(this, arguments);
@@ -13729,7 +13740,7 @@ if (C.fameDeed) { const fd0 = C.fameDeed; C.fameDeed = function (g, k) { const r
 if (C.Q && C.Q.finish) { const Qq = C.Q, fi0 = Qq.finish; Qq.finish = function (g, j, text, mul) { const r = fi0.apply(this, arguments);
   try { if (g && !g.net && believers(g).length) { all(g, 'grit', 1, 'дело доведено'); all(g, 'dir', 1, 'дело доведено'); all(g, 'ach', 1, 'дело доведено'); all(g, 'prec', (mul == null || mul >= 1) ? 1 : -1, (mul == null || mul >= 1) ? 'чисто сделано' : 'сделано вполсилы'); } } catch (e) {} return r; }; }
 if (C.Q && C.Q.abandon) { const Qq = C.Q, ab0 = Qq.abandon; Qq.abandon = function (g, j) { const open = j && j.status === 'open'; const r = ab0.apply(this, arguments);
-  try { if (open && g && !g.net && believers(g).length) { all(g, 'grit', -2, 'брошенное дело'); all(g, 'dir', -1, 'сбились с пути'); } } catch (e) {} return r; }; }
+  try { if (open && g && !g.net && believers(g).length) { all(g, 'grit', -2, 'брошенное дело'); all(g, 'dir', -1, 'сбились с пути'); all(g, 'ach', -1, 'ничего не вышло'); } } catch (e) {} return r; }; }
 /* бегство из боя — теперь в star_nrav.js (C.battleEnd: со злым врагом или с незлым — по-разному) */
 
 /* ---------- падение: свои чары не ложатся; благодать — спасброски ---------- */
@@ -13891,8 +13902,9 @@ if (B.saveRoll) { const sr0 = B.saveRoll; B.saveRoll = function (u, kind, dc) {
 /* люди: первое впечатление — с холодком, сами не знают почему */
 const lead = g => { try { const a = C.actorHero && C.actorHero(g); if (a && a.kind !== 'merc') return a; } catch (e) {} return heroes(g)[0] || null; };
 if (C.relOf) { const ro0 = C.relOf; C.relOf = function (g, role, at) {
-  const r = ro0.apply(this, arguments);
-  try { if (r && !r.soul0 && g && g.heroes && !g.net) { r.soul0 = 1; const h = lead(g), L = h ? C.soulLevel(h) : 0;
+  const n0 = g && g.folkRel ? Object.keys(g.folkRel).length : 0; const r = ro0.apply(this, arguments);
+  try { const fresh = g && g.folkRel && Object.keys(g.folkRel).length > n0; /* только при первой встрече: старых знакомых не трогаем */
+    if (r && !r.soul0 && g && g.heroes && !g.net) { r.soul0 = 1; if (!fresh) return r; const h = lead(g), L = h ? C.soulLevel(h) : 0;
     if (L && r.rep != null && !r.bond) r.rep = Math.max(0, r.rep - K.ROLE_REL * L * (role === 'temple' ? 2 : 1)); } } catch (e) {}
   return r; }; }
 
@@ -13904,12 +13916,12 @@ const HEAVY = {
   old: ['«Неспокойно в тебе. Боги отвернулись — иди к святыне, пока не поздно»', '«Тень на тебе, [|девица, ]не моя, твоя собственная. Сходи к святыне своего бога»']};
 const LIGHT = {oko: ['«Светло от тебя. Давно я такого не видел[|а]»'], old: ['«Чистый ты человек[|, девица]. Боги тебя любят — это видно»']};
 const so0 = C.sceneOf;
-if (so0) C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+if (so0) C.sceneOf = function (g, id) { let had = true; try { had = !!(g && g.tf && g.tfCur && (g.tf[g.camp + '|' + g.loc] || {})[g.tfCur]); } catch (e) {} const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || id !== 'tf_talk' || !g.tfCur || !Array.isArray(sc.lines) || !C.tfPeople) return sc;
     const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p || p.st === 'kid') return sc; const h = lead(g); if (!h) return sc;
     g.tf = g.tf || {}; const A = g.tf[g.camp + '|' + g.loc] = g.tf[g.camp + '|' + g.loc] || {}; const rr = A[p.id] = A[p.id] || {rel: 0, met: 0};
     const L = C.soulLevel(h), st = C.starOf ? C.starOf(g, p) : null, f = st && st.f, pi = pious(p, f);
-    if (!rr.soul0) { rr.soul0 = 1; if (L) rr.rel = Math.max(-100, (rr.rel || 0) - K.REL * L * (pi ? 2 : 1)); }
+    if (!rr.soul0) { rr.soul0 = 1; if (L && !had) rr.rel = Math.max(-100, (rr.rel || 0) - K.REL * L * (pi ? 2 : 1)); }
     if (pi && !(rr.soulD && day(g) - rr.soulD < K.WEEK)) { const side = f === 'oko' ? 'oko' : 'old';
       if (L >= 1) { rr.soulD = day(g); sc.lines.push([p.n, fx(h, pk(HEAVY[side], p.id + day(g)))]); }
       else if (C.soulBright(h)) { rr.soulD = day(g); sc.lines.push([p.n, fx(h, pk(LIGHT[side], p.id))]); rr.rel = Math.min(100, (rr.rel || 0) + K.REL); } }
