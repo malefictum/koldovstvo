@@ -13162,6 +13162,101 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   return sc; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* star_nrav.js */
+/* Колдовство — звезда начал: один шаг, который слышат все (Ник 18.12: «Я хочу элегантную систему, как каждый шаг аукается в этой
+   миро-системе. Магию мы уже свели в единую пентаграмму»). Карта — документ «Звезда начал».
+   Звезда о шести лучах: Правда — Контроль — Любовь — Страсть — Храбрость — Усердие (по кругу, как на рисунке Ника); напротив —
+   Правда ↔ Страсть, Контроль ↔ Храбрость, Любовь ↔ Усердие. Треугольник Ока: Правда, Любовь, Отвага (основа — Смирение, середина —
+   Духовность). Треугольник старых богов: Контроль, Страсть, Усердие (основа — Порядок, середина — Единство).
+   Тень каждой вершины (рисунок Ника «Антидобродетели и искажения»): Ложь, Ненависть, Трусость; Хаос, Бесчувствие, Лень; основа —
+   Гордыня / Анархия; середина — Нигилизм / Раскол.
+   • ОДИН ПОТОК: поступок героя — буквы нрава (w2_nrav.js: C.nravDeed). К старым буквам (L ложь, T правда, M милость, H суровость,
+     G корысть, U бескорыстие, C ложь вскрылась) добавлены: V храбрость, F трусость, W усердие, Z лень (брошенное дело), K самообладание,
+     X сорвались, P сердце (страсть, сочувствие), N бесчувствие, Y смирение/порядок, B гордыня, E единство/духовность, Q раскол.
+   • Откуда буквы: надписи кнопок (таблица ниже — дополняет таблицу w2_nrav), бегство из боя, доведённые и брошенные дела, дела славы,
+     причины молвы. Каждую букву слышат: нрав героя (h.w2nrav — новые стороны), наёмники по своему нраву (одобряют, хмурятся,
+     ГОВОРЯТ), и заветы верующих (oko_virtues.js, old_virtues.js — слушают тот же поток, своих надписей у них больше нет).
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B;
+if (!C || !C.nravDeed || !C.NRAV_CODE) return;
+/* ---------- новые буквы ---------- */
+Object.assign(C.NRAV_CODE, {V: ['otvaga', 1], F: ['otvaga', -1], W: ['userdie', 1], Z: ['userdie', -1], K: ['kontrol', 1], X: ['kontrol', -1], P: ['strast', 1], N: ['strast', -1], Y: ['smirenie', 1], B: ['smirenie', -1], E: ['edinstvo', 1], Q: ['edinstvo', -1]});
+Object.assign(C.NRAV_WHY, {V: 'храбрость', F: 'трусость', W: 'усердие', Z: 'брошенное дело', K: 'самообладание', X: 'сорвались', P: 'сердце', N: 'бесчувствие', Y: 'смирение', B: 'гордыня', E: 'единство', Q: 'раскол'});
+C.STAR = {
+  RING: ['pravda', 'kontrol', 'lyubov', 'strast', 'otvaga', 'userdie'],
+  NAME: {pravda: 'Правда', kontrol: 'Контроль', lyubov: 'Любовь', strast: 'Страсть', otvaga: 'Храбрость', userdie: 'Усердие'},
+  SHADOW: {pravda: 'Ложь', kontrol: 'Хаос', lyubov: 'Ненависть', strast: 'Бесчувствие', otvaga: 'Трусость', userdie: 'Лень'},
+  /* буква → вершины звезды */
+  V: {L: {pravda: -1}, C: {pravda: -1}, T: {pravda: 1}, M: {lyubov: 1}, H: {lyubov: -1}, G: {lyubov: -0.5, otvaga: -0.5}, U: {lyubov: 0.5, otvaga: 0.5}, V: {otvaga: 1}, F: {otvaga: -1},
+    W: {userdie: 1}, Z: {userdie: -1}, K: {kontrol: 1}, X: {kontrol: -1}, P: {strast: 1}, N: {strast: -1}, Y: {}, B: {}, E: {}, Q: {}},
+};
+C.starOpp = v => { const r = C.STAR.RING, i = r.indexOf(v); return i < 0 ? null : r[(i + 3) % 6]; };
+/* ---------- наёмники: кто что одобряет (их нрав из companions.js) ---------- */
+const NR = C.NRAV_NR, add = (k, o) => { NR[k] = Object.assign(NR[k] || {}, o); };
+add('chestny', {V: 0.5, F: -0.5, W: 0.5, Z: -0.75, K: 0.25, X: -0.25, Y: 0.25, B: -0.5, Q: -0.75, E: 0.25});
+add('zhadny', {W: 0.25, Z: -0.25, Y: -0.25, B: 0.25});
+add('nabozhny', {V: 0.5, F: -0.5, Y: 0.75, B: -0.75, E: 0.75, Q: -0.75, X: -0.5, K: 0.25, N: -0.5, P: 0.25});
+add('star', {W: 0.75, Z: -0.75, K: 0.5, X: -0.5, P: 0.25, N: -0.5, E: 0.75, Q: -1, Y: 0.5, B: -0.25});
+add('lihoy', {V: 1, F: -1, X: 0.5, K: -0.5, P: 0.5, Z: -0.25});
+add('trus', {F: 0.5, V: -0.5, K: 0.5, X: -0.5});
+const SAY = {
+  chestny: {V: ['Не отступили, {a}. С таким нанимателем и умирать не страшно.'], F: ['Побежали мы, {a}. Живы — и ладно, а на душе погано.'], W: ['Довели до конца. Вот это я понимаю — дело.'], Z: ['Бросили на полдороге, {a}. Слово-то давали.', 'Взялись — надо было доводить. Не по-людски вышло.'],
+    B: ['Хвалиться — последнее дело, {a}. Пусть люди хвалят.'], Q: ['Своих не выдают, {a}. Никогда.'], Y: ['Скромно вы с ними. Людям это нравится, я видел[|а].']},
+  nabozhny: {V: ['Око любит храбрых сердцем, {a}. Сегодня вы были таким.'], F: ['Бежать — не грех, когда некуда. Но мы-то могли стоять, {a}.'], Y: ['Смирение — основа всего, учат старшие. Вы это помните, {a}.'], B: ['Гордыня — первая тень, {a}. С неё всё и начинается.', 'Не хвалитесь, {a}. Око видит, кто кем был до похвальбы.'],
+    E: ['Помолились — и легче стало. Всем нам.'], Q: ['Раскол — то, чего Око не прощает, {a}. Своих не предают.'], X: ['Не держали вы себя, {a}. Гнев — плохой советчик.'], N: ['Отвернулись от человека, {a}. Око не отворачивается ни от кого.']},
+  star: {W: ['Трудом и стоим, {a}. Деды так жили.', 'Доделали — и хорошо. Начатое бросать — богов гневить.'], Z: ['Бросили дело, {a}. Сварог такого не любит, да и я тоже.'], K: ['Сдержались. Холодная голова — горячему делу хозяин.'], X: ['Сорвались, {a}. Ветер в голове — беда в руках.'],
+    N: ['Мимо прошли, {a}, будто не человек там был. Чур вас.'], E: ['Вместе — оно и есть сила. Так народ и выжил.'], Q: ['Своих сдали… Деды бы отвернулись, {a}, и я отвернусь.'], Y: ['По ряду всё, по обычаю. Так и надо.']},
+  lihoy: {V: ['Вот это я понимаю, {a}! Пошли вперёд — и никто не дрогнул!'], F: ['Побежали?! От этих?! Тьфу, {a}. Я бы остал[ся|ась].', 'В другой раз без меня бегайте, {a}.'], X: ['Правильно, {a}! Пусть знают, с кем связались!'], K: ['Чего тянуть-то, {a}? Дали бы раз — и всё.'], P: ['Вот это по-живому, {a}. С огоньком!']},
+  trus: {F: ['Вовремя ушли, {a}. Живые — вот кто побеждает.'], V: ['Вы бы поберегли себя, {a}… и меня заодно. Я чуть не помер[|ла] со страху.'], K: ['Вот и тихо обошлось. Хорошо, когда без крика.'], X: ['Зачем же так, {a}… Теперь они злые будут.']},
+  zhadny: {B: ['Хвалиться — дело хорошее: глядишь, цену поднимут.'], Y: ['Скромничать — себя не уважать, {a}. Цену надо знать.']},
+};
+Object.entries(SAY).forEach(([n, o]) => { C.NRAV_SAY[n] = C.NRAV_SAY[n] || {}; Object.entries(o).forEach(([k, a]) => { C.NRAV_SAY[n][k] = (C.NRAV_SAY[n][k] || []).concat(a); }); });
+Object.assign(C.NRAV_SAY_PLAIN, {V: ['Устояли. Ну, будет что вспомнить.'], F: ['Ушли — и ушли. Дорога длинная, {a}.'], W: ['Сделано. Дальше что?'], Z: ['Бросили, значит. Ваше дело, {a}.'], K: ['Тихо обошлось.'], X: ['Громко вышло, {a}.'], P: ['Хм. От сердца, видно.'], N: ['Мимо так мимо.'], Y: ['Скромно.'], B: ['Ну-ну.'], E: ['Вместе, значит.'], Q: ['Вот как…']});
+
+/* ---------- надписи кнопок → буквы (дополняют точную таблицу w2_nrav) ---------- */
+const RX = [
+  [/украсть|стащить|обчистить|срезать кошел|вытащить кошел/i, 'LG'], [/ограбить|обобрать/i, 'GH'],
+  [/солгать|соврать|наврать|прикинуться|выдать себя за/i, 'L'], [/при[к]ончить|добить|казнить пленн|зарезать пленн/i, 'H'],
+  [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, 'NQ'], [/^Прогнать\b|прогнать нищ|отказать нищ|отвернуться/i, 'N'],
+  [/пощадить|помиловать|отпустить с миром/i, 'M'], [/вымогать|потребовать больше|набить цену|запросить больше|выторговать/i, 'G'],
+  [/даром|без платы|не брать платы|отказаться от (платы|награды)/i, 'U'], [/пригрозить|запугать|припугнуть|в сердцах|сорваться/i, 'X'],
+  [/похвал(иться|ялся)|прихвастнуть|бахвал/i, 'B'], [/повиниться|извиниться|признаться|покаяться/i, 'TY'],
+  [/заступиться|защитить слабого|встать за/i, 'VM'], [/выкупить|выкуп за/i, 'U'], [/помолиться|бдение|поклониться|принести жертву/i, 'E'],
+  [/подать (на бедных|нищ|милостын)|раздать хлеб|милостын/i, 'Um'], [/напасть из засады|ударить исподтишка|в спину/i, 'lf'],
+  [/нарушить (слово|клятву|обещание)|не сдержать слово/i, 'LQ'], [/починить|сковать|выковать|сшить|смастерить|построить|залатать|испечь/i, 'W'],
+  [/сдержаться|остыть|успокоить(ся)?\b/i, 'K'], [/утешить|выслушать|посочувствовать|обнять/i, 'P'],
+];
+const tag0 = C.nravTagOf;
+C.nravTagOf = function (g, sceneId, ch) { const t = tag0.apply(this, arguments); if (t || !ch) return t;
+  const lab = String(ch.label || (typeof ch.t === 'string' ? ch.t : '') || ''); if (!lab || /^(Назад|Уйти|Дальше|На дорогу|Отойти)$/.test(lab)) return '';
+  for (const [rx, c] of RX) if (rx.test(lab)) return c; return ''; };
+
+/* ---------- события → буквы (только нраву и наёмникам; заветы ловят эти события сами — noVirt) ---------- */
+const deed = (g, codes, key) => { try { if (g && !g.net && g.heroes) C.nravDeed(g, codes, {key, noVirt: 1}); } catch (e) {} };
+if (C.Q && C.Q.finish) { const fi0 = C.Q.finish; C.Q.finish = function (g, j, text, mul) { const r = fi0.apply(this, arguments); deed(g, (mul == null || mul >= 1) ? 'W' : 'w', 'fin|' + (j && j.id)); return r; }; }
+if (C.Q && C.Q.abandon) { const ab0 = C.Q.abandon; C.Q.abandon = function (g, j) { const open = j && j.status === 'open'; const r = ab0.apply(this, arguments); if (open) deed(g, 'Z', 'ab|' + j.id); return r; }; }
+if (C.fameDeed) { const fd0 = C.fameDeed; C.fameDeed = function (g, k) { const r = fd0.apply(this, arguments);
+  const M = {blood: 'H', betray: 'LQ', spare: 'M', rest: 'E', save: 'VM', beast: 'V', dungeon: 'V', feast: 'p', fallen: 'e', job: 'w', tale: 'w'};
+  if (M[k]) deed(g, M[k], 'fame|' + k + '|' + day(g)); return r; }; }
+const day = g => (g && g.day) || 1;
+if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments); const w = String(why || '');
+  if (w && g && !g.net) { const k = 'rep|' + w + '|' + day(g);
+    if (/вор|краж|украл/.test(w)) deed(g, 'LG', k); else if (/бросил жену|бросила мужа|семью разбил|чужак семью/.test(w)) deed(g, 'LQ', k);
+    else if (/заступил/.test(w)) deed(g, 'VM', k); else if (/помирил/.test(w)) deed(g, 'K', k); else if (/помог|по-соседски/.test(w)) deed(g, 'w', k); } return r; }; }
+/* бой: бегство — Трусость; засада — тень Правды и Храбрости. В бою нет g — копим на герое и отдаём при первом выборе после боя. */
+if (B && B.flee) { const fl0 = B.flee; B.flee = function (S, u) { const r = fl0.apply(this, arguments); try { const h = u && u.ref; if (h && h.kind !== 'merc' && (u.gone || u.escaped)) h.starPend = (h.starPend || '') + 'F'; } catch (e) {} return r; }; }
+if (C.choose) { const ch1 = C.choose; C.choose = function (g) { try { if (g && !g.net && g.heroes) { const hs = (C.alive ? C.alive(g) : g.heroes).filter(h => h.starPend); if (hs.length) { const c = hs[0].starPend; hs.forEach(h => { delete h.starPend; }); deed(g, c.slice(0, 1), 'flee|' + day(g) + '|' + (g.time || 0)); } } } catch (e) {} return ch1.apply(this, arguments); }; }
+
+/* ---------- звезда героя словами ---------- */
+C.starHero = function (h) { const n = (h && h.w2nrav) || {}; const v = {pravda: n.slovo || 0, lyubov: n.ruka || 0, otvaga: n.otvaga || 0, kontrol: n.kontrol || 0, strast: n.strast || 0, userdie: n.userdie || 0};
+  v.lyubov += (n.koryst || 0) / 2; v.otvaga += (n.koryst || 0) / 2; return v; };
+C.starWords = function (h) { const v = C.starHero(h), S = C.STAR; const top = Object.entries(v).sort((a, b) => b[1] - a[1]), low = top[top.length - 1];
+  const out = []; if (top[0][1] >= 2) out.push(`в нём видят ${S.NAME[top[0][0]].toLowerCase()}`); if (top[1] && top[1][1] >= 2) out.push(S.NAME[top[1][0]].toLowerCase());
+  if (low[1] <= -2) out.push(`а за спиной шепчут: ${S.SHADOW[low[0]].toLowerCase()}`); return out.join(', '); };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* oko_virtues.js */
 /* Колдовство — восемь добродетелей Ока для обетника и брата Ока (Ник 18.12: «Обетник — престижный класс. Десятки обетов веры,
    которые нельзя нарушать; восемь добродетелей, которые нужно соблюдать: Честность, Сострадание, Доблесть, Справедливость,
@@ -13213,36 +13308,15 @@ C.okoCls = okoCls;
 const all = (g, key, d, why, grave) => okoHeroes(g).forEach(h => C.virtAdd(g, h, key, d, why, grave));
 const actor = g => { const hs = okoHeroes(g); return (g.claimHero && hs.find(h => h.id === g.claimHero)) || (C.actorHero && hs.find(h => h === C.actorHero(g))) || null; };
 
-/* ---------- метки: слова кнопок ---------- */
-const LBL = [
-  [/солгать|соврать|обмануть|наврать|прикинуться|выдать себя за/i, [['honest', -1]], 'ложь'],
-  [/украсть|стащить|обчистить|срезать кошел|вытащить кошел/i, [['honest', -2], ['justice', -1]], 'кража'],
-  [/ограбить|обобрать|отнять/i, [['justice', -2], ['mercy', -1]], 'грабёж'],
-  [/добить|при[к]ончить|казнить пленн|зарезать пленн/i, [['mercy', -2]], 'добили беззащитного'],
-  [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, [['mercy', -2]], 'бросили в беде'],
-  [/прогнать|отказать нищ/i, [['mercy', -1]], 'отказ просящему'],
-  [/пощадить|отпустить с миром|помиловать/i, [['mercy', 1]], 'пощада'],
-  [/вымогать|потребовать больше|потребовать всё|набить цену|запросить больше|выторговать/i, [['humility', -1], ['justice', -1]], 'торг и корысть'],
-  [/даром|без платы|не брать платы|отказаться от (платы|награды)|ничего не надо/i, [['sacrifice', 2], ['humility', 1]], 'даром'],
-  [/пригрозить|запугать|припугнуть/i, [['humility', -1]], 'угроза'],
-  [/похвал(иться|ялся)|прихвастнуть|бахвал/i, [['humility', -2]], 'похвальба'],
-  [/повиниться|извиниться|признаться|покаяться/i, [['humility', 1], ['honest', 1]], 'признание'],
-  [/заступиться|защитить слабого|встать за/i, [['justice', 1], ['valor', 1]], 'заступничество'],
-  [/выкупить|выкуп за/i, [['sacrifice', 2]], 'выкуп'],
-  [/помолиться|бдение|молитв/i, [['spirit', 1]], 'молитва'],
-  [/подать (на бедных|нищ|милостын)|раздать хлеб|милостын/i, [['mercy', 1], ['sacrifice', 1]], 'милостыня'],
-  [/напасть из засады|ударить исподтишка|в спину/i, [['honor', -2]], 'удар исподтишка'],
-  [/нарушить (слово|клятву|обещание)|не сдержать слово/i, [['honor', -3]], 'нарушенное слово'],
-];
-if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
-  let lab = ''; try { if (!g || g.net || !okoHeroes(g).length) return ch0.apply(this, arguments); const sc = C.sceneOf(g, sceneId), ch = sc && (sc.choices.find(c => c.i === idx) || sc.choices[idx]); lab = ch && !ch.dis ? String(ch.label || ch.t || '') : ''; } catch (e) {}
-  const r = ch0.apply(this, arguments);
-  try { if (lab && !g.net && okoHeroes(g).length) { const who = actor(g); for (const [rx, ds, why] of LBL) if (rx.test(lab)) ds.forEach(([k, d]) => who ? C.virtAdd(g, who, k, d, why) : all(g, k, d, why)); } } catch (e) {}
-  return r; }; }
-/* проверка Обманом или ловкостью рук — тому, кто бросал */
-if (C.bestCheck) { const bc0 = C.bestCheck; C.bestCheck = function (g, stat, skill, dc) { const r = bc0.apply(this, arguments);
-  try { if (g && !g.net && (skill === 'Обман' || skill === 'Ловкость рук')) { const h = C.checkHero && C.checkHero(g, stat, skill); if (oko(h)) { C.virtAdd(g, h, 'honest', -1, skill === 'Обман' ? 'обман' : 'ловкость рук'); if (skill === 'Ловкость рук') C.virtAdd(g, h, 'justice', -1, 'чужое'); } } } catch (e) {}
-  return r; }; }
+/* ---------- метки: один поток со звездой начал (star_nrav.js → C.nravDeed). Своих надписей больше нет ---------- */
+const CODEV = {L: [['honest', -1]], C: [['honest', -1]], T: [['honest', 1]], M: [['mercy', 1]], H: [['mercy', -1]], G: [['sacrifice', -1], ['justice', -1]], U: [['sacrifice', 1]],
+  V: [['valor', 1]], F: [['valor', -2]], Z: [['honor', -1]], X: [['humility', -1]], N: [['mercy', -1]], Y: [['humility', 1]], B: [['humility', -2]], E: [['spirit', 1]], Q: [['honor', -3]]};
+const WHYV = {L: 'ложь', C: 'ложь вскрылась', T: 'правда', M: 'милость', H: 'жестокость', G: 'корысть', U: 'бескорыстие', V: 'храбрость', F: 'трусость', Z: 'брошенное слово', X: 'гнев', N: 'чёрствость', Y: 'смирение', B: 'гордыня', E: 'молитва', Q: 'раскол'};
+C.virtCodes = function (g, codes) { if (!g || g.net || !codes || !okoHeroes(g).length) return; const cs = String(codes), up = cs.toUpperCase();
+  cs.split('').forEach(ch => { const U = ch.toUpperCase(), w = ch === U ? 1 : 0.5; (CODEV[U] || []).forEach(([k, d]) => all(g, k, d * w, WHYV[U])); });
+  if (/V/.test(up) && /M/.test(up)) all(g, 'justice', 1, 'заступничество');
+  if (/L/.test(up) && /F/.test(up)) all(g, 'honor', -2, 'удар исподтишка'); };
+{ const nd0 = C.nravDeed; C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments); try { if (!(o && o.noVirt)) C.virtCodes(g, codes); } catch (e) {} return r; }; }
 /* молва */
 if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
   try { const w = String(why || ''); if (g && !g.net && w && okoHeroes(g).length) {
@@ -13382,26 +13456,14 @@ const all = (g, k, d, why, grave, onlyF) => believers(g).forEach(h => { if (!onl
 const actor = g => { const hs = believers(g); return (g.claimHero && hs.find(h => h.id === g.claimHero)) || (C.actorHero && hs.find(h => h === C.actorHero(g))) || null; };
 const OLD = ['perun', 'veles', 'mokosh', 'svarog', 'stribog', 'chernobog', 'dedy'];
 
-/* ---------- метки ---------- */
-const LBL = [
-  [/пригрозить|запугать|припугнуть|сорваться|в ярости|в сердцах/i, [['bal', -1]], 'не сдержались'],
-  [/повиниться|сдержаться|остыть|успокоить/i, [['bal', 1]], 'сдержанность'],
-  [/пощадить|утешить|выслушать|посочувствовать|помиловать/i, [['feel', 1]], 'сердце'],
-  [/прогнать|отказать нищ|отвернуться/i, [['feel', -1]], 'чёрствость'],
-  [/украсть|стащить|обчистить|ограбить|обобрать/i, [['order', -2], ['unity', -1]], 'чужое взято'],
-  [/похвал(иться|ялся)|прихвастнуть|бахвал/i, [['order', -1]], 'похвальба'],
-  [/даром|без платы|не брать платы|раздать/i, [['unity', 1], ['ach', 1]], 'для общего'],
-  [/помолиться|жертв|поклониться/i, [['order', 1]], 'почтение богу'],
-  [/заступиться|защитить слабого|встать за/i, [['unity', 1], ['feel', 1]], 'заступничество'],
-  [/починить|сковать|выковать|сшить|смастерить|построить/i, [['prec', 1], ['ach', 1]], 'работа руками'],
-  [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, [['unity', -2], ['feel', -1]], 'бросили своих'],
-];
-if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
-  if (!g || g.net || !believers(g).length) return ch0.apply(this, arguments);
-  let lab = ''; try { const sc = C.sceneOf(g, sceneId), ch = sc && (sc.choices.find(c => c.i === idx) || sc.choices[idx]); lab = ch && !ch.dis ? String(ch.label || ch.t || '') : ''; } catch (e) {}
-  const r = ch0.apply(this, arguments);
-  try { if (lab) { const who = actor(g); for (const [rx, ds, why] of LBL) if (rx.test(lab)) ds.forEach(([k, d]) => who ? C.ovAdd(g, who, k, d, why) : all(g, k, d, why)); } } catch (e) {}
-  try { believers(g).forEach(h => { const V = st(h); if (V.pend && V.pend.length) { const p = V.pend; V.pend = []; p.forEach(([k, d, w]) => C.ovAdd(g, h, k, d, w)); } }); } catch (e) {}
+/* ---------- метки: один поток со звездой начал (star_nrav.js → C.nravDeed) ---------- */
+const CODEV = {M: [['feel', 1]], H: [['feel', -1]], G: [['unity', -1]], U: [['unity', 1], ['ach', 1]], F: [['grit', -1]], W: [['grit', 1], ['ach', 1], ['prec', 1]], Z: [['grit', -2], ['dir', -1]],
+  K: [['bal', 1]], X: [['bal', -1]], P: [['feel', 1]], N: [['feel', -1]], Y: [['order', 1]], B: [['order', -1]], E: [['order', 1], ['unity', 1]], Q: [['unity', -2]], C: [['order', -1]]};
+const WHYV = {M: 'милость', H: 'жестокость', G: 'корысть', U: 'для общего', F: 'бегство', W: 'труд', Z: 'брошенное дело', K: 'сдержанность', X: 'сорвались', P: 'сердце', N: 'бесчувствие', Y: 'почтение', B: 'гордыня', E: 'обряд', Q: 'раскол', C: 'ложь вскрылась'};
+C.ovCodes = function (g, codes) { if (!g || g.net || !codes || !believers(g).length) return; String(codes).split('').forEach(ch => { const U = ch.toUpperCase(), w = ch === U ? 1 : 0.5; (CODEV[U] || []).forEach(([k, d]) => all(g, k, d * w, WHYV[U])); }); };
+{ const nd0 = C.nravDeed; if (nd0) C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments); try { if (!(o && o.noVirt)) C.ovCodes(g, codes); } catch (e) {} return r; }; }
+if (C.choose) { const ch0 = C.choose; C.choose = function (g) { const r = ch0.apply(this, arguments);
+  try { if (g && !g.net) believers(g).forEach(h => { const V = st(h); if (V.pend && V.pend.length) { const p = V.pend; V.pend = []; p.forEach(([k, d, w]) => C.ovAdd(g, h, k, d, w)); } }); } catch (e) {}
   return r; }; }
 if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
   try { const w = String(why || ''); if (g && !g.net && w && believers(g).length) {
