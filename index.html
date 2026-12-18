@@ -53735,7 +53735,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612182305"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612182305"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612182305"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612182305"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612182305"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612182312"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612182312"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612182312"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612182312"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612182312"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54403,7 +54403,7 @@ function saveWrite(key, gg) {
   const parts = SAVE_PARTS.filter(f => gg[f] !== undefined), held = {}; parts.forEach(f => { held[f] = gg[f]; delete gg[f]; });
   let core; gg.__parts = parts; try { core = C.save(gg); } finally { delete gg.__parts; parts.forEach(f => { gg[f] = held[f]; }); }
   const cache = SAVE_CACHE[key] = SAVE_CACHE[key] || {};
-  parts.forEach(f => { const v = JSON.stringify(held[f]); if (cache[f] !== v) { localStorage.setItem(partKey(key, f), v); cache[f] = v; } });
+  parts.forEach(f => { const v = JSON.stringify(held[f]); if (cache[f] !== v || (f === 'chron' && localStorage.getItem(partKey(key, f)) == null)) { localStorage.setItem(partKey(key, f), v); cache[f] = v; } });
   localStorage.setItem(key, core);
 }
 function saveRead(key) {
@@ -54547,7 +54547,9 @@ function sagaRelease(id) { const M = sagaMeta(); let ch0 = false;
   if (ch0) sagaMetaPut(M); }
 /* новая сага — на свободное место; мест пять */
 function sagaNew() { const i = sagaFree(); if (!i) { toast('Все пять саг заняты. Оставьте одну, чтобы начать новую.'); return false; } setSaga(i); sagaDrop(i); return true; }
-function loadSave() { try { const s = saveRead(SAVE_KEY); return s ? C.load(s) : null; } catch (e) { return null; } }
+function loadSave() { try { const s = saveRead(SAVE_KEY); if (!s) return null; const gg = C.load(s);
+  /* Ник 18.12 (планшет, «не пускает в Ставку»): часть «летопись» могла не записаться — без неё сцены кампании падают. Берём летопись края, она хранится отдельно */
+  try { if (gg && !gg.chron) { gg.chron = loadChron() || {done: [], npc: {}}; if (!gg.chron.npc) gg.chron.npc = {}; } } catch (e) {} return gg; } catch (e) { return null; } }
 /* «Продолжить»: большая сага разворачивается секунды — показать полоску, дать ей нарисоваться, потом грузить */
 function bootLoad(fn) { try { const d = document.createElement('div'); d.id = 'boot'; d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(23,17,11,.92);color:#e9dcc0;font:16px Georgia,serif');
   d.innerHTML = '<div style="width:min(420px,80vw);height:10px;border:1px solid #6b5330;border-radius:6px;overflow:hidden;background:#241a10"><div id="boot-bar" style="height:100%;width:30%;background:linear-gradient(90deg,#8a6a32,#d9b56a);transition:width 2.5s"></div></div><div id="boot-t" style="opacity:.8;font-style:italic">Разворачиваем сохранение…</div>';

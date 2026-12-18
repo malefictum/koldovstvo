@@ -33158,7 +33158,7 @@ function vary(g, key, gen) {
 C.vary = vary;
 function fixText(g, t) {
   if (typeof t !== 'string') return t;
-  const rk = REP_T[t]; if (rk != null && REP[rk]) { const R0 = REP[rk]; return vary(g, 'rep' + rk, s => P(R0.m, s + 1) + P(R0.t, s + 2)); }
+  const rk = REP_T[t]; if (rk != null && REP[rk]) { const R0 = REP[rk]; return vary(g, 'rep' + rk, s => (P(R0.m, s + 1) + ' ' + P(R0.t, s + 2)).replace(/\s+/g, ' ').trim()); }
   for (const r of RULES) { const m = r.m.exec(t); if (!m) continue; const nt = vary(g, r.k + (m.length > 1 ? '|' + m.slice(1).join('|') : ''), s => r.gen(s, m)); return r.part ? t.replace(r.m, nt) : nt; }
   return t;
 }
