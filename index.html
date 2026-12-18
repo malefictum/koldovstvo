@@ -2188,7 +2188,9 @@ B.turnUndead = function (S, u) {
   B.log(S, G.N.pickLine(S, 'turn', [`${u.name} поднимает знак веры и возвышает голос: «Сгинь!»`, `${u.name} творит заклятие изгнания — воздух дрожит, нечисть пятится.`]), 'spell', `изгнание: Воля против ${dc}`);
   B.fx(S, {kind: 'cast', el: 'holy', from: {c: u.c, r: u.r}, to: {c: u.c, r: u.r}, shape: 'radius', size: 3, self: true});
   B.turnTargets(S, u).forEach(t => {
-    if (B.saveRoll(t, 'will', dc)) { B.log(S, G.N.resist ? G.N.resist(S, t) : `${t.name} выдерживает.`, '', `изгнание: ${t.name} устоял`); return; }
+    const called = !!(t.summoner && t.demon), fiend = called || !!t.demon || /бес|демон/i.test(t.name || ''); /* призванный бес держится на чужой воле — изгнать его легче (Ник 18.12: «обетник с изгнанием должен его аннигилировать») */
+    if (B.saveRoll(t, 'will', dc + (called ? 4 : 0))) { if (fiend) { t.conds.fear = {n: 2, each: true, save: 'will', dc}; B.log(S, `${t.name} устоял, но пятится от знака веры.`, 'ctrl', 'изгнание: бес устоял — страх, 2 хода'); return; } B.log(S, G.N.resist ? G.N.resist(S, t) : `${t.name} выдерживает.`, '', `изгнание: ${t.name} устоял`); return; }
+    if (called) { B.log(S, `${t.name} воет и уходит в серный дым — обратно, откуда призван.`, 'kill', 'изгнание: призванный бес изгнан'); B.damage(S, t, Math.max(1, t.hp) + 100, 'изгнание', u); return; }
     if ((t.level || 0) <= Math.floor(u.level / 2)) { B.log(S, t.undead ? `${t.name} рассыпается прахом.` : `${t.name} с воем исчезает — изгнан прочь.`, 'kill', 'изгнание: уничтожен'); B.damage(S, t, Math.max(1, t.hp) + 100, 'изгнание', u); return; }
     t.conds.fear = {n: 3, each: true, save: 'will', dc};
     B.log(S, `${t.name} в ужасе отступает.`, 'ctrl', 'изгнание: страх, 3 хода');
@@ -33546,6 +33548,7 @@ S_.cast = function (S, u, s, target) {
     if (u.ai || !at) at = aiSpot(S, u, s) || at;
     if (at && B.los && !B.los(S, u, at)) { B.log(S, `${u.name} не видит места — бесу некуда встать.`, 'miss'); return; }
     if (S.units.some(x => x.summoner === u.id && x.demon && !x.dead && !x.gone)) { B.log(S, 'Прежний бес ещё здесь — новый не приходит.'); return; }
+    if (s.id === 'black_vyzov_chudovischnogo_demona') { u.greatUsed = u.greatUsed || {}; if (u.greatUsed[s.id]) { B.log(S, `«${s.name}» за бой творят лишь раз — бес второй раз не откликается.`, 'miss'); return; } u.greatUsed[s.id] = 1; }
     const r = cast0.call(this, S, u, Object.assign({}, s, {kind: ['utility']}), null);
     const big = s.id === 'black_vyzov_chudovischnogo_demona', L = u.level;
     const pool = DATA.summons.filter(m => (m.summoned_by || []).includes(s.id)).map(m => DATA.beast[m.id] || m).sort((a, b) => b.level - a.level);
@@ -33833,6 +33836,23 @@ S_.usableNow = function (S, u) { const xs = un0.apply(this, arguments); if (aiOb
     (s.kind.includes('damage') && unholyNear && (S_.vsUnholy(s) || /нечист|нежит/.test(s.effect))) ||
     ((s.kind.includes('protection') || s.kind.includes('buff')) && S.round <= 1)); };
 
+
+/* стойкость веры (Ник 18.12: «у него за счёт веры должна быть сильная стойкость против всего, что он пытается колдовать»):
+   против любых чужих чар обетнику легче устоять — лучшая из поправок Мудрости и Обаяния (не меньше +2) и ещё +1 за каждые 4 уровня; против злых колдунов (чёрная школа, нежить, бесы) — ещё +2. */
+{ const cs0 = S_.cast; S_.cast = function (S, u, sp) { const k = B._castBy, k2 = B._castSp; B._castBy = u; B._castSp = sp; try { return cs0.apply(this, arguments); } finally { B._castBy = k; B._castSp = k2; } };
+  /* фанатизм: воля обетника не путается — чары подчинения, чарования и смятения на него не ложатся (Воля — всегда устоял) */
+  const FANAT = /очаров|одержим|приворот|подчин|забывч|смятен|контрол|морок|страх|ужас/i;
+  const srF = B.saveRoll; B.saveRoll = function (u, kind, dc) { const c = B._castBy, sp = B._castSp;
+    if (isOb(u) && c && c !== u && c.side !== u.side && sp && /^(Воля|will)$/i.test(String(kind)) && ((sp.kind || []).includes('control') || FANAT.test(sp.name + ' ' + (sp.effect || '')))) { if (B._S) B.log(B._S, `${u.name} сжимает знак веры — чужая воля скользит мимо.`, '', 'фанатизм: чары на волю не ложатся'); return true; }
+    return srF.apply(this, arguments); };
+  const sr1 = B.saveRoll; B.saveRoll = function (u, kind, dc) { const c = B._castBy;
+    if (isOb(u) && c && c !== u && c.side !== u.side && dc != null) { const st = (u.ref && u.ref.stats) || {}, wis = Math.max(st.wis || 10, st.cha || 10); const b = Math.max(2, R.mod(wis)) + Math.floor((u.level || 1) / 4) + (B.isEvil(c) ? 2 : 0); return sr1.call(this, u, kind, dc - b); }
+    return sr1.apply(this, arguments); }; }
+
+/* аура веры: злым (нежить, бесы, злые колдуны) бить обетника труднее — −2 к попаданию, с 13-го уровня −3 (Ник 18.12: «высокоуровневые получают штрафы при атаке») */
+{ const hmA = B.hitMods; B.hitMods = function (S, u, t, ranged) { const r = hmA.apply(this, arguments);
+  if (isOb(t) && u && u.side !== t.side && B.isEvil(u)) { const p = (t.level || 1) >= 13 ? 3 : 2; r[0] -= p; r[1] = r[1].concat(`аура веры −${p}`); }
+  return r; }; }
 })(window);
 
 /* astro.js */
@@ -40148,7 +40168,7 @@ B.takeHook = function (S, t, d, src, by) {
   if (!(d > 0) || !S || !S._wpn || !S._dt || !S._dt.phys || S._dt.spell) return d;
   const P = t && t.kind === 'monster' ? C.resProfile(t.ref) : null; if (!P || !P.wr) return d;
   const w = P.wr, W = S._wpn;
-  let k = W.magic ? 1 : W.silver ? w.silver : w.mundane;
+  let k = W.magic || (by && by.cls === 'obetnik' && B.isEvil && B.isEvil(t)) ? 1 : W.silver ? w.silver : w.mundane; /* клинок обетника по злу — как святыня (Ник 18.12) */
   if (w.blunt && S._dt.phys === 'blunt') k = 1;
   if (k >= 1) return d;
   const was = d; d = Math.max(1, Math.round(d * k));
@@ -53715,7 +53735,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181642"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181642"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181642"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181642"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181642"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181651"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181651"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181651"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181651"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181651"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
