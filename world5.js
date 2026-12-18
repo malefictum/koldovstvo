@@ -13257,6 +13257,89 @@ C.starWords = function (h) { const v = C.starHero(h), S = C.STAR; const top = Ob
   if (low[1] <= -2) out.push(`а за спиной шепчут: ${S.SHADOW[low[0]].toLowerCase()}`); return out.join(', '); };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* star_folk.js */
+/* Колдовство — звезда человека: жители смотрят на героя через свои начала (Ник 18.12: «Да. Внедряем, солнце»). Карта — «Звезда начал».
+   • ЗВЕЗДА ЖИТЕЛЯ (C.starOf): ведущая вершина и та, что напротив (её он не выносит). Ничего нового не хранится — выводится из того,
+     что уже есть: вера (C.personFaith: Око — Правда, Любовь, Храбрость; старые боги — Контроль, Страсть, Усердие по нраву бога),
+     нрав жителя (ласка — Любовь, шутник — Страсть, тихий — Контроль, хозяин — Усердие), ремесло и служба.
+   • ТОН: изредка — строка о том, как он говорит, по ведущей вершине (прямо; коротко и по делу; мягко; горячо; отрывисто; не отрываясь
+     от работы).
+   • СУД О ГЕРОЕ: нрав героя (звезда из поступков, star_nrav.js). Что ему дорого и в герое сильно — хвалит («Говорят, ты слово держишь»)
+     и теплеет; тень этого в герое — колет и холодеет; раз в седмицу на человека.
+   • МОЛВА СЕЛА: раз в седмицу село меряет героя своей верой. Нрав по душе — молва вверх, поперёк — вниз.
+   Без DOM. Поверх town_folk.js, faith_path.js (C.personFaith), star_nrav.js (C.starHero, C.STAR). */
+(function (G) {
+'use strict';
+const C = G.C, R = G.R;
+if (!C || !C.tfPeople || !C.starHero || !C.STAR) return;
+const K = C.STARF = Object.assign({KNOWN: 3, REL: 2, MOLVA: 6, WEEK: 7}, C.STARF || {});
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const day = g => (g && g.day) || 1;
+const first = n => String(n || '').split(' ')[0];
+const fx = (h, s) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (h && h.sex === 'f' ? b : a));
+const S = C.STAR, OPP = C.starOpp;
+C.STAR.GOD = Object.assign({oko: ['pravda', 'lyubov', 'otvaga'], perun: ['kontrol', 'userdie'], veles: ['strast', 'userdie'], mokosh: ['strast', 'kontrol'], svarog: ['userdie', 'kontrol'],
+  stribog: ['kontrol', 'strast'], chernobog: ['kontrol', 'strast'], dedy: ['userdie', 'kontrol'], nebo: ['userdie', 'kontrol'], zvezdy: ['kontrol', 'userdie']}, C.STAR.GOD || {});
+const NRV = {laska: 'lyubov', shutnik: 'strast', tihiy: 'kontrol', hozyain: 'userdie'};
+const ROLE = [[/стражн|десятник|дружин|сторож/, ['kontrol', 'otvaga']], [/кузн|гонча|ткач|кожев|бортн|мельн|плотн|мастер|хозяйка двора|ключниц/, ['userdie']], [/пляс|гусл|скомор/, ['strast']], [/травниц|знахар|повитух|служк|сестр/, ['lyubov']], [/староста|старик|дед/, ['pravda']], [/брошенк/, ['strast']]];
+C.starOf = function (g, p, at) { if (!p) return null; const w = {pravda: 0, kontrol: 0, lyubov: 0, strast: 0, otvaga: 0, userdie: 0};
+  let f = null; try { f = /служк|при храме|сестра Ока|брат Ока/.test(String(p.t || '')) ? 'oko' : C.personFaith ? C.personFaith(g, 'tf' + p.id, at || g.loc, p.n) : null; } catch (e) {}
+  (S.GOD[f] || []).forEach((v, i) => { w[v] += i === 0 ? 2 : 1.5; });
+  if (NRV[p.nrav]) w[NRV[p.nrav]] += 2;
+  const t = String(p.t || '') + ' ' + String(p.talk || ''); ROLE.forEach(([rx, vs]) => { if (rx.test(t)) vs.forEach(v => { w[v] += 1; }); });
+  const top = Object.entries(w).sort((a, b) => b[1] - a[1] || (hsh(p.id + a[0]) % 7) - (hsh(p.id + b[0]) % 7));
+  return {f, w, top: top[0][0], second: top[1][1] > 0 ? top[1][0] : null, hate: OPP(top[0][0])}; };
+
+const MANNER = {
+  pravda: ['{n} говорит прямо, глядя тебе в глаза.', '{n} не юлит и не подбирает слов.'],
+  kontrol: ['{n} отвечает коротко и по делу, не тратя лишних слов.', '{n} говорит ровно, будто взвешивает каждое слово.'],
+  lyubov: ['{n} говорит мягко и то и дело спрашивает, как ты сам[|а].', '{n} слушает внимательно, чуть склонив голову.'],
+  strast: ['{n} говорит горячо, размахивая руками.', '{n} то смеётся, то хмурится — всё на лице написано.'],
+  otvaga: ['{n} говорит отрывисто, как в дозоре.', '{n} держится прямо и смотрит без страха.'],
+  userdie: ['{n} отвечает, не отрываясь от работы.', '{n} говорит, а руки так и не останавливаются.']};
+const PRAISE = {
+  pravda: ['«Говорят, ты слово держишь. Редко такое нынче»', '«Про тебя слыхал[|а]: не врёшь. С таким и дело иметь можно»'],
+  kontrol: ['«Ты, говорят, голову не теряешь. Это дорогого стоит»', '«Слыхал[|а], ты себя в руках держишь. Уважаю»'],
+  lyubov: ['«Говорят, ты к людям по-доброму. Спасибо тебе за это»', '«Про тебя добрая молва: не обижаешь слабых»'],
+  strast: ['«Ты, говорят, от сердца живёшь, не по счёту. Это по мне»', '«Слыхал[|а], ты горячий[|ая] — за своих в огонь пойдёшь»'],
+  otvaga: ['«Говорят, ты не из пугливых. Нам такие нужны»', '«Про тебя слыхал[|а]: не бежишь от драки»'],
+  userdie: ['«Говорят, ты дело до конца доводишь. Вот это я понимаю»', '«Слыхал[|а], ты руками работать не брезгуешь»']};
+const BLAME = {
+  pravda: ['«Говорят, язык у тебя без костей. Я тебе на слово не поверю»', 'Смотрит недоверчиво: про тебя ходит худая молва — врёшь, мол.'],
+  kontrol: ['«Ты, говорят, как огонь без печи — то вспыхнешь, то угрозами сыплешь. Мне таких не надо»'],
+  lyubov: ['«Говорят, рука у тебя тяжёлая и сердце каменное. Шёл[|а] бы ты мимо»'],
+  strast: ['«Холодный[|ая] ты, говорят. Мимо горя пройдёшь и не обернёшься»'],
+  otvaga: ['«Слыхал[|а], ты в бою спину показываешь. Нехорошо»', 'Усмехается: о твоём бегстве уже знают и тут.'],
+  userdie: ['«Говорят, ты берёшься — и бросаешь. Ленивому у нас веры нет»']};
+const lead = g => { const hs = (C.alive ? C.alive(g) : g.heroes || []).filter(x => x.kind !== 'merc'); return hs[0] || null; };
+const relOf = (g, p) => { g.tf = g.tf || {}; const A = g.tf[g.camp + '|' + g.loc] = g.tf[g.camp + '|' + g.loc] || {}; return (A[p.id] = A[p.id] || {rel: 0, met: 0}); };
+const village = (g, at) => { const ppl = C.tfPeople(g, at), cnt = {}; ppl.forEach(p => { const s = C.starOf(g, p, at); if (s && s.f) cnt[s.f] = (cnt[s.f] || 0) + 1; });
+  const f = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; return f ? f[0] : null; };
+C.starVillage = village;
+
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || id !== 'tf_talk' || !g.tfCur || !Array.isArray(sc.lines)) return sc;
+    const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p || p.st === 'kid') return sc; const h = lead(g); if (!h) return sc;
+    const st = C.starOf(g, p), rr = relOf(g, p), d = day(g), L = sc.lines, nm = first(p.n);
+    /* тон */
+    if (rr.mannerD !== d && hsh(p.id + '|mn|' + d) % 3 === 0) { rr.mannerD = d; L.splice(Math.min(1, L.length), 0, ['n', fx(h, pk(MANNER[st.top], p.id)).replace(/\{n\}/g, nm)]); }
+    /* суд о герое — по его дорогим вершинам; раз в седмицу */
+    const hv = C.starHero(h); if (!(rr.starD && d - rr.starD < K.WEEK)) {
+      const dear = [st.top, st.second].filter(Boolean); let said = false;
+      for (const v of dear) { if (hv[v] >= K.KNOWN) { L.push([p.n, fx(h, pk(PRAISE[v], p.id + v))]); rr.rel = Math.min(100, (rr.rel || 0) + K.REL); said = true; break; }
+        if (hv[v] <= -K.KNOWN) { L.push([p.n, fx(h, pk(BLAME[v], p.id + v))]); rr.rel = Math.max(-100, (rr.rel || 0) - K.REL); said = true; break; } }
+      if (said) rr.starD = d; }
+    /* молва села — раз в седмицу */
+    g.starMolva = g.starMolva || {}; const mk = g.camp + '|' + g.loc;
+    if (!(g.starMolva[mk] && d - g.starMolva[mk] < K.WEEK)) { g.starMolva[mk] = d; const f = village(g, g.loc), vs = S.GOD[f] || [];
+      if (vs.length) { const sum = vs.reduce((a, v) => a + (hv[v] || 0) - (hv[OPP(v)] || 0) / 2, 0);
+        if (sum >= K.MOLVA && C.repAdd) C.repAdd(g, g.loc, 1, 'нрав по душе селу'); else if (sum <= -K.MOLVA && C.repAdd) C.repAdd(g, g.loc, -1, 'нрав не по душе селу'); } }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* oko_virtues.js */
 /* Колдовство — восемь добродетелей Ока для обетника и брата Ока (Ник 18.12: «Обетник — престижный класс. Десятки обетов веры,
    которые нельзя нарушать; восемь добродетелей, которые нужно соблюдать: Честность, Сострадание, Доблесть, Справедливость,
