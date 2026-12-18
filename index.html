@@ -512,6 +512,8 @@ button.prow:hover{background:rgba(255,255,255,.3)}button.prow.on{box-shadow:inse
 #modal .x::before{content:"✕";font:700 16px var(--t-text);color:#f3e3bd}
 /* Ник 11.12: «на мобилке на некоторых кнопках нет крестиков» — длинный лист уезжал вместе с крестиком; на узком экране крестик стоит на месте */
 @media (max-width:760px){#modal .x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);right:16px;z-index:60;box-shadow:0 2px 10px rgba(0,0,0,.55)}}
+/* Ник 18.12: на планшете крестик уезжал вместе с прокруткой длинного окна (отряд, меню) — теперь он липнет к верху окна */
+@media (min-width:761px){#modal .paper>.x{position:sticky;top:12px;float:none;margin:12px 14px -48px auto;box-shadow:0 2px 10px rgba(0,0,0,.45);z-index:30}}
 #modal h4.jh,#modal .jh{font:700 13px var(--t-label);letter-spacing:.08em;text-transform:uppercase;color:#6b4a26;margin:16px 0 6px;display:flex;align-items:center;gap:8px}
 #modal h4.jh::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(107,85,55,.45),transparent)}
 #modal .note{color:#5b4a38}
@@ -53735,7 +53737,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612182312"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612182312"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612182312"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612182312"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612182312"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612182329"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612182329"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612182329"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612182329"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612182329"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54184,7 +54186,7 @@ const mine = k => /^kldv-/.test(k) && !SKIP.test(k);
 Cloud.keys = () => { const out = []; try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (mine(k)) out.push(k); } } catch (e) {} return out.sort(); };
 const summary = d => { let heroes = 0, sagas = 0; try { const r = JSON.parse(d['kldv-roster-v1'] || '[]') || []; heroes = (Array.isArray(r) ? r : Object.values(r)).filter(h => h && !h.dead).length; } catch (e) {}
   try { sagas = Object.keys(JSON.parse(d['kldv-sagas-v1'] || '{}') || {}).length; } catch (e) {} if (!sagas && d['kldv-save-v1']) sagas = 1; return {heroes, sagas}; };
-const pack = () => { const d = {}; Cloud.keys().forEach(k => { const v = raw.get(k); if (v != null) d[k] = v; }); return d; };
+const pack = () => { const d = {}; Cloud.keys().forEach(k => { const v = raw.get(k); if (v != null) d[k] = v; }); try { Object.entries(window.__kldvOver || {}).forEach(([k, v]) => { if (mine(k) && v != null) d[k] = v; }); } catch (e) {} return d; }; /* не влезло в браузер — облако всё равно берёт (ui.js) */
 Cloud.localSummary = () => summary(pack());
 const hasLocal = () => { const s = Cloud.localSummary(); return s.heroes > 0 || s.sagas > 0; };
 
@@ -54399,29 +54401,108 @@ let SAVE_KEY = sagaKey(SAGA_I, 'save'), CHRON_KEY = sagaKey(SAGA_I, 'chron');
 const SAVE_PARTS = ['chron', 'folkJobs', 'jobs', 'journal', 'tfPpl', 'tn', 'kvLoc', 'jobBoard', 'vary', 'bestiary', 'seen', 'pb', 'threads', 'tf', 'gml', 'w2bl', 'mail', 'hireBoard'];
 const SAVE_CACHE = {};
 const partKey = (key, f) => key + '~p~' + f;
+/* сжатие и место (Ник 18.12, iPad: «сохранения отлетают» → «сжимать, а как место заканчивается — лить в облако»): сохранения саг лежат сжатыми
+   (метка \u0001 в начале, LZ-String, впятеро-вшестеро меньше); старые несжатые читаются как прежде и тихо пережимаются при запуске.
+   Не влезло — сперва пережать всё несжатое, потом ещё раз; не вышло — держим в памяти (window.__kldvOver), облако забирает и это. */
+/* LZ-String (Pieroxy, WTFPL/MIT), только UTF-16: сжатие строк для localStorage */
+const LZ = (() => {
+  const fcc = String.fromCharCode;
+  function _compress(uncompressed, bitsPerChar, getCharFromInt) {
+    if (uncompressed == null) return '';
+    let i, value, context_dictionary = {}, context_dictionaryToCreate = {}, context_c = '', context_wc = '', context_w = '',
+      context_enlargeIn = 2, context_dictSize = 3, context_numBits = 2, context_data = [], context_data_val = 0, context_data_position = 0, ii;
+    const put = (v) => { context_data_val = (context_data_val << 1) | v; if (context_data_position == bitsPerChar - 1) { context_data_position = 0; context_data.push(getCharFromInt(context_data_val)); context_data_val = 0; } else context_data_position++; };
+    const putBits = (v, n) => { for (let k = 0; k < n; k++) { put(v & 1); v = v >> 1; } };
+    const emitW = () => {
+      if (Object.prototype.hasOwnProperty.call(context_dictionaryToCreate, context_w)) {
+        if (context_w.charCodeAt(0) < 256) { for (i = 0; i < context_numBits; i++) put(0); putBits(context_w.charCodeAt(0), 8); }
+        else { putBits(1, context_numBits); putBits(context_w.charCodeAt(0), 16); }
+        context_enlargeIn--; if (context_enlargeIn == 0) { context_enlargeIn = Math.pow(2, context_numBits); context_numBits++; }
+        delete context_dictionaryToCreate[context_w];
+      } else { putBits(context_dictionary[context_w], context_numBits); }
+      context_enlargeIn--; if (context_enlargeIn == 0) { context_enlargeIn = Math.pow(2, context_numBits); context_numBits++; }
+    };
+    for (ii = 0; ii < uncompressed.length; ii += 1) {
+      context_c = uncompressed.charAt(ii);
+      if (!Object.prototype.hasOwnProperty.call(context_dictionary, context_c)) { context_dictionary[context_c] = context_dictSize++; context_dictionaryToCreate[context_c] = true; }
+      context_wc = context_w + context_c;
+      if (Object.prototype.hasOwnProperty.call(context_dictionary, context_wc)) context_w = context_wc;
+      else { emitW(); context_dictionary[context_wc] = context_dictSize++; context_w = String(context_c); }
+    }
+    if (context_w !== '') emitW();
+    putBits(2, context_numBits);
+    while (true) { context_data_val = (context_data_val << 1); if (context_data_position == bitsPerChar - 1) { context_data.push(getCharFromInt(context_data_val)); break; } else context_data_position++; }
+    return context_data.join('');
+  }
+  function _decompress(length, resetValue, getNextValue) {
+    const dictionary = [], result = []; let next, enlargeIn = 4, dictSize = 4, numBits = 3, entry = '', i, w, bits, resb, maxpower, power, c;
+    const data = {val: getNextValue(0), position: resetValue, index: 1};
+    const read = (n) => { bits = 0; maxpower = Math.pow(2, n); power = 1; while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; } return bits; };
+    for (i = 0; i < 3; i += 1) dictionary[i] = i;
+    next = read(2);
+    switch (next) { case 0: c = fcc(read(8)); break; case 1: c = fcc(read(16)); break; case 2: return ''; }
+    dictionary[3] = c; w = c; result.push(c);
+    while (true) {
+      if (data.index > length) return '';
+      c = read(numBits);
+      switch (c) {
+        case 0: dictionary[dictSize++] = fcc(read(8)); c = dictSize - 1; enlargeIn--; break;
+        case 1: dictionary[dictSize++] = fcc(read(16)); c = dictSize - 1; enlargeIn--; break;
+        case 2: return result.join('');
+      }
+      if (enlargeIn == 0) { enlargeIn = Math.pow(2, numBits); numBits++; }
+      if (dictionary[c]) entry = dictionary[c]; else { if (c === dictSize) entry = w + w.charAt(0); else return null; }
+      result.push(entry);
+      dictionary[dictSize++] = w + entry.charAt(0); enlargeIn--;
+      w = entry;
+      if (enlargeIn == 0) { enlargeIn = Math.pow(2, numBits); numBits++; }
+    }
+  }
+  return {
+    z: s => s == null ? '' : _compress(s, 15, a => fcc(a + 32)) + ' ',
+    unz: s => s == null ? '' : s == '' ? null : _decompress(s.length, 16384, i => s.charCodeAt(i) - 32)};
+})();
+
+const ZM = '\u0001';
+const ZP = v => ZM + LZ.z(v);
+const UNZ = v => (typeof v === 'string' && v.charCodeAt(0) === 1) ? (LZ.unz(v.slice(1)) || '') : v;
+const OVER = window.__kldvOver = window.__kldvOver || {};
+const isQuota = e => !!e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || e)));
+let ZWARN = 0;
+function zAll(limit) { let n = 0; try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^kldv-save-v1/.test(k)) ks.push(k); }
+  for (const k of ks) { if (limit && n >= limit) break; const v = localStorage.getItem(k); if (!v || v.charCodeAt(0) === 1 || v.length < 200) continue; try { localStorage.setItem(k, ZP(v)); n++; } catch (e) {} } } catch (e) {} return n; }
+function lsPut(k, v) { const z = ZP(v);
+  try { localStorage.setItem(k, z); delete OVER[k]; return true; } catch (e) { if (!isQuota(e)) throw e; }
+  zAll(); try { localStorage.setItem(k, z); delete OVER[k]; return true; } catch (e) {}
+  OVER[k] = z; try { localStorage.setItem('kldv-cloud-dirty', String(Date.now())); } catch (e) {}
+  try { if (window.Cloud && Cloud.user && !Cloud.kicked) Cloud.push(true).catch(() => {}); } catch (e) {}
+  if (!ZWARN) { ZWARN = 1; try { setTimeout(() => toast(window.Cloud && Cloud.user ? 'Место в браузере кончилось — сохраняю в облако' : 'Место для сохранений в браузере кончилось. Войдите в облако («Облако: войти» в главном меню), чтобы ничего не пропало'), 0); } catch (e) {} }
+  return false; }
+const lsGet = k => { let v = null; try { v = localStorage.getItem(k); } catch (e) {} if (v == null && OVER[k] != null) v = OVER[k]; return v; };
+setTimeout(() => { try { zAll(); } catch (e) {} }, 4000); /* пережать старые несжатые сохранения, когда игра уже открылась */
 function saveWrite(key, gg) {
   const parts = SAVE_PARTS.filter(f => gg[f] !== undefined), held = {}; parts.forEach(f => { held[f] = gg[f]; delete gg[f]; });
   let core; gg.__parts = parts; try { core = C.save(gg); } finally { delete gg.__parts; parts.forEach(f => { gg[f] = held[f]; }); }
   const cache = SAVE_CACHE[key] = SAVE_CACHE[key] || {};
-  parts.forEach(f => { const v = JSON.stringify(held[f]); if (cache[f] !== v || (f === 'chron' && localStorage.getItem(partKey(key, f)) == null)) { localStorage.setItem(partKey(key, f), v); cache[f] = v; } });
-  localStorage.setItem(key, core);
+  parts.forEach(f => { const v = JSON.stringify(held[f]); if (cache[f] !== v || lsGet(partKey(key, f)) == null) { lsPut(partKey(key, f), v); cache[f] = v; } });
+  lsPut(key, core);
 }
 function saveRead(key) {
-  const s = localStorage.getItem(key); if (!s) return null; if (s.indexOf('"__parts"') < 0) return s;
+  const s0 = lsGet(key); if (!s0) return null; const s = UNZ(s0); if (!s) return null; if (s.indexOf('"__parts"') < 0) return s;
   const o = JSON.parse(s), parts = o.__parts || []; delete o.__parts; const cache = SAVE_CACHE[key] = {};
-  parts.forEach(f => { const v = localStorage.getItem(partKey(key, f)); if (v != null) { try { o[f] = JSON.parse(v); cache[f] = v; } catch (e) {} } });
+  parts.forEach(f => { const r = lsGet(partKey(key, f)); if (r != null) { const v = UNZ(r); try { o[f] = JSON.parse(v); if (r.charCodeAt(0) === 1) cache[f] = v; } catch (e) {} } });
   return o;
 }
-function saveDrop(key) { try { localStorage.removeItem(key); SAVE_PARTS.forEach(f => localStorage.removeItem(partKey(key, f))); } catch (e) {} delete SAVE_CACHE[key]; }
+function saveDrop(key) { try { localStorage.removeItem(key); delete OVER[key]; SAVE_PARTS.forEach(f => { localStorage.removeItem(partKey(key, f)); delete OVER[partKey(key, f)]; }); } catch (e) {} delete SAVE_CACHE[key]; }
 Object.defineProperty(window, '__sagaKeys', {configurable: true, get: () => [SAVE_KEY, CHRON_KEY]});
 const CAMP_OF = () => C.CAMPS[g && g.camp ? g.camp : C.SAGA[0]];
 const startScene = () => { const c = CAMP_OF(), n = g && c.map.nodes[g.loc]; return n ? n.scene : c.start; };
 /* Ник 6.12: «если игрок хоть раз прошёл кем-то из героев Мёртвую воду — взрослый режим доступен всем героям в любом мире».
    Смотрим во все летописи всех саг (и в части сохранений): где «Мёртвая вода» закрыта или поход ушёл дальше — помечаем навсегда. */
-function dwScan() { try { if (localStorage.getItem('kldv-suddone') !== '1') for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = localStorage.getItem(k) || '';
+function dwScan() { try { if (localStorage.getItem('kldv-suddone') !== '1') for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = UNZ(localStorage.getItem(k) || '') || '';
     if (/"done"\s*:\s*\[[^\]]*"sud"/.test(v) || (/"camp"\s*:\s*"sud"/.test(v) && /"main"\s*:\s*\{[^{}]*"stage"\s*:\s*6/.test(v))) { localStorage.setItem('kldv-suddone', '1'); break; } } } catch (e) {}   /* Ник 11.12: взрослый режим — после «Суда над капищами» */
   try { if (localStorage.getItem('kldv-dwdone') === '1') return true; const later = (C.SAGA || []).slice(1);
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = localStorage.getItem(k); if (!v || v.length < 10) continue;
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kldv-(chron-v1|save-v1|net-save-v1)/.test(k)) continue; const v = UNZ(localStorage.getItem(k)); if (!v || v.length < 10) continue;
     if (/"dead_water"/.test(v) && /"done"\s*:\s*\[[^\]]*"dead_water"/.test(v)) { localStorage.setItem('kldv-dwdone', '1'); return true; }
     const m = v.match(/"camp"\s*:\s*"([a-z_0-9]+)"/); if (m && later.includes(m[1])) { localStorage.setItem('kldv-dwdone', '1'); return true; } } } catch (e) {} return false; }
 try { dwScan(); } catch (e) {}
@@ -55956,7 +56037,7 @@ function showCreate(first, opts) {
     </div>`, 'lg');
     const m = $('#modal'); m.dataset.crstep = st.step;
     const pp = m.querySelector('.paper'); if (pp) { pp.classList.add('crx'); pp.scrollTop = keepSc; pp.classList.toggle('scrolls', pp.scrollHeight > pp.clientHeight + 2); }
-    m.querySelector('.x').hidden = true;
+    /* Ник 18.12: крестик был спрятан — на телефоне и планшете из создания героя не выйти; теперь он ведёт «назад» (ниже) */
     if (h) try { paintDoll(h); } catch (e) {}
     const valid = () => reqOk() && st.name.trim() && spellsOk && (!KC || !!st.kin);
     const go = id => { st.step = id; st.seen[id] = 1; draw(); const p2 = $('#modal .paper'); if (p2) p2.scrollTop = 0; };
@@ -63258,7 +63339,7 @@ function lotsPublish() { if (!window.Net || !Net.Hall.on()) return; Net.Hall.set
 /* герой там, где он сейчас живёт: в идущей партии, в сохранении одной из саг или только в «Моих героях» */
 function heroWhere(id) {
   if (g && !g.net) { const h = C.alive(g).find(x => x.id === id); if (h) return {h, game: g, live: true}; }
-  for (const i of [...Array(SAGA_N).keys()].map(x => x + 1).concat([FREE_I])) { let s0 = null; try { s0 = localStorage.getItem(sagaKey(i, 'save')); } catch (e) {} if (!s0 || s0.indexOf(id) < 0) continue;
+  for (const i of [...Array(SAGA_N).keys()].map(x => x + 1).concat([FREE_I])) { let s0 = null; try { s0 = UNZ(lsGet(sagaKey(i, 'save'))); } catch (e) {} if (!s0 || s0.indexOf(id) < 0) continue;
     let G2 = null; try { G2 = C.load(saveRead(sagaKey(i, 'save'))); } catch (e) { continue; } if (G2.net) continue; const h = C.alive(G2).find(x => x.id === id); if (h) return {h, game: G2, slot: i}; }
   const L = poolLoad(), h = L.find(x => x.id === id && !x.dead); return h ? {h, pool: L} : null;
 }
