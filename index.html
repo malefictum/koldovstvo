@@ -33525,6 +33525,7 @@ S_.cast = function (S, u, s, target) {
     if (t && (u.conds.blind || t.conds.hidden || (B.los && !B.los(S, u, t)))) { B.log(S, `${u.name} не видит ${t.name} ясно — луч не сложить.`, 'miss', 'нужно чётко видеть цель самому'); return; }
     const r = cast0.call(this, S, u, Object.assign({}, s, {kind: ['utility']}), null);
     if (!t || t.dead || t.gone) return r;
+    if (t.undead || t.demon || t.group === 'духи' || /бес|демон|истукан|голем/i.test(t.name || '')) { B.log(S, `Чёрный луч входит в ${t.name} — и гаснет: там нечего убивать.`, 'miss', 'на нежить, бесов и духов луч не действует'); return r; } /* Ник 18.12 */
     const [mod, why] = B.hitMods(S, u, t, true), roll = R.d(20), tot = roll + (u.atkR || 0) + mod;
     if (roll === 1 || (roll !== 20 && tot < t.def)) { B.log(S, `Чёрный луч проходит мимо ${t.name}.`, 'miss', `попадание: ${roll}+${tot - roll} против ${t.def}${why.length ? '; ' + why.join(', ') : ''}`); return r; }
     const pow = R.d(10) * u.level, dc = dcOf(s, u), soulless = t.undead || t.group === 'духи' || /истукан|голем/i.test(t.name);
@@ -33560,14 +33561,14 @@ S_.cast = function (S, u, s, target) {
   return r;
 };
 /* Луч смерти: бьёт недалеко, описание по правилам Ника */
-{ const ls = DATA.spellById.black_luch_smerti; if (ls) { ls.range = 4; ls.save = {kind: 'Стойкость', result: 'смерть или урон'}; ls.effect = 'Великое чудо: чёрный луч в одного врага, недалеко — заклинатель должен ясно видеть цель сам. Сперва попасть, как стрелой. Сила луча — d10 × ур: провалил Стойкость и хитов не больше силы — падает замертво; иначе 10d6, Воля — половина. Нежить, духи и истуканы не умирают от луча. Цена: ещё 1d6 хитов.'; } }
+{ const ls = DATA.spellById.black_luch_smerti; if (ls) { ls.range = 4; ls.save = {kind: 'Стойкость', result: 'смерть или урон'}; ls.effect = 'Великое чудо: чёрный луч в одного врага, недалеко — заклинатель должен ясно видеть цель сам. Сперва попасть, как стрелой. Сила луча — d10 × ур: провалил Стойкость и хитов не больше силы — падает замертво; иначе 10d6, Воля — половина. На нежить, бесов, духов и истуканов не действует вовсе. Цена: ещё 1d6 хитов.'; } }
 /* «Дьявольская иллюзия» в бою: видение преисподней — страх по кругу */
 { const di = DATA.spellById.black_dyavolskaya_illyuziya; if (di && !di.kind.includes('control')) { di.kind = ['control', 'utility']; di.effect += ' В бою — видение преисподней: враги в 3 клетках бросают Волю или бегут в страхе, Воля каждый ход.'; } }
 /* выучить можно и мирные чары, у которых есть дело вне боя (Личина, Отвод глаз) */
 S_.learnable = s => S_.battleUsable(s) || !!(C.peaceText && C.peaceText(s.id)) || !!(C.OUTCAST && C.OUTCAST[s.id]);
 /* ИИ: «Контролировать Зло» — только по бесам и нежити */
 const ar0 = B.aiResK;
-B.aiResK = function (s, t) { const k = ar0.apply(this, arguments); if (s && s.id === 'black_kontrolirovat_zlo') return Object.assign({}, k, {ctrl: evil(t) ? 1.5 : 0}); return k; };
+B.aiResK = function (s, t) { const k = ar0.apply(this, arguments); if (s && s.id === 'black_luch_smerti' && t && (t.undead || t.demon || t.group === 'духи' || /бес|демон|истукан|голем/i.test(t.name || ''))) return Object.assign({}, k, {dmg: 0, kill: 0, ctrl: 0}); if (s && s.id === 'black_kontrolirovat_zlo') return Object.assign({}, k, {ctrl: evil(t) ? 1.5 : 0}); return k; };
 /* «Контролировать Зло» — всегда в книге чёрного мага */
 const isBlack = h => h && h.cls && R.schoolsOf(h).includes('black');
 const sc0 = R.syncCantrips;
@@ -53708,7 +53709,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181148"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181148"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181148"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181148"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181148"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181411"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181411"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181411"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181411"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181411"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
