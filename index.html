@@ -3415,9 +3415,12 @@ C.hitDie = h => ((R.CLASSES || {})[h && h.cls] || {}).hd || 6;
 C.restHeal = function (g, h, dice) { const hd = C.hitDie(h), con = (() => { try { return R.mod((h.stats || {}).con || 10); } catch (e) { return 0; } })(); let add = 0;
   for (let i = 0; i < dice; i++) add += Math.max(1, R.d(hd) + con); return add; };
 C.restMed = g => { let t = 0; try { C.alive(g).concat(g.mercs || []).forEach(x => { t = Math.max(t, (x.prof && x.prof.medicina) || 0); }); } catch (e) {} return t; };
+/* отдых в главах саг перед боем — как раньше (Ник 18.12: «там есть чем лечиться»): полный — до здоровья, короткий — половина */
+C.restStory = function (g, full) { const k = g._storyRest; g._storyRest = 1; try { return C.rest(g, full); } finally { if (k) g._storyRest = k; else delete g._storyRest; } };
 C.rest = function (g, full) { const med = C.restMed(g);
   C.alive(g).concat(g.mercs).forEach(h => {
-    if (h.medFull === g.day || med >= 2) h.hp = h.hpMax;
+    if (g._storyRest) h.hp = full ? h.hpMax : Math.min(h.hpMax, h.hp + Math.ceil(h.hpMax / 2));
+    else if (h.medFull === g.day || med >= 2) h.hp = h.hpMax;
     else { const fed = !(h.hunger > 0), dice = (full ? 2 : 1) + (fed && full ? 1 : 0) + (med >= 1 ? 1 : 0); h.hp = Math.min(h.hpMax, h.hp + C.restHeal(g, h, dice)); }
     if (full) h.power = R.powerMax(h);
   });
@@ -7777,7 +7780,7 @@ S.kapishche = {
 S.kapishche_clean = {
   title: 'Ключ очищен', bg: 'shrine',
   lines: [L('dobrynya', 'Чисто. Слышите? Вода снова поёт. Пряха даёт силу тем, кто её помнит.'), L('dobrynya', 'Пока ключ жив, ваша Сила не иссякнет быстро даже в навьем месте. И ещё: воду отсюда брал лекарь в кожаном фартуке. Мёртвую воду — он ею мертвецов поил, чтобы стояли. А кровь на камень лил другой, в сером. Тот брал не воду — силу.'), L('dobrynya', 'К кургану идите звериной тропой, от ключа на восход. Лес проведёт.')],
-  onEnter(g) { g.flags.kurgan_way = 1; if (!g.flags.kapishche) { g.flags.kapishche = 'ochishcheno'; g.flags.faith -= 10; g.flags.knows_gordey = 1; C.rest(g, false); C.note(g, 'Ключ Мокоши очищен. Пряха не забудет: даже под курганом тем, кто служит богам, сила вернётся быстрее. А Добрыня, похоже, знает о кургане больше, чем говорит.'); } },
+  onEnter(g) { g.flags.kurgan_way = 1; if (!g.flags.kapishche) { g.flags.kapishche = 'ochishcheno'; g.flags.faith -= 10; g.flags.knows_gordey = 1; C.restStory(g, false); C.note(g, 'Ключ Мокоши очищен. Пряха не забудет: даже под курганом тем, кто служит богам, сила вернётся быстрее. А Добрыня, похоже, знает о кургане больше, чем говорит.'); } },
   choices: [{t: 'Поклониться', go: 'kapishche'}],
 };
 
@@ -8216,7 +8219,7 @@ S.gordey_down = {
   title: 'Колдун повержен', bg: 'kurgan', art: 'kurgan_hall',
   lines: [L('n', 'Гордей на коленях, посох сломан. И в тот же миг кольцо мертвецов над провалом качнулось: их больше никто не держит.'),
     L('gordey', 'Глупцы... Я один его держал. Теперь держите сами — слышите? Он встаёт.')],
-  onEnter(g) { g.flags.gordey_beaten = 'beaten'; C.rest(g, false); C.note(g, 'Гордей повержен. Мертвецы над провалом больше никем не держатся. Отряд перевёл дух — но только на мгновение.'); },
+  onEnter(g) { g.flags.gordey_beaten = 'beaten'; C.restStory(g, false); C.note(g, 'Гордей повержен. Мертвецы над провалом больше никем не держатся. Отряд перевёл дух — но только на мгновение.'); },
   choices: [{t: 'К провалу', go: 'kurgan_knyaz'}],
 };
 S.kurgan_knyaz = {
@@ -9123,7 +9126,7 @@ S.les = g => ({
   },
   onEnter(g) { g.flags.les_known = 1; g.flags.dub_known = 1; if (npc(g).veta !== 'captive' && !g.flags.veta_gift) { g.flags.veta_gift = 1; if (!g.keyItems.includes('mertvaya_voda')) g.keyItems.push('mertvaya_voda'); } },
   choices: [
-    {t: 'Отдохнуть в убежище', do: g => { C.rest(g, true); C.note(g, 'Ночь в лесном убежище проходит тихо: у костра в землянке шепчутся беглецы, а к утру раны затягиваются.'); return 'les'; }},
+    {t: 'Отдохнуть в убежище', do: g => { C.restStory(g, true); C.note(g, 'Ночь в лесном убежище проходит тихо: у костра в землянке шепчутся беглецы, а к утру раны затягиваются.'); return 'les'; }},
     {t: 'Взяться за дело Велемира', if: g => g.entry === 'kap' && g.quests.main.stage === 0, go: g => entryDone(g, 'kap')},
     {t: 'На тропу', go: 'map'},
   ],
@@ -9713,7 +9716,7 @@ S.vyselki = g => ({
     {t: 'Просить Горазда созвать сход старост', if: g => !g.flags.prep_people && !g.flags.vys_state && !g.flags.skhod_tried, go: 'skhod'},
     {t: 'Встать за Выселки против карателей', if: g => g.flags.vys_state === 'raid' && !g.flags.prep_people,
       do: g => ({battle: {title: 'Каратели в Выселках', foes: mid(g, ['karatel', 'terak_strazh', 'terak_luk', 'karatel', 'terak_strazh', 'terak_luk'], 1.1), allies: ['povstanets'], field: C.fieldFor('village'), xpBonus: 250, win: 'vys_saved', lose: 'map', place: 'Выселки'}})},
-    {t: 'Отдохнуть у Горазда', if: g => g.flags.prep_people && g.flags.vys_state !== 'burned', do: g => { C.rest(g, true); C.note(g, 'Ночь в Выселках, у Горазда: горячие щи, жаркая баня и сеновал, где пахнет летом. Утром все встают отдохнувшими.'); return 'vyselki'; }},
+    {t: 'Отдохнуть у Горазда', if: g => g.flags.prep_people && g.flags.vys_state !== 'burned', do: g => { C.restStory(g, true); C.note(g, 'Ночь в Выселках, у Горазда: горячие щи, жаркая баня и сеновал, где пахнет летом. Утром все встают отдохнувшими.'); return 'vyselki'; }},
     {t: 'На дорогу', go: 'map'},
   ],
 });
@@ -9836,7 +9839,7 @@ S.hutor = g => ({
       C.note(g, `${r.hero.name}: «Уходите. Я своё отслужил», — и дверь закрыта (${r.total} против ${r.dc}).`); return 'hutor'; }},
     {t: 'Ночью отогнать волков от отары', if: g => ratiborOpen(g) && g.flags.wolves && !g.flags.wolves_done, do: g => { g.flags.wolves_done = 1; while (!C.isNight(g)) C.pass(g, 1);
       return {battle: {title: 'Волки у хутора', foes: mid(g, ['volk_hutor', 'volk_hutor', 'volk_hutor', 'volk_hutor', 'volk_hutor'], 1.0), field: C.fieldFor('forest', true), xpBonus: 150, win: 'hutor_wolves', lose: 'map', place: 'Ратиборов хутор'}}; }},
-    {t: 'Заночевать на хуторе', do: g => { C.rest(g, true); C.note(g, 'Ночь на сеновале у Ратибора. Старик храпит так, что волки не подходят.'); return 'hutor'; }},
+    {t: 'Заночевать на хуторе', do: g => { C.restStory(g, true); C.note(g, 'Ночь на сеновале у Ратибора. Старик храпит так, что волки не подходят.'); return 'hutor'; }},
     {t: 'На дорогу', go: 'map'},
   ],
 });
@@ -11030,7 +11033,7 @@ S.lager = g => {
     {t: 'Позвать Неда', if: g => hireOk(g, 'ned'), go: 'hire_ned'},
     {t: 'Позвать Аллексу (5 зм)', if: g => hireOk(g, 'allexa'), go: 'hire_allexa'},
     {t: 'Позвать Мирака', if: g => hireOk(g, 'mirak'), go: 'hire_mirak'},
-    {t: 'Отдохнуть у костра (2 см на каждого)', do: g => { g.purse = Math.max(0, g.purse - 20 * (C.alive(g).length + g.mercs.length)); C.rest(g, true); C.note(g, g.day >= 4 ? 'Ночь в лагере у стен. Кашель у соседних костров не смолкал до утра.' : 'Ночь в лагере у стен.'); return 'lager'; }},
+    {t: 'Отдохнуть у костра (2 см на каждого)', do: g => { g.purse = Math.max(0, g.purse - 20 * (C.alive(g).length + g.mercs.length)); C.restStory(g, true); C.note(g, g.day >= 4 ? 'Ночь в лагере у стен. Кашель у соседних костров не смолкал до утра.' : 'Ночь в лагере у стен.'); return 'lager'; }},
     {t: 'Торговцы при лагере', do: () => ({shop: true, back: 'lager'})},
     {t: 'К воротам', if: g => g.entry !== 'oko' || st(g) >= 1, go: 'map'},
   ],
@@ -11082,7 +11085,7 @@ S.stan = g => ({
         if (r.ok) { g.flags.lek = 2; C.giveXP(g, 150, 'травы для лагеря'); C.note(g, `${r.hero.name} знает, где серебрянка растёт гуще, — по низинам, у старых пней. К вечеру у отряда два тугих снопа.`); return 'stan'; }
         C.note(g, `Полыни — сколько угодно, а серебрянки нет (${r.total} против ${r.dc}). Зато на запах трав из чащи вышли волки.`);
         return {battle: {title: 'Волки у капища', foes: fitS(g, ['volk', 'volk', 'volk', 'kaban', 'volk'], 1.0, 1), field: C.fieldFor('forest'), xpBonus: 200, win: 'stan_travy', lose: 'lager'}}; }},
-    {t: 'Отдохнуть в стане', do: g => { C.rest(g, true); C.note(g, 'Ночь у огня в лесном стане. Отряд выспался, раны перевязаны травами.'); return 'stan'; }},
+    {t: 'Отдохнуть в стане', do: g => { C.restStory(g, true); C.note(g, 'Ночь у огня в лесном стане. Отряд выспался, раны перевязаны травами.'); return 'stan'; }},
     {t: 'На тропу', go: 'map'},
   ],
 });
@@ -11535,7 +11538,7 @@ S.chumnoy = g => {
       do: g => { g.flags.lek = 1; g.flags.stan_known = 1; C.note(g, 'Мирак просит полынь горькую и серебрянку для лагеря у стен: растут только в лесу, у стана волхвов. Стан отмечен на карте.'); return 'chumnoy'; }},
     {t: 'Отдать Мираку травы', if: g => g.flags.lek === 2 && !mirakJailed(g), xp: 300,
       do: g => { g.flags.lek = 3; g.flags.lager_cured = 1; C.trust(g, 'kap', 1); C.note(g, 'Мирак сварил отвар на весь лагерь. Через два дня кашель у костров стих. Умерших стало вдвое меньше.'); return 'chumnoy'; }},
-    {t: 'Отлежаться у Мирака', if: g => g.flags.clue_mirak && !mirakJailed(g), do: g => { C.rest(g, true); C.note(g, 'Мирак напоил отвратным отваром и уложил на чистые нары. Наутро раны затянулись.'); return 'chumnoy'; }},
+    {t: 'Отлежаться у Мирака', if: g => g.flags.clue_mirak && !mirakJailed(g), do: g => { C.restStory(g, true); C.note(g, 'Мирак напоил отвратным отваром и уложил на чистые нары. Наутро раны затянулись.'); return 'chumnoy'; }},
     {t: 'Дальше', go: 'map'},
   ],
   };
@@ -11705,7 +11708,7 @@ S.khram = g => ({
         if (r.ok) { g.flags.descent = 'pick'; C.giveXP(g, 300, 'тихо в усыпальницу'); C.note(g, 'Замок щёлкнул. Решётка ушла вверх без звука — внизу вас не ждут.'); return kripta(g, 'party'); }
         g.flags.descent = 'force'; C.note(g, 'Отмычка сломалась в замке. Пришлось бить — и внизу это услышали.'); return kripta(g, 'foe'); }},
     {t: 'Сбить решётку силой', if: g => g.flags.papert && wellOpen(g) && !g.flags.key_znak, do: g => { g.flags.descent = 'force'; return kripta(g, 'foe'); }},
-    {t: 'Отдохнуть в притворе до сумерек', if: g => g.flags.papert && !g.flags.boss, do: g => { C.rest(g, false); C.pass(g, 1); C.note(g, g.flags.znak === 'vlad' || g.flags.gotfrid === 'ally' ? 'Обетники стерегут двери, пока вы перевязываете раны в притворе.' : 'Перевязали раны в притворе, прислушиваясь к воде под полом.'); return 'khram'; }},
+    {t: 'Отдохнуть в притворе до сумерек', if: g => g.flags.papert && !g.flags.boss, do: g => { C.restStory(g, false); C.pass(g, 1); C.note(g, g.flags.znak === 'vlad' || g.flags.gotfrid === 'ally' ? 'Обетники стерегут двери, пока вы перевязываете раны в притворе.' : 'Перевязали раны в притворе, прислушиваясь к воде под полом.'); return 'khram'; }},
     {t: 'Назад', go: 'map'},
   ],
 });
@@ -11754,7 +11757,7 @@ S.kolodets = g => ({
     do: g => ({battle: {title: 'Мёртвый епископ', main: 1, foes: ['avrely'].concat(fitM(g, ['mertvyak_ed', 'nav_ed', 'kostyak', 'mertvyak_ed', 'nav_ed', 'kostyak'], 1.05, 1)),
       allies: [g.flags.znak === 'vlad' ? 'vlad_ally' : null, g.entry === 'nav' ? 'gordey_ally' : null, g.flags.key_voda && !C.hasMerc(g, 'mirak') ? 'mirak_ally' : null].filter(Boolean), field: C.fieldFor('kurgan'),
       ambush: ['plan', 'zhila'].includes(g.flags.descent) ? 'party' : null, xpBonus: 1200, win: 'kolodets_after', lose: 'verkh', setupKey: 'edvin_boss'}})},
-    {t: 'Отдохнуть у входа в зал, перевести дух', if: g => !g.flags.boss && g.flags.kol_rest !== g.day, do: g => { g.flags.kol_rest = g.day; C.rest(g, false); C.pass(g, 1); C.note(g, 'Перевели дух на ступенях. Внизу ждут — и не торопятся.'); return 'kolodets'; }},
+    {t: 'Отдохнуть у входа в зал, перевести дух', if: g => !g.flags.boss && g.flags.kol_rest !== g.day, do: g => { g.flags.kol_rest = g.day; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Перевели дух на ступенях. Внизу ждут — и не торопятся.'); return 'kolodets'; }},
     {t: 'Решить судьбу Эдвина', if: g => g.flags.boss, go: 'kolodets_after'}],
 });
 C.SETUPS.edvin_boss = (S, g) => {
@@ -12829,7 +12832,7 @@ S.stavka = g => {
     {t: 'Подойти к загону для пленных', if: g => g.chron.fallen.length && !g.flags.plennik && st(g) >= 1 && st(g) <= 2, bot: 'side', go: 'plennik'},
     {t: 'К королевскому шатру: последняя ночь', if: g => finaleOpen(g), bot: 'main', go: 'noch_pobedy'},
     {t: 'Ждать у шатра до ночи', if: g => st(g) === 3 && keysOf(g).length >= 3 && !finaleOpen(g), bot: 'main', do: g => { C.pass(g, 4); toNight(g); C.note(g, 'Сутки у королевского шатра. Жрецы поют без слов, хирд стоит в снегу.'); return 'stavka'; }},
-    {t: 'Отдохнуть у костров хирда (до утра)', if: g => st(g) >= 1, do: g => { C.rest(g, true); C.note(g, 'Ночь у чужих костров. Хирдманы не спят и смотрят в огонь; вы — спите. Раны затянулись, Сила вернулась.'); return 'stavka'; }},
+    {t: 'Отдохнуть у костров хирда (до утра)', if: g => st(g) >= 1, do: g => { C.restStory(g, true); C.note(g, 'Ночь у чужих костров. Хирдманы не спят и смотрят в огонь; вы — спите. Раны затянулись, Сила вернулась.'); return 'stavka'; }},
     {t: 'На тропу', go: 'map', bot: 'leave'},
   ];
   return {title: 'Ставка короля', bg: 'town', art: 'terak_stavka', people: ['torvald', 'orm', 'mirak', 'sigurd', 'gridin', 'ulf'],
@@ -12978,7 +12981,7 @@ S.svyat = g => ({
 S.svyat_zal = g => ({title: 'Нижнее святилище', bg: 'cellar', art: 'terak_peschera',
   lines: [L('n', 'Зал под горой: колонны из чёрного камня, вода по колено, тёплая — тёплая под снегами! У дальней стены — пирамида в рост человека, и трое жрецов поют ей без слов.')],
   choices: [
-    {t: 'Отдохнуть у тёплой воды (четверть дня)', if: g => !g.flags.svyat_rest, do: g => { g.flags.svyat_rest = 1; C.rest(g, false); C.pass(g, 1); C.note(g, 'Отряд переводит дух за колонной. Вода вокруг тёплая, как парное молоко, и от этого особенно жутко.'); return 'svyat_zal'; }},
+    {t: 'Отдохнуть у тёплой воды (четверть дня)', if: g => !g.flags.svyat_rest, do: g => { g.flags.svyat_rest = 1; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Отряд переводит дух за колонной. Вода вокруг тёплая, как парное молоко, и от этого особенно жутко.'); return 'svyat_zal'; }},
     {t: 'Напасть на жрецов у жертвенника', bot: 'alt', do: g => war(g, {title: 'Нижнее святилище', main: true, foes: ['zhrets_zab'].concat(fit(g, ['oderzhimyy', 'mertvyy_hird', 'oderzhimyy', 'mertvyy_hird'], DIFF.key * 0.6, 0)), field: C.fieldFor('caves'), xpBonus: 900, win: 'svyat_tayna', lose: 'podvorye'})},
     {t: 'Заговорить жилу, чтобы жрецы уснули (Мудрость, 14)', if: g => !g.flags.zagovor_tried && (magicNav(g) || C.hasMerc(g, 'mirak') || g.entry === 'nav' || C.alive(g).some(h => ['volhv', 'zhrets', 'vedmak'].includes(h.cls))), bot: 'alt',
       do: g => { g.flags.zagovor_tried = 1; const r = check(g, 'wis', 'Знахарство', g.entry === 'nav' ? 11 : 14);
@@ -13165,7 +13168,7 @@ S.vrata = g => {
         do: g => war(g, oko
           ? {title: 'Отход из Каменных врат', main: true, foes: fit(g, ['hird_t', 'oderzhimyy', 'strelok_t', 'hird_t', 'griden_t', 'oderzhimyy', 'hird_t'], DIFF.storm + 0.3 - (g.flags.hod ? 0.15 : 0), 2), allies: ['legat_ally'], field: C.fieldFor('kurgan'), xpBonus: 1000, win: 'vrata_pali', lose: 'vrata_bez'}
           : {title: 'Штурм Каменных врат', main: true, foes: fit(g, ['imp_ratnik', 'imp_strazh', 'imp_lazutchik', 'imp_katafrakt', 'imp_ratnik', 'imp_strazh', 'imp_katafrakt'], DIFF.storm - (g.flags.hod ? 0.15 : 0), 2), allies: g.flags.rudnik ? ['gortsy_ally'] : [], ambush: g.flags.hod ? 'party' : null, field: C.fieldFor('kurgan'), xpBonus: 1000, win: 'vrata_pali', lose: 'vrata_bez'})},
-      {t: 'Отдохнуть в осадном лагере', if: g => st(g) === 2 && g.day < (g.flags.storm_day || 99) - 1, do: g => { C.rest(g, true); return 'vrata'; }},
+      {t: 'Отдохнуть в осадном лагере', if: g => st(g) === 2 && g.day < (g.flags.storm_day || 99) - 1, do: g => { C.restStory(g, true); return 'vrata'; }},
       {t: 'Назад', go: 'map', bot: 'leave'},
     ]};
 };
@@ -14269,7 +14272,7 @@ S.lager = g => ({
         allies: ['obetnik_e'].concat(npc(g).vlad === 'friend' ? ['vlad_ally5'] : []), field: C.fieldFor('swamp'), xpBonus: 600, win: 'lager_gat', lose: 'lager'}})},
     {t: 'Ночью подойти к Вете', if: g => st(g) === 0 && vetaCaptive(g) && !g.flags.veta_cep, go: 'veta_cep'},
     {t: 'Позвать Луку обратно в отряд', if: g => lukaHere(g) && !C.hasMerc(g, 'luka') && !g.flags.luka_called, do: g => { g.flags.luka_called = 1; C.joinMerc(g, 'luka'); C.note(g, 'Лука помолчал и кивнул: «Обиду я отмолил. Иду».'); return 'lager'; }},
-    {t: 'Выспаться у костра', do: g => { C.rest(g, true); C.note(g, 'Ночь в лагере учёных проходит сытно, но неспокойно: повар кормит кашей, а люди в сером так и не ложатся до утра.'); return 'lager'; }},
+    {t: 'Выспаться у костра', do: g => { C.restStory(g, true); C.note(g, 'Ночь в лагере учёных проходит сытно, но неспокойно: повар кормит кашей, а люди в сером так и не ложатся до утра.'); return 'lager'; }},
     {t: 'На болото', if: g => st(g) >= 1, go: 'map'},
   ],
 });
@@ -14316,7 +14319,7 @@ S.istok = g => ({
     {t: 'Вниз по течению', if: g => g.flags.istok_vid && st(g) === 0, go: 'istok_vid'},
     /* Хранителя доводят сопровождением sw_hranitel; кнопка — запасная, для игры, где он уже стоит у ключа без сопровождения */
     {t: 'Подвести Хранителя к воде', if: g => g.flags.hranitel_s === 1 && !C.escorts(g).some(e => e.id === 'sw_hranitel'), xp: 600, do: g => { hranitelDoshel(g); return 'istok'; }},
-    {t: 'Отдохнуть у камня', do: g => { C.rest(g, true); C.note(g, 'Ночь у холодного камня тянется долго: огня нет, ключ молчит. Спится плохо, но к утру силы возвращаются.'); return 'istok'; }},
+    {t: 'Отдохнуть у камня', do: g => { C.restStory(g, true); C.note(g, 'Ночь у холодного камня тянется долго: огня нет, ключ молчит. Спится плохо, но к утру силы возвращаются.'); return 'istok'; }},
     {t: 'На болото', if: g => st(g) >= 1, go: 'map'},
   ],
 });
@@ -14540,8 +14543,8 @@ S.akropol = g => ({
     {t: g => g.flags.dvorets ? 'Снова пробиться к дворцу' : 'Обыскать дворец на западной стороне', if: g => !g.flags.dvorets_loot, do: g => { const again = g.flags.dvorets; g.flags.dvorets = 1; const r = again ? {ok: false} : check(g, 'wis', 'Поиск', 15);
       if (r.ok) return 'dvorets';
       return {battle: {title: 'Дворец Безликих', foes: C.fit(g, ['kult_nozh', 'kult_dvoyak', 'kult_nozh', 'kult_ten'], 0.85, 2), field: C.fieldFor('kurgan'), ambush: 'foe', xpBonus: 300, win: 'dvorets', lose: 'otstup_griva'}}; }},
-    {t: 'Перевести дух на ступенях', if: g => C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.rest(g, false); C.pass(g, 1); C.note(g, 'Отряд отдыхает на тёплых ступенях. Воду из колодца никто не пьёт, хоть она и манит.'); return 'akropol'; }},
-    {t: 'Выспаться в лагере учёных', if: g => g.entry === 'oko', do: g => { C.rest(g, true); C.note(g, 'Учёные кормят отряд, люди в сером сторожат лагерь. Спится плохо, но к утру раны затягиваются.'); return 'akropol'; }},
+    {t: 'Перевести дух на ступенях', if: g => C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.restStory(g, false); C.pass(g, 1); C.note(g, 'Отряд отдыхает на тёплых ступенях. Воду из колодца никто не пьёт, хоть она и манит.'); return 'akropol'; }},
+    {t: 'Выспаться в лагере учёных', if: g => g.entry === 'oko', do: g => { C.restStory(g, true); C.note(g, 'Учёные кормят отряд, люди в сером сторожат лагерь. Спится плохо, но к утру раны затягиваются.'); return 'akropol'; }},
     {t: 'Испить из колодца', if: g => !g.flags.pil, do: g => { g.flags.pil = 1; C.alive(g).forEach(h => { h.hp = Math.max(1, h.hp - R.roll(2, 6)); h.power = R.powerMax(h); }); C.note(g, 'Вода сладкая и тёплая. Сила хлынула в жилы — а следом пришёл холод, и всех вывернуло наизнанку. Сила осталась. Хорошо ли это — неизвестно.'); return 'akropol'; }},
     {t: 'Спуститься к Утопленным галереям', if: g => !!g.flags.spusk || st(g) >= 2, go: 'map'},
     {t: 'Нырнуть в залитый спуск', if: g => !g.flags.spusk && st(g) < 2 && !g.flags.nyr_tried, do: g => { g.flags.nyr_tried = 1; C.alive(g).forEach(h => { h.hp = Math.max(1, h.hp - R.roll(3, 6)); }); C.note(g, 'Вода тёплая, как кровь, и густая. Через три сажени — завал, а в завале — пасть. Выбрались, кашляя тиной. Так не пройти.'); return 'akropol'; }},
@@ -14699,7 +14702,7 @@ S.posad = g => ({
     {t: 'Просить Нечая о союзе', if: g => g.flags.posad_talked && !g.flags.posad_soyuz && !['war', 'war_children'].includes(g.flags.kult), go: 'posad_soyuz'},
     {t: 'К храму девяти', if: g => !!g.flags.kult && !posadUshel(g), go: 'hram'},
     {t: 'Вывести посад наверх, к Мокрой Гриве', if: g => g.flags.posad_dark && !posadUshel(g) && !g.flags.posad_razbit && (g.flags.posad_soyuz || g.flags.deti_svet), go: 'posad_vverh'},
-    {t: 'Переночевать у Нечая', if: g => g.flags.posad_soyuz && !posadUshel(g), do: g => { C.rest(g, true); C.note(g, 'Ночь в посаде: грибная похлёбка, тёплые камни, тишина без часов.'); return 'posad'; }},
+    {t: 'Переночевать у Нечая', if: g => g.flags.posad_soyuz && !posadUshel(g), do: g => { C.restStory(g, true); C.note(g, 'Ночь в посаде: грибная похлёбка, тёплые камни, тишина без часов.'); return 'posad'; }},
     {t: 'Дальше, к нижней лестнице', if: g => !!g.flags.kult, do: g => { setStage(g, 3, 'Нижний посад остался позади. Ниже, за нижней лестницей, лежит Зал жил.'); return 'map'; }},
     {t: 'Назад', if: g => !g.flags.kult, go: 'map'},
   ],
@@ -14836,7 +14839,7 @@ S.zal = g => ({
     {t: 'Искать ход носильщиков по карте Мирака', if: g => g.flags.zal_done && !g.flags.hod && !g.flags.karta_tried && (g.flags.karta || mirakHere(g)), do: g => { g.flags.karta_tried = 1; C.pass(g, 2); const r = check(g, 'wis', 'Поиск', mirakHere(g) ? 11 : 14);
       if (r.ok) { C.giveXP(g, 500, 'ход носильщиков'); g.flags.hod = 'karta'; C.note(g, 'По карте Мирака нашёлся ход носильщиков — узкая щель за жилами, стёртая босыми ногами до блеска. Она ведёт к сердцу.'); return 'zal'; }
       C.note(g, `Карта врёт на полсажени — здесь всё сдвинулось с тех пор, как её рисовали (${r.total} против ${r.dc}). Хода не нашли. Остаётся Костница.`); return 'zal'; }},
-    {t: 'Перевести дух у затихших жил', if: g => g.flags.zal_done && C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.rest(g, false); C.pass(g, 1); C.note(g, 'Отряд сидит у затихших жил и переводит дух. Тепло и тихо — так тихо, что страшно уснуть.'); return 'zal'; }},
+    {t: 'Перевести дух у затихших жил', if: g => g.flags.zal_done && C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.restStory(g, false); C.pass(g, 1); C.note(g, 'Отряд сидит у затихших жил и переводит дух. Тепло и тихо — так тихо, что страшно уснуть.'); return 'zal'; }},
     {t: g => g.flags.zal_done ? 'Дальше' : 'Назад', go: 'map'},
   ],
 });
@@ -15115,7 +15118,7 @@ S.ustye = g => ({
       if (r.ok) { C.giveXP(g, 450, 'морской обычай'); C.note(g, `${r.hero.name} бросает в воду серебряную чашу с вином и говорит старые слова. Полозиха берёт дар — и уводит своих вверх по Гнилице.`); return 'ustye_after'; }
       C.note(g, 'Полозиха взяла дар, но из устья не ушла: видно, здешние воды старых обычаев не помнят.'); return 'ustye'; }},
     {t: 'Взять у Нико припасов', if: g => g.flags.ship && !g.flags.niko_gift, do: g => { g.flags.niko_gift = 1; C.alive(g).forEach(h => h.inv.push('zele_lecheniya')); C.note(g, 'Нико раздал по склянке: «Со скидкой, которой не было».'); return 'ustye'; }},
-    {t: 'Отдохнуть на корабле', if: g => g.flags.ship, do: g => { C.rest(g, true); C.note(g, 'Ночь в каюте Нико: качает, зато сухо и тепло, и к утру раны затягиваются.'); return 'ustye'; }},
+    {t: 'Отдохнуть на корабле', if: g => g.flags.ship, do: g => { C.restStory(g, true); C.note(g, 'Ночь в каюте Нико: качает, зато сухо и тепло, и к утру раны затягиваются.'); return 'ustye'; }},
     {t: 'На болото', go: 'map'},
   ],
 });
@@ -15227,7 +15230,7 @@ S.kostnitsa = g => ({title: 'Костница', bg: 'cellar', art: 'kurgan_hall'
       if (r.ok) { C.giveXP(g, 600, 'тенью за мёртвыми'); return 'kostnitsa_hod'; } C.note(g, `Под ногой хрустнула кость (${r.total} против ${r.dc}). Носильщики разом поставили чаши на пол.`); return kostBattle(g, 'foe'); }},
     {t: 'Приказать мёртвым вести', if: g => !g.flags.hod && !g.flags.kost_prikaz && (magicNav(g) || gordeyHere(g) || mirakHere(g)), do: g => { g.flags.kost_prikaz = 1; C.pass(g, 2); const r = check(g, 'int', 'Грамота', gordeyHere(g) || mirakHere(g) ? 12 : 15);
       if (r.ok) { C.giveXP(g, 600, 'голос для мёртвых'); C.note(g, 'Носильщик останавливается, поворачивает пустое лицо — и идёт впереди, показывая дорогу.'); return 'kostnitsa_hod'; } C.note(g, `Мёртвые узнали чужой голос (${r.total} против ${r.dc}).`); return kostBattle(g, 'foe'); }},
-    {t: 'Переждать в нише и перевести дух', if: g => C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.rest(g, false); C.pass(g, 1); C.note(g, 'Отряд переводит дух в пустой нише, между двумя черепами. Носильщики проходят мимо, не глядя.'); return 'kostnitsa'; }},
+    {t: 'Переждать в нише и перевести дух', if: g => C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.restStory(g, false); C.pass(g, 1); C.note(g, 'Отряд переводит дух в пустой нише, между двумя черепами. Носильщики проходят мимо, не глядя.'); return 'kostnitsa'; }},
     {t: 'Назад', go: 'map'},
   ]});
 const kostBattle = (g, ambush) => ({battle: {title: 'Костница', foes: pack(g, 'kost_strazh', 'kost_strazh', ['kostyak', 'mertvyak', 'kostyak', 'navya_golova', 'mertvyak', 'kostyak', 'naviy_duh'], 1.05), field: C.fieldFor('kurgan'), ambush, xpBonus: 700, win: 'kostnitsa_hod', lose: 'otstup_akropol'}});
@@ -16247,7 +16250,7 @@ const hubChoices = (id, lodge) => [
   {t: 'Позвать Беовульфа', if: g => st(g) >= 1 && hireOk(g, 'beowulf'), do: g => hireGo(g, 'beowulf', id)},
   {t: 'Позвать Сигурда', if: g => st(g) >= 1 && hireOk(g, 'sigurd'), do: g => hireGo(g, 'sigurd', id)},
   {t: lodge ? 'Расспросить в корчме, что слышно в краю' : 'Послать за вестями', if: g => st(g) >= 1 && st(g) < 3 && g.day < ZERO && g.flags.rasspros !== g.day, do: g => { g.flags.rasspros = g.day; C.pass(g, 1); if (!hear(g, 1, lodge ? 'В корчме говорят' : 'Гонец приносит')) C.note(g, 'Нового ничего: всё, что говорят, вы уже знаете.'); return id; }},
-  {t: lodge ? 'Заночевать (3 см на каждого)' : 'Отдохнуть у огня', do: g => { if (lodge) C.lodge(g, 30, camp.map.nodes[g.loc] ? camp.map.nodes[g.loc].name : 'Ночлег'); else { C.rest(g, true); C.note(g, 'Ночь у огня проходит тихо. К утру раны затянулись, и сила снова при вас.'); } return id; }},
+  {t: lodge ? 'Заночевать (3 см на каждого)' : 'Отдохнуть у огня', do: g => { if (lodge) C.lodge(g, 30, camp.map.nodes[g.loc] ? camp.map.nodes[g.loc].name : 'Ночлег'); else { C.restStory(g, true); C.note(g, 'Ночь у огня проходит тихо. К утру раны затянулись, и сила снова при вас.'); } return id; }},
   {t: 'Купить припасов', if: g => !!lodge, do: () => ({shop: true, back: id})},
   {t: 'Довести дело до конца', if: g => !!g.flags.ending && !g.ended, go: 'epilogue'},
 ];
@@ -16718,7 +16721,7 @@ S.chasha_2 = g => ({
     {t: 'Прочесть знаки и пройти по ним', if: g => !g.flags.chasha_znaki, do: g => { g.flags.chasha_znaki = 1; const r = check(g, 'int', 'Знахарство', 16);
       if (r.ok) { C.giveXP(g, 900, 'велесские знаки'); C.note(g, `${r.hero.name} читает знаки вслух — шёпотом, по-велесски — и ведёт отряд, как по льду.`); return 'chasha_3'; }
       C.note(g, `Не тот знак (${r.total} против ${r.dc}). Пол вспыхивает, и из света встают те, кого держали капища.`); return {battle: {title: 'Знаки на полу', foes: C.fit(g, ['bes_ratnik', 'bes_sotnik', 'bes_krylatyy', 'bes_ratnik', 'bes_styagovik', 'bes_sotnik', 'bes_ratnik'], 1.3, mn2(g)), field: C.fieldFor('caves'), ambush: 'foe', xpBonus: 800, win: 'chasha_3', lose: 'chasha_otstup'}}; }},
-    {t: 'Перевести дух в сторожке, пока никто не хватился', if: g => !g.flags.chasha_dux, do: g => { g.flags.chasha_dux = 1; C.rest(g, false); C.pass(g, 1); C.note(g, 'Четверть дня в сторожке над Залом: перевязались, отдышались. Снизу тянет теплом, как от печи.'); return 'chasha_2'; }},
+    {t: 'Перевести дух в сторожке, пока никто не хватился', if: g => !g.flags.chasha_dux, do: g => { g.flags.chasha_dux = 1; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Четверть дня в сторожке над Залом: перевязались, отдышались. Снизу тянет теплом, как от печи.'); return 'chasha_2'; }},
     {t: 'Идти напролом, по знакам', do: g => ({battle: {title: 'Знаки на полу', foes: C.fit(g, ['bes_ratnik', 'bes_sotnik', 'bes_krylatyy', 'bes_ratnik', 'bes_styagovik', 'bes_sotnik', 'bes_ratnik', 'bes_krylatyy'], 1.4, mn2(g)), field: C.fieldFor('caves'), xpBonus: 800, win: 'chasha_3', lose: 'chasha_otstup'}})},
   ],
 });
@@ -17088,7 +17091,7 @@ place('perun', g => {
         if (r.ok) { C.giveXP(g, 900, 'слово у дуба'); return 'r_vlad_after'; } C.note(g, `Влад качает головой (${r.total} против ${r.dc}): «Слова я слышал. Остаётся сталь»`); return 'perun'; }},
       {t: 'Принять Божий суд — поединок под дубом', if: g => vlad, do: g => ({battle: {title: 'Суд поединком', foes: pack(g, 'vlad_sud', 'vlad_sud_m', ['obetnik6', 'obetnik6', 'obetnik6', 'obetnik6', 'obetnik6', 'obetnik6', 'obetnik6'], 1.8), field: C.fieldFor('shrine'), xpBonus: 1000, win: 'r_vlad_after', lose: 'req_lost'}})},
       {t: 'Начать суд у дуба', if: g => oko && st(g) >= 1 && st(g) < 4 && ready(g), go: 'kanun'},
-      {t: 'Встать лагерем у дуба и ждать вестей', if: g => oko && st(g) >= 1 && st(g) < 3 && !ready(g), do: g => { C.rest(g, true); C.note(g, 'Ночь у Перунова дуба. Огонь на камне горит, хранители не гонят.'); return 'perun'; }},
+      {t: 'Встать лагерем у дуба и ждать вестей', if: g => oko && st(g) >= 1 && st(g) < 3 && !ready(g), do: g => { C.restStory(g, true); C.note(g, 'Ночь у Перунова дуба. Огонь на камне горит, хранители не гонят.'); return 'perun'; }},
       {t: 'Уйти', go: 'map'},
     ],
   };
@@ -17325,7 +17328,7 @@ S.kanun = g => ({
     {t: 'Попросить у старых богов последней силы', need: {cls: ['volhv', 'zhrets']}, if: g => !g.flags.bogi_tried, xp: 400, do: g => { g.flags.bogi_tried = 1; g.flags.bogi = 1; C.alive(g).concat(g.mercs).forEach(h => { h.power = R.powerMax(h); }); C.note(g, 'Старые боги отвечают — тихо, в последний раз: огонь в костре на миг становится выше человеческого роста, и каждый чувствует, как в нём снова поднимается сила.'); return 'kanun'; }},
     {t: 'Спеть перед боем', need: {cls: ['guslyar']}, if: g => !g.flags.pesn_tried, xp: 400, do: g => { g.flags.pesn_tried = 1; g.flags.pesn = 1; C.note(g, 'Песнь о шести делах саги — от Мёртвой воды до этой ночи. Люди слушают, и у них прямеют спины.'); return 'kanun'; }},
     {t: 'Открыть унесённую чашу — вернуть огонь земле', if: g => !!g.flags.chasha_vzyata && !g.flags.chasha_open, xp: 300, do: g => { g.flags.chasha_open = 1; g.flags.faith = (g.flags.faith || 50) - 2; C.note(g, `Из чаши поднимается огонь ${SHR[g.flags.chasha_bog || 'hors'][1]} — бледный, как зимнее солнце, — и уходит в снег. Там, куда он ушёл, нечисть в Коляду ступать не сможет.`); return 'kanun'; }},
-    {t: 'Выспаться перед рассветом', if: g => !g.flags.kanun_rest && C.alive(g).some(h => h.hp < h.hpMax), do: g => { g.flags.kanun_rest = 1; C.rest(g, true); C.note(g, 'Вы спите урывками, по очереди, у костров. Сон короткий, но к рассвету раны затянулись.'); return 'kanun'; }},
+    {t: 'Выспаться перед рассветом', if: g => !g.flags.kanun_rest && C.alive(g).some(h => h.hp < h.hpMax), do: g => { g.flags.kanun_rest = 1; C.restStory(g, true); C.note(g, 'Вы спите урывками, по очереди, у костров. Сон короткий, но к рассвету раны затянулись.'); return 'kanun'; }},
     {t: g => g.entry === 'oko' ? 'Начать суд' : 'Выйти навстречу рассвету', do: g => g.entry === 'oko' ? 'sud' : finalBattle(g, g.entry)},
   ],
 });
@@ -17386,7 +17389,7 @@ C.SETUPS.sud_final = (S, g) => {
 S.kanun_lose = g => ({
   title: 'Отступили', bg: 'road', art: 'road',
   lines: [L('n', 'Отступили — не разбиты, но отброшены. Враг тоже считает своих. До полудня есть время перевязать раны и встать снова.')],
-  onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.rest(g, false); },
+  onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.restStory(g, false); },
   choices: [{t: 'Снова встать', go: 'kanun'}],
 });
 
@@ -18998,7 +19001,7 @@ S.hall = {
     if (C.hasMerc(g, 'sergiy')) out.push(L('n', 'Брат Сергий что-то быстро пишет углём на дощечке.'));
     return out;
   },
-  onEnter(g) { const F = g.flags; if (!F.ring_done) { C.rest(g, false); C.note(g, 'Сухое кольцо пройдено. У порога нижнего зала отряд перевёл дух и перевязал раны.'); } F.ring_done = 1; if (st(g) < 5) g.quests.main.stage = 5; },
+  onEnter(g) { const F = g.flags; if (!F.ring_done) { C.restStory(g, false); C.note(g, 'Сухое кольцо пройдено. У порога нижнего зала отряд перевёл дух и перевязал раны.'); } F.ring_done = 1; if (st(g) < 5) g.quests.main.stage = 5; },
   choices: [
     {t: 'К ложу князя', if: g => (g.flags.erm_beaten || g.flags.erm_ally) && !g.flags.knyaz_down, go: 'knyaz'},
     {t: 'Сразиться с Ермолаем, испившим воды', if: g => g.flags.erm_drank && !g.flags.erm_beaten, do: g => ermBattle(g, true)},
@@ -19020,7 +19023,7 @@ S.erm_down = {
   title: 'Сторож провала', bg: 'kurgan', art: 'kurgan_hall',
   lines: g => [L('n', g.flags.erm_drank ? 'Ермолай падает на сухое ложе, и изо рта у него течёт чёрная вода — обратно в выемку. Её там снова на палец.' : 'Ермолай на коленях, посох сломан. Он смотрит не на вас — на ложе князя.'),
     L('lo_ermolay', 'Двадцать лет сторожил... Ну, держите теперь сами, раз взялись. Слышите? Он встаёт.')],
-  onEnter(g) { const F = g.flags; F.erm_beaten = 1; C.rest(g, false); C.note(g, 'Ермолай повержен. Отряд перевёл дух — но только на мгновение: ложе князя затрещало.'); },
+  onEnter(g) { const F = g.flags; F.erm_beaten = 1; C.restStory(g, false); C.note(g, 'Ермолай повержен. Отряд перевёл дух — но только на мгновение: ложе князя затрещало.'); },
   choices: [{t: 'К ложу князя', go: 'knyaz'}],
 };
 S.knyaz = {
@@ -19709,7 +19712,7 @@ S.dub = g => ({
     {t: g => g.day >= KOL ? 'Встать у дуба в ночь Коляды' : 'Назначить ночь у дуба', if: g => ready(g), go: 'kanun'},
     {t: 'Снова на поляну — ночь ещё не кончилась', if: g => st(g) === 4, go: 'kanun'},
     {t: 'К стволу — гром ждёт ответа', if: g => st(g) === 5 && !g.flags.ending, go: 'gromy'},
-    {t: 'Переночевать у корней', if: g => st(g) >= 2 && st(g) < 4, do: g => { C.rest(g, true); C.note(g, 'Ночь у дуба. Во сне гремело, хотя небо было чистое.'); return 'dub'; }},
+    {t: 'Переночевать у корней', if: g => st(g) >= 2 && st(g) < 4, do: g => { C.restStory(g, true); C.note(g, 'Ночь у дуба. Во сне гремело, хотя небо было чистое.'); return 'dub'; }},
     {t: 'На тропу', go: 'map'},
   ],
 });
@@ -19927,7 +19930,7 @@ S.vyselki = g => ({
         C.note(g, `${r.hero.name}: мужики мнутся (${r.total} против ${r.dc}). «Серебро взято. Как вернёшь — так и откажемся».`); return 'vyselki'; }},
     {t: 'Вернуть князю серебро за артель (10 зм)', who: 'ld_budimir', if: g => !g.flags.artel && g.purse >= 1000,
       do: g => { g.purse -= 1000; g.flags.artel = 'otkaz'; C.prince(g, 'nolgrim', 1); C.note(g, 'Будимир везёт князю его серебро — ваше, если честно. Артель к дубу не пойдёт.'); return 'vyselki'; }},
-    {t: 'Отдохнуть у Будимира', if: g => g.flags.artel === 'otkaz', do: g => { C.rest(g, true); C.note(g, 'Ночь в Выселках. Щи, баня, сеновал — и тишина, какой в Коровине не бывает.'); return 'vyselki'; }},
+    {t: 'Отдохнуть у Будимира', if: g => g.flags.artel === 'otkaz', do: g => { C.restStory(g, true); C.note(g, 'Ночь в Выселках. Щи, баня, сеновал — и тишина, какой в Коровине не бывает.'); return 'vyselki'; }},
     {t: 'На дорогу', go: 'map'},
   ]});
 
@@ -20821,7 +20824,7 @@ S.chumnoy = g => {
       {t: 'Подойти к старику у окна', if: g => st(g) >= 1 && !g.flags.ieronim && !g.flags.ieronim_dead, go: 'le_ieronim'},
       {t: 'Отдать пробу из жилы', if: g => g.flags.proba && g.flags.clue_mirak && !g.flags.brew_day && !g.flags.key_voda, do: g => { g.flags.brew_day = g.day + 2; C.note(g, 'Пробу из жилы поставили на серебро с полынью. Лекарь велит не трогать её две ночи: за это время вода повернёт вспять.'); return 'chumnoy'; }},
       {t: 'Забрать обратную воду', if: g => g.flags.brew_day && g.day >= g.flags.brew_day && !g.flags.key_voda, go: 'le_voda'},
-      {t: 'Отлежаться в Мираковом доме', if: g => g.flags.clue_mirak, do: g => { C.rest(g, true); C.note(g, 'Отвар горький, нары жёсткие, но к утру раны затянулись.'); return 'chumnoy'; }},
+      {t: 'Отлежаться в Мираковом доме', if: g => g.flags.clue_mirak, do: g => { C.restStory(g, true); C.note(g, 'Отвар горький, нары жёсткие, но к утру раны затянулись.'); return 'chumnoy'; }},
       {t: 'Дальше', go: 'map'},
     ],
   };
@@ -21082,7 +21085,7 @@ S.stan = g => ({
       do: g => { g.flags.slovo_try = g.day; C.pass(g, 1); const r = C.bestCheck(g, 'wis', 'Знахарство', 13); g.lastCheck = r;
         if (r.ok) { g.flags.zov = 'krov'; C.giveXP(g, 350, 'слово порога'); giveKey(g, 'key_zov', `${r.hero.name} знает слово порога: старая кровь отозвалась.`); return next(g, 'stan'); }
         C.note(g, `Слово не легло на язык (${r.total} против ${r.dc}). «Завтра, — говорит Милава. — Если будет завтра»`); return 'stan'; }},
-    {t: 'Отдохнуть у огня', do: g => { C.rest(g, true); C.note(g, 'Ночь в лесном стане проходит у костра. Огонь дымит и не горит зелёным, но греет, а ведуньи до утра поют над ранеными вполголоса.'); return 'stan'; }},
+    {t: 'Отдохнуть у огня', do: g => { C.restStory(g, true); C.note(g, 'Ночь в лесном стане проходит у костра. Огонь дымит и не горит зелёным, но греет, а ведуньи до утра поют над ранеными вполголоса.'); return 'stan'; }},
     {t: 'На тропу', go: 'map'},
   ],
 });
@@ -21256,7 +21259,7 @@ S.khram = g => {
         do: g => { g.flags.descent = g.flags.hod || 'sila'; const z = g.flags.hod === 'znak' || g.flags.hod === 'pass';
           return {battle: {title: 'Усыпальница епископов', main: 1, foes: fitM(g, CRYPT(g), z ? 1.05 : 1.15, 1), allies: g.flags.hod === 'znak' ? ['le_vlad_a'] : [], field: C.fieldFor('kurgan'), ambush: z ? 'party' : null, xpBonus: 500, win: 'kolodets', lose: 'verkh'}}; }},
       {t: 'Спуститься к колодцу', if: g => g.flags.boss && !g.ended, go: 'kolodets_after'},
-      {t: 'Перевести дух в притворе', if: g => g.flags.papert && !g.flags.boss && g.flags.pritvor !== g.day, do: g => { g.flags.pritvor = g.day; C.rest(g, false); C.pass(g, 1); C.note(g, 'Перевязали раны в притворе, прислушиваясь к воде под полом.'); return 'khram'; }},
+      {t: 'Перевести дух в притворе', if: g => g.flags.papert && !g.flags.boss && g.flags.pritvor !== g.day, do: g => { g.flags.pritvor = g.day; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Перевязали раны в притворе, прислушиваясь к воде под полом.'); return 'khram'; }},
       {t: 'Назад', go: 'map'},
     ],
   };
@@ -21297,7 +21300,7 @@ S.kolodets = g => ({
       do: g => ({battle: {title: 'Святой Аврелий', main: 1, foes: lead(g, 'le_avrely', DEAD(g), g.flags.perenos ? 1.1 : 1.0),
         allies: [g.flags.hod === 'znak' ? 'le_vlad_a' : null, mirakHere(g) && g.flags.clue_mirak ? 'le_mirak_a' : null, g.flags.zvana === 1 && !C.hasMerc(g, 'zvana') ? 'le_milava_a' : null].filter(Boolean),
         field: C.fieldFor('kurgan'), ambush: ['plan', 'mokry'].includes(g.flags.descent) ? 'party' : null, xpBonus: 1500, win: 'kolodets_after', lose: 'verkh', setupKey: 'le_edvin_boss'}})},
-    {t: 'Перевести дух на ступенях', if: g => !g.flags.boss && g.flags.kol_rest !== g.day, do: g => { g.flags.kol_rest = g.day; C.rest(g, false); C.pass(g, 1); C.note(g, 'Перевели дух на ступенях. Внизу ждут — и не торопятся.'); return 'kolodets'; }},
+    {t: 'Перевести дух на ступенях', if: g => !g.flags.boss && g.flags.kol_rest !== g.day, do: g => { g.flags.kol_rest = g.day; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Перевели дух на ступенях. Внизу ждут — и не торопятся.'); return 'kolodets'; }},
     {t: 'Решить, куда уйдёт колодец', if: g => g.flags.boss, go: 'kolodets_after'},
   ],
 });
@@ -21340,7 +21343,7 @@ S.kolodets_after = g => ({
 function fightRegin(g, side) {
   g.flags.want = side;
   if (!reginHere(g)) return finish(g, side);
-  C.rest(g, false);
+  C.restStory(g, false);
   return {battle: {title: 'Палата у колодца', main: 1, foes: lead(g, 'le_regin', MEN(g), 0.65), field: C.fieldFor('kurgan'), xpBonus: 600, win: 'le_regin_beaten', lose: 'le_regin_won', place: 'Колодезный зал'}};
 }
 S.le_regin_beaten = g => ({
@@ -21352,7 +21355,7 @@ S.le_regin_beaten = g => ({
 S.le_regin_won = g => ({
   title: 'Ковчег', bg: 'kurgan', art: 'edvin_kolodets',
   lines: [L('n', 'Вас оттесняют к стене. Латники поднимают святого — он не сопротивляется — и кладут в ковчег. Двенадцать замков щёлкают один за другим. Колодец выдыхает, и выдох уходит туда, в серебро.'), L('le_regin', 'Вот и всё. Свет взял своё. Ступайте наверх — вам там больше нечего делать. Нам — есть.')],
-  onEnter(g) { g.flags.oko_forced = 1; C.rest(g, false); },
+  onEnter(g) { g.flags.oko_forced = 1; C.restStory(g, false); },
   choices: [{t: 'Дальше', do: g => finish(g, 'oko')}],
 });
 function finish(g, side) {
@@ -21963,7 +21966,7 @@ S.stavka = g => {
       {t: 'Подойти к старому Торвальду', if: g => st(g) === 2 && torvaldAlive(g) && !g.flags.torvald_kurgan && !g.flags.torvald_asked, bot: 'side', go: 'torvald'},
       {t: 'Сказать на тинге, отчего рода режут друг друга', if: g => st(g) === 2 && !!g.flags.razgadka && !g.flags.k_mir && g.day >= (g.flags.zakon_next || 0), bot: 'alt', go: 'zakon'},
       {t: 'Вызвать на хольмганг Кетиля Медвежью Шкуру', if: g => st(g) === 2 && !g.flags.k_mir && g.day >= (g.flags.holm_next || 0), bot: 'alt', go: 'holmgang'},
-      {t: 'Отдохнуть в длинном доме (до утра)', if: g => st(g) >= 1, do: g => { C.rest(g, true); C.note(g, 'Ночь в длинном доме владычицы. Огонь в очаге не гаснет до утра — за ним следят по очереди.'); return 'stavka'; }},
+      {t: 'Отдохнуть в длинном доме (до утра)', if: g => st(g) >= 1, do: g => { C.restStory(g, true); C.note(g, 'Ночь в длинном доме владычицы. Огонь в очаге не гаснет до утра — за ним следят по очереди.'); return 'stavka'; }},
       {t: 'На тропу', go: 'map', bot: 'leave'},
     ]};
 };
@@ -22271,8 +22274,8 @@ S.svyat = g => ({
     {t: 'Спуститься к сердцу горы', if: g => ready(g), bot: 'main', do: g => {
       if (g.flags.k_put) { C.pass(g, 2); C.note(g, g.flags.k_put === 'opis' ? 'Отряд идёт по чертежу из описи Ока, обходя обвалы, и выходит к самому сердцу.' : g.flags.k_put === 'stariki' ? 'Сто сорок ступеней, уступ с нишей для фонаря, потом ещё сто — всё так, как говорил Гаути. Старик не ошибся ни в одной.' : 'Лестница жрецов из штрека выводит прямо к сердцу.'); return 'serdce_pre'; }
       C.pass(g, 4); return war(g, {title: 'Холодная жила', main: true, foes: fit(g, ['lt_kamen', 'lt_led', 'lt_zhelez', 'lt_led', 'lt_kamen'], DIFF.key, 2), field: C.fieldFor('caves', true), xpBonus: 700, win: 'serdce_pre', lose: 'podvorye'}); }},
-    {t: 'Ждать у провала (сутки)', if: g => waiting(g), bot: 'main', do: g => { C.pass(g, 4); C.rest(g, true); C.note(g, 'Сутки у колонн святилища. Камень за жертвенником теплеет; к ночи по нему бежит трещина.'); return 'svyat'; }},
-    {t: 'Отдохнуть у колонн (четверть дня)', if: g => !g.flags.svyat_rest, do: g => { g.flags.svyat_rest = 1; C.rest(g, false); C.pass(g, 1); return 'svyat'; }},
+    {t: 'Ждать у провала (сутки)', if: g => waiting(g), bot: 'main', do: g => { C.pass(g, 4); C.restStory(g, true); C.note(g, 'Сутки у колонн святилища. Камень за жертвенником теплеет; к ночи по нему бежит трещина.'); return 'svyat'; }},
+    {t: 'Отдохнуть у колонн (четверть дня)', if: g => !g.flags.svyat_rest, do: g => { g.flags.svyat_rest = 1; C.restStory(g, false); C.pass(g, 1); return 'svyat'; }},
     {t: 'Назад', go: 'map', bot: 'leave'},
   ]});
 /* перед сердцем: кто пришёл следом */
@@ -23022,7 +23025,7 @@ S.lb_zastava = g => ({title: 'Застава у гати', bg: 'road', art: 'ash
     {t: 'Выкупить Ярину у писаря (8 зм)', if: g => g.flags.yar === 'captive' && g.purse >= 800 && !g.flags.yar_vykup, do: g => { g.flags.yar_vykup = 1; const r = check(g, 'cha', 'Торговля', 12);
       if (r.ok) { g.purse -= 800; C.note(g, `Писарь пересчитал серебро дважды и записал: «Ведьма умерла в клетке от лихорадки». ${r.hero.name} вывел Ярину за частокол в сумерках.`); return 'lb_yar_free'; }
       C.note(g, `Писарь побледнел и отказался: «Книжник считает её каждое утро» (${r.total} против ${r.dc}).`); return 'lb_zastava'; }},
-    {t: 'Отдохнуть у костра стражи', do: g => { C.rest(g, true); C.note(g, 'Ночь у костра заставы. Ратники спят по очереди, привязав себя к лавкам. На всякий случай.'); return 'lb_zastava'; }},
+    {t: 'Отдохнуть у костра стражи', do: g => { C.restStory(g, true); C.note(g, 'Ночь у костра заставы. Ратники спят по очереди, привязав себя к лавкам. На всякий случай.'); return 'lb_zastava'; }},
     {t: 'Уйти', go: 'map'},
   ]});
 const zastBattle = g => ({battle: {title: 'Застава у гати', foes: C.fit(g, ['lb_ratnik', 'lb_stragnik', 'lb_kanc', 'lb_ratnik', 'lb_stragnik', 'lb_ratnik'], 0.95, nUs(g) <= 1 ? 1 : 2), field: C.fieldFor('village'), setupKey: 'lb_solo', xpBonus: 500, win: 'lb_yar_free', lose: 'lb_otstup_griva'}});
@@ -23049,7 +23052,7 @@ S.lb_istok = g => ({title: 'Красный ключ', bg: 'shrine', art: 'shrine
       if (C.MERC_ROOM(g) > 0) C.joinMerc(g, 'yarina'); C.note(g, 'Ярина ушла с Красного ключа.' + (C.hasMerc(g, 'yarina') ? ' Идёт с отрядом — в чужом платке, под чужим именем.' : ' Живёт у Ракиты под видом тётки из Выселок.')); return 'lb_istok'; }},
     {t: 'Уговорить её уйти в топь, где Око не найдёт', if: g => !g.flags.yar && !g.flags.istok_razed, do: g => { g.flags.yar = 'hidden'; C.giveXP(g, 200, 'ведунья укрыта'); C.note(g, 'Ярина ушла в топь, на сухой остров, о котором знает одна она. Огонь на ключе оставила под берестой. «Позовёте — услышу. Через Ракиту».'); return 'lb_istok'; }},
     {t: 'Отвести Ярину на заставу, как велело Око', if: g => !g.flags.yar && !g.flags.istok_razed, go: 'lb_yar_dan'},
-    {t: 'Поклониться огню и отдохнуть у камня', if: g => !g.flags.istok_razed && !g.flags.yar_given, do: g => { C.rest(g, true); C.alive(g).concat(g.mercs).forEach(h => { h.power = R.powerMax(h); }); C.note(g, 'Ночь у последнего огня болота. Спится легко, первый раз за много дней, и к утру сила возвращается вся, до капли.'); return 'lb_istok'; }},
+    {t: 'Поклониться огню и отдохнуть у камня', if: g => !g.flags.istok_razed && !g.flags.yar_given, do: g => { C.restStory(g, true); C.alive(g).concat(g.mercs).forEach(h => { h.power = R.powerMax(h); }); C.note(g, 'Ночь у последнего огня болота. Спится легко, первый раз за много дней, и к утру сила возвращается вся, до капли.'); return 'lb_istok'; }},
     {t: 'Уйти', go: 'map'},
   ]});
 S.lb_yar_dan = g => ({title: 'Ведьма для Ока', bg: 'road', art: 'ashes_zastava',
@@ -23086,7 +23089,7 @@ S.lb_akropol = g => ({title: 'Акрополь', bg: 'kurgan', art: 'edvin_nizh'
       if (r.ok) { g.flags.hod = 'tropa'; C.giveXP(g, 600, 'тропа сонных'); return 'lb_tropa'; }
       C.note(g, `Сонные обернулись разом, все семеро, — с открытыми глазами (${r.total} против ${r.dc}). Из колодца поднялись тени.`);
       return {battle: {title: 'Тропа сонных', foes: fitM(g, ['lb_ten_sna', 'lb_ten_sna_m', 'lb_ten_sna', 'lb_ten_sna_m', 'lb_ten_sna'], 1.0), field: C.fieldFor('kurgan', true), ambush: 'foe', setupKey: 'lb_solo', xpBonus: 500, win: 'lb_tropa', lose: 'lb_otstup_griva'}}; }},
-    {t: 'Перевести дух на ступенях', if: g => C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.rest(g, false); C.pass(g, 1); C.note(g, 'Посидели на ступенях, перевязали раны, перевели дух. Спать не лёг никто: у этого колодца засыпать страшно.'); return 'lb_akropol'; }},
+    {t: 'Перевести дух на ступенях', if: g => C.alive(g).some(h => h.hp < h.hpMax), do: g => { C.restStory(g, false); C.pass(g, 1); C.note(g, 'Посидели на ступенях, перевязали раны, перевели дух. Спать не лёг никто: у этого колодца засыпать страшно.'); return 'lb_akropol'; }},
     {t: 'Вниз, в сухие галереи', if: g => st(g) >= 2, go: 'map'},
     {t: 'Уйти с площади', go: 'map'},
   ]});
@@ -23239,7 +23242,7 @@ S.lb_posad = g => ({title: 'Нижний посад', bg: 'cellar', art: 'ashes_
     {t: 'Отдать посаду хлеб и соль', if: g => has(g, 'lb_hleb') && !g.flags.posad_slovo && g.flags.kult === 'talk', xp: 600, do: g => { take(g, 'lb_hleb'); posadSlovo(g, 'hleb'); return 'lb_posad_slovo'; }},
     {t: 'Напомнить посаду старое слово, данное двенадцать лет назад', if: g => g.flags.kult === 'talk' && !g.flags.posad_slovo && ['soyuz', 'up'].includes(posadOld(g)), xp: 500, do: g => { posadSlovo(g, 'staroe'); return 'lb_posad_slovo'; }},
     {t: 'К храму девяти', if: g => posadFriend(g), go: 'lb_hram'},
-    {t: 'Переночевать у Векши', if: g => posadFriend(g), do: g => { C.rest(g, true); C.note(g, 'Ночь в посаде: грибная похлёбка, тёплые камни. Векша сидит у двери до утра, чтобы никто не уснул навсегда.'); return 'lb_posad'; }},
+    {t: 'Переночевать у Векши', if: g => posadFriend(g), do: g => { C.restStory(g, true); C.note(g, 'Ночь в посаде: грибная похлёбка, тёплые камни. Векша сидит у двери до утра, чтобы никто не уснул навсегда.'); return 'lb_posad'; }},
     {t: 'Дальше, к нижней лестнице', if: g => !!g.flags.kult, do: g => { setStage(g, 4, 'Посад позади. Ниже, в темноте, лежат Зал жил и Костница.'); return 'map'; }},
     {t: 'Назад', if: g => !g.flags.kult, go: 'map'},
   ]});
@@ -23977,7 +23980,7 @@ const hubChoices = (id, lodge) => [
   {t: 'Позвать Хальгу', if: g => st(g) >= 1 && hireOk(g, 'halga'), do: g => hireGo(g, 'halga', id)},
   {t: 'Позвать Сивого, бывшего ловчего', if: g => st(g) >= 1 && hireOk(g, 'sivyy'), do: g => hireGo(g, 'sivyy', id)},
   {t: lodge ? 'Расспросить в корчме, что слышно' : 'Поговорить у огня, что слышно в краю', if: g => st(g) >= 1 && st(g) < 3 && g.flags.rasspros !== g.day, do: g => { g.flags.rasspros = g.day; C.pass(g, 1); rumor(g); return id; }},
-  {t: lodge ? 'Заночевать (3 см на каждого)' : 'Отдохнуть у огня', do: g => { if (lodge) C.lodge(g, 30, camp.map.nodes[g.loc] ? camp.map.nodes[g.loc].name : 'Ночлег'); else { C.rest(g, true); C.note(g, 'Ночь у огня проходит спокойно. К утру раны стянулись, усталость отпустила, и чары снова слушаются рук.'); } return id; }},
+  {t: lodge ? 'Заночевать (3 см на каждого)' : 'Отдохнуть у огня', do: g => { if (lodge) C.lodge(g, 30, camp.map.nodes[g.loc] ? camp.map.nodes[g.loc].name : 'Ночлег'); else { C.restStory(g, true); C.note(g, 'Ночь у огня проходит спокойно. К утру раны стянулись, усталость отпустила, и чары снова слушаются рук.'); } return id; }},
   {t: 'Купить припасов', if: g => !!lodge, do: () => ({shop: true, back: id})},
   {t: 'Довести дело до конца', if: g => !!g.flags.ending && !g.ended, go: 'epilogue'},
 ];
@@ -24464,7 +24467,7 @@ S.kr_2 = g => ({
     {t: 'Прочесть звёздные знаки и пройти по ним', if: g => !g.flags.kr_znaki, do: g => { g.flags.kr_znaki = 1; const r = check(g, 'int', 'Грамота', C.who(g, {cls: ['knizhnik', 'chernets'], ppl: ['parnass', 'imperets']}) ? 14 : 16);
       if (r.ok) { C.giveXP(g, 1600, 'звёздные знаки'); C.note(g, `${r.hero.name} читает знаки, как читают долговую книгу, — от черты к черте. Сети висят смирно.`); return 'kr_3'; }
       C.note(g, `Не тот знак (${r.total} против ${r.dc}). Сети вздрагивают, и то, что в них, рвётся наружу.`); return {battle: {title: 'Пойманная Сила', foes: C.fit(g, ['ten_l', 'ogonek_l', 'navya_l', 'ten_l', 'ogonek_l', 'navya_l', 'ten_l'], 1.25 * ek(g), mn2(g)), field: C.fieldFor('caves'), ambush: 'foe', xpBonus: 3650, win: 'kr_3', lose: 'kr_otstup'}}; }},
-    {t: 'Перевести дух в караульне', if: g => !g.flags.kr_dux, do: g => { g.flags.kr_dux = 1; C.rest(g, false); C.pass(g, 1); C.note(g, 'В пустой караульне вы успеваете перевязать раны и перевести дух, пока сверху никто не хватился.'); return 'kr_2'; }},
+    {t: 'Перевести дух в караульне', if: g => !g.flags.kr_dux, do: g => { g.flags.kr_dux = 1; C.restStory(g, false); C.pass(g, 1); C.note(g, 'В пустой караульне вы успеваете перевязать раны и перевести дух, пока сверху никто не хватился.'); return 'kr_2'; }},
     {t: 'Идти напролом', do: g => ({battle: {title: 'Пойманная Сила', foes: C.fit(g, ['ten_l', 'ogonek_l', 'navya_l', 'ten_l', 'ogonek_l', 'navya_l', 'ten_l', 'upyr_l'], 1.35 * ek(g), mn2(g)), field: C.fieldFor('caves'), xpBonus: 3650, win: 'kr_3', lose: 'kr_otstup'}})},
   ],
 });
@@ -24735,7 +24738,7 @@ S.kanun = g => ({
     {t: 'Попросить старых богов о последней силе', need: {cls: ['volhv', 'zhrets']}, if: g => !g.flags.bogi_tried, xp: 400, do: g => { g.flags.bogi_tried = 1; g.flags.bogi = 1; C.alive(g).concat(g.mercs).forEach(h => { h.power = R.powerMax(h); }); C.note(g, 'Старые боги отвечают — тихо, как сквозь вату. В последний раз.'); return 'kanun'; }},
     {t: 'Спеть Дедову песнь', need: {cls: ['guslyar']}, if: g => !g.flags.pesn_tried, xp: 400, do: g => { g.flags.pesn_tried = 1; g.flags.pesn = 1; C.note(g, 'Песнь про мёртвых, что приходят к порогу. Её подхватывают в овраге — и свои, и, кажется, чужие.'); return 'kanun'; }},
     {t: 'Позвать мёртвых постоять рядом', need: {cls: ['charovnik', 'vedmak']}, if: g => !g.flags.dedy_tried, xp: 400, do: g => { g.flags.dedy_tried = 1; g.flags.dedy = 1; C.note(g, 'Вы зовёте — и в овраге становится теснее. Никого не видно, но факелы ловцов клонятся, будто их задевают плечами.'); return 'kanun'; }},
-    {t: 'Выспаться перед полуночью', if: g => !g.flags.kanun_rest && C.alive(g).some(h => h.hp < h.hpMax), do: g => { g.flags.kanun_rest = 1; C.rest(g, false); C.note(g, 'Вы ненадолго засыпаете у ворот, прямо на холодных камнях. Сон короткий, а раны всё же затянуло.'); return 'kanun'; }},
+    {t: 'Выспаться перед полуночью', if: g => !g.flags.kanun_rest && C.alive(g).some(h => h.hp < h.hpMax), do: g => { g.flags.kanun_rest = 1; C.restStory(g, false); C.note(g, 'Вы ненадолго засыпаете у ворот, прямо на холодных камнях. Сон короткий, а раны всё же затянуло.'); return 'kanun'; }},
     {t: 'Встать с колдунами против охоты', if: g => !g.flags.fside && side(g) === 'torg', do: g => { g.flags.fside = 'nav'; turnNav(g); return 'kanun'; }},
     {t: 'Встать с ловцами у Ковчега', if: g => !g.flags.fside && side(g) === 'torg', do: g => { g.flags.fside = 'oko'; g.flags.side = 'oko'; return 'kanun'; }},
     {t: 'Встать между — пусть колдуны решат сами, без сетей', if: g => !g.flags.fside && side(g) === 'torg' && !g.flags.mid_tried, do: g => { g.flags.mid_tried = 1; const r = check(g, 'cha', 'Дипломатия', keys(g).length >= 3 ? 14 : 16);
@@ -24771,7 +24774,7 @@ C.SETUPS.navi_final = (S, g) => {
 S.kanun_lose = g => ({
   title: 'Отступили', bg: 'cellar', art: 'terak_peschera',
   lines: [L('n', (g.flags.final_lost || 0) >= 2 ? 'Вас отбросили к самому краю оврага в третий раз. До рассвета — час. Ещё раз встать вы сможете, но и только.' : 'Отброшены — не разбиты. Враг тоже считает своих. До рассвета есть время перевязать раны и встать снова.')],
-  onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.rest(g, false); },
+  onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.restStory(g, false); },
   choices: [{t: 'Снова встать', if: g => (g.flags.final_lost || 0) < 3, go: 'kanun'}, {t: 'Смотреть, как решат без вас', if: g => (g.flags.final_lost || 0) >= 3, go: 'itog_bez'}],
 });
 /* без отряда: решает тот, кто устоял */
@@ -24890,7 +24893,7 @@ S.ev_ogonek = {title: 'Огонёк', bg: 'road', art: 'ashes_noch',
   lines: [L('n', 'Ночью к костру выплывает из темноты огонёк — болотный, зеленоватый, с кулак величиной. Он садится на край котелка, как бабочка, и дрожит. Тусклый, едва живой.'),
     L('n', 'Огоньки, говорят, приходят к людям умирать — у тёплого.')],
   onEnter(g) { g.flags.ev_ev_ogonek = 1; },
-  choices: [{t: 'Посидеть с ним до утра', xp: 600, do: g => { C.rest(g, false); C.note(g, 'Огонёк гас медленно, всю ночь. Под утро на краю котелка осталась только роса.'); return 'map'; }},
+  choices: [{t: 'Посидеть с ним до утра', xp: 600, do: g => { C.restStory(g, false); C.note(g, 'Огонёк гас медленно, всю ночь. Под утро на краю котелка осталась только роса.'); return 'map'; }},
     {t: 'Накрыть его ладонями и отнести к воде', need: {cls: ['volhv', 'zhrets', 'charovnik', 'vedmak'], ppl: ['loss']}, xp: 400, do: g => { g.flags.ogonek_v_vodu = 1; C.note(g, 'У воды огонёк вспыхнул напоследок — ярко, как в старые годы, — и ушёл под воду. Где-то там, говорят, у них свои дороги.'); return 'map'; }},
     {t: 'Затоптать — к добру не светится', do: g => { g.flags.faith = (g.flags.faith || 50) + 1; C.note(g, 'Огонёк погас под сапогом без звука. Ночь стала темнее, чем была.'); return 'map'; }}]};
 S.ev_vedma = g => ({title: 'Беглянка', bg: 'road', art: 'road',
@@ -25391,7 +25394,7 @@ S.pz_r_kopateli = g => ({title: 'Ночная смена', bg: 'cellar', art: 't
     L('pz_tord', 'Оно не нас искало. Оно грелось. Подходило к каждому — и грелось, пока человек не остывал. А ко мне шло, шло... Я руки в снег сунул, чтоб холодные были. Оно и ушло.')],
   choices: [
     {t: 'Вывести Торда наверх, пока Пустой Дед не вернулся', bot: 'main', do: g => war(g, {title: 'Пустой Дед', main: true, foes: dedFoes(g), xpBonus: 1200, win: 'pz_r_turn', lose: 'pz_podvorye'})},
-    {t: 'Отдохнуть в рассечке, пока тихо (четверть дня)', if: g => g.flags.r_otdyh !== g.day, do: g => { g.flags.r_otdyh = g.day; C.rest(g, true); C.pass(g, 1); C.note(g, 'Четверть дня в рассечке, плечом к плечу с Тордом. Где-то выше по штольне медленно стучит камень о камень.'); return 'pz_r_kopateli'; }},
+    {t: 'Отдохнуть в рассечке, пока тихо (четверть дня)', if: g => g.flags.r_otdyh !== g.day, do: g => { g.flags.r_otdyh = g.day; C.restStory(g, true); C.pass(g, 1); C.note(g, 'Четверть дня в рассечке, плечом к плечу с Тордом. Где-то выше по штольне медленно стучит камень о камень.'); return 'pz_r_kopateli'; }},
     {t: 'Затаиться с Тордом в рассечке и переждать (Ловкость, 13)', bot: 'main', do: g => { const r = check(g, 'dex', 'Скрытность', 13);
       if (r.ok) { C.giveXP(g, 1000, 'тихо в рассечке'); C.note(g, 'Пустой Дед проходит мимо, так близко, что слышно, как внутри у него течёт и булькает. Уходит вверх, к теплу костров.'); return 'pz_r_turn'; }
       C.note(g, 'Кто-то из отряда задевает ногой брошенную кирку, и она звенит по камню на всю штольню. Пустой Дед медленно поворачивает голову к рассечке.'); return war(g, {title: 'Пустой Дед', main: true, foes: dedFoes(g), ambush: C.alive(g).length + g.mercs.length > 1 ? 'foe' : null, xpBonus: 1200, win: 'pz_r_turn', lose: 'pz_podvorye'}); }},
@@ -25456,7 +25459,7 @@ S.pz_stavka = g => {
       {t: 'На совет', if: g => st(g) === 1, bot: 'main', go: 'pz_sovet'},
       {t: 'Созвать тинг: пусть рода встанут над провалами', if: g => st(g) === 2 && !g.flags.k_zaslon && g.day >= (g.flags.ting_next || 0), bot: 'alt', go: 'pz_ting'},
       {t: 'Вызвать на хольмганг Кетиля Медвежью Шкуру', if: g => st(g) === 2 && !g.flags.k_zaslon && g.day >= (g.flags.holm_next || 0), bot: 'alt', go: 'pz_holmgang'},
-      {t: 'Отдохнуть в длинном доме (до утра)', if: g => st(g) >= 1, do: g => { C.rest(g, true); C.note(g, 'Ночь в длинном доме. Земляной пол тёплый, и спится плохо: снится, что кто-то большой ворочается под тобой.'); return 'pz_stavka'; }},
+      {t: 'Отдохнуть в длинном доме (до утра)', if: g => st(g) >= 1, do: g => { C.restStory(g, true); C.note(g, 'Ночь в длинном доме. Земляной пол тёплый, и спится плохо: снится, что кто-то большой ворочается под тобой.'); return 'pz_stavka'; }},
       {t: 'На тропу', go: 'map', bot: 'leave'},
     ]};
 };
@@ -25658,8 +25661,8 @@ S.pz_svyat = g => ({
     {t: 'Снять чешую с выеденных Дедов', if: g => st(g) === 2 && !g.flags.cheshuya, bot: g => g.flags.k_imya ? 'side' : 'alt', do: g => { C.pass(g, 1); return war(g, {title: 'Выеденные Деды', main: true, foes: fit(g, ['pz_ded', 'pz_ded_m', 'pz_navi', 'pz_ded_m', 'pz_ded', 'pz_polozenok'], DIFF.key * 0.9, 2), xpBonus: 1800, win: 'pz_cheshuya', lose: 'pz_podvorye'}); }},
     {t: g => `Положить ладонь на тёплый след (${shadowHero(g) ? shadowHero(g).name : 'тот, в ком тень'})`, if: g => st(g) === 2 && !!shadowHero(g) && !g.flags.ten_tried && !g.flags.k_imya, bot: 'alt', do: g => { g.flags.ten_tried = 1; const h = shadowHero(g); g.flags.ten_imya = h.name; C.giveXP(g, 1000, 'тень в крови'); return 'pz_ten_imya'; }},
     {t: 'Спуститься в провал, на Дно', if: g => ready(g), bot: 'main', do: g => { C.pass(g, 1); return 'pz_zhily'; }},
-    {t: 'Ждать у провала (сутки)', if: g => waiting(g), bot: 'main', do: g => { C.pass(g, 4); C.rest(g, true); C.note(g, 'Сутки у колонн святилища. Камень за жертвенником краснеет, как печной под; к ночи по нему бежит трещина.'); return 'pz_svyat'; }},
-    {t: 'Отдохнуть у колонн (четверть дня)', if: g => !g.flags.svyat_rest, do: g => { g.flags.svyat_rest = 1; C.rest(g, false); C.pass(g, 1); return 'pz_svyat'; }},
+    {t: 'Ждать у провала (сутки)', if: g => waiting(g), bot: 'main', do: g => { C.pass(g, 4); C.restStory(g, true); C.note(g, 'Сутки у колонн святилища. Камень за жертвенником краснеет, как печной под; к ночи по нему бежит трещина.'); return 'pz_svyat'; }},
+    {t: 'Отдохнуть у колонн (четверть дня)', if: g => !g.flags.svyat_rest, do: g => { g.flags.svyat_rest = 1; C.restStory(g, false); C.pass(g, 1); return 'pz_svyat'; }},
     {t: 'Наверх', go: 'map', bot: 'leave'},
   ]});
 S.pz_cheshuya = {title: 'Чешуя', bg: 'cellar', art: 'terak_peschera',
@@ -26591,7 +26594,7 @@ S.chumnoy = g => {
           return {battle: {title: 'Ночь в богадельне', main: 1, foes: fitM(g, RAKA(g), 1.05, 1), allies: ['lm_lek_a'], field: C.fieldFor('village', true), xpBonus: XP(g, 5), win: 'lm_lek_clue', lose: 'nizh'}}; }},
       {t: 'Отдать слёзы Раки', if: g => g.flags.slezy && g.flags.clue_lek && !g.flags.brew_day && !g.flags.key_sol, do: g => { g.flags.brew_day = g.day + 2; C.note(g, `${lekName(g)} ставит слёзы Раки на полынь и серебро и велит не трогать их две ночи.`); return 'chumnoy'; }},
       {t: 'Забрать тихую воду', if: g => g.flags.brew_day && g.day >= g.flags.brew_day && !g.flags.key_sol, go: 'lm_voda'},
-      {t: 'Отлежаться в богадельне', if: g => g.flags.clue_lek, do: g => { C.rest(g, true); C.note(g, 'Нары жёсткие, кругом тихие, но к утру раны затянулись.'); return 'chumnoy'; }},
+      {t: 'Отлежаться в богадельне', if: g => g.flags.clue_lek, do: g => { C.restStory(g, true); C.note(g, 'Нары жёсткие, кругом тихие, но к утру раны затянулись.'); return 'chumnoy'; }},
       {t: 'Дальше', go: 'map'},
     ],
   };
@@ -26682,7 +26685,7 @@ S.verkh = g => {
           return {battle: {title: 'Ночь у Раки', main: 1, foes: fitM(g, DEAD(g), 1.05, 1), allies: [g.flags.vlad_dead ? 'lm_rutger_a' : 'lm_vlad_a'], field: C.fieldFor('kurgan', true), xpBonus: XP(g, 5), win: 'lm_vlad_clue', lose: 'verkh'}}; }},
       {t: 'Попросить собрать стариков-обетников', if: g => g.flags.clue_vlad && st(g) >= 2 && !g.flags.key_hod && !g.flags.znak_day && !vladOko(g), do: g => { g.flags.znak_day = g.day + 2; C.note(g, `${g.flags.vlad_dead ? 'Рутгер' : 'Влад'} обходит горницы и собирает стариков-обетников. Раньше чем через два дня они не соберутся.`); return 'verkh'; }},
       {t: 'Принять знак стариков', if: g => g.flags.znak_day && g.day >= g.flags.znak_day && !g.flags.key_hod, xp: 1500, do: g => { g.flags.hod = 'znak'; giveKey(g, 'key_hod', 'Старики-обетники откроют боковые двери храма.'); return next(g, 'verkh'); }},
-      {t: 'Отдохнуть в келейном дворе', if: g => g.flags.clue_vlad, do: g => { C.rest(g, true); C.note(g, 'Горницы пустые и холодные, но обетники делятся хлебом и тишиной — своей, человеческой.'); return 'verkh'; }},
+      {t: 'Отдохнуть в келейном дворе', if: g => g.flags.clue_vlad, do: g => { C.restStory(g, true); C.note(g, 'Горницы пустые и холодные, но обетники делятся хлебом и тишиной — своей, человеческой.'); return 'verkh'; }},
       {t: 'Дальше', go: 'map'},
     ],
   };
@@ -26847,7 +26850,7 @@ S.stan = g => ({
       if (r.ok) { g.flags.sol = 'les'; C.giveXP(g, 3000, 'слово тишины'); C.note(g, `${vedName(g)} шепчет ${r.hero.name} на ухо. Потом долго молчит. «Вот. Теперь ты знаешь, чем своё молчание отличается от чужого».`); giveKey(g, 'key_sol', 'Ведунья отдала слово тишины — своё молчание против чужого.'); return next(g, 'stan'); }
       C.note(g, `Слово не ложится (${r.total} против ${r.dc}): «Ты слушаешь ушами. Приходи завтра — может, услышишь иначе»`); return 'stan'; }},
     {t: 'Обменять слово на память о лесе: отдать ей что-то живое (20 зм на травы и мёд)', if: g => st(g) >= 2 && !g.flags.key_sol && g.purse >= 2000, do: g => { g.purse -= 2000; g.flags.sol = 'les'; C.note(g, `Вы приносите ${vedName(g)} мёд, лён, сушёные травы с базара. Она нюхает каждую связку и плачет. Потом отдаёт слово — просто так, без испытаний.`); giveKey(g, 'key_sol', 'Ведунья отдала слово тишины.'); return next(g, 'stan'); }},
-    {t: 'Отдохнуть у остывшего кострища', do: g => { C.rest(g, true); C.note(g, 'Ночь в пустом стане тиха, но это своя тишина, лесная.'); return 'stan'; }},
+    {t: 'Отдохнуть у остывшего кострища', do: g => { C.restStory(g, true); C.note(g, 'Ночь в пустом стане тиха, но это своя тишина, лесная.'); return 'stan'; }},
     {t: 'На тропу', go: 'map'},
   ],
 });
@@ -26992,7 +26995,7 @@ S.khram = g => {
         do: g => { g.flags.descent = g.flags.hod || 'sila'; const z = g.flags.hod === 'znak' || g.flags.hod === 'pass';
           return {battle: {title: 'Нижний храм', main: 1, foes: fitM(g, DESC(g), z ? 0.9 : 1.0, 1), allies: g.flags.hod === 'znak' ? ['lm_vlad_a'] : [], field: C.fieldFor('kurgan'), ambush: z ? 'party' : null, xpBonus: XP(g, 5), win: 'raka', lose: 'verkh'}}; }},
       {t: 'Спуститься к Раке', if: g => g.flags.boss && !g.ended, go: 'raka_after'},
-      {t: 'Перевести дух в притворе', if: g => g.flags.papert && !g.flags.boss && g.flags.pritvor !== g.day, do: g => { g.flags.pritvor = g.day; C.rest(g, false); C.pass(g, 1); C.note(g, 'Перевязали раны в притворе. Из-под пола доносится пение без слов.'); return 'khram'; }},
+      {t: 'Перевести дух в притворе', if: g => g.flags.papert && !g.flags.boss && g.flags.pritvor !== g.day, do: g => { g.flags.pritvor = g.day; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Перевязали раны в притворе. Из-под пола доносится пение без слов.'); return 'khram'; }},
       {t: 'Назад', go: 'map'},
     ],
   };
@@ -27050,7 +27053,7 @@ S.raka = g => ({
       do: g => ({battle: {title: 'Нетленный', main: 1, foes: lead(g, 'lm_netl', RAKA(g), g.flags.osv ? 1.0 : 0.92),
         allies: [g.flags.key_teni ? 'lm_ten_a' : null, g.flags.hod === 'znak' ? 'lm_vlad_a' : null, g.flags.clue_vlad && !C.hasMerc(g, 'rutger') && g.flags.vlad_dead ? 'lm_rutger_a' : null].filter(Boolean),
         field: C.fieldFor('kurgan'), ambush: g.flags.descent === 'liho' || g.flags.seals ? 'party' : null, xpBonus: XP(g, 10), win: 'raka_after', lose: 'verkh', setupKey: 'lm_netl_boss'}})},
-    {t: 'Перевести дух у стены', if: g => !g.flags.boss && g.flags.raka_rest !== g.day, do: g => { g.flags.raka_rest = g.day; C.rest(g, false); C.pass(g, 1); C.note(g, 'Перевели дух у стены. Нетленный ждёт — ему некуда торопиться.'); return 'raka'; }},
+    {t: 'Перевести дух у стены', if: g => !g.flags.boss && g.flags.raka_rest !== g.day, do: g => { g.flags.raka_rest = g.day; C.restStory(g, false); C.pass(g, 1); C.note(g, 'Перевели дух у стены. Нетленный ждёт — ему некуда торопиться.'); return 'raka'; }},
     {t: 'Решить, куда уйдёт сила', if: g => g.flags.boss, go: 'raka_after'},
   ],
 });
@@ -27096,7 +27099,7 @@ S.raka_after = g => ({
 function fightBert(g, side) {
   g.flags.want = side;
   if (!bertHere(g) || g.flags.bert_waver) return finish(g, side);
-  C.rest(g, false);
+  C.restStory(g, false);
   return {battle: {title: 'Палата у Раки', main: 1, foes: lead(g, 'lm_bert', MEN(g), 0.7), field: C.fieldFor('kurgan'), xpBonus: XP(g, 6), win: 'lm_bert_beaten', lose: 'lm_bert_won', place: 'Нижний храм'}};
 }
 S.lm_bert_beaten = g => ({
@@ -27108,7 +27111,7 @@ S.lm_bert_beaten = g => ({
 S.lm_bert_won = g => ({
   title: 'Двенадцать печатей', bg: 'kurgan', art: 'edvin_kolodets',
   lines: [L('n', 'Вас оттесняют к стене. Дознаватели встают вокруг Раки и говорят двенадцать слов. Печати ложатся одна за другой, и голоса в серебре затихают — не умирают, а засыпают, как засыпают дети, накричавшись.'), L('lm_bertold', 'Вот и всё. Сила спит, и мощи остались мощами, как я и обещал. Ступайте наверх, к своим шумным людям, — здесь вам больше нечего делать.')],
-  onEnter(g) { g.flags.oko_forced = 1; C.rest(g, false); },
+  onEnter(g) { g.flags.oko_forced = 1; C.restStory(g, false); },
   choices: [{t: 'Дальше', do: g => finish(g, 'oko')}],
 });
 function finish(g, side) {
@@ -27606,7 +27609,7 @@ const hubChoices = (id, lodge) => [
   {t: 'Позвать Ингрид, внучку Хальги', bt: 'hire', if: g => !!lodge && st(g) >= 1 && st(g) < 4 && hireOk(g, 'ingrid'), do: g => hireGo(g, 'ingrid', id)},
   {t: 'Позвать Добрыню, беглого собирателя', bt: 'hire', if: g => !!lodge && st(g) >= 1 && st(g) < 4 && hireOk(g, 'dobrynya'), do: g => hireGo(g, 'dobrynya', id)},
   {t: lodge ? 'Расспросить в корчме, что слышно' : 'Поговорить у огня, что слышно в краю', bt: 'rumor', if: g => st(g) >= 1 && st(g) < 4 && g.flags.rasspros !== g.day, do: g => { g.flags.rasspros = g.day; C.pass(g, 1); rumor(g); return id; }},
-  {t: lodge ? 'Заночевать (4 зм на каждого)' : 'Отдохнуть у огня', bt: 'rest', do: g => { if (lodge) C.lodge(g, 40, camp.map.nodes[g.loc] ? camp.map.nodes[g.loc].name : 'Ночлег'); else { C.rest(g, true); C.note(g, 'Ночь у огня. Раны затянулись, Сила вернулась — пока ещё возвращается.'); } return id; }},
+  {t: lodge ? 'Заночевать (4 зм на каждого)' : 'Отдохнуть у огня', bt: 'rest', do: g => { if (lodge) C.lodge(g, 40, camp.map.nodes[g.loc] ? camp.map.nodes[g.loc].name : 'Ночлег'); else { C.restStory(g, true); C.note(g, 'Ночь у огня. Раны затянулись, Сила вернулась — пока ещё возвращается.'); } return id; }},
   {t: 'Купить припасов', bt: 'shop', if: g => !!lodge, do: () => ({shop: true, back: id})},
   {t: 'Довести дело до конца', bt: 'next', if: g => !!g.flags.ending && !g.ended, go: 'epilogue'},
 ];
@@ -28246,9 +28249,9 @@ S.kanun = g => ({
     {t: 'Разжечь купальский костёр живым огнём', bt: 'prep', if: g => !!g.flags.k_ogon && !g.flags.koster, xp: 1500, do: g => { g.flags.koster = 1; C.alive(g).concat(g.mercs).forEach(h => { h.power = R.powerMax(h); }); C.note(g, 'Купальский костёр вспыхивает от живого огня — до неба. Папоротник вокруг светится изнутри, и Сила, какая ещё есть, возвращается ко всем.'); return 'kanun'; }},
     {t: 'Спеть купальскую — всю, до конца', bt: 'prep', if: g => (!!g.flags.zorka_ally || C.alive(g).some(h => h.cls === 'guslyar')) && !g.flags.pesn, xp: 1500, do: g => { g.flags.pesn = 1; C.note(g, 'Купальскую песню подхватывают все — и свои, и, кажется, чужие: у латников шевелятся губы. Рука становится крепче.'); return 'kanun'; }},
     {t: 'Позвать уходящих встать рядом', bt: 'prep', if: g => words(g).length >= 1 && !g.flags.zov, xp: 1500, do: g => { g.flags.zov = 1; C.note(g, 'Вы зовёте — и уходящие подходят ближе. Их не видно, но папоротник клонится, будто сквозь него идут.'); return 'kanun'; }},
-    {t: 'Выпить последнее зелье Милавы', bt: 'prep', if: g => !!g.flags.zelye && !g.flags.zelye_used, do: g => { g.flags.zelye_used = 1; C.rest(g, false); C.alive(g).concat(g.mercs).forEach(h => { h.hp = h.hpMax; h.power = R.powerMax(h); }); C.note(g, 'Зелье на живой воде — горькое, холодное. Раны закрываются, как вода над брошенным камнем.'); return 'kanun'; }},
+    {t: 'Выпить последнее зелье Милавы', bt: 'prep', if: g => !!g.flags.zelye && !g.flags.zelye_used, do: g => { g.flags.zelye_used = 1; C.restStory(g, false); C.alive(g).concat(g.mercs).forEach(h => { h.hp = h.hpMax; h.power = R.powerMax(h); }); C.note(g, 'Зелье на живой воде — горькое, холодное. Раны закрываются, как вода над брошенным камнем.'); return 'kanun'; }},
     {t: 'Попросить старых богов о последней силе', bt: 'prep', need: {cls: ['volhv', 'zhrets']}, if: g => !g.flags.bogi_tried, xp: 1000, do: g => { g.flags.bogi_tried = 1; g.flags.bogi = 1; C.note(g, 'Старые боги отвечают — тихо, как из-за реки. Последний раз.'); return 'kanun'; }},
-    {t: 'Перевести дух перед полуночью', bt: 'prep', if: g => !g.flags.kanun_rest && C.alive(g).some(h => h.hp < h.hpMax), do: g => { g.flags.kanun_rest = 1; C.rest(g, false); C.note(g, 'Короткий отдых у костра, пока полночь ещё не пришла: перевязать раны, глотнуть воды, перевести дух. Раны затягиваются.'); return 'kanun'; }},
+    {t: 'Перевести дух перед полуночью', bt: 'prep', if: g => !g.flags.kanun_rest && C.alive(g).some(h => h.hp < h.hpMax), do: g => { g.flags.kanun_rest = 1; C.restStory(g, false); C.note(g, 'Короткий отдых у костра, пока полночь ещё не пришла: перевязать раны, глотнуть воды, перевести дух. Раны затягиваются.'); return 'kanun'; }},
     {t: 'Выйти к цвету', bt: 'final', do: g => { g.flags.final_try = (g.flags.final_try || 0) + 1; return g.flags.final_try > 4 ? 'itog_bez' : finalBattle(g); }},
   ],
 });
@@ -28276,7 +28279,7 @@ C.SETUPS.zakat_final = (S, g) => {
 S.kanun_lose = g => ({
   title: 'Отброшены', bg: 'shrine', art: 'shrine',
   lines: [L('n', (g.flags.final_lost || 0) >= 2 ? 'Вас отбросили к краю гари в третий раз. До рассвета — час. Ещё раз встать вы сможете, но и только.' : 'Отброшены — не разбиты. Безликий тоже тратит силы: в Купалу до рассвета недолго. Есть время перевязать раны и встать снова.')],
-  onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.rest(g, false); },
+  onEnter(g) { g.flags.final_lost = (g.flags.final_lost || 0) + 1; C.restStory(g, false); },
   choices: [{t: 'Снова встать', bt: 'final', if: g => (g.flags.final_lost || 0) < 3, go: 'kanun'}, {t: 'Смотреть, как решится без вас', bt: 'final', if: g => (g.flags.final_lost || 0) >= 3, go: 'itog_bez'}],
 });
 
@@ -28438,7 +28441,7 @@ S.ev_bannik = g => ({title: 'Брошенная баня', bg: 'road', art: 'ash
   lines: [L('n', 'У дороги — брошенная баня, по крышу в крапиве. Из трубы идёт дым, хотя топить некому. Внутри что-то ворочается и рычит — банник, одичавший без хозяев.')],
   onEnter(g) { g.flags.ev_ev_bannik = 1; },
   choices: [{t: 'Выгнать его — он уже не жилец', bt: 'act', do: g => ({battle: {title: 'Брошенная баня', foes: C.fit(g, ['zk_bannik', 'zk_bes', 'zk_bannik', 'zk_bes'], 1.05, mn2(g)), field: C.fieldFor('village'), xpBonus: 3000, win: 'map', lose: 'map'}})},
-    {t: 'Плеснуть на каменку и попариться — по-хозяйски', bt: 'act', xp: 1600, do: g => { C.rest(g, false); C.note(g, 'Вы паритесь, как положено, и оставляете баннику воды на донышке. Рычание стихает. Когда вы уходите, из трубы больше не идёт дым.'); return 'map'; }},
+    {t: 'Плеснуть на каменку и попариться — по-хозяйски', bt: 'act', xp: 1600, do: g => { C.restStory(g, false); C.note(g, 'Вы паритесь, как положено, и оставляете баннику воды на донышке. Рычание стихает. Когда вы уходите, из трубы больше не идёт дым.'); return 'map'; }},
     {t: 'Пройти мимо', bt: 'leave', go: 'map'}]});
 S.ev_oboz = g => ({title: 'Обоз с ларцами', bg: 'road', art: 'road',
   lines: [L('n', 'Навстречу — обоз Совета Ока: три телеги с ларцами под рогожей, при них собиратели и латники. Ларцы тёплые: над рогожей дрожит воздух, как над печью.')],
@@ -28461,7 +28464,7 @@ S.ev_starik = g => ({title: 'Старик у колодца', bg: 'road', art: '
   lines: [L('n', `У колодца на развилке сидит древний старик и пьёт воду из ковша. Узнав, куда вы идёте, он долго смотрит в воду.`),
     L('n', `«Я знал их — ${oldHeroes(g).slice(0, 2).join(' и ')}. Двадцать лет назад. Ходил за ними, ещё мальчишкой, носил котелок. Они тоже думали, что что-то решают. И решали, знаете. Только не то, что думали». Он протягивает вам ковш.`)],
   onEnter(g) { g.flags.ev_ev_starik = 1; },
-  choices: [{t: 'Выпить из ковша', bt: 'act', xp: 1500, do: g => { C.rest(g, false); C.note(g, 'Вода как вода — холодная, колодезная. А на душе легче.'); return 'map'; }}, {t: 'Поблагодарить и идти', bt: 'leave', go: 'map'}]});
+  choices: [{t: 'Выпить из ковша', bt: 'act', xp: 1500, do: g => { C.restStory(g, false); C.note(g, 'Вода как вода — холодная, колодезная. А на душе легче.'); return 'map'; }}, {t: 'Поблагодарить и идти', bt: 'leave', go: 'map'}]});
 
 /* ======================= СОПРОВОЖДЕНИЕ ======================= */
 C.ESCORT = C.ESCORT || {};
@@ -53696,7 +53699,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180138"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180138"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180138"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180138"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180138"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612180808"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612180808"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612180808"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612180808"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612180808"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
