@@ -53735,7 +53735,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612182245"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612182245"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612182245"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612182245"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612182245"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612182305"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612182305"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612182305"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612182305"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612182305"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -55615,12 +55615,19 @@ function showTitle() {
     <button class="btn ttile" id="t-chap"><b>Сага с любой главы</b><span>шесть глав первой саги — своими героями</span></button>
     ${lateN ? `<button class="btn ttile" id="t-late"><b>Поздние саги</b><span>годы после Веры: «Сумерки» с 5-го уровня, «Последние чары» с 10-го</span></button>` : ''}
    </div>` : `<p class="note" style="text-align:center">Все пять саг в пути. Чтобы начать новую, оставьте одну из них — герои останутся с вами.</p>`}
-   <nav class="tlinks">${FS_OK() ? `<button id="t-fs" data-act="fs">${FS_ON() ? 'Обычный экран' : 'Во весь экран'}</button>` : ''}<button id="t-pool">Мои герои${(() => { const n = poolLoad().filter(h => !h.dead && !h._retired).length; return n ? ` <span class="kcount">${n}</span>` : ''; })()}</button>${window.Cloud ? `<button id="t-cloud" title="Вход и сохранения в облаке">${esc(cloudLabel())}</button>` : ''}<button id="t-xfer" title="Играть с другого браузера или устройства: перенести героев и саги">Перенос</button></nav>
+   <nav class="tlinks">${FS_OK() ? `<button id="t-fs" data-act="fs">${FS_ON() ? 'Обычный экран' : 'Во весь экран'}</button>` : ''}<button id="t-dlsave" title="Все саги одним файлом — чтобы прислать разработчику">Скачать сохранения</button><button id="t-pool">Мои герои${(() => { const n = poolLoad().filter(h => !h.dead && !h._retired).length; return n ? ` <span class="kcount">${n}</span>` : ''; })()}</button>${window.Cloud ? `<button id="t-cloud" title="Вход и сохранения в облаке">${esc(cloudLabel())}</button>` : ''}<button id="t-xfer" title="Играть с другого браузера или устройства: перенести героев и саги">Перенос</button></nav>
    <div class="tver" style="text-align:center;opacity:.55;font-size:.8em;margin-top:10px">${esc(verText())}</div>
    <div class="tauth" style="text-align:center;margin-top:8px;line-height:1.35"><div style="opacity:.8;font-size:.9em;letter-spacing:.04em">Malefictum и Veda</div></div>
   </div></div>`;   /* Ник 15.12: «наши имена — внизу заглавного меню»; пояснение про ИИ — в настройках (меню игры) */
   const root = $('#main');
   $('#t-pool').onclick = () => showPool();
+  /* Ник 18.12: «Добавь кнопку скачать сохранение из главного меню — я скину»: все саги одним файлом, не загружая игру */
+  if ($('#t-dlsave')) $('#t-dlsave').onclick = () => { try { const out = {kldv: 'saves', ver: verText(), at: new Date().toISOString(), sagas: {}};
+      [1, 2, 3, 4, 5, FREE_I].forEach(i => { try { const k = sagaKey(i, 'save'); const v = saveRead(k); if (!v) return; out.sagas[i] = typeof v === 'string' ? JSON.parse(v) : v; const ch = localStorage.getItem(sagaKey(i, 'chron')); if (ch) out.sagas[i].__chron = JSON.parse(ch); } catch (e) {} });
+      const n = Object.keys(out.sagas).length; if (!n) { toast('Сохранений нет'); return; }
+      const nm = `koldovstvo_saves_${new Date().toISOString().slice(0, 10)}.json`, bl = new Blob([JSON.stringify(out)], {type: 'application/json'}), a = document.createElement('a');
+      a.href = URL.createObjectURL(bl); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      toast(`Сохранения выгружены (${n}): ${nm} — в папке «Загрузки»`); } catch (e) { toast('Не вышло выгрузить сохранения'); } };
   { const fb = $('#t-free'); if (fb) fb.onclick = () => bootLoad(() => { setSaga(FREE_I); const s0 = loadSave(); if (s0) { g = s0; return afterLoad(); } startChapter('free'); }); }
   $('#t-xfer').onclick = () => showTransfer();
   { const cb = $('#t-cloud'); if (cb) cb.onclick = () => showCloud(); }
