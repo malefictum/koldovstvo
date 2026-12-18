@@ -13161,3 +13161,146 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* oko_virtues.js */
+/* Колдовство — восемь добродетелей Ока для обетника и брата Ока (Ник 18.12: «Обетник — престижный класс. Десятки обетов веры,
+   которые нельзя нарушать; восемь добродетелей, которые нужно соблюдать: Честность, Сострадание, Доблесть, Справедливость,
+   Жертвенность, Честь, Духовность, Смирение — заветы веры Ока» → «Сделай. Вера в Око работает так же и на жреца»).
+   • У каждой добродетели — своя чаша (h.virt.v, от пустой до полной; на старте почти полная). Поступки кладут в неё или вынимают:
+     ложь и Обман, кража — Честность; добить, бросить, отказать нищему — Сострадание; бегство из боя — Доблесть; грабёж,
+     вымогательство — Справедливость; отдать своё, выкупить чужих — Жертвенность; засада, нарушенное слово, разбитая семья,
+     чужая жена — Честь; бдение, молитва, храм (и долгая разлука с храмом) — Духовность; похвальба, угрозы, торг за награду —
+     Смирение. Метки — по словам кнопок выбора, по причинам молвы (C.repAdd), по делам славы (C.fameDeed), по бою.
+   • ПАДЕНИЕ: опустела чаша или тяжкий грех (кровь, которую не прощают; поднять руку на дозор Ока) — благодать уходит:
+     у обетника нет стойкости веры, фанатизма, ауры, святого клинка и изгнания; у брата Ока не ложатся святые чары и изгнание.
+   • ПОКАЯНИЕ — в храме Ока: ночь на коленях у звёздного камня и дар храму. Благодать возвращается, павшая чаша — на треть.
+   • БЛАГОДАТЬ: все чаши полны — +1 ко всем спасброскам в бою.
+   • Взглянуть — «Заветы Ока» среди умений героя: только словами.
+   Без DOM. Поверх oath.js, oko_vow.js, battle.js (изгнание), rep.js, w2_fame.js, campaign.js (C.choose, C.bestCheck). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, S_ = B && B.Spells;
+if (!R || !C || !B || !S_ || !C.sceneOf) return;
+const VK = C.VIRT = Object.assign({MAX: 10, START: 8, PENANCE: 4, GRACE: 9, SPIRIT_DAYS: 20}, C.VIRT || {});
+const LIST = [['honest', 'Честность'], ['mercy', 'Сострадание'], ['valor', 'Доблесть'], ['justice', 'Справедливость'], ['sacrifice', 'Жертвенность'], ['honor', 'Честь'], ['spirit', 'Духовность'], ['humility', 'Смирение']];
+const NAME = Object.fromEntries(LIST);
+const day = g => (g && g.day) || 1;
+const oko = h => !!(h && h.kind !== 'merc' && /^(obetnik|chernets)$/.test(String(h.cls || '')));
+C.virtOko = oko;
+const st = h => { if (!h.virt) { h.virt = {v: {}, fall: null}; LIST.forEach(([k]) => { h.virt.v[k] = VK.START; }); } return h.virt; };
+C.virtFallen = h => !!(h && oko(h) && h.virt && h.virt.fall);
+C.virtGrace = h => !!(h && oko(h) && h.virt && !h.virt.fall && LIST.every(([k]) => (h.virt.v[k] || 0) >= VK.GRACE));
+const fx = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const word = n => n >= 9 ? 'полна' : n >= 7 ? 'светла' : n >= 5 ? 'потускнела' : n >= 3 ? 'дала трещину' : n >= 1 ? 'на грани' : 'пуста';
+
+C.virtFall = function (g, h, key, why) { const V = st(h); if (V.fall) return; V.fall = {d: day(g), k: key, why: why || ''};
+  const t = `${h.name} ${fx(h, 'чувствует', 'чувствует')}, как свет уходит из ${fx(h, 'него', 'неё')}: ${NAME[key] || 'завет'} нарушен${why ? ' — ' + why : ''}. Благодать Ока оставила ${fx(h, 'его', 'её')} — вернуть её можно только покаянием в храме.`;
+  C.note(g, t); return t; };
+C.virtAdd = function (g, h, key, d, why, grave) {
+  if (!g || !h || !oko(h) || !NAME[key] || !d) return null; const V = st(h), was = V.v[key];
+  V.v[key] = Math.max(0, Math.min(VK.MAX, was + d));
+  if (d < 0 && (grave || V.v[key] <= 0)) return C.virtFall(g, h, key, why);
+  if (d < 0 && word(V.v[key]) !== word(was) && !V.fall) C.note(g, `${h.name}: ${NAME[key].toLowerCase()} ${word(V.v[key])}${why ? ' (' + why + ')' : ''}.`);
+  if (d > 0 && was < VK.GRACE && V.v[key] >= VK.GRACE && C.virtGrace(h)) C.note(g, `${h.name}: все заветы Ока исполнены — на ${fx(h, 'нём', 'ней')} благодать.`);
+  return V.v[key]; };
+const okoHeroes = g => (C.alive ? C.alive(g) : g.heroes || []).filter(oko);
+const all = (g, key, d, why, grave) => okoHeroes(g).forEach(h => C.virtAdd(g, h, key, d, why, grave));
+const actor = g => { const hs = okoHeroes(g); return (g.claimHero && hs.find(h => h.id === g.claimHero)) || (C.actorHero && hs.find(h => h === C.actorHero(g))) || null; };
+
+/* ---------- метки: слова кнопок ---------- */
+const LBL = [
+  [/солгать|соврать|обмануть|наврать|прикинуться|выдать себя за/i, [['honest', -1]], 'ложь'],
+  [/украсть|стащить|обчистить|срезать кошел|вытащить кошел/i, [['honest', -2], ['justice', -1]], 'кража'],
+  [/ограбить|обобрать|отнять/i, [['justice', -2], ['mercy', -1]], 'грабёж'],
+  [/добить|при[к]ончить|казнить пленн|зарезать пленн/i, [['mercy', -2]], 'добили беззащитного'],
+  [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, [['mercy', -2]], 'бросили в беде'],
+  [/прогнать|отказать нищ/i, [['mercy', -1]], 'отказ просящему'],
+  [/пощадить|отпустить с миром|помиловать/i, [['mercy', 1]], 'пощада'],
+  [/вымогать|потребовать больше|набить цену|запросить больше|выторговать/i, [['humility', -1], ['justice', -1]], 'торг и корысть'],
+  [/даром|без платы|отказаться от (платы|награды)|ничего не надо/i, [['sacrifice', 2], ['humility', 1]], 'даром'],
+  [/пригрозить|запугать|припугнуть/i, [['humility', -1]], 'угроза'],
+  [/похвал(иться|ялся)|прихвастнуть|бахвал/i, [['humility', -2]], 'похвальба'],
+  [/повиниться|извиниться|признаться|покаяться/i, [['humility', 1], ['honest', 1]], 'признание'],
+  [/заступиться|защитить слабого|встать за/i, [['justice', 1], ['valor', 1]], 'заступничество'],
+  [/выкупить|выкуп за/i, [['sacrifice', 2]], 'выкуп'],
+  [/помолиться|бдение|молитв/i, [['spirit', 1]], 'молитва'],
+  [/подать (на бедных|нищ|милостын)|раздать хлеб|милостын/i, [['mercy', 1], ['sacrifice', 1]], 'милостыня'],
+  [/напасть из засады|ударить исподтишка|в спину/i, [['honor', -2]], 'удар исподтишка'],
+  [/нарушить (слово|клятву|обещание)|не сдержать слово/i, [['honor', -3]], 'нарушенное слово'],
+];
+if (C.choose) { const ch0 = C.choose; C.choose = function (g, sceneId, idx) {
+  let lab = ''; try { if (!g || g.net || !okoHeroes(g).length) return ch0.apply(this, arguments); const sc = C.sceneOf(g, sceneId), ch = sc && (sc.choices.find(c => c.i === idx) || sc.choices[idx]); lab = ch && !ch.dis ? String(ch.label || ch.t || '') : ''; } catch (e) {}
+  const r = ch0.apply(this, arguments);
+  try { if (lab && !g.net && okoHeroes(g).length) { const who = actor(g); for (const [rx, ds, why] of LBL) if (rx.test(lab)) ds.forEach(([k, d]) => who ? C.virtAdd(g, who, k, d, why) : all(g, k, d, why)); } } catch (e) {}
+  return r; }; }
+/* проверка Обманом или ловкостью рук — тому, кто бросал */
+if (C.bestCheck) { const bc0 = C.bestCheck; C.bestCheck = function (g, stat, skill, dc) { const r = bc0.apply(this, arguments);
+  try { if (g && !g.net && (skill === 'Обман' || skill === 'Ловкость рук')) { const h = C.checkHero && C.checkHero(g, stat, skill); if (oko(h)) { C.virtAdd(g, h, 'honest', -1, skill === 'Обман' ? 'обман' : 'ловкость рук'); if (skill === 'Ловкость рук') C.virtAdd(g, h, 'justice', -1, 'чужое'); } } } catch (e) {}
+  return r; }; }
+/* молва */
+if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
+  try { const w = String(why || ''); if (g && !g.net && w && okoHeroes(g).length) {
+    if (/вор|краж|украл/.test(w)) all(g, 'honest', -2, 'кража');
+    if (/бросил жену|бросила мужа|семью разбил|чужак семью/.test(w)) all(g, 'honor', -2, 'разбитая семья');
+    if (/к чужим жёнам|дурная слава/.test(w)) all(g, 'honor', -3, 'чужое ложе');
+    if (/заступил|помирил/.test(w)) all(g, 'justice', 1, 'заступничество');
+    if (/помог|по-соседски|подали на бедных|хлеб/.test(w)) all(g, 'mercy', 1, 'помощь');
+  } } catch (e) {} return r; }; }
+/* дела славы */
+if (C.fameDeed) { const fd0 = C.fameDeed; C.fameDeed = function (g, k) { const r = fd0.apply(this, arguments);
+  try { if (g && !g.net && okoHeroes(g).length) {
+    if (k === 'blood') { all(g, 'mercy', -3, 'кровь, которую не прощают', true); all(g, 'justice', -2, 'кровь'); }
+    if (k === 'patrol') all(g, 'spirit', -5, 'подняли руку на дозор Ока', true);
+    if (k === 'betray') all(g, 'honor', -3, 'предательство');
+    if (k === 'spare') all(g, 'mercy', 2, 'пощада');
+    if (k === 'rest') { all(g, 'spirit', 1, 'упокоили мёртвых'); all(g, 'mercy', 1, 'упокоили мёртвых'); }
+    if (k === 'raid') all(g, 'spirit', 1, 'по слову Ока');
+    if (k === 'beast' || k === 'dungeon') all(g, 'valor', 1, 'одолели зло');
+    if (k === 'tale' || k === 'job') all(g, 'justice', 1, 'доброе дело');
+  } } catch (e) {} return r; }; }
+/* бой: бегство — Доблесть; засада — Честь */
+if (B.flee) { const fl0 = B.flee; B.flee = function (S, u) { const r = fl0.apply(this, arguments); try { const h = u && u.ref; if (oko(h) && (u.gone || u.escaped) && S && S.g) C.virtAdd(S.g, h, 'valor', -2, 'бегство из боя'); else if (oko(h) && (u.gone || u.escaped)) { const V = st(h); V.pend = (V.pend || []).concat([['valor', -2, 'бегство из боя']]); } } catch (e) {} return r; }; }
+{ const bs0 = B.start; B.start = function (o) { try { if (o && o.ambush === 'party') (o.party || []).forEach(u => { if (oko(u.ref)) { const V = st(u.ref); V.pend = (V.pend || []).concat([['honor', -1, 'засада']]); } }); } catch (e) {} return bs0.apply(this, arguments); }; }
+/* отложенные метки и Духовность от разлуки с храмом — при любом выборе, раз в день */
+const tick = g => { if (!g || g.net) return; okoHeroes(g).forEach(h => { const V = st(h);
+  if (V.pend && V.pend.length) { const p = V.pend; V.pend = []; p.forEach(([k, d, w]) => C.virtAdd(g, h, k, d, w)); }
+  if (V.tick === day(g)) return; V.tick = day(g); V.pray = V.pray || day(g);
+  if (day(g) - V.pray >= VK.SPIRIT_DAYS) { V.pray = day(g); C.virtAdd(g, h, 'spirit', -1, 'долго без храма'); } }); };
+if (C.choose) { const ch1 = C.choose; C.choose = function (g) { const r = ch1.apply(this, arguments); try { tick(g); } catch (e) {} return r; }; }
+/* бдение и милостыня в храме — молитва засчитана */
+if (C.spiritAdd) { const sa0 = C.spiritAdd; C.spiritAdd = function (g, n, t, h) { const r = sa0.apply(this, arguments); try { if (h && oko(h)) { st(h).pray = day(g); C.virtAdd(g, h, 'spirit', 2, 'бдение'); } } catch (e) {} return r; }; }
+
+/* ---------- падение отнимает силу; благодать даёт ---------- */
+const fallenU = u => !!(u && u.ref && C.virtFallen(u.ref));
+{ const un0 = S_.usableNow; S_.usableNow = function (S, u) { const L = un0.apply(this, arguments); return fallenU(u) ? L.filter(s => s.school !== 'holy') : L; }; }
+{ const cs0 = S_.cast; S_.cast = function (S, u, s) { if (fallenU(u) && s && s.school === 'holy') { B.log(S, `${u.name} шепчет слова молитвы — но свет не отвечает.`, 'miss', 'благодать ушла: святые чары не ложатся до покаяния'); S.acted = true; return; } return cs0.apply(this, arguments); }; }
+{ const tw0 = B.turnWhy; B.turnWhy = function (S, u) { if (fallenU(u)) return 'Благодать ушла — изгнание не слушается до покаяния.'; return tw0.apply(this, arguments); }; }
+{ const tu0 = B.turnUndead; B.turnUndead = function (S, u) { if (fallenU(u)) { S.acted = true; B.log(S, `${u.name} поднимает знак веры — нечисть только скалится.`, 'miss', 'благодать ушла'); return; } return tu0.apply(this, arguments); }; }
+/* oath.js смотрит на isOb(u): у павшего обетника стойкость веры, фанатизм, аура и святой клинок гаснут */
+{ const sr0 = B.saveRoll; B.saveRoll = function (u, kind, dc) {
+  if (u && u.ref && C.virtGrace(u.ref) && dc != null) dc -= 1;
+  if (fallenU(u) && u.cls === 'obetnik') { const c0 = u.cls; u.cls = 'obetnik_fallen'; try { return sr0.call(this, u, kind, dc); } finally { u.cls = c0; } }
+  return sr0.call(this, u, kind, dc); }; }
+{ const hm0 = B.hitMods; B.hitMods = function (S, u, t) { if (fallenU(t) && t.cls === 'obetnik') { const c0 = t.cls; t.cls = 'obetnik_fallen'; try { return hm0.apply(this, arguments); } finally { t.cls = c0; } } if (fallenU(u) && u.cls === 'obetnik') { const c0 = u.cls; u.cls = 'obetnik_fallen'; try { return hm0.apply(this, arguments); } finally { u.cls = c0; } } return hm0.apply(this, arguments); }; }
+if (B.takeHook) { const th0 = B.takeHook; B.takeHook = function (S, t, d, src, by) { if (fallenU(by) && by.cls === 'obetnik') { const c0 = by.cls; by.cls = 'obetnik_fallen'; try { return th0.apply(this, arguments); } finally { by.cls = c0; } } return th0.apply(this, arguments); }; }
+if (B.dmgHook) { const dh0 = B.dmgHook; B.dmgHook = function (S, u) { if (fallenU(u) && u.cls === 'obetnik') { const c0 = u.cls; u.cls = 'obetnik_fallen'; try { return dh0.apply(this, arguments); } finally { u.cls = c0; } } return dh0.apply(this, arguments); }; }
+
+/* ---------- заветы словами и покаяние ---------- */
+C.virtText = function (h) { const V = st(h); const lines = LIST.map(([k, n]) => `${n} — ${word(V.v[k])}`);
+  return `${h.name}: заветы Ока. ${lines.join('; ')}.${V.fall ? ` Благодать ушла: ${NAME[V.fall.k].toLowerCase()} нарушена${V.fall.why ? ' — ' + V.fall.why : ''}. Нужно покаяние в храме Ока.` : C.virtGrace(h) ? ' На ' + fx(h, 'нём', 'ней') + ' благодать.' : ''}`; };
+if (C.abilOpts) { const ao0 = C.abilOpts, ab0 = C.abil;
+  C.abilOpts = function (g, h) { const out = ao0.apply(this, arguments); if (oko(h)) out.push({t: 'Заветы Ока', arg: 'virt', why: ''}); return out; };
+  C.abil = function (g, h, arg) { if (arg !== 'virt') return ab0.apply(this, arguments); if (!oko(h)) return {err: 'нельзя'}; const t = C.virtText(h); C.note(g, t); return {ok: true, text: t}; }; }
+const PEN = {honest: 'вспоминает каждую ложь — вслух, у камня', mercy: 'молится за тех, кого не пожалел', valor: 'стоит до рассвета, не шелохнувшись, — за тех, кого оставил', justice: 'клянётся вернуть отнятое', sacrifice: 'отдаёт храму больше, чем собирался', honor: 'называет у камня имя того, кому не сдержал слова', spirit: 'читает молитвы, которые давно забыл', humility: 'лежит ниц перед камнем, пока не уходит гордость'};
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || id !== 'folk' || g.folkRole !== 'temple' || !Array.isArray(sc.choices)) return sc;
+    const n = ((C.CAMPS[g.camp] || {}).map || {}).nodes || {}, nd = n[g.folkAt || g.loc] || {}; if (nd.kind === 'капище') return sc;
+    okoHeroes(g).filter(h => C.virtFallen(h)).forEach(h => { const cost = Math.max(50, Math.floor((g.purse || 0) / 10));
+      sc.choices.unshift({i: 990790 + (g.heroes || []).indexOf(h), own: h.id, label: `${h.name}: покаяние у звёздного камня — ночь и дар храму (${R.priceText(cost)})`, dis: (g.purse || 0) < 50 ? 'Нечего отдать храму.' : '',
+        do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id), V = hh && st(hh); if (!V || !V.fall || (g2.purse || 0) < 50) return 'folk'; const c = Math.max(50, Math.floor((g2.purse || 0) / 10)); g2.purse -= c; if (C.passH) C.passH(g2, 8);
+          const k = V.fall.k; V.v[k] = Math.max(V.v[k], VK.PENANCE); V.fall = null; V.pray = day(g2);
+          g2.folkLast = `Всю ночь ${hh.name} ${PEN[k] || 'молится у камня'}. Под утро служитель кладёт руку на ${fx(hh, 'его', 'её')} плечо: «Око видит. Встань». Свет возвращается — не тот, что был, но живой.`; C.note(g2, `${hh.name}: покаяние принято, благодать вернулась.`); return 'folk'; }}); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
