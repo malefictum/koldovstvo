@@ -13217,16 +13217,35 @@ Object.assign(C.NRAV_SAY_PLAIN, {V: ['Устояли. Ну, будет что в
 
 /* ---------- надписи кнопок → буквы (дополняют точную таблицу w2_nrav) ---------- */
 const RX = [
-  [/украсть|стащить|обчистить|срезать кошел|вытащить кошел/i, 'LG'], [/ограбить|обобрать/i, 'GH'],
+  [/украсть|обчистить|срезать кошел|вытащить кошел|стащить (с прилавка|ключ|кошел|склянк)/i, 'LG'], [/^Взять (золото|откуп|мзду|деньги)/i, 'G'], [/^Отвернуться усилием/i, 'K'], [/ограбить|обобрать/i, 'GH'],
   [/солгать|соврать|наврать|прикинуться|выдать себя за/i, 'L'], [/при[к]ончить|добить|казнить пленн|зарезать пленн/i, 'H'],
-  [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, 'NQ'], [/^Прогнать\b|прогнать нищ|отказать нищ|отвернуться/i, 'N'],
+  [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, 'NQ'], [/^Прогнать\b|прогнать нищ|отказать нищ|^Отвернуться и (уйти|пройти мимо|не слушать)/i, 'N'],
   [/пощадить|помиловать|отпустить с миром/i, 'M'], [/вымогать|потребовать больше|набить цену|запросить больше|выторговать/i, 'G'],
   [/даром|без платы|не брать платы|отказаться от (платы|награды)/i, 'U'], [/пригрозить|запугать|припугнуть|в сердцах|сорваться/i, 'X'],
   [/похвал(иться|ялся)|прихвастнуть|бахвал/i, 'B'], [/повиниться|извиниться|признаться|покаяться/i, 'TY'],
   [/заступиться|защитить слабого|встать за/i, 'VM'], [/выкупить|выкуп за/i, 'U'], [/помолиться|бдение|поклониться|принести жертву/i, 'E'],
-  [/подать (на бедных|нищ|милостын)|раздать хлеб|милостын/i, 'Um'], [/напасть из засады|ударить исподтишка|в спину/i, 'lf'],
+  [/подать (на бедных|нищ|милостын)|раздать хлеб|милостын/i, 'Um'], [/напасть из засады|ударить исподтишка|(ударить|бить|напасть|зайти)[^,.]* в спину|^Через [^,.]* в спину/i, 'lf'],
   [/нарушить (слово|клятву|обещание)|не сдержать слово/i, 'LQ'], [/починить|сковать|выковать|сшить|смастерить|построить|залатать|испечь/i, 'W'],
   [/сдержаться|остыть|успокоить(ся)?\b/i, 'K'], [/утешить|выслушать|посочувствовать|обнять/i, 'P'],
+  /* сердце, ложе, флирт (Ник 18.12: «и флиртам, и постельным, и семейным — нужен баланс») */
+  [/^Поддаться соблазну/i, 'PX'], [/^Поцеловать|^Заигрывать|загадку на поцелуй|ответить взаимностью|через костёр, не разжимая рук/i, 'P'],
+  [/^Остаться на ночь( —|$)|принять приглашение|^Побыть с /i, 'p'], [/вежливо отказа|выдержать скандал/i, 'K'], [/отшутиться/i, 'k'],
+  [/Отвернуться и уйти|уйти, не отвечая/i, 'N'], [/^Порвать с\s/i, 'n'], [/^(Дать|Дай) (денег )?на (дитя|своих)/i, 'Um'],
+  [/^Сказать как есть|^Скажи честно|^Дать слово:|^Обещать: сделаю/i, 'T'], [/^Усовестить/i, 'T'],
+  /* семья, дом, обряды */
+  [/^Учить /i, 'We'], [/^Наречь|^Дать имя/i, 'E'], [/^Дать лекарство|^Позвать знахаря|^Заварить травы/i, 'M'], [/^Порадовать/i, 'm'],
+  [/^Посоветоваться/i, 'Y'], [/^Строить:|^Затеять:/i, 'W'], [/^По-хорошему/i, 'M'], [/^Настоять: долг/i, 'g'], [/остаться дома/i, 'e'],
+  [/^Пустить венки|чучело и есть блины|лунный хоровод|^Рябиновая ночь|^Купальская ночь/i, 'E'], [/^Выйти на кулачки|^Побороться на поясах/i, 'v'],
+  /* общее */
+  [/^Перебить (их )?всех/i, 'H'], [/убрать тихо|^Выследить .* убрать/i, 'Hl'], [/^Уйти — пусть живут/i, 'M'],
+  [/^Предать/i, 'LQ'], [/^Донести|^Выдать .*(Оку|дознават|Палат|обетник)|^Сдать (семью|своих)/i, 'HQ'], [/^(Сдать|Выдать) /i, 'H'],
+  [/^Обмануть|^Оклеветать|^Шантаж|^Приворожить|приворожить/i, 'L'], [/^Подкупить/i, 'lg'], [/^Надавить/i, 'h'],
+  [/пусть будет должен/i, 'g'], [/^Вернуть /i, 'u'], [/^Отпустить (?!повод)/i, 'M'], [/^Уговорить|^Убедить/i, 'K'],
+  [/^Ударить открыто|^Вызвать на поединок|^Бросить вызов|^Принять вызов/i, 'V'], [/^Осадить /i, 'v'],
+  [/^Исцелить|^Вылечить|^Перевязать|^Выходить /i, 'M'], [/^Помочь|^Подсобить|^Помогите/i, 'wm'], [/^Спрятать|^Укрыть/i, 'M'], [/^Ласково/i, 'm'],
+  [/признать поражение/i, 'Y'], [/^Отступить/i, 'k'], [/^Поделиться|^Разделить (добычу|награду)/i, 'U'],
+  [/^(Взять|Забрать|Оставить) себе|^Присвоить|^Прикарманить/i, 'G'], [/^Вспахать|^Пахать|^Поработать|^Наколоть|^Нарубить|^Отработать/i, 'W'],
+  [/^Сжечь|^Разорить|^Спалить/i, 'H'], [/^Убить |^Зарубить/i, 'H'], [/^Отказать — |^Отказать:/i, 'n'],
 ];
 const tag0 = C.nravTagOf;
 C.nravTagOf = function (g, sceneId, ch) { const t = tag0.apply(this, arguments); if (t || !ch) return t;
@@ -13376,33 +13395,35 @@ const wordT = n => n >= 9 ? 'в полной силе' : n >= 7 ? 'в силе' 
 const word = n => n >= 9 ? 'полна' : n >= 7 ? 'светла' : n >= 5 ? 'потускнела' : n >= 3 ? 'дала трещину' : n >= 1 ? 'на грани' : 'пуста';
 
 C.virtFall = function (g, h, key, why) { const V = st(h); if (V.fall) return; V.fall = {d: day(g), k: key, why: why || ''};
-  const t = `${h.name} ${fx(h, 'чувствует', 'чувствует')}, как свет уходит из ${fx(h, 'него', 'неё')}: завет «${NAME[key] || 'Ока'}» нарушен${why ? ' — ' + why : ''}. Благодать Ока оставила ${fx(h, 'его', 'её')} — вернуть её можно только покаянием в храме.`;
+  const t = `${h.name} ${fx(h, 'чувствует', 'чувствует')}, как свет уходит из ${fx(h, 'него', 'неё')}: что-то в ${fx(h, 'нём', 'ней')} надломилось${why ? ' — ' + why : ''}. Благодать Ока оставила ${fx(h, 'его', 'её')} — вернуть её можно только покаянием в храме.`;
   if (okoLay(h) && C.fpAdd) { try { const p = C.fpOf(h); if (p && p.pts > 5) C.fpAdd(g, h, -(p.pts - 5), 'падение'); } catch (e) {} }
   C.note(g, t); return t; };
 C.virtAdd = function (g, h, key, d, why, grave) {
-  if (!g || !h || !oko(h) || !NAME[key] || !d) return null; const V = st(h), was = V.v[key];
+  if (!g || !h || h.kind === 'merc' || !NAME[key] || !d) return null; const V = st(h), was = V.v[key]; /* чаши есть у каждого героя — видит их только вера (Ник 18.12) */
   V.v[key] = Math.max(0, Math.min(VK.MAX, was + d));
+  if (!oko(h)) { V.v[key] = Math.max(0, Math.min(VK.MAX, was + d)); return V.v[key]; }
   if (d < 0 && (grave || V.v[key] <= 0)) return C.virtFall(g, h, key, why);
-  if (d < 0 && word(V.v[key]) !== word(was) && !V.fall) C.note(g, `${h.name}: чаша «${NAME[key]}» ${word(V.v[key])}${why ? ' (' + why + ')' : ''}.`);
-  if (d > 0 && was < VK.GRACE && V.v[key] >= VK.GRACE && C.virtGrace(h)) C.note(g, `${h.name}: все заветы Ока исполнены — на ${fx(h, 'нём', 'ней')} благодать.`);
+  if (d < 0 && word(V.v[key]) !== word(was) && !V.fall && V.v[key] < 7) C.note(g, `${h.name}: на душе неспокойно${why ? ' — ' + why : ''}.`);
+  if (d > 0 && was < VK.GRACE && V.v[key] >= VK.GRACE && C.virtGrace(h)) C.note(g, `${h.name}: на душе светло и тихо, как в храме перед рассветом.`);
   return V.v[key]; };
 const okoHeroes = g => (C.alive ? C.alive(g) : g.heroes || []).filter(oko);
+const everyHero = g => (C.alive ? C.alive(g) : g.heroes || []).filter(h => h && h.kind !== 'merc');
 C.okoCls = okoCls;
-const all = (g, key, d, why, grave) => okoHeroes(g).forEach(h => C.virtAdd(g, h, key, d, why, grave));
+const all = (g, key, d, why, grave) => everyHero(g).forEach(h => C.virtAdd(g, h, key, d, why, grave));
 const actor = g => { const hs = okoHeroes(g); return (g.claimHero && hs.find(h => h.id === g.claimHero)) || (C.actorHero && hs.find(h => h === C.actorHero(g))) || null; };
 
 /* ---------- метки: один поток со звездой начал (star_nrav.js → C.nravDeed). Своих надписей больше нет ---------- */
 const CODEV = {L: [['honest', -1]], C: [['honest', -1]], T: [['honest', 1]], M: [['mercy', 1]], H: [['mercy', -1]], G: [['sacrifice', -1], ['justice', -1]], U: [['sacrifice', 1]],
   V: [['valor', 1]], F: [['valor', -2]], Z: [['honor', -1]], X: [['humility', -1]], N: [['mercy', -1]], Y: [['humility', 1]], B: [['humility', -2]], E: [['spirit', 1]], Q: [['honor', -3]]};
 const WHYV = {L: 'ложь', C: 'ложь вскрылась', T: 'правда', M: 'милость', H: 'жестокость', G: 'корысть', U: 'бескорыстие', V: 'храбрость', F: 'трусость', Z: 'брошенное слово', X: 'гнев', N: 'чёрствость', Y: 'смирение', B: 'гордыня', E: 'молитва', Q: 'раскол'};
-C.virtCodes = function (g, codes) { if (!g || g.net || !codes || !okoHeroes(g).length) return; const cs = String(codes), up = cs.toUpperCase();
+C.virtCodes = function (g, codes) { if (!g || g.net || !codes || !everyHero(g).length) return; const cs = String(codes), up = cs.toUpperCase();
   cs.split('').forEach(ch => { const U = ch.toUpperCase(), w = ch === U ? 1 : 0.5; (CODEV[U] || []).forEach(([k, d]) => all(g, k, d * w, WHYV[U])); });
   if (/V/.test(up) && /M/.test(up)) all(g, 'justice', 1, 'заступничество');
   if (/L/.test(up) && /F/.test(up)) all(g, 'honor', -2, 'удар исподтишка'); };
 { const nd0 = C.nravDeed; C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments); try { if (!(o && o.noVirt)) C.virtCodes(g, codes); } catch (e) {} return r; }; }
 /* молва */
 if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { const r = ra0.apply(this, arguments);
-  try { const w = String(why || ''); if (g && !g.net && w && okoHeroes(g).length) {
+  try { const w = String(why || ''); if (g && !g.net && w && everyHero(g).length) {
     if (/вор|краж|украл/.test(w)) all(g, 'honest', -2, 'кража');
     if (/бросил жену|бросила мужа|семью разбил|чужак семью/.test(w)) all(g, 'honor', -2, 'разбитая семья');
     if (/к чужим жёнам|дурная слава/.test(w)) all(g, 'honor', -3, 'чужое ложе');
@@ -13411,7 +13432,7 @@ if (C.repAdd) { const ra0 = C.repAdd; C.repAdd = function (g, node, d, why) { co
   } } catch (e) {} return r; }; }
 /* дела славы */
 if (C.fameDeed) { const fd0 = C.fameDeed; C.fameDeed = function (g, k) { const r = fd0.apply(this, arguments);
-  try { if (g && !g.net && okoHeroes(g).length) {
+  try { if (g && !g.net && everyHero(g).length) {
     if (k === 'blood') { all(g, 'mercy', -3, 'кровь, которую не прощают', true); all(g, 'justice', -2, 'кровь'); }
     if (k === 'patrol') all(g, 'spirit', -5, 'подняли руку на дозор Ока', true);
     if (k === 'betray') all(g, 'honor', -3, 'предательство');
@@ -13425,7 +13446,7 @@ if (C.fameDeed) { const fd0 = C.fameDeed; C.fameDeed = function (g, k) { const r
 if (B.flee) { const fl0 = B.flee; B.flee = function (S, u) { const r = fl0.apply(this, arguments); try { const h = u && u.ref; if (oko(h) && (u.gone || u.escaped) && S && S.g) C.virtAdd(S.g, h, 'valor', -2, 'бегство из боя'); else if (oko(h) && (u.gone || u.escaped)) { const V = st(h); V.pend = (V.pend || []).concat([['valor', -2, 'бегство из боя']]); } } catch (e) {} return r; }; }
 { const bs0 = B.start; B.start = function (o) { try { if (o && o.ambush === 'party') (o.party || []).forEach(u => { if (oko(u.ref)) { const V = st(u.ref); V.pend = (V.pend || []).concat([['honor', -1, 'засада']]); } }); } catch (e) {} return bs0.apply(this, arguments); }; }
 /* отложенные метки и Духовность от разлуки с храмом — при любом выборе, раз в день */
-const tick = g => { if (!g || g.net) return; okoHeroes(g).forEach(h => { const V = st(h);
+const tick = g => { if (!g || g.net) return; everyHero(g).forEach(h => { const V = st(h); if (!oko(h)) { if (V.pend && V.pend.length) { const p = V.pend; V.pend = []; p.forEach(([k, d, w]) => C.virtAdd(g, h, k, d, w)); } return; }
   if (V.pend && V.pend.length) { const p = V.pend; V.pend = []; p.forEach(([k, d, w]) => C.virtAdd(g, h, k, d, w)); }
   if (V.tick === day(g)) return; V.tick = day(g); V.pray = V.pray || day(g);
   if (day(g) - V.pray >= VK.SPIRIT_DAYS) { V.pray = day(g); C.virtAdd(g, h, 'spirit', -1, 'долго без храма'); } }); };
@@ -13455,13 +13476,18 @@ C.virtText = function (h) { const V = st(h); const lines = LIST.map(([k, n]) => 
   const tri = Object.entries(TRI).map(([n, ks]) => `${n} — ${wordT(Math.round(ks.reduce((a, k) => a + (V.v[k] || 0), 0) / ks.length))}`).join(', ');
   return `${h.name}: заветы Ока. Начала: ${tri}. ${lines.join('; ')}. Смирение — основа всего.${V.fall ? ` Благодать ушла: завет «${NAME[V.fall.k]}» нарушен${V.fall.why ? ' — ' + V.fall.why : ''}. Нужно покаяние в храме Ока.` : C.virtGrace(h) ? ' На ' + fx(h, 'нём', 'ней') + ' благодать.' : ''}`; };
 if (C.abilOpts) { const ao0 = C.abilOpts, ab0 = C.abil;
-  C.abilOpts = function (g, h) { const out = ao0.apply(this, arguments); if (oko(h)) out.push({t: 'Заветы Ока', arg: 'virt', why: ''}); return out; };
+  C.abilOpts = function (g, h) { return ao0.apply(this, arguments); }; /* чаши не видны открыто: о душе можно спросить служителя в храме Ока */
   C.abil = function (g, h, arg) { if (arg !== 'virt') return ab0.apply(this, arguments); if (!oko(h)) return {err: 'нельзя'}; const t = C.virtText(h); C.note(g, t); return {ok: true, text: t}; }; }
 const PEN = {honest: 'вспоминает каждую ложь — вслух, у камня', mercy: 'молится за тех, кого не пожалел', valor: 'стоит до рассвета, не шелохнувшись, — за тех, кого оставил', justice: 'клянётся вернуть отнятое', sacrifice: 'отдаёт храму больше, чем собирался', honor: 'называет у камня имя того, кому не сдержал слова', spirit: 'читает молитвы, которые давно забыл', humility: 'лежит ниц перед камнем, пока не уходит гордость'};
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || id !== 'folk' || g.folkRole !== 'temple' || !Array.isArray(sc.choices)) return sc;
     const n = ((C.CAMPS[g.camp] || {}).map || {}).nodes || {}, nd = n[g.folkAt || g.loc] || {}; if (nd.kind === 'капище') return sc;
+    /* спросить служителя о душе — чаши видны только его глазами (и у неверующего тоже) */
+    everyHero(g).forEach(h => { const V = st(h); if (V.askD === day(g)) return; sc.choices.push({i: 990770 + (g.heroes || []).indexOf(h), own: h.id, label: `${h.name}: спросить служителя о душе`,
+      do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id), V2 = hh && st(hh); if (!V2) return 'folk'; V2.askD = day(g2);
+        const pre = oko(hh) ? '«Око видит тебя насквозь, ' + (hh.sex === 'f' ? 'сестра' : 'брат') + '», — служитель долго молчит, потом говорит:' : '«Ты не нашей веры, но душа у всех одна», — служитель смотрит на тебя внимательно:';
+        g2.folkLast = `${pre} ${C.virtText(hh).replace(/^[^.]*\. /, '').replace(/^Начала: /, 'начала в тебе — ')}`; return 'folk'; }}); });
     /* содержание от храма: служителю Ока — раз в седмицу на жизнь (Ник 18.12: «всегда получит от храма денег на жизнь»); павшему — нет */
     okoHeroes(g).filter(h => okoCls(h) && !C.virtFallen(h)).forEach(h => { const V = st(h), sum = 50 + 10 * (h.level || 1);
       sc.choices.unshift({i: 990780 + (g.heroes || []).indexOf(h), own: h.id, label: `${h.name}: содержание от храма — ${R.priceText(sum)}`, dis: V.stip && day(g) - V.stip < 7 ? 'В эту седмицу уже получено.' : '',
@@ -13518,22 +13544,24 @@ const GOD = f => (C.FAITH && C.FAITH[f] && C.FAITH[f].god) || f;
 const faith = h => { if (!h || h.kind === 'merc') return null; const cls = C.faithOf ? C.faithOf(h) : null; if (cls && VK.GODS[cls]) return cls;
   try { const p = C.fpOf(h); if (p && p.f && VK.GODS[p.f] && C.fpStage(h) >= 1) return p.f; } catch (e) {} return null; };
 const clsFaith = h => { const f = C.faithOf ? C.faithOf(h) : null; return !!(f && VK.GODS[f] && h.kind !== 'merc'); };
-const st = h => { const f = faith(h); if (!h.ov || h.ov.f !== f) { h.ov = {f, v: {}, fall: null}; (VK.GODS[f] || []).forEach(k => { h.ov.v[k] = VK.START; }); } return h.ov; };
-const keys = h => VK.GODS[faith(h)] || [];
+const ALLK = Object.keys(V8);
+/* чаши старых богов есть у каждого героя (Ник 18.12) — у неверующего считаются все восемь, втихую; сменил веру — чаши остаются */
+const st = h => { const f = faith(h); if (!h.ov) h.ov = {f, v: {}, fall: null}; if (h.ov.f !== f) { h.ov.f = f; h.ov.fall = null; } ALLK.forEach(k => { if (h.ov.v[k] == null) h.ov.v[k] = VK.START; }); return h.ov; };
+const keys = h => VK.GODS[faith(h)] || ALLK;
 const wordT = n => n >= 9 ? 'в полной силе' : n >= 7 ? 'в силе' : n >= 5 ? 'слабеет' : n >= 3 ? 'с трещиной' : n >= 1 ? 'на грани' : 'без света';
 const word = n => n >= 9 ? 'полна' : n >= 7 ? 'светла' : n >= 5 ? 'потускнела' : n >= 3 ? 'дала трещину' : n >= 1 ? 'на грани' : 'пуста';
 C.ovOf = faith;
 C.ovFallen = h => !!(h && faith(h) && h.ov && h.ov.f === faith(h) && h.ov.fall);
 C.ovGrace = h => !!(h && faith(h) && !C.ovFallen(h) && keys(h).every(k => ((st(h).v[k]) || 0) >= VK.GRACE));
-const believers = g => (C.alive ? C.alive(g) : g.heroes || []).filter(h => !!faith(h));
+const believers = g => (C.alive ? C.alive(g) : g.heroes || []).filter(h => h && h.kind !== 'merc');
 C.ovFall = function (g, h, k, why) { const V = st(h); if (V.fall) return; V.fall = {d: day(g), k, why: why || ''};
   if (!clsFaith(h)) { try { const p = C.fpOf(h); if (p && p.pts > 5) C.fpAdd(g, h, -(p.pts - 5), 'падение'); } catch (e) {} }
-  const t = `${GOD(V.f)} отворачивается от ${h.name}: завет «${V8[k]}» нарушен${why ? ' — ' + why : ''}. Искупить — у святыни ${FN(V.f)}.`; C.note(g, t); return t; };
-C.ovAdd = function (g, h, k, d, why, grave) { if (!g || !h || !d || !keys(h).includes(k)) return null; const V = st(h), was = V.v[k];
-  V.v[k] = Math.max(0, Math.min(VK.MAX, (was == null ? VK.START : was) + d));
+  const t = `${GOD(V.f)} отворачивается от ${h.name}: ${why || 'завет нарушен'}. Искупить — у святыни ${FN(V.f)}.`; C.note(g, t); return t; };
+C.ovAdd = function (g, h, k, d, why, grave) { if (!g || !h || !d || !ALLK.includes(k)) return null; const V = st(h), was = V.v[k];
+  V.v[k] = Math.max(0, Math.min(VK.MAX, (was == null ? VK.START : was) + d)); if (!faith(h) || !keys(h).includes(k)) return V.v[k];
   if (d < 0 && (grave || V.v[k] <= 0)) return C.ovFall(g, h, k, why);
-  if (d < 0 && word(V.v[k]) !== word(was) && !V.fall) C.note(g, `${h.name}: чаша «${V8[k]}» ${word(V.v[k])}${why ? ' (' + why + ')' : ''}.`);
-  if (d > 0 && was < VK.GRACE && V.v[k] >= VK.GRACE && C.ovGrace(h)) C.note(g, `${h.name}: ${GOD(V.f)} доволен — на ${fx(h, 'нём', 'ней')} благодать.`);
+  if (d < 0 && word(V.v[k]) !== word(was) && !V.fall && V.v[k] < 7) C.note(g, `${h.name}: на душе смутно${why ? ' — ' + why : ''}.`);
+  if (d > 0 && was < VK.GRACE && V.v[k] >= VK.GRACE && C.ovGrace(h)) C.note(g, `${h.name}: будто ветер стих и солнце вышло — ${GOD(V.f)} доволен.`);
   return V.v[k]; };
 const all = (g, k, d, why, grave, onlyF) => believers(g).forEach(h => { if (!onlyF || onlyF.includes(faith(h))) C.ovAdd(g, h, k, d, why, grave); });
 const actor = g => { const hs = believers(g); return (g.claimHero && hs.find(h => h.id === g.claimHero)) || (C.actorHero && hs.find(h => h === C.actorHero(g))) || null; };
@@ -13587,12 +13615,14 @@ C.ovText = function (h) { const f = faith(h); if (!f) return ''; const V = st(h)
   const tri = Object.entries(TRI).map(([n, ks]) => { const my = ks.filter(k => keys(h).includes(k)); return my.length ? `${n} — ${wordT(Math.round(my.reduce((a, k) => a + (V.v[k] || 0), 0) / my.length))}` : null; }).filter(Boolean).join(', ');
   return `${h.name}: заветы ${FN(f)}.${tri ? ' Начала: ' + tri + '.' : ''}${keys(h).includes('unity') ? ' Единство — свыше трёх начал.' : ''} ${keys(h).map(k => `${V8[k]}: чаша ${word(V.v[k])}`).join('; ')}.${V.fall ? ` ${GOD(f)} отвернулся: завет «${V8[V.fall.k]}» нарушен. Нужно искупление у святыни.` : C.ovGrace(h) ? ' На ' + fx(h, 'нём', 'ней') + ' благодать.' : ''}`; };
 if (C.abilOpts) { const ao0 = C.abilOpts, ab0 = C.abil;
-  C.abilOpts = function (g, h) { const out = ao0.apply(this, arguments); if (faith(h)) out.push({t: 'Заветы богов', arg: 'oldv', why: ''}); return out; };
+  C.abilOpts = function (g, h) { return ao0.apply(this, arguments); }; /* не видно открыто — спросить можно у святыни */
   C.abil = function (g, h, arg) { if (arg !== 'oldv') return ab0.apply(this, arguments); if (!faith(h)) return {err: 'нельзя'}; const t = C.ovText(h); C.note(g, t); return {ok: true, text: t}; }; }
 const PEN = {perun: 'стоит у дуба под грозой, пока не перестаёт дрожать', veles: 'режет на жертвенном камне лучший кусок и отдаёт его лесу', mokosh: 'прядёт до утра нить без единого узла', svarog: 'держит руку над углями горна, пока не простят', stribog: 'всю ночь на ветру, без огня и шапки', chernobog: 'сидит до рассвета среди могил и называет имена тех, кто ушёл', dedy: 'кладёт свой камень к камням предков', nebo: 'стоит под открытым небом, пока звёзды не обойдут круг', zvezdy: 'пересчитывает созвездия и записывает свою ошибку'};
 const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || id !== 'fp_holy' || !Array.isArray(sc.choices)) return sc; const n = (((C.CAMPS[g.camp] || {}).map || {}).nodes || {})[g.loc]; const fs = n && C.placeFaiths ? C.placeFaiths(g, n) : [];
+    believers(g).filter(h => faith(h) && fs.includes(faith(h))).forEach(h => { const V = st(h); sc.choices.push({t: `${h.name}: спросить у святыни о себе`, if: g2 => st(h).askD !== day(g2), off: 'сегодня уже спрашивали',
+      do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); if (!hh) return 'fp_holy'; st(hh).askD = day(g2); g2.fpLast = `${hh.name} долго сидит у святыни, и приходит понимание: ${C.ovText(hh).replace(/^[^.]*\. /, '').replace(/^Начала: /, 'начала в тебе — ')}`; return 'fp_holy'; }}); });
     believers(g).filter(h => C.ovFallen(h) && fs.includes(faith(h))).forEach(h => { const f = faith(h), cost = Math.max(50, Math.floor((g.purse || 0) / 10));
       sc.choices.unshift({t: `${h.name}: искупление — ночь у святыни и жертва (${R.priceText(cost)})`, if: g2 => (g2.purse || 0) >= 50, off: 'нечего принести в жертву',
         do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id), V = hh && st(hh); if (!V || !V.fall || (g2.purse || 0) < 50) return 'fp_holy'; const c = Math.max(50, Math.floor((g2.purse || 0) / 10)); g2.purse -= c; if (C.passH) C.passH(g2, 8);
