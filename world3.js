@@ -27073,7 +27073,7 @@ if (C.kvLocalWhy) { const lw0 = C.kvLocalWhy; C.kvLocalWhy = function (g, r, wha
 'use strict';
 const R = G.R, C = G.C, Q = C && C.Q;
 if (!R || !C || !C.CAMPS || !Q || !Q.person) return;
-C.TF = Object.assign({TOWN: 12, VILLAGE: 7, OUT: 4, NIGHT: 1, TALK: 6, HELP: 10, FLIRT_DC: 13, REL_WARM: 30}, C.TF || {});
+C.TF = Object.assign({TOWN: 22, VILLAGE: 12, OUT: 6, /* людей побольше — знакомиться интереснее (Ник 18.12) */ NIGHT: 1, TALK: 6, HELP: 10, FLIRT_DC: 13, REL_WARM: 30}, C.TF || {});
 const K = () => C.TF;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
 const pickH = (a, salt) => (a && a.length ? a[hsh(salt) % a.length] : '');
@@ -27096,12 +27096,21 @@ const ROLES = [
   {t: ['старый дружинник'], sex: 'm', age: 'old', st: 'old', w: 1, talk: 'old_war'}, {t: ['бабка-повитуха'], sex: 'f', age: 'old', st: 'old', w: 1, talk: 'old_baba'},
   {t: ['дед-рыбак'], sex: 'm', age: 'old', st: 'old', w: 1, talk: 'old_ryb'}, {t: ['кумушка у колодца'], sex: 'f', age: 'adult', st: 'wife', rank: 'muzhik', w: 2, talk: 'kuma'},
   {t: ['жена приказчика'], sex: 'f', age: 'adult', st: 'wife', rank: 'kupec', w: 1, town: 1, talk: 'wife'}, {t: ['писарь'], sex: 'm', age: 'adult', st: 'single', w: 1, town: 1, talk: 'pis'},
+  {t: ['брошенка с дитём'], sex: 'f', age: 'adult', st: 'left', w: 1, talk: 'left'}, {t: ['дочь гончара'], sex: 'f', age: 'young', st: 'maid', w: 2, talk: 'gonch'},
+  {t: ['девица-ткачиха'], sex: 'f', age: 'young', st: 'maid', w: 2, talk: 'tkach'}, {t: ['сын бортника'], sex: 'm', age: 'young', st: 'single', w: 1, talk: 'bort'},
+  {t: ['молодой кожевник'], sex: 'm', age: 'young', st: 'single', w: 1, talk: 'kozh'}, {t: ['жена кожевника'], sex: 'f', age: 'adult', st: 'wife', rank: 'master', w: 1, talk: 'wife'},
+  {t: ['дочь старосты'], sex: 'f', age: 'young', st: 'maid', w: 1, talk: 'star'}, {t: ['травница'], sex: 'f', age: 'adult', st: 'single', w: 1, talk: 'trav'},
+  {t: ['ярмарочная плясунья'], sex: 'f', age: 'young', st: 'maid', w: 1, town: 1, talk: 'plyas'}, {t: ['стражник у ворот'], sex: 'm', age: 'adult', st: 'single', w: 1, town: 1, talk: 'strazh'},
+  {t: ['боярышня'], sex: 'f', age: 'young', st: 'maid', rank: 'boyar', w: 1, town: 1, talk: 'boyarn'}, {t: ['боярский сын'], sex: 'm', age: 'young', st: 'single', rank: 'boyar', w: 1, town: 1, talk: 'boyars'},
+  {t: ['служанка боярыни'], sex: 'f', age: 'young', st: 'maid', w: 1, town: 1, talk: 'sluzh'}, {t: ['ключница боярского двора'], sex: 'f', age: 'adult', st: 'widow', w: 1, town: 1, talk: 'kluch'},
+  {t: ['десятник городской стражи'], sex: 'm', age: 'adult', st: 'single', w: 1, town: 1, talk: 'desyat'}, {t: ['служка при храме'], sex: 'm', age: 'young', st: 'single', w: 1, town: 1, talk: 'hram'},
+  {t: ['младшая сестра Ока'], sex: 'f', age: 'young', st: 'maid', w: 1, town: 1, talk: 'hramf'}, {t: ['хозяйка двора'], sex: 'f', age: 'adult', st: 'wife', rank: 'muzhik', w: 2, talk: 'hoz'},
   {t: ['ребятня у плетня'], sex: 'm', age: 'kid', st: 'kid', w: 2, talk: 'kid'}, {t: ['девчушка с котёнком'], sex: 'f', age: 'kid', st: 'kid', w: 1, talk: 'kid'},
 ];
 const AGE_OF = {young: 20, adult: 32, old: 60, kid: 9};
 C.tfPeople = function (g, at) {
   const n = nodes(g)[at]; if (!n || !KINDS.includes(n.kind)) return [];
-  g.tfPpl = g.tfPpl || {}; const ck = g.camp + '|' + at; if (g.tfPpl[ck]) { const L = g.tfPpl[ck]; if (!L._fv && C.faceDedupe) { try { C.faceDedupe(g, L, at, ck); } catch (e) {} try { Object.defineProperty(L, '_fv', {value: 1}); } catch (e) {} } return L; } // раз заселили — живут те же (в сохранении)
+  g.tfPpl = g.tfPpl || {}; const ck = g.camp + '|' + at; if (g.tfPpl[ck] && !g.tfPpl[ck]._grown && C.tfGrow) { try { C.tfGrow(g, at, n, g.tfPpl[ck]); } catch (e) {} } if (g.tfPpl[ck]) { const L = g.tfPpl[ck]; if (!L._fv && C.faceDedupe) { try { C.faceDedupe(g, L, at, ck); } catch (e) {} try { Object.defineProperty(L, '_fv', {value: 1}); } catch (e) {} } return L; } // раз заселили — живут те же (в сохранении)
   const town = n.kind === 'город', N = town ? K().TOWN : K().VILLAGE, seed = g.camp + '|' + at + '|tf';
   const pool = ROLES.filter(r => town || !r.town), out = [], used = new Set();
   for (let i = 0; out.length < N && i < 60; i++) {
@@ -27117,6 +27126,17 @@ C.tfPeople = function (g, at) {
   if (C.faceDedupe) try { C.faceDedupe(g, out, at, ck); } catch (e) {}
   g.tfPpl[ck] = out; return out;
 };
+/* старые сохранения: село запомнило прежних жителей — новых подселяем рядом, прежних не трогаем (Ник 18.12: «увеличить население») */
+C.tfGrow = function (g, at, n, L) { const town = n.kind === 'город', N = town ? K().TOWN : K().VILLAGE; try { Object.defineProperty(L, '_grown', {value: 1}); } catch (e) {} if (L.length >= N) return;
+  const seed = g.camp + '|' + at + '|tfx', pool = ROLES.filter(r => town || !r.town), used = new Set(L.map(p => p.t));
+  for (let i = 0; L.length < N && i < 80; i++) { const tot = pool.reduce((a, r) => a + r.w, 0); let x = hsh(seed + i) % tot, R0 = pool[0]; for (const r of pool) { x -= r.w; if (x < 0) { R0 = r; break; } }
+    const tk = R0.t[0]; if (R0.age !== 'kid' && used.has(tk) && hsh(seed + 'd' + i) % 3) continue; used.add(tk);
+    let p = null; try { const r0 = R.rand; R.rand = (() => { let k = hsh(seed + 'p' + i); return () => { k = Math.imul(k ^ (k >>> 15), 2246822507) >>> 0; return (k % 100000) / 100000; }; })(); try { p = Q.person(g, R0.sex, C.kvPpl ? C.kvPpl(g) : null); } finally { R.rand = r0; } } catch (e) {}
+    const nm = R0.age === 'kid' ? (R0.sex === 'f' ? 'Малуша' : 'Ребятня') : (p && p.n) || (R0.sex === 'f' ? 'Милава' : 'Ждан');
+    let face = ''; try { const role = R0.age === 'old' ? 'old' : R0.age === 'young' ? 'young' : R0.age === 'kid' ? 'kid' : 'adult'; face = (C.D1 && C.D1.faceRole) ? C.D1.faceRole(role, R0.sex, seed + i) : ''; } catch (e) {}
+    if (!face) { const L0 = R0.age === 'kid' ? (C.FACE_KID || []) : R0.age === 'old' ? (C.FACE_ELDER || []) : (R0.sex === 'f' ? (C.PORTRAITS_F || []) : (C.PORTRAITS_M || [])); face = L0.length ? L0[hsh(seed + 'f' + i) % L0.length] : ''; }
+    L.push({id: 'tfx' + i, n: nm, sex: R0.sex, age: R0.age, st: R0.st, rank: R0.rank, t: tk, talk: R0.talk, face, ppl: (p && p.ppl) || 'nolgrim', nrav: ['laska', 'shutnik', 'tihiy', 'hozyain'][hsh(seed + 'n' + i) % 4]}); }
+  if (C.faceDedupe) try { C.faceDedupe(g, L, at, g.camp + '|' + at); } catch (e) {} };
 C.tfHere = function (g) {
   const all = C.tfPeople(g, g.loc); if (!all.length) return [];
   const night = C.isNight && C.isNight(g), N = night ? K().NIGHT : K().OUT, salt = g.loc + '|' + day(g) + '|' + (g.time || 0);
@@ -27154,6 +27174,23 @@ const fill = (s, h, p) => { const H = decl(h.name, h.sex), P = decl(p.n, p.sex);
   return s.replace(/\{h(_([gdaip]))?\}/g, (x, a, c) => (c ? H[c] : h.name)).replace(/\{n(_([gdaip]))?\}/g, (x, a, c) => (c ? P[c] : p.n)); };
 /* запас побольше: по одной-две фразы на человека приедались (Ник 25.11) */
 { const MORE = {
+  left: {f: ['Ушёл он. К молодой, в соседнее село. А мне — дитё да огород. Что смотришь? Не жалей меня, не надо.', 'Все вы, мужики, одним миром мазаны. Сегодня — «люблю», завтра — за чужой юбкой.', 'Малый мой отца каждый вечер ждёт у плетня. А тот и не вспомнит.', 'Работы я не боюсь. Я боюсь, что дитё вырастет и спросит: «Мам, а за что он нас?»']},
+  gonch: {f: ['Отец горшки лепит, а я расписываю. Глянь — петушки. Мои!', 'Глину у реки берём, у омута. Мать не пускает: там, говорит, водяной за ноги хватает.', 'На ярмарку повезём — продадим, мне ленту купят. Синюю. Или красную. Не решила ещё.']},
+  tkach: {f: ['Стан у меня с бабкиных времён — скрипит, а ткёт ровно. Холст мой и в город берут.', 'Приданое сама наткала. Сундук полный — а жениха всё нет. Шучу. Или не шучу.', 'Ночью тку, днём белю на траве. Глаза устают, а руки — нет.']},
+  bort: {m: ['Борти у нас по всему лесу. Пчела — она умная, с ней по-доброму надо.', 'Медведь опять дупло разорил. Я ему — «ну ты и наглец», а он мне — рыком. Так и поговорили.', 'Мёд нынче тёмный, гречишный. Целебный, бабка говорит.']},
+  kozh: {m: ['Запах? Это кожи. Привыкнешь — перестанешь замечать. Девки вот не привыкают.', 'Сапоги тебе, гляжу, худые. Заходи — сошью, не обижу.', 'Отец помер — мастерская мне досталась. Тяжело. Но своё.']},
+  star: {f: ['Отец мой — староста. Все думают, мне легко. А ко мне сватаются только ради отцовой печати.', 'Видишь, как на меня кумушки смотрят? Одно слово не так — и всё село знает.', 'Я грамоте выучилась тайком. Отец бы не одобрил. Ты ему не говори.']},
+  trav: {f: ['Травы брать надо до росы, и молча. Скажешь слово — сила уйдёт.', 'От лихоманки — ивовая кора, от тоски — зверобой. От любви — ничего. От любви трава не помогает.', 'Меня ведьмой кличут, а сами по ночам стучатся: «Помоги». Помогаю.']},
+  plyas: {f: ['Пляшу на ярмарках, по сёлам. Где плясунья — там и праздник. А праздник кончится — и я дальше.', 'Ноги не устают. Устаёт сердце — каждый раз уезжать.', 'Хочешь, научу? Да не так! Плечом, плечом веди!']},
+  boyarn: {f: ['Мне из терема одной выходить не велено. Я и не одна — вон нянька за углом стоит, бдит.', 'Отец меня за князева дружинника прочит. А я его и не видела ни разу.', 'Вышивать скучно. Вот бы на коне, как ты, — по всем дорогам!']},
+  boyars: {m: ['Отец говорит: «Будь боярином — не будь дураком». Учусь. Пока выходит второе.', 'Меч у тебя добрый. У меня лучше — но твой, видно, в деле бывал.', 'В дружину проситься буду. Отец против: наследник, мол. А я не хочу всю жизнь межи мерить.']},
+  sluzh: {f: ['Боярыня моя строгая: пылинку найдёт — до вечера ворчит. А сердце доброе.', 'Я при боярышне с детства. Все её тайны знаю. Не скажу — не проси.', 'На торг посылают — только тут и вздохнёшь свободно.']},
+  kluch: {f: ['Ключи от всех кладовых — у меня. Боярин считать не любит, так я считаю.', 'Тридцать зим служу этому двору. Видела, как боярин в люльке пищал.', 'Чужим в дом хода нет. Но ты, гляжу, человек степенный — поговорить можно.']},
+  desyat: {m: ['Десять ребят у меня, и за каждого я в ответе. Ночью — обход, днём — ворота.', 'Драку затеешь — в поруб посажу, не погляжу, кто ты.', 'Тати нынче наглые: в торговый день у троих кошели срезали. Увидишь кого — свистни.']},
+  hram: {m: ['Двор мету, лампады заправляю, книги переписываю. Брат-наставник говорит — смирение.', 'Ты из каких будешь? Звезде кланяешься или старым? Мне всё равно, я просто спросил.', 'По ночам в храме тихо-тихо. Только звёзды в окне — восемь лучей у каждой, если прищуриться.']},
+  hramf: {f: ['Я при храме сироткой выросла. Сёстры добрые, только строгие.', 'Нам с мирскими говорить не положено… долго. Но немножко — можно.', 'Травы для больных собираю за оградой. Это лучшее время дня.']},
+  hoz: {f: ['Печь, корова, дети, муж — и всё на мне. А ты говоришь — «как живёшь». Кручусь!', 'Квасу хочешь? Свой, на хрене. Мужики хвалят.', 'Муж в поле с рассвета, я — с ним вместе встаю. А ложусь — когда все уснут.']},
+  strazh: {m: ['Стою у ворот с рассвета. Всех вижу, всех помню. Тебя тоже запомню.', 'Ночью тут неспокойно. Не шатайся без огня.', 'Мзду не беру. Почти. Шучу. Проходи.']},
   kuz: {f: ['Отец новый горн сложил — теперь искры до самой крыши. Мать ругается, а он доволен.', 'Ко мне тут сватались. Отец спросил жениха: «Подкову согнёшь?» Не согнул. Ушёл.'],
     m: ['Отец говорит: железо любит терпение. А я люблю, когда быстро. Вот и спорим каждый день.', 'Видал, как закаляют? Шипит, как змея, — и пар до потолка. Красота.']},
   mel: {f: ['Жернов нынче сменили — мука пошла мелкая, как пух. Пироги будут — объеденье.', 'На мельницу по ночам кто-то ходит. Отец говорит — ветер. А ветер разве в сапогах ходит?'],
