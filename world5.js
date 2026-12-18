@@ -12651,8 +12651,8 @@ C.marOf = function (g, at, p) { if (!wife(p)) return null; g.mar = g.mar || {}; 
   const age = 18 + hsh(k + '|age') % 28, yrs = Math.max(0, Math.min(age - 17, hsh(k + '|yrs') % (age < 24 ? 5 : 22))), M = {k, at, pid: p.id, age, yrs, hn: nameM(k, '|hn'), causes: [], st: 'ok'};
   const rnd = () => R.rand(); M.lastD = g.day || 1; /* истории живые, не по жребию с рождения мира (Ник 18.12): лад выпадает случайно и дальше меняется день ото дня */
   if (yrs < 2 && rnd() < 0.75) M.phase = 'new';                     // первые полтора года
-  else if (age >= 35) M.phase = rnd() < 0.8 ? 'settled' : 'tired';  // за тридцать пять — притёрлись
-  else M.phase = rnd() < 0.7 ? 'rift' : 'settled';                  // в середине чаще разлад
+  else if (age >= 35) { const x = rnd(); M.phase = x < 0.65 ? 'settled' : 'tired'; }  // за тридцать пять — притёрлись, а иные остыли
+  else { const x = rnd(); M.phase = x < 0.55 ? 'rift' : (age >= 25 && x < 0.8) ? 'tired' : 'settled'; } /* холодный брак в 25–40 — грустно, но бывает (Ник 18.12) */                  // в середине чаще разлад
   if (M.phase === 'rift' || M.phase === 'tired') { const n = 1 + (rnd() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) addCause(M, k); }
   return (g.mar[k] = M); };
 function addCause(M, k) { const c = CAUSES[Math.floor(R.rand() * CAUSES.length)]; if (M.causes.includes(c)) return null; M.causes.push(c);
@@ -12660,6 +12660,7 @@ function addCause(M, k) { const c = CAUSES[Math.floor(R.rand() * CAUSES.length)]
   if ((c === 'cold' || c === 'poor') && R.rand() < 0.4) M.secret = M.secret || 'affair'; if (c === 'rich' && R.rand() < 0.5) M.secret = 'rich'; if (c === 'young' && R.rand() < 0.5) M.husbSecret = 'young'; return c; }
 /* день за днём: ссоры приходят и уходят, тайны начинаются и вскрываются, люди мирятся и расходятся (Ник 18.12: «случайно — чтобы события происходили живо») */
 const NEWS = {
+  hcaught: 'Вскрылось: {h} к молодой {y_d} ходил. {w} выла три дня, а потом — простила. Говорят, теперь его из дому не выпускает.',
   c_cold: 'У {w_g} с {h_i}, говорят, в доме холодно — спят врозь, он на лавке.', c_baby: 'У {w_g} опять малый ревёт ночами. Оба серые ходят, слова друг другу не скажут.',
   c_poor: '{h} опять без заработка. {w} у соседей мукой одалживается — стыдно ей, а куда деваться.', c_drink: '{h} запил. Третью ночь из корчмы под руки ведут.',
   c_svekrov: 'Свекровь {w_a} совсем заела — та к колодцу с красными глазами ходит.', c_beat: '{w} опять в платке до бровей. Знаем мы эти платки.',
@@ -12680,13 +12681,14 @@ C.marTick = function (g, at, p, M) { const d = g.day || 1; if (M.lastD == null) 
   M.ev = M.ev || [];
   const ev = (k, open) => { M.ev.push({k, d, t: newsOf(M, k, p), open: open ? 1 : 0}); if (M.ev.length > 8) M.ev.shift(); };
   for (let i = 0; i < n; i++) { const r = R.rand(); M.yrs += 1 / 365; M.age += 1 / 365;
-    if (M.st === 'broken' || M.st === 'split') { if (r < 0.0015) { M.st = 'ok'; M.causes = M.causes.filter(c => c !== 'rich'); ev('forgive', 1); } continue; }
+    if (M.st === 'broken' || M.st === 'split') { if (r < 0.0015) { M.st = 'ok'; M.causes = M.causes.filter(c => c !== 'rich'); M.scar = (M.scar || 0) + 1; M.forgiven = 1; ev('forgive', 1); } continue; }
     if (M.away) { if (--M.away <= 0) { M.away = 0; ev('back', 1); } continue; }
     if (M.phase === 'new') { if (M.yrs >= 1.5 && r < 0.006) { M.phase = 'rift'; addCause(M, M.k); ev('quarrel', 1); } else if (r < 0.001) ev('baby', 1); continue; }
-    if (M.phase === 'settled') { if (M.age < 35 && r < 0.0015) { M.phase = 'rift'; addCause(M, M.k); ev('quarrel', 1); } continue; }
+    if (M.phase === 'settled') { if ((M.age < 35 || M.scar) && r < 0.0015 * (1 + (M.scar || 0))) { M.phase = 'rift'; addCause(M, M.k); ev('quarrel', 1); } continue; }
     if (r < 0.004) { const s0 = M.secret, h0 = M.husbSecret, c = addCause(M, M.k); if (c) ev(M.secret && !s0 && M.secret === 'affair' ? 'secret' : 'c_' + c, !(M.secret && !s0) && !(M.husbSecret && !h0) && !['beat', 'rich', 'young', 'cold'].includes(c)); }
     else if (r < 0.0055 && M.causes.length) { M.causes.splice(Math.floor(R.rand() * M.causes.length), 1); if (!M.causes.length) { M.phase = 'settled'; M.secret = ''; M.husbSecret = ''; ev(M.age >= 35 ? 'settled' : 'mend', 0); } }
-    else if (r < 0.0065 && M.secret) { if (R.rand() < 0.5) { M.st = 'split'; ev('split', 1); } else { M.secret = ''; M.forgiven = 1; ev('caught', 1); } }
+    else if (r < 0.0065 && M.secret) { if (R.rand() < 0.5) { M.st = 'split'; ev('split', 1); } else { M.secret = ''; M.forgiven = 1; M.scar = (M.scar || 0) + 1; ev('caught', 1); } }
+    else if (r < 0.007 && M.husbSecret) { M.husbSecret = ''; M.causes = M.causes.filter(c => c !== 'young'); M.scar = (M.scar || 0) + 1; M.hforg = 1; ev('hcaught', 1); }
     else if (r < 0.0075 && M.causes.includes('beat')) { M.away = 3 + Math.floor(R.rand() * 5); ev('sister', 0); }
     if (M.age >= 35 && M.phase === 'rift' && R.rand() < 0.0008) { M.phase = 'settled'; ev('settled', 0); } } };
 /* кто знает: огласка — со временем всё село; тайна — лишь избранные (свой жребий у каждого жителя), и со временем чуть больше */
@@ -12696,7 +12698,10 @@ C.wifeLonely = function (g, at, p) { const M = C.marOf(g, at, p); return !!(M &&
 const L_PHASE = {
   new: ['«Мой {hn}? — она смеётся и прячет лицо в ладони. — Второй год вместе, а я всё жду вечера, когда он с поля вернётся»', '«Свадьбу нашу полсела до сих пор вспоминает. А я каждый день вспоминаю — как он на меня тогда смотрел»'],
   settled: ['«Мы с {hn} уже как два старых вола в одной упряжке: ворчим, а тянем ровно. Ссориться — сил жалко»', '«Всякое было. Чуть не разошлись в своё время. А теперь — куда я без него, а он без меня»'],
-  tired: ['«Живём… — она пожимает плечами. — Не хуже людей. Слова друг другу за день — три, и те про корову»']};
+  tired: ['«Живём… — она пожимает плечами. — Не хуже людей. Слова друг другу за день — три, и те про корову»', '«Мы с {hn} как соседи под одной крышей. Не ругаемся — и не говорим. Ужин на стол, «спасибо», спать»', '«Раньше думала: вот дети подрастут — и снова будем как в начале. Подросли. Не стали»', 'Она говорит о муже ровно, как о погоде. И только в конце вздыхает: «Да нет, он хороший. Просто… никакой»']};
+/* простили — но помнят (Ник 18.12: «измену могут простить, но не забывают; оттаять — но помнят») */
+const L_SCAR = ['«Простила я… А как он задержится — сердце в пятки: опять? Не забывается такое»', '«Он теперь каждый вечер дома. Хорошо. А я нет-нет да и гляну на него — и вспомню. И он видит, что вспомнила»', '«Живём ладно. Только на ярмарку я его одного больше не пускаю. Смеётся — а не спорит»', '«Помирились, да. Шрам — он не болит. Но на погоду ноет»'];
+const L_SCAR_W = ['«Он простил. Только с тех пор каждый раз спрашивает, где была. Я говорю — и вижу: проверяет. Заслужила, знаю»', '«Простил, а на руки мои больше так не смотрит, как раньше. Я его понимаю»'];
 const L_CAUSE = {
   quarrel: ['«Из-за ерунды цапаемся. Ложку не туда положил — и пошло. Потом оба дуемся до ночи»', '«Раньше он мне каждую мелочь прощал. А теперь каждую мелочь — помнит»'],
   cold: () => adult() ? ['«Ночью он отвернётся к стенке — и храпит. А мне ещё и тридцати нет…» Она осекается и краснеет.', '«Мужик-то он хозяйственный. Только в постели — что бревно. Ой… это я так, не слушай»'] : ['«Охладел он ко мне. Раньше обнимал, а теперь — «устал, не до тебя»»'],
@@ -12729,6 +12734,7 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       if (M.st === 'split') L.push([p.n, pk(['«Ушёл он. К брату. Сама виновата — сама и расхлёбываю»', '«Не спрашивай. Дом пустой, а на душе — ещё пустее»'], M.k)]);
       else if (M.away) L.push(['n', `Дома её нет: говорят, у сестры отсиживается.`]);
       else if ((M.ev || []).length && d - M.ev[M.ev.length - 1].d <= 3 && ['mend', 'baby', 'back', 'forgive', 'settled'].includes(M.ev[M.ev.length - 1].k)) L.push([p.n, M.ev[M.ev.length - 1].k === 'baby' ? '«Дитё у нас! — она светится. — Не сплю совсем, а счастливая»' : M.ev[M.ev.length - 1].k === 'forgive' ? '«Простил он меня… Я и не ждала. Теперь — только он, клянусь»' : '«Помирились мы. Сели вечером, проговорили до петухов — как в первый год»']);
+      else if (M.scar && (M.forgiven || M.hforg) && hsh(M.k + '|scar|' + d) % 3 === 0) L.push([p.n, pk(M.forgiven && !(M.hforg && hsh(M.k + d) % 2) ? L_SCAR_W : L_SCAR, M.k + d)]);
       else if (M.st === 'mended') L.push([p.n, pk(['«Помирились мы. Сели вечером, проговорили до петухов — как в первый год»', '«Полегчало у нас. Твоё слово помогло — не думала, что чужой человек так рассудит»'], M.k)]);
       else if (M.st === 'calm') L.push([p.n, '«Тише он стал. Как ты с ним поговорил[|а] — руки больше не поднимает. Боится, что ли»'.replace(/\[([^|\]]*)\|([^\]]*)\]/, (m, a, b) => h.sex === 'f' ? b : a)]);
       else if (M.st === 'broken') L.push([p.n, '«Ты!» — она отворачивается так резко, что слетает платок. Говорить с тобой она больше не станет.']);
@@ -12948,8 +12954,8 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       if (A && h) { const yrs = Math.floor((day(g) - A.d) / 120); if (yrs > (A.tq || 0)) { A.thaw += yrs - (A.tq || 0); A.tq = yrs; } /* время лечит — медленно */
         const sp = (g.homeSp || {})[g.folkRole] || {}, n = sp.n || 'Она', L = sc.lines = sc.lines || [], kids = kidsOfKey(g, key), f = sp.sex !== 'm';
         const kid = kids[hsh(key + day(g)) % (kids.length || 1)], kn = kid ? first(kid.n || kid.name || '') : '';
-        const say = A.thaw >= AB.THAW3 ? `«Простила я тебя, ${first(h.name)}. Не ради тебя — ради себя: устала носить. Ступай с миром. А назад — не зови»`
-          : A.thaw >= AB.THAW2 ? (kids.length ? `«Детей видеть можешь. ${kn ? kn + ' про тебя спрашивал вчера.' : ''} Меня — не надо»` : '«Говори, зачем пришёл, и уходи»')
+        const say = A.thaw >= AB.THAW3 ? (A.saidF ? pk([`«Здравствуй, ${first(h.name)}». Ровно, без злости. А в глазах — всё то же, что было в тот год.`, '«Простить — простила. Забыть не проси. Такое не забывают»', `Она кивает тебе как давнему знакомому. Только руку, когда ты протягиваешь, будто не замечает.`], key + day(g)) : (A.saidF = 1, `«Простила я тебя, ${first(h.name)}. Не ради тебя — ради себя: устала носить. Ступай с миром. А назад — не зови»`))
+          : A.thaw >= AB.THAW2 ? (kids.length ? `«Детей видеть можешь. ${kn ? kn + (kid.sex === 'f' ? ' про тебя спрашивала вчера.' : ' про тебя спрашивал вчера.') : ''} Меня — не надо»` : '«Говори, зачем пришёл, и уходи»')
           : A.thaw >= AB.THAW1 ? (kids.length ? 'Она берёт гостинец молча и закрывает дверь. Но уже не бросает его тебе под ноги.' : 'Она уже не гонит с порога. Стоит, сложив руки на груди, и молчит.')
           : pk(f ? [`«Пришёл? К ${decl(first(A.for), 'f').d} своей иди». Она загораживает собой дверь, ${A.kids ? 'за её спиной — детские глаза.' : 'рука на засове.'}`, A.kids ? '«Ты для них умер. Так им и сказала. Не воскресай»' : '«Ты для меня умер. Не воскресай»', `${n} смотрит сквозь тебя, как сквозь пустое место, и выплёскивает воду из ведра тебе под ноги.`] : ['«Чего тебе? Дети при мне, тебе тут делать нечего»'], key + day(g));
         for (let i = L.length - 1; i >= 1; i--) if (L[i] && /«/.test(String(L[i][1])) && String(L[i][1]).includes(first(A.for))) L.splice(i, 1); /* молва о новой свадьбе — не из её уст */
@@ -12961,6 +12967,11 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
           if (day(g) - (A.payD || 0) >= AB.PAY_DAYS) sc.choices.unshift({i: 990763, own: h.id, free: 1, label: `Оставить серебро на ${kids.length ? 'детей' : 'дом'} (${R.priceText(c)})`, dis: g.purse < c ? 'Не хватает серебра.' : '',
             do: g2 => { if (g2.purse < c) return 'folk'; g2.purse -= c; A.payD = day(g2); A.thaw += 1; C.note(g2, A.thaw < AB.THAW1 + 2 ? `${n} берёт кошель двумя пальцами, как дохлую мышь. Но берёт.` : `${n} кивает: «На зиму пригодится». Первое слово без злости.`); return 'folk'; }});
         } } }
+    /* своя жена: простила измену — но помнит (Ник 18.12) */
+    if (id === 'folk' && g.folkRole) { const key = g.folkRole + '@' + (g.folkAt || g.loc), fr = (g.folkRel || {})[key], h = fr && fr.bond === 'wed' && heroById(g, fr.who), sp = (g.homeSp || {})[g.folkRole];
+      if (h && sp && fr.kvBetray && day(g) - fr.kvBetray > 14 && hsh(key + '|scar|' + day(g)) % 4 === 0) (sc.lines = sc.lines || []).push(['n', pk(sp.sex === 'f'
+        ? [`${first(sp.n)} обнимает тебя на пороге — и на миг замирает, принюхиваясь. Потом отпускает и улыбается. Почти как раньше.`, `«Я тебя простила, — говорит ${first(sp.n)} ни с того ни с сего за ужином. — Ты не думай. Только не делай так больше. Второй раз я уже не смогу»`, `Ночью ${first(sp.n)} долго не спит, смотрит в потолок. Ты знаешь, о чём она думает. Она знает, что ты знаешь.`]
+        : [`${first(sp.n)} встречает ласково, но спрашивает, где ночевали в дороге. Как бы между прочим.`, `«Простил я, — говорит ${first(sp.n)}, глядя в огонь. — А забыть — не обещал»`], key + day(g))]); }
     /* её село помнит; там, где новая, — «разлучница» */
     if (id === 'tf_talk' && g.tfCur) { const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur), d = day(g);
       if (p && p.st !== 'kid' && hsh(p.id + '|abm|' + d) % 5 === 0) { const L = sc.lines = sc.lines || [];
