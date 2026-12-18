@@ -13760,3 +13760,163 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* soul_weight.js */
+/* Колдовство — тяжесть на душе (Ник 18.12: «Обычные люди могут не знать — знают лишь боги и твоё сердце. Отношения многих к тебе могут
+   быть подсознательно ниже, чем на старте. Молва — это то, что знают все, а добродетели — то, что живёт в тебе. И набожный будет знать
+   об этом. Плохие сны, навязчивые мысли, плохой отдых; пустые чаши — кошмары; спасброски могут быть снижены до −3 в зависимости от
+   добродетелей. Верующего в одного бога не цепляют пустые чаши несвязанной восьмёрки» → «Малефикта верит в Чернобога — ей всё равно
+   на добродетели Ока»).
+   • ЧЬИ ЧАШИ: брат Ока, обетник, мирянин Ока — только восемь чаш Ока. Верующий в старого бога — только чаши своего бога (Чернобог —
+     Единство и Баланс). Неверующий — сердце помнит всё: обе восьмёрки.
+   • ТЯЖЕСТЬ (C.soulLevel, 0–3): самая низкая из своих чаш — потускнела до трещины (1), опустела до падения (2), совсем пуста (3);
+     три и больше треснувших чаш — ещё на ступень тяжелее.
+   • КОШМАРЫ: ночной отдых — дурной сон по самой пустой чаше; кто проснулся в поту, тот отдохнул хуже (половина здоровья, не вся сила).
+   • НАВЯЗЧИВЫЕ МЫСЛИ: днём, изредка — мысль, от которой не отделаться.
+   • В БОЮ: спасброски тяжелее на столько, сколько тяжести (только словами нигде не пишется — чувствуется).
+   • ЛЮДИ: при первой встрече тянет холодком — сами не знают почему. Набожный видит: скажет, что на душе у героя тяжело (или светло).
+   Без DOM. Поверх oko_virtues.js, old_virtues.js, star_folk.js, campaign.js (C.rest, C.pass), hearts.js (C.relOf). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B;
+if (!R || !C || !B || !C.virtAdd || !C.ovAdd) return;
+const K = C.SOUL = Object.assign({DREAM: [0, 0.25, 0.45, 0.7], THINK: 0.12, THINK_GAP: 3, REL: 2, ROLE_REL: 3, WEEK: 7}, C.SOUL || {});
+const OKO = {honest: 'Честность', mercy: 'Сострадание', valor: 'Доблесть', justice: 'Справедливость', sacrifice: 'Жертвенность', honor: 'Честь', spirit: 'Духовность', humility: 'Смирение'};
+const OLD = {dir: 'Направление', feel: 'Чувство', grit: 'Упорство', bal: 'Баланс', ach: 'Достижение', prec: 'Точность', order: 'Порядок', unity: 'Единство'};
+const TRI_OKO = {pravda: ['honest', 'justice', 'honor', 'spirit'], lyubov: ['mercy', 'justice', 'sacrifice', 'spirit'], otvaga: ['valor', 'sacrifice', 'honor', 'spirit']};
+const TRI_OLD = {kontrol: ['dir', 'bal', 'prec', 'order'], strast: ['feel', 'bal', 'ach', 'order'], userdie: ['grit', 'ach', 'prec', 'order']};
+const TRI_N = {pravda: 'Правда', lyubov: 'Любовь', otvaga: 'Отвага', kontrol: 'Контроль', strast: 'Страсть', userdie: 'Усердие'};
+const day = g => (g && g.day) || 1;
+const rnd = () => (R.rand ? R.rand() : Math.random());
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const fx = (h, s) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (h && h.sex === 'f' ? b : a));
+const heroes = g => (C.alive ? C.alive(g) : (g && g.heroes) || []).filter(h => h && h.kind !== 'merc');
+
+/* какие чаши тянут душу — по вере */
+C.soulCups = function (h) { if (!h || h.kind === 'merc') return [];
+  const ov = (h.ov && h.ov.v) || {}, vv = (h.virt && h.virt.v) || {}, out = [];
+  const okoAll = () => Object.keys(OKO).forEach(k => out.push({sys: 'oko', k, n: OKO[k], v: vv[k] == null ? 50 : vv[k]}));
+  const oldOf = ks => ks.forEach(k => out.push({sys: 'old', k, n: OLD[k], v: ov[k] == null ? 50 : ov[k]}));
+  let okoB = false, f = null; try { okoB = !!(C.virtOko && C.virtOko(h)); } catch (e) {} try { f = C.ovOf ? C.ovOf(h) : null; } catch (e) {}
+  const avg = (sys, ks) => { const src = sys === 'oko' ? vv : ov; return Math.round(ks.reduce((a, k) => a + (src[k] == null ? 50 : src[k]), 0) / ks.length); };
+  const triOko = () => Object.entries(TRI_OKO).forEach(([k, ks]) => out.push({sys: 'oko', k, n: TRI_N[k], v: avg('oko', ks), tri: 1}));
+  const triOld = mine => Object.entries(TRI_OLD).forEach(([k, ks]) => { const my = mine ? ks.filter(x => mine.includes(x)) : ks; if (my.length) out.push({sys: 'old', k, n: TRI_N[k], v: avg('old', my), tri: 1}); });
+  /* Ник 18.12: верующего тянут только свои — восемь Ока или добродетели своего бога, и свои начала; без веры — все шестнадцать
+     и все начала: он не выстроил свою веру */
+  if (okoB) { okoAll(); triOko(); } else if (f && C.OLDV.GODS[f]) { oldOf(C.OLDV.GODS[f]); triOld(C.OLDV.GODS[f]); } else { okoAll(); oldOf(Object.keys(OLD)); triOko(); triOld(null); }
+  return out; };
+const wOf = v => v < 10 ? 3 : v <= 20 ? 2 : v < 30 ? 1 : 0;
+C.soulLevel = function (h) { const cs = C.soulCups(h); if (!cs.length) return 0; let mx = 0, bad = 0;
+  cs.forEach(c => { const w = wOf(c.v); if (w > mx) mx = w; if (w) bad++; }); return Math.min(3, mx + (bad >= 3 ? 1 : 0)); };
+C.soulWorst = function (h) { const cs = C.soulCups(h); return cs.length ? cs.slice().sort((a, b) => a.v - b.v)[0] : null; };
+C.soulBright = function (h) { try { return !!((C.virtGrace && C.virtGrace(h)) || (C.ovGrace && C.ovGrace(h))); } catch (e) { return false; } };
+
+/* ---------- сны и мысли — по самой пустой чаше ---------- */
+const DREAM = {
+  honest: 'Снится, будто каждое твоё слово падает изо рта камнем, и люди отходят, не глядя.',
+  mercy: 'Снится тот, кому ты не помог[|ла]: стоит у порога и молчит, а дверь не закрывается.',
+  valor: 'Снится бег — без конца, по вязкой земле, а за спиной всё ближе голоса тех, кого ты оставил[|а].',
+  justice: 'Снятся весы: на одну чашу кладут твоё, на другую — чужое, и твоя всё падает и падает.',
+  sacrifice: 'Снится, что руки полны добра, а пальцы не разжимаются, сколько ни проси.',
+  honor: 'Снится, будто с тебя сняли имя, как плащ, и под ним пусто.',
+  spirit: 'Снится тёмный храм без огня: зовёшь — и даже эхо не отвечает.',
+  humility: 'Снится высокое место, на которое ты взобрал[ся|ась], и под ногами крошится камень.',
+  dir: 'Снится развилка, и все дороги приводят назад, к ней же.',
+  feel: 'Снится, что смотришь на родные лица — и не чувствуешь ничего, будто на чужие.',
+  grit: 'Снится недостроенная стена: кладёшь камень, а он рассыпается в песок.',
+  bal: 'Снится, что идёшь по жерди над пропастью, и ветер бьёт то справа, то слева.',
+  ach: 'Снятся брошенные дела — они ходят за тобой гуськом, как голодные собаки.',
+  prec: 'Снится счёт, который никак не сходится: снова и снова, до рассвета.',
+  order: 'Снится дом, где вещи сами сползают с мест, а двери ведут не туда.',
+  unity: 'Снится, что твои предки стоят в ряд — и отворачиваются, один за другим.',
+  pravda: 'Снится, будто говоришь — а губы шевелятся без звука, и никто тебе не верит.',
+  lyubov: 'Снится пустой дом, где когда-то тебя ждали; стол накрыт, а за ним никого.',
+  otvaga: 'Снится, что зовут на помощь, а ноги не идут, будто вросли в землю.',
+  kontrol: 'Снится, что руки делают не то, что велишь, и ты смотришь на это со стороны.',
+  strast: 'Снится серое поле без края, и ничто на нём не хочется.',
+  userdie: 'Снится работа, которая не кончается: копаешь, а яма всё мельче.'};
+const DREAM_ANY = ['Снится что-то тяжёлое — к утру не вспомнить, а осадок остаётся.', 'Снится, что кто-то стоит у изголовья и смотрит; проснёшься — никого.', 'Всю ночь ворочаешься, сон рваный, как старая сеть.'];
+const THINK = {
+  honest: 'Весь день в голове крутится, как ты солгал[|а], — и кому.',
+  mercy: 'Перед глазами всё стоит лицо того, кого ты не пожалел[|а].',
+  valor: 'Мысль не отпускает: тогда ты отступил[|а], а мог[|ла] бы и выстоять.',
+  justice: 'Не идёт из головы, что ты взял[|а] не по праву.',
+  sacrifice: 'Всё думается: мог[|ла] бы отдать — и не отдал[|а].',
+  honor: 'Слово, которое ты не сдержал[|а], звенит в ушах весь день.',
+  spirit: 'На душе пусто, будто кто-то ушёл из неё и не закрыл дверь.',
+  humility: 'Ловишь себя на том, что снова и снова перебираешь, кто тебя не оценил.',
+  dir: 'Всё кажется, что идёшь не туда, а куда надо — не вспомнить.',
+  feel: 'Мысль, как заноза: когда ты в последний раз что-то чувствовал[|а] по-настоящему?',
+  grit: 'Всё вспоминается, что ты бросил[|а] на полдороге.',
+  bal: 'То тянет к одному краю, то к другому, и ни на чём не устоять.',
+  ach: 'Мерещится, что всё, за что ни возьмёшься, выйдет пустым.',
+  prec: 'Мысли путаются, как нитки; ни одну не довести до конца.',
+  order: 'Всё не на своём месте — и в мешке, и в голове.',
+  unity: 'Будто стоишь один[|а] посреди поля, и род за спиной молчит.',
+  pravda: 'Не отпускает мысль: где в тебе правда, а где то, что удобно сказать?',
+  lyubov: 'Весь день кажется, что ты никому не нуж[ен|на] — и сам[|а] никого не держишь.',
+  otvaga: 'Всё вспоминается, где ты смолчал[|а] и отвёл[|а] глаза.',
+  kontrol: 'Злость приходит из ниоткуда, и её не унять.',
+  strast: 'Ничего не радует; даже еда как трава.',
+  userdie: 'Руки опускаются, ещё ничего не начав.'};
+
+/* ночной отдых: дурной сон — и отдых хуже */
+const rest0 = C.rest;
+if (rest0) C.rest = function (g, full) {
+  if (!full || !g || g.net || g._storyRest || !g.heroes) return rest0.apply(this, arguments);
+  const before = heroes(g).map(h => ({h, hp: h.hp, pw: h.power}));
+  const r = rest0.apply(this, arguments);
+  try { before.forEach(b => { const h = b.h; if (!h || h.hp <= 0) return; const L = C.soulLevel(h); if (!L || rnd() >= K.DREAM[L]) return;
+    const w = C.soulWorst(h); if (!w) return;
+    if (h.hp > b.hp) h.hp = b.hp + Math.ceil((h.hp - b.hp) / 2);
+    const pm = R.powerMax ? R.powerMax(h) : h.power; if (pm && h.power != null) h.power = Math.min(h.power, Math.max(b.pw || 0, pm - Math.ceil(pm * L / 6)));
+    h.soulNight = day(g);
+    C.note(g, `${h.name} ${fx(h, 'просыпается в поту')}: ${fx(h, rnd() < 0.35 ? pk(DREAM_ANY, h.id + day(g)) : DREAM[w.k]).replace(/^./, c => c.toLowerCase())} Отдых не впрок.`); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+
+/* днём — навязчивые мысли, изредка */
+const ps0 = C.pass;
+if (ps0) C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments);
+  try { if (g && g.heroes && !g.net && g.day > d0) heroes(g).forEach(h => { const L = C.soulLevel(h); if (!L) return;
+    if (h.soulThink && day(g) - h.soulThink < K.THINK_GAP) return; if (rnd() >= K.THINK * L) return;
+    const w = C.soulWorst(h); if (!w) return; h.soulThink = day(g); C.note(g, `${h.name}: ${fx(h, THINK[w.k]).replace(/^./, c => c.toLowerCase())}`); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+
+/* бой: тяжёлая душа хуже держит удар чар и страха */
+if (B.saveRoll) { const sr0 = B.saveRoll; B.saveRoll = function (u, kind, dc) {
+  try { if (u && u.ref && dc != null && u.ref.kind !== 'merc') { const L = C.soulLevel(u.ref); if (L) dc += L; } } catch (e) {}
+  return sr0.call(this, u, kind, dc); }; }
+
+/* люди: первое впечатление — с холодком, сами не знают почему */
+const lead = g => { try { const a = C.actorHero && C.actorHero(g); if (a && a.kind !== 'merc') return a; } catch (e) {} return heroes(g)[0] || null; };
+if (C.relOf) { const ro0 = C.relOf; C.relOf = function (g, role, at) {
+  const r = ro0.apply(this, arguments);
+  try { if (r && !r.soul0 && g && g.heroes && !g.net) { r.soul0 = 1; const h = lead(g), L = h ? C.soulLevel(h) : 0;
+    if (L && r.rep != null && !r.bond) r.rep = Math.max(0, r.rep - K.ROLE_REL * L * (role === 'temple' ? 2 : 1)); } } catch (e) {}
+  return r; }; }
+
+/* набожный видит */
+const PIOUS_RX = /служк|при храме|сестра Ока|брат Ока|волхв|жрец|жриц|ведун|ведьм|знахар|травниц/;
+const pious = (p, f) => PIOUS_RX.test(String(p.t || '')) || (f && hsh(p.id + '|pious') % 4 === 0);
+const HEAVY = {
+  oko: ['«Тяжело у тебя на душе, я вижу. Сходи в храм, покайся — полегчает»', '«Ты не спишь ночами, верно? По глазам видно. Око всё помнит — и прощает тех, кто приходит»'],
+  old: ['«Неспокойно в тебе. Боги отвернулись — иди к святыне, пока не поздно»', '«Тень на тебе, [|девица, ]не моя, твоя собственная. Сходи к святыне своего бога»']};
+const LIGHT = {oko: ['«Светло от тебя. Давно я такого не видел[|а]»'], old: ['«Чистый ты человек[|, девица]. Боги тебя любят — это видно»']};
+const so0 = C.sceneOf;
+if (so0) C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || id !== 'tf_talk' || !g.tfCur || !Array.isArray(sc.lines) || !C.tfPeople) return sc;
+    const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p || p.st === 'kid') return sc; const h = lead(g); if (!h) return sc;
+    g.tf = g.tf || {}; const A = g.tf[g.camp + '|' + g.loc] = g.tf[g.camp + '|' + g.loc] || {}; const rr = A[p.id] = A[p.id] || {rel: 0, met: 0};
+    const L = C.soulLevel(h), st = C.starOf ? C.starOf(g, p) : null, f = st && st.f, pi = pious(p, f);
+    if (!rr.soul0) { rr.soul0 = 1; if (L) rr.rel = Math.max(-100, (rr.rel || 0) - K.REL * L * (pi ? 2 : 1)); }
+    if (pi && !(rr.soulD && day(g) - rr.soulD < K.WEEK)) { const side = f === 'oko' ? 'oko' : 'old';
+      if (L >= 1) { rr.soulD = day(g); sc.lines.push([p.n, fx(h, pk(HEAVY[side], p.id + day(g)))]); }
+      else if (C.soulBright(h)) { rr.soulD = day(g); sc.lines.push([p.n, fx(h, pk(LIGHT[side], p.id))]); rr.rel = Math.min(100, (rr.rel || 0) + K.REL); } }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* служитель и святыня, когда спрашивают о душе, говорят и про сны */
+const tail = h => { const L = C.soulLevel(h); return L >= 3 ? ` Тебя мучают кошмары: душа пуста, и сил это отнимает много.` : L === 2 ? ' Ночами тебе неспокойно, и в бою это чувствуется.' : L === 1 ? ' Порой снятся дурные сны.' : ''; };
+['virtText', 'ovText'].forEach(n => { const f0 = C[n]; if (f0) C[n] = function (h) { const t = f0.apply(this, arguments); return t ? t + tail(h) : t; }; });
+})(typeof window !== 'undefined' ? window : globalThis);
