@@ -33518,13 +33518,20 @@ S_.cast = function (S, u, s, target) {
     B.log(S, `${t.name} склоняет голову перед ${u.name}: теперь бьёт за него.`, 'ctrl', `${own ? 'свой призванный — без спасброска' : 'Воля каждый ход'}, до ${n} ход.`);
     return r;
   }
-  /* ---------- Луч смерти ---------- */
+  /* ---------- Луч смерти (Ник 18.12): попасть (как бросок ловкости) → видеть цель самому, бьёт недалеко → сила луча d10 × ур →
+     цель проваливает Стойкость и хитов не больше силы — смерть; иначе 10d6, Воля — половина ---------- */
   if (s.id === 'black_luch_smerti') {
-    const t = target && target.c != null ? target : null; const r = cast0.call(this, S, u, s, null);
-    if (!t || t.dead || t.gone || (B.los && !B.los(S, u, t))) return r;
-    const dc = dcOf(s, u), sv = B.saveRoll(t, 'Стойкость', dc), soulless = t.undead || t.group === 'духи' || /истукан|голем/i.test(t.name);
-    if (!sv && !soulless && t.hp <= 10 * u.level) { B.log(S, `Чёрный луч входит в ${t.name} — и жизнь гаснет.`, 'kill', `Стойкость провалена, хитов не больше ${10 * u.level}: смерть`); B.damage(S, t, t.hp + t.hpMax + 50, s.name, u); return r; }
-    let d = R.roll(10, 6); if (sv) d = Math.floor(d / 2); B.log(S, `Чёрный луч жжёт ${t.name}.`, 'hit', `${d} урона${sv ? ' (половина: Стойкость)' : ''}`); B.damage(S, t, d, s.name, u); return r;
+    const t = target && target.c != null ? target : null;
+    if (t && (u.conds.blind || t.conds.hidden || (B.los && !B.los(S, u, t)))) { B.log(S, `${u.name} не видит ${t.name} ясно — луч не сложить.`, 'miss', 'нужно чётко видеть цель самому'); return; }
+    const r = cast0.call(this, S, u, Object.assign({}, s, {kind: ['utility']}), null);
+    if (!t || t.dead || t.gone) return r;
+    const [mod, why] = B.hitMods(S, u, t, true), roll = R.d(20), tot = roll + (u.atkR || 0) + mod;
+    if (roll === 1 || (roll !== 20 && tot < t.def)) { B.log(S, `Чёрный луч проходит мимо ${t.name}.`, 'miss', `попадание: ${roll}+${tot - roll} против ${t.def}${why.length ? '; ' + why.join(', ') : ''}`); return r; }
+    const pow = R.d(10) * u.level, dc = dcOf(s, u), soulless = t.undead || t.group === 'духи' || /истукан|голем/i.test(t.name);
+    const fort = soulless ? true : B.saveRoll(t, 'Стойкость', dc);
+    if (!fort && t.hp <= pow) { B.log(S, `Чёрный луч входит в ${t.name} — и жизнь гаснет.`, 'kill', `попал; сила луча ${pow}; Стойкость провалена, хитов не больше силы: смерть`); B.damage(S, t, t.hp + t.hpMax + 50, s.name, u); return r; }
+    const will = B.saveRoll(t, 'Воля', dc); let d = R.roll(10, 6); if (will) d = Math.floor(d / 2);
+    B.log(S, `Чёрный луч жжёт ${t.name}.`, 'hit', `попал; сила луча ${pow}${soulless ? ' (бездушному смерть не грозит)' : fort ? ', Стойкость устояла' : ', хитов больше силы'}; ${d} урона${will ? ' (половина: Воля)' : ''}`); B.damage(S, t, d, s.name, u); return r;
   }
   /* ---------- бесы: в поле зрения, бесконтрольны ---------- */
   if (SUMMON[s.id]) {
@@ -33552,6 +33559,8 @@ S_.cast = function (S, u, s, target) {
   }
   return r;
 };
+/* Луч смерти: бьёт недалеко, описание по правилам Ника */
+{ const ls = DATA.spellById.black_luch_smerti; if (ls) { ls.range = 4; ls.save = {kind: 'Стойкость', result: 'смерть или урон'}; ls.effect = 'Великое чудо: чёрный луч в одного врага, недалеко — заклинатель должен ясно видеть цель сам. Сперва попасть, как стрелой. Сила луча — d10 × ур: провалил Стойкость и хитов не больше силы — падает замертво; иначе 10d6, Воля — половина. Нежить, духи и истуканы не умирают от луча. Цена: ещё 1d6 хитов.'; } }
 /* «Дьявольская иллюзия» в бою: видение преисподней — страх по кругу */
 { const di = DATA.spellById.black_dyavolskaya_illyuziya; if (di && !di.kind.includes('control')) { di.kind = ['control', 'utility']; di.effect += ' В бою — видение преисподней: враги в 3 клетках бросают Волю или бегут в страхе, Воля каждый ход.'; } }
 /* выучить можно и мирные чары, у которых есть дело вне боя (Личина, Отвод глаз) */
@@ -53699,7 +53708,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181120"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181120"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181120"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181120"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181120"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612181148"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612181148"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612181148"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612181148"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612181148"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
