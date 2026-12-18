@@ -13185,7 +13185,10 @@ const VK = C.VIRT = Object.assign({MAX: 10, START: 8, PENANCE: 4, GRACE: 9, SPIR
 const LIST = [['honest', 'Честность'], ['mercy', 'Сострадание'], ['valor', 'Доблесть'], ['justice', 'Справедливость'], ['sacrifice', 'Жертвенность'], ['honor', 'Честь'], ['spirit', 'Духовность'], ['humility', 'Смирение']];
 const NAME = Object.fromEntries(LIST);
 const day = g => (g && g.day) || 1;
-const oko = h => !!(h && h.kind !== 'merc' && /^(obetnik|chernets)$/.test(String(h.cls || '')));
+const okoCls = h => !!(h && h.kind !== 'merc' && /^(obetnik|chernets)$/.test(String(h.cls || '')));
+/* Ник 18.12: «если ты принял веру — ты должен придерживаться всех»: и мирянин, принявший веру Ока, держит заветы */
+const okoLay = h => { try { return !!(h && h.kind !== 'merc' && !okoCls(h) && C.fpOf && (C.fpOf(h) || {}).f === 'oko' && C.fpStage && C.fpStage(h) >= 1); } catch (e) { return false; } };
+const oko = h => okoCls(h) || okoLay(h);
 C.virtOko = oko;
 const st = h => { if (!h.virt) { h.virt = {v: {}, fall: null}; LIST.forEach(([k]) => { h.virt.v[k] = VK.START; }); } return h.virt; };
 C.virtFallen = h => !!(h && oko(h) && h.virt && h.virt.fall);
@@ -13195,6 +13198,7 @@ const word = n => n >= 9 ? 'полна' : n >= 7 ? 'светла' : n >= 5 ? 'п
 
 C.virtFall = function (g, h, key, why) { const V = st(h); if (V.fall) return; V.fall = {d: day(g), k: key, why: why || ''};
   const t = `${h.name} ${fx(h, 'чувствует', 'чувствует')}, как свет уходит из ${fx(h, 'него', 'неё')}: ${NAME[key] || 'завет'} нарушен${why ? ' — ' + why : ''}. Благодать Ока оставила ${fx(h, 'его', 'её')} — вернуть её можно только покаянием в храме.`;
+  if (okoLay(h) && C.fpAdd) { try { const p = C.fpOf(h); if (p && p.pts > 5) C.fpAdd(g, h, -(p.pts - 5), 'падение'); } catch (e) {} }
   C.note(g, t); return t; };
 C.virtAdd = function (g, h, key, d, why, grave) {
   if (!g || !h || !oko(h) || !NAME[key] || !d) return null; const V = st(h), was = V.v[key];
@@ -13204,6 +13208,7 @@ C.virtAdd = function (g, h, key, d, why, grave) {
   if (d > 0 && was < VK.GRACE && V.v[key] >= VK.GRACE && C.virtGrace(h)) C.note(g, `${h.name}: все заветы Ока исполнены — на ${fx(h, 'нём', 'ней')} благодать.`);
   return V.v[key]; };
 const okoHeroes = g => (C.alive ? C.alive(g) : g.heroes || []).filter(oko);
+C.okoCls = okoCls;
 const all = (g, key, d, why, grave) => okoHeroes(g).forEach(h => C.virtAdd(g, h, key, d, why, grave));
 const actor = g => { const hs = okoHeroes(g); return (g.claimHero && hs.find(h => h.id === g.claimHero)) || (C.actorHero && hs.find(h => h === C.actorHero(g))) || null; };
 
@@ -13216,8 +13221,8 @@ const LBL = [
   [/бросить (его|её|их|раненого|раненую)|оставить умирать/i, [['mercy', -2]], 'бросили в беде'],
   [/прогнать|отказать нищ/i, [['mercy', -1]], 'отказ просящему'],
   [/пощадить|отпустить с миром|помиловать/i, [['mercy', 1]], 'пощада'],
-  [/вымогать|потребовать больше|набить цену|запросить больше|выторговать/i, [['humility', -1], ['justice', -1]], 'торг и корысть'],
-  [/даром|без платы|отказаться от (платы|награды)|ничего не надо/i, [['sacrifice', 2], ['humility', 1]], 'даром'],
+  [/вымогать|потребовать больше|потребовать всё|набить цену|запросить больше|выторговать/i, [['humility', -1], ['justice', -1]], 'торг и корысть'],
+  [/даром|без платы|не брать платы|отказаться от (платы|награды)|ничего не надо/i, [['sacrifice', 2], ['humility', 1]], 'даром'],
   [/пригрозить|запугать|припугнуть/i, [['humility', -1]], 'угроза'],
   [/похвал(иться|ялся)|прихвастнуть|бахвал/i, [['humility', -2]], 'похвальба'],
   [/повиниться|извиниться|признаться|покаяться/i, [['humility', 1], ['honest', 1]], 'признание'],
@@ -13296,6 +13301,11 @@ const so0 = C.sceneOf;
 C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (!sc || !g || g.net || id !== 'folk' || g.folkRole !== 'temple' || !Array.isArray(sc.choices)) return sc;
     const n = ((C.CAMPS[g.camp] || {}).map || {}).nodes || {}, nd = n[g.folkAt || g.loc] || {}; if (nd.kind === 'капище') return sc;
+    /* содержание от храма: служителю Ока — раз в седмицу на жизнь (Ник 18.12: «всегда получит от храма денег на жизнь»); павшему — нет */
+    okoHeroes(g).filter(h => okoCls(h) && !C.virtFallen(h)).forEach(h => { const V = st(h), sum = 50 + 10 * (h.level || 1);
+      sc.choices.unshift({i: 990780 + (g.heroes || []).indexOf(h), own: h.id, label: `${h.name}: содержание от храма — ${R.priceText(sum)}`, dis: V.stip && day(g) - V.stip < 7 ? 'В эту седмицу уже получено.' : '',
+        do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id), V2 = hh && st(hh); if (!V2 || (V2.stip && day(g2) - V2.stip < 7)) return 'folk'; V2.stip = day(g2); g2.purse = (g2.purse || 0) + sum;
+          g2.folkLast = `Служитель отсчитывает ${R.priceText(sum)} из храмовой кружки: «На хлеб и ночлег. Око не оставляет своих». Ни расписки, ни вопросов.`; return 'folk'; }}); });
     okoHeroes(g).filter(h => C.virtFallen(h)).forEach(h => { const cost = Math.max(50, Math.floor((g.purse || 0) / 10));
       sc.choices.unshift({i: 990790 + (g.heroes || []).indexOf(h), own: h.id, label: `${h.name}: покаяние у звёздного камня — ночь и дар храму (${R.priceText(cost)})`, dis: (g.purse || 0) < 50 ? 'Нечего отдать храму.' : '',
         do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id), V = hh && st(hh); if (!V || !V.fall || (g2.purse || 0) < 50) return 'folk'; const c = Math.max(50, Math.floor((g2.purse || 0) / 10)); g2.purse -= c; if (C.passH) C.passH(g2, 8);
@@ -13303,4 +13313,9 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
           g2.folkLast = `Всю ночь ${hh.name} ${PEN[k] || 'молится у камня'}. Под утро служитель кладёт руку на ${fx(hh, 'его', 'её')} плечо: «Око видит. Встань». Свет возвращается — не тот, что был, но живой.`; C.note(g2, `${hh.name}: покаяние принято, благодать вернулась.`); return 'folk'; }}); });
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
+
+/* брошенное дело — слово не сдержано; поручение храма — ещё и Духовность */
+if (C.Q && C.Q.abandon) { const Qq = C.Q, ab0 = Qq.abandon; Qq.abandon = function (g, j) { const open = j && j.status === 'open'; const r = ab0.apply(this, arguments);
+  try { if (open && g && !g.net && okoHeroes(g).length) { all(g, 'honor', -1, 'брошенное дело'); const T = C.QT && C.QT.of ? C.QT.of(g, j) : null; if (T && T.stRid === 'okv') all(g, 'spirit', -2, 'брошено поручение храма'); } } catch (e) {} return r; }; }
+/* расчёт за дело: «Не брать платы» уже есть в игре — засчитывается Жертвенности и Смирению по словам кнопки (Ник 18.12: «обетник скорее откажется от награды») */
 })(typeof window !== 'undefined' ? window : globalThis);
