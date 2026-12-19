@@ -15517,4 +15517,19 @@ C.untrained = (h, skill) => { try { if (!h || !skill || !R.CLASSES || !R.CLASSES
   if ((R.CLASS_SKILLS[h.cls] || []).includes(skill)) return false; return C.profSkillBonus(h, skill) <= 0; } catch (e) { return false; } };
 const ck0 = R.check;
 R.check = function (h, stat, skill, dc, ...rest) { if (dc != null && C.untrained(h, skill)) dc += C.UNTRAINED.PEN; return ck0.call(this, h, stat, skill, dc, ...rest); };
+
+/* Атлетика делится по делу (Ник 19.12: «надо разделить»): лезть на скалу — «Альпинист», плыть и нырять — «Плавание»,
+   протиснуться, прыгнуть, пройти по льдинам — «Акробатика». Без своей профессии такое дело идёт с −4, хоть Атлетика и своя для класса.
+   Выбить дверь, тащить, тянуть — по-прежнему просто Атлетика, без штрафа. Дело узнаём по словам выбора. */
+const ATH = [['plavanie', /плыв|плавь|переплы|нырн|под воду|со дна/i], ['akrob', /протисн|пролез|прыг|по льдин|по жерди|кувыр|акробат|сквозь ветер/i],
+  ['alpinist', /карабк|влез|залез|перелез|по верёвк|на верёвк|по канат|на скалу|вдоль скал|по уступ|связк|по стене|на утёс|спуститься (на|до)|спустить .* на верёвке|к гнезду/i]];
+C.athKind = t => { t = String(t || ''); for (const [id, rx] of ATH) if (rx.test(t)) return id; return null; };
+const PROF_RU = {plavanie: 'Плавание', akrob: 'Акробатика', alpinist: 'Альпинист'};
+const ck1 = R.check;
+R.check = function (h, stat, skill, dc, ...rest) { try { if (dc != null && skill === 'Атлетика' && C._athKind && h && R.CLASSES && R.CLASSES[h.cls] && !(C.profTier && C.profTier(h, C._athKind) > 0)) dc += C.UNTRAINED.PEN; } catch (e) {}
+  return ck1.call(this, h, stat, skill, dc, ...rest); };
+const wrapCh = c => { if (!c || typeof c.do !== 'function' || c._ath) return; const k = C.athKind(c.t || c.label); if (!k) return; c._ath = k; const d0 = c.do;
+  c.do = function () { const prev = C._athKind; C._athKind = k; try { return d0.apply(this, arguments); } finally { C._athKind = prev; } }; };
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function () { const sc = so0.apply(this, arguments); try { if (sc && Array.isArray(sc.choices)) sc.choices.forEach(wrapCh); } catch (e) {} return sc; }; }
+C.athProfName = k => PROF_RU[k] || '';
 })(typeof window !== 'undefined' ? window : globalThis);
