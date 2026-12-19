@@ -8146,6 +8146,81 @@ if (C.forestRags) { const fr0 = C.forestRags; C.forestRags = (g, h) => fr0(g, h)
   const ps0 = C.pass; C.pass = function (g) { try { C.coverSwap(g); } catch (e) {} const r = ps0.apply(this, arguments); try { C.coverSwap(g); } catch (e) {} return r; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* weather_body.js */
+/* Колдовство — погода и тело в пути (Ник 19.12: «Малефикта голая зимой бегала»; «да, нормально»).
+   Поверх cover.js (укрытость 0..3) и weather.js. Здесь то, чего не было:
+   • ГОЛЫЙ — ГОЛЫЙ. Нет ни наряда, ни доспеха — в одном исподнем: укрытость «полуголый» (а купается — совсем гол).
+   • ЗИМА — ВСЕГДА ХОЛОД. Зимой и в ясный день полуголого в пути прихватывает мороз: хиты, дух, простуда. В снег и метель — как было.
+   • ОБМОРОЖЕНИЕ. Голый или полуголый на морозе и в метель — может обморозиться: новая хворь, пальцы не слушаются (проверки, удар),
+     к третьей степени — и шаг. Не убивает сама (хиты не ниже одного), но держится, пока не вылечат.
+   • ЖАРА. Летний зной в пути — в тяжёлом железе тяжко: к вечеру хиты долой и дух вниз. Без воды (фляги, бурдюка) — жажда хуже.
+   • ЛИВЕНЬ БЕЗ ПЛАЩА. Даже одетого ливень промочит до нитки, если нет плаща или шатра: может простыть.
+   • В СЕЛЕ ЖАЛЕЮТ. Полуголому зимой в селе изредка дают старую свиту: «На, горемыка, замёрзнешь ведь».
+   Числа не видны. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.pass || !C.coverOf) return;
+const K = C.WXBODY = Object.assign({FROST: 0.35, FROST_NAKED: 0.6, WINTER_SICK: 0.2, HEAT_HP: 3, RAIN_SICK: 0.12, TULUP: 0.25}, C.WXBODY || {});
+const F = (h, m, f) => (h && h.sex === 'f' ? f : m);
+const wxOf = g => { try { return C.weather ? C.weather(g) : 'clear'; } catch (e) { return 'clear'; } };
+const season = g => { try { return C.seasonOf ? C.seasonOf(g) : ''; } catch (e) { return ''; } };
+const party = g => (C.alive(g) || []).concat((g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && !m.pet));
+const onRoadOf = g => !!g.pos && !(g.posNode && g.posNode === g.loc) || g.travelDay === g.day;
+const has = (h, rx) => { try { return Object.values(h.eq || {}).concat(h.inv || []).some(x => typeof x === 'string' && rx.test(R.baseId ? R.baseId(x) : x)); } catch (e) { return false; } };
+const WARM = /^(svita_sherstyanaya|plashch_pohodnyy|odeyalo_zimnee|shuba|tulup|kozhukh)/;
+const WATER = /^(flyaga|burdyuk|baklaga|turik_s_vodoy)/;
+const heavy = h => { try { const b = h.eq && h.eq.body; const a = b && R.item(R.baseId ? R.baseId(b) : b); return !!(a && ((a.steps_penalty || 0) < 0 || (a.weight_kg || 0) >= 15)); } catch (e) { return false; } };
+
+/* голый — голый */
+const cov0 = C.coverOf;
+C.coverOf = function (h) { if (!h || !h.eq) return cov0.apply(this, arguments); if (h.bare) return 0;
+  if (!h.eq.dress && !h.eq.body) { let c = 1; if (h.eq.cloak) c = 2; return c; }
+  return cov0.apply(this, arguments); };
+
+/* обморожение — новая хворь */
+if (C.AILS && !C.AILS.obmor) C.AILS.obmor = {name: 'Обморожение', dc: 12, self: 0.25, grow: 0.3,
+  say: ['пальцы белые, не гнутся', 'обмороженные пальцы чернеют, в руках ничего не удержать', 'обморожение разошлось: пальцы и ступни чёрные, каждый шаг — боль'],
+  catchTxt: h => `${F(h, 'обморозился', 'обморозилась')}: пальцы побелели и не слушаются`,
+  pen: s => ({chk: 1, atk: s >= 2 ? 1 : 0, str: s >= 2 ? 1 : 0, steps: s >= 3 ? 1 : 0, hp: 0.05 * s})};
+const ailHas = (h, id) => !!(C.ailsOf && C.ailsOf(h).some(a => a.id === id));
+const sicken = (g, h, id, p) => { if (!C.ailAdd || h.kind === 'merc' || ailHas(h, id) || R.rand() >= p) return false; try { C.ailAdd(g, h, id, 1); return true; } catch (e) { return false; } };
+
+const ps0 = C.pass;
+C.pass = function (g) { const d0 = g && g.day; const wx = g ? wxOf(g) : 'clear', sz = g ? season(g) : ''; const r = ps0.apply(this, arguments);
+  try { if (!g || g.net || !g.heroes || !(g.day > d0) || !onRoadOf(g)) return r; const nd = Math.min(3, g.day - d0);
+    const snowy = wx === 'snow' || wx === 'blizzard';
+    party(g).forEach(h => { const c = C.coverOf(h), L = [];
+      /* зима: ясный и пасмурный день — тоже мороз (снег и метель уже считает cover.js) */
+      if (sz === 'winter' && !snowy && c <= 1 && !has(h, WARM)) {
+        const dmg = Math.min(Math.max(0, (h.hp || 1) - 1), nd * (c === 0 ? R.d(4) + 1 : R.d(3))); if (dmg > 0) { h.hp -= dmg; L.push('мороз щиплет голое тело'); }
+        if (h.kind !== 'merc' && C.spiritAdd) { try { C.spiritAdd(g, -1, '', h); } catch (e) {} }
+        sicken(g, h, 'kashel', K.WINTER_SICK * nd); }
+      /* обморожение: голый на морозе, полуголый в метель */
+      if (!has(h, WARM) && ((sz === 'winter' && c <= 1) || (snowy && c <= 1))) {
+        if (sicken(g, h, 'obmor', (c === 0 ? K.FROST_NAKED : K.FROST) * nd)) L.push('пальцы побелели'); }
+      /* жара в тяжёлом железе */
+      if (wx === 'heat' && heavy(h)) { const thirsty = !party(g).some(x => has(x, WATER));
+        const dmg = Math.min(Math.max(0, (h.hp || 1) - 1), nd * (R.d(K.HEAT_HP) + (thirsty ? 1 : 0))); if (dmg > 0) { h.hp -= dmg; L.push(thirsty ? 'железо раскалилось, а воды нет — губы потрескались' : 'в железе как в печи, пот заливает глаза'); }
+        if (h.kind !== 'merc' && C.spiritAdd) { try { C.spiritAdd(g, -1, '', h); } catch (e) {} } }
+      /* ливень без плаща: промок и одетый */
+      if (wx === 'downpour' && c >= 3 && !(h.eq && h.eq.cloak) && !party(g).some(x => has(x, /^shater/))) { if (sicken(g, h, 'kashel', K.RAIN_SICK * nd)) L.push('ливень промочил до нитки'); }
+      if (L.length) C.note(g, `${h.name}: ${L.join(', ')}.`); });
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+
+/* в селе жалеют: старая свита полуголому зимой */
+const so0 = C.sceneOf;
+if (so0) C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.lines) || season(g) !== 'winter') return sc; const n = ((C.CAMPS[g.camp] || {}).map || {}).nodes || {}, node = n[g.loc];
+    if (!node || node.kind !== 'село' || !node.scene || id !== node.scene) return sc; const key = g.loc + '|' + g.day; if (g.tulupDay === key) return sc;
+    const cold = (C.alive(g) || []).filter(h => h.kind !== 'merc' && C.coverOf(h) <= 1 && !has(h, WARM)); if (!cold.length) return sc; g.tulupDay = key;
+    if (R.rand() >= K.TULUP || !R.item('svita_sherstyanaya')) return sc; const h = cold[0]; h.inv = h.inv || []; h.inv.push('svita_sherstyanaya');
+    sc.lines.push(['n', `Старуха у колодца всплёскивает руками, увидев ${F(h, 'его', 'её')}: «Батюшки, да ты ж замёрзнешь, горемык${F(h, 'а', 'а')}!» — и выносит из избы старую шерстяную свиту, латаную, но тёплую. Денег не берёт.`]);
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* hero_prose.js */
 /* Колдовство — каким героя видно (Ник 10.12: «телосложение не пиши как есть, а красиво и литературно; там же пиши литературно
    про запахи, грязь, рваную одежду, проклятие — текстом, а не иконкой; там же про усталость, голод, болезни — литературно, а не статусами»).
