@@ -15533,3 +15533,32 @@ const wrapCh = c => { if (!c || typeof c.do !== 'function' || c._ath) return; co
 if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function () { const sc = so0.apply(this, arguments); try { if (sc && Array.isArray(sc.choices)) sc.choices.forEach(wrapCh); } catch (e) {} return sc; }; }
 C.athProfName = k => PROF_RU[k] || '';
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* lock_trap.js */
+/* Колдовство — замки и ловушки только с выучкой (Ник 19.12: «сложный замок и ловушка — только с профессией»).
+   • Вскрыть замок отмычкой, отпереть хитрый засов — нужен в отряде кто-то со «Знанием замков» или «Взломом».
+   • Обезвредить ловушку, снять капкан — «Создание ловушек», «Засечь ловушки» или «Взлом».
+   • Поставить ловушку или капкан — «Создание ловушек».
+   Нет такого в отряде — выбор виден, но закрыт, с причиной. Выбить дверь плечом, сломать замок силой — можно всем, как прежде.
+   Чтобы не сломать начатые саги: тать и душегуб, созданные до экрана профессий (без h.startProfDone), получают первую ступень
+   «Знания замков» даром — как с оружием в wprof.js. Дело узнаём по словам выбора. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.profTier || !C.sceneOf) return;
+const KINDS = [
+  {k: 'lock', rx: /отмычк|вскрыть (замок|запор|засов)|вскрыть .{0,20}замок|отпереть (замок|засов)|подобрать ключ/i, need: ['zamki', 'vzlom'], why: 'нужно «Знание замков» или «Взлом»'},
+  {k: 'disarm', rx: /обезвред|снять ловушк|разрядить (ловушк|самострел|капкан)|снять капкан|снять самострел/i, need: ['lovushki', 'lovushki_poisk', 'vzlom'], why: 'нужно «Создание ловушек», «Засечь ловушки» или «Взлом»'},
+  {k: 'set', rx: /поставить (ловушк|капкан|силок)|устроить ловушк|насторожить (капкан|самострел)/i, need: ['lovushki'], why: 'нужно «Создание ловушек»'}];
+C.lockKind = t => { t = String(t || ''); if (/выбить|плечом|силой|сломать|сорвать|разбить/i.test(t)) return null; return KINDS.find(x => x.rx.test(t)) || null; };
+const crew = g => ((C.alive ? C.alive(g) : g.heroes) || []).concat((g.mercs || []).filter(m => m && !m.dead && m.hp > 0));
+const grant = g => { try { crew(g).forEach(h => { if (!h || h.lockGrant || h.startProfDone || !['tat', 'dushegub'].includes(h.cls)) return; h.lockGrant = 1;
+  if (C.profTier(h, 'zamki') > 0 || C.profTier(h, 'vzlom') > 0) return; h.prof = h.prof || {}; h.prof.zamki = 1; }); } catch (e) {} };
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || !Array.isArray(sc.choices)) return sc; grant(g); const party = crew(g);
+    sc.choices.forEach(c => { if (!c || c._lt) return; const K = C.lockKind(c.t || c.label); if (!K) return; c._lt = 1;
+      if (party.some(h => K.need.some(p => C.profTier(h, p) > 0))) return;
+      c.dis = K.why; c.off = K.why; c.if = () => false; }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
