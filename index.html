@@ -53737,7 +53737,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200015"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200015"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200015"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200015"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200015"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200026"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200026"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200026"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200026"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200026"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54586,16 +54586,18 @@ const BG = {village: 'cover', tavern: 'terem_1', hut: 'terem_1', graveyard: 'sce
 let g = null, battle = null, bspec = null, mode = null, sel = null, busy = false, lastRes = null;
 /* Ник 9.12: «сохранять раз в минуту, или при начале боя, или смерти». На поле (прогулка, бой) — запись раз в минуту;
    смерть героя, уход со страницы, конец боя и всё вне поля — сразу */
-let SAVE_T = 0, SAVE_TM = 0, SAVE_ALIVE = -1, SAVE_DB = 0;
+let SAVE_T = 0, SAVE_TM = 0, SAVE_ALIVE = -1, SAVE_DB = 0, SAVE_TALK = 0;
+const TALK_SC = /^(pillow|pillow2|tf_talk|kv_local|kv_talk|merc_talk|home_talk|veda_talk|court_talk)$/; /* Ник 20.12: в разговоре не сохраняем — сохраняем, когда разговор кончился */
 function save() { if (NETG()) return;
   let alive = -1; try { alive = g ? C.alive(g).length : -1; } catch (e) {}
   const death = alive >= 0 && SAVE_ALIVE >= 0 && alive < SAVE_ALIVE; SAVE_ALIVE = alive;
   if (battle && !battle.over && !death && g && !g.net && Date.now() - SAVE_T < 60000) { if (!SAVE_TM) SAVE_TM = setTimeout(() => { SAVE_TM = 0; if (battle && !battle.over) save(); }, 60000 - (Date.now() - SAVE_T) + 50); return; }
+  if (!death && g && !g.net && TALK_SC.test(String((() => { try { return SC_CUR || g.scene || ''; } catch (e) { return g.scene || ''; } })()))) { SAVE_TALK = 1; return; }
   if (!death && g && !g.net) { if (SAVE_DB) clearTimeout(SAVE_DB); SAVE_DB = setTimeout(() => { SAVE_DB = 0; saveNow(); }, 450); return; } /* 20.12: частые клики (постельный разговор) — пишем раз в полсекунды, а не на каждый клик: сжатие сохранения долгое */
   saveNow(); }
-function saveFlush() { if (SAVE_DB) { clearTimeout(SAVE_DB); SAVE_DB = 0; try { saveNow(); } catch (e) {} } }
+function saveFlush() { if (SAVE_TALK) { SAVE_TALK = 0; try { saveNow(); } catch (e) {} } if (SAVE_DB) { clearTimeout(SAVE_DB); SAVE_DB = 0; try { saveNow(); } catch (e) {} } }
 try { window.addEventListener('pagehide', saveFlush); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveFlush(); }); } catch (e) {}
-function saveNow() { if (SAVE_DB) { clearTimeout(SAVE_DB); SAVE_DB = 0; }
+function saveNow() { SAVE_TALK = 0; if (SAVE_DB) { clearTimeout(SAVE_DB); SAVE_DB = 0; }
   if (NETG()) return; SAVE_T = Date.now(); if (SAVE_TM) { clearTimeout(SAVE_TM); SAVE_TM = 0; }
   if (g && g.bodies && g.bodies.length) C.buryOld(g).forEach(b => { if (NETH()) Net.sysChat(`${b.name} предан${b.hero.sex === 'f' ? 'а' : ''} земле: срок вышел. Надетое ушло с ${b.hero.sex === 'f' ? 'ней' : 'ним'}, остальное добро и серебро отряд разделил поровну.`); });
   try { if (g && g.net && NETH()) g.net.table = Net.tableInfo(); if (g) saveWrite(SAVE_KEY, g); window.__kldvSaveWarn = 0; } catch (e) { if (!window.__kldvSaveWarn) { window.__kldvSaveWarn = 1; try { toast('Сохранить не удалось: память браузера переполнена. Удалите старые саги в меню — иначе ход игры не запишется.'); } catch (e2) {} } }
@@ -58104,6 +58106,7 @@ function showMercTalk(id, log, later) {
 }
 let SC_PREV = null, SC_CUR = null; // какая сцена была перед этой: на улицу — только прямо из того, куда отходили (Ник 7.12, сборка 663)
 function showScene(id, talk) {
+  if (SAVE_TALK && !TALK_SC.test(String(id || ''))) { SAVE_TALK = 0; try { saveNow(); } catch (e) {} } /* разговор кончился — сохраниться */
   TALK_OK = false; SC_PREV = SC_CUR; SC_CUR = id;
   if (!(battle && NET() && fwAwayOf(myPid()))) battle = null; // в сети отошёл с поля в дом или разговор — поле живёт дальше (free_walk)
   try { if (C.tavernMusic && g) C.tavernMusic(g, id); } catch (e) {}   /* Ник 13.12: гусляр в корчме поёт вслух */
