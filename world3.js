@@ -32470,8 +32470,11 @@ if (C.walkClose) { const wc0 = C.walkClose; C.walkClose = function (g, S) { try 
   return wc0.apply(this, arguments); }; }
 /* сцена */
 const SC = C.KV_SC; const sc0 = SC.kv_local;
+const dayCap = g => { try { const r = C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid); if (!r || !h || !active(r)) return; const d = day(g);
+  if (r.rdD !== d) { r.rdD = d; r.rdB = r.rel || 0; return; } if (r.rdB >= K.STAGE2) return; // за день — лишь на несколько (Обаяние), за неделю не влюбляются
+  const cap = r.rdB + K.DAYCAP + Math.max(0, mod(h, 'cha')); if ((r.rel || 0) > cap) r.rel = cap; } catch (e) {} };
 const sc = function (g) {
-  const out = sc0.apply(this, arguments);
+  dayCap(g); const out = sc0.apply(this, arguments);
   try { const r = C.kvLocOf(g, g.kvCur), h = r && heroById(g, r.hid); if (!r || !h || !out || !out.choices || g.kvTopic) return out; const d = day(g);
     C.kvLikes(r); daily(g);
     // остывает, если редко ходишь, а Обаяние низкое
