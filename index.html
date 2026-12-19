@@ -1062,7 +1062,7 @@ body.hastip #modal{padding-bottom:var(--tiph,16px)}body.hastip #modal .paper{max
 .jobb{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;column-gap:6px}.jobb>.ui-i{grid-row:1/span 2;align-self:start}.jobb small{grid-column:2;margin-left:0}
 /* кукла героя: длинные названия надетого переносятся, а не режутся многоточием */
 .dslot .dd>button{white-space:normal;line-height:1.15;padding-right:26px}.dslot .dd>button::after{right:9px}
-</style>
+#modal .spl .it{flex-wrap:wrap;gap:4px 10px}#modal .spl .it .r{margin-left:auto}@media (max-width:760px){#modal .spl .it .r{flex-basis:100%;display:flex;justify-content:flex-end}#modal .spl .it .r .btn{white-space:normal;text-align:right}}</style>
 <div id="app">
   <header id="top">
     <span class="logo">Колдовство</span>
@@ -53737,7 +53737,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612191512"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612191512"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612191512"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612191512"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612191512"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612191923"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612191923"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612191923"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612191923"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612191923"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56086,7 +56086,46 @@ function showCreate(first, opts) {
   };
   draw();
 }
+/* Ник 19.12: на старте у каждого класса есть профессии — игрок сам выбирает, на что потратить стартовые очки.
+   Сначала — родное для класса (C.PROF_START), ниже под «Все профессии» — остальное, что классу доступно. «Заново» — вернуть очки. */
+C.PROF_START = C.PROF_START || {
+  druzhinnik: ["oborona", "nastup", "w_rub", "w_rez", "ezda", "taktika", "kuzn"],
+  yaryi: ["yarost", "bol", "regen", "w_rub", "vyzhiv", "zapug", "ohotnik"],
+  obetnik: ["oborona", "stoykost", "religiya", "w_rez", "bol", "obuchenie"],
+  vedmak: ["ohotnik", "zelya", "komponenty", "udar_szadi", "soprot", "w_rez"],
+  lovchiy: ["vyzhiv", "ohotnik", "w_luk", "poisk_puti", "mestnost", "obnaruzh", "travy"],
+  tat: ["ten", "zamki", "vzlom", "obokrast", "udar_szadi", "lovushki_poisk"],
+  dushegub: ["udar_szadi", "ten", "lovushki", "lovushki_poisk", "w_kol", "zapug"],
+  guslyar: ["muzyka", "pesnya_boy", "tanec", "diplomat", "rech", "iskusstvo", "torgovlya"],
+  chernets: ["vera", "religiya", "obereg", "bog_zashch", "zelya", "svitki"],
+  volhv: ["travy", "zelya", "yaz_zver", "vera", "vyzhiv", "mestnost", "ohotnik"],
+  zhrets: ["vera", "religiya", "pokrov", "bog_ataka", "bog_zashch", "obereg"],
+  knizhnik: ["school_white", "volshebstvo", "pamyat", "meditac", "svitki", "ident", "istoriya"],
+  charovnik: ["charodeystvo", "volshebstvo", "aura", "meditac", "pamyat", "komponenty"]};
+const startProfNeed = () => (C.alive(g) || []).filter(h => h.kind !== 'merc' && !h.startProfDone && C.profInit && (C.profInit(h), (h.profPts || 0) > 0) && !Object.keys(h.prof || {}).length);
+function startProfFlow(done) {
+  const list = startProfNeed(); if (!list.length || NET()) return done();
+  const h = list[0], snap = {prof: JSON.parse(JSON.stringify(h.prof || {})), pts: h.profPts};
+  const byName = n => C.PROF_LIST.find(p => p.id === n || p.name === n);
+  const first = (C.PROF_START[h.cls] || []).map(byName).filter(p => p && C.profLimit(h, p.id));
+  const firstIds = first.map(p => p.id), rest = C.PROF_LIST.filter(p => C.profLimit(h, p.id) && !firstIds.includes(p.id));
+  const row = p => { const t = C.profTier(h, p.id), n = C.profNext(h, p.id);
+    return `<div class="it"><b>${esc(p.name)}</b><span class="note">${t ? '<b>' + esc(C.TIER_NAME[t]) + '</b> · ' : ''}${esc(p.fx || '')}</span>
+      <span class="r">${t >= 4 ? '' : n.err ? `<small class="note">${esc(n.err)}</small>` : `<button class="btn small" data-sp="${p.id}">${t ? 'Дальше' : 'Выучить'}: ${esc(C.TIER_NAME[n.t])} — ${n.cost} оч.</button>`}</span></div>`; };
+  const draw = () => {
+    openModal(`<h3 class="ttl"><span class="ui-i i-hint"></span>${esc(h.name)}: с чем в путь</h3>
+      <p class="note">Очков профессий: <b>${h.profPts || 0}</b>. Чему ${h.sex === 'f' ? 'она' : 'он'} уже научил${h.sex === 'f' ? 'ась' : 'ся'} до дороги — выбери сам. Что не потратишь — останется: доучиться можно у наставников.</p>
+      <h4 class="jh">Своё для класса</h4><div class="list spl">${first.map(row).join('') || '<p class="note">—</p>'}</div>
+      <details><summary class="jh" style="cursor:pointer">Все профессии ▾</summary><div class="list spl">${rest.map(row).join('')}</div></details>
+      <div class="row"><button class="btn primary" id="sp-ok">Готово</button><button class="btn" id="sp-undo">Заново</button></div>`, 'wide');
+    $('#modal').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const r = C.learnProf(g, h, b.dataset.sp, {free: true}); if (r.err) return toast(r.err); draw(); });
+    $('#sp-undo').onclick = () => { h.prof = JSON.parse(JSON.stringify(snap.prof)); h.profPts = snap.pts; draw(); };
+    const fin = () => { h.startProfDone = 1; save(); renderTop(); closeModal(); startProfFlow(done); };
+    $('#sp-ok').onclick = fin; const x = $('#modal .x'); if (x) x.onclick = fin; };
+  draw();
+}
 function askMore() {
+  if (startProfNeed().length && !NET()) return startProfFlow(askMore);
   openModal(`<h3>Отряд</h3><p>${esc(C.alive(g).map(h => h.name).join(', '))} у огня. Дорога ждёт, но к огню можно позвать и живого товарища — места хватит.</p>
    <div class="row"><button class="btn primary" id="a-go">В путь</button><button class="btn" id="a-call" title="Позвать другого игрока: в корчме появится ваш зов и код стола">Позвать героя</button></div>`);
   $('#a-call').onclick = () => callHero();
@@ -62720,7 +62759,7 @@ function showSwap(back) {
     // из корчмы герой выходит каким туда сел: раны, хвори и голод при нём (лечит дорога и отдых, а не смена героя)
     x.hp = x.hp > 0 ? Math.min(x.hp, x.hpMax) : x.hpMax; x.power = x.power != null && R.powerMax ? Math.min(x.power, R.powerMax(x)) : (R.powerMax ? R.powerMax(x) : x.power); x.dead = false; x.down = false; x.ails = x.ails || []; x.hurts = x.hurts || []; x.hunger = x.hunger || 0; x.busy = null;
     if (cur) { poolPut(cur); g.heroes = g.heroes.filter(y => y !== cur); C.note(g, `${cur.name} остаётся в корчме.`); }
-    const p0 = g.pendingCreate; g.pendingCreate = 1; C.addHero(g, x); g.pendingCreate = p0; save(); renderTop(); showScene(g.flags && g.flags.newcomer && C.CAMPS[g.camp].scenes.newcomer ? 'newcomer' : back); }});
+    const p0 = g.pendingCreate; g.pendingCreate = 1; C.addHero(g, x); g.pendingCreate = p0; save(); renderTop(); startProfFlow(() => showScene(g.flags && g.flags.newcomer && C.CAMPS[g.camp].scenes.newcomer ? 'newcomer' : back)); }});
 }
 
 /* ---------- срез для гостей ---------- */
@@ -63678,7 +63717,7 @@ function coinize(root) {
 }
 new MutationObserver(ms => { ms.forEach(m => { { const e0 = m.target && (m.target.nodeType === 1 ? m.target : m.target.parentNode); if (e0 && e0.closest && e0.closest('[data-typ]')) return; }   /* строка печатается — монеты найдём, когда текст вернётся целиком */ m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.querySelector && !n.closest('.dd') && (n.tagName === 'SELECT' || n.querySelector('select:not(.dd-src)'))) enhanceSelects(n.tagName === 'SELECT' ? n.parentNode : n); if (n.nodeType === 1) coinize(n); else if (n.nodeType === 3 && n.parentNode) coinize(n.parentNode); }); if (m.type === 'characterData' && m.target.parentNode) coinize(m.target.parentNode); }); }).observe(document.body, {childList: true, subtree: true, characterData: true});
 coinize(document.body);
-window.__kldv = { sid: () => g && g.scene, tailor: b => showTailor(b || 'folk'), scene: (id, role, loc, t) => { if (loc) g.loc = loc; if (t != null) g.time = t; if (role) { g.folkRole = role; g.folkAt = null; } showScene(id); }, loadG: s => { g = C.load(s); return !!g; }, bdo: (op, a) => bdo(op, a), fwActor: () => { const u = battle && fwActor(battle); return u ? u.id : null; }, fwSel: id => { FWSEL = id; redraw(); }, nethost: n => raiseTable(n || 'Хозяин', ''), netgive: (hid, pid) => { g.net.own[hid] = pid; save(); publish(true); }, scr: () => SCR, netEmu: () => { g = C.load(JSON.stringify(g)); battle = unpackBattle(packBattle(battle)); drawField(true); return (window.__kldv || {}).drawErr || ''; }, civMenu: id => civMenu(battle, B.current(battle), B.U(battle, id)), end: () => showEnd(), play: () => PLAY, ico: id => iconOf(id), paint: r => paintIcons(r), playDraw: () => drawField(true), cam: (c, r) => { camFollow({c, r}, true); drawField(true); }, geo: () => geo, hall: o => showHall(o), kpub: (h, r) => kPub(h, r), camp: id => newGame(id, null), menu: () => showMenu(), scene: id => { closeModal(); showScene(id); }, create: f => { closeModal(); showCreate(f); }, shop: () => showShop('map'), bop: (op, a) => bop(op, a), party: id => { renderTop(); showParty(id); }, close: () => closeModal(), g: () => g, map: () => showMap(), walk: (c, r) => walkTo(W.world(g).cells[W.key(c, r)]), fight: (foes, field) => startBattle({title: 'Проба', foes, field}), bstart: spec => { closeModal(); startBattle(spec); }, meet: foes => meetBattle({title: 'Проба', foes, field: C.fieldFor('forest'), win: 'map', lose: 'map'}), mode: m => { mode = m; redraw(); }, px: (c, r) => hexXY(c, r), inter: (ch, n) => showInterlude(ch, n), battle: () => battle, hover: (c, r) => { hover = {c, r}; drawField(); }, panel: () => { drawPanel(); redraw(); }, drawHero: (c, u, x, y, H) => { const keep = [ctx, geo]; ctx = c.getContext('2d'); geo = {s: H / 2.15}; ctx.save(); drawHero(u, {x, y}, H); ctx.restore(); [ctx, geo] = keep; },
+window.__kldv = { sid: () => g && g.scene, askMore: () => askMore(), heroes: () => g && g.heroes, tailor: b => showTailor(b || 'folk'), scene: (id, role, loc, t) => { if (loc) g.loc = loc; if (t != null) g.time = t; if (role) { g.folkRole = role; g.folkAt = null; } showScene(id); }, loadG: s => { g = C.load(s); return !!g; }, bdo: (op, a) => bdo(op, a), fwActor: () => { const u = battle && fwActor(battle); return u ? u.id : null; }, fwSel: id => { FWSEL = id; redraw(); }, nethost: n => raiseTable(n || 'Хозяин', ''), netgive: (hid, pid) => { g.net.own[hid] = pid; save(); publish(true); }, scr: () => SCR, netEmu: () => { g = C.load(JSON.stringify(g)); battle = unpackBattle(packBattle(battle)); drawField(true); return (window.__kldv || {}).drawErr || ''; }, civMenu: id => civMenu(battle, B.current(battle), B.U(battle, id)), end: () => showEnd(), play: () => PLAY, ico: id => iconOf(id), paint: r => paintIcons(r), playDraw: () => drawField(true), cam: (c, r) => { camFollow({c, r}, true); drawField(true); }, geo: () => geo, hall: o => showHall(o), kpub: (h, r) => kPub(h, r), camp: id => newGame(id, null), menu: () => showMenu(), scene: id => { closeModal(); showScene(id); }, create: f => { closeModal(); showCreate(f); }, shop: () => showShop('map'), bop: (op, a) => bop(op, a), party: id => { renderTop(); showParty(id); }, close: () => closeModal(), g: () => g, map: () => showMap(), walk: (c, r) => walkTo(W.world(g).cells[W.key(c, r)]), fight: (foes, field) => startBattle({title: 'Проба', foes, field}), bstart: spec => { closeModal(); startBattle(spec); }, meet: foes => meetBattle({title: 'Проба', foes, field: C.fieldFor('forest'), win: 'map', lose: 'map'}), mode: m => { mode = m; redraw(); }, px: (c, r) => hexXY(c, r), inter: (ch, n) => showInterlude(ch, n), battle: () => battle, hover: (c, r) => { hover = {c, r}; drawField(); }, panel: () => { drawPanel(); redraw(); }, drawHero: (c, u, x, y, H) => { const keep = [ctx, geo]; ctx = c.getContext('2d'); geo = {s: H / 2.15}; ctx.save(); drawHero(u, {x, y}, H); ctx.restore(); [ctx, geo] = keep; },
   /* картинка для сайта: фигура бойца целиком и значок вещи */
   fig: (c, u) => { const x = c.getContext('2d'), W = c.width, Hc = c.height; x.clearRect(0, 0, W, Hc);
     const fit = (img, a, flip, filt) => { const k = Math.min(W * 0.94 / a[2], Hc * 0.94 / a[3]), w = a[2] * k, h = a[3] * k; x.save(); if (filt) x.filter = filt; x.translate(W / 2, Hc * 0.97); if (flip) x.scale(-1, 1); x.drawImage(img, a[0], a[1], a[2], a[3], -w / 2, -h, w, h); x.restore(); return true; };
