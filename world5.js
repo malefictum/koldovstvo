@@ -15498,3 +15498,23 @@ if (B && B.stepHook) { const sh0 = B.stepHook; B.stepHook = function (S, m, path
       B.log(S, `${m.name} подходит вплотную — и ${e.name} встречает древком.`, '', 'удар на подходе (реакция)'); const n = e.nAtt; e.nAtt = 1; e._react = 1; try { B.attack(S, e, m, false); } finally { delete e._react; e.nAtt = n; } }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* skill_untrained.js */
+/* Колдовство — навык без выучки (Ник 19.12): «штраф −4 без навыка, не больше, для тех профессий, где есть проверка».
+   Три вида навыков:
+   • закрытые — без профессии нельзя вовсе (ремёсла, наука, школы, песни гусляра): это стоит в самих делах;
+   • открытые со штрафом — попробовать можно, но неумело: −4 к проверке, если нет ни одной профессии на этот навык
+     и навык не свой для класса (класс сам учит своему): Скрытность, Ловкость рук, Верховая езда, Выживание;
+   • открытые без штрафа — это умеет каждый, профессия только прибавляет: Поиск, Дипломатия, Обман, Запугивание, Торговля,
+     Грамота, Атлетика и прочее.
+   Числа игроку не показываются. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !R.check || !C || !C.profSkillBonus) return;
+C.UNTRAINED = Object.assign({PEN: 4, SKILLS: ['Скрытность', 'Ловкость рук', 'Верховая езда', 'Выживание']}, C.UNTRAINED || {});
+C.untrained = (h, skill) => { try { if (!h || !skill || !R.CLASSES || !R.CLASSES[h.cls] || !C.UNTRAINED.SKILLS.includes(skill)) return false;
+  if ((R.CLASS_SKILLS[h.cls] || []).includes(skill)) return false; return C.profSkillBonus(h, skill) <= 0; } catch (e) { return false; } };
+const ck0 = R.check;
+R.check = function (h, stat, skill, dc, ...rest) { if (dc != null && C.untrained(h, skill)) dc += C.UNTRAINED.PEN; return ck0.call(this, h, stat, skill, dc, ...rest); };
+})(typeof window !== 'undefined' ? window : globalThis);
