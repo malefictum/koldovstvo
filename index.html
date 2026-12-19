@@ -53737,7 +53737,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200008"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200008"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200008"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200008"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200008"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200015"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200015"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200015"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200015"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200015"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -54586,13 +54586,16 @@ const BG = {village: 'cover', tavern: 'terem_1', hut: 'terem_1', graveyard: 'sce
 let g = null, battle = null, bspec = null, mode = null, sel = null, busy = false, lastRes = null;
 /* Ник 9.12: «сохранять раз в минуту, или при начале боя, или смерти». На поле (прогулка, бой) — запись раз в минуту;
    смерть героя, уход со страницы, конец боя и всё вне поля — сразу */
-let SAVE_T = 0, SAVE_TM = 0, SAVE_ALIVE = -1;
+let SAVE_T = 0, SAVE_TM = 0, SAVE_ALIVE = -1, SAVE_DB = 0;
 function save() { if (NETG()) return;
   let alive = -1; try { alive = g ? C.alive(g).length : -1; } catch (e) {}
   const death = alive >= 0 && SAVE_ALIVE >= 0 && alive < SAVE_ALIVE; SAVE_ALIVE = alive;
   if (battle && !battle.over && !death && g && !g.net && Date.now() - SAVE_T < 60000) { if (!SAVE_TM) SAVE_TM = setTimeout(() => { SAVE_TM = 0; if (battle && !battle.over) save(); }, 60000 - (Date.now() - SAVE_T) + 50); return; }
+  if (!death && g && !g.net) { if (SAVE_DB) clearTimeout(SAVE_DB); SAVE_DB = setTimeout(() => { SAVE_DB = 0; saveNow(); }, 450); return; } /* 20.12: частые клики (постельный разговор) — пишем раз в полсекунды, а не на каждый клик: сжатие сохранения долгое */
   saveNow(); }
-function saveNow() {
+function saveFlush() { if (SAVE_DB) { clearTimeout(SAVE_DB); SAVE_DB = 0; try { saveNow(); } catch (e) {} } }
+try { window.addEventListener('pagehide', saveFlush); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveFlush(); }); } catch (e) {}
+function saveNow() { if (SAVE_DB) { clearTimeout(SAVE_DB); SAVE_DB = 0; }
   if (NETG()) return; SAVE_T = Date.now(); if (SAVE_TM) { clearTimeout(SAVE_TM); SAVE_TM = 0; }
   if (g && g.bodies && g.bodies.length) C.buryOld(g).forEach(b => { if (NETH()) Net.sysChat(`${b.name} предан${b.hero.sex === 'f' ? 'а' : ''} земле: срок вышел. Надетое ушло с ${b.hero.sex === 'f' ? 'ней' : 'ним'}, остальное добро и серебро отряд разделил поровну.`); });
   try { if (g && g.net && NETH()) g.net.table = Net.tableInfo(); if (g) saveWrite(SAVE_KEY, g); window.__kldvSaveWarn = 0; } catch (e) { if (!window.__kldvSaveWarn) { window.__kldvSaveWarn = 1; try { toast('Сохранить не удалось: память браузера переполнена. Удалите старые саги в меню — иначе ход игры не запишется.'); } catch (e2) {} } }
@@ -54628,7 +54631,7 @@ function sagaRelease(id) { const M = sagaMeta(); let ch0 = false;
   if (ch0) sagaMetaPut(M); }
 /* новая сага — на свободное место; мест пять */
 function sagaNew() { const i = sagaFree(); if (!i) { toast('Все пять саг заняты. Оставьте одну, чтобы начать новую.'); return false; } setSaga(i); sagaDrop(i); return true; }
-function loadSave() { try { const s = saveRead(SAVE_KEY); if (!s) return null; const gg = C.load(s);
+function loadSave() { saveFlush(); try { const s = saveRead(SAVE_KEY); if (!s) return null; const gg = C.load(s);
   /* Ник 18.12 (планшет, «не пускает в Ставку»): часть «летопись» могла не записаться — без неё сцены кампании падают. Берём летопись края, она хранится отдельно */
   try { if (gg && !gg.chron) { gg.chron = loadChron() || {done: [], npc: {}}; if (!gg.chron.npc) gg.chron.npc = {}; } } catch (e) {} return gg; } catch (e) { return null; } }
 /* «Продолжить»: большая сага разворачивается секунды — показать полоску, дать ей нарисоваться, потом грузить */
@@ -55658,7 +55661,7 @@ if (window.Cloud) {
     { const lw = c.lockWhy ? c.lockWhy() : ''; if (lw !== lastLock) { lastLock = lw; if (!g && $('#main .screen.title') && $('#modal').hidden) showTitle(); } }
     if (c.conflict && !seenConflict) { seenConflict = true; showCloud(); } if (!c.conflict) seenConflict = false; });
 }
-function showTitle() {
+function showTitle() { saveFlush();
   if (NET()) { try { Net.leave(); } catch (e) {} }
   battle = null; g = null; renderTop();
   setTimeout(() => korchmaEnsure('title'), 50);
@@ -55705,7 +55708,7 @@ function showTitle() {
   const root = $('#main');
   $('#t-pool').onclick = () => showPool();
   /* Ник 18.12: «Добавь кнопку скачать сохранение из главного меню — я скину»: все саги одним файлом, не загружая игру */
-  if ($('#t-dlsave')) $('#t-dlsave').onclick = () => { try { const out = {kldv: 'saves', ver: verText(), at: new Date().toISOString(), sagas: {}};
+  if ($('#t-dlsave')) $('#t-dlsave').onclick = () => { saveFlush(); try { const out = {kldv: 'saves', ver: verText(), at: new Date().toISOString(), sagas: {}};
       [1, 2, 3, 4, 5, FREE_I].forEach(i => { try { const k = sagaKey(i, 'save'); const v = saveRead(k); if (!v) return; out.sagas[i] = typeof v === 'string' ? JSON.parse(v) : v; const ch = localStorage.getItem(sagaKey(i, 'chron')); if (ch) out.sagas[i].__chron = JSON.parse(ch); } catch (e) {} });
       const n = Object.keys(out.sagas).length; if (!n) { toast('Сохранений нет'); return; }
       const nm = `koldovstvo_saves_${new Date().toISOString().slice(0, 10)}.json`, bl = new Blob([JSON.stringify(out)], {type: 'application/json'}), a = document.createElement('a');
@@ -57629,6 +57632,7 @@ const qmHTML = c => { const m = c && c.mark; if (!m || !m.k) return ''; const cl
 let PV_GEN = 0; const PV_MEMO = new Map();
 if (C.choose && !C.choose._pv) { const ch0 = C.choose; C.choose = function () { PV_GEN++; return ch0.apply(this, arguments); }; C.choose._pv = 1; }
 if (C.checkPreview && !C.checkPreview._pv) { const cp0 = C.checkPreview; C.checkPreview = function (gg, sid, idx) {
+    if (sid === 'pillow' || sid === 'pillow2') return null; /* 20.12: в постельном разговоре проверок нет — не гоняем сухой прогон с копией всей игры на каждый вопрос */
     let k = ''; try { k = [PV_GEN, sid, idx, gg.day, gg.time, gg.purse, gg.claimHero || '', (gg.journal || []).length, gg.scene || '', (gg.heroes || []).map(h => h.id + ':' + h.hp + ':' + h.level + ':' + (h.inv || []).length).join(',')].join('|'); } catch (e) { k = ''; }
     if (k && PV_MEMO.has(k)) return PV_MEMO.get(k); const r = cp0.apply(this, arguments); if (k) { if (PV_MEMO.size > 400) PV_MEMO.clear(); PV_MEMO.set(k, r); } return r; }; C.checkPreview._pv = 1; }
 function choiceBtn0(id, c) {
