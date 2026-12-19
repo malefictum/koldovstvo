@@ -3626,10 +3626,18 @@ if (B && B.fromHero && C.sumProp) { const fh0 = B.fromHero; B.fromHero = functio
       [['ob_ogon', 'fire'], ['ob_holod', 'ice'], ['ob_molniya', 'storm']].forEach(([k, e]) => { if (l(k)) u.fx['res_' + e] = {n: LONG, robe: 1}; });
       if (l('ob_otvar')) u.thp = Math.max(u.thp || 0, R.dice(l('ob_otvar') + 'd6')); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return u; }; }
-/* стартовый набор книжника и чаровника: без стёганки — простой наряд */
+/* стартовый набор книжника и чаровника (Ник 19.12): ни стёганки, ни кинжала — только посох и самая простая рубаха.
+   Что сняли — возвращается в кошель серебром; и сверху запас: маг идёт в путь без дорогого железа, зато может нанять
+   троих-четверых наёмников на первую дорогу (MAGE_HIRE — сколько наёмников своего уровня). */
 const CAST = ['knizhnik', 'charovnik'];
-const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls)) return; const b = h.eq.body; if (b && R.baseId(b) === 'steganka') { h.eq.body = null; const i = (h.inv || []).indexOf(b); if (i >= 0) h.inv.splice(i, 1); }
-  if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); } } };
+C.MAGE_HIRE = C.MAGE_HIRE == null ? 4 : C.MAGE_HIRE;
+const DROP = /^(steganka|kinzhal|prashcha)$/; /* «только палка» */
+const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls) || h.kind === 'merc' || h.mageKit) return; h.mageKit = 1; let back = 0;
+  Object.keys(h.eq).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && DROP.test(R.baseId(x))) { h.eq[sl] = null; const i = (h.inv || []).indexOf(x); if (i >= 0) h.inv.splice(i, 1); back += ((R.item(x) || {}).price || 0); } });
+  if (Array.isArray(h.inv)) h.inv = h.inv.filter(x => { if (typeof x === 'string' && DROP.test(R.baseId(x))) { back += ((R.item(x) || {}).price || 0); return false; } return true; });
+  if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); back -= ((R.item(d) || {}).price || 0); } }
+  const L = h.level || 1, bonus = C.roadPrice ? C.MAGE_HIRE * C.roadPrice(L) + 400 : (R.budget ? Math.round(R.budget(L) * 0.4 / 100) * 100 : 0); /* на четверых наёмников своего уровня и хлеб в дорогу */
+  h.gold = Math.max(0, (h.gold || 0) + Math.max(0, back) + bonus); };
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3709,10 +3717,18 @@ if (B && B.fromHero && C.sumProp) { const fh0 = B.fromHero; B.fromHero = functio
       [['ob_ogon', 'fire'], ['ob_holod', 'ice'], ['ob_molniya', 'storm']].forEach(([k, e]) => { if (l(k)) u.fx['res_' + e] = {n: LONG, robe: 1}; });
       if (l('ob_otvar')) u.thp = Math.max(u.thp || 0, R.dice(l('ob_otvar') + 'd6')); } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return u; }; }
-/* стартовый набор книжника и чаровника: без стёганки — простой наряд */
+/* стартовый набор книжника и чаровника (Ник 19.12): ни стёганки, ни кинжала — только посох и самая простая рубаха.
+   Что сняли — возвращается в кошель серебром; и сверху запас: маг идёт в путь без дорогого железа, зато может нанять
+   троих-четверых наёмников на первую дорогу (MAGE_HIRE — сколько наёмников своего уровня). */
 const CAST = ['knizhnik', 'charovnik'];
-const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls)) return; const b = h.eq.body; if (b && R.baseId(b) === 'steganka') { h.eq.body = null; const i = (h.inv || []).indexOf(b); if (i >= 0) h.inv.splice(i, 1); }
-  if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); } } };
+C.MAGE_HIRE = C.MAGE_HIRE == null ? 4 : C.MAGE_HIRE;
+const DROP = /^(steganka|kinzhal|prashcha)$/; /* «только палка» */
+const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls) || h.kind === 'merc' || h.mageKit) return; h.mageKit = 1; let back = 0;
+  Object.keys(h.eq).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && DROP.test(R.baseId(x))) { h.eq[sl] = null; const i = (h.inv || []).indexOf(x); if (i >= 0) h.inv.splice(i, 1); back += ((R.item(x) || {}).price || 0); } });
+  if (Array.isArray(h.inv)) h.inv = h.inv.filter(x => { if (typeof x === 'string' && DROP.test(R.baseId(x))) { back += ((R.item(x) || {}).price || 0); return false; } return true; });
+  if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); back -= ((R.item(d) || {}).price || 0); } }
+  const L = h.level || 1, bonus = C.roadPrice ? C.MAGE_HIRE * C.roadPrice(L) + 400 : (R.budget ? Math.round(R.budget(L) * 0.4 / 100) * 100 : 0); /* на четверых наёмников своего уровня и хлеб в дорогу */
+  h.gold = Math.max(0, (h.gold || 0) + Math.max(0, back) + bonus); };
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
