@@ -3638,6 +3638,24 @@ const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls) || h.kind === 'mer
   if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); back -= ((R.item(d) || {}).price || 0); } }
   const L = h.level || 1, bonus = C.roadPrice ? C.MAGE_HIRE * C.roadPrice(L) + 400 : (R.budget ? Math.round(R.budget(L) * 0.4 / 100) * 100 : 0); /* на четверых наёмников своего уровня и хлеб в дорогу */
   h.gold = Math.max(0, (h.gold || 0) + Math.max(0, back) + bonus); };
+/* гусляр (Ник 19.12): нож, лук, случайный инструмент, наряд, набор путника, зелье. Доспеха нет — купит сам или откажется.
+   Что сняли — серебром в кошель, что добавили — из него. */
+const BARD_DROP = /^(skramasaks|mech|kozhanyi|kozhanyi_blyahi|shelom|steganka)$/;
+const BARD_INST = ['gusli', 'gudok_ili_dudka'];
+const price = id => ((R.item(id) || {}).price || 0);
+const bardKit = h => { if (!h || h.cls !== 'guslyar' || h.kind === 'merc' || h.bardKit) return; h.bardKit = 1; let d = 0; h.inv = Array.isArray(h.inv) ? h.inv : [];
+  Object.keys(h.eq || {}).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && BARD_DROP.test(R.baseId(x))) h.eq[sl] = null; });
+  h.inv = h.inv.filter(x => { if (typeof x === 'string' && BARD_DROP.test(R.baseId(x))) { d += price(x); return false; } return true; });
+  const add = id => { if (R.item(id) && !h.inv.includes(id)) { h.inv.push(id); d -= price(id); } };
+  if (h.inv.includes('gusli') && (h.level || 1) < 5) { const pick = BARD_INST[Math.floor((R.rand ? R.rand() : Math.random()) * BARD_INST.length)]; if (pick !== 'gusli') { h.inv = h.inv.filter(x => x !== 'gusli'); d += price('gusli'); add(pick); } }
+  if (!h.inv.includes('nozh')) add('nozh'); if (!h.inv.some(x => /^luk_/.test(R.baseId(x)))) { add('luk_ohot'); add('strely_legkie_12'); add('kolchan'); }
+  if (!h.inv.some(x => /^zele_lecheniya/.test(x))) add('zele_lecheniya'); if (!h.inv.includes('nabor_putnika') && !h.inv.includes('fakel')) add('nabor_putnika'); /* набор уже может быть распакован */
+  try { if (R.autoEquip) R.autoEquip(h); } catch (e) {}
+  ['body', 'head', 'shield'].forEach(sl => { const x = h.eq && h.eq[sl]; if (x && BARD_DROP.test(R.baseId(x))) h.eq[sl] = null; });
+  if (h.eq && !h.eq.shield) { const ins = h.inv.find(x => (C.isInstr ? C.isInstr(x) : /^(gusli|gudok)/.test(x))); if (ins) h.eq.shield = ins; } /* инструмент — в руке */
+  if (h.eq && !h.eq.dress) { const dr = h.inv.find(x => /^(kaftan_shelkovyy|rubaha_vyshitaya)$/.test(x)) || null; if (dr) h.eq.dress = dr; } /* наряд — на нём */
+  h.gold = Math.max(0, (h.gold || 0) + d); };
+if (R.newHero) { const nb0 = R.newHero; R.newHero = function () { const h = nb0.apply(this, arguments); try { bardKit(h); } catch (e) {} return h; }; }
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3729,6 +3747,24 @@ const unArm = h => { if (!h || !h.eq || !CAST.includes(h.cls) || h.kind === 'mer
   if (!h.eq.dress) { const d = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; if (R.item(d)) { h.eq.dress = d; if (Array.isArray(h.inv) && !h.inv.includes(d)) h.inv.push(d); back -= ((R.item(d) || {}).price || 0); } }
   const L = h.level || 1, bonus = C.roadPrice ? C.MAGE_HIRE * C.roadPrice(L) + 400 : (R.budget ? Math.round(R.budget(L) * 0.4 / 100) * 100 : 0); /* на четверых наёмников своего уровня и хлеб в дорогу */
   h.gold = Math.max(0, (h.gold || 0) + Math.max(0, back) + bonus); };
+/* гусляр (Ник 19.12): нож, лук, случайный инструмент, наряд, набор путника, зелье. Доспеха нет — купит сам или откажется.
+   Что сняли — серебром в кошель, что добавили — из него. */
+const BARD_DROP = /^(skramasaks|mech|kozhanyi|kozhanyi_blyahi|shelom|steganka)$/;
+const BARD_INST = ['gusli', 'gudok_ili_dudka'];
+const price = id => ((R.item(id) || {}).price || 0);
+const bardKit = h => { if (!h || h.cls !== 'guslyar' || h.kind === 'merc' || h.bardKit) return; h.bardKit = 1; let d = 0; h.inv = Array.isArray(h.inv) ? h.inv : [];
+  Object.keys(h.eq || {}).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && BARD_DROP.test(R.baseId(x))) h.eq[sl] = null; });
+  h.inv = h.inv.filter(x => { if (typeof x === 'string' && BARD_DROP.test(R.baseId(x))) { d += price(x); return false; } return true; });
+  const add = id => { if (R.item(id) && !h.inv.includes(id)) { h.inv.push(id); d -= price(id); } };
+  if (h.inv.includes('gusli') && (h.level || 1) < 5) { const pick = BARD_INST[Math.floor((R.rand ? R.rand() : Math.random()) * BARD_INST.length)]; if (pick !== 'gusli') { h.inv = h.inv.filter(x => x !== 'gusli'); d += price('gusli'); add(pick); } }
+  if (!h.inv.includes('nozh')) add('nozh'); if (!h.inv.some(x => /^luk_/.test(R.baseId(x)))) { add('luk_ohot'); add('strely_legkie_12'); add('kolchan'); }
+  if (!h.inv.some(x => /^zele_lecheniya/.test(x))) add('zele_lecheniya'); if (!h.inv.includes('nabor_putnika') && !h.inv.includes('fakel')) add('nabor_putnika'); /* набор уже может быть распакован */
+  try { if (R.autoEquip) R.autoEquip(h); } catch (e) {}
+  ['body', 'head', 'shield'].forEach(sl => { const x = h.eq && h.eq[sl]; if (x && BARD_DROP.test(R.baseId(x))) h.eq[sl] = null; });
+  if (h.eq && !h.eq.shield) { const ins = h.inv.find(x => (C.isInstr ? C.isInstr(x) : /^(gusli|gudok)/.test(x))); if (ins) h.eq.shield = ins; } /* инструмент — в руке */
+  if (h.eq && !h.eq.dress) { const dr = h.inv.find(x => /^(kaftan_shelkovyy|rubaha_vyshitaya)$/.test(x)) || null; if (dr) h.eq.dress = dr; } /* наряд — на нём */
+  h.gold = Math.max(0, (h.gold || 0) + d); };
+if (R.newHero) { const nb0 = R.newHero; R.newHero = function () { const h = nb0.apply(this, arguments); try { bardKit(h); } catch (e) {} return h; }; }
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
