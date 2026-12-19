@@ -3656,8 +3656,8 @@ const bardKit = h => { if (!h || h.cls !== 'guslyar' || h.kind === 'merc' || h.b
   if (h.eq && !h.eq.dress) { const dr = h.inv.find(x => /^(kaftan_shelkovyy|rubaha_vyshitaya)$/.test(x)) || null; if (dr) h.eq.dress = dr; } /* наряд — на нём */
   h.gold = Math.max(0, (h.gold || 0) + d); };
 /* ловчий — путешественник (Ник 19.12): меч, стёганка, лук, набор путника, верёвка и кошка, зелье, самая дешёвая рубаха;
-   почти на все деньги — начинает впритык. На пятом уровне доспех и конь из старого набора остаются, топор меняется на меч. */
-const LOV_DROP1 = /^(topor|nozh|kozhanyi|kozhanyi_blyahi|sapogi_myagk)$/, LOV_DROP5 = /^(topor)$/;
+   почти на все деньги — начинает впритык. На пятом уровне доспех и конь из старого набора остаются. Топор и нож — при нём: дрова и дичь. */
+const LOV_DROP1 = /^(kozhanyi|kozhanyi_blyahi|sapogi_myagk)$/, LOV_DROP5 = /^(__none__)$/; /* Ник 19.12: топор ловчему вернуть — дров нарубить; нож — дичь свежевать */
 const lovKit = h => { if (!h || h.cls !== 'lovchiy' || h.kind === 'merc' || h.lovKit) return; h.lovKit = 1; const L = h.level || 1, DROP = L >= 5 ? LOV_DROP5 : LOV_DROP1; let d = 0; h.inv = Array.isArray(h.inv) ? h.inv : [];
   Object.keys(h.eq || {}).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && DROP.test(R.baseId(x))) h.eq[sl] = null; });
   h.inv = h.inv.filter(x => { if (typeof x === 'string' && DROP.test(R.baseId(x))) { d += price(x); return false; } return true; });
@@ -3793,8 +3793,8 @@ const bardKit = h => { if (!h || h.cls !== 'guslyar' || h.kind === 'merc' || h.b
   if (h.eq && !h.eq.dress) { const dr = h.inv.find(x => /^(kaftan_shelkovyy|rubaha_vyshitaya)$/.test(x)) || null; if (dr) h.eq.dress = dr; } /* наряд — на нём */
   h.gold = Math.max(0, (h.gold || 0) + d); };
 /* ловчий — путешественник (Ник 19.12): меч, стёганка, лук, набор путника, верёвка и кошка, зелье, самая дешёвая рубаха;
-   почти на все деньги — начинает впритык. На пятом уровне доспех и конь из старого набора остаются, топор меняется на меч. */
-const LOV_DROP1 = /^(topor|nozh|kozhanyi|kozhanyi_blyahi|sapogi_myagk)$/, LOV_DROP5 = /^(topor)$/;
+   почти на все деньги — начинает впритык. На пятом уровне доспех и конь из старого набора остаются. Топор и нож — при нём: дрова и дичь. */
+const LOV_DROP1 = /^(kozhanyi|kozhanyi_blyahi|sapogi_myagk)$/, LOV_DROP5 = /^(__none__)$/; /* Ник 19.12: топор ловчему вернуть — дров нарубить; нож — дичь свежевать */
 const lovKit = h => { if (!h || h.cls !== 'lovchiy' || h.kind === 'merc' || h.lovKit) return; h.lovKit = 1; const L = h.level || 1, DROP = L >= 5 ? LOV_DROP5 : LOV_DROP1; let d = 0; h.inv = Array.isArray(h.inv) ? h.inv : [];
   Object.keys(h.eq || {}).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && DROP.test(R.baseId(x))) h.eq[sl] = null; });
   h.inv = h.inv.filter(x => { if (typeof x === 'string' && DROP.test(R.baseId(x))) { d += price(x); return false; } return true; });
@@ -15350,4 +15350,76 @@ C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, argumen
   return r; };
 /* измену помним по дню — для тона */
 if (C.kvBetray) { const kb0 = C.kvBetray; C.kvBetray = function (g, h) { const r = kb0.apply(this, arguments); try { if (h) h.kvBetrayD = day(g); } catch (e) {} return r; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* tool_weapons.js */
+/* Колдовство — оружие как орудие (Ник 19.12: «добавь механику»).
+   • ТОПОР. Любой рубящий топор или секира в отряде — на ночлеге в поле дров нарубят. Нет топора и нет с собой вязанки —
+     костра не будет: только то, что принесли (вязанка с хвороста), иначе ночь без огня — ни горячего, ни тепла.
+   • «МОЛОТ» — двуручное дробящее (цеп) и молот. Выбить дверь можно и плечом, но с молотом в руках выше шанс.
+   • ДУБИНА И ПОСОХ оглушают с полным уроном — это уже есть (dnd_a.js: дробящее бьёт «не насмерть» без потери урона).
+   • НОЖ ИЛИ КИНЖАЛ. Без ножа (нож, кинжал, скрамасакс) тушу не разделать — ни мяса, ни шкуры.
+   • КОПЬЁ И ДЛИННОЕ ДРЕВКО. Враг подходит вплотную — тот, у кого копьё, рогатина, совня, вилы или острога, бьёт первым,
+     реакцией, раз за круг (как удар вдогонку, только на подходе).
+   • ПОСОХ. По кочкам, болотам и топям с посохом легче: проверки Ловкости, Атлетики, Акробатики и Выживания на болоте — легче.
+   Числа игроку не показываются. Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, W = G.W;
+if (!R || !C) return;
+const K = C.TOOLW = Object.assign({DOOR: 4, STAFF: 2}, C.TOOLW || {});
+const itemOf = x => { try { return x ? R.item(x) : null; } catch (e) { return null; } };
+const base = x => { try { return R.baseId ? R.baseId(x) : x; } catch (e) { return x; } };
+const isAxe = x => { const it = itemOf(x); return !!it && it._t === 'w' && /рубящ/.test(it.type || '') && /топор|секира|двуручное/.test(it.group || ''); };
+const isHammer = x => { const it = itemOf(x); return !!it && it._t === 'w' && (base(x) === 'molot' || (it.hands === 2 && /дроб/.test(it.type || '') && it.group !== 'посох' && !/праща/.test(it.group || ''))); };
+const isKnife = x => /^(nozh|kinzhal|skramasaks)/.test(String(base(x) || ''));
+const isReach = x => { const it = itemOf(x); return !!it && it._t === 'w' && (it.group === 'копьё' || /^(sovnya|rogatina|vily|ostroga|kopyo)/.test(String(base(x)))); };
+const isStaff = x => /^(posoh)/.test(String(base(x) || ''));
+const gear = h => { const out = []; if (!h) return out; if (h.eq) Object.values(h.eq).forEach(v => { if (v && typeof v === 'string') out.push(v); }); (h.inv || []).forEach(v => { if (typeof v === 'string') out.push(v); }); return out; };
+const crew = g => ((C.alive ? C.alive(g) : g.heroes) || []).concat((g.mercs || []).filter(m => m && !m.dead && m.hp > 0));
+C.partyHas = (g, test) => crew(g).some(h => gear(h).some(test));
+C.toolAxe = g => C.partyHas(g, isAxe);
+C.toolKnife = h => gear(h).some(isKnife);
+
+/* ---------- топор и костёр ---------- */
+const hasDrova = g => crew(g).some(h => (h.inv || []).includes('drova_vyazanka'));
+const noFire = (g, before) => { try { if (!g || g.net || !g.pos) return; if (before.axe || before.drova) return; if (g.fire && g.fire.day === g.day) { g.fire = null; g.noAxeNight = g.day;
+  C.note(g, 'Топора в отряде нет — дров не нарубить, а с собой ничего не несли. Ночь без огня: ни горячего, ни тепла.'); } } catch (e) {} };
+const wrapCamp = (obj, name) => { if (!obj || typeof obj[name] !== 'function') return; const f0 = obj[name]; obj[name] = function (g) { const before = {axe: g && C.toolAxe(g), drova: g && hasDrova(g)}; const r = f0.apply(this, arguments); noFire(g, before); return r; }; };
+if (W) { wrapCamp(W, 'camp'); wrapCamp(W, 'nightCamp'); }
+
+/* ---------- нож: разделать тушу ---------- */
+if (C.walkDoX && C.walkDoX.wCut) { const cut0 = C.walkDoX.wCut; C.walkDoX.wCut = function (S, u) { const h = u && (u.ref || u);
+  if (h && !C.toolKnife(h)) return 'Нечем разделать тушу: нужен нож или кинжал.'; return cut0.apply(this, arguments); }; }
+
+/* ---------- молот: выбить дверь ---------- */
+const ck0 = R.check;
+R.check = function (h, stat, skill, dc, ...rest) {
+  try { if (h && stat === 'str' && skill === 'Атлетика' && C._doorBash && dc != null && gear(h).some(isHammer)) dc -= K.DOOR;
+    if (h && C.__marsh && dc != null && /^(Ловкость|Атлетика|Акробатика|Выживание)$/.test(String(skill || '')) && h.eq && isStaff(h.eq.weapon)) dc -= K.STAFF; } catch (e) {}
+  return ck0.call(this, h, stat, skill, dc, ...rest); };
+/* дверь: метка на время выбора «выбить дверь» в подземелье */
+const so0 = C.sceneOf;
+if (so0) C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && Array.isArray(sc.choices)) sc.choices.forEach(c => { const lab = String(c.t || c.label || ''); if (!/выбить дверь/.test(lab) || typeof c.do !== 'function' || c._tw) return; const d0 = c.do;
+    c._tw = 1; c.do = function () { C._doorBash = 1; try { return d0.apply(this, arguments); } finally { C._doorBash = 0; } };
+    if (crew(g).some(h => gear(h).some(isHammer)) && !/молот/.test(lab)) { if (c.t) c.t += ' — с молотом сподручнее'; else if (c.label) c.label += ' — с молотом сподручнее'; } }); } catch (e) {}
+  return sc; };
+
+/* ---------- посох: болото (мировая карта) ---------- */
+const marshHere = g => { try { if (!g || !g.pos || !W || !W.world) return false; const c = W.world(g).cells[W.key(g.pos.c, g.pos.r)]; return !!c && /marsh|bog|swamp/.test(c.t || ''); } catch (e) { return false; } };
+const so1 = C.sceneOf;
+if (so1) C.sceneOf = function (g, id) { try { C.__marsh = marshHere(g) ? 1 : 0; } catch (e) {} return so1.apply(this, arguments); };
+if (C.choose) { const ch0 = C.choose; C.choose = function (g) { try { C.__marsh = marshHere(g) ? 1 : 0; } catch (e) {} return ch0.apply(this, arguments); }; }
+
+/* ---------- копьё: удар на подходе ---------- */
+if (B && B.stepHook) { const sh0 = B.stepHook; B.stepHook = function (S, m, path, i, flush) {
+  const r = sh0.apply(this, arguments);
+  try { if (!S || !m || !B.active(m) || !path || i < 1) return r; const prev = path[i - 1];
+    B.enemiesOf(S, m).forEach(e => { if (!B.active(m) || !B.active(e) || e.reacted) return; if (B.dist(e, m) !== 1 || B.dist(e, prev) <= 1) return;
+      if (e.conds && (e.conds.held || e.conds.sleep || e.conds.fear)) return;
+      const h = e.ref, w = h && h.eq && h.eq.weapon, long = w ? isReach(w) : /копь|рогатин|совн|алебард|пик/i.test(String(((e.attacks || [])[0] || {}).name || ''));
+      if (!long) return; if (flush) flush(); e.reacted = true;
+      B.log(S, `${m.name} подходит вплотную — и ${e.name} встречает древком.`, '', 'удар на подходе (реакция)'); const n = e.nAtt; e.nAtt = 1; e._react = 1; try { B.attack(S, e, m, false); } finally { delete e._react; e.nAtt = n; } }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
