@@ -1,3 +1,183 @@
+/* oko_shun.js */
+/* Колдовство — верные Оку сторонятся мужа лесных жён (Ник 5.12: «если ты обзавёлся лесными жёнами, те НПС, что Оку верны, заданий тебе
+   не дают, скидок нет и говорить реплик нет. Кроме разве что основного задания»).
+   • Лесные жёны — на виду: лесная жена по лесному закону, младшая лесная, лесная в отряде. Тайная в избушке — не на виду, пока не
+     привёл её с отрядом.
+   • Верные Оку — ревностные (вера крепкая) и служители Ока. Простой люд, что в храм ходит по праздникам, — не сторонится.
+   • Что меняется: в «Поговорить» — ни поручений, ни заказов, ни просьб, ни сердечного; на расспросы — отказ («с тобой говорить не о чем»),
+     кроме целей главы (основное задание); у торговца — без скидок дружбы и торга.
+   Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.sceneOf) return;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const first = n => String(n || '').split(' ')[0];
+const sx = (x, m, f) => (x && x.sex === 'f' ? f : m);
+/* есть ли у отряда лесные жёны на виду */
+C.forestWivesSeen = g => { if (!g) return false; const H = (C.alive(g) || []).filter(h => h.kind !== 'merc'); if (!H.length) return false;
+  if (H.some(h => h.spouse && h.spouse.forest)) return true;
+  if ((g.mercs || []).some(m => m && !m.dead && m.fwComp)) return true;
+  return Object.values(g.kvLoc || {}).some(r => r && r.forest && H.some(h => h.id === r.hid) && !r.hut && r.st !== 'gone' && (r.st === 'wed' || r.junior || r.forestWed)); };
+const loyal = (g, P) => { if (!P || !C.charmFaith) return false; if (/жрец Ока|жрица Ока|дознават|служител/i.test(P.t || '')) return true; const F = C.charmFaith(g, P); return F.f === 'oko' && F.oko >= 2; };
+C.okoShuns = (g, P) => !!(g && P && !g.net && C.forestWivesSeen(g) && loyal(g, P));
+const NO = ['{n} отводит глаза: «Мне с тобой говорить не о чем. От тебя лесом несёт»', '{n} поджимает губы: «Иди к своим лесным, у них и спрашивай»',
+  '«Око видит, с кем ты живёшь», — бросает {n} и отворачивается', '{n} молча творит знак Ока и делает вид, что тебя нет'];
+const noLine = (P, salt) => NO[hsh(P.pid + salt) % NO.length].replace(/\{n\}/g, first(P.n));
+if (C.ttAnswer) { const ta0 = C.ttAnswer; C.ttAnswer = function (g, P, t) { const A = ta0.apply(this, arguments);
+  try { if (A && t && t.kind !== 'goal' && C.okoShuns(g, P)) return Object.assign({}, A, {text: noLine(P, t.key + day(g)), ty: 'none', extra: [], direct: false, lie: false}); } catch (e) {}
+  return A; }; }
+const JOB = /^(Поручение|Взяться|Что за заказ|Сдать заказ|Поторговаться|Сторговаться|Помочь — |Спросить, что на душе|Спросить, нет ли заботы|Заигрывать|Подарить|Сделать подарок)/;
+const PERSON_SC = {trd: 1, folk: 1, tf_talk: 1, folk_tavern: 1, kv_local: 1, w2_ppl: 1};
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !PERSON_SC[id] || !g || g.net || !Array.isArray(sc.choices)) return sc; const tb = sc.choices.find(c => c && c.ttBtn), P = tb && tb.ttWho && C.ttPerson ? C.ttPerson(g, tb.ttWho) : null;
+    if (!P || P.wife || !C.okoShuns(g, P)) return sc;
+    const keep = c => c.main || c.story || c.goal || c.ttGrp === 'goal' || c.ttBtn || c.moreBtn || /^(Уйти|Назад|Распрощаться|Отойти|Ещё…)/.test(c.label || c.t || '');
+    sc.choices = sc.choices.filter(c => keep(c) || !(c.ttGrp && ['req', 'order', 'heart', 'self'].includes(c.ttGrp) || JOB.test(c.label || c.t || '')));
+    const L = `${first(P.n)} ${sx(P, 'холоден', 'холодна')} с тобой: про твоих лесных жён тут знают, а ${sx(P, 'он', 'она')} Оку ${sx(P, 'верен', 'верна')}. Ни дел, ни уступок не жди.`;
+    if (!(sc.lines || []).some(l => l[1] === L)) sc.lines = (sc.lines || []).concat([['n', L]]); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+/* у торговца — без скидок */
+let IN = 0; const trdP = (g, key) => { if (IN) return null; IN = 1; try { const p = C.trdPerson && C.trdPerson(g, key); if (!p) return null; return {pid: 'trd:' + key, n: p.n, t: p.t, sex: p.sex, at: g.loc}; } catch (e) { return null; } finally { IN = 0; } };
+if (C.trdDeal) { const d0 = C.trdDeal; C.trdDeal = function (g, key) { const k = d0.apply(this, arguments); try { const P = trdP(g, key); if (P && C.okoShuns(g, P)) return 0; } catch (e) {} return k; }; }
+if (C.trdTier) { const t0 = C.trdTier; C.trdTier = function (g, key) { const t = t0.apply(this, arguments); try { const P = trdP(g, key); if (P && C.okoShuns(g, P)) return Math.min(t, 3); } catch (e) {} return t; }; }
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* witch_foe.js */
+/* Колдовство — колдун-недруг (Ник 5.12: «в сёлах, где нет Ока, нарваться на колдунов — тем более кому дорогу перешёл и сильно за Око топил;
+   они же могут игроку нагадить»; «мини-квест по поиску такого гада: убить, откупиться или потом с ним объединиться»).
+   ЗА ЧТО. И за дела против старой веры (крепкая дружба с Оком, знак Ока на груди, ходишь по сёлам старой веры), и по найму — тот, кому
+     ты насолил (недруг с большой злостью), платит колдуну.
+   КАК ГАДИТ. Исподтишка: порча на героя (сухота, неудача, кошмары, дурная хворь) — и держится, пока колдун жив и зол; снимет жрец —
+     через седмицу ляжет снова. Семье — только если насолил сильно; дома беду отводит оберег в сундуке.
+   КВЕСТ. 1) Распознать: знахарь, ведьмак, волхв, книжник, жрец в отряде — или знахарь/книжник в разговоре («Показать порчу»):
+     «Это не хворь. Это сделано». 2) След: узелок под порогом ведёт в село. 3) В том селе — «Спросить, кто тут ворожит»: где живёт.
+     4) Логово: ведунья или колдун. Убить (бой; старая вера припомнит), откупиться (серебро; должник), объединиться (если сам колдун
+     или уговоришь): в отряд напарником — или остаётся у себя и продаёт зелья и обереги.
+   Без DOM. Числа — C.WFOE. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, Q = G.Q || {};
+if (!R || !C || !C.sceneOf || !C.pass) return;
+C.WFOE = Object.assign({CH_FAITH: 0.012, CH_HIRE: 0.01, ANGER: 60, AGAIN: 7, BUY: 60, SEVERE_ANGER: 85, SEVERE_TRUST: 3}, C.WFOE || {});
+const K = () => C.WFOE;
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
+const first = n => String(n || '').split(' ')[0];
+const sx = (x, m, f) => (x && x.sex === 'f' ? f : m);
+const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
+const heroes = g => (C.alive(g) || []).filter(h => h.kind !== 'merc');
+const lvl = g => Math.max(1, ...heroes(g).map(h => h.level || 1));
+const S = g => (g.wfoe = g.wfoe && typeof g.wfoe === 'object' ? g.wfoe : {cur: null, past: []});
+const okoSign = h => { try { return !!(h && h.eq && h.eq.neck && C.signFaith && C.signFaith(h.eq.neck) === 'oko'); } catch (e) { return false; } };
+const okoTrust = g => { try { return (g.chron && g.chron.trust && g.chron.trust.oko) || 0; } catch (e) { return 0; } };
+const learnW = (g, W) => { try { const h = (g.heroes || []).find(x => x.id === W.hid); if (h && C.curseLearnAll) C.curseLearnAll(g, h); } catch (e) {} };
+const KNOWER = h => ['vedmak', 'volhv', 'knizhnik', 'charovnik'].includes(h.cls) || (h.cls === 'zhrets' && h.school !== 'chernobog');
+const placeOld = (g, at) => { try { const f = C.placeFaith ? C.placeFaith(g, at) : null; const n = nodes(g)[at]; return n && n.kind !== 'город' && f !== 'oko'; } catch (e) { return false; } };
+const dist = (a, b) => (a && b ? Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) : 1e9);
+const lairNear = (g, at) => { const N = nodes(g), A = N[at]; const L = Object.keys(N).filter(k => k !== at && ['лес', 'капище', 'хутор', 'болото', 'пещера', 'выселки'].includes(N[k].kind)).sort((a, b) => dist(N[a], A) - dist(N[b], A)); return L[0] || at; };
+const HEXK = ['suhota', 'neud', 'koshmar', 'hvor'];
+const HEXT = {suhota: 'С утра руки и ноги ватные, ни сил, ни выносливости — будто кто-то пьёт тебя по ночам.', neud: 'Всё валится из рук: ремень лопнул, конь захромал, монета упала в щель.',
+  koshmar: 'Снится чужое лицо в дыму, и шёпот, и холод. Просыпаешься в поту, и так каждую ночь.', hvor: 'Ломит тело, бросает в жар — и знахарские отвары не берут.'};
+const hexHero = (g, W, h, quiet) => { const k = W.k || HEXK[hsh(W.id) % HEXK.length]; W.k = k; h.vhex = {k, from: day(g), until: day(g) + 999, wfoe: W.id}; W.hit = day(g);
+  if (!quiet) C.note(g, `${h.name}: ${HEXT[k]}`); try { if (C.curseLearnAuto) C.curseLearnAuto(g, h); } catch (e) {} };
+const stashAmu = g => { try { return (C.stash ? C.stash(g) : g.stash || []).some(id => /obereg|nauz|talisman|oberezh/.test(String(id))); } catch (e) { return false; } };
+/* ---------- завязка ---------- */
+const start = (g, why, o) => { const s = S(g); if (s.cur) return null; const N = nodes(g), from = o.at && N[o.at] ? o.at : g.loc, sex = hsh(from + day(g)) % 2 ? 'f' : 'm';
+  let p = null; try { p = Q.person ? Q.person(g, sex, (N[from] || {}).ppl || 'nolgrim') : null; } catch (e) {} const n = (p && p.n) || (sex === 'f' ? 'Ведана' : 'Кудеяр');
+  const W = {id: 'wf' + day(g) + '_' + (hsh(from + n) % 1000), why, n, sex, from, lair: lairNear(g, from), hirer: o.hirer || null, foe: o.foe || null, st: 'hex', day: day(g),
+    severe: o.severe ? 1 : 0, face: (p && p.face) || (C.fightFace ? C.fightFace(sex, from + n) : '')};
+  s.cur = W; const hs = heroes(g); const h = hs.find(x => okoSign(x)) || hs[0]; if (!h) return null; W.hid = h.id; hexHero(g, W, h);
+  if (W.severe) { if (stashAmu(g)) C.note(g, 'Из дома весть: ночью оберег в сундуке потемнел и треснул — будто принял на себя чей-то удар. Дома все целы.');
+    else { W.family = day(g); try { const sp = h.spouse; if (sp && sp.role) { const fr = (g.folkRel || {})[sp.role + '@' + sp.at]; if (fr) fr.ill = day(g); } } catch (e) {}
+      C.note(g, `Из дома весть: ${h.spouse ? first(h.spouse.n) + ' слегла' : 'дома хворают'} — жар, бред, знахарка разводит руками. Что-то нехорошее легло на ваш двор.`); } }
+  return W; };
+const tick = g => { if (!g || g.net || !g.heroes) return; const s = S(g), d = day(g); if (s.tick === d) return; s.tick = d; const W = s.cur;
+  if (W) { // жив и зол — порча возвращается
+    if (W.st !== 'done') { const h = heroes(g).find(x => x.id === W.hid) || heroes(g)[0]; if (h && !h.vhex && d - (W.hit || 0) >= K().AGAIN) hexHero(g, W, h); }
+    if (W.st === 'hex' && heroes(g).some(KNOWER) && d > W.day) { W.st = 'known'; learnW(g, W); const kh = heroes(g).find(KNOWER); C.note(g, `${kh.name}: «Это не хворь. Это сделано — чужая рука, свежая работа». Под порогом последнего ночлега нашёлся узелок: полынь, шерсть и нитка, такие вяжут в ${(nodes(g)[W.from] || {}).name || 'ближнем селе'}.`); }
+    return; }
+  if ((s.past || []).some(x => d - x.end < 20)) return; // передышка после прошлого
+  const hs = heroes(g); if (!hs.length) return;
+  /* за веру */
+  const zeal = okoTrust(g) + (hs.some(okoSign) ? 2 : 0) + (hs.some(h => C.faithOf && C.faithOf(h) === 'oko') ? 1 : 0);
+  if (zeal >= 3 && g.loc != null && placeOld(g, g.loc) && R.rand() < K().CH_FAITH * (zeal - 1)) { start(g, 'faith', {at: g.loc, severe: okoTrust(g) >= K().SEVERE_TRUST}); return; }
+  /* по найму */
+  try { const F = C.foesOf ? C.foesOf(g)[0] : null; if (F && F.anger >= K().ANGER && R.rand() < K().CH_HIRE) start(g, 'hire', {at: F.at && nodes(g)[F.at] ? F.at : g.loc, hirer: F.n, foe: F.id, severe: F.anger >= K().SEVERE_ANGER}); } catch (e) {}
+};
+C.wfoeTick = tick; C.wfoeStart = (g, why, o) => start(g, why || 'faith', o || {});
+{ const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments); try { if (g && g.day !== d0) tick(g); } catch (e) {} return r; }; }
+
+/* ---------- сцены ---------- */
+const SC = {};
+const end = (g, how) => { const s = S(g), W = s.cur; if (!W) return; W.st = 'done'; W.how = how; W.end = day(g); s.past = (s.past || []).concat([{id: W.id, n: W.n, how, end: day(g), lair: W.lair, sex: W.sex}]).slice(-6); s.cur = null;
+  heroes(g).forEach(h => { if (h.vhex && h.vhex.wfoe === W.id) delete h.vhex; });
+  if (W.family) try { heroes(g).forEach(h => { const sp = h.spouse; if (sp && sp.role) { const fr = (g.folkRel || {})[sp.role + '@' + sp.at]; if (fr) delete fr.ill; } }); } catch (e) {}
+  return W; };
+SC.wf_meet = g => { const W = S(g).cur; if (!W) return {title: 'Пусто', bg: 'forest', lines: [['n', 'Здесь уже никого.']], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
+  const who = sx(W, 'колдун', 'ведунья'), nm = first(W.n), lines = [];
+  lines.push(['n', W.why === 'faith' ? `${W.n}, ${who}, ждёт тебя у дымного очага, будто знал${sx(W, '', 'а')}, что придёшь. «Ты за Око топил в наших местах. Звезду носил на груди, как плевок нам в лицо. Вот и получай»`
+    : `${W.n}, ${who}, даже не встаёт: «А, пришёл. Ничего личного, ${heroes(g)[0] ? first(heroes(g)[0].name) : 'гость'}. ${W.hirer || 'Один человек'} заплатил${W.hirer ? '' : ''} мне — и щедро. Видно, крепко ты ${W.hirer ? 'ему' : 'кому-то'} насолил»`]);
+  const price = Math.round(lvl(g) * K().BUY), dark = heroes(g).some(h => (C.djDark && C.djDark(g, h)) || ['black', 'necro'].includes(h.school));
+  const ch = [];
+  ch.push({t: 'Убить', do: g2 => { const L = lvl(g2), boss = L >= 7 ? 'staryy_vedun' : 'lesnoy_charodey'; return {battle: {title: `${who}: ${W.n}`, foes: [boss].concat(L >= 5 ? ['volk', 'volk'] : ['volk']), field: C.fieldFor ? C.fieldFor('forest', false) : undefined, win: 'wf_won', lose: 'map'}}; }});
+  ch.push({t: `Откупиться — ${R.priceText(price)}`, if: g2 => (g2.purse || 0) >= price, off: 'не хватает серебра', do: g2 => { g2.purse -= price; const W2 = end(g2, 'paid'); g2.wfLast = `${nm} пересчитывает серебро, сдувает с ладони щепоть пепла: «Снято. Но запомни — ты мне теперь ${heroes(g2)[0] && heroes(g2)[0].sex === 'f' ? 'должна' : 'должен'}». Тяжесть уходит с плеч, как мокрый тулуп.`; void W2; C.note(g2, g2.wfLast); return 'wf_after'; }});
+  ch.push({t: dark ? 'Предложить союз — колдун колдуна поймёт' : 'Предложить союз (Убеждение)', do: g2 => { const h = heroes(g2)[0]; const r = dark ? {ok: true} : (C.bestCheck ? C.bestCheck(g2, 'cha', 'Убеждение', 16) : R.check(h, 'cha', 'Убеждение', 16)); if (!dark) g2.lastCheck = r;
+    if (!r.ok) { g2.wfLast = `${nm} смеётся: «Союз? С тем, кто звезду Ока носит? Иди-иди». Порча на месте.`; return 'wf_meet_no'; }
+    g2.wfJoin = 1; g2.wfLast = `${nm} долго смотрит на тебя, потом снимает порчу одним движением, будто паутину с лица: «Ладно. С тобой интереснее, чем против. Как хочешь — пойти с тобой или остаться тут?»`; return 'wf_join'; }});
+  ch.push({t: 'Уйти', free: 1, go: 'map'});
+  return {title: `${who}: ${W.n}`, bg: 'forest', art: 'witch', face: W.face, faceName: W.n, lines, choices: ch}; };
+SC.wf_meet_no = g => ({title: 'Отказ', bg: 'forest', lines: [['n', g.wfLast || '']], choices: [{t: 'Назад', free: 1, go: 'wf_meet'}]});
+SC.wf_won = g => { const W = end(g, 'killed'); try { if (C.trust && g.chron) { C.trust(g, 'kap', -1); C.trust(g, 'oko', 1); } } catch (e) {}
+  try { if (W) { S(g).grudge = {from: W.from, day: day(g)}; } } catch (e) {} try { if (W && C.avAdd) C.avAdd(g, {why: 'witch', n: W.n, at: W.from, kin: W.sex === 'f' ? 'сын' : 'брат'}); } catch (e) {} // родня и ученики помнят: в его селе — холодно
+  const t = W ? `${first(W.n)} падает в собственный очаг, и пламя гаснет разом, будто его задули. С героя спадает тяжесть. Но старая вера такого не прощает: родня и ученики ${sx(W, 'колдуна', 'ведуньи')} это запомнят.` : 'Всё кончено.';
+  C.note(g, t); return {title: 'Кончено', bg: 'forest', lines: [['n', t]], choices: [{t: 'Уйти', free: 1, go: 'map'}]}; };
+SC.wf_after = g => ({title: 'Откуп', bg: 'forest', lines: [['n', g.wfLast || '']], choices: [{t: 'Уйти', free: 1, go: 'map'}]});
+SC.wf_join = g => { const W = S(g).cur; const lines = [['n', g.wfLast || '']];
+  const ch = [{t: 'Позвать с собой в отряд', if: g2 => !C.MERC_ROOM || C.MERC_ROOM(g2) > 0, off: 'в отряде нет места', do: g2 => { const W2 = S(g2).cur; if (!W2) return 'map';
+      const m = R.newHero({id: 'merc_wf_' + W2.id, name: W2.n, portrait: W2.face || (C.fightFace ? C.fightFace(W2.sex, W2.id + W2.n) : ''), level: Math.max(1, lvl(g2) - 1), cls: 'charovnik', people: 'nolgrim', sex: W2.sex, school: W2.sex === 'f' ? 'black' : 'necro', stats: {cha: 14, int: 15, wis: 14, dex: 12, str: 10, con: 12}});
+      Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g2), mercId: 'wf_' + W2.id, dead: false, wfAlly: 1}); m.hp = m.hpMax; try { m.power = R.powerMax(m); } catch (e) {}
+      g2.mercs = g2.mercs || []; g2.mercs.push(m); end(g2, 'joined'); C.note(g2, `${W2.n} идёт с отрядом.`); g2.wfLast = `${first(W2.n)} закидывает за спину суму с травами и костями: «Веди. Только звезду свою спрячь — смотреть тошно».`; return 'wf_after'; }},
+    {t: 'Пусть остаётся у себя — будет продавать зелья и обереги', do: g2 => { const W2 = S(g2).cur; if (!W2) return 'map'; const s = S(g2); s.ally = {n: W2.n, sex: W2.sex, at: W2.lair, face: W2.face, day: day(g2)}; end(g2, 'ally');
+      g2.wfLast = `${first(W2.n)} кивает: «Заходи, когда нужно. Своим — дешевле». Логово теперь — лавка для тех, кто знает дорогу.`; C.note(g2, g2.wfLast); return 'wf_after'; }}];
+  return {title: W ? W.n : 'Союз', bg: 'forest', lines, choices: ch}; };
+/* лавка союзника у логова */
+const WARES = ['zelye_lechenie', 'zelye_sila', 'zelye_koldovstvo', 'zelye_yad', 'zelye_razrushenie', 'tr_obereg'];
+SC.wf_shop = g => { const A = S(g).ally; if (!A) return {title: 'Пусто', bg: 'forest', lines: [], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
+  const L = WARES.filter(id => R.item && R.item(id)), ch = L.map(id => { const it = R.item(id), p = Math.max(1, Math.round((it.price || 20) * 0.8));
+    return {t: `Купить: ${it.name} — ${R.priceText(p)}`, if: g2 => (g2.purse || 0) >= p, off: 'не хватает серебра', do: g2 => { g2.purse -= p; const h = heroes(g2)[0]; if (h) h.inv.push(id); C.note(g2, `${first(A.n)} отдаёт: ${it.name}.`); return 'wf_shop'; }}; });
+  ch.push({t: 'Уйти', free: 1, go: 'map'});
+  return {title: `${sx(A, 'Колдун', 'Ведунья')}: ${A.n}`, bg: 'forest', face: A.face, faceName: A.n, lines: [['n', `${first(A.n)} кивает тебе как своему: «Чего надо — бери. Своим дешевле».`]], choices: ch}; };
+const putScenes = camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); };
+Object.values(C.CAMPS || {}).forEach(putScenes);
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
+
+/* ---------- кнопки в мире: распознать, расспросить, логово ---------- */
+const KNOW_RX = /знахар|книжн|ведьмак|волхв|жрец|жрица/i;
+const PERSON_SC = {trd: 1, folk: 1, tf_talk: 1, folk_tavern: 1, kv_local: 1, w2_ppl: 1};
+const so0 = C.sceneOf;
+C.sceneOf = function (g, id) { try { tick(g); } catch (e) {} const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const s = S(g), W = s.cur; let i = Math.max(900000, sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0);
+    if (s.say && s.say.id === id && s.say.d === day(g)) { sc.lines = (sc.lines || []).concat([['n', s.say.t]]); delete s.say; }
+    if (PERSON_SC[id]) { const tb = sc.choices.find(c => c && c.ttBtn), P = tb && tb.ttWho && C.ttPerson ? C.ttPerson(g, tb.ttWho) : null;
+      if (P && W && W.st === 'hex' && KNOW_RX.test(P.t || '')) sc.choices.push({i: i++, t: '', label: 'Показать порчу', free: 1, ttGrp: 'self', do: g2 => { const W2 = S(g2).cur; if (!W2) return id; W2.st = 'known'; learnW(g2, W2);
+        S(g2).say = {id, d: day(g2), t: `${first(P.n)} долго смотрит тебе в зрачки, нюхает ворот: «Это не хворь. Это сделано. Ищи, кто вяжет узлы с полынью, — такие водятся в ${(nodes(g2)[W2.from] || {}).name || 'округе'}»`}; C.note(g2, S(g2).say.t); return id; }});
+      if (P && W && W.st === 'known' && P.at === W.from) sc.choices.push({i: i++, t: '', label: 'Спросить, кто тут ворожит', free: 1, ttGrp: 'self', do: g2 => { const W2 = S(g2).cur; if (!W2) return id; W2.st = 'found';
+        const ln = (nodes(g2)[W2.lair] || {}).name || 'в чаще'; S(g2).say = {id, d: day(g2), t: `${first(P.n)} оглядывается и понижает голос: «${sx(W2, 'Колдун', 'Ведунья')} есть, ${W2.n}. Живёт на отшибе — ${ln}. Ты к ${sx(W2, 'нему', 'ней')} не ходи, коли жизнь дорога»`}; C.note(g2, S(g2).say.t); return id; }}); }
+    const N = nodes(g)[g.loc]; if (N && N.scene === id) {
+      if (W && W.st === 'found' && g.loc === W.lair) sc.choices.unshift({i: i++, t: '', label: `Найти ${sx(W, 'колдуна', 'ведунью')}: ${W.n}`, free: 1, go: 'wf_meet'});
+      if (s.ally && g.loc === s.ally.at) sc.choices.unshift({i: i++, t: '', label: `Зайти к ${sx(s.ally, 'колдуну', 'ведунье')}: ${s.ally.n}`, free: 1, go: 'wf_shop'}); }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+G.C = C;
+/* Ник 9.12 «портретики пропадают»: у ведьмы, перешедшей в отряд, могло не быть лица — даём лицо по имени (одно и то же навсегда) */
+{ const so = C.sceneOf; C.sceneOf = function (g) { try { if (g && C.fightFace) [].concat(g.mercs || [], g.heroes || []).forEach(h => { if (h && !h.portrait) h.portrait = C.fightFace(h.sex, h.id + h.name); });
+  const W = g && g.wfoe; if (W && W.cur && !W.cur.face && C.fightFace) W.cur.face = C.fightFace(W.cur.sex, W.cur.id + W.cur.n); } catch (e) {} return so.apply(this, arguments); }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* black_witch.js */
 /* Колдовство — чёрная колдунья в бане и в весёлом доме (Ник 5.12: «среди банщиц может затесаться именно колдунья чёрная. Шанс невысок,
    но возможен. Она тоже может проклясть Оку верного, если высокий уровень. Такая же есть и в публичном доме. Но если нарвётся на колдуна —

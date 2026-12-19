@@ -35251,7 +35251,7 @@ const fc0 = Q.finChoices;
 Q.finChoices = function (g, j) {
   const x = QT.stepOf(j); if (!x) return fc0(g, j);
   const t = QT.of(g, j), c = QT.ctx(g, t);
-  return x.S.ends.map((E, k) => (E.if && !E.if(c, g)) ? null : {t: call(E.t, c) + (E.check ? ` (${C.STAT_NAME[E.check[0]]}, ${E.check[1]})` : '') + (E.cost ? ` (${R.priceText(Math.max(10, Math.round(j.pay * E.cost / 10) * 10))})` : ''), do: endDo(j, k)}).filter(Boolean);
+  return x.S.ends.map((E, k) => (E.if && !E.if(c, g)) ? null : {t: call(E.t, c) + (E.check ? ` (${C.STAT_NAME[E.check[0]]}, ${E.check[1]})` : '') + (E.cost ? ` (${R.priceText(Math.max(10, Math.round(j.pay * E.cost / 10) * 10))})` : ''), do: endDo(j, k), nrav: E.nrav || undefined}).filter(Boolean); /* 19.12: развязка нити может сама сказать, какой это поступок */
 };
 /* итог звена: плата как обычно, а сверх неё — хвост */
 const fin0 = Q.finish;

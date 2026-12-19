@@ -1678,6 +1678,211 @@ c3: {title: 'Под небом степи', giver: 'tug', vic: 'ese', wit: 'alt'
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* qt_volche.js */
+/* Колдовство — нить «Волчье сердце» (по истории друга Ника; паспорт — дом Веды, работа/квесты/01-волчье-сердце.md; Ник одобрил).
+   Посад у леса. Третий год в полнолуние находят растерзанных. Самый щедрый человек посада, купец, платит вдовам слишком исправно:
+   четыре года назад он вырубил заповедный лес под пашню, не спросив лесных, и лесная хозяйка подложила ему в пирог волчье сердце.
+   Без правильного ответа: убить (дочь — сирота), выдать суду (вдовы, что брали его серебро, — изгои), снять проклятие у хозяйки
+   (её цена — вырубка и служба лесу), заковать и молчать (цепь однажды порвётся), взять серебро за молчание (убийства не кончатся).
+   Звенья: v1 → v2a | v2b | v2c | v2d. Каждая развязка размечена поступком (nrav). Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C, QT = C && C.QT, Q = C && C.Q, DATA = (typeof G.DATA !== 'undefined' && G.DATA) || (typeof globalThis !== 'undefined' && globalThis.DATA) || null;
+if (!QT || !Q) return;
+const sx = (p, m, f) => p && p.sex === 'f' ? f : m;
+/* ---------- зверь: волколак ---------- */
+const DB = DATA;
+try { if (DB && DB.beast && !DB.beast.volkolak) { const base = DB.beast.medved || DB.beast.volk;
+  DB.beast.volkolak = Object.assign({}, base, {id: 'volkolak', name: 'Волколак', group: 'звери', level: 4, hp: 58, atk: 7, def: 15,
+    attacks: [{name: 'когти', dmg: '1d8+3'}, {name: 'клыки', dmg: '1d10+2'}], save: 12, speed: 3, morale: false, xp: 2400,
+    specials: ['ни волк, ни человек: в полнолуние сильнее, раны на нём затягиваются на глазах', 'серебро и огонь жгут его, как калёное железо'],
+    loot: 'денег нет', notes: 'нить «Волчье сердце»'}); } } catch (e) {}
+try { if (G.B && G.B.SPR_ALIAS && !G.B.SPR_ALIAS.volkolak) G.B.SPR_ALIAS.volkolak = {beast: 'volk', size: 1.5, tint: 'dark'}; } catch (e) {}
+if (Q.THREAT && !Q.THREAT.volkolak) {
+  Q.THREAT.volkolak = {n: 'волколак', i: 'волколаком', gen: 'm', a: 'волколака', g: 'волколака', pool: ['volkolak'], terr: ['forest', 'field', 'meadow'], field: 'forest', beast: 1};
+  if (Q.THREAT_W) Q.THREAT_W.volkolak = 0;
+  if (Q.foes) { const f0 = Q.foes; Q.foes = function (g, threatId) { if (threatId === 'volkolak') return ['volkolak']; return f0.apply(this, arguments); }; } }
+
+QT.T.volche = {id: 'volche', title: 'Волчье сердце', lv: 2, start: 'v1',
+  where: (g, loc) => { try { const n = C.CAMPS[g.camp].map.nodes[loc]; return ['село', 'подворье'].includes(n.kind); } catch (e) { return false; } },
+  cast: {
+    kupets: {sex: 'm', role: 'купец', tf: {talk: 'mel', age: 'adult', st: 'old', nrav: 'hozyain'}},
+    doch: {sex: 'f', role: 'дочь купца', tf: {talk: 'wife', age: 'young', st: 'old', nrav: 'tihiy'}},
+    vdova: {sex: 'f', role: 'вдова пастуха', tf: {talk: 'wife', age: 'adult', st: 'old', nrav: 'tihiy'}},
+    vnuchka: {sex: 'f', role: 'внучка травницы', tf: {talk: 'old_baba', age: 'young', st: 'old', nrav: 'shutnik'}},
+    starosta: {sex: 'm', role: 'староста', tf: {talk: 'old_war', age: 'old', st: 'old', nrav: 'hozyain'}},
+  },
+  say: {
+    kupets: c => [!c.t.log.length && 'На мост дал, на сирот дал. Чего ещё от меня хотят — не знаю.', c.f.chain && 'Сплю теперь в подвале. Говорю всем — от жары.',
+      c.f.cured && 'Руки опять мои. Вырубку лес забрал — и пусть. Я по ночам сплю.', c.f.paid && 'Мы с вами в расчёте. Ступайте.'],
+    doch: c => [!c.f.killed && 'Батюшка добрый. Он мне ленты из города возит.', c.f.killed && 'Не подходи ко мне.', c.f.cured && 'Батюшка теперь смеётся. Раньше не смеялся.'],
+    vdova: c => [!c.t.log.length && 'Серебро на похороны мне принесли раньше, чем его самого принесли.', c.f.court && 'Теперь на меня пальцем показывают. Будто я сама зверя кормила.',
+      c.f.killed && 'Зверя нет. А мужа всё равно нет.'],
+    vnuchka: c => ['Бабка всё про травы знала. И про пироги.', c.f.cured && 'Простили его, значит. А бабку кто простит?', c.f.killed && 'Бабка отомщена. Только легче не стало.'],
+    starosta: c => ['Посад у нас тихий. Был.', c.f.court && 'Княжий суд приезжал. Теперь все знают, чьё серебро брали.'],
+  },
+  gossip: c => [`Опять полнолуние скоро. Бабы ставни на засов запирают.`, `У ${c.kupets.g} на дворе ни одной собаки. Все сбежали, говорят.`,
+    c.f.killed && `${c.kupets.n}-то, говорят, и был зверем. А дочка его — у кого теперь?`, c.f.court && `Купца княжий суд увёз. А серебро-то его брали все.`,
+    c.f.chain && `${c.kupets.n} цепи у кузнеца заказал. Толстые. На что купцу цепи?`, c.f.cured && `В лесу у вырубки опять молодняк пошёл. Лесная хозяйка своё взяла.`],
+  steps: {
+/* ---------- 1. Полнолуние ---------- */
+v1: {title: 'Волчье сердце', giver: 'vdova', vic: 'kupets', wit: 'vnuchka', kind: 'investigate', thr: 'volkolak', stages: ['witness', 'night'], days: 6, pay: 1.1,
+  place: {n: 'вырубка у леса', at: 'у старой вырубки за посадом'},
+  hook: c => [
+    ['n', `${QT.inAt(c).replace(/^./, x => x.toUpperCase())} у самого леса на воротах свежие зарубки: по одной на каждого, кого нашли растерзанным. Третий год. Ставни тут запирают засветло.`],
+    ['vdova', `«Мужа моего нашли у брода. Пастух был, ни с кем не ссорился. Говорят — волк. А волк так не рвёт. И следы — то лапа, то босая нога».`],
+    ['n', `Она поправляет платок. Платок новый, крашеный, дорогой — не по вдовьему достатку.`],
+    ['vdova', `«Серебро на похороны мне принесли наутро. ${c.kupets.n} принёс, купец наш. Он всем вдовам носит. Добрый человек. Только откуда он знал, что муж мёртв, когда его ещё не нашли?»`],
+  ],
+  ask: c => `Найдите зверя. Кто бы он ни был.`,
+  call: c => `Найдите зверя, что рвёт людей в полнолуние.`,
+  clues: [
+    c => `${c.vnuchka.n}, внучка покойной травницы, сидит на крыльце пустой избы и щиплет сухую мяту. «Бабка догадалась. Перед смертью сказала мне одно: волчье сердце в пироге не переваришь. А через седмицу её нашли в колодце. Говорят — сама упала. Бабка к колодцу не ходила, у неё свой ключ был».`,
+    c => `На старой вырубке пни стоят ровными рядами, а на крайнем вырезан знак лесных — круг и три когтя, глубоко, свежо, будто вчера. Вокруг ни одной поросли, хотя вырубке четвёртый год. Кому эта земля досталась под пашню, в посаде знает каждый: ${c.kupets.d}.`,
+  ],
+  twist: c => `В ночь полнолуния во дворе ${c.kupets.g} не лает ни одна собака — собак у него нет. Зато из погреба слышен звук: будто кто-то грызёт дерево. Утром ${c.kupets.n} выходит к людям бледный, с перевязанной рукой, и раздаёт хлеб нищим. Глаза у него как у человека, который не спал четыре года.`,
+  fork: c => `${c.kupets.n} знает, кто он. Платит вдовам из вины и чтобы молчали, а тех, кто догадался, убрал. У него дочь, ${c.doch.n}, двенадцати зим, и мост через ручей, который без него не достроят.`,
+  ask2: 'Что делать с купцом?',
+  ends: [
+    {t: 'Подстеречь в полнолуние и убить', fight: 1, thr: 'volkolak', nrav: 'V', set: {killed: 1}, mul: 1.2,
+      ok: c => `Он выходит на вырубку сам, не таясь, будто ждал. Человек до пояса, зверь от пояса, глаза жёлтые и мокрые. Бьётся страшно и молча. Когда всё кончено, на земле лежит просто ${c.kupets.n}, голый и худой, с человеческим лицом. Лицо спокойное.`,
+      log: c => `«Волчье сердце»: волколака убили на вырубке. Им был ${c.kupets.n}, купец.`,
+      rep: [c => `${c.vdova.n} молча отдаёт вам узелок с серебром — его же серебром.`, c => `Зверя нет. Дочка его на крыльце сидит, на вас смотрит. Не ходите мимо её двора.`],
+      next: {s: 'v2a', d: 4, via: 'meet', from: 'starosta'}},
+    {t: 'Взять живым и выдать княжьему суду', check: ['str', 'Атлетика', 2], failFight: 1, thr: 'volkolak', nrav: 'T', set: {court: 1}, mul: 1.1, ex: {fame: 1},
+      ok: c => `Сеть, верёвки, серебряная проволока в узлах — и к рассвету в погребе сидит ${c.kupets.n}, уже человек, и не сопротивляется. «Везите. Я сам хотел, да духу не хватало». Княжий суд приезжает через три дня.`,
+      bad: c => `Сеть рвётся, как паутина. Зверь кидается на вас, и о живом речи больше нет.`,
+      won: c => `Взять живым не вышло — пришлось рубить. ${c.kupets.n} лежит на вырубке, и суду везти некого.`,
+      log: c => `«Волчье сердце»: ${c.kupets.n} выдан княжьему суду. Посад узнал, чьё серебро брал.`,
+      rep: [c => `${c.starosta.n} отсчитывает плату и не смотрит в глаза.`, c => `Правду вы привезли. Только теперь каждая вдова у нас — та, что брала у зверя. Ох, не знаю, что лучше было.`],
+      next: {s: 'v2b', d: 6, via: 'meet', from: 'vdova'}},
+    {t: 'Идти к лесной хозяйке — снять проклятие', check: ['wis', 'Знахарство', 2], nrav: 'M', set: {cured: 1}, badSet: {curseHard: 1}, mul: 0.9,
+      ok: c => `Хлеб и соль у крайнего пня, и долго ничего. Потом из чащи голос, женский, сухой, как прошлогодняя листва: «Сниму. Но лес даром не берёт. Вырубку — вернуть, пашню — бросить. И жизнь за жизнь: тот, кто просит, отслужит лесу. Подумай, кто будет просить».`,
+      bad: c => `Хлеб и соль у пня лежат до утра нетронутые. Лишь к рассвету из чащи голос: «Пусть сам придёт. Не ты. Он. И пусть приведёт тех двоих, кого в колодец и в омут спрятал». Хозяйка соглашается говорить, но цена её теперь выше.`,
+      log: c => `«Волчье сердце»: лесная хозяйка согласна снять проклятие с ${c.kupets.g} — своей ценой.`,
+      rep: [c => `${c.kupets.n} сам приносит плату и стоит, опустив голову.`, c => `Вырубку отдам. Всё отдам. Только скажите — что ещё она просит?`],
+      next: {s: 'v2c', d: 2, via: 'meet', from: 'kupets'}},
+    {t: 'Взять с купца серебро за молчание', nrav: 'G', set: {paid: 1}, mul: 2.4, ex: {fame: -1},
+      ok: c => `${c.kupets.n} отсчитывает серебро быстро, как человек, который давно ждал, что придут именно за этим. «Сколько скажете. Только уходите из посада до полнолуния». Мешок тяжёлый.`,
+      log: c => `«Волчье сердце»: купец заплатил за молчание. Полнолуния в посаде продолжаются.`,
+      rep: [c => `${c.vdova.n} смотрит на ваш мешок и всё понимает.`, c => `Не нашли, значит, зверя. Ну ступайте. Я теперь сама буду ставни запирать.`],
+      next: {s: 'v2d', d: 20, via: 'rumor'}},
+  ],
+  late: {text: c => `${QT.inAt(c).replace(/^./, x => x.toUpperCase())} на воротах прибавилась зарубка. Зверя так и не нашли. ${c.kupets.n} принёс вдове серебро на похороны — наутро, как всегда.`, set: {lost: 1}}},
+
+/* ---------- 2a. Дочь зверя ---------- */
+v2a: {title: 'Дочь зверя', giver: 'starosta', vic: 'doch', wit: 'vnuchka', kind: 'peace', thr: 'bandits', stages: ['crowd'], days: 4, pay: 0.5,
+  place: {n: 'двор купца', at: 'у двора купца'},
+  hook: c => [
+    ['n', `У двора покойного купца собирается народ. Не с хлебом — с камнями в рукавах. На крыльце сидит ${c.doch.n} и не уходит в дом.`],
+    ['starosta', `«Дочь зверя, говорят. Кровь, говорят, не вода. Родни у неё нет, никто не берёт. А сход хочет её из посада вон — сегодня же».`],
+  ],
+  ask: c => `Решите что-нибудь, пока не решили за вас. Я один их не удержу.`,
+  call: c => `Решите, куда девать дочь купца, пока сход не решил.`,
+  clues: [c => `Толпу удаётся развести словами и плечами. ${c.vnuchka.n}, внучка травницы, стоит в стороне: «Бабку он убил, а девчонка при чём? Я бы её взяла. Да кто мне даст — я сама сирота».`],
+  twist: c => `${c.doch.n} смотрит на вас сухими глазами. «Вы убили батюшку. Он был добрый. Он по ночам плакал, я слышала». Других слов у неё для вас нет.`,
+  fork: c => `Оставить её здесь — посад заклюёт. Увезти — значит решить её жизнь за неё.`,
+  ask2: 'Куда девать сироту?',
+  ends: [
+    {t: 'Оставить её у внучки травницы — две сироты под одной крышей', check: ['cha', 'Дипломатия', 1], nrav: 'E', set: {sisters: 1}, mul: 1, end: true,
+      ok: c => `Сход ворчит, но расходится. ${c.vnuchka.n} уводит ${c.doch.a} в бабкину избу, ставит ей мяты. Ни слова о купце. Через месяц их видят у колодца вдвоём — одна учит другую травам.`,
+      bad: c => `Сход не унимается, пока ${c.starosta.n} не бьёт посохом о землю. Девчонку оставляют у травницыной внучки — сквозь зубы, на испытание.`,
+      log: c => `«Дочь зверя»: ${c.doch.n} живёт у внучки травницы. Две сироты.`},
+    {t: 'Увезти её к дальней родне, подальше от посада', nrav: 'U', set: {away: 1}, mul: 0.6, end: true,
+      ok: c => `Дорога долгая, девчонка молчит всю дорогу. У родни, в чужом селе, её принимают без радости, но принимают. На прощание она говорит: «Я вас не прощу. Но спасибо, что увезли».`,
+      log: c => `«Дочь зверя»: ${c.doch.n} увезена к дальней родне.`},
+    {t: 'Оставить решать сходу', nrav: 'N', set: {expelled: 1}, mul: 0.4, end: true,
+      ok: c => `Сход решает быстро. К вечеру ${c.doch.n} уходит по лесной дороге одна, с узелком. Куда — никто не спрашивает. Говорят потом, видели её у вырубки. Лес, говорят, её не тронул.`,
+      log: c => `«Дочь зверя»: сход прогнал дочь купца в лес.`},
+  ],
+  late: {text: c => `${c.doch.n} ушла из посада сама, ночью. Говорят, её видели у вырубки.`, set: {expelled: 1}}},
+
+/* ---------- 2b. Вдовье серебро ---------- */
+v2b: {title: 'Вдовье серебро', giver: 'vdova', vic: 'vdova', wit: 'starosta', kind: 'peace', thr: 'bandits', stages: ['crowd'], days: 4, pay: 0.4,
+  place: {n: 'колодец на торгу', at: 'у колодца на торгу'},
+  hook: c => [
+    ['n', `У колодца очередь, а ${c.vdova.n} стоит в стороне с пустым ведром: её не пускают.`],
+    ['vdova', `«Говорят — зверю кланялась, его серебро брала. А я почём знала? Детей кормить надо было. Теперь мне воды не дают, в лавке не отпускают. Вы правду привезли — так и скажите им правду до конца».`],
+  ],
+  ask: c => `Скажите им. Вас послушают.`,
+  call: c => `Заступитесь за вдов, что брали серебро купца.`,
+  clues: [c => `${c.starosta.n} разводит руками: «Сход на них злой. Серебро купца — серебро крови. Его в казну забрали, а вдовье — пусть, мол, вернут. А из чего им возвращать?»`],
+  twist: c => `Вдов в посаде шесть. У всех дети. И у всех одно серебро — то, что купец носил.`,
+  fork: c => `Можно встать за них на сходе. Можно отдать им своё. Можно уйти — это не ваш посад.`,
+  ask2: 'Что делать с вдовами?',
+  ends: [
+    {t: 'Встать за них на сходе', check: ['cha', 'Дипломатия', 2], nrav: 'Mt', mul: 1, end: true,
+      ok: c => `Вы говорите долго. Про то, кто кому кланялся и кто ставни засветло запирал. Под конец ${c.starosta.n} сам берёт ${c.vdova.g} ведро и наливает воды. Сход молчит — и расходится.`,
+      bad: c => `Сход слушает и не слышит. Но ведро ${c.vdova.n} наполняют — тихо, когда никто не видит.`,
+      log: c => `«Вдовье серебро»: вдов приняли обратно.`},
+    {t: 'Отдать вдовам часть своей платы', cost: 3, nrav: 'U', mul: 0.5, end: true,
+      ok: c => `Серебро ложится у колодца, при всех. «Это не купцово. Это наше». Взять никто не мешает.`,
+      log: c => `«Вдовье серебро»: вдовам отдали своё серебро.`},
+    {t: 'Уйти — не наш посад', nrav: 'n', mul: 0.3, end: true,
+      ok: c => `Вы уходите. ${c.vdova.n} смотрит вслед с пустым ведром.`,
+      log: c => `«Вдовье серебро»: вдов оставили с их бедой.`},
+  ],
+  late: {text: c => `Вдовы ушли из посада к родне. Кто куда.`}},
+
+/* ---------- 2c. Цена хозяйки ---------- */
+v2c: {title: 'Цена хозяйки', giver: 'kupets', vic: 'kupets', wit: 'vnuchka', kind: 'peace', thr: 'forestkin', stages: ['lore'], days: 5, pay: 0.6,
+  place: {n: 'крайний пень на вырубке', at: 'у крайнего пня на вырубке'},
+  hook: c => [
+    ['n', `${c.kupets.n} ждёт вас у вырубки с топором — не рубить, а отдать. Топор он кладёт на пень.`],
+    ['kupets', `«Пашню брошу, это ладно. Но жизнь за жизнь — это она про кого? Про меня? У меня дочь. Про вас?»`],
+  ],
+  ask: c => `Скажите ей. Я не могу. Я при ней говорить не могу.`,
+  call: c => `Помогите купцу расплатиться с лесной хозяйкой.`,
+  clues: [c => `${c.vnuchka.n} приходит к вырубке сама: «Бабка говорила: жизнь за жизнь у лесных — это не смерть. Это служба. Кто останется, тот год будет лесу сторожем. Двое умерли из-за него — бабка и конюх. Пусть хоть кто-то отработает».`],
+  twist: c => `Голос из чащи отвечает раньше, чем вы спросили: «Двое ушли из-за него. Пусть кто-то отдаст лесу своё время. Мне всё равно кто».`,
+  fork: c => `Отслужить лесу самим — потерять время. Отдать его самого — дочь останется без отца на год. Отказать хозяйке — проклятие вернётся к полнолунию.`,
+  ask2: 'Кто отслужит лесу?',
+  ends: [
+    {t: 'Отслужить лесу самим — сторожить вырубку до новой луны', nrav: 'Ue', set: {served: 1}, mul: 1.2, end: true, days: 10,
+      ok: c => `Десять ночей вы сидите у вырубки. Сторожите молодняк от коз и порубщиков, слушаете лес. На десятую из чащи выходит олениха и долго на вас смотрит. Утром ${c.kupets.n} просыпается человеком — и плачет, как ребёнок.`,
+      log: c => `«Цена хозяйки»: отряд отслужил лесу за купца. Проклятие снято.`},
+    {t: 'Пусть служит он сам — его вина', nrav: 'T', set: {selfServe: 1}, mul: 0.9, end: true,
+      ok: c => `${c.kupets.n} кивает, долго, будто сам этого ждал. «Год. Дочь — к соседке». Он уходит в чащу без топора. Говорят, через год вернулся — седой, тихий, и первым делом пошёл к колодцу, где лежала травница.`,
+      log: c => `«Цена хозяйки»: купец ушёл служить лесу сам.`},
+    {t: 'Отказать хозяйке — пусть сидит на цепи в полнолуние, и никто не узнает', check: ['cha', 'Убеждение', 1], nrav: 'Mk', set: {chain: 1, refused: 1}, mul: 0.5,
+      ok: c => `Из чащи смех, сухой, как треск сучьев: «Ищите сами». ${c.kupets.n} слушает вас и плачет — впервые, кажется, за четыре года. «Цепь… да. В погреб, на каждое полнолуние. И никто не узнает». Кузнецу говорят, что для быка.`,
+      bad: c => `«Цепь? Меня? — купец смеётся нехорошо. — Я сам себя сторожу». Но на следующий день у кузнеца появляется заказ: цепь толстая, на быка.`,
+      log: c => `«Цена хозяйки»: хозяйке отказали; ${c.kupets.n} обещал сидеть на цепи в полнолуние.`,
+      rep: [c => `${c.kupets.n} платит, что может.`, c => `Цепь крепкая. Я проверю. Каждое полнолуние проверю.`],
+      next: {s: 'v2d', d: 30, via: 'rumor'}},
+  ],
+  late: {text: c => `Лесная хозяйка не дождалась ответа. В полнолуние ${c.kupets.n} снова ушёл в лес.`}},
+
+/* ---------- 2d. Цепь ---------- */
+v2d: {title: 'Цепь', giver: 'vdova', vic: 'kupets', wit: 'starosta', kind: 'investigate', thr: 'volkolak', stages: ['night'], days: 3, pay: 0.8,
+  place: {n: 'погреб купца', at: 'у погреба купца', in: 1},
+  hook: c => [
+    ['n', `На воротах посада новая зарубка.`],
+    ['vdova', `«Опять. Девчонку с ягодами. ${c.f.chain ? 'Говорили — зверь ушёл.' : 'Вы же уехали, а он остался.'} Я знаю, к кому вы тогда ходили. Весь посад теперь знает».`],
+  ],
+  ask: c => `Теперь доделайте.`,
+  call: c => `Зверь снова вышел. Доделайте.`,
+  clues: [c => `В погребе у купца — цепь, перегрызенная у самого кольца. ${c.f.chain ? 'Кольцо было вбито в сосновую балку. Сосна сгнила за год — никто не догадался проверить.' : 'Цепь новая, заказана после вашего отъезда — поздно.'}`],
+  twist: c => `${c.kupets.n} сидит в углу погреба, обхватив колени. «Я держался. Я год держался». На руках у него чужая кровь.`,
+  fork: c => `На этот раз за ним уже и ваша вина.`,
+  ask2: 'Что теперь?',
+  ends: [
+    {t: 'Покончить с ним сейчас', fight: 1, thr: 'volkolak', nrav: 'V', set: {killed2: 1}, mul: 1, end: true,
+      ok: c => `Он оборачивается прямо в погребе — не дожидаясь луны, будто только этого и ждал. Когда всё кончено, в погребе тихо и пахнет землёй.`,
+      log: c => `«Цепь»: волколака убили в его погребе. Поздно — но убили.`},
+    {t: 'Отвезти его княжьему суду и рассказать всё — и про себя', nrav: 'TY', set: {confess: 1}, mul: 0.7, end: true, ex: {fame: -1},
+      ok: c => `Суду вы рассказываете всё: и про зверя, и про то, как сами взяли с него слово вместо суда. Судья долго молчит. Купца казнят. Вас — отпускают, но имя ваше в том деле записано.`,
+      log: c => `«Цепь»: купца выдали суду; про своё молчание рассказали сами.`},
+    {t: 'Уйти из посада и не возвращаться', nrav: 'F', set: {fled: 1}, mul: 0, end: true,
+      ok: c => `Вы уходите ночью. За спиной, на воротах посада, зарубок будет больше.`,
+      log: c => `«Цепь»: отряд ушёл из посада. Зверь остался.`},
+  ],
+  late: {text: c => `${QT.inAt(c).replace(/^./, x => x.toUpperCase())} ещё две зарубки на воротах. Потом посад опустел.`}},
+  },
+};
+G.C = C;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* bansh_love.js */
 /* Колдовство — банщица, которую можно увезти (Ник 28.11: «вероятность высокая узнать… банщиц лучше не рассказывать по селу,
    тем более в чужом селе, где ты чужак; их могли запугивать, а часто это сиротки. Суть — ты мог с ней сбежать, бросив жену,
@@ -34162,184 +34367,4 @@ if (C.cleanse) { const cl0 = C.cleanse; C.cleanse = function (g, h) { const had 
 /* отворотное зелье (forge.js: drinkOut) снимает первое из cursedOn — порча идёт как 'hex:…', её и снимаем */
 if (C.removeCurse) { const rc0 = C.removeCurse; C.removeCurse = function (h, id) { if (/^hex:/.test(String(id || '')) && h && h.vhex) { delete h.vhex; return 'hex'; } return rc0.apply(this, arguments); }; }
 G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* oko_shun.js */
-/* Колдовство — верные Оку сторонятся мужа лесных жён (Ник 5.12: «если ты обзавёлся лесными жёнами, те НПС, что Оку верны, заданий тебе
-   не дают, скидок нет и говорить реплик нет. Кроме разве что основного задания»).
-   • Лесные жёны — на виду: лесная жена по лесному закону, младшая лесная, лесная в отряде. Тайная в избушке — не на виду, пока не
-     привёл её с отрядом.
-   • Верные Оку — ревностные (вера крепкая) и служители Ока. Простой люд, что в храм ходит по праздникам, — не сторонится.
-   • Что меняется: в «Поговорить» — ни поручений, ни заказов, ни просьб, ни сердечного; на расспросы — отказ («с тобой говорить не о чем»),
-     кроме целей главы (основное задание); у торговца — без скидок дружбы и торга.
-   Без DOM. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C;
-if (!R || !C || !C.sceneOf) return;
-const day = g => (g && g.day) || 1;
-const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
-const first = n => String(n || '').split(' ')[0];
-const sx = (x, m, f) => (x && x.sex === 'f' ? f : m);
-/* есть ли у отряда лесные жёны на виду */
-C.forestWivesSeen = g => { if (!g) return false; const H = (C.alive(g) || []).filter(h => h.kind !== 'merc'); if (!H.length) return false;
-  if (H.some(h => h.spouse && h.spouse.forest)) return true;
-  if ((g.mercs || []).some(m => m && !m.dead && m.fwComp)) return true;
-  return Object.values(g.kvLoc || {}).some(r => r && r.forest && H.some(h => h.id === r.hid) && !r.hut && r.st !== 'gone' && (r.st === 'wed' || r.junior || r.forestWed)); };
-const loyal = (g, P) => { if (!P || !C.charmFaith) return false; if (/жрец Ока|жрица Ока|дознават|служител/i.test(P.t || '')) return true; const F = C.charmFaith(g, P); return F.f === 'oko' && F.oko >= 2; };
-C.okoShuns = (g, P) => !!(g && P && !g.net && C.forestWivesSeen(g) && loyal(g, P));
-const NO = ['{n} отводит глаза: «Мне с тобой говорить не о чем. От тебя лесом несёт»', '{n} поджимает губы: «Иди к своим лесным, у них и спрашивай»',
-  '«Око видит, с кем ты живёшь», — бросает {n} и отворачивается', '{n} молча творит знак Ока и делает вид, что тебя нет'];
-const noLine = (P, salt) => NO[hsh(P.pid + salt) % NO.length].replace(/\{n\}/g, first(P.n));
-if (C.ttAnswer) { const ta0 = C.ttAnswer; C.ttAnswer = function (g, P, t) { const A = ta0.apply(this, arguments);
-  try { if (A && t && t.kind !== 'goal' && C.okoShuns(g, P)) return Object.assign({}, A, {text: noLine(P, t.key + day(g)), ty: 'none', extra: [], direct: false, lie: false}); } catch (e) {}
-  return A; }; }
-const JOB = /^(Поручение|Взяться|Что за заказ|Сдать заказ|Поторговаться|Сторговаться|Помочь — |Спросить, что на душе|Спросить, нет ли заботы|Заигрывать|Подарить|Сделать подарок)/;
-const PERSON_SC = {trd: 1, folk: 1, tf_talk: 1, folk_tavern: 1, kv_local: 1, w2_ppl: 1};
-const so0 = C.sceneOf;
-C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
-  try { if (!sc || !PERSON_SC[id] || !g || g.net || !Array.isArray(sc.choices)) return sc; const tb = sc.choices.find(c => c && c.ttBtn), P = tb && tb.ttWho && C.ttPerson ? C.ttPerson(g, tb.ttWho) : null;
-    if (!P || P.wife || !C.okoShuns(g, P)) return sc;
-    const keep = c => c.main || c.story || c.goal || c.ttGrp === 'goal' || c.ttBtn || c.moreBtn || /^(Уйти|Назад|Распрощаться|Отойти|Ещё…)/.test(c.label || c.t || '');
-    sc.choices = sc.choices.filter(c => keep(c) || !(c.ttGrp && ['req', 'order', 'heart', 'self'].includes(c.ttGrp) || JOB.test(c.label || c.t || '')));
-    const L = `${first(P.n)} ${sx(P, 'холоден', 'холодна')} с тобой: про твоих лесных жён тут знают, а ${sx(P, 'он', 'она')} Оку ${sx(P, 'верен', 'верна')}. Ни дел, ни уступок не жди.`;
-    if (!(sc.lines || []).some(l => l[1] === L)) sc.lines = (sc.lines || []).concat([['n', L]]); } catch (e) { if (C.BF_DEBUG) console.error(e); }
-  return sc; };
-/* у торговца — без скидок */
-let IN = 0; const trdP = (g, key) => { if (IN) return null; IN = 1; try { const p = C.trdPerson && C.trdPerson(g, key); if (!p) return null; return {pid: 'trd:' + key, n: p.n, t: p.t, sex: p.sex, at: g.loc}; } catch (e) { return null; } finally { IN = 0; } };
-if (C.trdDeal) { const d0 = C.trdDeal; C.trdDeal = function (g, key) { const k = d0.apply(this, arguments); try { const P = trdP(g, key); if (P && C.okoShuns(g, P)) return 0; } catch (e) {} return k; }; }
-if (C.trdTier) { const t0 = C.trdTier; C.trdTier = function (g, key) { const t = t0.apply(this, arguments); try { const P = trdP(g, key); if (P && C.okoShuns(g, P)) return Math.min(t, 3); } catch (e) {} return t; }; }
-G.C = C;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-/* witch_foe.js */
-/* Колдовство — колдун-недруг (Ник 5.12: «в сёлах, где нет Ока, нарваться на колдунов — тем более кому дорогу перешёл и сильно за Око топил;
-   они же могут игроку нагадить»; «мини-квест по поиску такого гада: убить, откупиться или потом с ним объединиться»).
-   ЗА ЧТО. И за дела против старой веры (крепкая дружба с Оком, знак Ока на груди, ходишь по сёлам старой веры), и по найму — тот, кому
-     ты насолил (недруг с большой злостью), платит колдуну.
-   КАК ГАДИТ. Исподтишка: порча на героя (сухота, неудача, кошмары, дурная хворь) — и держится, пока колдун жив и зол; снимет жрец —
-     через седмицу ляжет снова. Семье — только если насолил сильно; дома беду отводит оберег в сундуке.
-   КВЕСТ. 1) Распознать: знахарь, ведьмак, волхв, книжник, жрец в отряде — или знахарь/книжник в разговоре («Показать порчу»):
-     «Это не хворь. Это сделано». 2) След: узелок под порогом ведёт в село. 3) В том селе — «Спросить, кто тут ворожит»: где живёт.
-     4) Логово: ведунья или колдун. Убить (бой; старая вера припомнит), откупиться (серебро; должник), объединиться (если сам колдун
-     или уговоришь): в отряд напарником — или остаётся у себя и продаёт зелья и обереги.
-   Без DOM. Числа — C.WFOE. */
-(function (G) {
-'use strict';
-const R = G.R, C = G.C, Q = G.Q || {};
-if (!R || !C || !C.sceneOf || !C.pass) return;
-C.WFOE = Object.assign({CH_FAITH: 0.012, CH_HIRE: 0.01, ANGER: 60, AGAIN: 7, BUY: 60, SEVERE_ANGER: 85, SEVERE_TRUST: 3}, C.WFOE || {});
-const K = () => C.WFOE;
-const day = g => (g && g.day) || 1;
-const hsh = s => { let x = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } x ^= x >>> 15; return x >>> 0; };
-const first = n => String(n || '').split(' ')[0];
-const sx = (x, m, f) => (x && x.sex === 'f' ? f : m);
-const nodes = g => ((C.CAMPS[g.camp] || {}).map || {}).nodes || {};
-const heroes = g => (C.alive(g) || []).filter(h => h.kind !== 'merc');
-const lvl = g => Math.max(1, ...heroes(g).map(h => h.level || 1));
-const S = g => (g.wfoe = g.wfoe && typeof g.wfoe === 'object' ? g.wfoe : {cur: null, past: []});
-const okoSign = h => { try { return !!(h && h.eq && h.eq.neck && C.signFaith && C.signFaith(h.eq.neck) === 'oko'); } catch (e) { return false; } };
-const okoTrust = g => { try { return (g.chron && g.chron.trust && g.chron.trust.oko) || 0; } catch (e) { return 0; } };
-const learnW = (g, W) => { try { const h = (g.heroes || []).find(x => x.id === W.hid); if (h && C.curseLearnAll) C.curseLearnAll(g, h); } catch (e) {} };
-const KNOWER = h => ['vedmak', 'volhv', 'knizhnik', 'charovnik'].includes(h.cls) || (h.cls === 'zhrets' && h.school !== 'chernobog');
-const placeOld = (g, at) => { try { const f = C.placeFaith ? C.placeFaith(g, at) : null; const n = nodes(g)[at]; return n && n.kind !== 'город' && f !== 'oko'; } catch (e) { return false; } };
-const dist = (a, b) => (a && b ? Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) : 1e9);
-const lairNear = (g, at) => { const N = nodes(g), A = N[at]; const L = Object.keys(N).filter(k => k !== at && ['лес', 'капище', 'хутор', 'болото', 'пещера', 'выселки'].includes(N[k].kind)).sort((a, b) => dist(N[a], A) - dist(N[b], A)); return L[0] || at; };
-const HEXK = ['suhota', 'neud', 'koshmar', 'hvor'];
-const HEXT = {suhota: 'С утра руки и ноги ватные, ни сил, ни выносливости — будто кто-то пьёт тебя по ночам.', neud: 'Всё валится из рук: ремень лопнул, конь захромал, монета упала в щель.',
-  koshmar: 'Снится чужое лицо в дыму, и шёпот, и холод. Просыпаешься в поту, и так каждую ночь.', hvor: 'Ломит тело, бросает в жар — и знахарские отвары не берут.'};
-const hexHero = (g, W, h, quiet) => { const k = W.k || HEXK[hsh(W.id) % HEXK.length]; W.k = k; h.vhex = {k, from: day(g), until: day(g) + 999, wfoe: W.id}; W.hit = day(g);
-  if (!quiet) C.note(g, `${h.name}: ${HEXT[k]}`); try { if (C.curseLearnAuto) C.curseLearnAuto(g, h); } catch (e) {} };
-const stashAmu = g => { try { return (C.stash ? C.stash(g) : g.stash || []).some(id => /obereg|nauz|talisman|oberezh/.test(String(id))); } catch (e) { return false; } };
-/* ---------- завязка ---------- */
-const start = (g, why, o) => { const s = S(g); if (s.cur) return null; const N = nodes(g), from = o.at && N[o.at] ? o.at : g.loc, sex = hsh(from + day(g)) % 2 ? 'f' : 'm';
-  let p = null; try { p = Q.person ? Q.person(g, sex, (N[from] || {}).ppl || 'nolgrim') : null; } catch (e) {} const n = (p && p.n) || (sex === 'f' ? 'Ведана' : 'Кудеяр');
-  const W = {id: 'wf' + day(g) + '_' + (hsh(from + n) % 1000), why, n, sex, from, lair: lairNear(g, from), hirer: o.hirer || null, foe: o.foe || null, st: 'hex', day: day(g),
-    severe: o.severe ? 1 : 0, face: (p && p.face) || (C.fightFace ? C.fightFace(sex, from + n) : '')};
-  s.cur = W; const hs = heroes(g); const h = hs.find(x => okoSign(x)) || hs[0]; if (!h) return null; W.hid = h.id; hexHero(g, W, h);
-  if (W.severe) { if (stashAmu(g)) C.note(g, 'Из дома весть: ночью оберег в сундуке потемнел и треснул — будто принял на себя чей-то удар. Дома все целы.');
-    else { W.family = day(g); try { const sp = h.spouse; if (sp && sp.role) { const fr = (g.folkRel || {})[sp.role + '@' + sp.at]; if (fr) fr.ill = day(g); } } catch (e) {}
-      C.note(g, `Из дома весть: ${h.spouse ? first(h.spouse.n) + ' слегла' : 'дома хворают'} — жар, бред, знахарка разводит руками. Что-то нехорошее легло на ваш двор.`); } }
-  return W; };
-const tick = g => { if (!g || g.net || !g.heroes) return; const s = S(g), d = day(g); if (s.tick === d) return; s.tick = d; const W = s.cur;
-  if (W) { // жив и зол — порча возвращается
-    if (W.st !== 'done') { const h = heroes(g).find(x => x.id === W.hid) || heroes(g)[0]; if (h && !h.vhex && d - (W.hit || 0) >= K().AGAIN) hexHero(g, W, h); }
-    if (W.st === 'hex' && heroes(g).some(KNOWER) && d > W.day) { W.st = 'known'; learnW(g, W); const kh = heroes(g).find(KNOWER); C.note(g, `${kh.name}: «Это не хворь. Это сделано — чужая рука, свежая работа». Под порогом последнего ночлега нашёлся узелок: полынь, шерсть и нитка, такие вяжут в ${(nodes(g)[W.from] || {}).name || 'ближнем селе'}.`); }
-    return; }
-  if ((s.past || []).some(x => d - x.end < 20)) return; // передышка после прошлого
-  const hs = heroes(g); if (!hs.length) return;
-  /* за веру */
-  const zeal = okoTrust(g) + (hs.some(okoSign) ? 2 : 0) + (hs.some(h => C.faithOf && C.faithOf(h) === 'oko') ? 1 : 0);
-  if (zeal >= 3 && g.loc != null && placeOld(g, g.loc) && R.rand() < K().CH_FAITH * (zeal - 1)) { start(g, 'faith', {at: g.loc, severe: okoTrust(g) >= K().SEVERE_TRUST}); return; }
-  /* по найму */
-  try { const F = C.foesOf ? C.foesOf(g)[0] : null; if (F && F.anger >= K().ANGER && R.rand() < K().CH_HIRE) start(g, 'hire', {at: F.at && nodes(g)[F.at] ? F.at : g.loc, hirer: F.n, foe: F.id, severe: F.anger >= K().SEVERE_ANGER}); } catch (e) {}
-};
-C.wfoeTick = tick; C.wfoeStart = (g, why, o) => start(g, why || 'faith', o || {});
-{ const ps0 = C.pass; C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments); try { if (g && g.day !== d0) tick(g); } catch (e) {} return r; }; }
-
-/* ---------- сцены ---------- */
-const SC = {};
-const end = (g, how) => { const s = S(g), W = s.cur; if (!W) return; W.st = 'done'; W.how = how; W.end = day(g); s.past = (s.past || []).concat([{id: W.id, n: W.n, how, end: day(g), lair: W.lair, sex: W.sex}]).slice(-6); s.cur = null;
-  heroes(g).forEach(h => { if (h.vhex && h.vhex.wfoe === W.id) delete h.vhex; });
-  if (W.family) try { heroes(g).forEach(h => { const sp = h.spouse; if (sp && sp.role) { const fr = (g.folkRel || {})[sp.role + '@' + sp.at]; if (fr) delete fr.ill; } }); } catch (e) {}
-  return W; };
-SC.wf_meet = g => { const W = S(g).cur; if (!W) return {title: 'Пусто', bg: 'forest', lines: [['n', 'Здесь уже никого.']], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
-  const who = sx(W, 'колдун', 'ведунья'), nm = first(W.n), lines = [];
-  lines.push(['n', W.why === 'faith' ? `${W.n}, ${who}, ждёт тебя у дымного очага, будто знал${sx(W, '', 'а')}, что придёшь. «Ты за Око топил в наших местах. Звезду носил на груди, как плевок нам в лицо. Вот и получай»`
-    : `${W.n}, ${who}, даже не встаёт: «А, пришёл. Ничего личного, ${heroes(g)[0] ? first(heroes(g)[0].name) : 'гость'}. ${W.hirer || 'Один человек'} заплатил${W.hirer ? '' : ''} мне — и щедро. Видно, крепко ты ${W.hirer ? 'ему' : 'кому-то'} насолил»`]);
-  const price = Math.round(lvl(g) * K().BUY), dark = heroes(g).some(h => (C.djDark && C.djDark(g, h)) || ['black', 'necro'].includes(h.school));
-  const ch = [];
-  ch.push({t: 'Убить', do: g2 => { const L = lvl(g2), boss = L >= 7 ? 'staryy_vedun' : 'lesnoy_charodey'; return {battle: {title: `${who}: ${W.n}`, foes: [boss].concat(L >= 5 ? ['volk', 'volk'] : ['volk']), field: C.fieldFor ? C.fieldFor('forest', false) : undefined, win: 'wf_won', lose: 'map'}}; }});
-  ch.push({t: `Откупиться — ${R.priceText(price)}`, if: g2 => (g2.purse || 0) >= price, off: 'не хватает серебра', do: g2 => { g2.purse -= price; const W2 = end(g2, 'paid'); g2.wfLast = `${nm} пересчитывает серебро, сдувает с ладони щепоть пепла: «Снято. Но запомни — ты мне теперь ${heroes(g2)[0] && heroes(g2)[0].sex === 'f' ? 'должна' : 'должен'}». Тяжесть уходит с плеч, как мокрый тулуп.`; void W2; C.note(g2, g2.wfLast); return 'wf_after'; }});
-  ch.push({t: dark ? 'Предложить союз — колдун колдуна поймёт' : 'Предложить союз (Убеждение)', do: g2 => { const h = heroes(g2)[0]; const r = dark ? {ok: true} : (C.bestCheck ? C.bestCheck(g2, 'cha', 'Убеждение', 16) : R.check(h, 'cha', 'Убеждение', 16)); if (!dark) g2.lastCheck = r;
-    if (!r.ok) { g2.wfLast = `${nm} смеётся: «Союз? С тем, кто звезду Ока носит? Иди-иди». Порча на месте.`; return 'wf_meet_no'; }
-    g2.wfJoin = 1; g2.wfLast = `${nm} долго смотрит на тебя, потом снимает порчу одним движением, будто паутину с лица: «Ладно. С тобой интереснее, чем против. Как хочешь — пойти с тобой или остаться тут?»`; return 'wf_join'; }});
-  ch.push({t: 'Уйти', free: 1, go: 'map'});
-  return {title: `${who}: ${W.n}`, bg: 'forest', art: 'witch', face: W.face, faceName: W.n, lines, choices: ch}; };
-SC.wf_meet_no = g => ({title: 'Отказ', bg: 'forest', lines: [['n', g.wfLast || '']], choices: [{t: 'Назад', free: 1, go: 'wf_meet'}]});
-SC.wf_won = g => { const W = end(g, 'killed'); try { if (C.trust && g.chron) { C.trust(g, 'kap', -1); C.trust(g, 'oko', 1); } } catch (e) {}
-  try { if (W) { S(g).grudge = {from: W.from, day: day(g)}; } } catch (e) {} try { if (W && C.avAdd) C.avAdd(g, {why: 'witch', n: W.n, at: W.from, kin: W.sex === 'f' ? 'сын' : 'брат'}); } catch (e) {} // родня и ученики помнят: в его селе — холодно
-  const t = W ? `${first(W.n)} падает в собственный очаг, и пламя гаснет разом, будто его задули. С героя спадает тяжесть. Но старая вера такого не прощает: родня и ученики ${sx(W, 'колдуна', 'ведуньи')} это запомнят.` : 'Всё кончено.';
-  C.note(g, t); return {title: 'Кончено', bg: 'forest', lines: [['n', t]], choices: [{t: 'Уйти', free: 1, go: 'map'}]}; };
-SC.wf_after = g => ({title: 'Откуп', bg: 'forest', lines: [['n', g.wfLast || '']], choices: [{t: 'Уйти', free: 1, go: 'map'}]});
-SC.wf_join = g => { const W = S(g).cur; const lines = [['n', g.wfLast || '']];
-  const ch = [{t: 'Позвать с собой в отряд', if: g2 => !C.MERC_ROOM || C.MERC_ROOM(g2) > 0, off: 'в отряде нет места', do: g2 => { const W2 = S(g2).cur; if (!W2) return 'map';
-      const m = R.newHero({id: 'merc_wf_' + W2.id, name: W2.n, portrait: W2.face || (C.fightFace ? C.fightFace(W2.sex, W2.id + W2.n) : ''), level: Math.max(1, lvl(g2) - 1), cls: 'charovnik', people: 'nolgrim', sex: W2.sex, school: W2.sex === 'f' ? 'black' : 'necro', stats: {cha: 14, int: 15, wis: 14, dex: 12, str: 10, con: 12}});
-      Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g2), mercId: 'wf_' + W2.id, dead: false, wfAlly: 1}); m.hp = m.hpMax; try { m.power = R.powerMax(m); } catch (e) {}
-      g2.mercs = g2.mercs || []; g2.mercs.push(m); end(g2, 'joined'); C.note(g2, `${W2.n} идёт с отрядом.`); g2.wfLast = `${first(W2.n)} закидывает за спину суму с травами и костями: «Веди. Только звезду свою спрячь — смотреть тошно».`; return 'wf_after'; }},
-    {t: 'Пусть остаётся у себя — будет продавать зелья и обереги', do: g2 => { const W2 = S(g2).cur; if (!W2) return 'map'; const s = S(g2); s.ally = {n: W2.n, sex: W2.sex, at: W2.lair, face: W2.face, day: day(g2)}; end(g2, 'ally');
-      g2.wfLast = `${first(W2.n)} кивает: «Заходи, когда нужно. Своим — дешевле». Логово теперь — лавка для тех, кто знает дорогу.`; C.note(g2, g2.wfLast); return 'wf_after'; }}];
-  return {title: W ? W.n : 'Союз', bg: 'forest', lines, choices: ch}; };
-/* лавка союзника у логова */
-const WARES = ['zelye_lechenie', 'zelye_sila', 'zelye_koldovstvo', 'zelye_yad', 'zelye_razrushenie', 'tr_obereg'];
-SC.wf_shop = g => { const A = S(g).ally; if (!A) return {title: 'Пусто', bg: 'forest', lines: [], choices: [{t: 'Уйти', free: 1, go: 'map'}]};
-  const L = WARES.filter(id => R.item && R.item(id)), ch = L.map(id => { const it = R.item(id), p = Math.max(1, Math.round((it.price || 20) * 0.8));
-    return {t: `Купить: ${it.name} — ${R.priceText(p)}`, if: g2 => (g2.purse || 0) >= p, off: 'не хватает серебра', do: g2 => { g2.purse -= p; const h = heroes(g2)[0]; if (h) h.inv.push(id); C.note(g2, `${first(A.n)} отдаёт: ${it.name}.`); return 'wf_shop'; }}; });
-  ch.push({t: 'Уйти', free: 1, go: 'map'});
-  return {title: `${sx(A, 'Колдун', 'Ведунья')}: ${A.n}`, bg: 'forest', face: A.face, faceName: A.n, lines: [['n', `${first(A.n)} кивает тебе как своему: «Чего надо — бери. Своим дешевле».`]], choices: ch}; };
-const putScenes = camp => { if (camp && camp.scenes) Object.assign(camp.scenes, SC); };
-Object.values(C.CAMPS || {}).forEach(putScenes);
-if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); putScenes(camp); return r; }; }
-
-/* ---------- кнопки в мире: распознать, расспросить, логово ---------- */
-const KNOW_RX = /знахар|книжн|ведьмак|волхв|жрец|жрица/i;
-const PERSON_SC = {trd: 1, folk: 1, tf_talk: 1, folk_tavern: 1, kv_local: 1, w2_ppl: 1};
-const so0 = C.sceneOf;
-C.sceneOf = function (g, id) { try { tick(g); } catch (e) {} const sc = so0.apply(this, arguments);
-  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const s = S(g), W = s.cur; let i = Math.max(900000, sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0);
-    if (s.say && s.say.id === id && s.say.d === day(g)) { sc.lines = (sc.lines || []).concat([['n', s.say.t]]); delete s.say; }
-    if (PERSON_SC[id]) { const tb = sc.choices.find(c => c && c.ttBtn), P = tb && tb.ttWho && C.ttPerson ? C.ttPerson(g, tb.ttWho) : null;
-      if (P && W && W.st === 'hex' && KNOW_RX.test(P.t || '')) sc.choices.push({i: i++, t: '', label: 'Показать порчу', free: 1, ttGrp: 'self', do: g2 => { const W2 = S(g2).cur; if (!W2) return id; W2.st = 'known'; learnW(g2, W2);
-        S(g2).say = {id, d: day(g2), t: `${first(P.n)} долго смотрит тебе в зрачки, нюхает ворот: «Это не хворь. Это сделано. Ищи, кто вяжет узлы с полынью, — такие водятся в ${(nodes(g2)[W2.from] || {}).name || 'округе'}»`}; C.note(g2, S(g2).say.t); return id; }});
-      if (P && W && W.st === 'known' && P.at === W.from) sc.choices.push({i: i++, t: '', label: 'Спросить, кто тут ворожит', free: 1, ttGrp: 'self', do: g2 => { const W2 = S(g2).cur; if (!W2) return id; W2.st = 'found';
-        const ln = (nodes(g2)[W2.lair] || {}).name || 'в чаще'; S(g2).say = {id, d: day(g2), t: `${first(P.n)} оглядывается и понижает голос: «${sx(W2, 'Колдун', 'Ведунья')} есть, ${W2.n}. Живёт на отшибе — ${ln}. Ты к ${sx(W2, 'нему', 'ней')} не ходи, коли жизнь дорога»`}; C.note(g2, S(g2).say.t); return id; }}); }
-    const N = nodes(g)[g.loc]; if (N && N.scene === id) {
-      if (W && W.st === 'found' && g.loc === W.lair) sc.choices.unshift({i: i++, t: '', label: `Найти ${sx(W, 'колдуна', 'ведунью')}: ${W.n}`, free: 1, go: 'wf_meet'});
-      if (s.ally && g.loc === s.ally.at) sc.choices.unshift({i: i++, t: '', label: `Зайти к ${sx(s.ally, 'колдуну', 'ведунье')}: ${s.ally.n}`, free: 1, go: 'wf_shop'}); }
-  } catch (e) { if (C.BF_DEBUG) console.error(e); }
-  return sc; };
-G.C = C;
-/* Ник 9.12 «портретики пропадают»: у ведьмы, перешедшей в отряд, могло не быть лица — даём лицо по имени (одно и то же навсегда) */
-{ const so = C.sceneOf; C.sceneOf = function (g) { try { if (g && C.fightFace) [].concat(g.mercs || [], g.heroes || []).forEach(h => { if (h && !h.portrait) h.portrait = C.fightFace(h.sex, h.id + h.name); });
-  const W = g && g.wfoe; if (W && W.cur && !W.cur.face && C.fightFace) W.cur.face = C.fightFace(W.cur.sex, W.cur.id + W.cur.n); } catch (e) {} return so.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
