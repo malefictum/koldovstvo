@@ -30752,7 +30752,7 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (sc && id === 'folk' && g && !g.net && g.folkRole && Array.isArray(sc.choices)) { const role = g.folkRole, at = g.folkAt || g.loc; // ночь дома — тоже ночь
       sc.choices = sc.choices.map(c => { if (!c || !/^Остаться дома на ночь/.test(c.label || c.t || '') || typeof c.do !== 'function' || c.plW) return c; const d0 = c.do;
         return Object.assign({}, c, {plW: 1, do: function (g2) { const out = d0.apply(this, arguments); try { const fr = (g2.folkRel || {})[role + '@' + at] || {}, h = heroById(g2, fr.who || c.own) || C.alive(g2)[0]; mark(g2, 'm:' + role + '@' + at, h); } catch (e) {} return out; }}); }); } } catch (e) {}
-  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const key = keyHere(g, id), P = key && C.pillowOn(g, key); if (!P) return sc;
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc; const key = keyHere(g, id), P = key && C.pillowOn(g, key); if (!P) return sc; if ((id === 'folk' || id === 'kv_vesely' || id === 'kv_banya') && day(g) !== P.d) return sc; /* 19.12: наутро у неё дома (и в бане, и в весёлом доме) — обычный день, не постель (иначе прятались её дела и просьбы) */
     if (id === 'kv_banya' && P.ves) return sc; if (id === 'kv_vesely' && !P.ves) return sc;
     const left = !P.opened && ['news', 'me', 'bed', 'love', 'hide', 'talk'].some(k => !P.asked[k]); if (!left) return sc;
     const i = sc.choices.length ? Math.max(...sc.choices.map(c => c.i || 0)) + 1 : 0, back = sc.choices.findIndex(c => /^(Уйти|Назад|Распрощаться|Отойти)/.test(c.label || c.t || ''));
