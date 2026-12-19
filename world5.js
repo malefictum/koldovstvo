@@ -3655,6 +3655,34 @@ const bardKit = h => { if (!h || h.cls !== 'guslyar' || h.kind === 'merc' || h.b
   if (h.eq && !h.eq.shield) { const ins = h.inv.find(x => (C.isInstr ? C.isInstr(x) : /^(gusli|gudok)/.test(x))); if (ins) h.eq.shield = ins; } /* инструмент — в руке */
   if (h.eq && !h.eq.dress) { const dr = h.inv.find(x => /^(kaftan_shelkovyy|rubaha_vyshitaya)$/.test(x)) || null; if (dr) h.eq.dress = dr; } /* наряд — на нём */
   h.gold = Math.max(0, (h.gold || 0) + d); };
+/* ловчий — путешественник (Ник 19.12): меч, стёганка, лук, набор путника, верёвка и кошка, зелье, самая дешёвая рубаха;
+   почти на все деньги — начинает впритык. На пятом уровне доспех и конь из старого набора остаются, топор меняется на меч. */
+const LOV_DROP1 = /^(topor|nozh|kozhanyi|kozhanyi_blyahi|sapogi_myagk)$/, LOV_DROP5 = /^(topor)$/;
+const lovKit = h => { if (!h || h.cls !== 'lovchiy' || h.kind === 'merc' || h.lovKit) return; h.lovKit = 1; const L = h.level || 1, DROP = L >= 5 ? LOV_DROP5 : LOV_DROP1; let d = 0; h.inv = Array.isArray(h.inv) ? h.inv : [];
+  Object.keys(h.eq || {}).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && DROP.test(R.baseId(x))) h.eq[sl] = null; });
+  h.inv = h.inv.filter(x => { if (typeof x === 'string' && DROP.test(R.baseId(x))) { d += price(x); return false; } return true; });
+  const add = (id, many) => { if (R.item(id) && (many || !h.inv.includes(id))) { h.inv.push(id); d -= price(id); } };
+  add('mech'); if (L < 5) { add('steganka'); add('zele_lecheniya', true); add('strely_legkie_12', true); add('strely_legkie_12', true); } add('koshka_kryuk');
+  if (!h.inv.some(x => /^verevka/.test(x))) add('verevka_penkovaya_15_m'); if (!h.inv.some(x => /^zele_lecheniya/.test(x))) add('zele_lecheniya');
+  if (!h.inv.some(x => /^luk_/.test(R.baseId(x)))) { add('luk_ohot'); add('kolchan'); }
+  const dr = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; add(dr);
+  try { if (R.autoEquip) R.autoEquip(h); } catch (e) {} if (h.eq && !h.eq.dress) h.eq.dress = dr;
+  h.gold = Math.max(0, (h.gold || 0) + d); };
+if (R.newHero) { const nl0 = R.newHero; R.newHero = function () { const h = nl0.apply(this, arguments); try { lovKit(h); } catch (e) {} return h; }; }
+/* ярый (Ник 19.12): на все деньги дорогое оружие — с пятого уровня секира мастерской работы (не чары), остальное как поместится.
+   На первом уровне мастерская не по карману — у него лучшая простая двуручная секира. */
+const yarKit = h => { if (!h || h.cls !== 'yaryi' || h.kind === 'merc' || h.yarKit || (h.level || 1) < 5 || !C.mwRoll || !C.mwMake) return; h.yarKit = 1;
+  const B = R.budget(h.level || 1), seed = String(h.id || h.name || 'y'); let rs = 0; for (let i = 0; i < seed.length; i++) rs = (rs * 31 + seed.charCodeAt(i)) >>> 0; const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return rs / 4294967296; };
+  const need = price('nabor_putnika') + price('kozhanyi'); let axe = null;
+  for (const q of [3, 2, 1]) { const o = C.mwRoll('sekira_dvuruch', q, rnd); if (!o) continue; const id = C.mwMake(o), P = price(id); if (P && B - P >= need) { axe = {id, P}; break; } }
+  if (!axe) return; const kit = (h.inv || []).filter(x => typeof x === 'string' && R.baseId(x) !== 'sekira_dvuruch');
+  let rest = B - axe.P; const keep = [];
+  const prio = x => /nabor_putnika|fakel|ognivo|harch|verevka|remen/.test(x) ? 0 : /kozhanyi|kolchuga|shelom|sapogi/.test(x) ? 1 : /topor|sulitsa/.test(x) ? 2 : 3;
+  kit.slice().sort((a, b) => prio(a) - prio(b)).forEach(x => { const p = price(x); if (p <= rest) { keep.push(x); rest -= p; } });
+  if (!keep.some(x => /^(kozhanyi|kolchuga)/.test(R.baseId(x)))) for (const ar of ['kozhanyi_blyahi', 'kozhanyi']) if (price(ar) <= rest) { keep.push(ar); rest -= price(ar); break; } /* ярый носит кожу или кольчугу */
+  h.inv = [axe.id].concat(keep); Object.keys(h.eq || {}).forEach(sl => { if (h.eq[sl] && !h.inv.includes(h.eq[sl])) h.eq[sl] = null; }); h.eq.weapon = axe.id;
+  try { if (R.autoEquip) R.autoEquip(h); } catch (e) {} h.eq.weapon = axe.id; h.gold = Math.max(0, rest); };
+if (R.newHero) { const ny0 = R.newHero; R.newHero = function () { const h = ny0.apply(this, arguments); try { yarKit(h); } catch (e) {} return h; }; }
 if (R.newHero) { const nb0 = R.newHero; R.newHero = function () { const h = nb0.apply(this, arguments); try { bardKit(h); } catch (e) {} return h; }; }
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
 G.C = C;
@@ -3764,6 +3792,34 @@ const bardKit = h => { if (!h || h.cls !== 'guslyar' || h.kind === 'merc' || h.b
   if (h.eq && !h.eq.shield) { const ins = h.inv.find(x => (C.isInstr ? C.isInstr(x) : /^(gusli|gudok)/.test(x))); if (ins) h.eq.shield = ins; } /* инструмент — в руке */
   if (h.eq && !h.eq.dress) { const dr = h.inv.find(x => /^(kaftan_shelkovyy|rubaha_vyshitaya)$/.test(x)) || null; if (dr) h.eq.dress = dr; } /* наряд — на нём */
   h.gold = Math.max(0, (h.gold || 0) + d); };
+/* ловчий — путешественник (Ник 19.12): меч, стёганка, лук, набор путника, верёвка и кошка, зелье, самая дешёвая рубаха;
+   почти на все деньги — начинает впритык. На пятом уровне доспех и конь из старого набора остаются, топор меняется на меч. */
+const LOV_DROP1 = /^(topor|nozh|kozhanyi|kozhanyi_blyahi|sapogi_myagk)$/, LOV_DROP5 = /^(topor)$/;
+const lovKit = h => { if (!h || h.cls !== 'lovchiy' || h.kind === 'merc' || h.lovKit) return; h.lovKit = 1; const L = h.level || 1, DROP = L >= 5 ? LOV_DROP5 : LOV_DROP1; let d = 0; h.inv = Array.isArray(h.inv) ? h.inv : [];
+  Object.keys(h.eq || {}).forEach(sl => { const x = h.eq[sl]; if (x && typeof x === 'string' && DROP.test(R.baseId(x))) h.eq[sl] = null; });
+  h.inv = h.inv.filter(x => { if (typeof x === 'string' && DROP.test(R.baseId(x))) { d += price(x); return false; } return true; });
+  const add = (id, many) => { if (R.item(id) && (many || !h.inv.includes(id))) { h.inv.push(id); d -= price(id); } };
+  add('mech'); if (L < 5) { add('steganka'); add('zele_lecheniya', true); add('strely_legkie_12', true); add('strely_legkie_12', true); } add('koshka_kryuk');
+  if (!h.inv.some(x => /^verevka/.test(x))) add('verevka_penkovaya_15_m'); if (!h.inv.some(x => /^zele_lecheniya/.test(x))) add('zele_lecheniya');
+  if (!h.inv.some(x => /^luk_/.test(R.baseId(x)))) { add('luk_ohot'); add('kolchan'); }
+  const dr = h.sex === 'f' ? 'nar_f1' : 'nar_m1'; add(dr);
+  try { if (R.autoEquip) R.autoEquip(h); } catch (e) {} if (h.eq && !h.eq.dress) h.eq.dress = dr;
+  h.gold = Math.max(0, (h.gold || 0) + d); };
+if (R.newHero) { const nl0 = R.newHero; R.newHero = function () { const h = nl0.apply(this, arguments); try { lovKit(h); } catch (e) {} return h; }; }
+/* ярый (Ник 19.12): на все деньги дорогое оружие — с пятого уровня секира мастерской работы (не чары), остальное как поместится.
+   На первом уровне мастерская не по карману — у него лучшая простая двуручная секира. */
+const yarKit = h => { if (!h || h.cls !== 'yaryi' || h.kind === 'merc' || h.yarKit || (h.level || 1) < 5 || !C.mwRoll || !C.mwMake) return; h.yarKit = 1;
+  const B = R.budget(h.level || 1), seed = String(h.id || h.name || 'y'); let rs = 0; for (let i = 0; i < seed.length; i++) rs = (rs * 31 + seed.charCodeAt(i)) >>> 0; const rnd = () => { rs = (rs * 1103515245 + 12345) >>> 0; return rs / 4294967296; };
+  const need = price('nabor_putnika') + price('kozhanyi'); let axe = null;
+  for (const q of [3, 2, 1]) { const o = C.mwRoll('sekira_dvuruch', q, rnd); if (!o) continue; const id = C.mwMake(o), P = price(id); if (P && B - P >= need) { axe = {id, P}; break; } }
+  if (!axe) return; const kit = (h.inv || []).filter(x => typeof x === 'string' && R.baseId(x) !== 'sekira_dvuruch');
+  let rest = B - axe.P; const keep = [];
+  const prio = x => /nabor_putnika|fakel|ognivo|harch|verevka|remen/.test(x) ? 0 : /kozhanyi|kolchuga|shelom|sapogi/.test(x) ? 1 : /topor|sulitsa/.test(x) ? 2 : 3;
+  kit.slice().sort((a, b) => prio(a) - prio(b)).forEach(x => { const p = price(x); if (p <= rest) { keep.push(x); rest -= p; } });
+  if (!keep.some(x => /^(kozhanyi|kolchuga)/.test(R.baseId(x)))) for (const ar of ['kozhanyi_blyahi', 'kozhanyi']) if (price(ar) <= rest) { keep.push(ar); rest -= price(ar); break; } /* ярый носит кожу или кольчугу */
+  h.inv = [axe.id].concat(keep); Object.keys(h.eq || {}).forEach(sl => { if (h.eq[sl] && !h.inv.includes(h.eq[sl])) h.eq[sl] = null; }); h.eq.weapon = axe.id;
+  try { if (R.autoEquip) R.autoEquip(h); } catch (e) {} h.eq.weapon = axe.id; h.gold = Math.max(0, rest); };
+if (R.newHero) { const ny0 = R.newHero; R.newHero = function () { const h = ny0.apply(this, arguments); try { yarKit(h); } catch (e) {} return h; }; }
 if (R.newHero) { const nb0 = R.newHero; R.newHero = function () { const h = nb0.apply(this, arguments); try { bardKit(h); } catch (e) {} return h; }; }
 if (R.newHero) { const nh0 = R.newHero; R.newHero = function () { const h = nh0.apply(this, arguments); try { unArm(h); } catch (e) {} return h; }; }
 G.C = C;
