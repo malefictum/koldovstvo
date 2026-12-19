@@ -14778,3 +14778,288 @@ SC.kv_local = function (g) { const out = sc0.apply(this, arguments);
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return out; };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* soul_mend.js */
+/* Колдовство — дорога назад и светлые сны (Ник 19.12: «всё нравится»).
+   Мир научился помнить — теперь он умеет и прощать. Без серебра: прощение не покупают.
+   • СВЕТЛЫЕ СНЫ. Душа без тяжести и с полной чашей (самая полная своя чаша от BRIGHT_V) — после ночёвки изредка светлый сон
+     (предки, умершие родные, тихий дом). Сила возвращается вся, и до вечера чары и страх держат хуже: спасброски легче на 1.
+   • ПРОСИТЬ ПРОЩЕНИЯ. У человека места, с которым отношения испорчены (rel ≤ ASK_REL): «Попросить прощения». Решает он сам —
+     по нраву (любящий прощает охотнее, гордый и горячий — реже) и по тому, насколько глубока обида. Простил — обида тает
+     (rel к трети), чаша Смирения (у старых — Единства) чуть выше. Нет — так нет: ещё раз не раньше чем через ASK_GAP дней.
+   • ДОРОГА НАЗАД. В храме (служитель) или у святыни своего бога — тяжёлой душе: «Уйти в паломничество» — PILG_DAYS дней
+     пешком, без серебра, со своей верой. Самая пустая чаша поднимается (до PILG_CAP, не выше), раз в PILG_GAP дней.
+     Неверующему — тоже: у любой святыни или в храме, просто дорога и тишина.
+   Числа игроку не показываются. Без DOM. Поверх soul_weight.js. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B;
+if (!R || !C || !C.soulLevel || !C.soulCups || !C.virtAdd || !C.ovAdd) return;
+const K = C.MEND = Object.assign({BRIGHT: 0.22, BRIGHT_V: 75, ASK_REL: -15, ASK_GAP: 10, PILG_DAYS: 5, PILG_UP: 10, PILG_CAP: 55, PILG_GAP: 30}, C.MEND || {});
+const day = g => (g && g.day) || 1;
+const rnd = () => (R.rand ? R.rand() : Math.random());
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const fx = (h, s) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (h && h.sex === 'f' ? b : a));
+const heroes = g => (C.alive ? C.alive(g) : (g && g.heroes) || []).filter(h => h && h.kind !== 'merc');
+const TRI = {pravda: ['honest', 'justice', 'honor', 'spirit'], lyubov: ['mercy', 'justice', 'sacrifice', 'spirit'], otvaga: ['valor', 'sacrifice', 'honor', 'spirit'],
+  kontrol: ['dir', 'bal', 'prec', 'order'], strast: ['feel', 'bal', 'ach', 'order'], userdie: ['grit', 'ach', 'prec', 'order']};
+const okoOf = h => { try { return !!(C.virtOko && C.virtOko(h)); } catch (e) { return false; } };
+const faithOf = h => { try { return C.ovOf ? C.ovOf(h) : null; } catch (e) { return null; } };
+/* поднять чашу (или начало — через его чаши) */
+const raise = (g, h, c, d, why) => { if (!c) return;
+  const one = (sys, k, dd) => sys === 'oko' ? C.virtAdd(g, h, k, dd, why) : C.ovAdd(g, h, k, dd, why);
+  if (c.tri) { const my = (TRI[c.k] || []).filter(k => c.sys === 'old' ? true : true); my.forEach(k => one(c.sys, k, Math.max(1, Math.round(d / 2)))); }
+  else one(c.sys, c.k, d); };
+const humble = (g, h, d, why) => { if (okoOf(h)) C.virtAdd(g, h, 'humility', d, why); else if (faithOf(h)) C.ovAdd(g, h, 'unity', d, why); else { C.virtAdd(g, h, 'humility', d, why); C.ovAdd(g, h, 'unity', d / 2, why); } };
+const soulBest = h => { const cs = C.soulCups(h).filter(c => !c.tri); return cs.length ? cs.slice().sort((a, b) => b.v - a.v)[0] : null; };
+
+/* ---------- светлые сны ---------- */
+const BRIGHT = {
+  honest: 'Снится, что говоришь — и каждое слово ложится ровно, как камень в кладку, а люди кивают.',
+  mercy: 'Снится тот, кому ты когда-то помог[|ла]: он машет тебе с порога, и в избе за ним горит свет.',
+  valor: 'Снится поле после боя — тихое, в росе, и ты стоишь на нём, и не страшно.',
+  justice: 'Снятся весы, и чаши на них замерли ровно, будто дышат.',
+  sacrifice: 'Снится, что раздаёшь хлеб, а в суме его не убывает.',
+  honor: 'Снится, будто тебя окликают по имени — издалека, с уважением, и ты оборачиваешься.',
+  spirit: 'Снится храм, где горит огонь, и кто-то невидимый подвигается, давая тебе место у тепла.',
+  humility: 'Снится, что сидишь на земле среди простых людей, и тебе там хорошо, как дома.',
+  dir: 'Снится дорога, и ты точно знаешь, куда она ведёт.',
+  feel: 'Снятся родные лица, и сердце отзывается на каждое.',
+  grit: 'Снится стена, которую ты достроил[|а]: последний камень лёг, и можно сесть отдохнуть.',
+  bal: 'Снится, что идёшь по жерди над пропастью легко, как по половице.',
+  ach: 'Снится, что дела, которые ты [довёл|довела] до конца, идут за тобой, как добрые псы.',
+  prec: 'Снится счёт, который сходится с первого раза.',
+  order: 'Снится дом, где всё на своих местах, и в печи потрескивают дрова.',
+  unity: 'Снятся предки: стоят в ряд у печи и кивают тебе, один за другим.'};
+const BRIGHT_ANY = ['Снится бабка, которой давно нет: гладит по голове и ничего не говорит. Утром на душе светло.', 'Снится тёплый летний вечер у реки и чей-то смех за спиной — родной.',
+  'Снится, что ты маленьк[ий|ая] и засыпаешь на печи, а внизу тихо говорят взрослые.', 'Снится свет в окне, к которому ты идёшь, — и знаешь, что тебя там ждут.'];
+const rest0 = C.rest;
+if (rest0) C.rest = function (g, full) {
+  if (!full || !g || g.net || g._storyRest || !g.heroes) return rest0.apply(this, arguments);
+  const r = rest0.apply(this, arguments);
+  try { heroes(g).forEach(h => { if (!h || h.hp <= 0 || h.soulNight === day(g) || C.soulLevel(h)) return; const b = soulBest(h); if (!b || b.v < K.BRIGHT_V) return;
+    if (h.brightD && day(g) - h.brightD < 3) return; if (rnd() >= K.BRIGHT) return;
+    h.brightD = day(g); const pm = R.powerMax ? R.powerMax(h) : null; if (pm && h.power != null) h.power = Math.max(h.power, pm);
+    const t = fx(h, rnd() < 0.4 ? pk(BRIGHT_ANY, h.id + day(g)) : (BRIGHT[b.k] || pk(BRIGHT_ANY, h.id))).replace(/^./, c => c.toLowerCase());
+    C.note(g, `${h.name} ${fx(h, 'просыпается с лёгким сердцем')}: ${t} Сил прибавилось.`); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+if (B && B.saveRoll) { const sr0 = B.saveRoll; B.saveRoll = function (u, kind, dc, ...rest) {
+  try { const h = u && u.ref, g = C.__lastG; if (h && h.kind !== 'merc' && h.brightD != null && dc != null && (!g || h.brightD === day(g))) dc -= 1; } catch (e) {}
+  return sr0.call(this, u, kind, dc, ...rest); }; }
+/* день боя нужен для светлого сна: запоминаем игру при каждой сцене */
+const so0 = C.sceneOf;
+if (so0) C.sceneOf = function (g, id) { if (g && g.heroes) C.__lastG = g; return so0.apply(this, arguments); };
+
+/* ---------- попросить прощения ---------- */
+const FORGIVE = {
+  lyubov: ['«Ох… да что уж. Было — и прошло. Садись, поговорим по-людски»', '«Я ведь зла долго не держу{|а}. Прощаю. Только больше так не делай»'],
+  pravda: ['«Сказал[|а] прямо — и ладно. Прямоту я ценю. Прощаю»', '«Не юлишь — уже хорошо. Ладно. Забыли»'],
+  kontrol: ['«Хорошо. Принимаю. Но помнить буду — для порядка»', '«Ладно. Прощаю. Дальше — по-новому»'],
+  strast: ['«Ух, как я на тебя злил{ся|ась}… Ну иди уж сюда. Прощаю»', '«Сердце у меня отходчивое. Прощаю — пока не передумал{|а}»'],
+  otvaga: ['«Прийти и попросить — не каждый осмелится. Прощаю»', '«Смелое дело — просить прощения. Ладно. Мир»'],
+  userdie: ['«Слова словами, а дела покажут. Но — ладно, прощаю»', '«Хорошо. Начнём сызнова, как с чистой доски»']};
+const REFUSE = {
+  lyubov: ['«Не сейчас. Больно ещё. Приходи потом»'], pravda: ['«Слова — это дёшево. Покажи делом — тогда поговорим»'],
+  kontrol: ['«Нет. Такое не прощают за один разговор»'], strast: ['«Прощения?! После всего? Уходи, пока я добр{|а}»'],
+  otvaga: ['«Прощения просят до того, как делают, а не после. Ступай»'], userdie: ['«Простить — не забыть. Ступай, мне работать надо»']};
+const sfx = (h, p, t) => (C.fvFx ? C.fvFx(h, p, t) : fx(h, t).replace(/\{([^|}]*)\|([^}]*)\}/g, (m, a, b) => (p && p.sex === 'f' ? b : a)));
+const tfPick = (g, so) => { try { const sc = so; if (!sc || !Array.isArray(sc.choices) || !g.tfCur || !C.tfPeople) return null;
+  const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p || p.st === 'kid') return null;
+  const A = (g.tf || {})[g.camp + '|' + g.loc] || {}; const rr = A[p.id]; return rr ? {p, rr} : null; } catch (e) { return null; } };
+const so1 = C.sceneOf;
+if (so1) C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+  try { if (!sc || !g || g.net || id !== 'tf_talk') return sc; const x = tfPick(g, sc); if (!x) return sc; const {p, rr} = x;
+    if ((rr.rel || 0) > K.ASK_REL) return sc; const h = heroes(g)[0]; if (!h) return sc;
+    const back = sc.choices.findIndex(c => /^(Отойти|Хватит)/.test(c.label || c.t || '')); const i = Math.max(0, ...sc.choices.map(c => c.i || 0)) + 1;
+    const c = {i, label: 'Попросить прощения', t: '', do: g2 => {
+      const A2 = (g2.tf || {})[g2.camp + '|' + g2.loc] || {}, r2 = A2[p.id]; const h2 = heroes(g2)[0]; if (!r2 || !h2) return 'tf_talk'; r2.askD = day(g2);
+      const st = C.starOf ? C.starOf(g2, p) : null, top = (st && st.top) || 'lyubov', w = (st && st.w) || {};
+      let pr = 0.3 + 0.08 * (w.lyubov || 0) + Math.max(0, ((r2.rel || 0) + 60)) / 200 - (top === 'strast' || top === 'kontrol' ? 0.08 : 0) - (r2.askN || 0) * 0.05;
+      if (C.soulLevel(h2) >= 2) pr -= 0.08; /* тяжёлую душу видно и без слов */
+      pr = Math.max(0.1, Math.min(0.85, pr)); r2.askN = (r2.askN || 0) + 1;
+      if (rnd() < pr) { r2.rel = Math.round((r2.rel || 0) / 3); r2.forgiven = day(g2); humble(g2, h2, 2, 'попросил[|а] прощения');
+        g2.tfLast = `${p.n}: ${sfx(h2, p, pk(FORGIVE[top] || FORGIVE.lyubov, p.id + day(g2)))}`; C.note(g2, `${h2.name} ${fx(h2, 'попросил[|а] прощения у')} ${p.n} — и ${p.sex === 'f' ? 'она простила' : 'он простил'}.`); }
+      else { humble(g2, h2, 1, 'попросил[|а] прощения'); g2.tfLast = `${p.n}: ${sfx(h2, p, pk(REFUSE[top] || REFUSE.lyubov, p.id + day(g2)))}`; }
+      return 'tf_talk'; }};
+    if (rr.askD && day(g) - rr.askD < K.ASK_GAP) c.dis = 'недавно уже просили — дайте время';
+    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, c);
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+
+/* ---------- дорога назад: паломничество ---------- */
+const PILG = {
+  oko: ['Пять дней ${h} идёт от храма к храму пешком, ночует где пустят, у звёздных камней молчит подолгу. На обратном пути становится легче дышать.',
+    'Дорога долгая: босиком по росе, хлеб из чужих рук, молитва на каждом перекрёстке. Домой ${h} возвращается тише — и светлее.'],
+  old: ['Пять дней ${h} обходит старые святыни: камни, рощи, родники. Никому ничего не говорит, только слушает. И что-то в ответ отзывается.',
+    'Дорога к дальнему капищу и обратно — без серебра, с одной сумой. У огня ${h} оставляет то, что носил[|а] в себе. Назад идти легче.'],
+  none: ['Пять дней ${h} просто идёт — без цели, без серебра, ночуя у чужих печей. Говорит мало, думает много. Возвращается другим человеком — чуть-чуть.',
+    'Дорога, тишина, чужие люди, которые ничего о тебе не знают. К концу пятого дня ${h} замечает, что снова спит без снов.']};
+const pilgChoice = (g, h, i, back, sideOf) => {
+  const L = C.soulLevel(h); if (!L) return null; const dis = h.pilgD && day(g) - h.pilgD < K.PILG_GAP ? 'недавно уже ходил[|а] — дорога ещё в ногах' : '';
+  return {i, own: h.id, label: `${h.name}: уйти в паломничество — дорога назад (несколько дней пешком)`, t: `${h.name}: уйти в паломничество — дорога назад (несколько дней пешком)`, dis: dis ? fx(h, dis) : '', off: dis ? fx(h, dis) : '',
+    if: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); return !!hh && !(hh.pilgD && day(g2) - hh.pilgD < K.PILG_GAP); },
+    do: g2 => { const hh = (g2.heroes || []).find(x => x.id === h.id); if (!hh || (hh.pilgD && day(g2) - hh.pilgD < K.PILG_GAP)) return back;
+      const w = C.soulWorst(hh); hh.pilgD = day(g2); if (C.pass) C.pass(g2, 4 * K.PILG_DAYS);
+      if (w && w.v < K.PILG_CAP) { const up = Math.min(K.PILG_UP, K.PILG_CAP - w.v); raise(g2, hh, w, up, 'паломничество'); }
+      humble(g2, hh, 1, 'паломничество'); const side = sideOf(hh);
+      const t = fx(hh, pk(PILG[side], hh.id + day(g2)).replace('${h}', hh.name));
+      if (back === 'folk') g2.folkLast = t; else g2.fpLast = t; C.note(g2, t); return back; }}; };
+const so2 = C.sceneOf;
+if (so2) C.sceneOf = function (g, id) { const sc = so2.apply(this, arguments);
+  try { if (!sc || !g || g.net || !Array.isArray(sc.choices)) return sc;
+    if (id === 'folk' && g.folkRole === 'temple') { let i = 990900;
+      heroes(g).forEach(h => { if (!okoOf(h) && faithOf(h)) return; const c = pilgChoice(g, h, i++, 'folk', hh => (okoOf(hh) ? 'oko' : 'none')); if (c) sc.choices.push(c); }); }
+    else if (id === 'fp_holy') { const n = (((C.CAMPS[g.camp] || {}).map || {}).nodes || {})[g.loc]; const fs = n && C.placeFaiths ? C.placeFaiths(g, n) : []; let i = 990920;
+      heroes(g).forEach(h => { const f = faithOf(h); if (okoOf(h)) return; if (f && !fs.includes(f)) return; const c = pilgChoice(g, h, i++, 'fp_holy', hh => (faithOf(hh) ? 'old' : 'none')); if (c) sc.choices.push(c); }); }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* hero_songs.js */
+/* Колдовство — песни о герое (Ник 19.12: «всё нравится»).
+   Гусляры в корчмах поют о том, что громче всего в молве (h.pub, folk_judge.js): про вдову, которой отдали долг, про обоз,
+   брошенный на полдороге. Песня складывается из двух-трёх самых громких сторон молвы — хвалебных и укоризненных вперемешку,
+   как оно и есть в людях. Слышно её в корчме: изредка гусляр поёт сам (раз в несколько дней в одном месте), а можно и
+   попросить за медяк. Молва тиха — песни нет: «про вас ещё не поют».
+   Числа не видны. [м|ж] — по полу героя. Без DOM. Поверх folk_judge.js. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.CAMPS) return;
+const K = C.SONGS = Object.assign({LOUD: 3, SELF: 0.35, GAP: 4, PRICE: 5}, C.SONGS || {});
+const day = g => (g && g.day) || 1;
+const rnd = () => (R.rand ? R.rand() : Math.random());
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const fx = (h, s) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (h && h.sex === 'f' ? b : a));
+const heroes = g => (C.alive ? C.alive(g) : (g && g.heroes) || []).filter(h => h && h.kind !== 'merc');
+/* строки песни: {n} — имя героя */
+const VERSE = {
+  honest: [['А {n} слова на ветер не бросает: что сказал[|а] — то и сбудется.', 'Спроси у {g} правды — не соврёт, хоть бы и себе во вред.'],
+    ['А {n} язык имеет медовый, да мёд тот с отравою.', 'Не верьте, люди, слову {g}: сказано — да не сделано.']],
+  mercy: [['Пожалел[|а] {n} сироту, поднял[|а] с дороги, накормил[|а] у костра.', 'Где {n} [прошёл|прошла] — там раненых перевязано, там слёзы утёрты.'],
+    ['Не дрогнуло сердце у {n}, когда просили пощады.', 'Мимо слёз {n} проходит, как мимо камней придорожных.']],
+  valor: [['Вышел[|ла] {n} один[|а] против многих — и не отступил[|а] ни на шаг.', 'Не гнётся {n} ни под стрелой, ни под словом недобрым.'],
+    ['Как запахло железом, {n} — в кусты, и только пятки сверкают.', 'Говорили — храбр[|а] {n}, а как дошло до дела — ищи ветра в поле.']],
+  justice: [['Рассудил[|а] {n} по правде: и сильному не поддал[ся|ась], и слабого не обидел[|а].', 'Кого обманули — к {d} идут: {n} рассудит.'],
+    ['Взял[|а] {n} не своё — и не покраснел[|а].', 'Судит {n} так, как кошелёк велит.']],
+  sacrifice: [['Отдал[|а] {n} вдове долг из своих, а сам[|а] [ушёл|ушла] с пустой сумой.', 'Последний кусок {n} делит пополам — такая у {g} рука.'],
+    ['Сума у {g} тугая, а рука — на завязке.', 'Медяка {n} не уронит, хоть бы мир под [ним|ней] горел.']],
+  honor: [['Дал[|а] {n} слово — и сдержал[|а], хоть дорога и легла через топь.', 'Имя у {g} чистое, как вода родниковая.'],
+    ['Взял[ся|ась] {n} за дело — да бросил[|а] на полдороге.', 'Слово {g} — что лёд весенний: ступишь — провалишься.']],
+  spirit: [['Светлый человек {n}: при [нём|ней] и в тёмную ночь не страшно.', 'Молится {n} не напоказ — и боги {a} слышат.'],
+    ['Пусто у {g} в душе, как в храме без огня.', 'Ни богов {n} не чтит, ни предков — ходит сам[|а] по себе.']],
+  humility: [['Не кичится {n} ни силой, ни славой — сядет с простыми людьми за стол.', 'Хвалят {a} — а {n} отмахивается: «Да что я».'],
+    ['Высоко {n} голову носит — гляди, споткнётся.', 'Хвалится {n} так, что гусляру петь нечего: всё уж сказано.']],
+  dir: [['Знает {n} свою дорогу и с неё не сходит.', 'Куда {n} [пошёл|пошла] — туда и [пришёл|пришла].'],
+    ['Мечется {n}, как пёс без хозяина: то туда, то сюда.']],
+  feel: [['Сердце у {g} живое: и радуется, и плачет вместе с людьми.', 'Обнимет {n} — и легче станет.'],
+    ['Холодный человек {n}: глядит на беду — и бровью не ведёт.']],
+  grit: [['Упрям[|а] {n}, как старый дуб: гни не гни — стоит.', 'Сто раз упадёт {n} — сто раз поднимется.'],
+    ['Начнёт {n} — и бросит, начнёт — и бросит.']],
+  bal: [['Ровно держится {n}: ни в гнев, ни в слёзы.', 'Где спорят до ножей — {n} одним словом утихомирит.'],
+    ['Вспыхивает {n}, как сухая солома, и гаснет — да поздно.']],
+  ach: [['За что {n} ни возьмётся — всё до конца доведёт.', 'Дела у {g} спорятся, будто сами.'],
+    ['Много {n} обещает, да мало доводит.']],
+  prec: [['Всё у {g} счётом и мерой — не ошибётся и на волос.'], ['Путается {n} в своих же делах, как муха в паутине.']],
+  order: [['Где {n} — там лад: и в отряде, и в доме.', 'Чтит {n} уговоры, как старики чтили.'],
+    ['Где {n} [прошёл|прошла] — там всё вверх дном.', 'Ни ряда {n} не держит, ни уговора.']],
+  unity: [['Свой человек {n}: за своих — горой, и род за {i} стоит.', 'Делит {n} с людьми и хлеб, и беду.'],
+    ['Сам[|а] за себя {n}, а люди — как хотят.', 'Отвернулся род от {g} — и есть за что.']]};
+const OPEN = ['Гусляр ударяет по струнам и заводит, поглядывая на ваш стол:', 'У печки слепой гусляр поёт новую песню — и в ней знакомое имя:',
+  'Подвыпивший гусляр затягивает, а корчма подхватывает:', 'Гусляр в углу перебирает струны и вдруг поёт — про вас:'];
+const CLOSE = ['Корчма гудит: кто смеётся, кто кивает, кто косится на вас.', 'Песня кончается, и за соседним столом шепчутся.', 'Гусляр кланяется в пояс — то ли вам, то ли публике.',
+  'Кто-то стучит кружкой о стол: «Верно поёт!» — а кто-то отворачивается.'];
+/* песня из молвы: две-три самые громкие стороны */
+C.heroSong = function (g, h) { if (!h) return null; const P = h.pub || {};
+  const loud = Object.keys(VERSE).filter(k => Math.abs(P[k] || 0) >= K.LOUD).sort((a, b) => Math.abs(P[b]) - Math.abs(P[a])).slice(0, 3);
+  if (!loud.length) return null; const nm = h.name;
+  const lines = loud.map(k => { const good = (P[k] || 0) > 0, a = VERSE[k][good ? 0 : 1]; const D = (C.Q && C.Q.decl ? C.Q.decl(nm, h.sex) : null) || {}; return fx(h, pk(a, h.id + k + day(g))).replace(/\{([ngdai])\}/g, (m, c) => D[c] || nm); });
+  return lines; };
+C.heroSongText = function (g, h) { const L = C.heroSong(g, h); if (!L) return null;
+  return `${pk(OPEN, h.id + day(g))} «${L.join(' ')}» ${pk(CLOSE, h.id + 'c' + day(g))}`; };
+const lead = g => { try { const a = C.actorHero && C.actorHero(g); if (a && a.kind !== 'merc') return a; } catch (e) {} return heroes(g)[0] || null; };
+/* самый громкий в молве из отряда — о нём и поют */
+const songHero = g => { let best = null, bs = 0; heroes(g).forEach(h => { const P = h.pub || {}; const s = Object.keys(VERSE).reduce((a, k) => a + (Math.abs(P[k] || 0) >= K.LOUD ? Math.abs(P[k]) : 0), 0); if (s > bs) { bs = s; best = h; } }); return best; };
+const so0 = C.sceneOf;
+if (so0) C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (!sc || !g || g.net || id !== 'folk_tavern' || !Array.isArray(sc.lines) || !Array.isArray(sc.choices)) return sc;
+    const S = g.songs = g.songs || {}, key = g.camp + '|' + g.loc, h = songHero(g);
+    if (h && S[key] !== day(g) && !(S[key + '#'] && day(g) - S[key + '#'] < K.GAP) && rnd() < K.SELF) { const t = C.heroSongText(g, h); if (t) { S[key] = day(g); S[key + '#'] = day(g); sc.lines.push(['n', t]); } }
+    const back = sc.choices.findIndex(c => /^(Назад|Уйти|Выйти)/.test(c.label || c.t || ''));
+    const c = {t: `Попросить гусляра спеть о вас — ${R.priceText(K.PRICE)}`, label: `Попросить гусляра спеть о вас — ${R.priceText(K.PRICE)}`, free: 1,
+      if: g2 => (g2.purse || 0) >= K.PRICE, off: 'не хватает серебра',
+      do: g2 => { if ((g2.purse || 0) < K.PRICE) return 'folk_tavern'; g2.purse -= K.PRICE; const hh = songHero(g2) || lead(g2); const t = hh && C.heroSongText(g2, hh);
+        const msg = t || pk(['Гусляр пожимает плечами: «Про вас, добрые люди, ещё не поют. Сделайте что-нибудь — тогда сложу»', 'Гусляр чешет затылок: «Не слыхал я про вас ничего. Спою-ка лучше про старые времена»'], day(g2) + '');
+        if (g2.tavernLast !== undefined || true) g2.tavernLast = msg; C.note(g2, msg); return 'folk_tavern'; }};
+    sc.choices.splice(back < 0 ? sc.choices.length : back, 0, c);
+    if (g.tavernLast && g.tavernLast.startsWith && /Гусляр|гусляр/.test(g.tavernLast) && !sc.lines.some(l => l[1] === g.tavernLast)) { sc.lines.push(['n', g.tavernLast]); g.tavernLast = null; }
+  } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* road_letters.js */
+/* Колдовство — письма в дорогу (Ник 19.12: «всё нравится»).
+   Кто ждёт дома, тот пишет: коротко, по-живому — «сын пошёл», «корова отелилась», «береги себя». Пока герой в пути больше
+   AWAY дней, раз в GAP (с разбросом) от жены или мужа приходит грамотка. Тон — по тому, как герой с ним обошёлся:
+   тепло (лад в доме), ровно (буднично), сухо (недавняя измена или холод — пишет коротко, о деле, без ласки).
+   Если есть дети — в письме и про них, по возрасту (ползает, пошёл, болтает, помогает, учится у мастера).
+   Супруг в отряде — писать некому. Числа не видны. Без DOM. Поверх banya.js (h.spouse, kvBetray), w2_kids.js, hearts.js. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.pass) return;
+const K = C.RLETTER = Object.assign({AWAY: 12, GAP: 14, SPREAD: 8, COLD_DAYS: 60, WARM: 60, DRY: 35}, C.RLETTER || {});
+const day = g => (g && g.day) || 1;
+const hsh = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pk = (a, s) => a[hsh(s) % a.length];
+const fx = (h, s) => String(s).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (m, a, b) => (h && h.sex === 'f' ? b : a));
+const sx = (p, s) => String(s).replace(/\{([^|}]*)\|([^}]*)\}/g, (m, a, b) => (p && p.sex === 'f' ? b : a));
+const heroes = g => (C.alive ? C.alive(g) : (g && g.heroes) || []).filter(h => h && h.kind !== 'merc');
+const inParty = (g, s) => { try { return !!(s && s.mw && (g.heroes || []).some(m => m && m.id === s.mw.id && m.hp > 0)); } catch (e) { return false; } };
+const toneOf = (g, h, s) => { const d = day(g); let rep = 50; try { const r = (g.folkRel || {})[s.role + '@' + s.at]; if (r && r.rep != null) rep = r.rep; if (r && r.kvBetray && d - r.kvBetray < K.COLD_DAYS) return 'dry'; } catch (e) {}
+  if (h.kvBetrayD && d - h.kvBetrayD < K.COLD_DAYS) return 'dry'; return rep >= K.WARM ? 'warm' : rep < K.DRY ? 'dry' : 'plain'; };
+/* {h} — герой (имя), [м|ж] — пол героя, {м|ж} — пол пишущего */
+const OPEN = {
+  warm: ['Здравствуй, сокол мой ясный.|Здравствуй, лада моя.', 'Родн[ой|ая] [мой|моя], здравствуй.', 'Пишу тебе при лучине, а все уже спят.'],
+  plain: ['Здравствуй, {h}.', 'Пишу, как обещал{|а}.', 'Здравствуй. Весточку тебе с оказией.'],
+  dry: ['{h}.', 'Пишу, потому что надо.', 'Здравствуй. Коротко.']};
+const HOME = {
+  warm: ['Корова отелилась, тёлочка — пёстрая, в тебя упрямая.', 'Печь перекладывали — теперь не дымит, приедешь — погреешься.', 'Соседи кланяются, спрашивают, когда вернёшься. Я говорю — скоро.', 'В огороде всё взошло, как ты сажал[|а].'],
+  plain: ['Дома всё по-старому. Дров на зиму хватит.', 'Крышу подлатали, сосед помог.', 'Урожай средний, но с голоду не помрём.', 'На торгу соль подорожала.'],
+  dry: ['Дома всё есть. Справляемся.', 'Крыша течёт. Сделали сами.', 'Денег пока хватает.']};
+const CLOSE = {
+  warm: ['Береги себя. Без тебя тут пусто.', 'Возвращайся живым — больше ничего не прошу.|Возвращайся живой — больше ничего не прошу.', 'Целую. Жду. Каждый вечер ставлю на стол лишнюю миску.'],
+  plain: ['Береги себя.', 'Приезжай, когда сможешь.', 'Пиши, если будет с кем передать.'],
+  dry: ['Всё.', 'Не болей.', 'Как вернёшься — поговорим.']};
+const KID = {
+  baby: ['{k} уже ползает и тянет всё в рот.', '{k} хорошо ест и спит, только зубки режутся.', '{k} улыбается всем подряд — в тебя.'],
+  small: ['{k} пошёл сам, держась за лавку, — и сразу упал. Не плакал.|{k} пошла сама, держась за лавку, — и сразу упала. Не плакала.', '{k} болтает без умолку, только половину не разобрать.', '{k} спрашивает, где ты. Я показываю дорогу за околицей.'],
+  mid: ['{k} помогает по хозяйству, гусей пасёт.', '{k} подрался с соседским, вернулся с синяком, но довольный.|{k} поссорилась с соседской и сама же первая помирилась.', '{k} просит, чтобы ты [привёз|привезла] ему ножик.|{k} просит, чтобы ты [привёз|привезла] ей ленту.'],
+  big: ['{k} у мастера в учении, хвалят.', '{k} уже совсем взрослый, на гулянье ходит.|{k} уже совсем взрослая, на гулянье ходит.', '{k} говорит, что пойдёт по твоей дороге. Не знаю, радоваться или плакать.']};
+const KID_DRY = ['{k} здоров{|а}.', '{k} растёт.', '{k} про тебя спрашивает. Что ему сказать — не знаю.|{k} про тебя спрашивает. Что ей сказать — не знаю.'];
+const pair = (s, isF) => { const p = String(s).split(/\|(?![^\[]*\])(?![^{]*\})/); return p.length > 1 ? p[isF ? 1 : 0] : p[0]; };
+const kidsOf = (g, h) => { try { return (C.kidsFams ? C.kidsFams(g) : []).filter(F => F.hero === h.id).flatMap(F => F.kids || []).filter(k => k && k.n && !k.dead && !k.gone); } catch (e) { return []; } };
+const ageOf = (g, k) => Math.max(0, (day(g) - (k.born || day(g))) / 360);
+C.roadLetter = function (g, h) { const s = h && h.spouse; if (!s || !s.n) return null; const tone = toneOf(g, h, s), seed = h.id + day(g);
+  const p = {sex: s.sex, n: s.n}, dec = (C.Q && C.Q.decl ? C.Q.decl(h.name, h.sex) : null) || {};
+  const put = t => sx(p, fx(h, t)).replace(/\{h\}/g, h.name);
+  const parts = [put(pair(pk(OPEN[tone], seed + 'o'), h.sex === 'f')), put(pk(HOME[tone], seed + 'h'))];
+  const ks = kidsOf(g, h); if (ks.length) { const k = pk(ks, seed + 'k'), a = ageOf(g, k), st = a < 1 ? 'baby' : a < 4 ? 'small' : a < 12 ? 'mid' : 'big';
+    const t = tone === 'dry' ? pk(KID_DRY, seed + 'kd') : pk(KID[st], seed + 'kt'); parts.push(put(pair(t, k.sex === 'f')).replace(/\{k\}/g, k.n)); }
+  parts.push(put(pair(pk(CLOSE[tone], seed + 'c'), h.sex === 'f'))); if (tone !== 'dry') parts.push(s.n.split(' ')[0] + '.');
+  return {tone, text: parts.join(' '), from: s.n, sex: s.sex, face: s.face, t: s.t || (s.sex === 'f' ? 'жена' : 'муж')}; };
+const ps0 = C.pass;
+C.pass = function (g) { const d0 = g && g.day; const r = ps0.apply(this, arguments);
+  try { if (!g || g.net || !g.heroes || !(g.day > d0)) return r; const d = day(g);
+    heroes(g).forEach(h => { const s = h.spouse; if (!s || !s.n || inParty(g, s)) return;
+      if (s.at && g.loc === s.at && !g.pos) { h.rlHome = d; return; } if (h.rlHome == null) { h.rlHome = d; return; }
+      if (d - h.rlHome < K.AWAY) return; const next = (h.rlLast || h.rlHome) + K.GAP + (hsh(h.id + '|' + (h.rlLast || 0)) % (K.SPREAD + 1)); if (d < next) return;
+      const L = C.roadLetter(g, h); if (!L) return; h.rlLast = d;
+      g.mail = (g.mail || []).concat({from: L.from, t: L.t, face: L.face, sex: L.sex, kind: 'road', head: L.sex === 'f' ? 'От жены' : 'От мужа', to: h.name, text: L.text, day: d}).slice(-6);
+      const dg = ((C.Q && C.Q.decl ? C.Q.decl(h.name, h.sex) : null) || {}).g || h.name; C.note(g, `Грамотка для ${dg} — ${L.sex === 'f' ? 'от жены' : 'от мужа'}: ${L.text}`); }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; };
+/* измену помним по дню — для тона */
+if (C.kvBetray) { const kb0 = C.kvBetray; C.kvBetray = function (g, h) { const r = kb0.apply(this, arguments); try { if (h) h.kvBetrayD = day(g); } catch (e) {} return r; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
