@@ -8386,7 +8386,7 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
     const hs = C.alive(g), i0 = Math.max(900000, ...sc.choices.map(c => c.i || 0)) + 1; let i = i0;
     sc.lines = (sc.lines || []).concat([['n', cap >= 3 ? 'Корчмарь кивает на кухню: «Поварскому делу у меня учатся всерьёз — котлы большие, гостей много. Плати — покажу».' : 'Корчмарь пожимает плечами: «Щи сварить да хлеб испечь — научу. А дальше — в город, там повара почище».']]);
     hs.forEach(h => { const n = C.profNext(h, 'povar'), nm = hs.length > 1 ? h.name + ': ' : '', tn = C.TIER_NAME || [];
-      if (n.err && !n.t) return;
+      if (n.err && !n.t) { if (/выучено до конца/.test(n.err)) return; sc.choices.push({i: i++, label: `${nm}учиться поварскому делу у корчмаря`, own: h.id, if: () => false, off: n.err}); return; } // не прятать: видно, что учитель есть
       const lbl = `${nm}учиться поварскому делу у корчмаря → ${tn[n.t] || ''}`;
       if (n.t > cap) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: `Здесь выше «${tn[cap]}» не научат — ищи повара в городе побольше`}); return; }
       if (n.err) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: n.err}); return; }

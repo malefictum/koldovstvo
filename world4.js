@@ -29377,7 +29377,7 @@ C.DIST_RULES = [
   // люди сюжета, к которым подходят, и разговоры с ними — на площади
   [c => c.who ? null : undefined],
   ['korchma', c => !!c.inn || !!c.placeInn || go(c) === 'folk_tavern' || go(c) === 'rg_dush' || (!!c.card && !c.pcKv) ||
-    /^(Стол: еда в дорогу|Поучиться у кухарки)/.test(L(c))],
+    /^(Стол: еда в дорогу|Поучиться у кухарки|Кухня: рецепты)/.test(L(c))],
   // «мастера и люди»; если человек здесь один, кнопка — он сам: в его район
   [(c, g) => c.folkHub ? (() => { let r = []; try { r = C.folkHere(g) || []; } catch (e) {} return r.length === 1 && folkDist(r[0]) ? folkDist(r[0]) : 'kuznya'; })() : undefined],
   ['kuznya', c => !!c.placeHub],
