@@ -2341,7 +2341,7 @@ S_.cast = function (S, u, s, target) {
       const sv = s.save && s.save.kind !== 'нет' ? B.saveRoll(t, s.save.kind, dc) : false;
       if (sv && s.save.result === 'отменяет') { B.log(S, G.N ? G.N.resist(S, t) : `${t.name} выдерживает.`, '', `спасбросок: ${s.save.kind}`); return; }
       if (sv && s.save.result === 'половина') d = Math.max(1, Math.floor(d / 2));
-      B.log(S, G.N ? G.N.blast(S, t, s, sv) : `${t.name}: ${d} урона.`, 'hit', `${d} урона${sv ? ' (половина: спасбросок)' : ''}`);
+      B.log(S, G.N ? G.N.blast(S, t, s, sv, d >= Math.max(1, t.hp)) : `${t.name}: ${d} урона.`, 'hit', `${d} урона${sv ? ' (половина: спасбросок)' : ''}`);
       B.damage(S, t, d, s.name, u);
       if (drain) { const was = u.hp; u.hp = Math.min(u.hpMax + L, Math.max(u.hp, 0) + d); if (u.hp > 0 && u.down && !u.dead) { u.down = false; u.bleed = 0; }
         B.log(S, G.N && G.N.drain ? G.N.drain(S, u, t) : `${u.name} пьёт чужую жизнь.`, 'heal', `${u.name}: +${u.hp - was} хитов${u.hp > u.hpMax ? ' (сверх меры — до конца боя)' : ''}`); }
@@ -2732,6 +2732,7 @@ N.wkind = function (a, ranged) {
   if (/меч|сабл|клинок/.test(n)) return 'blade';
   if (/топор|секир|колун|чекан|клевец/.test(n)) return 'axe';
   if (/копь|рогатин|вил|острог|совн|пик/.test(n)) return 'spear';
+  if (/рукоят|эфес|навершие|обух|плашмя/.test(n)) return 'blunt'; // «бить рукоятью» — не «хватка» (Ник 20.12: «хватает пастью воздух»)
   if (/укус|клык|пасть/.test(n)) return 'bite';
   if (/когт|лап/.test(n)) return 'claw';
   if (/хватк|касани|рук/.test(n)) return 'grab';
@@ -2918,6 +2919,7 @@ N.attack = function (S, o) {
   const dead = N.tkind(o.t) === 'dead', bony = dead && BONY.test(o.t.name || ''), P0 = set[sev] || set.solid;
   let P1 = dead ? P0.filter(x => !LIVE.test(x)).concat(bony ? HIT_DEAD[sev] : HIT_DEAD[sev].filter(x => !BONES.test(x)).concat(HIT_CORPSE[sev])) : P0;
   if (!dead && N.tkind(o.t) === 'beast') { const P2 = P1.filter(x => !BEASTY.test(x)); if (P2.length) P1 = P2; } // у зверя нет рук и шлема
+  if (!(o.t.shield || /щит/i.test((o.t.ref && o.t.ref.notes) || ''))) { const P3 = P1.filter(x => !/щит/i.test(x)); if (P3.length) P1 = P3; } // нет щита — не «срывает кусок щита»
   let s = fill(pick(S, (dead ? 'hd' : 'hit') + k + sev, P1), A, T, wname);
   if (o.sneaky) { const why = o.sneakWhy; const X = o.flankBy && o.flankBy.name ? String(o.flankBy.name) : '';
     const pre = why === 'flank' && X ? fill(pick(S, 'sneakF', SNEAK_F), A, T, wname).replace(/\{X\}/g, X) : why === 'held' || why === 'sleep' ? fill(pick(S, 'sneakH', SNEAK_H), A, T, wname) : fill(pick(S, 'sneak', SNEAK), A, T, wname);
@@ -2973,7 +2975,8 @@ const BLAST = {
 };
 N.cast = (S, u, s) => fill(pick(S, 'open' + s.school, OPEN[s.school] || OPEN.any).replace('{S}', s.name), u.name, '', '');
 const BLAST_DEAD = ['Чары бьют в мертвеца — {T} кренится, но не падает.', '{T} вспыхивает и чадит, но идёт дальше.', 'Кости трещат от удара чар — {T} шатается.', 'Колдовство сдирает с мертвеца истлевшие лохмотья — под ними пустые рёбра.', 'Удар чар — {T} рассыпается наполовину, но ещё держится.'];
-N.blast = (S, t, s, half) => { const dead = N.tkind(t) === 'dead', L0 = BLAST[N.element(s)] || BLAST.arcane, L = dead ? L0.filter(x => !LIVE.test(x)).concat(BONY.test(t.name || '') ? BLAST_DEAD : BLAST_DEAD.filter(x => !BONES.test(x)).concat(['Чары жгут мёртвую плоть — {T} чадит, но не останавливается.'])) : L0;
+N.blast = (S, t, s, half, lethal) => { let dead = N.tkind(t) === 'dead', L0 = BLAST[N.element(s)] || BLAST.arcane, L = dead ? L0.filter(x => !LIVE.test(x)).concat(BONY.test(t.name || '') ? BLAST_DEAD : BLAST_DEAD.filter(x => !BONES.test(x)).concat(['Чары жгут мёртвую плоть — {T} чадит, но не останавливается.'])) : L0;
+  { const STAND = /не падает|идёт дальше|шатается|не останавливается|держится на ногах|устоял|устояла/; if (lethal) { const L2 = L.filter(x => !STAND.test(x)); if (L2.length) L = L2; } } // смертельный удар — без «кренится, но не падает»
   return fill(pick(S, (dead ? 'bd' : 'blast') + N.element(s), L), '', t.name, '') + (half ? ' Но ' + t.name + ' успевает частью увернуться.' : ''); };
 N.resist = (S, t) => pick(S, 'resist', [`${t.name} стискивает зубы и стряхивает чары.`, `Чары соскальзывают — ${t.name} держится.`, `${t.name} мотает головой — колдовство не берёт.`]);
 N.ctrl = (S, t, ck) => pick(S, 'ctrl' + ck, ({
@@ -6056,10 +6059,10 @@ Q.gmAdd('witness', {
     {ok: ['{h} не спрашивает о деле. Садится рядом, хвалит хлеб, спрашивает про родню, про то, откуда {wit.n} родом. Слово за словом {wit~он|она} оттаивает, а потом вдруг говорит сам{wit~|а}, тихо, глядя в стол: что {wit~видел|видела}, когда и кто это был.',
       '{h} говорит негромко и медленно, как говорят с испуганной лошадью: никто не узнает, от кого вы слышали, никто не придёт мстить. {wit.n} долго молчит, потом кивает и рассказывает всё, сбиваясь и начиная снова.',
       'Кружка тёплого сбитня, разговор о пустяках, пара шуток {h.g} — и {wit.n} впервые улыбается. Дальше всё идёт само: рассказ сбивчивый, но подробный, вплоть до того, во что был обут тот, кого {wit~он|она} видел{wit~|а}.'],
-     mid: ['{wit.n} рассказывает, но не всё: где {wit~видел|видела}, сказал{wit~|а}, а кого — так и не решил{wit~ся|ась} назвать. Половина следа у вас в руках, вторая так и осталась за этой дверью.',
+     mid: ['{wit.n} рассказывает, но не всё: где {wit~видел|видела}, сказал{wit~|а}, а кого — так и не решил{wit~ся|ась} назвать. Половина следа у вас в руках, вторая так и осталась при {wit~нём|ней}.',
       'Говорили долго, и {wit.n} всё-таки раскрыл{wit~ся|ась}. Только память у {wit~него|неё} от страха путаная: то двое, то трое, то с конём, то пешком. Что-то верное в этом есть, но что именно, разбирать придётся самим.'],
-     bad: ['{wit.n} слушает {h.a}, кивает и вдруг встаёт: «Ступайте. Мне тут жить». Дверь закрывается. {party~Уходя, {s} замечает|У плетня {h} замечает} {party~у плетня |}свежие следы сапог: кто-то стоял тут раньше вас. Значит, {wit.a} уже пугали.',
-      'Чем ласковее {h}, тем крепче {wit.n} сжимает губы, а под конец просто отворачивается к стене. Ниточка оборвалась. Но соседка у колодца всё это время прислушивалась и, похоже, сама не прочь что-то рассказать.',
+     bad: ['{wit.n} слушает {h.a}, кивает и вдруг встаёт: «Ступайте. Мне тут жить». И отворачивается. {party~Уходя, {s} замечает|У плетня {h} замечает} {party~у плетня |}свежие следы сапог: кто-то стоял тут раньше вас. Значит, {wit.a} уже пугали.',
+      'Чем ласковее {h}, тем крепче {wit.n} сжимает губы, а под конец просто отворачивается. Ниточка оборвалась. Но соседка у колодца всё это время прислушивалась и, похоже, сама не прочь что-то рассказать.',
       '{wit.n} начинает рассказывать, путается и {wit~сам|сама} себя обрывает: «Нет. Не помню. Ничего не было». В глазах страх, и он сильнее любых уговоров. Добром тут уже не взять, но у этого страха есть хозяин, и его можно найти.']},
     {ok: ['{h} молча кладёт на стол тяжёлые кулаки и наклоняется так близко, что {wit.n} видит каждую щербину на {h~его|её} лице. Говорить ничего не нужно. {wit.n} бледнеет и выкладывает всё, быстро, захлёбываясь, лишь бы это кончилось.',
       '{h} берёт {wit.a} за ворот, не грубо, но так, чтобы стало ясно: шутки кончились. «Кто?» — одно слово. Ответ приходит сразу, а за ним ещё десяток слов, которых никто не просил.',
@@ -33373,7 +33376,7 @@ const dh0 = S_.dmgHook, hh0 = S_.healHook;
 S_.dmgHook = function (u, s, t) { const b = dh0 ? dh0.apply(this, arguments) : 0; return b + (u && u._plFlat && u._plFlat.id === s.id ? u._plFlat.v : 0); };
 S_.healHook = function (u, s) { const b = hh0 ? hh0.apply(this, arguments) : 0; return b + (u && u._plFlat && u._plFlat.id === s.id ? u._plFlat.v : 0); };
 /* ---------- колдовство в упор ---------- */
-B.castProvokers = (S, u) => S.units.filter(e => e.side !== u.side && B.active(e) && !e.dead && !e.gone && B.dist(e, u) === 1 && !e.reacted
+B.castProvokers = (S, u) => S.units.filter(e => e.side !== u.side && e.side !== 'civ' && B.active(e) && !e.dead && !e.gone && B.dist(e, u) === 1 && !e.reacted
   && !e.conds.held && !e.conds.sleep && !e.conds.fear && !e.conds.charm && !e.ranged0 && (e.attacks || []).length);
 const cast1 = S_.cast;
 S_.cast = function (S, u, s, target) {
@@ -34431,11 +34434,11 @@ B.performWhy = (S, u, id) => !isBard(u) ? 'не гусляр' : S.acted ? 'Ос�
 B.perform = function (S, u, id) {
   const w = B.performWhy(S, u, id); if (w) return w;
   const p = C.REPERT[id]; if (u.performing) B.stopPerform(S, u, 'сменил напев'); S.acted = true; u.performing = {id}; u._kept = true; u._keptNow = false; u.pose = 'cast';
-  B.log(S, `${u.name} заводит «${p.name}».`, 'buff', `${p.kind}: ${p.text} Держать — малым действием каждый ход.`);
+  B.log(S, `${u.name} заводит напев «${p.name}».`, 'buff', `${p.kind}: ${p.text} Держать — малым действием каждый ход.`);
   onStart(S, u, id); return '';
 };
 B.keepWhy = (S, u) => !u.performing ? 'нечего держать' : S.bonus ? 'Малое действие уже потрачено.' : u._kept ? 'уже звучит в этот ход' : '';
-B.keep = function (S, u) { const w = B.keepWhy(S, u); if (w) return w; S.bonus = true; u._kept = true; u._keptNow = true; B.log(S, `${u.name} держит «${C.REPERT[u.performing.id].name}».`, 'buff'); onKeep(S, u); return ''; };
+B.keep = function (S, u) { const w = B.keepWhy(S, u); if (w) return w; S.bonus = true; u._kept = true; u._keptNow = true; B.log(S, `${u.name} держит напев «${C.REPERT[u.performing.id].name}».`, 'buff'); onKeep(S, u); return ''; };
 B.stopPerform = (S, u, why) => { if (!u.performing) return; B.log(S, `«${C.REPERT[u.performing.id].name}» обрывается${why ? ': ' + why : ''}.`, ''); delete u.performing; };
 function onStart(S, u, id) {
   const foes = S.units.filter(x => x.side !== u.side && B.active(x) && B.dist(x, u) <= radius(u)), dc = 10 + Math.floor((u.level || 1) / 2) + R.mod(((u.ref || {}).stats || {}).cha || 10) + pow(u);
@@ -53737,7 +53740,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200026"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200026"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200026"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200026"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200026"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200847"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200847"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200847"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200847"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200847"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -56211,7 +56214,7 @@ function giverFace(j) { if (!j || !j.v || !j.v.giver) return null; const GV = C.
   const gv = j.v.giver, sex = gv.sex === 'f' ? 'f' : 'm', L = NPC_FACE[sex];
   /* дело от своего человека (жена, знакомая) — его лицо, а не случайное */
   let own = ''; if (!gv.face && gv.n) { const f1 = String(gv.n).split(' ')[0]; const hit = Object.values(g.homeSp || {}).concat(Object.values(g.kvLoc || {})).find(x => x && x.face && x.sex === gv.sex && String(x.n || '').split(' ')[0] === f1); if (hit) own = hit.face; }
-  return {id: gv.face || own || L[hashS(gv.n + j.giverId) % L.length], n: gv.n, sub: GV.t || ''}; }
+  return {id: gv.face || own || L[hashS(gv.n + j.giverId) % L.length], n: gv.n, sub: gv.tt || GV.t || ''}; } // своя должность (погостный сторож), а не «староста» по роду заказчика
 function sceneFace(sc, id, who, lines) {
   try {
     { const R0 = sc.raw || {}; const fc = sc.face || R0.face; if (fc) return {id: fc, n: sc.faceName || R0.faceName, sub: sc.faceSub || R0.faceSub, mood: sc.faceMood || R0.faceMood}; } // лицо собеседника из самой сцены (было мимо: сцена отдаёт его в raw)
@@ -58106,6 +58109,7 @@ function showMercTalk(id, log, later) {
 }
 let SC_PREV = null, SC_CUR = null; // какая сцена была перед этой: на улицу — только прямо из того, куда отходили (Ник 7.12, сборка 663)
 function showScene(id, talk) {
+  try { document.querySelectorAll('.civask').forEach(x => x.remove()); } catch (e) {} /* окно «Подойти/Ударить» жителя не тянется в другие сцены */
   if (SAVE_TALK && !TALK_SC.test(String(id || ''))) { SAVE_TALK = 0; try { saveNow(); } catch (e) {} } /* разговор кончился — сохраниться */
   TALK_OK = false; SC_PREV = SC_CUR; SC_CUR = id;
   if (!(battle && NET() && fwAwayOf(myPid()))) battle = null; // в сети отошёл с поля в дом или разговор — поле живёт дальше (free_walk)
@@ -63127,6 +63131,8 @@ function showTrade(fromId, preId, opt) {
     $('#t-go').onclick = () => { const A2 = heroById(st.from), B2 = heroById(st.to), give = list(st.give), want = list(st.want);
       if (!give.length && !st.gg && !want.length && !st.wg) return toast('Ничего не выбрано.');
       if (B2 && B2.kind === 'merc' && !NET()) { const e = giftMerc(A2, B2, give, opt.gift); if (typeof e === 'string') return toast(e); if (e && e.err) return toast(e.err); closeModal(); renderTop(); if (e && e.talk) return sayWin(e.talk, () => (opt.after ? opt.after() : showParty(B2.id))); return opt.after ? opt.after() : showParty(B2.id); }
+      if (!NET()) { const gv = {items: give.slice(0, 12), gold: Math.max(0, Math.floor(st.gg || 0))}, wt = {items: want.slice(0, 12), gold: Math.max(0, Math.floor(st.wg || 0))}; /* Ник 20.12: в одиночной игре «Передать» уходило в сеть и пропадало — вещи не переносились */
+        if (!tradeOk(A2, gv)) return toast('Столько у героя нет.'); const e = doTrade(A2, B2, gv, wt); if (e) return toast(e); save(); closeModal(); renderTop(); toast('Передано.'); return opt.after ? opt.after() : showParty(A2.id); }
       act({a: 'offer', from: st.from, to: st.to, give: {items: give, gold: st.gg}, want: {items: want, gold: st.wg}, gift: opt.gift ? 1 : 0});
       if (!NET() || mineH(B2)) { closeModal(); renderTop(); toast('Передано.'); return showParty(A2.id); } closeModal(); };
   };

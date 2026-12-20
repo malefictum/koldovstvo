@@ -56,7 +56,7 @@ C.taleJob = function (g, T) {
   const j = Q.make(g, 'town', {kind: T.kind, giver: T.as || 'starosta', diff: T.diff || 'mid'});
   if (T.thr && Q.THREAT[T.thr]) { const TH = Q.THREAT[T.thr]; j.thr = T.thr; j.v.thrId = T.thr; j.v.thr = {n: TH.n, a: TH.a, g: TH.g, i: TH.i, gen: TH.gen}; j.v.ttype = ttypeOf(TH, T.thr); }
   const landPpl = ((C.FREE_REGIONS || []).find(r => r.id === T.land) || {}).people;
-  j.v.giver = Object.assign(who(T.who, landPpl), {face: T.who.face});
+  j.v.giver = Object.assign(who(T.who, landPpl), {face: T.who.face, tt: T.who.t || undefined}); // своя должность — в расчёте и в «растолковал дорогу»
   if (T.vic) j.v.vic = who(T.vic, j.v.giver.ppl);
   if (T.item) j.v.item = Object.assign({}, T.item);
   if (T.stages) j.stages = T.stages.filter(k => Q.OB[k]);
@@ -185,7 +185,7 @@ C.taleAdd([
   intro: 'Дед Пахом сидит у сторожки на чурбаке и рисует углём на лавке кривые ходы. Услышав имя Ульяны, он прячет уголь за пазуху.',
   offer: ['Помню я ту строку, как не помнить. Да только петь её нельзя, пока они ходят.',
     'Третью ночь из старых гробов стучат. Не бродяги, мил человек, — те, что лежат. Как постучат, так у меня язык немеет. Упокойте их, а я вам и спою.'],
-  done: 'Последний мертвец падает у старой берёзы, и на погосте становится тихо — так тихо, что слышно, как в Ольше плещет рыба.',
+  done: 'Последний мертвец падает у старой берёзы, и становится тихо — так тихо, что слышно, как в Ольше плещет рыба.',
   fin: {text: 'Пахом выходит из сторожки с лучиной. «Теперь можно», — говорит он, но смотрит не на вас, а на дорогу: там, у ворот погоста, стоит человек в сером и ждёт.',
     choices: [
       {t: 'Прогнать серого с погоста', fight: 1, mul: 1.1, set: 'dw_sery_bit'},

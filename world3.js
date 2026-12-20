@@ -15226,7 +15226,7 @@ if (C.giveXP) { const gx0 = C.giveXP; C.giveXP = function (g) {
   return r; }; }
 
 /* ---------- лист героя ---------- */
-const STEP_W = ['дорога к ней ещё не начата', 'первый шаг сделан', 'полпути позади', 'до неё рукой подать'];
+const STEP_W = ['главный шаг к ней ещё впереди', 'первый шаг сделан', 'полпути позади', 'до неё рукой подать'];
 C.dreamLine = function (g, h) {
   const d = C.dreamOf(h); if (!d) return h && h.dreamLater ? U.fill('Мечту {h} пока держит при себе.', h) : '';
   if (h.dreamDone) return U.fill(`Мечта сбылась: ${d.t}.${h.d1title ? ` Зовут {его|её} теперь — ${h.d1title}.` : ''}`, h);
@@ -25106,7 +25106,7 @@ C.TW_TX = {
     kill: 'Основное действие: тихо, пока не проснулся. Скрытность. Сорвётся — крик, и сбежится народ.',
     poison: 'Основное действие: Ловкость рук. Яд из сумы — в чашу, пока не смотрят.',
     lightOff: 'Свободно: в темноте тебя не видно издали, но и ты видишь мало.', lightOn: 'Свободно: огонь светит вокруг — и выдаёт тебя страже.'},
-  why: {acted: 'Основное действие уже потрачено.', seen: 'На тебя смотрят.', night: 'Ночью тут закрыто.', fight: 'Сейчас не до того.', locked: 'Заперто.', none: 'Пусто.'},
+  why: {acted: 'Основное действие уже потрачено.', seen: 'На тебя смотрят.', night: 'Ночь: с чужими сейчас никто говорить не станет.', fight: 'Сейчас не до того.', locked: 'Заперто.', none: 'Пусто.'},
   // исходы
   pickOk: ['{h} проходит мимо — и чужой кошель уже у {h:g} за пазухой.', 'Толчок в толпе, «прости, добрый человек», — и кошель перекочевал к {h:d}.'],
   pickNear: ['{n} хватается за пояс и оборачивается. {h} смотрит в сторону, будто ни при чём. Пусто.', '{n} что-то почуял{n:а} и прижал{n:а} кошель к боку. Не вышло.'],
@@ -27141,7 +27141,10 @@ C.tfGrow = function (g, at, n, L) { const town = n.kind === 'город', N = to
 C.tfHere = function (g) {
   const all = C.tfPeople(g, g.loc); if (!all.length) return [];
   const night = C.isNight && C.isNight(g), N = night ? K().NIGHT : K().OUT, salt = g.loc + '|' + day(g) + '|' + (g.time || 0);
-  return all.filter(p => !(night && p.age === 'kid')).map(p => [hsh(salt + p.id), p]).sort((a, b) => a[0] - b[0]).slice(0, N).map(x => x[1]);
+  const out = all.filter(p => !(night && p.age === 'kid')).map(p => [hsh(salt + p.id), p]).sort((a, b) => a[0] - b[0]).slice(0, N).map(x => x[1]);
+  /* Ник 20.12: «Голуба, жена гончара, знает больше моего» — а Голубы на улице нет. Тот, к кому послал заказчик, днём всегда находится */
+  try { if (!night) (g.jobs || []).forEach(j => { const L = j && j.status === 'open' && j.lead; if (!L || L.done || L.at !== g.loc) return; const p = all.find(x => x.id === L.id || x.n === L.n); if (p && !out.includes(p)) out.unshift(p); }); } catch (e) {}
+  return out;
 };
 const relOf = (g, at, id) => { g.tf = g.tf || {}; const A = g.tf[g.camp + '|' + at] = g.tf[g.camp + '|' + at] || {}; return (A[id] = A[id] || {rel: 0, met: 0}); };
 
@@ -29341,7 +29344,7 @@ const ce0 = B.checkEnd;
 B.checkEnd = function (S) {
   try { if (S && S.walk && S.walk.wild && S.walk.fight && !S.over) { const live = S.units.some(u => u.side === 'foe' && B.active(u) && u.c != null), mine = heroes(S).length;
       if (mine && !live) { const Wk = S.walk; Wk.fight = 0; Wk.hot = 0; Wk.alarm = 0; S.acted = false; S.bonus = false; S.moved = 0; S.order = (S.order || []).filter(id => { const u = B.U(S, id); return u && u.side === 'party'; });
-        S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); { const beast = S.units.some(u => u.side === 'foe' && !B.active(u) && ((u.civ && u.civ.k === 'beast') || u.beast || u.group === 'звери')); lg(S, beast ? 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.' : 'Схватка кончилась. Тихо — только сердце стучит.', 'round'); } try { if (C.walkWake) C.walkWake(S); } catch (e) {} return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+        S.units.forEach(u => { if (u.civ && u.civ.k === 'beast') u.side = 'civ'; }); { const beast = S.units.some(u => u.side === 'foe' && !B.active(u) && !u.undead && !u.human && ((u.civ && u.civ.k === 'beast') || u.beast || u.group === 'звери')), dead = !beast && S.units.some(u => u.side === 'foe' && !B.active(u) && u.undead); lg(S, beast ? 'Зверь повержен. Тихо — только сердце стучит. Можно разделать тушу.' : dead ? 'Мертвец рассыпался и больше не встанет. Тихо — только сердце стучит.' : 'Схватка кончилась. Тихо — только сердце стучит.', 'round'); } try { if (C.walkWake) C.walkWake(S); } catch (e) {} return false; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return ce0.apply(this, arguments);
 };
 /* ---------- старт: после обычной расстановки прогулки ---------- */
