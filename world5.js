@@ -3316,7 +3316,7 @@ C.jfSetup = function (S, g, j) {
       else { const L = k === 'trader' ? [['Коробейник', 'm'], ['Коробейница', 'f']] : k === 'pilgrim' ? [['Странник', 'm'], ['Странница', 'f'], ['Калика перехожий', 'm']] : FOLK[tr] || FOLK._;
         const [role, sx] = L[Math.floor(rnd() * L.length)], nm = NM[sx][Math.floor(rnd() * NM[sx].length)]; const u = mkCiv(S, sx, x, `${role} ${nm}`, sx, {wander: k}); if (u) { u.civ.k = sx === 'f' ? 'baba' : 'muzhik'; u.civ.hold = 1; u.civ.wild = 1; } } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
   /* свидетель у тропы */
-  if (!['investigate', 'deliver', 'message', 'peace', 'escort'].includes(j.kind) && v.wit) { const x = pickR(cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= K.L1[0] - 4 && dH(y) <= K.L1[1] && fwd(y) > 0 && roomy(y))) || cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= 2 && dH(y) <= 4)[0]; if (x) { used.add(key(x.c, x.r)); mkCiv(S, v.wit.sex, x, `${v.wit.n}, ${WIT[j.kind] || 'местный'}`, v.wit.sex, {jf: 'wit'}); } }
+  if (!['investigate', 'deliver', 'message', 'peace', 'escort'].includes(j.kind) && v.wit && !(Array.isArray(j.stages) && j.stages.includes('witness'))) { /* свидетеля ставит цепочка (quests_chain) — второго с тем же именем не надо (Ник 20.12: два Беляя) */ const x = pickR(cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= K.L1[0] - 4 && dH(y) <= K.L1[1] && fwd(y) > 0 && roomy(y))) || cells.filter(y => !used.has(key(y.c, y.r)) && dH(y) >= 2 && dH(y) <= 4)[0]; if (x) { used.add(key(x.c, x.r)); mkCiv(S, v.wit.sex, x, `${v.wit.n}, ${WIT[j.kind] || 'местный'}`, v.wit.sex, {jf: 'wit'}); } }
   lg(S, START[j.kind] ? START[j.kind](v, T) : 'Место дела. Тихо — слишком тихо.', 'round');
 };
 const WIT = {hunt: 'пастух', bandits: 'возчик', missing: 'грибник', retrieve: 'бортник', haunt: 'старуха из ближней деревни', clear: 'углежог', ritual: 'бортник', herbs: 'травница'};
@@ -7575,7 +7575,10 @@ const STEP = {lost: () => 'Тропа расходится — понять, к�
 const stepOf = (j, L) => { try { const f = STEP[L && L.k]; if (f) return f(L, j, personOf(j, L.k)); } catch (e) {} return (L && L.title) || 'Дальше'; };
 C.chStep = (j, L) => stepOf(j, L);
 C.chLine = function (S, g) { const Wk = S && S.walk, CH = Wk && Wk.ch; if (!CH) return ''; g = g || G_(); const j = g && Q.byId(g, Wk.jf || Wk.tq); if (!j) return ''; const i = j.stage || 0;
-  if (i >= CH.n) return CH.town ? 'Дело сделано — к заказчику за платой' : `${cap(((j.v || {}).place || {}).n || 'Место')} — теперь ясно, где искать`; return stepOf(j, CH.links[i]); };
+  if (i >= CH.n) return CH.town ? 'Дело сделано — к заказчику за платой' : `${cap(((j.v || {}).place || {}).n || 'Место')} — теперь ясно, где искать`;
+  /* Ник 20.12: свидетель отказал, а рассказчик всё «Беляй что-то видел — расспросить». Все подходы испробованы — так и пишем, и куда дальше */
+  try { const L = CH.links[i]; if (L && PERSON[L.k] !== undefined && Q.ways) { const W = Q.ways(g, j); if (W.length && W.every(o => o.wi < 0 || o.w.k === 'force' || o.w.k === 'skip')) { const p = personOf(j, L.k); const nm = p && p.n ? first(p.n) : 'Этот человек'; return `${nm} больше ничего не скажет — не тратить время и идти дальше`; } } } catch (e) {}
+  return stepOf(j, CH.links[i]); };
 
 /* ---------- метки рассказчика у звена ---------- */
 const fs0 = C.fnSpots; C.fnSpots = function (S, g) { const out = fs0 ? fs0.apply(this, arguments) : []; try { const Wk = S && S.walk, CH = Wk && Wk.ch; if (!CH || Wk.fight || Wk.dg) return out; g = g || G_(); const j = g && Q.byId(g, Wk.jf || Wk.tq); if (!j) return out;
