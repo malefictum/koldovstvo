@@ -53740,7 +53740,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612200934"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612200934"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612200934"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612200934"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612200934"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612202351"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612202351"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612202351"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612202351"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612202351"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -60885,6 +60885,13 @@ const dollKey = u => u && ((u.ref && u.ref.id) || u.id || coreName(u.name)) || '
 C.dollEmo = (k, e, ms) => { if (k) DOLL_EMO.set(k, {e, t: performance.now() + (ms || 4000)}); };
 const emoOf = u => { if (u && u.__emo) return u.__emo; const r = DOLL_EMO.get(dollKey(u)); return r && r.t > performance.now() ? r.e : 'n'; };
 const H2C = new Map();
+/* низ лица/шеи головы с листа — по маске кожи: середина самых нижних рядов кожи (Ник 20.12: голова над шеей) */
+const H2CHIN = new Map();
+function h2Chin(fk) { if (H2CHIN.has(fk)) return H2CHIN.get(fk); let r = null; try { const a = ATLAS.h2[fk]; if (a && IMG.heads2 && IMG.heads2m) { const w = a[2], h = a[3], c1 = document.createElement('canvas'), c2 = document.createElement('canvas'); c1.width = c2.width = w; c1.height = c2.height = h;
+  const x1 = c1.getContext('2d', {willReadFrequently: true}), x2 = c2.getContext('2d', {willReadFrequently: true}); x1.drawImage(IMG.heads2, a[0] * H2K, a[1] * H2K, a[2] * H2K, a[3] * H2K, 0, 0, w, h); x2.drawImage(IMG.heads2m, a[0] * H2K, a[1] * H2K, a[2] * H2K, a[3] * H2K, 0, 0, w, h);
+  const D = x1.getImageData(0, 0, w, h).data, M = x2.getImageData(0, 0, w, h).data; let sx = 0, n = 0, rows = 0;
+  for (let y = h - 1; y > h * 0.4 && rows < 6; y--) { let rs = 0, rn = 0; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (D[i + 3] > 200 && M[i] < 110) { rs += x; rn++; } } if (rn > Math.max(3, w * 0.04)) { sx += rs; n += rn; rows++; } }
+  if (n) r = sx / n; } } catch (e) {} H2CHIN.set(fk, r); return r; }
 function h2Head(id, emo, hair, kk, T) {
   const a = ATLAS.h2[id + '_' + emo] || ATLAS.h2[id + '_n']; if (!a) return null;
   const key = id + emo + hair + (kk ? kk.map(v => v.toFixed(2)).join(',') : '') + (T ? '|' + T.join(',') : ''); let r = H2C.get(key); if (r) return r;
@@ -60936,7 +60943,11 @@ function headComp(u, L, fname, a, tc) {
       /* Ник 12.12: «проверь пропорции голов» — женские головы с листа выходили крупнее мужских на четверть и больше (кукольные). Уменьшаем, держа подбородок на шее */
       const sH = (window.__h2s || H2_SCALE)[/^f_|^vedunya$/.test(L.base) ? 'f' : 'm'], ax = (e[0] + e[2]) / 2, ay = (e[1] + e[3]) / 2 + 1.3 * (e[2] - e[0]);
       const dropK = (window.__h2drop || H2_DROP)[/^f_|^vedunya$/.test(L.base) ? 'f' : 'm'];   /* Ник 12.12: «лишние шеи» — женская голова чуть ниже, на шею */
-      const k = k0 * sH, X = X0 + ax * k0 - ax * k, Y = Y0 + ay * k0 - ay * k + dropK * (e[2] - e[0]) * k;
+      const k = k0 * sH, Y = Y0 + ay * k0 - ay * k + dropK * (e[2] - e[0]) * k; let X = X0 + ax * k0 - ax * k;
+      /* Ник 20.12: «у мужиков головы на одежде криво сели — с шеей не сошлось»: голову ставили по глазам, а у повёрнутой головы подбородок уезжает в сторону. Подбородок — над шеей кадра */
+      if (!/^f_|^vedunya$/.test(L.base) && window.__noChinFix == null) try { const fk0 = ATLAS.h2[hp.h2 + '_' + hp.emo] ? hp.h2 + '_' + hp.emo : hp.h2 + '_n', cx0 = h2Chin(fk0);
+        if (cx0 != null) { const chin = X + cx0 * k, neck = px + fit[0] * fw, ed = (e[2] - e[0]) * k, lim = 0.25 * ed, dd = neck - chin;
+          if (window.__chinLog) window.__chinLog.push([fname, fk0, Math.round(chin), Math.round(neck), Math.round(lim), Math.round(dd)]); if (Math.abs(dd) > lim) X += dd - Math.sign(dd) * lim; } } catch (e2) { if (window.__chinLog) window.__chinLog.push(['err', String(e2)]); }
       hi = {cv: nh.cv, fk: ATLAS.h2[hp.h2 + '_' + hp.emo] ? hp.h2 + '_' + hp.emo : hp.h2 + '_n', X, Y, W: nh.cv.width * k, H: nh.cv.height * k, Hr: hh, ex: X + (e[0] + e[2]) / 2 * k, ey: Y + (e[1] + e[3]) / 2 * k, ed: (e[2] - e[0]) * k}; } catch (e) { hi = null; }
     else if (u.__doll && HT[hgk]) try { const hv = tileCv(hgk), hxx = hv.getContext('2d'), hd0 = hxx.getImageData(0, 0, hv.width, hv.height);
       const hm0 = tileCv('m' + hgk).getContext('2d').getImageData(0, 0, hv.width, hv.height); recolorHair(hd0.data, hm0.data, hp.hair, (ATLAS.headlum && ATLAS.headlum.hg && ATLAS.headlum.hg[hgk]) || (ATLAS.headlum && ATLAS.headlum.sheet) || 0.32);   // у листа Gemini волосы светлее — своя опорная яркость

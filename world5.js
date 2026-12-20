@@ -8389,17 +8389,21 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
     const hs = C.alive(g), i0 = Math.max(900000, ...sc.choices.map(c => c.i || 0)) + 1; let i = i0;
     sc.lines = (sc.lines || []).concat([['n', cap >= 3 ? 'Корчмарь кивает на кухню: «Поварскому делу у меня учатся всерьёз — котлы большие, гостей много. Плати — покажу».' : 'Корчмарь пожимает плечами: «Щи сварить да хлеб испечь — научу. А дальше — в город, там повара почище».']]);
     hs.forEach(h => { const n = C.profNext(h, 'povar'), nm = hs.length > 1 ? h.name + ': ' : '', tn = C.TIER_NAME || [];
-      if (n.err && !n.t) { if (/выучено до конца/.test(n.err)) return; sc.choices.push({i: i++, label: `${nm}учиться поварскому делу у корчмаря`, own: h.id, if: () => false, off: n.err}); return; } // не прятать: видно, что учитель есть
+      if (n.err && !n.t) { if (/выучено до конца/.test(n.err)) return; sc.choices.push({i: i++, label: `${nm}учиться поварскому делу у корчмаря`, own: h.id, if: () => false, off: n.err, dis: n.err}); return; } // не прятать: видно, что учитель есть
       const lbl = `${nm}учиться поварскому делу у корчмаря → ${tn[n.t] || ''}`;
-      if (n.t > cap) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: `Здесь выше «${tn[cap]}» не научат — ищи повара в городе побольше`}); return; }
-      if (n.err) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: n.err}); return; }
-      sc.choices.push({i: i++, label: `${lbl} — ${R.priceText(n.fee)}`, own: h.id, if: g2 => g2.purse >= n.fee, off: () => 'не хватает серебра',
+      if (n.t > cap) { { const why = `Здесь выше «${tn[cap]}» не научат — ищи повара в городе побольше`; sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: why, dis: why}); } return; }
+      if (n.err) { sc.choices.push({i: i++, label: lbl, own: h.id, if: () => false, off: n.err, dis: n.err}); return; }
+      sc.choices.push({i: i++, label: `${lbl} — ${R.priceText(n.fee)}`, own: h.id, if: g2 => g2.purse >= n.fee, off: () => 'не хватает серебра', dis: g.purse < n.fee ? 'не хватает серебра' : undefined,
         do: g2 => { const hh = C.alive(g2).find(x => x.id === h.id); if (!hh) return 'tavern_food'; const r = C.learnProf(g2, hh, 'povar', {mentor: true}); g2.tavLast = r.err ? r.err : r.text; return 'tavern_food'; }}); });
   } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
 /* подсказка «где учат» — теперь в корчме */
 if (C.profWhere) { const pw0 = C.profWhere; C.profWhere = id => (id === 'povar' ? 'корчмарь (в городе — выше ступень)' : pw0(id)); }
 C.COOK_TEACH_WHO = WHO;
+/* Ник 20.12: «кнопочка обучиться поварскому крашит на выход с города» — неактивная строка учёбы не выкидывает на карту */
+if (C.choose) { const chC = C.choose; C.choose = function (g, sceneId, idx) {
+  try { if (sceneId === 'tavern_food' && idx >= 900000) { const sc = C.sceneOf(g, sceneId), c = sc && (sc.choices || []).find(x => x.i === idx); if (c && /поварскому делу/.test(c.label || '') && (c.dis || (c.if && !c.if(g)))) return {scene: 'tavern_food'}; } } catch (e) {}
+  return chC.apply(this, arguments); }; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* gear_noise.js */
@@ -10900,7 +10904,7 @@ const FU = {
     {t: 'Мне нужно время.', re: ['Время… У тебя дорога, у меня — ожидание. Ладно. Подожду. Не вечно.', 'Бери. Только не пропадай насовсем, пока думаешь.', 'Честно. Спасибо, что не врёшь.']},
     {t: 'Обнять [его|её] крепче и промолчать.', nar: 1, re: ['{n} затихает у тебя на груди. [Он понял|Она поняла] — что-то. Ты сам<|а> не знаешь, что.', '{n} вздыхает: «Молчишь. Ну и молчи. Так тоже можно ответить».']}],
   hide: [{t: 'Спасибо, что сказал[|а].', re: ['Мне легче стало. Будто камень с груди сняли.', 'Ты не сердишься? Правда?', 'Теперь ты знаешь. Делай с этим что хочешь.']},
-    {t: 'Почему молчала раньше?', re: ['Боял[ся|ась]. Чего — не знаю. Тебя. Себя.', 'Днём не говорят такого. Днём я — друг[ой|ая].', 'А ты бы раньше спросил<|а>. Никто не спрашивал.']},
+    {t: 'Почему [молчал|молчала] раньше?', re: ['Боял[ся|ась]. Чего — не знаю. Тебя. Себя.', 'Днём не говорят такого. Днём я — друг[ой|ая].', 'А ты бы раньше спросил<|а>. Никто не спрашивал.']},
     {t: 'Я не сержусь.', re: ['Правда? Я думал[|а] — встанешь и уйдёшь.', 'Хорошо. Тогда обними. Мне холодно стало, пока говорил[|а].', 'Ты странн<ый|ая>. Другие бы — серчали. А ты — нет.']}],
   talk: [{t: 'Не верь всему, что болтают.', re: ['Я и не верю. Я тебе верю. Ты рядом — вот и вся правда.', 'Не верю. Но слушаю. Мне про тебя всё интересно.', 'А ты сделай так, чтоб болтали хорошее. Тогда и верить буду.']},
     {t: 'А ты [сам|сама] что думаешь?', re: ['Я думаю, что ты лучше, чем о тебе говорят. И хуже — чем я мечтаю. Как все.', 'Думаю, что тебе бы отдохнуть от этих дел. Хоть с седмицу.', 'Думаю — правильно сделал<|а>. Я бы так же.']},
