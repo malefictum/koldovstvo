@@ -16258,7 +16258,7 @@ if (C.nightShort) { const ns0 = C.nightShort; C.nightShort = function (g, h) { c
 'use strict';
 const R = G.R, C = G.C, W = G.W;
 if (!R || !C || !C.CAMPS) return;
-C.FJ = Object.assign({MEET: 30, RESCUE: 30, LATER1: [30, 45], LATER2: [55, 75]}, C.FJ || {});
+C.FJ = Object.assign({MEET: 60, RESCUE: 35, LATER1: [30, 45], LATER2: [55, 75]}, C.FJ || {});
 const K = () => C.FJ;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
 const span = (a, k) => a[0] + hsh(k) % (a[1] - a[0] + 1);
@@ -16305,53 +16305,72 @@ if (PB && PB.wants && PB.recruit) {
     return h; };
 }
 
-/* ---------- корчма: путники за дальним столом ---------- */
+/* ---------- путник: знакомство, разговор, его дело (и в поле, и за столом в корчме) ---------- */
+const nodeName = (g, id) => { try { return (C.CAMPS[g.camp].map.nodes[id] || {}).name || ''; } catch (e) { return ''; } };
+const whereTo = (g, m) => { const a = m.at || {}; const to = a.loc ? null : nodeName(g, a.to); return to; };
+const meetBack = g => (g.wandTalk && g.wandTalk.inn ? 'hire_road' : 'map');
+const SC = {
+  wand_meet: g => { const T = g.wandTalk || {}, m = C.wandGet && C.wandGet(g, T.id);
+    if (!m) return {title: 'Дорога', bg: 'road', lines: [['n', 'Путник уже ушёл своей дорогой.']], choices: [{t: 'Дальше', do: g2 => { const b = meetBack(g2); g2.wandTalk = null; return b; }}]};
+    const inn = !!T.inn, full = !C.MERC_ROOM(g), cls = clsW(m.hero.cls, m.hero.sex), lines = [], st = T.st || 0;
+    if (!st) lines.push(['n', inn ? `За дальним столом — ${fx(m.sex, 'путник', 'путница')}, ${cls}. Котомка на лавке, миска почти пуста.` + (m.known ? ` Вы уже знакомы: это ${m.name}.` : '')
+      : (m.known ? `Навстречу по дороге идёт знакомый путник — ${m.name}, ${cls}. ${fx(m.sex, 'Он', 'Она')} машет вам издали.` : `Навстречу по дороге ${fx(m.sex, 'идёт путник', 'идёт путница')} — ${cls}, котомка за плечами. ${fx(m.sex, 'Он', 'Она')} замедляет шаг и смотрит на отряд без страха.`)]);
+    (T.said || []).forEach(x => lines.push(x));
+    const ch = [];
+    if (!m.known) ch.push({t: 'Поздороваться и познакомиться', do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id); m2.known = 1; T2.st = 1; T2.asked = 1; const to = whereTo(g2, m2);
+      T2.said = (T2.said || []).concat([['n', `${m2.name}: «${m2.name} я. ${to ? `Иду в ${to} — а там куда ноги понесут.` : 'Отдыхаю вот с дороги — завтра дальше.'}»`]]); return 'wand_meet'; }});
+    else if (!T.asked) ch.push({t: 'Спросить, куда путь держит', do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id), to = whereTo(g2, m2); T2.st = 1;
+      T2.said = (T2.said || []).concat([['n', `${m2.name}: «${to ? `В ${to}. Дорога неблизкая, да мне не впервой.` : 'Пока никуда — отдыхаю. Потом погляжу.'}»`]]); T2.asked = 1; return 'wand_meet'; }});
+    if (m.known && !T.deed) ch.push({t: `Спросить, что за дело у ${fx(m.sex, 'него', 'неё')} в пути`, do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id); T2.deed = 1; T2.asked = 1;
+      const a = C.offerAsk ? C.offerAsk(g2, m2) : null, cond = a && C.askCond ? C.askCond(a) : '';
+      const say = m2.motive === 'own' ? `${m2.goal || 'Своё у меня дело.'} Платы не прошу — помогите ${cond ? cond : 'с ним'}, и пойду с вами, куда скажете.`
+        : `Ищу, к кому наняться: ${R.priceText(m2.price)} — и я ваш${fx(m2.sex, '', 'а')}. А своё дело тоже есть: ${cond || 'одно старое'}. Возьмёте — расскажу подробней.`;
+      T2.said = (T2.said || []).concat([['n', `${m2.name}: «${say}»`]]); return 'wand_meet'; }});
+    if (T.deed) ch.push({t: m.motive === 'own' ? 'Позвать с собой (без платы, со своим делом)' : `Позвать с собой (${R.priceText(m.price)})`, if: g2 => !full && g2.purse >= m.price,
+      off: () => (full ? 'места в отряде нет' : 'не хватает серебра'), do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id), b = meetBack(g2); if (m2 && C.hireRoad(g2, m2)) { g2.wandTalk = null; return b; } return 'wand_meet'; }});
+    ch.push({t: inn ? 'Отойти' : 'Пожелать доброго пути', do: g2 => { const b = meetBack(g2); const m2 = C.wandGet(g2, (g2.wandTalk || {}).id); if (m2) m2.metDay = g2.day; g2.wandTalk = null; return b; }});
+    return {title: m.known ? m.name : fx(m.sex, 'Путник', 'Путница'), bg: inn ? 'tavern' : 'road', lines, choices: ch}; },
+  wand_saved: g => { const m = C.wandGet && C.wandGet(g, (g.wandTalk || {}).id); if (!m) return {title: 'После боя', bg: 'road', lines: [['n', 'Тот, за кого вступились, исчез, пока вы перевязывались.']], choices: [{t: 'Дальше', go: 'map'}]};
+    const full = !C.MERC_ROOM(g); m.known = 1;
+    return {title: m.name, bg: 'road', lines: [['n', `${m.name}, ${clsW(m.hero.cls, m.hero.sex)}, утирает кровь с лица и садится прямо на землю.`],
+        ['n', `${m.name}: «Ещё бы немного — и всё. Должн${fx(m.sex, 'ик', 'ица')} я вам. ${m.goal ? m.goal + ' ' : ''}Возьмёте с собой — пойду без платы за наём, долг платежом красен».`]],
+      choices: [{t: 'Взять с собой', if: () => !full, off: () => 'места в отряде нет', do: g2 => { const mm = C.wandGet(g2, (g2.wandTalk || {}).id); if (mm) { mm.price = 0; mm.saved = 1; C.hireRoad(g2, mm); } g2.wandTalk = null; return 'map'; }},
+        {t: 'Отпустить с миром', do: g2 => { const mm = C.wandGet(g2, (g2.wandTalk || {}).id); if (mm) { mm.owe = 1; mm.metDay = g2.day; } g2.wandTalk = null; return 'map'; }}]}; }};
+Object.values(C.CAMPS).forEach(camp => { if (camp.map && camp.map.hex) Object.keys(SC).forEach(k => { camp.scenes[k] = SC[k]; }); });
+if (C.register) { const reg0 = C.register; C.register = function (camp) { const r = reg0.apply(this, arguments); if (camp.map && camp.map.hex) Object.assign(camp.scenes, SC); return r; }; }
+
+/* ---------- корчма: путники за дальним столом; что слышно о знакомых ---------- */
 if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   try { if (sc && id === 'hire_road' && Array.isArray(sc.lines) && sc.lines.length && C.roadBoard) { const offs = C.roadBoard(g);
       if (offs.length && /ищет найма|ищут найма/.test(sc.lines[0][1] || '')) sc.lines[0] = ['n', 'За дальним столом отдыхают путники с дороги — переночуют и пойдут дальше. Кто-то, может, и с вами пойдёт.'];
-      offs.filter(m => m && m.wand && m.motive === 'own').forEach(m => { (sc.choices || []).forEach(c => { if (c && typeof c.label === 'string' && c.label.indexOf('Нанять: ' + m.name + ' ') === 0) {
-        c.label = `Позвать с собой: ${m.name} — ${clsW(m.hero.cls, m.hero.sex)}, без платы, со своим делом`; delete c.dis; } }); }); } } catch (e) {}
+      else if (!offs.length && /никто не ищет/.test(sc.lines[0][1] || '')) sc.lines[0] = ['n', 'За дальним столом сегодня пусто: путники заходят передохнуть и уходят дальше. Загляните в другой раз.'];
+      (C.wandList ? C.wandList(g) : []).filter(m => m.known && m.lastInn === g.loc && m.at && !m.at.loc && m.at.to).slice(0, 2).forEach(m => {
+        const ago = Math.max(0, (g.day || 1) - Math.floor(m.at.dep || 0)); sc.lines.splice(1, 0, ['n', `Корчмарь, перехватив ваш взгляд: «${m.name}? ${fx(m.sex, "Был", "Была")} тут, как же. Ушл${fx(m.sex, 'ёл', 'а')} в ${nodeName(g, m.at.to)} ${ago <= 0 ? 'сегодня поутру' : ago === 1 ? 'вчера' : ago === 2 ? 'позавчера' : 'на днях'}».`]); });
+      const wand = offs.filter(m => m && m.wand); const ch = sc.choices || [];
+      wand.forEach(m => { const i = ch.findIndex(c => c && typeof c.label === 'string' && c.label.indexOf('Нанять: ' + m.name + ' ') === 0); if (i < 0) return;
+        ch[i] = Object.assign({}, ch[i], {label: `Подсесть к ${m.known ? m.name : fx(m.sex, 'путнику', 'путнице')} — ${clsW(m.hero.cls, m.hero.sex)}`, dis: undefined, do: g2 => { g2.wandTalk = {id: m.id, inn: 1}; return 'wand_meet'; }}); }); } } catch (e) {}
   return sc; }; }
 
-/* ---------- в поле: встреча и драка ---------- */
-const pickRoad = (g, salt) => { const L = C.wandOnRoad ? C.wandOnRoad(g) : []; return L.length ? L[hsh(salt) % L.length] : null; };
-const SC = {
-  wand_meet: g => { const m = C.wandGet && C.wandGet(g, g.wandCur); if (!m) return {title: 'Дорога', bg: 'road', lines: [['n', 'Там, где виднелись люди, уже никого. Только примятая трава.']], choices: [{t: 'Дальше', go: 'map'}]};
-    const full = !C.MERC_ROOM(g), cls = clsW(m.hero.cls, m.hero.sex);
-    const lines = [['n', `У обочины ${fx(m.sex, 'сидит путник', 'сидит путница')} — ${cls}, котомка у ног. ${fx(m.sex, 'Он', 'Она')} поднимается навстречу отряду.`],
-      ['n', `${m.name}: «${m.say}»`]];
-    if (m.motive !== 'own') lines.push(['n', `${m.name}: «Иду, куда платят. Возьмёте — ${R.priceText(m.price)}, и я ваш${fx(m.sex, '', 'а')}».`]);
-    else lines.push(['n', `${m.name}: «Платы не прошу. Помогите с моим делом — и пойду с вами, куда скажете».`]);
-    if (g.wandLast) lines.push(['n', g.wandLast]);
-    return {title: m.name, bg: 'road', lines, choices: [
-      {t: m.motive === 'own' ? 'Позвать с собой (без платы, со своим делом)' : `Позвать с собой (${R.priceText(m.price)})`, if: g2 => !full && g2.purse >= m.price,
-        off: () => (full ? 'места в отряде нет' : 'не хватает серебра'), do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm && C.hireRoad(g2, mm)) { g2.wandCur = null; g2.wandLast = null; return 'map'; } return 'wand_meet'; }},
-      {t: 'Пожелать доброго пути', do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm) mm.at = {loc: null, until: (g2.day || 1) + 3}; g2.wandCur = null; g2.wandLast = null; return 'map'; }}]}; },
-  wand_saved: g => { const m = C.wandGet && C.wandGet(g, g.wandCur); if (!m) return {title: 'После боя', bg: 'road', lines: [['n', 'Тот, за кого вступились, исчез, пока вы перевязывались.']], choices: [{t: 'Дальше', go: 'map'}]};
-    const full = !C.MERC_ROOM(g);
-    return {title: m.name, bg: 'road', lines: [['n', `${m.name}, ${clsW(m.hero.cls, m.hero.sex)}, утирает кровь с лица и садится прямо на землю.`],
-        ['n', `${m.name}: «Ещё бы немного — и всё. Должн${fx(m.sex, 'ик', 'ица')} я вам. ${m.goal ? m.goal + ' ' : ''}Возьмёте с собой — пойду без платы за наём, долг платежом красен».`]],
-      choices: [{t: 'Взять с собой', if: () => !full, off: () => 'места в отряде нет', do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm) { mm.price = 0; mm.saved = 1; C.hireRoad(g2, mm); } g2.wandCur = null; return 'map'; }},
-        {t: 'Отпустить с миром', do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm) { mm.owe = 1; mm.at = {loc: null, until: (g2.day || 1) + 5}; } g2.wandCur = null; return 'map'; }}]}; }};
-Object.values(C.CAMPS).forEach(camp => { if (camp.map && camp.map.hex) Object.keys(SC).forEach(k => { if (!camp.scenes[k]) camp.scenes[k] = SC[k]; }); });
-/* спасённый в драке путник — по умыслу (долг), плату-жалованье не берёт */
+/* ---------- в поле: встретить того, кто идёт рядом; драка — там, где он сейчас ---------- */
 { const hr0 = C.hireRoad; if (hr0) C.hireRoad = function (g, m) { const ok = hr0.apply(this, arguments); try { if (ok && m && m.saved) { const h = (g.mercs || []).find(x => x.mercId === m.id); if (h) h.payWay = 'own'; } } catch (e) {} return ok; }; }
-/* знак на горизонте: «люди с делом» — иногда путник; «драка» — иногда путник в беде */
-if (W && W.step && W.markAt && C.wandOnRoad) { const st0 = W.step; W.step = function (g, cell, isLast) {
-  try { const m = W.markAt(g, cell); if (m && !m.kept && !g.net && g.camp && C.CAMPS[g.camp].scenes.wand_meet) {
-      const roll = hsh((g.seed || 0) + '|' + m.id) % 100;
-      if (m.kind === 'job' && roll < K().MEET) { const w = pickRoad(g, m.id + 'w'); if (w) { g.marks = (g.marks || []).filter(x => x !== m); g.wandCur = w.id; g.wandLast = null; st0.apply(this, arguments); return {poi: 'wand_meet'}; } }
-      if (m.kind === 'fight' && roll < K().RESCUE && C.encounter) { const w = pickRoad(g, m.id + 'f'); const T = (W.T && (W.T[cell.t] || W.T.meadow)) || {};
-        let enc = null; for (let i = 0; w && i < 5 && !(enc && enc.battle); i++) enc = C.encounter(g, T.enc);
-        if (enc && enc.battle) { st0.apply(this, arguments); g.marks = (g.marks || []).filter(x => x !== m); g.wandCur = w.id;
-          enc.battle.win = 'wand_saved'; enc.battle.title = `Отбить ${fx(w.sex, 'путника', 'путницу')}`; 
-          if (T.word) enc.battle.place = T.word[0].toUpperCase() + T.word.slice(1);
-          enc.battle.field = enc.battle.field || C.fieldFor(T.enc === 'swamp' ? 'swamp' : (T.enc || 'forest'), C.isNight ? C.isNight(g) : false);
-          C.note(g, `Подойдя ближе, видите: ${w.name}, ${clsW(w.hero.cls, w.hero.sex)}, отбивается из последних сил. Медлить некогда.`);
-          return {enc}; } } } } catch (e) {}
-  return st0.apply(this, arguments); }; }
+if (W && W.step && W.markAt && C.wandNear) { const st0 = W.step; W.step = function (g, cell, isLast) {
+  try { if (!g.net && g.camp && C.CAMPS[g.camp].scenes.wand_meet) {
+      const m = W.markAt(g, cell);
+      if (m && !m.kept && m.kind === 'fight' && C.encounter && hsh((g.seed || 0) + '|' + m.id) % 100 < K().RESCUE) { const near = C.wandNear(g, cell, 2)[0];
+        if (near) { const w = near.m, T = (W.T && (W.T[cell.t] || W.T.meadow)) || {}; let enc = null; for (let i = 0; i < 5 && !(enc && enc.battle); i++) enc = C.encounter(g, T.enc);
+          if (enc && enc.battle) { st0.apply(this, arguments); g.marks = (g.marks || []).filter(x => x !== m); g.wandTalk = {id: w.id};
+            enc.battle.win = 'wand_saved'; enc.battle.title = `Отбить ${fx(w.sex, 'путника', 'путницу')}`;
+            if (T.word) enc.battle.place = T.word[0].toUpperCase() + T.word.slice(1);
+            enc.battle.field = enc.battle.field || C.fieldFor(T.enc === 'swamp' ? 'swamp' : (T.enc || 'forest'), C.isNight ? C.isNight(g) : false);
+            C.note(g, `Подойдя ближе, видите: ${w.known ? w.name : fx(w.sex, 'путник', 'путница')}, ${clsW(w.hero.cls, w.hero.sex)}, отбивается из последних сил. Медлить некогда.`);
+            return {enc}; } } } } } catch (e) {}
+  const r = st0.apply(this, arguments);
+  try { if (!r && !g.net && g.camp && C.CAMPS[g.camp].scenes.wand_meet && !(C.isNight && C.isNight(g))) {
+      const x = C.wandNear(g, cell, 1).filter(y => y.m.metDay == null || (g.day || 1) - y.m.metDay >= 3)[0];
+      if (x && hsh((g.seed || 0) + '|' + x.m.id + '|' + g.day + '|' + cell.c + ',' + cell.r) % 100 < K().MEET) { g.wandTalk = {id: x.m.id}; x.m.metDay = g.day; return {poi: 'wand_meet'}; } } } catch (e) {}
+  return r; }; }
 /* не отбили — путник сгинул */
 if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) { const r = be0.apply(this, arguments);
-  try { if (spec && spec.win === 'wand_saved' && g.wandCur && r && !r.won && C.wandDrop) { const m = C.wandDrop(g, g.wandCur, 'fell'); if (m) C.note(g, `${m.name} так и остал${fx(m.sex, 'ся', 'ась')} лежать там, у дороги. Вы не успели.`); g.wandCur = null; } } catch (e) {}
+  try { const id = g.wandTalk && g.wandTalk.id; if (spec && spec.win === 'wand_saved' && id && r && !r.won && C.wandDrop) { const m = C.wandDrop(g, id, 'fell'); if (m) C.note(g, `${m.known ? m.name : fx(m.sex, 'Путник', 'Путница')} так и остал${fx(m.sex, 'ся', 'ась')} лежать там, у дороги. Вы не успели.`); g.wandTalk = null; } } catch (e) {}
   return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);

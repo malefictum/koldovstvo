@@ -29133,7 +29133,7 @@ C.mercWear = function (m, ids) {
 'use strict';
 const R = G.R, C = G.C;
 if (!R || !C || !C.CAMPS || !C.roadBoard || !C.makeRoadMerc) return;
-C.WAND = Object.assign({N: 8, NEAR: 5, INN: [2, 4], ROAD: [3, 9], OWN: 34, INN_MAX: 2}, C.WAND || {});
+C.WAND = Object.assign({N: 8, NEAR: 5, SPEED: 8, INN: [2, 4], ROAD: [3, 9], OWN: 34, INN_MAX: 2}, C.WAND || {});
 const K = () => C.WAND;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
 const span = (a, k) => a[0] + hsh(k) % (a[1] - a[0] + 1);
@@ -29149,22 +29149,38 @@ const towns = g => { const cp = C.CAMPS[g.camp], N = (cp && cp.map && cp.map.nod
       const d = id => { const c = w.nodeAt[id]; return c ? W.dist(c, here) : 1e9; }; return all.slice().sort((a, b) => d(a) - d(b)).slice(0, K().NEAR); } } catch (e) {}
   return all; };
 const ST = g => { g.wand = (g.wand && typeof g.wand === 'object') ? g.wand : {}; const P = g.wand[g.camp] = g.wand[g.camp] || {list: [], seq: 0}; return P; };
+const now = g => (g.day || 1) + ((g.time || 0) % 4) / 4;
+const Wd = () => G.W;
+/* путь по клеткам между двумя местами (по дорогам, если есть); кэш — в самом путнике */
+function legPath(g, from, to) { try { const W = Wd(), w = W.world(g), a = from && w.nodeAt[from], b = to && w.nodeAt[to];
+    if (!a || !b) return null; const p = W.path(w, a, b, {road: true}); return p ? [W.key(a.c, a.r)].concat(p.map(x => W.key(x.c, x.r))) : null; } catch (e) { return null; } }
+/* в дорогу: откуда, куда, когда вышел и когда придёт (скорость — как у пешего отряда) */
+function goRoad(g, m, from, t0, salt) { const T = towns(g).filter(x => x !== from), to = T.length ? T[hsh(salt + 'to') % T.length] : null;
+  const path = to ? legPath(g, from || to, to) : null, n = path ? path.length : 0;
+  const days = Math.max(1, Math.ceil(n / K().SPEED)) + (hsh(salt + 'lz') % 2); // и привал по пути
+  if (from) m.lastInn = from; m.at = {loc: null, from: from || null, to, dep: t0, arr: t0 + days, path: path || null}; }
+function goInn(g, m, loc, t0, salt) { m.lastInn = loc; m.at = {loc, since: t0, until: Math.floor(t0) + span(K().INN, salt + 'iu')}; }
 function spawn(g, P, i) {
-  let m = C.makeRoadMerc(g); for (let i = 0; i < 4 && /^(Смеяна)$/.test(m.name); i++) m = C.makeRoadMerc(g); // имя ручной героини — не у случайного путника
+  const busy = new Set(P.list.map(x => x.name).concat((g.mercs || []).map(x => x.name)).concat(towns(g).reduce((a, id) => { try { return a.concat((C.tfPeople ? C.tfPeople(g, id) : []).map(x => x.n)); } catch (e) { return a; } }, [])));
+  let m = C.makeRoadMerc(g); for (let k = 0; k < 6 && (/^(Смеяна)$/.test(m.name) || busy.has(m.name)); k++) m = C.makeRoadMerc(g); // ни ручной героини, ни тёзок жителей
   const key = (g.seed || 0) + '|' + g.camp + '|w|' + (++P.seq);
   m.wand = 1; m.id = 'wand_' + g.camp + '_' + P.seq; m.motive = hsh(key + 'mo') % 100 < K().OWN ? 'own' : 'pay';
   if (m.motive === 'own') { m.price = 0; const L = GOAL[m.sex === 'f' ? 'f' : 'm']; m.goal = L[hsh(key + 'g') % L.length]; m.say = m.goal; }
-  const T = towns(g), d = g.day || 1;
-  if (T.length && hsh(key + 'st') % 2) m.at = {loc: T[hsh(key + 't') % T.length], until: d + span(K().INN, key + 'iu')};
-  else m.at = {loc: null, until: d + span(K().ROAD, key + 'ru')};
-  m.key = key; return m;
+  m.key = key; const T = towns(g), t = now(g);
+  if (T.length && hsh(key + 'st') % 2) goInn(g, m, T[hsh(key + 't') % T.length], t, key);
+  else { const from = T.length ? T[hsh(key + 'f') % T.length] : null; goRoad(g, m, from, t - (hsh(key + 'ago') % 2) * 0.5, key); }
+  return m;
 }
-/* ходы: отдохнул — в дорогу; походил — в корчму (не в ту же) */
-function step(g, m) { const T = towns(g); let n = 0;
-  while (m.at && m.at.until < (g.day || 1) && n++ < 20) { const k = m.key + '|' + m.at.until;
-    if (m.at.loc) m.at = {loc: null, until: m.at.until + span(K().ROAD, k + 'r')};
-    else { const opts = T.filter(t => t !== m.last); const to = opts.length ? opts[hsh(k + 't') % opts.length] : (T[0] || null);
-      m.last = to; m.at = to ? {loc: to, until: m.at.until + span(K().INN, k + 'i')} : {loc: null, until: m.at.until + span(K().ROAD, k + 'r2')}; } } }
+/* ходы: отдохнул — в дорогу к другому месту; дошёл — в корчму */
+function step(g, m) { const t = now(g); let n = 0;
+  if (m.at && m.at.loc == null && m.at.until != null && m.at.arr == null) goRoad(g, m, m.last || null, m.at.until, m.key + 'old'); // старая запись (970)
+  while (m.at && n++ < 20) { const k = m.key + '|' + n + '|' + (m.at.until || m.at.arr);
+    if (m.at.loc) { if (m.at.until > t) break; goRoad(g, m, m.at.loc, m.at.until, k); }
+    else { if (m.at.arr > t) break; if (m.at.to) goInn(g, m, m.at.to, m.at.arr, k); else goRoad(g, m, null, m.at.arr, k); } } }
+/* где он сейчас на карте (клетка), если в дороге */
+C.wandCell = function (g, m) { const a = m && m.at; if (!a || a.loc || !a.path || !a.path.length) return null;
+  const f = Math.max(0, Math.min(1, (now(g) - a.dep) / Math.max(0.25, a.arr - a.dep))), i = Math.min(a.path.length - 1, Math.floor(f * a.path.length));
+  try { const w = Wd().world(g); return w.cells[a.path[i]] || null; } catch (e) { return null; } };
 C.wandList = function (g) {
   if (!g || !g.camp || !C.CAMPS[g.camp]) return [];
   const P = ST(g); P.list = P.list.filter(m => m && !m.gone);
@@ -29172,6 +29188,7 @@ C.wandList = function (g) {
   P.list.forEach(m => step(g, m)); return P.list;
 };
 C.wandOnRoad = g => C.wandList(g).filter(m => m.at && !m.at.loc);
+C.wandNear = (g, cell, r) => C.wandOnRoad(g).map(m => ({m, c: C.wandCell(g, m)})).filter(x => x.c && G.W.dist(x.c, cell) <= (r == null ? 1 : r));
 C.wandGet = (g, id) => C.wandList(g).find(m => m.id === id) || null;
 C.wandDrop = function (g, id, why) { const P = ST(g), m = P.list.find(x => x.id === id); if (m) { m.gone = why || 1; P.list = P.list.filter(x => x !== m); } return m; };
 /* корчма: только те, кто сейчас здесь; безымянную очередь найма — прочь (особых людей оставляют следующие обёртки) */
@@ -53812,7 +53829,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612210902"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612210902"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612210902"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612210902"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612210902"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612210915"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612210915"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612210915"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612210915"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612210915"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
