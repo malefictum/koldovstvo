@@ -11156,8 +11156,8 @@ if (C.MR_KIND && C.MR_DUE && C.mrScene && C.mrFill) {
   const TROUBLE = [
     {t: 'Письмо из дома, {h}. Мать пишет — отец плох, зовёт проститься. А мы тут, на дороге. Ехать — бросить вас. Не ехать — всю жизнь себе не прощу.',
       a: [['«Поезжай. Мы подождём — или догонишь»', 'Съездил[|а], простился[|ась] — и вернул[ся|ась] другим человеком. «Спасибо, что отпустил<|а>»'], ['«Пошли денег — и молись за него»', 'Отец поправился — и в письме гордится, что дитя его не забыло'], ['«Дорога важнее — отец поймёт»', 'Отец не дождался. {m} молчит третий день']], best: 0},
-    {t: 'Я с одним из наших повздорил[|а] — из-за пустяка, а теперь не разговариваем. Ты как думаешь — первым[|ой] идти мириться?',
-      a: [['«Иди первым[|ой] — гордость в бою не прикроет»', 'Помирились — и смеются теперь над тем пустяком'], ['«Подожди, пусть остынет»', 'Остыли — помирились сами'], ['«Не иди — правда за тобой»', 'Так и не помирились — у костра теперь тесно']], best: 0},
+    {t: 'Я с одним из наших повздорил[|а] — из-за пустяка, а теперь не разговариваем. Ты как думаешь — перв[ым|ой] идти мириться?',
+      a: [['«Иди мирись, не жди — гордость в бою не прикроет»', 'Помирились — и смеются теперь над тем пустяком'], ['«Подожди, пусть остынет»', 'Остыли — помирились сами'], ['«Не иди — правда за тобой»', 'Так и не помирились — у костра теперь тесно']], best: 0},
     {t: 'Деньги у меня завелись, {h}. Немного, но свои. Отложить — или купить наконец добрый клинок?',
       a: [['«Клинок — жизнь дороже серебра»', 'Купил[|а] клинок — и в первой же стычке он выручил'], ['«Отложи — на старость, на дом»', 'Отложил[|а] — и спит спокойнее'], ['«Прогуляй — живём один раз»', 'Прогулял[|а] — а наутро пожалел[|а]']], best: 0},
     {t: 'Боюсь я, {h}. Не смерти — того, что струшу в нужный миг и подведу вас. Как с этим жить?',
@@ -16236,4 +16236,122 @@ C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
     if (out && typeof out.text === 'string') return Object.assign({}, out, {text: C.nightSoft(out.text, h && h.sex, salt)}); } catch (e) {}
   return out; };
 if (C.nightShort) { const ns0 = C.nightShort; C.nightShort = function (g, h) { const out = ns0.apply(this, arguments); try { if (typeof out === 'string') return C.nightSoft(out, h && h.sex, ((g && g.day) || 0) + 'ns'); } catch (e) {} return out; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* folk_join.js */
+/* Колдовство — folk_join: напарники из мира, а не из очереди найма. Без DOM.
+   Ник 21.12: напарником может стать местный житель (особенно первоуровневый), учитель, путник, встреченный в поле, или тот,
+   кому помог в драке («те самые ?, что появляются издалека»). «На первое дело он предложит — и дальше останется с тобой.
+   Остальные два дела может предложить через месяц или два». Плата: «не берут возлюбленные, сбежавшие (дочка мельника),
+   кто-то по своим умыслам (лесные); те, кто изначально вели себя как наёмники, денежки любят».
+   • ЖИТЕЛЬ. «Позвать с собой в дорогу» (people_base.js): не в обиде на отряд и не смотрит косо — соглашается и сразу говорит
+     о своём деле (то же дело, что у нанятых: C.compHireAsk). Сделали — верен; не сделали или отказали — уходит домой.
+   • ПУТНИК В ПОЛЕ. Знак на горизонте «люди с делом» — иногда это путник из списка путников края (wand_board.js): разговор,
+     «Позвать с собой». Знак «драка» — иногда это путник, на которого напали: отбили — он благодарит и готов идти с отрядом
+     (плату за наём не берёт — долг платежом красен); не отбили — весть, что сгинул.
+   • ПОЗЖЕ. После первого дела два следующих путник или житель попросит через месяц-два (h.mt.asks drug/b3, w2_merctalk).
+   • ПЛАТА (C.wageFree): не берут — возлюбленные (близкие и супруги), беглецы (простые девушки из села), кто идёт по своему
+     умыслу (путники с целью, отбитые в драке, клятва и долг в главах — наём даром). Наёмники по нраву — берут всегда,
+     даже став верными.
+   Наружу: C.FJ (настройки), C.wageFree. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, W = G.W;
+if (!R || !C || !C.CAMPS) return;
+C.FJ = Object.assign({MEET: 30, RESCUE: 30, LATER1: [30, 45], LATER2: [55, 75]}, C.FJ || {});
+const K = () => C.FJ;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const span = (a, k) => a[0] + hsh(k) % (a[1] - a[0] + 1);
+const fx = (sex, m, f) => (sex === 'f' ? f : m);
+const clsW = (cls, sex) => (C.clsWord ? C.clsWord(cls, sex) : ((R.CLASSES[cls] || {}).name || '').toLowerCase());
+
+/* ---------- плата ---------- */
+const beloved = h => !!(h && h.mw && (h.mw.tier === 'blizk' || h.mw.tier === 'wed'));
+C.wageFree = function (g, h) {
+  if (!h) return true;
+  if (beloved(h)) return true;
+  if (h.payWay) return h.payWay !== 'pay';
+  if (h.prost) return true;                         // простая из села — сбежала из дому, не за серебро
+  if (h.hirePrice === 0) return true;               // в главе пришёл даром — по клятве, долгу, своей цели
+  if (h.loyal && h.hirePrice == null && !h.road) return true; // старые верные спутники глав без цены найма — как прежде
+  return false;                                      // наёмник по нраву — плату любит всегда
+};
+
+/* ---------- позже: два дела через месяц-два ---------- */
+const named = h => !!(C.mercNamedSpec && C.mercNamedSpec(h));
+const later = (g, h) => { if (!h || !(h.folkJoin || h.wandJoin) || named(h)) return;
+  try { if (C.mtStory) C.mtStory(g, h); } catch (e) {}
+  const M = h.mt = h.mt || {}; M.asks = M.asks || {}; const d = g.day || 1, k = h.id + '|' + (h.joinedDay || 0);
+  if (!M.asks.tov || M.asks.tov.st === 'wait') M.asks.tov = {st: 'past'}; // первое дело уже было — при найме
+  if (!M.asks.drug) M.asks.drug = {st: 'wait', at: d + span(K().LATER1, k + 'l1')};
+  if (!M.asks.b3) M.asks.b3 = {st: 'wait', at: d + span(K().LATER2, k + 'l2')}; };
+if (C.compLoyal) { const cl0 = C.compLoyal; C.compLoyal = function (g, h) { const was = h && h.loyal, r = cl0.apply(this, arguments); try { if (h && h.loyal && !was) later(g, h); } catch (e) {} return r; }; }
+/* не сделали первое дело (опоздали или отказали) — житель и путник уходят: «я ведь не за плату шёл» */
+const leaveUnhelped = g => { try { (g.mercs || []).slice().forEach(h => { if (!h || !(h.folkJoin || h.wandJoin) || h.loyal || !h.askDone || h.fjLeft) return;
+    h.fjLeft = 1; C.note(g, `${h.name}: «${fx(h.sex, 'Я ведь шёл', 'Я ведь шла')} с вами не за серебро — за своё дело. Не вышло. Прощайте, и не поминайте лихом».`);
+    if (C.dropMerc) C.dropMerc(g, h.mercId, 'не помогли с делом'); }); } catch (e) {} };
+if (C.dailyMeal) { const dm0 = C.dailyMeal; C.dailyMeal = function (g) { const r = dm0.apply(this, arguments); if (g && g.mercs) leaveUnhelped(g); return r; }; }
+
+/* ---------- житель: согласие без броска, если не в обиде; и сразу — своё дело ---------- */
+const PB = C.PB;
+if (PB && PB.wants && PB.recruit) {
+  const w0 = PB.wants; PB.wants = function (g, at, p, h) { const r = w0.apply(this, arguments);
+    try { if (r.ok || r.why === 'grudge') return r; const dc = PB.wantDC(g, at, p), base = (C.PB_K || {}).WANT_DC || 13;
+      if (dc <= base + 3) return {ok: true, why: 'yes'}; } catch (e) {}
+    return r; };
+  const rc0 = PB.recruit; PB.recruit = function (g, at, p) { const h = rc0.apply(this, arguments);
+    try { if (h && !h.loyal) { h.folkJoin = 1; h.joinedDay = g.day || 1; h.payWay = h.prost ? 'run' : 'pay';
+        if (C.compHireAsk && !h.ask && !h.askDone) C.compHireAsk(g, h); } } catch (e) {}
+    return h; };
+}
+
+/* ---------- корчма: путники за дальним столом ---------- */
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { if (sc && id === 'hire_road' && Array.isArray(sc.lines) && sc.lines.length && C.roadBoard) { const offs = C.roadBoard(g);
+      if (offs.length && /ищет найма|ищут найма/.test(sc.lines[0][1] || '')) sc.lines[0] = ['n', 'За дальним столом отдыхают путники с дороги — переночуют и пойдут дальше. Кто-то, может, и с вами пойдёт.'];
+      offs.filter(m => m && m.wand && m.motive === 'own').forEach(m => { (sc.choices || []).forEach(c => { if (c && typeof c.label === 'string' && c.label.indexOf('Нанять: ' + m.name + ' ') === 0) {
+        c.label = `Позвать с собой: ${m.name} — ${clsW(m.hero.cls, m.hero.sex)}, без платы, со своим делом`; delete c.dis; } }); }); } } catch (e) {}
+  return sc; }; }
+
+/* ---------- в поле: встреча и драка ---------- */
+const pickRoad = (g, salt) => { const L = C.wandOnRoad ? C.wandOnRoad(g) : []; return L.length ? L[hsh(salt) % L.length] : null; };
+const SC = {
+  wand_meet: g => { const m = C.wandGet && C.wandGet(g, g.wandCur); if (!m) return {title: 'Дорога', bg: 'road', lines: [['n', 'Там, где виднелись люди, уже никого. Только примятая трава.']], choices: [{t: 'Дальше', go: 'map'}]};
+    const full = !C.MERC_ROOM(g), cls = clsW(m.hero.cls, m.hero.sex);
+    const lines = [['n', `У обочины ${fx(m.sex, 'сидит путник', 'сидит путница')} — ${cls}, котомка у ног. ${fx(m.sex, 'Он', 'Она')} поднимается навстречу отряду.`],
+      ['n', `${m.name}: «${m.say}»`]];
+    if (m.motive !== 'own') lines.push(['n', `${m.name}: «Иду, куда платят. Возьмёте — ${R.priceText(m.price)}, и я ваш${fx(m.sex, '', 'а')}».`]);
+    else lines.push(['n', `${m.name}: «Платы не прошу. Помогите с моим делом — и пойду с вами, куда скажете».`]);
+    if (g.wandLast) lines.push(['n', g.wandLast]);
+    return {title: m.name, bg: 'road', lines, choices: [
+      {t: m.motive === 'own' ? 'Позвать с собой (без платы, со своим делом)' : `Позвать с собой (${R.priceText(m.price)})`, if: g2 => !full && g2.purse >= m.price,
+        off: () => (full ? 'места в отряде нет' : 'не хватает серебра'), do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm && C.hireRoad(g2, mm)) { g2.wandCur = null; g2.wandLast = null; return 'map'; } return 'wand_meet'; }},
+      {t: 'Пожелать доброго пути', do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm) mm.at = {loc: null, until: (g2.day || 1) + 3}; g2.wandCur = null; g2.wandLast = null; return 'map'; }}]}; },
+  wand_saved: g => { const m = C.wandGet && C.wandGet(g, g.wandCur); if (!m) return {title: 'После боя', bg: 'road', lines: [['n', 'Тот, за кого вступились, исчез, пока вы перевязывались.']], choices: [{t: 'Дальше', go: 'map'}]};
+    const full = !C.MERC_ROOM(g);
+    return {title: m.name, bg: 'road', lines: [['n', `${m.name}, ${clsW(m.hero.cls, m.hero.sex)}, утирает кровь с лица и садится прямо на землю.`],
+        ['n', `${m.name}: «Ещё бы немного — и всё. Должн${fx(m.sex, 'ик', 'ица')} я вам. ${m.goal ? m.goal + ' ' : ''}Возьмёте с собой — пойду без платы за наём, долг платежом красен».`]],
+      choices: [{t: 'Взять с собой', if: () => !full, off: () => 'места в отряде нет', do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm) { mm.price = 0; mm.saved = 1; C.hireRoad(g2, mm); } g2.wandCur = null; return 'map'; }},
+        {t: 'Отпустить с миром', do: g2 => { const mm = C.wandGet(g2, g2.wandCur); if (mm) { mm.owe = 1; mm.at = {loc: null, until: (g2.day || 1) + 5}; } g2.wandCur = null; return 'map'; }}]}; }};
+Object.values(C.CAMPS).forEach(camp => { if (camp.map && camp.map.hex) Object.keys(SC).forEach(k => { if (!camp.scenes[k]) camp.scenes[k] = SC[k]; }); });
+/* спасённый в драке путник — по умыслу (долг), плату-жалованье не берёт */
+{ const hr0 = C.hireRoad; if (hr0) C.hireRoad = function (g, m) { const ok = hr0.apply(this, arguments); try { if (ok && m && m.saved) { const h = (g.mercs || []).find(x => x.mercId === m.id); if (h) h.payWay = 'own'; } } catch (e) {} return ok; }; }
+/* знак на горизонте: «люди с делом» — иногда путник; «драка» — иногда путник в беде */
+if (W && W.step && W.markAt && C.wandOnRoad) { const st0 = W.step; W.step = function (g, cell, isLast) {
+  try { const m = W.markAt(g, cell); if (m && !m.kept && !g.net && g.camp && C.CAMPS[g.camp].scenes.wand_meet) {
+      const roll = hsh((g.seed || 0) + '|' + m.id) % 100;
+      if (m.kind === 'job' && roll < K().MEET) { const w = pickRoad(g, m.id + 'w'); if (w) { g.marks = (g.marks || []).filter(x => x !== m); g.wandCur = w.id; g.wandLast = null; st0.apply(this, arguments); return {poi: 'wand_meet'}; } }
+      if (m.kind === 'fight' && roll < K().RESCUE && C.encounter) { const w = pickRoad(g, m.id + 'f'); const T = (W.T && (W.T[cell.t] || W.T.meadow)) || {};
+        let enc = null; for (let i = 0; w && i < 5 && !(enc && enc.battle); i++) enc = C.encounter(g, T.enc);
+        if (enc && enc.battle) { st0.apply(this, arguments); g.marks = (g.marks || []).filter(x => x !== m); g.wandCur = w.id;
+          enc.battle.win = 'wand_saved'; enc.battle.title = `Отбить ${fx(w.sex, 'путника', 'путницу')}`; 
+          if (T.word) enc.battle.place = T.word[0].toUpperCase() + T.word.slice(1);
+          enc.battle.field = enc.battle.field || C.fieldFor(T.enc === 'swamp' ? 'swamp' : (T.enc || 'forest'), C.isNight ? C.isNight(g) : false);
+          C.note(g, `Подойдя ближе, видите: ${w.name}, ${clsW(w.hero.cls, w.hero.sex)}, отбивается из последних сил. Медлить некогда.`);
+          return {enc}; } } } } catch (e) {}
+  return st0.apply(this, arguments); }; }
+/* не отбили — путник сгинул */
+if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) { const r = be0.apply(this, arguments);
+  try { if (spec && spec.win === 'wand_saved' && g.wandCur && r && !r.won && C.wandDrop) { const m = C.wandDrop(g, g.wandCur, 'fell'); if (m) C.note(g, `${m.name} так и остал${fx(m.sex, 'ся', 'ась')} лежать там, у дороги. Вы не успели.`); g.wandCur = null; } } catch (e) {}
+  return r; }; }
 })(typeof window !== 'undefined' ? window : globalThis);

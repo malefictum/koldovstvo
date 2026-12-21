@@ -29116,6 +29116,76 @@ C.mercWear = function (m, ids) {
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* wand_board.js */
+/* Колдовство — wand_board: путники вместо «наёмников в корчме». Без DOM.
+   Ник 21.12: «У нас все наёмники сидят в корчме — это нелогично. Они могут туда заходить по делу»; «в корчме могут быть
+   один-два таких путника, которые зашли передохнуть и потом ушли. Это те же, кого можно встретить в поле».
+   • Путники края — один список на главу (g.wand[camp].list, до C.WAND.N человек). Каждый либо отдыхает в корчме какого-то
+     города или села (at.loc, несколько дней), либо в дороге (at.loc = null) — тогда его можно встретить в поле
+     (знак на горизонте, folk_join.js) или отбить в драке. Отдохнул — ушёл в дорогу; походил — зашёл в другую корчму.
+   • В корчме за столом — только те путники, что сейчас здесь (не больше двух), и особые люди (свои ушедшие в путники,
+     ручные наёмники). Безымянной очереди «найма» больше нет.
+   • Двое из трёх — путники-наёмники (motive 'pay': плату любят, жалованье берут всегда); третий — со своим умыслом
+     (motive 'own': ищет родню, идёт к святому ключу, лесной человек смотрит мир) — идёт за так, но со своим делом.
+   • Ходы считаются лениво, от хеша (общий ГСЧ не тратится), при каждом взгляде на список.
+   Наружу: C.WAND (настройки), C.wandList(g), C.wandOnRoad(g), C.wandGet(g, id), C.wandDrop(g, id, why). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!R || !C || !C.CAMPS || !C.roadBoard || !C.makeRoadMerc) return;
+C.WAND = Object.assign({N: 8, NEAR: 5, INN: [2, 4], ROAD: [3, 9], OWN: 34, INN_MAX: 2}, C.WAND || {});
+const K = () => C.WAND;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const span = (a, k) => a[0] + hsh(k) % (a[1] - a[0] + 1);
+const GOAL = {
+  m: ['Брата ищу — ушёл на заработки и третий год ни слуху ни духу.', 'Иду к святому ключу: мать хворает, сказали — та вода поможет.', 'Отцу могилу ищу. Где-то в этих краях его схоронили чужие люди.',
+    'Лесной я, из самой чащи. Вышел людей посмотреть — да вот задержался.', 'Иду за тем, кто сжёг мой двор. Не тороплюсь — но иду.', 'Хочу море увидеть. Говорят, оно за краем всех дорог.'],
+  f: ['Сестру ищу — увели её, а куда, никто не скажет.', 'Иду к святому ключу: мать хворает, сказали — та вода поможет.', 'Лесная я, из чащи. Вышла посмотреть, как вы тут живёте, — а вы шумные.',
+    'От жениха немилого ушла. Иду куда глаза глядят — и, знаешь, не жалею.', 'Бабкину могилу ищу. Обещала ей прийти, да всё не могла.', 'Хочу море увидеть. Говорят, оно солёное, как слёзы, только веселее.']};
+const towns = g => { const cp = C.CAMPS[g.camp], N = (cp && cp.map && cp.map.nodes) || {};
+  const all0 = Object.keys(N).filter(id => /город|село/.test(N[id].kind || '')), all = all0.length >= 2 ? all0 : Object.keys(N).filter(id => /город|село|подворье|хутор|застава|стан|лагерь/.test(N[id].kind || ''));
+  /* в большом крае — ближние к отряду места (путники ходят там, где ходит отряд) */
+  try { const W = G.W, here = W && W.pos && W.pos(g), w = W && W.world && W.world(g); if (here && w && w.nodeAt && all.length > K().NEAR) {
+      const d = id => { const c = w.nodeAt[id]; return c ? W.dist(c, here) : 1e9; }; return all.slice().sort((a, b) => d(a) - d(b)).slice(0, K().NEAR); } } catch (e) {}
+  return all; };
+const ST = g => { g.wand = (g.wand && typeof g.wand === 'object') ? g.wand : {}; const P = g.wand[g.camp] = g.wand[g.camp] || {list: [], seq: 0}; return P; };
+function spawn(g, P, i) {
+  let m = C.makeRoadMerc(g); for (let i = 0; i < 4 && /^(Смеяна)$/.test(m.name); i++) m = C.makeRoadMerc(g); // имя ручной героини — не у случайного путника
+  const key = (g.seed || 0) + '|' + g.camp + '|w|' + (++P.seq);
+  m.wand = 1; m.id = 'wand_' + g.camp + '_' + P.seq; m.motive = hsh(key + 'mo') % 100 < K().OWN ? 'own' : 'pay';
+  if (m.motive === 'own') { m.price = 0; const L = GOAL[m.sex === 'f' ? 'f' : 'm']; m.goal = L[hsh(key + 'g') % L.length]; m.say = m.goal; }
+  const T = towns(g), d = g.day || 1;
+  if (T.length && hsh(key + 'st') % 2) m.at = {loc: T[hsh(key + 't') % T.length], until: d + span(K().INN, key + 'iu')};
+  else m.at = {loc: null, until: d + span(K().ROAD, key + 'ru')};
+  m.key = key; return m;
+}
+/* ходы: отдохнул — в дорогу; походил — в корчму (не в ту же) */
+function step(g, m) { const T = towns(g); let n = 0;
+  while (m.at && m.at.until < (g.day || 1) && n++ < 20) { const k = m.key + '|' + m.at.until;
+    if (m.at.loc) m.at = {loc: null, until: m.at.until + span(K().ROAD, k + 'r')};
+    else { const opts = T.filter(t => t !== m.last); const to = opts.length ? opts[hsh(k + 't') % opts.length] : (T[0] || null);
+      m.last = to; m.at = to ? {loc: to, until: m.at.until + span(K().INN, k + 'i')} : {loc: null, until: m.at.until + span(K().ROAD, k + 'r2')}; } } }
+C.wandList = function (g) {
+  if (!g || !g.camp || !C.CAMPS[g.camp]) return [];
+  const P = ST(g); P.list = P.list.filter(m => m && !m.gone);
+  while (P.list.length < K().N) P.list.push(spawn(g, P, P.list.length));
+  P.list.forEach(m => step(g, m)); return P.list;
+};
+C.wandOnRoad = g => C.wandList(g).filter(m => m.at && !m.at.loc);
+C.wandGet = (g, id) => C.wandList(g).find(m => m.id === id) || null;
+C.wandDrop = function (g, id, why) { const P = ST(g), m = P.list.find(x => x.id === id); if (m) { m.gone = why || 1; P.list = P.list.filter(x => x !== m); } return m; };
+/* корчма: только те, кто сейчас здесь; безымянную очередь найма — прочь (особых людей оставляют следующие обёртки) */
+{ const rb0 = C.roadBoard; C.roadBoard = function (g) { const offs = rb0.apply(this, arguments);
+  try { if (K().off) return offs;
+    const keep = (offs || []).filter(x => x && !/^road_/.test(String(x.id || '')));
+    const here = C.wandList(g).filter(m => m.at && m.at.loc === g.loc).slice(0, K().INN_MAX);
+    return keep.concat(here.filter(m => !keep.some(x => x.id === m.id))); } catch (e) { return offs; } }; }
+/* наняли путника — из списка вон; как он берёт плату — по своему умыслу */
+{ const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const n = (g.mercs || []).length, ok = hr0.apply(this, arguments);
+  try { if (ok && m && m.wand && (g.mercs || []).length > n) { const h = g.mercs[g.mercs.length - 1]; h.wandJoin = 1; h.payWay = m.motive === 'own' ? 'own' : 'pay'; if (m.goal) h.goal = m.goal; C.wandDrop(g, m.id, 'hired'); } } catch (e) {}
+  return ok; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* loot.js */
 /* Колдовство — добыча с поля боя. Без DOM.
    С разбойников и прочих людей — их оружие, доспех, кошели и побрякушки; со зверей — шкуры, клыки, железы;
@@ -36675,7 +36745,7 @@ C.compLoyal = function (g, h) {
   h.loyal = true; h.askDone = true; h.bond = 3; h.bondAcc = 0;
   const key = (R.CLASSES[h.cls] || {}).key || 'con'; h.stats[key] = Math.min(20, (h.stats[key] || 10) + 1); h.loyalStat = key;
   const back = Math.round((h.hirePrice || 0) / 2 / 10) * 10; if (back) g.purse += back;
-  C.note(g, `${h.name}: «${C.compSay(g, h, 'Этого я не забуду, {a}, до самой смерти. Отныне я с вами не за серебро, а по дружбе.')}»${back ? ` И отдаёт назад ${R.priceText(back)} из своей платы.` : ''} ${(C.STAT_NAME || {})[key] ? cap(sx(h, `[он|она] будто расправил[|а] плечи: ${C.STAT_NAME[key].toLowerCase()} +1.`)) : ''}`.trim());
+  C.note(g, `${h.name}: «${C.compSay(g, h, wFree(g, h) ? 'Этого я не забуду, {a}, до самой смерти. Отныне я с вами не за серебро, а по дружбе.' : 'Этого я не забуду, {a}, до самой смерти. Плату беру, как уговорено, — но иду с вами теперь не только за неё.')}»${back ? ` И отдаёт назад ${R.priceText(back)} из своей платы.` : ''} ${(C.STAT_NAME || {})[key] ? cap(sx(h, `[он|она] будто расправил[|а] плечи: ${C.STAT_NAME[key].toLowerCase()} +1.`)) : ''}`.trim());
 };
 
 /* ---------- уход ---------- */
@@ -36709,7 +36779,7 @@ C.bondText = function (h) {
   let t = `Нрав: ${h.sex === 'f' ? N.f : N.n} — ${N.d}. К вам: ${h.loyal ? sx(h, 'вер[ен|на] отряду — служит не за серебро, а за дружбу') : sx(h, C.BOND_RU[h.bond])}.`;
   if (h.ask && !h.ask.job && !h.askDone) t += sx(h, ' Есть у [него|неё] к вам своя просьба.');
   else if (h.ask && h.ask.job && !h.loyal && !h.askDone) t += sx(h, ` Ждёт, что вы поможете [ему|ей] с [его|её] делом${h.ask.dl && h.ask.left == null ? ` — до ${h.ask.dl}-го дня` : ''}.`);
-  if (!h.loyal) t += ` Жалованье — ${R.priceText(C.wageOf(h))} в неделю.`;
+  if (!wFree(null, h)) t += h.loyal ? ' Плату берёт, как уговорено, — денежки любит.' : ` Жалованье — ${R.priceText(C.wageOf(h))} в неделю.`;
   return t;
 };
 
@@ -36758,8 +36828,10 @@ if (C.dailyMeal) { const dm0 = C.dailyMeal; C.dailyMeal = function (g) { const r
   if (g && g.heroes) C.wageTick(g); return r; }; }
 /* жалованье: раз в неделю наёмник просит плату; не заплатили — ворчит, а там и уйдёт. Верному — не нужно */
 C.wageOf = h => Math.round((100 + 60 * (h.level || 1)) / 10) * 10;
-C.wageDue = (g, h) => !h.loyal && h.wageDay != null && g.day - h.wageDay >= 7;
-C.wageTick = function (g) { ensure(g).forEach(h => { if (h.loyal) return; if (h.wageDay == null) { h.wageDay = g.day; return; }
+/* кто платы не берёт: по умолчанию — верный; folk_join.js (Ник 21.12) уточняет — C.wageFree(g, h) */
+const wFree = (g, h) => (C.wageFree ? C.wageFree(g, h) : !!h.loyal);
+C.wageDue = (g, h) => !wFree(g, h) && h.wageDay != null && g.day - h.wageDay >= 7;
+C.wageTick = function (g) { ensure(g).forEach(h => { if (wFree(g, h)) return; if (h.wageDay == null) { h.wageDay = g.day; return; }
   const late = g.day - h.wageDay - 7; if (late < 0) return;
   if (late === 0) { const P = WAGE_ASK[h.nrav] || WAGE_ASK.chestny, wk = Math.floor(g.day / 7), L = P.concat(h.bond >= 2 ? WAGE_ASK.warm : h.bond <= -1 ? WAGE_ASK.cold : []);
     C.note(g, `${h.name}: «${C.compSay(g, h, L[ahash(h.id + '|' + wk) % L.length])}» Жалованье: ${R.priceText(C.wageOf(h))}.`); }
@@ -53740,7 +53812,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612210827"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612210827"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612210827"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612210827"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612210827"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612210902"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612210902"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612210902"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612210902"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612210902"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
