@@ -3078,6 +3078,17 @@ const LATE = {chestny: 'Не успели мы, {a}. Вы обещали — я 
   nabozhny: 'Не успели, {a}. Значит, Око судило иначе. Но мне горько.', star: 'Поздно, {a}. Время что река: назад не течёт, и что унесло, того уже не догнать.', lihoy: 'Проспали мы моё дело, {a}! Эх… А я-то всё ждал[|а], что вот-вот пойдём. Да что теперь кулаками махать после драки.', trus: 'Не успели… Я ведь так и знал[|а], что не успеем. Со мной всегда так: чего ждёшь, то приходит слишком поздно.'};
 const CLOSED = {chestny: 'Только теперь, после того дела, вспоминать об этом не стыдно.', zhadny: 'Но то дело мы с вами закрыли, и счёт сошёлся.', nabozhny: 'Только теперь, после того что вы сделали, мне легче об этом молиться.',
   star: 'Но деды теперь спокойны — после того, что мы сделали.', lihoy: 'Зато как мы тогда управились, а? Любо вспомнить!', trus: 'Только теперь мне уже не так страшно об этом вспоминать.'};
+/* своё дело, в котором отряд отказал или не успел: помнит, не простил до конца (Ник 21.12: личные дела должны отзываться в разговорах) */
+const SPURNED = {chestny: 'Только дело то так и осталось несделанным. Я не в обиде — но и не забыл[|а].', zhadny: 'А дело моё вы тогда бросили. Я счёт помню, {a}.', nabozhny: 'А дела моего вы не сделали. Я за вас молюсь — но горько мне.',
+  star: 'А дело то так и лежит. Деды не любят несделанного.', lihoy: 'Эх, а ведь могли тогда управиться! Ладно, кто старое помянет…', trus: 'А дело моё… ну, не вышло, и ладно. Я ведь не жалуюсь. Почти.'};
+/* о товарище по отряду: как с его личным делом */
+const ABOUT_DONE = ['И {t:он|она} теперь другой — с тех пор как мы помогли {T_d} с {t:его|её} делом, будто груз с плеч.', 'Видел[|а], как {T} повеселел{t:|а}, когда мы {t:его|её} дело справили? То-то.', '{T} того дела не забудет. И я не забуду, что мы за {t:него|неё} встали.'];
+const ABOUT_OPEN = ['Только {t:его|её} своё дело грызёт — видно же. Помочь бы.', 'А {T} всё о своём думает. Ночами не спит, я слышу.', 'Дело у {T_g} своё есть, тяжёлое. Не тяни с ним, {a}.'];
+const ABOUT_HURT = ['Только {t:он|она} на нас в обиде — за то дело, что мы не сделали. Молчит, а видно.', 'А {T} с тех пор, как мы отказали {t:ему|ей}, будто чужой у костра.', 'Помнишь, что {T} просил{t:|а}? Мы не помогли. Такое не забывается.'];
+const aboutDeed = (g, t, salt) => { if (!t || t.kind !== 'merc' || !t.mt || !t.mt.asks) return ''; const A = t.mt.asks, ks = ASK_KEYS.filter(k => A[k]), d = dayOf(g);
+  if (ks.some(k => A[k].st === 'open' || A[k].st === 'offer')) return pickH(ABOUT_OPEN, salt + 'ao');
+  if (ks.some(k => (A[k].st === 'no' || A[k].st === 'late') && d - (A[k].dayNo || A[k].doneDay || d) <= 40)) return pickH(ABOUT_HURT, salt + 'ah');
+  if (ks.some(k => A[k].st === 'done')) return pickH(ABOUT_DONE, salt + 'ad'); return ''; };
 const PENDING = {chestny: 'А дело то ждёт — вы обещали, я помню.', zhadny: 'А моё дело всё ещё ждёт, {a}, — я считаю дни.', nabozhny: 'А дело моё ждёт. Я молюсь, чтоб успели.',
   star: 'А дело то ждёт, и деды ждут.', lihoy: 'А дело-то стоит, {a}! Когда пойдём?', trus: 'А дело моё… вы же не забыли, правда?'};
 
@@ -3507,12 +3518,12 @@ const answerRaw = (g, h, hero, q) => {
     if (P) { const M = mtOf(h); V = pieceVars(g, h, Qd.piece); piece = Qd.piece;
       if (M.open.includes(Qd.piece) && !nq) { // кусок уже открыт (в просьбе или раньше) — коротко, и как теперь с этим делом
         raw = pickH(REPEAT[nr], salt).replace('{short}', P.short || gist(P.t)); const A = askOfSlot(h, Qd.piece);
-        extra = M.closed[Qd.piece] ? CLOSED[nr] : A && A.st === 'open' ? PENDING[nr] : '';
+        extra = M.closed[Qd.piece] ? CLOSED[nr] : A && A.st === 'open' ? PENDING[nr] : A && (A.st === 'no' || A.st === 'late') ? SPURNED[nr] : '';
         return {raw: extra ? raw + ' ' + extra : raw, mood: 'plain', V, piece, known: 1, gist: P.short || gist(P.t)}; }
       raw = P.t; mood = Qd.piece >= 2 ? 'sad' : mood; return {raw: nq ? pickH(namedAns(nq, b), salt) || raw : raw, mood, V, piece, gist: P.short, tp: q.base + ':' + (P.hook || 'news')}; } }
   if (nq) { raw = pickH(namedAns(nq, b), salt); if (raw) return {raw, mood: (nq && nq.mood) || mood, V, tp: q.base}; }
   if (!N && C.mtBio) { const bio = C.mtBio(g, h, q.base, b, salt, {seedOf, pickH, hsh, nameFor, decl, REL, storyVars, mercs, mtOf}); if (bio) return Object.assign({mood: q.base === 'strah' ? 'sad' : mood, V: {}, tp: q.base}, bio); }
-  if (q.base === 'about') return aboutRaw(g, h, hero, q.tgt, salt);
+  if (q.base === 'about') { const r = aboutRaw(g, h, hero, q.tgt, salt); try { const x = r && r.tp !== 'about:clash' ? aboutDeed(g, q.tgt, salt) : ''; if (x && r.raw) r.raw = r.raw + ' ' + x; } catch (e) {} return r; }
   if (q.base === 'trev') { const k = trevKind(g, h); if (k) { const T = C.MT_TREV[k], P = T[nr] && (hsh(salt + k) % 3 || !T.any) ? T[nr] : T.any || T[nr];
       if (k === 'dead') { const d = recentDead(g); V.x = Object.assign(decl(d.n, d.sex), {sex: d.sex}); }
       return {raw: pickH(P, salt + k + (g.day || 0)), mood: T.m || 'sad', V, ev: k, tp: 'trev:' + k}; } }

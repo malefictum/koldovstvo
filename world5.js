@@ -15639,6 +15639,157 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
   return sc; };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* merc_past.js */
+/* Колдовство — merc_past: личные дела наёмников звучат в бубнёже у костра, в дороге и в корчме. Без DOM.
+   Ник 21.12: «сделай, чтобы личные дела влияли на диалоги и бубнёж напарников — ведь у них есть какая-то история».
+   У каждого наёмника (ручного и сгенерированного) есть история из четырёх кусков (h.mt.story) и просьбы на ступенях
+   (h.mt.asks: offer → open → done | no | late). Здесь из них растут беседы — той же очередью и тем же окном, что w2_banter:
+   • дело ждёт (offer/open) — хозяин дела тревожится вслух, товарищ отвечает по своему нраву (или герой, если наёмник один);
+   • дело сделано — облегчение и благодарность, раз; спустя время — тёплое воспоминание, раз;
+   • отказали или не успели — горечь; товарищ то утешает, то укоряет отряд; ещё раз через пару недель — тише;
+   • товарищ спрашивает об открытом куске истории («а правда, что…») — хозяин отвечает коротко.
+   Каждый повод — один раз (кроме «ждёт»: не чаще раза в C.MPAST.GAP дней на дело). Пределы бубнёжа общие (C.BANTER.DAY/PEND).
+   Наружу: C.MPAST (настройки, off), C.mpastTry(g, topic). */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!C || !C.CAMPS || !C.banterTry) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const pick = (a, k) => a[hsh(k) % a.length];
+C.MPAST = Object.assign({off: false, P: 45, GAP: 5, FRESH: 20, TOPICS: ['camp', 'inn', 'road', 'win', 'town', 'weather']}, C.MPAST || {});
+const K = () => C.MPAST;
+const KEYS = ['tov', 'drug', 'b3', 'nev'], SLOT = {tov: 0, drug: 1, b3: 2, nev: 3};
+const isMerc = h => h && h.kind === 'merc';
+const live = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const heroes = g => (g && g.heroes && C.alive ? C.alive(g).filter(h => !isMerc(h)) : []);
+const nrOf = h => (isMerc(h) && C.NRAV && C.NRAV[h.nrav] ? h.nrav : null);
+const decl = (n, sex) => (C.Q && C.Q.decl ? C.Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
+const sexF = (t, sex, rx) => t.replace(rx, (_, m, f) => (sex === 'f' ? f : m));
+const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const subOf = h => { if (isMerc(h)) { const N = (C.NRAV && C.NRAV[h.nrav]) || null, pp = (R.PEOPLES || {})[h.people] || null;
+    return [N ? (h.sex === 'f' ? N.f : N.n) : '', pp ? (h.sex === 'f' ? pp.f : pp.name).toLowerCase() : ''].filter(Boolean).join(', '); }
+  const c = (R.CLASSES || {})[h.cls], pp = (R.PEOPLES || {})[h.people] || null;
+  return [c && c.name ? c.name.toLowerCase() : '', pp ? (h.sex === 'f' ? pp.f : pp.name).toLowerCase() : ''].filter(Boolean).join(', '); };
+/* {A} {B} — имена (A — хозяин дела), {A_d} — падеж; [м|ж] — пол говорящего, <м|ж> — пол того, к кому обращается,
+   ^м|ж^ — пол хозяина дела (A); {s} — кусок его истории коротко; {S} — с большой буквы */
+const fill = (g, raw, who, other, P, s) => {
+  let t = String(raw).replace(/\{([AB])(?:_([ngdaip]))?\}/g, (_, k, c) => { const h = P[k]; return !h ? '' : c ? (decl(h.name, h.sex)[c] || h.name) : h.name; })
+    .replace(/\{s\}/g, s || '').replace(/\{S\}/g, cap(s || ''));
+  t = sexF(t, P.A.sex, /\^([^|^]*)\|([^^]*)\^/g); t = sexF(t, other ? other.sex : 'm', /<([^|<>]*)\|([^<>]*)>/g);
+  t = isMerc(who) && C.compSay ? C.compSay(g, who, t) : sexF(t.replace(/\{a\}/g, ''), who.sex, /\[([^|\]]*)\|([^\]]*)\]/g);
+  return t.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?…])/g, '$1').replace(/,\s*([.!?…])/g, '$1').trim();
+};
+
+/* ---------- слова ---------- */
+/* тревога о деле — по роду дела */
+const WORRY = {
+  missing: ['Не идёт у меня из головы {s}. Живы ли, где…', 'Всё гляжу на дорогу — вдруг кто знакомый. {S} — не отпускает это.'],
+  retrieve: ['Та вещь мне покоя не даёт. {S}. Пока не верну — сам[|а] не [свой|своя].', 'Без той вещи будто полу себя оставил[|а] в чужих руках.'],
+  deliver: ['Долг на мне висит, {B}. Не люблю долгов — спать мешают.', 'Отнести бы своё, куда обещал[|а]. Обещанное камнем на плечах лежит.'],
+  message: ['Весть бы передать своим. А то думают там невесть что.', 'Свои ждут слова от меня. Каждый день ждут, я знаю.'],
+  bandits: ['Ходят ещё по дорогам те, о ком я говорил[|а]. Как вспомню — рука к оружию сама тянется.', 'Пока они живы и гуляют — мне покоя нет. {S}.'],
+  haunt: ['Могила та мне снится. Не по-людски там всё оставлено.', '{S}. Надо бы туда сходить. Сил набраться — и сходить.'],
+  hunt: ['Зверь тот ещё ходит, {B}. Я его во сне вижу.', 'Пока тот зверь жив — у меня руки чешутся. Да и страшно, если честно.'],
+  clear: ['То место не отпускает. Нечисто там, и мне туда надо.', '{S}. Место то вычистить бы — тогда и мне полегчает.'],
+  herbs: ['Травку бы ту найти. Не для себя — для своих.', 'Каждый луг глазами прочёсываю — вдруг та самая трава.'],
+  cure: ['Хворь та у меня перед глазами. Помочь бы, пока не поздно.', 'Болит у меня за своих, {B}. {S}.'],
+  any: ['Всё о своём думаю. {S}.', 'Дело у меня своё есть, {B}. Тянет оно меня, как камень на шее.']};
+/* ответ товарища на тревогу — по его нраву; hero — герой */
+const W_REPLY = {
+  chestny: ['Сделаем. Раз обещано — значит, сделаем. Ты не <один|одна>.', 'Не грызи себя. Скажи командиру прямо — люди у нас честные.'],
+  zhadny: ['Дело делом, а платить за него кто будет? Шучу, шучу. Поможем.', 'Своё дело — святое. Только за даром не надрывайся, слышишь?'],
+  nabozhny: ['Я за тебя помолюсь. А там и Око управит.', 'Не печалься. Свет видит, кто чего ждёт.'],
+  star: ['Деды говорили: своё дело ночью спать не даёт, пока не сделаешь. Сделаем.', 'Духам поклонимся — и пойдём. Не трусь.'],
+  lihoy: ['Да брось! Пойдём — и всё разнесём. Ты только скажи куда.', 'Эх, мне бы такое дело! Возьмёшь меня с собой — не пожалеешь.'],
+  trus: ['Ох… я бы на твоём месте тоже не спал[|а]. Но ты не бойся. Ну, то есть… я с тобой.', 'Страшно это — своё дело на душе носить. Я понимаю, правда.'],
+  hero: ['Помню, {A}. Дойдёт и до твоего дела — слово даю.', 'Не тревожься. Отряд своих не бросает.']};
+const W_END = ['Спасибо. Легче, когда скажешь вслух.', 'Ладно. Поживём — сделаем.', 'Хорошо, что ты рядом, {B}.', 'Угу. Пошли спать, а то я до утра проговорю.'];
+/* дело сделано: облегчение */
+const DONE = ['Знаешь, {B}, я впервые за долгое время спал[|а] без снов. Спасибо вам за то дело.', 'Как гора с плеч. Столько лет носил[|а] это в себе — а теперь будто и не так больно.', 'Я всё думаю о том, что мы сделали. Не думал[|а], что чужие люди за моё возьмутся.'];
+const D_REPLY = {
+  chestny: ['Мы не чужие. Сказано — сделано.', 'Так и должно быть. Ты бы для любого из нас сделал[|а] то же.'],
+  zhadny: ['Ну вот, а ты боял^ся|ась^. Теперь с тебя чарка. Две.', 'Хорошее дело — оно и без платы окупается. Иногда.'],
+  nabozhny: ['Свет управил. И мы немножко.', 'Слава Оку. Вижу — ты светлее стал^|а^.'],
+  star: ['Деды довольны, я чую. И ты спи спокойно.', 'Вот и правильно. Долги — живым, покой — мёртвым.'],
+  lihoy: ['А как мы тогда, а?! Ещё такое дело — и я сам[|а] попрошусь!', 'Ха! Говорил[|а] же — управимся!'],
+  trus: ['Я рад[|а] за тебя. Честно. Хоть и страху натерпел[ся|ась] тогда.', 'Видишь — всё обошлось. Я так и думал[|а]. Ну, почти так.'],
+  hero: ['Ты своё заслужил{A_x}, {A}. Отряд своих не бросает.', 'Рад[|а], что смогли. Это и наше дело было.']};
+const MEMO = [['А помнишь то дело, {B}? Я иногда вспоминаю — и тепло становится.', 'Как не помнить. Ты тогда первый раз улыбнул^ся|ась^ по-настоящему.'], ['С той поры, как мы моё дело справили, я по-другому на вас смотрю. Своими.', 'Своими и есть. Куда ж ты от нас денешься.']];
+/* отказали или не успели */
+const HURT = ['Я ведь просил[|а] тогда. Один раз в жизни просил[|а].', '{S}. Я думал[|а], вы поможете. Ну, видно, не судьба.', 'Не держу зла, {B}. Только помню. Это разное.'];
+const H_REPLY = {
+  chestny: ['Мы тебя подвели. Я это скажу и командиру — прямо в глаза.', 'Обещанное надо делать. Тут ты прав^|а^, и спорить нечего.'],
+  zhadny: ['Ну, дело-то твоё было, не отрядное. Не всё в жизни выходит.', 'Обидно, понимаю. Но кто ж знал, как обернётся.'],
+  nabozhny: ['Прости им. Око прощает — и ты прости.', 'Я за твоё дело помолюсь. Может, ещё не поздно.'],
+  star: ['Несделанное ходит следом, как тень. Деды так говорили.', 'Нехорошо вышло. Духи такое помнят.'],
+  lihoy: ['Да плюнь! Хочешь — вдвоём сходим, без них.', 'Эх… надо было тогда сразу идти, не раздумывать.'],
+  trus: ['Может, оно и к лучшему? Там, небось, страшно было… Прости. Глупость сказал[|а].', 'Ты не сердись на них. Ладно? А то мне не по себе.'],
+  hero: ['Ты прав{A_x}, {A}. Мы тебя подвели. Я это помню.', 'Не вышло тогда. Если можно ещё что-то сделать — скажи.']};
+const HURT2 = ['Ладно. Что было, то было. Я уже почти не думаю об этом.', 'Знаешь, я простил[|а]. Не забыл[|а] — но простил[|а].'];
+/* «а правда, что…» — о куске истории */
+const ASK_S = ['{A}, ты тут как-то рассказывал^|а^ про своё… про прошлое. Не жалеешь, что рассказал^|а^?', 'Слышь, {A}, я всё думаю про то, что ты говорил^|а^ у костра. Про своих.', 'Не сердись, {A}, но я слышал[|а], как ты командиру про своё рассказывал^|а^. Тяжело тебе было?'];
+const ASK_A = ['{S}. Нет, не жалею. Вам — можно.', 'Было. {S}. Было и прошло — ну, почти прошло.', '{S}. Только не люблю я об этом у костра. Давай о другом.'];
+const ASK_R = ['Прости. Не хотел[|а] бередить.', 'Понял[|а]. Молчу.', 'Ладно. Только знай — я рядом, если что.'];
+
+/* ---------- поводы ---------- */
+const memOf = g => { const m = g.mpast = (g.mpast && typeof g.mpast === 'object') ? g.mpast : {}; return m; };
+const storyShort = (g, h, slot) => { try { const S = C.mtStory ? C.mtStory(g, h) : []; const p = S[slot]; return p ? (p.short || '').replace(/[.…!]+$/, '') : ''; } catch (e) { return ''; } };
+const kindOf = a => (a && a.kind && WORRY[a.kind] ? a.kind : 'any');
+function events(g) {
+  const ms = live(g), day = g.day || 1, mem = memOf(g), out = [];
+  ms.forEach(m => { const A = (m.mt && m.mt.asks) || {};
+    KEYS.forEach(k => { const a = A[k]; if (!a || typeof a !== 'object') return; const id = m.id + '|' + k;
+      if (a.st === 'open' || a.st === 'offer') { if (day - (mem['w|' + id] || -99) >= K().GAP) out.push({ev: 'worry', m, a, k, key: 'w|' + id, w: 2}); }
+      else if (a.st === 'done') {
+        if (!mem['d|' + id] && day - (a.doneDay || day) <= K().FRESH) out.push({ev: 'done', m, a, k, key: 'd|' + id, w: 4});
+        else if (mem['d|' + id] && !mem['m|' + id] && day - (a.doneDay || day) >= 10) out.push({ev: 'memo', m, a, k, key: 'm|' + id, w: 1}); }
+      else if (a.st === 'no' || a.st === 'late') {
+        if (!mem['h|' + id]) out.push({ev: 'hurt', m, a, k, key: 'h|' + id, w: 3});
+        else if (!mem['h2|' + id] && day - mem['h|' + id] >= 14) out.push({ev: 'hurt2', m, a, k, key: 'h2|' + id, w: 1}); } });
+    const M = m.mt || {}; (M.open || []).forEach(slot => { const key = 'q|' + m.id + '|' + slot; if (!mem[key] && ms.length > 1) out.push({ev: 'ask', m, slot, key, w: 1}); }); });
+  return out;
+}
+const partner = (g, m, salt) => { const o = live(g).filter(x => x !== m); if (o.length) return o[hsh(salt + 'p') % o.length];
+  const hs = heroes(g); return hs.length ? hs[hsh(salt + 'h') % hs.length] : null; };
+const ofNr = (T, b, salt) => pick(T[isMerc(b) ? (nrOf(b) || 'chestny') : 'hero'] || T.chestny, salt);
+function lines(g, e, b, salt) {
+  const s = e.slot != null ? storyShort(g, e.m, e.slot) : storyShort(g, e.m, SLOT[e.k]);
+  const L = [];
+  if (e.ev === 'worry') { const ws = WORRY[kindOf(e.a)].filter(x => s || !/\{[sS]\}/.test(x)); L.push(['a', pick(ws.length ? ws : WORRY.any.filter(x => !/\{[sS]\}/.test(x)).concat(['Дело у меня своё есть. Тянет оно меня, как камень на шее.']), salt + 'w')], ['b', ofNr(W_REPLY, b, salt + 'r')]);
+    if (hsh(salt + 'e') % 2) L.push(['a', pick(W_END, salt + 'e2')]); }
+  else if (e.ev === 'done') { const ds = DONE.filter(x => s || !/\{[sS]\}/.test(x)); L.push(['a', pick(ds, salt + 'd')], ['b', ofNr(D_REPLY, b, salt + 'dr')]); }
+  else if (e.ev === 'memo') { const mm = pick(MEMO, salt + 'm'); L.push(['a', mm[0]], ['b', mm[1]]); }
+  else if (e.ev === 'hurt') { const hs = HURT.filter(x => s || !/\{[sS]\}/.test(x)); L.push(['a', pick(hs, salt + 'h')], ['b', ofNr(H_REPLY, b, salt + 'hr')]); }
+  else if (e.ev === 'hurt2') L.push(['a', pick(HURT2, salt + 'h2')]);
+  else if (e.ev === 'ask') { if (!s || !isMerc(b)) return null; L.push(['b', pick(ASK_S, salt + 'q')], ['a', pick(ASK_A, salt + 'qa')], ['b', pick(ASK_R, salt + 'qr')]); }
+  return L.map(l => [l[0], l[1].replace(/\{A_x\}/g, e.m.sex === 'f' ? 'а' : '')]);
+}
+const pendN = g => (g.compBanter || []).filter(x => !x.mid).length;
+C.mpastTry = function (g, topic, o) {
+  o = o || {};
+  try {
+    if (K().off || (C.BANTER && C.BANTER.off) || !g || !g.heroes || !heroes(g).length || !live(g).length) return null;
+    if (!o.force && !K().TOPICS.includes(topic)) return null;
+    const s = g.w2ban = (g.w2ban && typeof g.w2ban === 'object') ? g.w2ban : {}; if (s.day !== g.day) { s.day = g.day; s.n = 0; }
+    if (!o.force && ((s.n || 0) >= C.BANTER.DAY || pendN(g) >= C.BANTER.PEND)) return null;
+    const salt = ['mp', g.seed || 0, g.day, g.time || 0, g.loc || '', topic, s.cnt || 0].join('|');
+    const ev = events(g); if (!ev.length) return null;
+    if (!o.force && hsh(salt) % 100 >= K().P + (ev.some(e => e.ev === 'done' || e.ev === 'hurt') ? 25 : 0)) return null;
+    const sum = ev.reduce((a, e) => a + e.w, 0); let x = hsh(salt + 'pk') % sum, e = ev[0]; for (const c of ev) { x -= c.w; if (x < 0) { e = c; break; } }
+    const b = e.ev === 'hurt2' ? (partner(g, e.m, salt) || heroes(g)[0]) : partner(g, e.m, salt); if (!b) return null;
+    const L = lines(g, e, b, salt); if (!L || !L.length) { memOf(g)[e.key] = g.day || 1; return null; }
+    const P = {A: e.m, B: b};
+    const items = L.map((l, i) => { const who = l[0] === 'a' ? e.m : b, other = l[0] === 'a' ? b : e.m;
+      return {from: who.name, face: who.portrait || '', sex: who.sex, sub: subOf(who), text: fill(g, l[1], who, other, P, /\{[sS]\}/.test(l[1]) ? (e.slot != null ? storyShort(g, e.m, e.slot) : storyShort(g, e.m, SLOT[e.k])) : ''), up: null, day: g.day, ban: 'mp:' + e.ev, mid: i > 0, hero: !isMerc(who)}; });
+    g.compBanter = (g.compBanter || []).concat(items); items.forEach(it => C.note(g, `${it.from}: «${it.text}»`));
+    memOf(g)[e.key] = g.day || 1; s.n = (s.n || 0) + 1; s.last = g.day; s.cnt = (s.cnt || 0) + 1; s.total = (s.total || 0) + 1;
+    return {ev: e.ev, items};
+  } catch (err) { return null; }
+};
+/* перед обычной беседой — сперва своё, если есть что сказать */
+{ const bt0 = C.banterTry; C.banterTry = function (g, topic, o) { if (!(o && o.X)) { const r = C.mpastTry(g, topic, o); if (r) return {id: 'mp:' + r.ev, topic, items: r.items}; } return bt0.apply(this, arguments); }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* smeyana.js */
 /* Колдовство — smeyana: Смеяна, лучница из сожжённого Заречья. Наёмница Вечного мира, которую написала Веда (Ник 21.12:
    «создать мага и найти потом наёмницу — не копию Веды, а твоё творение с твоими мыслями… поселить в какой-то таверне.
@@ -15661,40 +15812,49 @@ const TH = (n, a, g, sex) => ({n, a, g, sex: sex || 'm'});
 const KIN = (rel, n, sex) => Object.assign([rel], {n, sex});
 
 /* ---------- разговоры по душам ---------- */
+const CUR = {g: null};
 const SPEC = {keys: [KEY], nrav: 'chestny', pref: {pryamo: 1, shut: 0.75, delo: 0.5, hval: -0.25, osad: -0.5},
-  make() {
+  make(g) {
+    const me = g && (g.mercs || []).find(m => m && m.name === FIX.name && m.portrait === FIX.face), A = (me && me.mt && me.mt.asks) || {};
+    const st = k => (A[k] && A[k].st) || '', done = k => st(k) === 'done', spurn = k => st(k) === 'no' || st(k) === 'late';
     const intro = {lo: 'Ну, спрашивай, {a}. Я не кусаюсь — разве что смеюсь громко.',
       hi: 'Садись ближе, {a}. С тобой и помолчать хорошо, а поговорить — ещё лучше.',
       top: '{a}, свет мой. Спрашивай что хочешь — от тебя у меня тайн нет.'};
     const q = {
       rod: ['base', 'Из Заречья я. Было такое село на реке, с яблонями — весной всё белое стояло. Теперь там крапива по пояс.'],
       why: ['base', 'Дом хочу. Свой, с яблоней под окном. На дом нужно серебро, а серебро — у тех, кто нанимает лучников. Вот и хожу.'],
-      delo: ['base', 'Те, кто Заречье жёг, ходят по дорогам до сих пор. Я их не ищу — но если встречу, мимо не пройду.'],
-      trev: ['base', 'Брат у меня, Ждан, в подмастерьях у кузнеца в Торжище. Мал ещё, горяч. Боюсь, полезет, куда не надо, — весь в меня.'],
+      delo: done('b3') ? ['done', 'Наше дело — честное. Я это поняла у старой гати: вы пошли за меня, не торгуясь. За таких и стрелять не жалко.']
+        : spurn('b3') ? ['no', 'Дело как дело. Только те, с факелами, всё ещё ходят по дорогам — а мы мимо. Я помню, {a}.']
+        : ['base', 'Те, кто Заречье жёг, ходят по дорогам до сих пор. Я их не ищу — но если встречу, мимо не пройду.'],
+      trev: done('tov') ? ['done', 'За Ждана теперь не тревожусь — знает, что я жива и при хороших людях. А больше… ну, разве что за тебя, когда ты лезешь вперёд.']
+        : ['base', 'Брат у меня, Ждан, в подмастерьях у кузнеца в Торжище. Мал ещё, горяч. Боюсь, полезет, куда не надо, — весь в меня.'],
       vera: ['base', 'В Око не молюсь, старым богам не кланяюсь. Верю в лук, в людей, что держат слово, и в то, что яблони снова зацветут.'],
       me: ['base', 'Ты? Хорош<ий|ая> ты. Это я сразу поняла — по тому, как ты на детей смотришь.'],
       mech: ['base', 'Дом, яблоня и чтоб детский крик по утрам. Да, детский. Чего смотришь? Я не стыжусь того, чего хочу.'],
       fam: ['base', 'Бабушка Улита меня вырастила. Пела над люлькой так, что, говорят, и мёртвые засыпали. Её песни я все помню, до единой.'],
-      strah: ['base', 'Огня боюсь — того, что ночью по крышам бежит. Всё остальное — переживу.'],
-      molch: ['base', 'Молчу я редко, сам<|а> видишь. А если замолчала — значит, бабушку вспоминаю. Не трогай тогда, просто посиди рядом.'],
+      strah: done('b3') ? ['done', 'Огня боялась — того, что ночью по крышам бежит. После старой гати — меньше. Теперь больше боюсь тебя потерять. Вот, сказала.']
+        : ['base', 'Огня боюсь — того, что ночью по крышам бежит. Всё остальное — переживу.'],
+      molch: done('drug') ? ['done', 'Раньше молчала о бабушке. Теперь — нет: я ей спела, и ты стоял<|а> рядом. Теперь вспоминаю её — и улыбаюсь.']
+        : spurn('drug') ? ['no', 'О бабушке молчу. Хотела ей спеть — не дошла. Не спрашивай, ладно?']
+        : ['base', 'Молчу я редко, сам<|а> видишь. А если замолчала — значит, бабушку вспоминаю. Не трогай тогда, просто посиди рядом.'],
       dom: ['base', 'Изба на пригорке, яблоня под окном, лук на стене и колыбель у печи. Не смейся. Ладно, смейся — я и сама смеюсь.'],
       luk: {label: 'Кто научил тебя стрелять?', min: 0, mood: 'warm', k: 'base',
         a: 'Дед. Ловчим был. Говорил: стрела не врёт — куда смотришь, туда и летит. Вот и я не вру. Ни стреле, ни людям.'},
-      pesni: {label: 'Какие песни пела твоя бабушка?', min: 1, mood: 'warm', k: 'base',
-        a: 'Колыбельные, старые. Одна — про реку, что уносит горе за край земли. Хочешь — спою у огня. Только не смейся, если голос дрогнет.'},
+      pesni: {label: 'Какие песни пела твоя бабушка?', min: 1, mood: 'warm',
+        a: done('drug') ? 'Ту, что я пела над её могилой, ты слышал<|а>. Про реку, что уносит горе за край земли. Теперь я пою её у каждого костра — и голос больше не дрожит.' : 'Колыбельные, старые. Одна — про реку, что уносит горе за край земли. Хочешь — спою у огня. Только не смейся, если голос дрогнет.', k: done('drug') ? 'done' : 'base'},
       deti: {label: 'Ты правда хочешь детей?', min: 2, mood: 'warm', k: 'base',
         a: 'Правда. Троих. Чтоб один был тихий, задумчивый — для равновесия, а то двое в меня будут. — Смеётся, а щёки красные. — Что, страшно?'},
       smeh: {label: 'Отчего ты всё время смеёшься?', min: 1, k: 'base',
         a: 'А что ещё делать? Плакать я в пятнадцать лет наплакалась, на всю жизнь хватило. Теперь смеюсь. Бабушка говорила: смех — та же молитва, только громче.'}};
-    const story = [
-      {hook: 'place', t: 'Заречье стояло на излучине, и яблони там росли у каждой избы. Весной всё белое, будто снег не таял. Мы с братом лазили по ним, а бабушка кричала снизу, что мы ей все ветки обломаем. Обломали, конечно.',
-        short: 'в Заречье у каждой избы росли яблони'},
-      {hook: 'enemy', kin: KIN('бабушка', 'Улита', 'f'), t: 'Пришли ночью, с факелами. Бабушка {kin} вытолкнула нас с братом в окно, в крапиву, и сказала: бегите и не оглядывайтесь. Я оглянулась. Крыша уже горела. Больше я её не видела.',
+    const story = [ // куски по ступеням движка: 0 — родина и весть брату (tov), 1 — могила бабушки (drug), 2 — те, кто жёг (b3), 3 — мечта
+      {hook: 'news', t: 'Заречье стояло на излучине, и яблони там росли у каждой избы — весной всё белое, будто снег не таял. Теперь от него одна крапива. Из всей родни у меня брат, Ждан: я пристроила его к кузнецу в Торжище. Он злится, что не беру его с собой, а я не беру — он у меня один.',
+        short: 'из Заречья у меня остался один брат, Ждан, у кузнеца в Торжище'},
+      {hook: 'grave', t: 'Почему в наёмники? Бабушку схоронили у обгоревшего колодца — без доброго слова, без песни. Я тогда петь не могла. Взяла дедов лук и ушла: серебро копить на дом, да чтоб не сидеть на пепелище. Теперь петь могу — а до могилы всё не дойду. Боюсь, наверное. Глупо, да?',
+        short: 'бабушку схоронили без песни, а я до сих пор к ней не дошла'},
+      {hook: 'enemy', kin: KIN('бабушка', 'Улита', 'f'), t: 'Пришли ночью, с факелами. Бабушка {kin} вытолкнула нас с братом в окно, в крапиву, и сказала: бегите и не оглядывайтесь. Я оглянулась. Крыша уже горела. Больше я её не видела. А те, с факелами, ходят по дорогам до сих пор.',
         short: 'бабушка вытолкнула нас в окно, а сама не успела'},
-      {hook: 'news', t: 'Брата я вытащила, выходила, пристроила к кузнецу в Торжище. Он злится, что я его не беру с собой. А я не беру, потому что он у меня один. Пусть лучше железо куёт, чем под стрелами ходит.',
-        short: 'брата я пристроила к кузнецу и не беру с собой'},
-      {hook: 'grave', t: 'Бабушку схоронили у обгоревшего колодца, без доброго слова, без песни. Я тогда петь не могла. Теперь могу — а всё не дойду. Боюсь, наверное. Глупо, да?',
-        short: 'бабушку схоронили без песни'}];
+      {hook: 'place', t: 'Ношу в ладанке семечко от нашей заречной яблони. Посажу у своего дома — и пусть растёт. Дом, яблоня, колыбель у печи. Не смейся. Ладно, смейся — я и сама смеюсь.',
+        short: 'ношу семечко от заречной яблони, чтоб посадить у своего дома'}];
     const asks = {
       tov: {kind: 'message', item: TH('весть брату', 'весть брату', 'вести брату', 'f'), title: 'Отнести весть Ждану, брату Смеяны',
         say: 'Ждану бы весть передать: жива, мол, сыта, при хороших людях. А то он, дурень, ещё за мной увяжется. Сходим?',
@@ -15715,7 +15875,11 @@ if (C.MERC_NAMED && !C.MERC_NAMED.smeyana) {
   C.MERC_NAMED.smeyana = SPEC;
   if (C.MERC_TALK_NAMED && C.mercNamedBuild && !Object.getOwnPropertyDescriptor(C.MERC_TALK_NAMED, KEY))
     Object.defineProperty(C.MERC_TALK_NAMED, KEY, {enumerable: true, configurable: true,
-      get() { try { const b = C.mercNamedBuild(null, {name: FIX.name, portrait: FIX.face, kind: 'merc'}); return b ? b.obj : null; } catch (e) { return null; } }});
+      get() { try { const g = CUR.g, h = (g && (g.mercs || []).find(m => m && m.name === FIX.name && m.portrait === FIX.face)) || {name: FIX.name, portrait: FIX.face, kind: 'merc'};
+        const b = C.mercNamedBuild(g, h); return b ? b.obj : null; } catch (e) { return null; } }});
+  /* текущая игра для ответов: что уже сделано по её делам (обёртки снаружи merc_named) */
+  ['mtView', 'mtReply', 'mtAskAnswer', 'mtStory', 'mtAsk', 'mtOffers'].forEach(nm => { const f0 = C[nm]; if (typeof f0 !== 'function') return;
+    C[nm] = function (g) { const pg = CUR.g; CUR.g = g || null; try { return f0.apply(this, arguments); } finally { CUR.g = pg; } }; });
 }
 
 /* ---------- в корчме ---------- */
@@ -15730,6 +15894,39 @@ if (C.hireRoad) { const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const o
   try { if (ok && m && m.smeyana) { g.flags = g.flags || {}; g.flags.smeyana = 1; const h = (g.mercs || []).find(x => x.mercId === m.id);
     if (h) { h.nrav = 'chestny'; h.nravNamed = 1; h.age = FIX.age; h.smeyana = 1; } } } catch (e) {}
   return ok; }; }
+/* ---------- кампания: в корчмах трёх глав и дальше — с отрядом из главы в главу ---------- */
+const HOME = {ashes: 'vorony', terak: 'podvorye', dead_water: 'korchma'};
+const CAMP_M = {name: FIX.name, portrait: FIX.face, price: 1200, level: 5, hero: {cls: FIX.cls, people: FIX.ppl, sex: 'f', stats: {str: 12, dex: 16, con: 13, wis: 13, int: 10, cha: 13}},
+  motive: 'Копит на дом с яблоней под окном. Стрела не врёт — и она тоже.'};
+const inChron = g => !!(g && g.chron && g.chron.mercs && g.chron.mercs[KEY]);
+const gone = g => !!(g.flags && (g.flags.merc_dead_smeyana || g.flags.merc_left_smeyana));
+C.SPEAKERS = C.SPEAKERS || {}; if (!C.SPEAKERS.smeyana) C.SPEAKERS.smeyana = ['Смеяна, рыжая лучница', FIX.face, FIX.ppl];
+Object.keys(C.CAMPS).forEach(id => { const cp = C.CAMPS[id]; if (!cp || cp.free || !cp.mercs || !cp.scenes || cp.mercs.smeyana) return;
+  const home = HOME[id] && cp.scenes[HOME[id]] ? HOME[id] : null;
+  cp.mercs.smeyana = Object.assign({}, CAMP_M, {avail: g => !gone(g) && (!!home || inChron(g))});
+  if (!home) return;
+  cp.scenes.hire_smeyana = g => ({title: FIX.name, bg: 'tavern',
+    lines: [['n', 'У окна, над недопитой кружкой, сидит рыжая лучница. Лук прислонён к лавке, тетива снята и смотана — по-хозяйски. Она что-то рассказывает соседям и смеётся так громко, что оборачивается половина корчмы.'],
+      ['smeyana', 'Чего смотришь? Лучницу ищешь — или так, на рыжих поглазеть? Смеяна я. Лук у меня тугой, глаз верный, а язык длинный. Двенадцать золотых — и стреляю за вас. Только чтоб честно: детей и баб не трогаю и трогать не дам.']],
+    choices: [
+      {t: () => `Нанять (${R.priceText ? R.priceText(cp.mercs.smeyana.price) : '12 зм'})`, if: g => g.purse >= cp.mercs.smeyana.price && C.MERC_ROOM(g) > 0 && !C.hasMerc(g, 'smeyana'), do: g => { C.hireMerc(g, 'smeyana'); return home; }},
+      {t: 'Денег не хватает — уйти', if: g => g.purse < cp.mercs.smeyana.price, go: home},
+      {t: 'В отряде уже шестеро — больше не прокормить', if: g => !C.MERC_ROOM(g), go: home},
+      {t: 'Не сейчас', go: home}]});
+  cp._smeyanaHome = home; });
+const hireOk = (g, cp) => cp.mercs.smeyana && cp.mercs.smeyana.avail(g) && !C.hasMerc(g, 'smeyana');
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
+  try { const cp = g && C.CAMPS[g.camp]; if (sc && cp && cp._smeyanaHome === id && Array.isArray(sc.choices) && hireOk(g, cp) && !sc.choices.some(c => c && c.i === 905)) {
+      const ch = {i: 905, t: 'Подсесть к рыжей лучнице у окна', label: 'Подсесть к рыжей лучнице у окна', go: 'hire_smeyana'};
+      let at = -1; sc.choices.forEach((c, i) => { if (c && typeof c.go === 'string' && /^hire_/.test(c.go)) at = i; });
+      sc.choices = sc.choices.slice(); sc.choices.splice(at >= 0 ? at + 1 : Math.max(0, sc.choices.length - 1), 0, ch); } } catch (e) {}
+  return sc; }; }
+/* с отрядом из прошлой главы — догоняет сама, где бы глава ни начиналась */
+if (C.enter && C.joinMerc) { const en0 = C.enter; C.enter = function (g) {
+  try { const cp = g && C.CAMPS[g.camp]; if (cp && !cp.free && cp.mercs && cp.mercs.smeyana && inChron(g) && !gone(g) && !C.hasMerc(g, 'smeyana') && C.MERC_ROOM(g) > 0) {
+      const n0 = C.note; let ok = false; C.note = () => {}; try { ok = C.joinMerc(g, 'smeyana'); } finally { C.note = n0; }
+      if (ok) C.note(g, 'Смеяна догоняет отряд на дороге: «Думали, отстану? Я ж за вами от самой прошлой корчмы шла — по следам да по ругани».'); } } catch (e) {}
+  return en0.apply(this, arguments); }; }
 C.SMEYANA = FIX;
 })(typeof window !== 'undefined' ? window : globalThis);
 
