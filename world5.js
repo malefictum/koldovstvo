@@ -16373,4 +16373,45 @@ if (W && W.step && W.markAt && C.wandNear) { const st0 = W.step; W.step = functi
 if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) { const r = be0.apply(this, arguments);
   try { const id = g.wandTalk && g.wandTalk.id; if (spec && spec.win === 'wand_saved' && id && r && !r.won && C.wandDrop) { const m = C.wandDrop(g, id, 'fell'); if (m) C.note(g, `${m.known ? m.name : fx(m.sex, 'Путник', 'Путница')} так и остал${fx(m.sex, 'ся', 'ась')} лежать там, у дороги. Вы не успели.`); g.wandTalk = null; } } catch (e) {}
   return r; }; }
+
+/* ---------- учитель: уходит с отрядом; место пустеет, со временем приходит ученик (Ник 21.12) ---------- */
+const TEACH_CLS = {war: 'druzhinnik', hunt: 'lovchiy', herb: 'volhv', book: 'knizhnik', temple: 'zhrets', song: 'guslyar', thief: 'tat'};
+const TEACH_OWN = {temple: 1}; // служитель идёт по вере — без платы; прочие учителя кормятся ремеслом — с платой
+C.FJ.APPR = C.FJ.APPR || [20, 40];
+const goneKey = (g, at, role) => g.camp + '|' + at + '|' + role;
+const goneOf = (g, at, role) => (g.folkGone || {})[goneKey(g, at, role)] || null;
+if (C.FOLK && C.folkPerson && C.folkHereNode) {
+  const fp0 = C.folkPerson; C.folkPerson = function (g, role, at) { const G0 = g && goneOf(g, at, role);
+    if (G0 && (g.day || 1) >= G0.appr) { const p = fp0.call(this, g, role, at + '#ученик'), F = C.FOLK[role]; return Object.assign({}, p, {t: (p.sex === 'f' ? 'ученица: ' : 'ученик: ') + p.t, appr: 1}); }
+    return fp0.apply(this, arguments); };
+  const fh0 = C.folkHereNode; C.folkHereNode = function (g) { const out = fh0.apply(this, arguments); try { return out.filter(r => { const G0 = goneOf(g, g.loc, r); return !G0 || (g.day || 1) >= G0.appr; }); } catch (e) { return out; } };
+  const fhh = C.folkHere; if (fhh) C.folkHere = function (g) { const out = fhh.apply(this, arguments); try { return out.filter(r => { const G0 = goneOf(g, g.loc, r); return !G0 || (g.day || 1) >= G0.appr; }); } catch (e) { return out; } };
+  const badWith = (g, p) => (g.jobs || []).some(j => j && j.v && j.v.giver && j.v.giver.n === p.n && /fail|late|lost/.test(j.status || ''));
+  const teachJoin = (g) => { const role = g.folkRole, at = g.folkAt || g.loc, p = C.folkPerson(g, role, at); if (!TEACH_CLS[role] || p.appr) return null;
+    const m = C.makeRoadMerc(g); const lv = Math.max(3, 1 + Math.max(m.hero.level || 1, ...((C.alive(g) || []).map(h => h.level || 1)))); // учитель — опытнее отряда
+    Object.assign(m, {id: 'teach_' + goneKey(g, at, role).replace(/[^a-z0-9_]/gi, '_'), name: p.n, sex: p.sex, portrait: p.face, price: 0, teacher: role});
+    m.hero = Object.assign({}, m.hero, {cls: TEACH_CLS[role], people: p.ppl || m.hero.people, sex: p.sex, level: lv});
+    if (!C.hireRoad(g, m)) return null; const h = (g.mercs || []).find(x => x.mercId === m.id); if (!h) return null;
+    h.folkJoin = 1; h.joinedDay = g.day || 1; h.payWay = TEACH_OWN[role] ? 'own' : 'pay'; h.teachRole = role; h.teachAt = at;
+    g.folkGone = g.folkGone || {}; g.folkGone[goneKey(g, at, role)] = {day: g.day || 1, mercId: h.mercId, appr: (g.day || 1) + span(C.FJ.APPR, goneKey(g, at, role) + g.day)};
+    return h; };
+  if (C.sceneOf) { const so1 = C.sceneOf; C.sceneOf = function (g, id) { const sc = so1.apply(this, arguments);
+    try { if (sc && id === 'folk' && g.folkRole && TEACH_CLS[g.folkRole] && Array.isArray(sc.choices) && !g.net) { const p = C.folkPerson(g, g.folkRole, g.folkAt || g.loc);
+        if (!p.appr && !sc.choices.some(c => c && c.i === 907)) { const full = !C.MERC_ROOM(g), bad = badWith(g, p);
+          const c = {i: 907, label: 'Позвать с собой в дорогу', t: 'Позвать с собой в дорогу'};
+          if (full) c.dis = 'места в отряде нет'; else if (bad) c.dis = `${p.n} помнит, как отряд подвёл ${p.sex === 'f' ? 'её' : 'его'}`;
+          else c.do = g2 => { const h = teachJoin(g2); g2.folkLast = null; if (h) { C.note(g2, `${p.n}: «${p.sex === 'f' ? 'Засиделась' : 'Засиделся'} я тут, — ${p.sex === 'f' ? 'она' : 'он'} усмехается и снимает с гвоздя дорожный плащ. — Пойду. Только и у меня своё дело есть — поможете, тогда и поговорим, как дальше»`); const nd = (C.CAMPS[g2.camp].map.nodes || {})[g2.loc]; g2.folkRole = null; return nd && nd.scene ? nd.scene : 'map'; } return 'folk'; };
+          const at = sc.choices.findIndex(x => x && /^Назад|^Уйти/.test(x.label || '')); sc.choices = sc.choices.slice(); sc.choices.splice(at >= 0 ? at : sc.choices.length, 0, c); } }
+      if (sc && id === 'folk_learn' && g.folkRole && Array.isArray(sc.choices)) { const p = C.folkPerson(g, g.folkRole, g.folkAt || g.loc);
+        if (p.appr) { const hs = C.alive(g); let cut = 0;
+          sc.choices = sc.choices.filter(c => { if (!c || !c.learn) return true; const h = hs.find(x => x.id === c.learn.h), n = h && C.profNext ? C.profNext(h, c.learn.id) : null; if (n && n.t > 2) { cut++; return false; } return true; });
+          sc.lines = (sc.lines || []).concat([['n', `${p.n} учит пока одним начаткам — выше второй ступени не берётся: «Учитель мой ушёл в дорогу, а я ещё сам${p.sex === 'f' ? 'а' : ''} доучиваюсь»`]]); } }
+      if (sc && id === 'folk_hub' && Array.isArray(sc.lines)) { Object.keys(g.folkGone || {}).filter(k => k.indexOf(g.camp + '|' + g.loc + '|') === 0).forEach(k => { const G0 = g.folkGone[k];
+        if ((g.day || 1) < G0.appr) sc.lines.push(['n', `${C.FOLK[k.split('|')[2]].place}: дверь на засове — хозяин ушёл в дорогу с вашим отрядом. Соседи говорят, со временем кто-нибудь из учеников займёт место.`]); }); } } catch (e) {}
+    return sc; }; }
+  /* учитель вернулся домой (ушёл из отряда) — место снова его, ученик уступает */
+  if (C.dropMerc) { const dm1 = C.dropMerc; C.dropMerc = function (g, id, why) { const h = (g && g.mercs || []).find(x => x.mercId === id); const r = dm1.apply(this, arguments);
+    try { if (h && h.teachRole && !(h.dead || h.hp <= 0) && !/смерт|погиб|dead/.test(String(why || ''))) { const k = Object.keys(g.folkGone || {}).find(x => g.folkGone[x].mercId === id); if (k) { delete g.folkGone[k]; C.note(g, `${h.name} возвращается домой, в свою ${String(C.FOLK[h.teachRole].place).toLowerCase()}.`); } } } catch (e) {}
+    return r; }; }
+}
 })(typeof window !== 'undefined' ? window : globalThis);
