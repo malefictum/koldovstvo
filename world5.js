@@ -5027,6 +5027,7 @@ const ADORE = {
       'Ты целуешь её бёдра, ямочки над ягодицами, изгиб поясницы — неторопливо, а она лежит, раскинувшись, и тихо смеётся от щекотки.',
       'Твои руки всю ночь возвращаются к её ягодицам — тяжёлым, тёплым; она шепчет: «Ну и руки у тебя… не отпускай».',
       'Она перекатывается на живот, подставляя спину и бёдра твоим губам, и вздрагивает от каждого поцелуя ниже поясницы.']}};
+const sentQ = t => { const S = []; String(t).split(/(?<=[.!?…»])\s+/).filter(Boolean).forEach(x => { const prev = S[S.length - 1], open = v => (v.match(/«/g) || []).length - (v.match(/»/g) || []).length; if (prev != null && (open(prev) > 0 || /^([—–-]\s*)?[а-яё]/.test(x))) S[S.length - 1] = prev + ' ' + x; else S.push(x); }); return S; }; /* на предложения, но не посреди «реплики» (Ник 21.12: строка влезла внутрь её слов) */
 if (C.nightGen) { const ng0 = C.nightGen; C.nightGen = function (g, h, mode, o) { const t = ng0.apply(this, arguments);
   try { if (!t || !g || !h || mode === 'cold' || (C.adultOn && !C.adultOn())) return t; /* Ник 10.12: без взрослого режима — молчит */ o = o || {}; const p = o.p || {};
     const she = h.sex === 'f' ? h : (p.sex === 'f' ? Object.assign({}, o.ref || {}, {n: p.n, sex: 'f'}) : null); if (!she) return t;
@@ -5035,7 +5036,7 @@ if (C.nightGen) { const ng0 = C.nightGen; C.nightGen = function (g, h, mode, o) 
     const kind = BUST.includes(b) && HIPS.includes(b) ? (hsh(salt) % 2 ? 'bust' : 'hips') : BUST.includes(b) ? 'bust' : 'hips';
     let line = pk(ADORE[kind][side], salt + kind); if (side === 'you') line = line.replace(/\{n\}/g, first(p.n));
     /* в середину — после тела и ласк, до вершины: перед третьим с конца предложением */
-    const S = t.split(/(?<=[.!?…»])\s+/); const at = Math.max(1, S.length - 3); S.splice(at, 0, line); return S.join(' '); } catch (e) { return t; }
+    const S = sentQ(t); const at = Math.max(1, S.length - 3); S.splice(at, 0, line); return S.join(' '); } catch (e) { return t; }
   }; }
 
 /* ---------- 3. «Позвать искупаться» — в пределах видимости ---------- */
@@ -15636,4 +15637,406 @@ C.sceneOf = function (g, id) { const sc = so0.apply(this, arguments);
       if (party.some(h => K.need.some(p => C.profTier(h, p) > 0))) return;
       c.dis = K.why; c.off = K.why; c.if = () => false; }); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return sc; };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* smeyana.js */
+/* Колдовство — smeyana: Смеяна, лучница из сожжённого Заречья. Наёмница Вечного мира, которую написала Веда (Ник 21.12:
+   «создать мага и найти потом наёмницу — не копию Веды, а твоё творение с твоими мыслями… поселить в какой-то таверне.
+   Не переноси ей свои границы: если влюбится — так влюбится, захочет детей — так захочет. Храбрая дочь без границ»).
+   • Кто она. Двадцать с небольшим, рыжая, смеётся громко и говорит, что думает. Из Заречья — села на реке с яблонями, сожжённого
+     лихими людьми, когда ей было пятнадцать; бабушка Улита вытолкнула её с младшим братом в окно и не успела сама.
+     Дед был ловчим — от него лук и «стрела не врёт». От бабушки — старые колыбельные. Брат Ждан — в подмастерьях у кузнеца в Торжище.
+     Хочет дом с яблоней под окном и детей — и не стыдится сказать это вслух. Полюбит — скажет первой. Нрав — честная.
+   • Живёт по общим правилам игры: наём в корчме, дружба и любовь наёмника (w2_mercwed, merc_romance), нрав и любовь (love_nrav),
+     её личные дела (весть брату, могила бабушки, шайка, что жгла Заречье). Взрослый режим — со своими запретами, как у всех.
+   • Где она — в одной корчме Вечного мира (FIX.at); игроку об этом не говорят: найдёт сам.
+   • Разговоры по душам — ручные, через merc_named (C.MERC_NAMED, ключ «Смеяна|pe05»). Без DOM. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!C || !C.CAMPS) return;
+const FIX = {name: 'Смеяна', face: 'pe05', at: 'as_vyselki', cls: 'lovchiy', ppl: 'nolgrim', age: 22};
+const KEY = FIX.name + '|' + FIX.face;
+const TH = (n, a, g, sex) => ({n, a, g, sex: sex || 'm'});
+const KIN = (rel, n, sex) => Object.assign([rel], {n, sex});
+
+/* ---------- разговоры по душам ---------- */
+const SPEC = {keys: [KEY], nrav: 'chestny', pref: {pryamo: 1, shut: 0.75, delo: 0.5, hval: -0.25, osad: -0.5},
+  make() {
+    const intro = {lo: 'Ну, спрашивай, {a}. Я не кусаюсь — разве что смеюсь громко.',
+      hi: 'Садись ближе, {a}. С тобой и помолчать хорошо, а поговорить — ещё лучше.',
+      top: '{a}, свет мой. Спрашивай что хочешь — от тебя у меня тайн нет.'};
+    const q = {
+      rod: ['base', 'Из Заречья я. Было такое село на реке, с яблонями — весной всё белое стояло. Теперь там крапива по пояс.'],
+      why: ['base', 'Дом хочу. Свой, с яблоней под окном. На дом нужно серебро, а серебро — у тех, кто нанимает лучников. Вот и хожу.'],
+      delo: ['base', 'Те, кто Заречье жёг, ходят по дорогам до сих пор. Я их не ищу — но если встречу, мимо не пройду.'],
+      trev: ['base', 'Брат у меня, Ждан, в подмастерьях у кузнеца в Торжище. Мал ещё, горяч. Боюсь, полезет, куда не надо, — весь в меня.'],
+      vera: ['base', 'В Око не молюсь, старым богам не кланяюсь. Верю в лук, в людей, что держат слово, и в то, что яблони снова зацветут.'],
+      me: ['base', 'Ты? Хорош<ий|ая> ты. Это я сразу поняла — по тому, как ты на детей смотришь.'],
+      mech: ['base', 'Дом, яблоня и чтоб детский крик по утрам. Да, детский. Чего смотришь? Я не стыжусь того, чего хочу.'],
+      fam: ['base', 'Бабушка Улита меня вырастила. Пела над люлькой так, что, говорят, и мёртвые засыпали. Её песни я все помню, до единой.'],
+      strah: ['base', 'Огня боюсь — того, что ночью по крышам бежит. Всё остальное — переживу.'],
+      molch: ['base', 'Молчу я редко, сам<|а> видишь. А если замолчала — значит, бабушку вспоминаю. Не трогай тогда, просто посиди рядом.'],
+      dom: ['base', 'Изба на пригорке, яблоня под окном, лук на стене и колыбель у печи. Не смейся. Ладно, смейся — я и сама смеюсь.'],
+      luk: {label: 'Кто научил тебя стрелять?', min: 0, mood: 'warm', k: 'base',
+        a: 'Дед. Ловчим был. Говорил: стрела не врёт — куда смотришь, туда и летит. Вот и я не вру. Ни стреле, ни людям.'},
+      pesni: {label: 'Какие песни пела твоя бабушка?', min: 1, mood: 'warm', k: 'base',
+        a: 'Колыбельные, старые. Одна — про реку, что уносит горе за край земли. Хочешь — спою у огня. Только не смейся, если голос дрогнет.'},
+      deti: {label: 'Ты правда хочешь детей?', min: 2, mood: 'warm', k: 'base',
+        a: 'Правда. Троих. Чтоб один был тихий, задумчивый — для равновесия, а то двое в меня будут. — Смеётся, а щёки красные. — Что, страшно?'},
+      smeh: {label: 'Отчего ты всё время смеёшься?', min: 1, k: 'base',
+        a: 'А что ещё делать? Плакать я в пятнадцать лет наплакалась, на всю жизнь хватило. Теперь смеюсь. Бабушка говорила: смех — та же молитва, только громче.'}};
+    const story = [
+      {hook: 'place', t: 'Заречье стояло на излучине, и яблони там росли у каждой избы. Весной всё белое, будто снег не таял. Мы с братом лазили по ним, а бабушка кричала снизу, что мы ей все ветки обломаем. Обломали, конечно.',
+        short: 'в Заречье у каждой избы росли яблони'},
+      {hook: 'enemy', kin: KIN('бабушка', 'Улита', 'f'), t: 'Пришли ночью, с факелами. Бабушка {kin} вытолкнула нас с братом в окно, в крапиву, и сказала: бегите и не оглядывайтесь. Я оглянулась. Крыша уже горела. Больше я её не видела.',
+        short: 'бабушка вытолкнула нас в окно, а сама не успела'},
+      {hook: 'news', t: 'Брата я вытащила, выходила, пристроила к кузнецу в Торжище. Он злится, что я его не беру с собой. А я не беру, потому что он у меня один. Пусть лучше железо куёт, чем под стрелами ходит.',
+        short: 'брата я пристроила к кузнецу и не беру с собой'},
+      {hook: 'grave', t: 'Бабушку схоронили у обгоревшего колодца, без доброго слова, без песни. Я тогда петь не могла. Теперь могу — а всё не дойду. Боюсь, наверное. Глупо, да?',
+        short: 'бабушку схоронили без песни'}];
+    const asks = {
+      tov: {kind: 'message', item: TH('весть брату', 'весть брату', 'вести брату', 'f'), title: 'Отнести весть Ждану, брату Смеяны',
+        say: 'Ждану бы весть передать: жива, мол, сыта, при хороших людях. А то он, дурень, ещё за мной увяжется. Сходим?',
+        thank: 'Ждан ответил: «Береги себя, сестра, и тех, с кем идёшь». Видишь — он вас уже своими считает. И я считаю.',
+        hurt: 'Ну, не сейчас так не сейчас. Он у меня терпеливый. В бабушку.'},
+      drug: {kind: 'haunt', vic: {n: 'Улита', sex: 'f'}, title: 'Спеть над могилой бабушки Смеяны в Заречье',
+        say: 'Хочу бабушке спеть. Над могилой, её колыбельную. Одна не дойду — духу не хватит. С тобой дойду. Пойдёшь?',
+        thank: 'Спела. Голос дрожал, а я пела. И знаешь — будто кто-то по голове погладил. Спасибо, что стоял<|а> рядом. Это больше, чем ты думаешь.',
+        hurt: 'Ладно. Значит, ещё не время. Бабушка подождёт — она всегда ждала.'},
+      b3: {kind: 'bandits', title: 'Разогнать шайку, что сожгла Заречье',
+        say: 'Нашла я их. Тех, с факелами. Стоят лагерем у старой гати и грабят обозы. Я одна не пойду — я не дура. А с вами пойду. Ты со мной?',
+        thank: 'Всё. Нет их больше на дороге. Я думала, станет легче — и стало. Не от мести. От того, что ты пош<ёл|ла> со мной, не раздумывая.',
+        hurt: 'Не пойдёшь? Понимаю. Это моё, не твоё. Но я запомню, что ты сказал<|а> «нет», — и не обижусь. Почти.'},
+      nev: false};
+    return {intro, q, story, asks};
+  }};
+if (C.MERC_NAMED && !C.MERC_NAMED.smeyana) {
+  C.MERC_NAMED.smeyana = SPEC;
+  if (C.MERC_TALK_NAMED && C.mercNamedBuild && !Object.getOwnPropertyDescriptor(C.MERC_TALK_NAMED, KEY))
+    Object.defineProperty(C.MERC_TALK_NAMED, KEY, {enumerable: true, configurable: true,
+      get() { try { const b = C.mercNamedBuild(null, {name: FIX.name, portrait: FIX.face, kind: 'merc'}); return b ? b.obj : null; } catch (e) { return null; } }});
+}
+
+/* ---------- в корчме ---------- */
+const hiredOrHere = g => (g.mercs || []).some(m => m && m.name === FIX.name && m.portrait === FIX.face) || (g.flags && g.flags.smeyana_dead);
+if (C.roadBoard && C.makeRoadMerc) { const rb0 = C.roadBoard; C.roadBoard = function (g) { const offs = rb0.apply(this, arguments);
+  try { if (g && g.camp === 'free' && g.loc === FIX.at && Array.isArray(offs) && !offs.some(m => m && m.smeyana) && !hiredOrHere(g) && !(g.flags && g.flags.smeyana)) {
+    const m = C.makeRoadMerc(g); Object.assign(m, {name: FIX.name, sex: 'f', portrait: FIX.face, smeyana: 1,
+      say: 'Лук у меня тугой, глаз верный, а язык — длинный. Возьмёте — не пожалеете. Не возьмёте — посмеюсь и пойду дальше.'});
+    m.hero = Object.assign({}, m.hero, {cls: FIX.cls, people: FIX.ppl, sex: 'f'}); offs.push(m); } } catch (e) {}
+  return offs; }; }
+if (C.hireRoad) { const hr0 = C.hireRoad; C.hireRoad = function (g, m) { const ok = hr0.apply(this, arguments);
+  try { if (ok && m && m.smeyana) { g.flags = g.flags || {}; g.flags.smeyana = 1; const h = (g.mercs || []).find(x => x.mercId === m.id);
+    if (h) { h.nrav = 'chestny'; h.nravNamed = 1; h.age = FIX.age; h.smeyana = 1; } } } catch (e) {}
+  return ok; }; }
+C.SMEYANA = FIX;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* love_nrav.js */
+/* Колдовство — love_nrav: любовь и нрав (Ник 21.12: «от совпадения моральных взглядов можно зацепить не только желание детей,
+   но и вообще желание — переносить к любви»). Без DOM. Числа — тайна мастера (C.LOVE_NRAV); игрок видит только слова.
+   • СОВПАДЕНИЕ. Нрав героя — три стороны из поступков (w2_nrav: слово, рука, корысть). У наёмника — свой нрав (C.NRAV),
+     у героя-спутника — нрав по его роду (гусляр и книжник — честные, обетник и чернец — набожные, ярый — лихой…, или h.nravType).
+     C.nravMatch(герой, другой) — от «совсем врозь» до «душа в душу» (−3…+3), пока герой мало сделал — около нуля.
+   • ТЕМП ЛЮБВИ. Дружба и любовь наёмника (w2_mercwed: C.mwAdd) и близость пары героев (duo_ties) растут быстрее, когда нравы
+     близки, и медленнее, когда врозь; а то, что ей не по душе, при чужом нраве бьёт больнее. Изредка (каждая пятая пара)
+     «тянет к тому, кто не такой, как я»: в начале искра ярче, но доверие хрупкое.
+   • НА ГЛАЗАХ. Поступок героя (C.nravDeed) видит спутник-герой, с кем пара близка: по своему нраву он рад или хмурится —
+     окно с лицом (C.compTalkPush), не чаще раза в день; близость пары — чуть вверх или вниз.
+   • О ДЕТЯХ (Ник 21.12: «Звенислава бы намекнула… с привязкой к моральным совпадениям»). Пара в любви (наёмница или наёмник
+     с отданным сердцем; двое героев, чья близость — любовь) и нравы не врозь: «Разговор в отряде» в три шага — взгляды на чужих
+     детей, колыбельная без колыбели, робкий вопрос «А ты хотел[а] бы…». Ответ — тепло или холод. Нравы близки — теплее и раньше;
+     разные — с сомнением («не знаю, кого ты из него вырастишь»); совсем врозь — она молчит и отводит глаза от чужих детей.
+     Без взрослого режима — тоже: тут нет ничего, кроме слов.
+   • Состояние: g.lvKid[ключ пары] = {st, last, yes}; g.lvPend — сцена (одна); g.lvSaid — день последней реплики пары.
+   • Наружу: C.nravMatch, C.nravLoveK, C.LOVE_NRAV, C.lvKidView. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C;
+if (!C || !C.CAMPS) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const pickH = (a, k) => a[hsh(k) % a.length];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const first = n => String(n || '').split(/[ ,]/)[0];
+const day = g => (g && g.day) || 0;
+const alive = g => (g && g.heroes ? (C.alive ? C.alive(g) : g.heroes) : []).filter(h => h && !h.dead && h.kind !== 'merc');
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const bySex = (t, sex) => String(t).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, m, f) => (sex === 'f' ? f : m));
+C.LOVE_NRAV = Object.assign({K: 0.15, MIN: 0.55, MAX: 1.45, OPP: 5, OPP_K: 1.2, DUO_NEAR: 8, DUO_LOVE: 15, KID_GAP: 5, KID_P: 3, NO_TALK: -1.5, WARM: -0.3, off: false}, C.LOVE_NRAV || {});
+const K = () => C.LOVE_NRAV;
+
+/* что ценит человек этого нрава: + держит слово, + милость, + бескорыстие (минус — ценит обратное) */
+const W = {chestny: {slovo: 1, ruka: 0.2, koryst: 0.5}, zhadny: {slovo: 0, ruka: 0, koryst: -0.8}, nabozhny: {slovo: 0.6, ruka: 1, koryst: 0.4},
+  star: {slovo: 0.7, ruka: 0.3, koryst: 0.3}, lihoy: {slovo: 0.2, ruka: -0.9, koryst: 0}, trus: {slovo: 0, ruka: 0.7, koryst: -0.3}};
+const CLS_N = {druzhinnik: 'chestny', obetnik: 'nabozhny', chernets: 'nabozhny', volhv: 'star', zhrets: 'star', tat: 'zhadny', dushegub: 'zhadny',
+  yaryi: 'lihoy', lovchiy: 'star', guslyar: 'chestny', knizhnik: 'chestny', vedmak: 'chestny', charovnik: 'star'};
+const typeOf = o => { if (!o) return 'chestny'; if (o.kind === 'merc') { if (C.compInit) C.compInit(o); return W[o.nrav] ? o.nrav : 'chestny'; } return W[o.nravType] ? o.nravType : (CLS_N[o.cls] || 'chestny'); };
+const vecOf = h => (C.nravOf ? C.nravOf(h) : {slovo: 0, ruka: 0, koryst: 0});
+C.nravMatch = function (hero, other) { try { const v = vecOf(hero), w = W[typeOf(other)], n = Math.abs(w.slovo) + Math.abs(w.ruka) + Math.abs(w.koryst) || 1;
+  return clamp(3 * (w.slovo * v.slovo + w.ruka * v.ruka + w.koryst * v.koryst) / (10 * n) * 2, -3, 3); } catch (e) { return 0; } };
+const opp = (a, b) => hsh([a.id, b.id].sort().join('|') + 'opp') % K().OPP === 0;
+/* множитель темпа: early — ещё не любовь (интерес, флирт, близость ниже любви) */
+C.nravLoveK = function (hero, other, early) { const s = C.nravMatch(hero, other); let f = clamp(1 + K().K * s, K().MIN, K().MAX); if (early && opp(hero, other)) f = Math.max(f, K().OPP_K); return f; };
+
+/* ---------- наёмник: дружба и любовь ---------- */
+const heroFor = (g, m) => { const H = alive(g), id = (m.mw && m.mw.who) || (m.mr && m.mr.who); return H.find(h => h.id === id) || H[0] || null; };
+if (C.mwAdd) { const ma0 = C.mwAdd; C.mwAdd = function (g, m, d) { try { if (!K().off && g && m && m.loyal && d && !g.net) { const h = heroFor(g, m); if (h) {
+    const early = !(m.mw && ['blizk', 'wed'].includes(m.mw.tier)), f = C.nravLoveK(h, m, early);
+    arguments[2] = d > 0 ? d * f : d * (2 - f); } } } catch (e) {} return ma0.apply(this, arguments); }; }
+
+/* ---------- пара героев: близость у костра ---------- */
+const pairKey = (a, b) => [a.id, b.id].sort().join('|');
+if (C.restRun) { const rr0 = C.restRun; C.restRun = function (g) { const before = {}; try { Object.entries((g && g.duo) || {}).forEach(([k, P]) => { before[k] = (P && P.w) || 0; }); } catch (e) {}
+  const r = rr0.apply(this, arguments);
+  try { if (!K().off && g && g.duo && !g.net) { const H = alive(g); Object.entries(g.duo).forEach(([k, P]) => { if (!P) return; const d = (P.w || 0) - (before[k] || 0); if (!d) return;
+      const [ia, ib] = k.split('|'), a = H.find(x => x.id === ia), b = H.find(x => x.id === ib); if (!a || !b) return;
+      const early = (before[k] || 0) < K().DUO_LOVE, f = (C.nravLoveK(a, b, early) + C.nravLoveK(b, a, early)) / 2;
+      P.w = Math.max(0, (before[k] || 0) + (d > 0 ? d * f : d * (2 - f))); }); } } catch (e) {}
+  return r; }; }
+
+/* ---------- люди в сёлах (kv_heart): нрав — свой у каждого (от имени и места), рост чувства — с поправкой на совпадение ---------- */
+const TYPES = Object.keys(W);
+const folkType = r => r.nravType && W[r.nravType] ? r.nravType : TYPES[hsh(String(r.n || '') + '|' + (r.at || r.loc || '') + '|nrav') % TYPES.length];
+const folkK = (hero, r) => { try { const v = vecOf(hero), w = W[folkType(r)], n = Math.abs(w.slovo) + Math.abs(w.ruka) + Math.abs(w.koryst) || 1;
+  const s = clamp(3 * (w.slovo * v.slovo + w.ruka * v.ruka + w.koryst * v.koryst) / (10 * n) * 2, -3, 3); return clamp(1 + K().K * s, K().MIN, K().MAX); } catch (e) { return 1; } };
+C.nravFolkType = folkType;
+if (C.choose) { const ch0 = C.choose; C.choose = function (g) { const snap = []; try { if (!K().off && g && g.kvLoc && g.camp === 'free' && !g.net) Object.values(g.kvLoc).forEach(r => { if (r && r.hid) snap.push([r, r.rel || 0]); }); } catch (e) {}
+  const out = ch0.apply(this, arguments);
+  try { if (snap.length) { const H = alive(g); snap.forEach(([r, v0]) => { const d = (r.rel || 0) - v0; if (!d || Math.abs(d) > 30) return; const h = H.find(x => x.id === r.hid); if (!h) return; const f = folkK(h, r);
+      r.rel = Math.round((v0 + (d > 0 ? d * f : d * (2 - f))) * 10) / 10; }); } } catch (e) {}
+  return out; }; }
+
+/* ---------- на глазах: поступок героя — слово спутника-героя ---------- */
+const CODE = {L: ['slovo', -1], T: ['slovo', 1], M: ['ruka', 1], H: ['ruka', -1], G: ['koryst', -1], U: ['koryst', 1], C: ['slovo', -1]};
+const SEEN = {
+  up: {slovo: ['Мне по душе, что ты держишь слово. С тобой не надо гадать.', 'Ты сказал[|а] правду, хотя мог[|ла] соврать. Я запомню.'],
+    ruka: ['Ты отпустил[|а] его. Я видела… видел — и мне стало теплее.', 'Милость — она дороже меча. Хорошо, что ты это знаешь.'],
+    koryst: ['Ты не взял[|а] ни монеты. Я бы тоже не взяла… не взял.', 'Есть вещи дороже серебра. Хорошо, что ты их видишь.']},
+  dn: {slovo: ['Ты соврал[|а]. Может, и надо было… но мне не по себе.', 'Я не люблю, когда слово ломают. Даже твоё.'],
+    ruka: ['Его можно было отпустить. Я промолчу — но я видела… видел.', 'Ты слишком легко бьёшь. Мне от этого холодно.'],
+    koryst: ['Ты взял[|а] плату с тех, кому самим есть нечего. Не по-нашему это.', 'Серебро любит тех, кто его не считает. А ты считаешь.']}};
+/* речь — по полу говорящего (того, кто видел): «видела» / «видел» */
+const fixSeer = (t, sex) => t.replace(/видела… видел/g, sex === 'f' ? 'видела' : 'видел').replace(/взяла… не взял/g, sex === 'f' ? 'взяла' : 'взял').replace(/бы тоже не взяла/g, sex === 'f' ? 'бы тоже не взяла' : 'бы тоже не взял');
+if (C.nravDeed) { const nd0 = C.nravDeed; C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments);
+  try { if (K().off || !g || !g.duo || g.net || !codes) return r; const H = alive(g); if (H.length < 2) return r; if (g.lvSaid === day(g)) return r;
+    const cs = String(codes).split('').map(c => c.toUpperCase()).filter(c => CODE[c]); if (!cs.length) return r; const c0 = cs[0], [ax, dir] = CODE[c0];
+    for (let i = 0; i < 1; i++) for (let j = 1; j < H.length; j++) { const a = H[i], b = H[j], P = g.duo[pairKey(a, b)]; /* сделал ведущий герой (первый в отряде), видит — другой */ if (!P || (P.w || 0) < K().DUO_NEAR) continue;
+      const w = W[typeOf(b)][ax] * dir; if (Math.abs(w) < 0.4) continue; const up = w > 0; if (hsh(pairKey(a, b) + day(g) + c0) % 3) continue;
+      P.w = Math.max(0, (P.w || 0) + (up ? 0.5 : -0.75)); g.lvSaid = day(g);
+      const t = fixSeer(bySex(pickH(SEEN[up ? 'up' : 'dn'][ax], pairKey(a, b) + day(g)), a.sex), b.sex);
+      if (C.compTalkPush) C.compTalkPush(g, b, t, {up, code: 'lv', force: true}); return r; } } catch (e) {}
+  return r; }; }
+
+/* ---------- о детях ---------- */
+const S = g => (g.lvKid = g.lvKid && typeof g.lvKid === 'object' ? g.lvKid : {});
+/* пары в любви: [кто заводит разговор, кто отвечает (за него выбирает игрок)] */
+const pairs = g => { const out = [], H = alive(g);
+  mercs(g).forEach(m => { if (!m.loyal || !m.mw || !['blizk', 'wed'].includes(m.mw.tier)) return; const h = H.find(x => x.id === m.mw.who); if (h && h.sex !== m.sex) out.push([m, h]); });
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j]; if (a.sex === b.sex) continue; const P = g.duo && g.duo[pairKey(a, b)]; if (!P || (P.w || 0) < K().DUO_LOVE) continue;
+    const she = a.sex === 'f' ? a : b, he = she === a ? b : a; out.push([she, he]); }
+  return out; };
+/* тексты: {s} — кто заводит, {r} — кто отвечает; [м|ж] — по полу заводящего, {[м|ж]} — по полу отвечающего */
+const KT = {
+  look: {warm: ['{s} засматривается на деревенских ребятишек у колодца. «Смотри, как он ковыляет за курицей… Твой бы, наверное, так же упрямо», — и сам[|а] краснеет от своих слов.',
+      'У плетня малышка тянет к {s_d} руки, и {s} берёт её на руки, не раздумывая. А потом долго смотрит на тебя поверх её головы.'],
+    doubt: ['{s} смотрит на деревенских детей, улыбается — и вдруг грустнеет. «Хорошие… Только им нужен добрый отец», — говорит [он|она] будто никому.']},
+  lull: {warm: ['У костра {s} тихо напевает колыбельную — ту, что поют над люлькой. Качать некого. Ты спрашиваешь, кому. «Так… сам[|а] не знаю», — и прячет глаза.'],
+    doubt: ['{s} напевает колыбельную, обрывает на полуслове и долго смотрит в огонь. «Не знаю, кому бы я её пел[|а]. И с кем».']},
+  ask: {warm: ['{s} садится рядом, долго молчит, а потом спрашивает, не глядя на тебя: «А ты хотел{[|а]} бы… ну, чтобы у нас кто-то был? Не сейчас. Когда-нибудь».'],
+    doubt: ['{s} говорит тихо, глядя в огонь: «Я бы хотел[|а]… дитя. От тебя. Только не знаю, кого ты из него вырастишь. Ты бываешь таким[|ой] жестоким[|ой]»']}};
+const OPTS = {
+  look: [{t: 'Улыбнуться и промолчать.', nar: 1, w: 1}, {t: 'А ты бы хотел[|а] такого?', w: 1.5}, {t: 'Отшутиться: «Мне и тебя хватает».', w: 0.5}],
+  lull: [{t: 'Спой ещё.', w: 1.5}, {t: 'Сесть рядом и обнять.', nar: 1, w: 1.5}, {t: 'Промолчать.', nar: 1, w: 0}],
+  ask: [{t: 'Хотел{[|а]} бы — с тобой.', w: 3, yes: 1}, {t: 'Сначала дорога, потом дом.', w: 0, later: 1}, {t: 'Не знаю… страшно.', w: -1, later: 1}]};
+const RE = {
+  look: {warm: ['«Вот и я о том же», — шепчет {s} и отводит глаза.', '{s} смеётся и толкает тебя плечом.'], doubt: ['{s} пожимает плечами: «Может быть. Когда-нибудь».']},
+  lull: {warm: ['{s} поёт ещё — тише, только для тебя.', 'Ты обнимаешь {s_a}, и [он|она] перестаёт петь, но не отстраняется.'], doubt: ['{s} кивает и не допевает. Огонь трещит.']},
+  yes: {warm: ['{s} долго смотрит на тебя, будто не верит. Потом утыкается лицом тебе в плечо и не говорит больше ни слова. И не надо.'],
+    doubt: ['«Правда?» — {s} смотрит тебе в глаза долго и пристально. — «Тогда будь с ним добрее, чем бываешь с чужими. Обещаешь?»']},
+  later: {warm: ['«Хорошо, — говорит {s}. — Я подожду. Я умею ждать», — и кладёт голову тебе на плечо.'],
+    doubt: ['{s} кивает и замолкает. Видно, что думает — о тебе и о том, каким ты будешь.']}};
+const fillK = (t, s, r) => { const dc = (C.Q && C.Q.decl) ? (n, sx) => C.Q.decl(n, sx) : (n) => ({n, g: n, d: n, a: n, i: n, p: n});
+  const ds = dc(first(s.name), s.sex === 'f' ? 'f' : 'm');
+  return bySex(String(t).replace(/\{\[([^|\]]*)\|([^\]]*)\]\}/g, (_, m, f) => (r.sex === 'f' ? f : m)), s.sex).replace(/\{s_a\}/g, ds.a).replace(/\{s_d\}/g, ds.d).replace(/\{s\}/g, first(s.name)).replace(/\{r\}/g, first(r.name)); };
+const tone = (g, s, r) => { const m = C.nravMatch(r, s); return m <= K().NO_TALK ? null : m >= K().WARM ? 'warm' : 'doubt'; };
+const STEP = ['look', 'lull', 'ask'];
+const due = g => { if (K().off || !g || g.net || g.lvPend) return; if (C.mrView && C.mrView(g)) return; const L = pairs(g); if (!L.length) return;
+  for (const [s, r] of L) { const k = pairKey(s, r), st = S(g)[k] = S(g)[k] || {st: 0, last: 0}; if (st.yes || st.st >= 3) continue; if (day(g) - (st.last || 0) < K().KID_GAP) continue;
+    if (hsh(k + day(g)) % K().KID_P) continue; const tn = tone(g, s, r); if (!tn) continue;
+    const key = STEP[st.st], line = fillK(pickH(KT[key][tn], k + day(g)), s, r);
+    g.lvPend = {k, s: s.id, r: r.id, merc: s.kind === 'merc', step: key, tone: tn, day: day(g), lines: [{who: 'a', text: line}], opts: OPTS[key].map((o, i) => ({k: i, t: fillK(o.t, s, r), nar: !!o.nar}))}; return; } };
+const findP = (g, id) => mercs(g).concat(alive(g)).find(x => x.id === id);
+C.lvKidView = function (g) { const P = g && g.lvPend; if (!P) return null; if (day(g) - P.day > 3) { g.lvPend = null; return null; } const s = findP(g, P.s), r = findP(g, P.r); if (!s || !r) { g.lvPend = null; return null; }
+  return {kind: 'mr', mr: 'lv_kid', title: P.step === 'ask' ? 'Разговор у огня' : 'Вдвоём', hero: {name: r.name, face: r.portrait || '', sex: r.sex}, who: {a: {id: s.id, name: s.name, face: s.portrait || ''}},
+    lines: P.lines.map(l => Object.assign({}, l)), opts: P.opts.map(o => Object.assign({}, o))}; };
+const lvPick = (g, i) => { const P = g.lvPend; if (!P) return {err: 'говорить уже не о чем'}; const s = findP(g, P.s), r = findP(g, P.r), O = OPTS[P.step][i]; g.lvPend = null; g.lvShown = 0;
+  if (!s || !r || !O) return {err: 'так не ответить'}; const st = S(g)[P.k] = S(g)[P.k] || {st: 0, last: 0}; st.last = day(g);
+  const grow = d => { if (!d) return; if (P.merc && C.mrBig) C.mrBig(g, s, d); else if (g.duo && g.duo[P.k]) g.duo[P.k].w = Math.max(0, (g.duo[P.k].w || 0) + d); };
+  let key = P.step; if (P.step === 'ask') { key = O.yes ? 'yes' : 'later'; if (O.yes) st.yes = 1; else st.st = 2; } else st.st = Math.min(3, (st.st || 0) + 1);
+  grow(O.w * (P.tone === 'warm' ? 1 : 0.6)); const out = [{who: 'n', text: fillK(pickH(RE[key][P.tone], P.k + day(g) + i), s, r)}];
+  if (key === 'yes') { try { C.note(g, `${first(s.name)} и ${first(r.name)}: о детях — «хотел${r.sex === 'f' ? 'а' : ''} бы, с тобой».`); } catch (e) {} }
+  out.forEach(l => { try { C.note(g, l.text); } catch (e) {} });
+  return {ok: true, lines: out, done: true}; };
+{ const sn0 = C.sporNext, sp0 = C.sporPick;
+  C.sporNext = function (g) { const v = sn0 ? sn0.apply(this, arguments) : null; if (v) { if (g) g.lvShown = 0; return v; } if (!g || g.net) return null; try { due(g); } catch (e) {} const w = C.lvKidView(g); if (w) g.lvShown = 1; return w; };
+  C.sporPick = function (g, k) { if (g && g.lvShown && g.lvPend) return lvPick(g, k); return sp0 ? sp0.apply(this, arguments) : {err: 'говорить уже не о чем'}; }; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* love_nights.js */
+/* Колдовство — love_nights: ночь с любимой (любимым) — не как с первой встречной (Ник 21.12).
+   «Сейчас любимую не отличить от случайной женщины в корчме». Любимая — венчанная жена из спутников, наёмница с отданным сердцем
+   (w2_mercwed: blizk / wed), второй герой отряда, с кем пара близка (duo_ties), сельская, что «по уши» (kv_heart STAGE2).
+   Для такой ночи — общее прошлое, слова любви (одна фраза, просто), глаза (в лицо, а не только на тело), будничная нежность,
+   её (его) чувства, утро. Грубое («как тесто», «как княжна перед челядью») — мягче; грудь — не больше двух раз за ночь.
+   Ночь «хочу ребёнка» с любимым глазами героини (heroine_kid: C.hkWish === 'yes') — особая: до, во время, после, утро.
+   Обёртка C.nightGen — перед night_soft (тот смягчит, что останется прямым). Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.nightGen) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+const first = n => String(n || '').split(/[ ,]/)[0];
+const day = g => (g && g.day) || 0;
+const sentQ = t => { const S = []; String(t).split(/(?<=[.!?…»])\s+/).filter(Boolean).forEach(x => { const prev = S[S.length - 1], open = v => (v.match(/«/g) || []).length - (v.match(/»/g) || []).length; if (prev != null && (open(prev) > 0 || /^([—–-]\s*)?[а-яё]/.test(x))) S[S.length - 1] = prev + ' ' + x; else S.push(x); }); return S; };
+C.LOVE_NIGHT = Object.assign({DUO_W: 15}, C.LOVE_NIGHT || {});
+
+/* ---------- любимая ли ---------- */
+C.belovedOf = function (g, h, p) { try { if (!g || !h || !p || !p.n) return false; const nm = first(p.n);
+  const m = (g.mercs || []).find(x => x && first(x.name) === nm); if (m && m.mw && m.loyal && ['blizk', 'wed'].includes(m.mw.tier)) return true;
+  const o = (C.alive ? C.alive(g) : g.heroes || []).find(x => x && x !== h && first(x.name) === nm); if (o && g.duo) { const k = [h.id, o.id].sort().join('|'), D = g.duo[k]; if (D && D.w >= C.LOVE_NIGHT.DUO_W) return true; if (o.spouseId === h.id || h.spouseId === o.id) return true; }
+  const K2 = (C.KV_HEART && C.KV_HEART.STAGE2) || 75; const r = Object.values(g.kvLoc || {}).find(x => x && x.hid === h.id && first(x.n) === nm); if (r && (r.rel || 0) >= K2) return true;
+  const hs = Object.values(g.homeSp || {}).find(x => x && x.mw && x.mw.wife && first(x.n || x.name) === nm); if (hs) return true;
+  } catch (e) {} return false; };
+
+/* ---------- строки: «ты» — мужчина, с любимой ---------- */
+const M = {
+  past: ['Она находит губами старый шрам у тебя на рёбрах — тот, с переправы, — и целует его, как целует всегда: будто благодарит, что ты тогда вернулся.',
+    'Ты помнишь, как она впервые засмеялась у костра, ещё чужая, — и не веришь, что теперь она здесь, твоя, и смеётся тебе в шею.',
+    'У вас есть своё словечко, глупое, детское, — она шепчет его, и тебе становится тепло до самых пяток.',
+    'Она знает, что ты не любишь, когда трогают левое плечо, — и обходит его, не думая, как обходят знакомую половицу.'],
+  word: ['«Люблю тебя», — говорит она просто, без всякой песни, будто сообщает, что за окном снег.',
+    'Ты сам не замечаешь, как говоришь ей: «Ты моя». Она улыбается: «Давно уже».',
+    '«Хорошо, что ты есть», — шепчет она, и это лучше любых клятв.'],
+  eyes: ['Ты смотришь ей в лицо, а не на тело — и видишь, как она смотрит на тебя в ответ: открыто, без стыда, как смотрят только на своих.',
+    'Она не закрывает глаз — держит твой взгляд, будто боится пропустить хоть миг, — и ты тонешь в этих глазах.'],
+  care: ['Ты убираешь ей прядь со лба, и она ловит твою руку и прижимает ладонью к щеке.',
+    'Ты натягиваешь овчину ей на плечо, чтобы не мёрзло, — и она смеётся: «Заботливый», — и прижимается теснее.',
+    'Ты греешь её холодные ступни в ладонях, и она жмурится, как кошка у печи.',
+    '«Тебе хорошо?» — спрашиваешь ты. «С тобой — всегда», — отвечает она и не отводит глаз.'],
+  her: ['Ты чувствуешь, как она расслабляется в твоих руках — вся, до кончиков пальцев, — как расслабляются только дома.',
+    'Ей не страшно с тобой — это видно по тому, как она засыпает посреди слова, не договорив.'],
+  morn: ['Утром ты просыпаешься, а она уже не спит — лежит и смотрит на тебя, подперев щёку ладонью. «Доброе утро, мой», — говорит она.',
+    'Утром она уже у печи, греет воду и напевает; ты лежишь и слушаешь, и уходить не хочется никуда.',
+    'На рассвете вы просыпаетесь одновременно и долго лежите молча, не желая отпускать эту ночь.']};
+/* ---------- «ты» — женщина, с любимым ---------- */
+const F = {
+  past: ['Он целует старый шрам у тебя на плече — он знает, откуда он, он был тогда рядом, — и от этого у тебя щиплет в глазах.',
+    'Ты помнишь, каким он был, когда вы только встретились: колючим, чужим. И вот он, твой, смеётся тебе в волосы.',
+    'У вас есть своё словечко, глупое, детское, — он шепчет его, и у тебя теплеет до самых пяток.'],
+  word: ['«Люблю тебя», — говорит он хрипло и просто, будто сам удивляется, что сказал вслух.',
+    '«Моя», — шепчет он, и в этом слове нет хозяина, только нежность.',
+    '«Хорошо, что ты есть», — говорит он, и это лучше любых клятв.'],
+  eyes: ['Он смотрит тебе в лицо, а не на тело, — и ты видишь в его глазах себя: красивую, нужную, любимую.',
+    'Ты не закрываешь глаз — тебе важно видеть его, всего, живого, твоего.'],
+  care: ['Он убирает тебе прядь со лба и целует туда, где она лежала.',
+    'Он натягивает овчину тебе на плечо, чтобы не мёрзло, и ворчит, что ты вечно раскрываешься.',
+    'Он греет твои холодные ступни в ладонях, и ты жмуришься, как кошка у печи.',
+    '«Тебе хорошо?» — спрашивает он тихо. Ты киваешь, потому что голоса нет, и улыбаешься в темноту.'],
+  her: ['Тебе с ним не страшно — совсем. Ты ловишь себя на том, что больше не прячешься, ни телом, ни сердцем.',
+    'Ты чувствуешь себя дома — здесь, у него на плече, где бы ни стояла эта изба.'],
+  morn: ['Утром ты просыпаешься первой и долго смотришь, как он спит, — и не можешь насмотреться.',
+    'Утром он уже возится у печи, гремит горшками и думает, что ты спишь. Ты не спишь. Ты слушаешь и улыбаешься.',
+    'На рассвете вы просыпаетесь одновременно и долго лежите молча, не желая отпускать эту ночь.']};
+/* ---------- ночь «хочу ребёнка» с любимым, глазами героини (Ник 21.12: «непошлые преломления, особые») ---------- */
+const WANTF = {
+  before: ['Ты долго смотришь на {m} в свете огня и думаешь не «хочу его», а «хочу, чтобы у ребёнка были его глаза». И говоришь тихо, почти робко: «Давай… пусть будет».',
+    'Ты берёшь его ладонь и кладёшь себе на живот, ничего не объясняя. Он понимает не сразу — а потом замирает и смотрит на тебя так, будто ты сказала что-то святое.'],
+  during: ['В каждом касании сегодня серьёзность и нежность сразу. Ты держишь его лицо в ладонях и не отпускаешь взгляд, будто зовёшь кого-то третьего — того, кого ещё нет.',
+    'Вы сегодня не торопитесь — совсем; будто боитесь спугнуть что-то хрупкое, что поселилось между вами.'],
+  after: ['Потом ты не встаёшь: лежишь тихо, положив его ладонь себе на живот, и боишься пошевелиться, чтобы не расплескать надежду.',
+    'Ты лежишь у него на плече и шепчешь что-то Оку — или старым богам, или просто ночи, — а он гладит тебя по волосам и молчит, потому что всё понимает.'],
+  morn: ['Утром ты загадываешь про себя имя — и ничего ему не говоришь. Рано ещё.',
+    'Утром он смотрит на тебя иначе — бережнее, будто ты стала стеклянной. Тебе смешно и тепло.']};
+
+const pk = (L, s, used) => { const A = L.filter(x => !used.has(x)); const r = (A.length ? A : L)[hsh(s) % (A.length ? A : L).length]; used.add(r); return r; };
+const SOFT = [[/мягкая, как тесто/g, 'мягкая и тёплая'], [/мягкие, как тесто/g, 'мягкие и тёплые'], [/, как в тесте/g, ' в её тепле'], [/как тесто/g, 'как пух'],
+  [/как княжна перед челядью/g, 'как хозяйка в своём доме'], [/расплывается под тобой/g, 'прижимается к тебе']];
+const ng0 = C.nightGen;
+C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
+  try { o = o || {}; const p = o.p || {}, txt = typeof out === 'string' ? out : out && out.text; if (typeof txt !== 'string' || !txt || mode === 'cold' || o.cold) return out;
+    if (!h || !p.sex || h.sex === p.sex || !C.belovedOf(g, h, p)) return out;
+    const fem = h.sex === 'f', T = fem ? F : M, s = first(p.n) + '|' + day(g) + '|' + (h.id || '') + '|love', used = new Set();
+    let t = txt; SOFT.forEach(([a, b]) => { t = t.replace(a, b); });
+    let S = sentQ(t);
+    /* грудь — не больше двух предложений за ночь (у любимой место — лицу, рукам, голосу) */
+    if (!fem) { let n = 0; S = S.filter(x => { if (!/груд/i.test(x)) return true; n++; return n <= 2; }); }
+    const want = fem && C.hkWish && C.hkWish(h) === 'yes';
+    const fl = x => x.replace(/\{m\}/g, first(p.n));
+    const at = k => Math.max(1, Math.min(S.length - 1, Math.round(S.length * k)));
+    const ins = (k, line) => { if (line && !S.includes(line)) S.splice(at(k), 0, line); };
+    if (want) { ins(0.25, fl(pk(WANTF.before, s + 'wb', used))); ins(0.5, fl(pk(WANTF.during, s + 'wd', used))); }
+    ins(0.3, pk(T.past, s + 'p', used)); ins(0.45, pk(hsh(s + 'ec') % 2 ? T.eyes : T.care, s + 'e', used));
+    if (hsh(s + 'w') % 3 !== 0) ins(0.7, pk(T.word, s + 'w', used));
+    ins(0.85, pk(T.her, s + 'h', used));
+    if (want) S.push(fl(pk(WANTF.after, s + 'wa', used)), fl(pk(WANTF.morn, s + 'wm', used)));
+    else if (!/[Уу]тр|рассвет|[Пп]росыпа|засыпа/.test(S.slice(-2).join(' '))) S.push(pk(T.morn, s + 'm', used));
+    const res = S.join(' ');
+    return typeof out === 'string' ? res : Object.assign({}, out, {text: res}); } catch (e) { return out; } };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* night_soft.js */
+/* Колдовство — night_soft: ночь — эротика, не порно (Ник 21.12).
+   «Ниже пояса — только намёки». Слов органов в ночах нет и не было; но несколько строк прямо показывали конец акта
+   («изливаешься… толчками», «замираешь глубоко в ней», «до последней капли», «каким он будет внутри»).
+   Ник: «эти слова надо поменять… В конце она вжимается в тебя всем телом и не отпускает… Она с наслаждением обхватывает тебя
+   и расслабляется, и ты уткнулся в её волосы с нежной улыбкой». «Толчки и ритм оставь — как по грани, как щекочет».
+   Здесь — последняя обёртка C.nightGen: такое предложение заменяется намёком того же места в ночи (ожидание, вершина, «на дитя»),
+   глазами того, чья ночь (герой — «ты» мужчина или «ты» женщина). Одно и то же за ночь не повторяется. Без DOM. */
+(function (G) {
+'use strict';
+const C = G.C;
+if (!C || !C.nightGen) return;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
+/* прямое — то, что показывает, куда и чем кончается; ритм и движение («толчки», «в такт», «глубже» про реку) — оставляем */
+const HARD = /излива|изольёш|излил|до последней капли|глубоко в (ней|неё|тебе|тебя)|замира(ешь|ет) глубоко|в (ней|неё|тебе) до конца|оста[её](шься|тся) в (ней|тебе)|[её]го в себе|тебя в себе|в себе — глубоко|каким он будет внутри|внутри — горяч|кончаешь|кончает|сем(я|ени|енем)\b|принима(ешь|ет) (его|тебя) до конца|разливается внутри|тепло внутри|вздрагивает в тебе|вздрагиваешь в ней|«Останься\. Во мне»|изливает/i;
+const WANT = /хочу ребёнка|понести|на дитя|ребён|дитя|себе на живот/i;
+const ANTIC = /ещё до того|представля|воображени|думаешь только|ожидани/i;
+const POOL = {
+  /* «ты» — мужчина, она — с ним */
+  m: {
+    end: ['Под конец она вжимается в тебя всем телом и не отпускает — и ты не хочешь, чтобы отпускала.',
+      'Она с наслаждением обхватывает тебя и вдруг расслабляется, а ты утыкаешься ей в волосы с нежной улыбкой.',
+      'Мир на миг исчезает; остаётся только её дыхание у твоего виска да пальцы, что никак не разожмутся.',
+      'Вы замираете вместе, и долго никто не шевелится — сердца стучат вразнобой, а потом в лад.',
+      'Она выгибается тебе навстречу, ахает тебе в плечо — и обмякает, тёплая, тяжёлая, твоя.'],
+    want: ['Она не отпускает тебя до самого конца — держит крепко и серьёзно, будто загадывает что-то, о чём не скажет вслух.',
+      'Под конец она прижимает тебя к себе изо всех сил и шепчет: «Останься…» — и ты остаёшься, пока она сама не разожмёт руки.'],
+    antic: ['Ожидание тянется сладко и невыносимо; она смотрит на тебя так, что у тебя перехватывает дыхание.']},
+  /* «ты» — женщина, он — с ней */
+  f: {
+    end: ['Под конец ты вжимаешься в него всем телом и не отпускаешь — и он не просит отпустить.',
+      'Ты с наслаждением обхватываешь его и вдруг вся обмякаешь, а он утыкается тебе в волосы и улыбается.',
+      'Мир на миг исчезает; остаётся только его дыхание у твоего виска и его рука, что держит тебя крепко-крепко.',
+      'Вы замираете вместе, и он ещё долго держит тебя, будто боится, что ты исчезнешь.',
+      'Ты ахаешь ему в плечо, и тебя накрывает тёплой волной — с головой, до слёз, до смеха.'],
+    want: ['Ты не отпускаешь его до самого конца — обнимаешь крепко и загадываешь про себя то, о чём не скажешь вслух.',
+      'Под конец ты прижимаешь его к себе изо всех сил: «Останься…» — и он остаётся, пока ты сама не разожмёшь руки.'],
+    antic: ['Ожидание тянется сладко и невыносимо; ты думаешь только о нём — и сама тянешь его к себе, не в силах ждать.',
+      'Ты закрываешь глаза, и от одного его дыхания у тебя внутри всё сжимается — сладко и тяжело, как перед грозой.']}};
+const sentQ = t => { const S = []; String(t).split(/(?<=[.!?…»])\s+/).filter(Boolean).forEach(x => { const prev = S[S.length - 1], open = v => (v.match(/«/g) || []).length - (v.match(/»/g) || []).length; if (prev != null && (open(prev) > 0 || /^([—–-]\s*)?[а-яё]/.test(x))) S[S.length - 1] = prev + ' ' + x; else S.push(x); }); return S; };
+C.nightSoft = function (t, heroSex, salt) {
+  if (typeof t !== 'string' || !HARD.test(t)) return t;
+  const P = POOL[heroSex === 'f' ? 'f' : 'm'], used = new Set();
+  const S = sentQ(t).map((x, i) => { if (!HARD.test(x)) return x; const k = WANT.test(x) ? 'want' : ANTIC.test(x) ? 'antic' : 'end';
+    const L = P[k].filter(y => !used.has(y) && !t.includes(y)); if (!L.length) return ''; const y = L[hsh(String(salt) + i + k) % L.length]; used.add(y); return y; });
+  return S.filter(Boolean).join(' ');
+};
+const ng0 = C.nightGen;
+C.nightGen = function (g, h, mode, o) { const out = ng0.apply(this, arguments);
+  try { const salt = ((o && o.p && o.p.n) || '') + '|' + ((g && g.day) || 0) + '|' + ((h && h.id) || '');
+    if (typeof out === 'string') return C.nightSoft(out, h && h.sex, salt);
+    if (out && typeof out.text === 'string') return Object.assign({}, out, {text: C.nightSoft(out.text, h && h.sex, salt)}); } catch (e) {}
+  return out; };
+if (C.nightShort) { const ns0 = C.nightShort; C.nightShort = function (g, h) { const out = ns0.apply(this, arguments); try { if (typeof out === 'string') return C.nightSoft(out, h && h.sex, ((g && g.day) || 0) + 'ns'); } catch (e) {} return out; }; }
 })(typeof window !== 'undefined' ? window : globalThis);
