@@ -16258,7 +16258,7 @@ if (C.nightShort) { const ns0 = C.nightShort; C.nightShort = function (g, h) { c
 'use strict';
 const R = G.R, C = G.C, W = G.W;
 if (!R || !C || !C.CAMPS) return;
-C.FJ = Object.assign({MEET: 60, RESCUE: 35, LATER1: [30, 45], LATER2: [55, 75]}, C.FJ || {});
+C.FJ = Object.assign({MEET: 60, MEET_GAP: 2, RESCUE: 35, LATER1: [30, 45], LATER2: [55, 75]}, C.FJ || {});
 const K = () => C.FJ;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
 const span = (a, k) => a[0] + hsh(k) % (a[1] - a[0] + 1);
@@ -16321,7 +16321,7 @@ const SC = {
       T2.said = (T2.said || []).concat([['n', `${m2.name}: «${m2.name} я. ${to ? `Иду в ${to} — а там куда ноги понесут.` : 'Отдыхаю вот с дороги — завтра дальше.'}»`]]); return 'wand_meet'; }});
     else if (!T.asked) ch.push({t: 'Спросить, куда путь держит', do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id), to = whereTo(g2, m2); T2.st = 1;
       T2.said = (T2.said || []).concat([['n', `${m2.name}: «${to ? `В ${to}. Дорога неблизкая, да мне не впервой.` : 'Пока никуда — отдыхаю. Потом погляжу.'}»`]]); T2.asked = 1; return 'wand_meet'; }});
-    if (m.known && !T.deed) ch.push({t: `Спросить, что за дело у ${fx(m.sex, 'него', 'неё')} в пути`, do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id); T2.deed = 1; T2.asked = 1;
+    if (m.known && !T.deed) ch.push({t: 'Спросить: «А у тебя какое дело в пути?»', do: g2 => { const T2 = g2.wandTalk, m2 = C.wandGet(g2, T2.id); T2.deed = 1; T2.asked = 1;
       const a = C.offerAsk ? C.offerAsk(g2, m2) : null, cond = a && C.askCond ? C.askCond(a) : '';
       const say = m2.motive === 'own' ? `${m2.goal || 'Своё у меня дело.'} Платы не прошу — помогите ${cond ? cond : 'с ним'}, и пойду с вами, куда скажете.`
         : `Ищу, к кому наняться: ${R.priceText(m2.price)} — и я ваш${fx(m2.sex, '', 'а')}. А своё дело тоже есть: ${cond || 'одно старое'}. Возьмёте — расскажу подробней.`;
@@ -16365,9 +16365,10 @@ if (W && W.step && W.markAt && C.wandNear) { const st0 = W.step; W.step = functi
             C.note(g, `Подойдя ближе, видите: ${w.known ? w.name : fx(w.sex, 'путник', 'путница')}, ${clsW(w.hero.cls, w.hero.sex)}, отбивается из последних сил. Медлить некогда.`);
             return {enc}; } } } } } catch (e) {}
   const r = st0.apply(this, arguments);
-  try { if (!r && !g.net && g.camp && C.CAMPS[g.camp].scenes.wand_meet && !(C.isNight && C.isNight(g))) {
+  /* Звенислава 17–20: четыре путника за три дня, двое подряд — между встречами общая пауза (MEET_GAP дней) */
+  try { if (!r && !g.net && g.camp && C.CAMPS[g.camp].scenes.wand_meet && !(C.isNight && C.isNight(g)) && (g.wandLastMeet == null || (g.day || 1) - g.wandLastMeet >= K().MEET_GAP)) {
       const x = C.wandNear(g, cell, 1).filter(y => y.m.metDay == null || (g.day || 1) - y.m.metDay >= 3)[0];
-      if (x && hsh((g.seed || 0) + '|' + x.m.id + '|' + g.day + '|' + cell.c + ',' + cell.r) % 100 < K().MEET) { g.wandTalk = {id: x.m.id}; x.m.metDay = g.day; return {poi: 'wand_meet'}; } } } catch (e) {}
+      if (x && hsh((g.seed || 0) + '|' + x.m.id + '|' + g.day + '|' + cell.c + ',' + cell.r) % 100 < K().MEET) { g.wandTalk = {id: x.m.id}; x.m.metDay = g.day; g.wandLastMeet = g.day; return {poi: 'wand_meet'}; } } } catch (e) {}
   return r; }; }
 /* не отбили — путник сгинул */
 if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S, spec) { const r = be0.apply(this, arguments);
