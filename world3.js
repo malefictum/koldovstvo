@@ -3705,7 +3705,13 @@ C.mtAskAnswer = function (g, h, yes) {
   try { j.txt = Q.offerText(g, j); } catch (e) { /* текст предложения не показывается: дело берут из рук наёмника */ }
   Q.accept(g, j);
   /* Звенислава 25.12: личная просьба шла с общим крючком («Прежний хозяин в штольне… наше сено») и «Путята знает больше моего» о родном деде — свой рассказ и своя подсказка */
-  try { const said = A[key] && A[key].say; if (said && j.txt) { j.txt.intro = `${h.name} просит сам.`; j.txt.hook = said; }
+  try { const said = A[key] && A[key].say;
+    /* Ник 25.12: дед лежит под дубом — а дело вело в «заброшенную штольню». Место берём из его же рассказа */
+    const PL = [[/под дубом/i, {n: 'старый дуб', a: 'старый дуб', at: 'под старым дубом', to: 'к старому дубу'}], [/на броде/i, {n: 'брод', a: 'брод', at: 'у брода', to: 'к броду'}],
+      [/у колодца/i, {n: 'старый колодец', a: 'старый колодец', at: 'у старого колодца', to: 'к старому колодцу'}], [/на погост|на кладбищ/i, {n: 'старый погост', a: 'старый погост', at: 'на старом погосте', to: 'к старому погосту'}]];
+    const whole = String(said || '') + ' ' + String((A[key] && A[key].t) || '');
+    for (const [re, pl] of PL) if (re.test(whole) && j.v) { j.v.place = Object.assign({}, pl); break; }
+    if (said && j.txt) { j.txt.intro = `${h.name} просит сам.`; j.txt.hook = said; }
     if (j.lead && Array.isArray(j.notes)) j.notes = j.notes.map(n => /на прощание добавляет/.test(n) ? `${h.name} добавляет: «Сам я ту дорогу помню смутно. ${cap(j.lead.n)}, ${j.lead.t}, ${j.lead.sex === 'f' ? 'бывала' : 'бывал'} в тех местах — у ${j.lead.sex === 'f' ? 'неё' : 'него'} спросите».` : n); } catch (e) {}
   A[key] = Object.assign(A[key], {st: 'open', job: j.id, dl: j.dl, thank: T.thank || '', title: j.ptitle});
   bump(g, h, 0.5, 'обещали помочь');
@@ -16922,7 +16928,7 @@ if (C.bestCheck) { const bc0 = C.bestCheck; C.bestCheck = function (g) {
 if (B) {
   const armOf = u => !!(u && u.inspArm && u.ref && u.ref.w2insp && u.kind !== 'monster');
   const useArm = (S, u, what) => { u.inspArm = 0; if (u.ref) u.ref.w2insp = 0; (S.inspUsed = S.inspUsed || {})[u.id] = 1;
-    B.log(S, `${u.name} — удаль: ${what} с преимуществом.`, 'buff', `удаль: ${what} с преимуществом`); };
+    B.log(S, `${u.name} ловит кураж — рука сама знает, куда.`, 'buff', `удаль: ${what} с преимуществом`); /* Ник 25.12: механика — в подсказку, в журнал — сказ */ };
   let CUR = null;
   const at0 = B.attack; B.attack = function (S, u) { const prev = CUR; CUR = {u, first: true}; try { return at0.apply(this, arguments); } finally { CUR = prev; } };
   const ad0 = B.advOf; if (ad0) B.advOf = function (S, u) { const r = ad0.apply(this, arguments);

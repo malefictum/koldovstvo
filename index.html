@@ -32798,7 +32798,7 @@ B.attack = function (S, u, t, ranged) {
       else if (k === 3) hitEl(S, u, t, R.dice('1d10'), 'storm', 'бесовская молния');
       else if (k === 4) { S._venom = true; try { B.damage(S, t, R.dice('1d4'), 'бесовский яд', u); } finally { S._venom = false; } }
       else if (k === 5) { if (B.ctrlImmune(t, 'fear')) B.log(S, `${t.name}: бесовский ужас не берёт.`, ''); else if (!B.saveRoll(t, 'Воля', B.ctrlSaveDc(t, 'fear', dc))) { t.conds.fear = {n: 2, each: true, save: 'Воля', dc}; B.log(S, `${t.name}: от когтей князя бесов душу сводит ужасом.`, 'ctrl', `страх: Воля против ${dc} — провал, повтор каждый ход`); } }
-      else if (k === 6) { t.fx = t.fx || {}; t.fx.besLuck = {n: 99, save: -3}; B.log(S, `${t.name}: на нём бесовская неудача — −3 к спасброскам до конца боя.`, 'ctrl'); }
+      else if (k === 6) { t.fx = t.fx || {}; t.fx.besLuck = {n: 99, save: -3}; B.log(S, `${t.name}: на нём бесовская неудача — всё валится из рук, и от чар теперь не увернуться.`, 'ctrl', 'бесовская неудача: −3 к спасброскам до конца боя'); }
       if (k <= 3 && !t.dead) B.log(S, `${t.name}: удар князя бесов несёт ${['', 'стужу', 'огонь', 'молнию'][k]}.`, '', `при попадании d6 = ${k}`);
     }
     if (/окаменение: при попадании/.test(sp) && !ranged && !t.dead && !t.down && R.d(20) <= 5) {
@@ -33116,7 +33116,9 @@ W.nightCamp = function (g) {
       if (donor) { const id = donor.inv.filter(id => C.FOOD[id]).sort((a, b) => ((C.FOOD_FX[b] || {}).hp || 0) - ((C.FOOD_FX[a] || {}).hp || 0))[0]; donor.inv.splice(donor.inv.indexOf(id), 1); h.fedDay = g.day; h.hunger = 0; bonus[h.id] = C.FOOD_FX[id] || {}; } } });
   g.fire = {day: g.day, c: g.pos.c, r: g.pos.r};
   // сон до утра
-  const sleepH = g._restH || (C.HOURS.sleep + (C.HOURS.chores || C.HOURS.halt));
+  /* Звенислава 25.12: «до утра» будило в «рассвет, 5-й час» того же дня — день ещё не перевернулся. До утра — значит до утра: просыпаемся в седьмом часу */
+  const base = C.HOURS.sleep + (C.HOURS.chores || C.HOURS.halt), toMorn = ((7 - (C.hourOf ? C.hourOf(g) : 0)) + 24) % 24;
+  const sleepH = g._restH || Math.max(base, toMorn <= 14 ? toMorn : base);
   // дозор: лучший Поиск (Мудрость) не спит первым
   const watch = (g.restWatch && g.restWatch.length ? team(g).filter(h => g.restWatch.includes(h.id)) : team(g)).slice().sort((a, b) => (R.mod(b.stats.wis) + R.skill(b, 'Поиск') + (b.cls === 'lovchiy' ? 2 : 0)) - (R.mod(a.stats.wis) + R.skill(a, 'Поиск') + (a.cls === 'lovchiy' ? 2 : 0)))[0];
   const alone = team(g).length <= 1;
@@ -39610,7 +39612,9 @@ C.cookAll = function (g, opt) {
     // засолку — только если соль есть и свежее иначе пропадёт; похлёбку не варим из последней рыбы, если есть уха и т. п. — просто лучшее по ценности
     const r = C.cook(g, cook, ok[0].rid); if (!r.ok) break; made[ok[0].rid] = (made[ok[0].rid] || 0) + 1;
   } } finally { C.note = note0; cook.cookbook = keepBook; }
-  if (!Object.keys(made).length) return {err: 'из того, что есть, ничего не сварить'};
+  if (!Object.keys(made).length) { /* Звенислава 25.12: «ничего не сварить» при еде на шесть дней звучало как беда — а просто сырого нет */
+    const ready = team(g).some(h => (h.inv || []).some(id => C.FOOD && C.FOOD[id]));
+    return {err: ready ? 'варить не из чего: сырого нет, в сумах только готовое. Зато есть что есть' : 'из того, что есть, ничего не сварить'}; }
   // готовое — поровну: тому, у кого еды меньше
   const dishIds = new Set(Object.keys(made).map(rid => C.RECIPES[rid].item));
   const pool = []; for (let i = cook.inv.length - 1; i >= 0; i--) if (dishIds.has(cook.inv[i])) { pool.push(cook.inv[i]); cook.inv.splice(i, 1); }
@@ -44386,6 +44390,8 @@ C.INN = [
   {id: 'noble', name: 'Знатные палаты', where: 'палаты с печью изразцовой', price: 1500, art: 'room_noble', text: 'Палаты с изразцовой печью, медвежьими шкурами и слугой у двери. Встанете воодушевлёнными, как после праздника.', food: 'otmennoe_blyudo', foodRu: 'пир: дичь, рыба, мёд и вино', heal: 'full', spirit: 3, safe: 1},
 ];
 C.INN_BY = Object.fromEntries(C.INN.map(t => [t.id, t]));
+/* Звенислава 25.12: окно звало «8», а списали «3 6» — добрая слава (repnpc) сбавляет цену, а окно об этом не знало. Одна формула на окно и на кошель */
+C.innDisc = function (g, p) { const r = C.repOf ? C.repOf(g) : 0; return p && r ? Math.max(0, Math.round(p * (1 - 0.1 * r))) : p; };
 const CAPITAL = /Таррен|Эдвин|Аврелиан|Тривий|Ставка|Пар-Насс|Солёная Гавань|Акропол/;
 /* что есть в этом месте */
 C.innTiers = function (g, place) {
@@ -44447,7 +44453,7 @@ C.sceneOf = function (g, id) {
     const sp = /\((\d+)\s*см/.exec(c.label || ''), scenePrice = sp ? +sp[1] * 10 : 0; /* цена горницы — та, что названа в сцене */
     const broke = pr => g.net && g.net.own ? C.alive(g).filter(h => g.net.own[h.id] && (h.gold || 0) < pr) : [];
     C.INN.map(t => t.id === 'peasant' && scenePrice ? Object.assign({}, t, {price: scenePrice}) : t).forEach((t, k) => { const cost = t.price * n, food = t.foodRu, has = here.includes(t.id), poor = broke(t.price);
-      out.push(Object.assign({}, c, {i: 1000 + c.i * 10 + k, inn: {id: t.id, k, cost}, label: `Заночевать: ${t.name.toLowerCase()} — ${R.priceText(t.price)} с каждого, на ужин ${food}`,
+      out.push(Object.assign({}, c, {i: 1000 + c.i * 10 + k, inn: {id: t.id, k, cost}, label: `Заночевать: ${t.name.toLowerCase()} — ${R.priceText(C.innDisc(g, t.price))} с каждого${C.innDisc(g, t.price) < t.price ? ' (по доброй славе дешевле)' : ''}, на ужин ${food}`,
         dis: c.dis || (!has ? (t.id === 'noble' ? 'палаты есть только в столицах' : 'светлицы есть только в городах') : poor.length ? `${poor.map(h => h.name).join(', ')}: в кошеле пусто — пусть товарищи передадут серебро через обмен` : !g.net && t.id !== 'poor' && g.purse < cost ? 'не хватает денег' : undefined),
         do: (g2, ctx) => { C._innTier = C.INN_BY[t.id]; C._innPrice = t.id === 'peasant' ? t.price : 0; try { return c.do(g2, ctx); } finally { C._innTier = null; C._innPrice = 0; } }})); });
   });
@@ -49937,7 +49943,10 @@ if (C.restHours) C.restHours = function (g, P) {
   P = P || (g && g.restPlan); if (!P) return 0;
   if (P.kind !== 'night') return C.HOURS.halt;
   const mx = Math.max(0, ...Object.values(P.tasks || {}).map(C.taskHours));
-  return C.HOURS.sleep + Math.max(C.HOURS.chores, mx);
+  const base = C.HOURS.sleep + Math.max(C.HOURS.chores, mx);
+  /* Звенислава 25.12: «до утра» — до утра, а не «рассвет, 5-й час» того же дня */
+  const toMorn = g && C.hourOf ? ((7 - C.hourOf(g)) + 24) % 24 : 0;
+  return Math.max(base, toMorn <= 14 ? toMorn : 0);
 };
 const tname = t => String(t.t || '').replace(/ · [^·]*$/, '').replace(/ \([^)]*\)$/, '').toLowerCase();
 if (C.restRun) {
@@ -53837,7 +53846,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612251102"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612251102"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612251102"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612251102"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612251102"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612251848"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612251848"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612251848"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612251848"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612251848"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -57700,9 +57709,9 @@ function showRooms(id) {
   let sel = (rooms.find(c => !c.dis && c.inn.id === 'peasant') || rooms.find(c => !c.dis) || rooms[0]);
   const draw = () => { const t = C.INN_BY[sel.inn.id];
     openModal(`<h3 class="ttl"><span class="ui-i i-candles"></span>${esc(/ночлег/i.test(sc.title) ? sc.title : sc.title + ': ночлег')}</h3><div class="rooms"><div class="rgrid">${rooms.map(c => { const r = C.INN_BY[c.inn.id];
-      return `<button class="room ${c === sel ? 'on' : ''} ${c.dis ? 'off' : ''}" data-room="${c.i}" title="${esc(c.dis || '')}"><span class="rimg" style="background-image:url(img/${r.art}.webp)"></span><b>${esc(r.name)}${c.inn.withN ? '<br><i>' + esc(c.inn.withN) + '</i>' : ''}</b><small>${esc(R.priceText(r.price))} с каждого</small></button>`; }).join('')}</div>
+      return `<button class="room ${c === sel ? 'on' : ''} ${c.dis ? 'off' : ''}" data-room="${c.i}" title="${esc(c.dis || '')}"><span class="rimg" style="background-image:url(img/${r.art}.webp)"></span><b>${esc(r.name)}${c.inn.withN ? '<br><i>' + esc(c.inn.withN) + '</i>' : ''}</b><small>${esc(R.priceText(C.innDisc ? C.innDisc(g, r.price) : r.price))} с каждого</small></button>`; }).join('')}</div>
       <div class="rside"><p class="rtxt">${esc(t.text)}${sel.inn.withN ? ' ' + esc(sel.inn.withN[0].toUpperCase() + sel.inn.withN.slice(1)) + ': одна дверь, один засов.' : ''}</p><ul class="rfx"><li>Ужин: ${esc(t.foodRu)}</li><li>${t.heal === 'half' ? 'Хиты и Сила — наполовину' : 'Хиты и Сила — полностью'}</li>${t.spirit ? `<li>Дух: ${t.spirit >= 3 ? 'воодушевлён' : '+' + t.spirit}</li>` : ''}${t.safe ? '<li>Вещи в сохранности</li>' : t.id === 'poor' ? '<li>Могут обчистить</li>' : ''}</ul>
-      <p class="rcost">За отряд (${n}): <b>${esc(R.priceText(t.price * n))}</b> · в кошеле ${esc(R.priceText(g.purse))}</p>${sel.dis ? `<p class="note warn">${esc(sel.dis)}</p>` : ''}
+      <p class="rcost">За отряд (${n}): <b>${(() => { const base = sel.inn && sel.inn.cost ? Math.round(sel.inn.cost / Math.max(1, n)) : t.price, ph = C.innDisc ? C.innDisc(g, base) : base; return esc(R.priceText(ph * n)) + (ph < base ? '</b> <i>(по доброй славе дешевле)</i><b>' : ''); })()}</b> · в кошеле ${esc(R.priceText(g.purse))}</p>${sel.dis ? `<p class="note warn">${esc(sel.dis)}</p>` : ''}
       <button class="btn primary" id="room-ok" ${sel.dis ? 'disabled' : ''}>Снять</button></div></div>`, 'md');
     $('#modal').querySelectorAll('[data-room]').forEach(b => b.onclick = () => { sel = rooms.find(c => c.i === +b.dataset.room); draw(); });
     $('#room-ok').onclick = () => { if (sel.dis) return; closeModal(); choose(id, sel.i); }; };
