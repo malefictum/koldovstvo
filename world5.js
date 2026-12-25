@@ -3374,7 +3374,9 @@ C.jfSetup = function (S, g, j) {
     spot('dest', 'конец пути'); }
   else if (j.kind === 'investigate') { const sus = (j.suspects || []).slice(0, 3); const pts = cells.filter(x => dH(x) >= 6 && dH(x) <= Math.max(11, Math.round(FAR * 0.8)) && !used.has(key(x.c, x.r)));
     sus.forEach((p, i) => { const x = pts.splice(Math.floor(rnd() * pts.length), 1)[0]; if (x) { used.add(key(x.c, x.r)); mkCiv(S, p.sex, x, `${p.n}, ${p.role || 'подозреваемый'}`, p.sex, {jf: 'sus', si: i}); } }); }
-  ring(S, tgt, camp.length, used).forEach((x, i) => mkFoe(S, camp[i], x, 'camp'));
+  const campU = []; ring(S, tgt, camp.length, used).forEach((x, i) => { const u = mkFoe(S, camp[i], x, 'camp'); if (u) campU.push(u); });
+  /* Ник 25.12: «а откуда им известно? если известно — то да»: имя покойника знают, если его назвал заказчик (Неждана — Милду, Видмантас — деда) */
+  try { if ((j.kind === 'haunt' || ['undead', 'nechist'].includes(v.ttype)) && v.vic && v.vic.n && campU.length) { const u0 = campU.slice().sort((a, b) => B.dist(a, tgt) - B.dist(b, tgt))[0]; u0.name = v.vic.n; u0.jfVicDead = 1; } } catch (e) {}
   /* засада на подходе */
   const ambOk = (T.human || T.beast) && j.kind !== 'investigate' && j.kind !== 'peace' && (j.kind === 'escort' || rnd() < 0.55 || (j.stages || []).some(k => ['guard', 'trap', 'beast', 'ambush'].includes(k)));
   if (ambOk && foes.length) { const mid = cells.filter(x => !used.has(key(x.c, x.r)) && dH(x) >= Math.round(FAR * 0.4) && dH(x) <= Math.round(FAR * 0.65) && B.dist(x, tgt) >= 5).sort((a, b) => B.dist(a, tgt) - B.dist(b, tgt))[0];
@@ -7458,7 +7460,9 @@ const tgtTalk = (S, g, j) => { const Wk = S.walk; if (!Wk.jfT || Wk.fight) retur
   const hs = S.units.filter(x => x.side === 'party' && x.ref && B.active(x) && x.c != null); if (!hs.length) return; const d = Math.min(...hs.map(x => B.dist(x, Wk.jfT))); if (d > 8 || d < 2) return;
   const kk = ['hunt', 'clear'].includes(j.kind) ? (ttype(j) === 'human' ? 'human' : 'beast') : j.kind === 'bandits' ? 'human' : j.kind;
   /* звери сторожат пропавшего — людская брань «Цыц!» не к месту (Звенислава, 25.12) */
-  const kk2 = kk === 'missing' && S.units.some(x => x.kind === 'monster' && !x.dead && x.side !== 'party' && x.c != null && B.dist(x, Wk.jfT) <= 6) ? 'missingBeast' : kk; const vv = j.v && j.v.vic; const L = kk2 === 'haunt' && vv && vv.n ? [`Голос — ${vv.sex === 'f' ? 'женский' : 'мужской'}, тихий, усталый: «Почему?.. Почему не по-людски?..» И снова тишина.`] : TGT[kk2]; if (!L || !L.length) return;
+  const kk2 = kk === 'missing' && S.units.some(x => x.kind === 'monster' && !x.dead && x.side !== 'party' && x.c != null && B.dist(x, Wk.jfT) <= 6) ? 'missingBeast' : kk; const vv = j.v && j.v.vic; let kinSay = '';
+  try { const mid = j.mtAsk && j.mtAsk.m, mu = mid && S.units.find(x => x.side === 'party' && x.ref && x.ref.id === mid && !x.dead); if (mu && vv && vv.n) kinSay = ` ${mu.name} замирает и шепчет: «${vv.n}… это ты? Я ${(mu.ref && mu.ref.sex) === 'f' ? 'пришла' : 'пришёл'}, слышишь? Я тебя уложу, как надо».`; } catch (e) {}
+  const L = kk2 === 'haunt' && vv && vv.n ? [`Голос — ${vv.sex === 'f' ? 'женский' : 'мужской'}, тихий, усталый: «Почему?.. Почему не по-людски?..» И снова тишина.${kinSay}`] : TGT[kk2]; if (!L || !L.length) return;
   V.said.tgt = 1; try { B.log(S, pk(L, j.id + 'tgt'), 'round'); } catch (e) {} };
 C.jfVoiceTick = function (S) { try { const Wk = S && S.walk; if (!Wk || !Wk.jf || S.over) return; const g = G_(); const j = g && Q.byId(g, Wk.jf); if (!j) return; roadTalk(S, g, j); tgtTalk(S, g, j); } catch (e) { if (C.BF_DEBUG) console.error(e); } };
 const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); C.jfVoiceTick(S); return r; };
@@ -7756,6 +7760,23 @@ C.walkDoX.dgSteal = (S, u, a, t, g) => { g = g || G_(); const d = g && g.dungeon
 const wt1 = C.walkTick; C.walkTick = function (S) { const r = wt1.apply(this, arguments); try { const g = G_(), d = g && g.dungeon; if (S && S.walk && S.walk.dg && d) S.units.filter(f => f.keyE != null && !B.active(f)).forEach(f => { const e = d.edges[f.keyE]; if (e && !e.keyGot) { e.keyGot = 1; lg(S, `У ${first(f.name)} на поясе — ключ. Теперь он ваш.`, 'buff'); } delete f.keyE; }); } catch (e) {} return r; };
 G.C = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+/* Ник 25.12: «свидетель рассказывает, что видел» — а что видел, не сказано. Пусть говорит: по делу, по месту и по тому, кого ищем */
+(function () { const C = (typeof window !== 'undefined' ? window : globalThis).C, Q = C && C.Q; if (!Q || !Q.resolve || Q._witSaw) return; Q._witSaw = 1;
+  const f = v => !!(v && v.sex === 'f');
+  const SAW = {
+    hauntV: v => `«Как стемнеет, ${(v.place || {}).at || 'там'} огонёк ходит — низко, над самой землёй. А то голос: тихий, будто ${f(v.vic) ? 'она' : 'он'} зовёт кого. Я туда больше ни ногой».`,
+    haunt: v => `«По ночам ${(v.place || {}).at || 'там'} ходит кто-то. Кто — не видела, только вороны орут и собаки воют, как по покойнику».`,
+    missing: v => `«Видела ${(v.vic || {}).a || 'его'} — ${f(v.vic) ? 'шла' : 'шёл'} ${(v.place || {}).to || 'туда'}, а следом двое, не здешние. Я ещё подумала — не к добру».`,
+    human: v => `«Их трое было, а то и четверо. Один хромой, в рыжей шапке, главный у них. Ушли ${(v.place || {}).to || 'туда'}, на ночь глядя».`,
+    beast: v => `«Зверь ходит ${(v.place || {}).to || 'туда'}. След — с мою ладонь, а как заревёт ночью — у собак шерсть дыбом».`,
+    retrieve: v => `«Видела, как унесли ${(v.item || {}).a || 'вещь'} ${(v.place || {}).to || 'туда'}. Завёрнуто в рогожу, а несли бережно — знали, что несут».`,
+  };
+  const kindOf = j => { const v = j.v || {}; if (j.kind === 'haunt' || ['undead', 'nechist'].includes(v.ttype)) return v.vic && v.vic.n ? 'hauntV' : 'haunt';
+    if (j.kind === 'missing' || j.kind === 'rescue') return 'missing'; if (j.kind === 'retrieve') return 'retrieve'; if (v.ttype === 'beast' || j.kind === 'beast') return 'beast'; return 'human'; };
+  const r0 = Q.resolve; Q.resolve = function (g, j) { const st = j && j.stage, sk = j && Array.isArray(j.stages) ? j.stages[st] : null, n0 = j && j.notes ? j.notes.length : 0;
+    const res = r0.apply(this, arguments);
+    try { if (j && ['witness', 'deadwit'].includes(sk) && (j.stage || 0) > st && !(j.witSaw || {})[st]) { const t = SAW[kindOf(j)](j.v || {}); if (t) { j.witSaw = Object.assign({}, j.witSaw, {[st]: 1}); j.notes.splice(Math.min(j.notes.length, n0 + 1), 0, t); } } } catch (e) {}
+    return res; }; })();
 
 /* field_talk.js */
 /* Колдовство — разговоры на поле вне села (Ник 10.12: «кнопка диалога справа и по клику по нпс выдают разные тексты,
