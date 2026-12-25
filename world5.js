@@ -2483,7 +2483,9 @@ SC.fwr_ev = g => { const c = curOf(g); if (!c) return {title: 'Пусто', bg: 
       c.told = r.ok ? E.truth[E.fake ? c.tr : 0] : 'Ничего толком не понять. Кто это сделал и за что — останется догадкой.'; if (/»$/.test(c.told)) c.told += '.'; return 'fwr_ev'; }});
   if (E.bury) ch.push({t: E.bury === 'oko' ? 'Похоронить по обряду Ока: звезду на грудь, лицом к рассвету' : E.bury === 'old' ? 'Снять и похоронить по-старому: соль в рот, железо в руку' : 'Похоронить, как сумеете', do: g2 => { C.pass(g2, 1);
       if (E.bury === 'oko') { trust(g2, 'oko', 1); molva(g2, `похоронил<|а> по обряду убитых людей Ока`, 'oko'); } else if (E.bury === 'old') { trust(g2, 'kap', 1); molva(g2, `снял<|а> с дерева повешенную ведьму и похоронил<|а> по-старому`, 'mercy'); } else molva(g2, 'похоронил<|а> того, на ком гадали звездочёты', 'good');
-      return finish(g2, 'Земля принимает их. Кто бы ни был виноват, лежать они будут по-людски.'); }});
+      /* Звенислава 25.12: «их/они» над одним пленником — число и род по событию */
+      const many = c.k === 'grey', fem = c.k === 'gallow';
+      return finish(g2, many ? 'Земля принимает их. Кто бы ни был виноват, лежать они будут по-людски.' : `Земля принимает ${fem ? 'её' : 'его'}. Кто бы ни был виноват, лежать ${fem ? 'она' : 'он'} будет по-людски.`); }});
   if (E.heal) ch.push({t: 'Выходить живого', do: g2 => { const r = C.bestCheck ? C.bestCheck(g2, 'wis', 'Медицина', 14) : {ok: true}; g2.lastCheck = r; C.pass(g2, 4);
       if (r.ok) { trust(g2, E.side === 'kap' ? 'oko' : 'kap', 1); molva(g2, E.side === 'kap' ? 'выходил<|а> иссохшего обетника Ока' : 'выходил<|а> клеймёного волхва', 'mercy'); return finish(g2, E.side === 'kap' ? 'К утру обетник узнаёт тебя и плачет, как ребёнок. Куклу ты сжигаешь — она шипит в огне, как живая.' : 'Старик выживает. Звезду со лба не сотрёшь, но он уходит в лес на своих ногах и благословляет тебя именем, которое Око запретило.'); }
       return finish(g2, E.side === 'kap' ? 'Ты делаешь всё, что можешь, но к утру он перестаёт дышать.' : 'Старик умирает у тебя на руках, глядя на пепел.'); }});
@@ -3524,13 +3526,13 @@ C.walkDoX.jfEnd = (S) => { S.walk.end = {k: 'back'}; S.over = 'walk'; return '';
 const wf0 = C.walkFinish;
 C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf; const done = Wk && Wk.jfDone; const ek = Wk && Wk.end && Wk.end.k; const r = wf0.apply(this, arguments);
   try { if (!id) return r; if (ek === 'wait' && r && r.battle) return r; if (ek === 'pause' && !done) return r; /* отошли поговорить — поле ждёт, а не «ушли, не доделав» (Ник 7.12: «заговорить с Гедасом — и выкинуло в начало») */ const j = Q.byId(g, id); if (!j || j.status !== 'open') return r; g.curJob = j.id;
-    if (!done) { j.notes.push('Ушли с места, не доделав. Дело ждёт — и те, кто там, теперь насторожены.'); return {map: 1}; }
-    return C.jfFinish(g, j, done); } catch (e) { if (C.BF_DEBUG) console.error(e); }
+    if (!done && !j.jfDone) { j.notes.push('Ушли с места, не доделав. Дело ждёт — и те, кто там, теперь насторожены.'); return {map: 1}; }
+    return C.jfFinish(g, j, done || j.jfDone); } catch (e) { if (C.BF_DEBUG) console.error(e); }
   return r; };
 /* слова развязки — и для окна «Дело сделано» на поле (ui.js) */
 const jfTxt = j => {
     const T = Q.THREAT[j.thr] || {}, v = j.v || {};
-    const TXT = {kill: `${(T.n || 'Враг').charAt(0).toUpperCase() + (T.n || 'враг').slice(1)} — всё. Больше тут некому вредить.`, rescue: `${v.vic ? v.vic.n : 'Пропавший'} — живы и при вас. Дома будут слёзы и пироги.`,
+    const TXT = {kill: `${(T.n || 'Враг').charAt(0).toUpperCase() + (T.n || 'враг').slice(1)} — всё. Больше тут некому вредить.`, rescue: `${v.vic ? v.vic.n : 'Пропавший'} — ${v.vic && v.vic.sex === 'f' ? 'жива' : 'жив'} и при вас. Дома будут слёзы и пироги.`,
       deliver: 'Дошло, отдано из рук в руки.', take: `${v.item ? v.item.n.charAt(0).toUpperCase() + v.item.n.slice(1) : 'Вещь'} — при вас. Те, кто её унёс, остались ни с чем.`, herb: 'Разрыв-трава — с корнем, при силе.', herbHalf: 'Разрыв-трава — взяли, хоть и неловко.',
       accuse: 'Виноватый найден и сознался при людях.', cure: 'Источник хвори вычищен. Жар спадёт, люди встанут.', peace: 'Два двора помирились — при людях, по-честному.', peaceHalf: 'Помирились — под угрозой. Надолго ли — неизвестно.',
       peaceFail: 'Мира не вышло: дворы сошлись стенка на стенку. За такое и платить не за что.', escort: `${v.vic ? v.vic.n : 'Путник'} — дошли. Цел${v.vic && v.vic.sex === 'f' ? 'а' : ''}.`, escLost: `${v.vic ? v.vic.n : 'Путник'} — не уберегли.`, wrong: 'Обвинили не того. Настоящий виноватый ушёл, а люди ещё долго будут об этом шептаться.'};
@@ -7347,6 +7349,7 @@ const TGT = {
   haunt: ['Шёпот — будто кто-то зовёт по имени. Ваше имя.', 'Холодом тянет оттуда, и где-то тихо плачут.'],
   ritual: ['Напев — всё громче, всё ниже: «…возьми, возьми, возьми…»', 'Бубен — глухо, мерно, как сердце.'],
   missing: ['Слабый голос: «Помогите… Кто там? Помогите!»', 'Стон — и тут же грубое: «Цыц, а то хуже будет!»'],
+  missingBeast: ['Слабый голос: «Помогите… Кто там? Помогите!»', 'Стон — и рядом низкое рычание, словно кто-то сторожит добычу.'],
   deliver: ['Кто-то машет из-за плетня: «Сюда! Я здесь! Это вы — от кого надо?»'], message: ['Шёпот из тени: «Сюда. Тихо. Вы — с вестью?»'],
   cure: ['Кашель за плетнём — надрывный, долгий. Кто-то стонет.', 'Детский плач, и мать вполголоса: «Потерпи, потерпи, родной…»'],
   peace: ['Брань: «Межа моя!» — «Твоя?! Мой дед её копал!» — «Да я тебе…»'],
@@ -7354,7 +7357,9 @@ const TGT = {
   escort: []};
 const tgtTalk = (S, g, j) => { const Wk = S.walk; if (!Wk.jfT || Wk.fight) return; const V = Wk.jfV = Wk.jfV || {said: {}, last: -9, fight: 0}; if (V.said.tgt) return;
   const hs = S.units.filter(x => x.side === 'party' && x.ref && B.active(x) && x.c != null); if (!hs.length) return; const d = Math.min(...hs.map(x => B.dist(x, Wk.jfT))); if (d > 8 || d < 2) return;
-  const kk = ['hunt', 'clear'].includes(j.kind) ? (ttype(j) === 'human' ? 'human' : 'beast') : j.kind === 'bandits' ? 'human' : j.kind; const L = TGT[kk]; if (!L || !L.length) return;
+  const kk = ['hunt', 'clear'].includes(j.kind) ? (ttype(j) === 'human' ? 'human' : 'beast') : j.kind === 'bandits' ? 'human' : j.kind;
+  /* звери сторожат пропавшего — людская брань «Цыц!» не к месту (Звенислава, 25.12) */
+  const kk2 = kk === 'missing' && S.units.some(x => x.kind === 'monster' && !x.dead && x.side !== 'party' && x.c != null && B.dist(x, Wk.jfT) <= 6) ? 'missingBeast' : kk; const L = TGT[kk2]; if (!L || !L.length) return;
   V.said.tgt = 1; try { B.log(S, pk(L, j.id + 'tgt'), 'round'); } catch (e) {} };
 C.jfVoiceTick = function (S) { try { const Wk = S && S.walk; if (!Wk || !Wk.jf || S.over) return; const g = G_(); const j = g && Q.byId(g, Wk.jf); if (!j) return; roadTalk(S, g, j); tgtTalk(S, g, j); } catch (e) { if (C.BF_DEBUG) console.error(e); } };
 const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); C.jfVoiceTick(S); return r; };
@@ -8844,7 +8849,7 @@ if (C.Q && C.Q.resolve) { const rs0 = C.Q.resolve; C.Q.resolve = function (g, j,
 const C = G.C, B = G.B; if (!C || !B || !C.walkTick) return;
 const NM = {held: 'оковы', sleep: 'сон', fear: 'страх', charm: 'очарование'};
 C.walkWake = S => { try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) return;
-  (S.units || []).forEach(u => { if (u.side === 'party' && u.down && !u.dead && !u.gone) { u.down = false; u.hp = Math.max(1, u.hp || 0); u.bleed = 0; u.stable = true; u.pose = 'stand'; try { B.log(S, `${u.name} приходит в себя: живой, хоть и еле стоит на ногах.`, 'heal'); } catch (e) {} }
+  (S.units || []).forEach(u => { if (u.side === 'party' && u.down && !u.dead && !u.gone) { u.down = false; u.hp = Math.max(1, u.hp || 0); u.bleed = 0; u.stable = true; u.pose = 'stand'; try { B.log(S, `${u.name} приходит в себя: ${((u.ref && u.ref.sex) || u.sex) === 'f' ? 'живая' : 'живой'}, хоть и еле стоит на ногах.`, 'heal'); } catch (e) {} }
       if (u.side === 'foe' && !u.dead && u.conds && u.conds.running) { u.gone = true; u.c = null; } }); } catch (e) {} };
 const wt0 = C.walkTick;
 C.walkTick = function (S) { const r = wt0.apply(this, arguments);

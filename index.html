@@ -30806,7 +30806,9 @@ C.feedHero = function (g, from, to) {
   const best = (from.inv || []).filter(id => C.FOOD[id]).sort((a, b) => ((C.FOOD_FX && C.FOOD_FX[b] || {}).hp || 0) - ((C.FOOD_FX && C.FOOD_FX[a] || {}).hp || 0))[0];
   if (!best) return {err: `у ${from.name} нет еды`};
   from.inv.splice(from.inv.indexOf(best), 1); (to.inv = to.inv || []).push(best);
-  const t = `${from.name} делится с ${to.name}: ${(R.item(best) || {name: best}).name.toLowerCase()}.`; C.note(g, t); return {ok: true, text: t};
+  // «Накормить» — значит поел сейчас, а не просто положил в суму (прохождение 25.12: Видмантас оставался «голодным» после кормления)
+  let ate = false; if ((to.hunger || 0) > 0 || to.fedDay !== g.day) { ate = C.eatOne(to); if (ate) { to.hunger = 0; to.fedDay = g.day; } }
+  const t = `${from.name} делится с ${to.name}: ${(R.item(best) || {name: best}).name.toLowerCase()}${ate ? ' — ест тут же' : ''}.`; C.note(g, t); return {ok: true, text: t};
 };
 C.eatOne = function (h) {
   let need = 1;
@@ -53835,7 +53837,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612240917"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612240917"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612240917"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612240917"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612240917"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612251036"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612251036"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612251036"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612251036"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612251036"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

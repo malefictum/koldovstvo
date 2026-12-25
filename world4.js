@@ -8655,7 +8655,9 @@ const lockKey = g => day(g) + ':' + g.loc;
 const backOf = g => { const b = RS(g).back; return b || nodeScene(g); };
 SC.ga_stage = g => {
   const s = S(g), h = who(g), aud = C.gaAud(g), A = AUD[aud] || AUD.selo, court = s.court && s.court.at === g.loc ? s.court : null;
-  const lines = [['n', A.see[hsh(day(g) + ':' + (g.time || 0) + ':' + g.loc) % A.see.length]]];
+  /* Звенислава 25.12: «ждут, чем удивит заезжий гусляр» — а у костра гуслярка */
+  const femG = t => !(h && h.sex === 'f') ? t : t.replace(/заезжий гусляр/g, 'заезжая гуслярка').replace(/такого гусляра/g, 'такую гуслярку').replace(/на гусляра/g, 'на гуслярку').replace(/гусляр должен/g, 'гуслярка должна').replace(/гусляру/g, 'гуслярке');
+  const lines = [['n', femG(A.see[hsh(day(g) + ':' + (g.time || 0) + ':' + g.loc) % A.see.length])]];
   if (h && (h.cls === 'guslyar' || tier(h, 'iskusstvo'))) lines.push(['n', `Чутьё подсказывает ${decl(h.name, h.sex).d}: ${A.hint}.`]);
   if (h) { const fw = C.gaFanWord(g, h); if (fw) lines.push(['n', `Здесь ${fw}.`]); }
   const locked = !court && g.perfDay === lockKey(g);

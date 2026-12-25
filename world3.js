@@ -3698,6 +3698,9 @@ C.mtAskAnswer = function (g, h, yes) {
   j.ptitle = cap(fillV(T.title || 'Дело {M_g}', Object.assign({}, V), hero)).replace(/\{[A-Za-z_]+\}/g, h.name);
   try { j.txt = Q.offerText(g, j); } catch (e) { /* текст предложения не показывается: дело берут из рук наёмника */ }
   Q.accept(g, j);
+  /* Звенислава 25.12: личная просьба шла с общим крючком («Прежний хозяин в штольне… наше сено») и «Путята знает больше моего» о родном деде — свой рассказ и своя подсказка */
+  try { const said = A[key] && A[key].say; if (said && j.txt) { j.txt.intro = `${h.name} просит сам.`; j.txt.hook = said; }
+    if (j.lead && Array.isArray(j.notes)) j.notes = j.notes.map(n => /на прощание добавляет/.test(n) ? `${h.name} добавляет: «Сам я ту дорогу помню смутно. ${cap(j.lead.n)}, ${j.lead.t}, ${j.lead.sex === 'f' ? 'бывала' : 'бывал'} в тех местах — у ${j.lead.sex === 'f' ? 'неё' : 'него'} спросите».` : n); } catch (e) {}
   A[key] = Object.assign(A[key], {st: 'open', job: j.id, dl: j.dl, thank: T.thank || '', title: j.ptitle});
   bump(g, h, 0.5, 'обещали помочь');
   const t = fillM(g, h, hero, ACCEPT[nr], {}, top);
