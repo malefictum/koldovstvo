@@ -23317,7 +23317,7 @@ SC.cus_court = g => {
   if (P === 'meshok' && c.k !== 'debt') ch.push({t: lbl('Пусть болото решит: в мешок и в воду', 'con', 'Атлетика', 11 + Math.floor(lvl(g) / 2)), do: g2 => { const cc = courtCrime(g2); if (!cc) return backTo(g2);
     const r = chk(g2, 'con', 'Атлетика', 11 + Math.floor(lvl(g2) / 2)), h = r.hero && C.alive(g2).find(x => x.id === r.hero.id);
     if (r.ok) return courtDone(g2, cc, `${r.hero.name} уходит под чёрную воду в мешке и держится, пока не поднимается первый пузырь. Вынимают живым. «Болото решило, — говорит старостиха. — Чист».`, 'meshok', 1);
-    if (h) h.hp = Math.max(1, Math.ceil(h.hp / 4)); return courtDone(g2, cc, `${r.hero.name} наглотался чёрной воды и едва дышит, когда мешок вытаскивают. «Болото решило, — говорит старостиха. — Живой — значит, отпустило. А лечить — ваше дело».`, 'meshok', 0); }});
+    if (h) h.hp = Math.max(1, Math.ceil(h.hp / 4)); return courtDone(g2, cc, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'наглоталась' : 'наглотался'} чёрной воды и едва дышит, когда мешок вытаскивают. «Болото решило, — говорит старостиха. — Живой — значит, отпустило. А лечить — ваше дело».`, 'meshok', 0); }});
   if (P === 'holm') ch.push({t: 'Требовать хольмганга: пусть правду решит меч', do: g2 => { const cc = courtCrime(g2); if (!cc) return backTo(g2); g2.cusLast = null;
     return {battle: {title: 'Хольмганг', foes: ['griden'], field: C.fieldFor('plains'), setupKey: 'cus_holm', xpBonus: 40 * lvl(g2), win: 'cus_holm_won', lose: 'cus_holm_lost', place: 'Круг из воловьих шкур'}}; }});
   if (P === 'arena' && c.k !== 'ved') ch.push({t: 'Выйти на арену: Палата прощает тех, кого простила толпа', do: g2 => { const cc = courtCrime(g2); if (!cc) return backTo(g2); g2.cusLast = null;

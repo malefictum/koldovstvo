@@ -2190,7 +2190,7 @@ B.turnUndead = function (S, u) {
   B.fx(S, {kind: 'cast', el: 'holy', from: {c: u.c, r: u.r}, to: {c: u.c, r: u.r}, shape: 'radius', size: 3, self: true});
   B.turnTargets(S, u).forEach(t => {
     const called = !!(t.summoner && t.demon), fiend = called || !!t.demon || /бес|демон/i.test(t.name || ''); /* призванный бес держится на чужой воле — изгнать его легче (Ник 18.12: «обетник с изгнанием должен его аннигилировать») */
-    if (B.saveRoll(t, 'will', dc + (called ? 4 : 0))) { if (fiend) { t.conds.fear = {n: 2, each: true, save: 'will', dc}; B.log(S, `${t.name} устоял, но пятится от знака веры.`, 'ctrl', 'изгнание: бес устоял — страх, 2 хода'); return; } B.log(S, G.N.resist ? G.N.resist(S, t) : `${t.name} выдерживает.`, '', `изгнание: ${t.name} устоял`); return; }
+    if (B.saveRoll(t, 'will', dc + (called ? 4 : 0))) { if (fiend) { t.conds.fear = {n: 2, each: true, save: 'will', dc}; B.log(S, `${t.name} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'устояла' : 'устоял'}, но пятится от знака веры.`, 'ctrl', 'изгнание: бес устоял — страх, 2 хода'); return; } B.log(S, G.N.resist ? G.N.resist(S, t) : `${t.name} выдерживает.`, '', `изгнание: ${t.name} устоял`); return; }
     if (called) { B.log(S, `${t.name} воет и уходит в серный дым — обратно, откуда призван.`, 'kill', 'изгнание: призванный бес изгнан'); B.damage(S, t, Math.max(1, t.hp) + 100, 'изгнание', u); return; }
     if ((t.level || 0) <= Math.floor(u.level / 2)) { B.log(S, t.undead ? `${t.name} рассыпается прахом.` : `${t.name} с воем исчезает — изгнан прочь.`, 'kill', 'изгнание: уничтожен'); B.damage(S, t, Math.max(1, t.hp) + 100, 'изгнание', u); return; }
     t.conds.fear = {n: 3, each: true, save: 'will', dc};
@@ -2331,7 +2331,7 @@ S_.cast = function (S, u, s, target) {
     if (k.includes('damage') && (hostile || mode === 'area')) {
       // приём (0 круг) без спасброска бьёт по броску атаки, как снаряд
       if (s.circle === 0 && hostile && !(s.save && s.save.kind !== 'нет')) { const ar = R.d(20), at = ar + Math.max(0, mod) + Math.floor(L / 2);
-        if (ar === 1 || (ar !== 20 && at < t.def)) { B.log(S, `«${s.name}» проходит мимо — ${t.name} цел.`, 'miss', `«${s.name}»: ${ar}+${at - ar} против ${t.def}`); return; } }
+        if (ar === 1 || (ar !== 20 && at < t.def)) { B.log(S, `«${s.name}» проходит мимо — ${t.name} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'цела' : 'цел'}.`, 'miss', `«${s.name}»: ${ar}+${at - ar} против ${t.def}`); return; } }
       let d = R.dice((s.dice && s.dice.base) || S_.fallbackDice[s.circle], {L, mod});
       if ((S_.vsUnholy(s) && /вдвое/.test(s.effect)) || (s.unholy2 && t.nechist)) d *= 2;
       // чары бьют сильнее железа: прибавка по кругу, у заговоров — не меньше 1d6+мод
@@ -4425,7 +4425,7 @@ Q.OB = {
       {k: 'fight', t: 'Стрелять вслед и биться с подмогой', foeMul: 0.6}]},
   tracks: {t: ['След.'],
     ways: [{k: 'check', stat: 'wis', skill: 'Выживание', t: 'Пойти по следу', ok: 'След виден — дальше ясно.', bad: 'Шли-шли по следу, да на сухом пригорке он и пропал. Придётся искать заново.', cost: 'time'},
-      {k: 'check', stat: 'cha', skill: 'Дипломатия', t: 'Расспросить, кто что видел', ok: 'Старуха у колодца, оказывается, всё видела: «Туда пошли, милые, за ригу», — и показывает клюкой.', bad: 'Кого ни спроси — никто ничего не видел, а кто видел, тот отводит глаза.', cost: 'time'},
+      {k: 'check', stat: 'cha', skill: 'Дипломатия', t: 'Расспросить, кто что видел', ok: v => 'Старуха у колодца, оказывается, всё видела: ' + (v && v.ttype && v.ttype !== 'human' ? (v.ttype === 'undead' || v.ttype === 'nechist' ? '«Туда, милые, за ригу. Там оно и ходит, как смеркнется»' : '«Туда, милые, за ригу. Оттуда всю ночь и выло»') : '«Туда пошли, милые, за ригу»') + ', — и показывает клюкой.', bad: 'Кого ни спроси — никто ничего не видел, а кто видел, тот отводит глаза.', cost: 'time'},
       {k: 'spell', re: /Засечь|Чувствовать животных|Голоса духов|Призыв духов|Дальнее зрение|Зрение Душ/, t: 'Чары', ok: 'Чары берут след, как добрая гончая, и ведут, не сбиваясь.'},
       {k: 'need', ppl: ['loss', 'stepnyak'], cls: ['lovchiy'], stat: 'wis', skill: 'Выживание', bonus: 6, t: 'Читать след по-охотничьи', ok: 'Наметанный глаз читает след, как грамоту: здесь присели передохнуть, здесь свернули к воде.', bad: 'Наметанный глаз и тот сбился: на камнях след обрывается, будто его и не было.', cost: 'time'}]},
   contact: {t: ['Связной не пришёл.'],
@@ -6056,7 +6056,7 @@ Q.gmAdd('witness', {
     '{wit.n} снова берётся за работу, будто вас тут нет. Только работа не спорится: нитка рвётся, узел не вяжется.'],
   ways: [
     {ok: ['{h} не спрашивает о деле. Садится рядом, хвалит хлеб, спрашивает про родню, про то, откуда {wit.n} родом. Слово за словом {wit~он|она} оттаивает, а потом вдруг говорит сам{wit~|а}, тихо, глядя в стол: что {wit~видел|видела}, когда и кто это был.',
-      '{h} говорит негромко и медленно, как говорят с испуганной лошадью: никто не узнает, от кого вы слышали, никто не придёт мстить. {wit.n} долго молчит, потом кивает и рассказывает всё, сбиваясь и начиная снова.',
+      v => '{h} говорит негромко и медленно, как говорят с испуганной лошадью: ' + (!v.ttype || v.ttype === 'human' ? 'никто не узнает, от кого вы слышали, никто не придёт мстить.' : v.ttype === 'undead' || v.ttype === 'nechist' ? 'никто не скажет, что примерещилось, никто не назовёт пустобрёхом.' : 'никто не станет смеяться, что от зверя бегал.') + ' {wit.n} долго молчит, потом кивает и рассказывает всё, сбиваясь и начиная снова.',
       'Кружка тёплого сбитня, разговор о пустяках, пара шуток {h.g} — и {wit.n} впервые улыбается. Дальше всё идёт само: рассказ сбивчивый, но подробный, вплоть до того, во что был обут тот, кого {wit~он|она} видел{wit~|а}.'],
      mid: ['{wit.n} рассказывает, но не всё: где {wit~видел|видела}, сказал{wit~|а}, а кого — так и не решил{wit~ся|ась} назвать. Половина следа у вас в руках, вторая так и осталась при {wit~нём|ней}.',
       'Говорили долго, и {wit.n} всё-таки раскрыл{wit~ся|ась}. Только память у {wit~него|неё} от страха путаная: то двое, то трое, то с конём, то пешком. Что-то верное в этом есть, но что именно, разбирать придётся самим.'],
@@ -6722,7 +6722,7 @@ Q.gmAdd('tracks', {
      bad: ['Шли-шли по следу, да на сухом пригорке он и пропал: ни травинки примятой, ни камешка сдвинутого. Кружили до одури и вернулись к последней верной примете. Зато с пригорка {party~{s} {s~заметил|заметила}|видно} дымок вдалеке, за рощей.',
       '{h} уверенно {party~ведёт отряд|идёт по следу} — и выводит к кабаньей лёжке. След был звериный, а человечий свернул где-то раньше. Возвращаться приходится далеко, но теперь хотя бы ясно, где ошиблись.',
       'След уходит в ручей и не выходит ни на этом берегу, ни на том. Шарили вверх и вниз по течению, пока не выбились из сил. Кто-то вспоминает хутор у дороги: может, там видели, кто проходил.']},
-    {ok: ['Старуха у колодца, оказывается, всё видела: сидела на лавке, чинила корзину, а мимо шли. «Туда пошли, милые, за ригу», — и показывает клюкой. Дальше она рассказывает про покойного мужа, но главное уже сказано.',
+    {ok: [v => 'Старуха у колодца, оказывается, всё видела: сидела на лавке, чинила корзину' + (!v.ttype || v.ttype === 'human' ? ', а мимо шли. «Туда пошли, милые, за ригу»' : v.ttype === 'undead' || v.ttype === 'nechist' ? ' до темноты. «Туда, милые, за ригу. Там оно и ходит, как смеркнется»' : ' до темноты. «Туда, милые, за ригу. Оттуда всю ночь и выло»') + ', — и показывает клюкой. Дальше она рассказывает про покойного мужа, но главное уже сказано.',
       '{h} подсаживается к пастуху, делится хлебом и о деле заговаривает не сразу. Пастух сам вспоминает: проходили, к лесу, торопились, один всё оглядывался. И даже показывает, у какой берёзы свернули.',
       'Мальчишки на заборе за медяк выкладывают всё, что видели, и даже то, чего не видели. {h} отсеивает враки от правды: двое, с мешком, свернули к старой мельнице. Это сходится со следом.'],
      mid: ['Говорить готовы все, но каждый своё: один видел, как шли к лесу, другой — к реке. Пока {h} сводил рассказы вместе и ходил проверять, ушло полдня. Зато правду нашли.',
@@ -7420,7 +7420,7 @@ S.zhdan = {
       do: g => { giveKey(g, 'key_lyudi', 'selo', 'Сход гудел до темноты. Потом встал Ждан: «Они за нас — и мы за них». Двадцать мужиков с вилами и факелами пойдут к бору.'); C.pass(g, 2); return 'zhdan'; }},
     {t: 'Уговорить сход, хоть дел за отрядом и немного (Очарование, сложность 13)', if: g => st(g) >= 5 && st(g) < 7 && !g.flags.key_lyudi && g.flags.veta !== 'given' && g.flags.osada !== 'lost' && seloDeeds(g) === 1 && g.flags.shod_day !== g.day,
       do: g => { g.flags.shod_day = g.day; C.pass(g, 2); const r = check(g, 'cha', 'Дипломатия', 13);
-        if (r.ok) { C.giveXP(g, 100, 'сход поверил'); giveKey(g, 'key_lyudi', 'selo', `${r.hero.name} говорил на сходе просто и долго. Мужики переглянулись — и пошли за вилами.`); }
+        if (r.ok) { C.giveXP(g, 100, 'сход поверил'); giveKey(g, 'key_lyudi', 'selo', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'говорила' : 'говорил'} на сходе просто и долго. Мужики переглянулись — и пошли за вилами.`); }
         else C.note(g, `${r.hero.name} не убедил сход (${r.total} против ${r.dc}). «Своих дел невпроворот», — бурчат мужики. Завтра можно попробовать снова.`);
         return 'zhdan'; }},
     {t: 'Взять награду за дело', if: g => st(g) >= 8 && !g.flags.paid, do: g => { g.flags.paid = 1; g.purse += 2000; C.note(g, 'Ждан выносит узелок и отсчитывает двадцать золотых: всем селом собирали, по монете со двора. «Мало, знаю. Да от сердца».'); return 'zhdan'; }},
@@ -7489,12 +7489,12 @@ S.veta = {
       do: g => { g.flags.veta_esc = 1; g.flags.heard_kapishche = 1; g.flags.oko_suspect = 1; C.escortStart(g, 'dw_veta'); return 'olshanka'; }},
     {t: 'Доказать дознавателю, что травы — от лихорадки (Мудрость, сложность 13)', if: g => g.flags.dozn_here && !g.flags.veta && !g.flags.veta_tried,
       do: g => { g.flags.veta_tried = 1; const r = check(g, 'wis', 'Медицина', 13);
-        if (r.ok) { g.flags.veta = 'proved'; C.giveXP(g, 200, 'знахарка оправдана'); giveFlask(g, `${r.hero.name} убедил дознавателя: Вета чиста. Она отдала склянку мёртвой воды.`); }
+        if (r.ok) { g.flags.veta = 'proved'; C.giveXP(g, 200, 'знахарка оправдана'); giveFlask(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'убедила' : 'убедил'} дознавателя: Вета чиста. Она отдала склянку мёртвой воды.`); }
         else C.note(g, `${r.hero.name} не смог убедить дознавателя (${r.total} против ${r.dc}).`);
         return 'veta'; }},
     {t: 'Поручиться саном: травы не бесовские', need: {cls: ['chernets', 'obetnik']}, if: g => g.flags.dozn_here && !g.flags.veta, xp: 200,
       do: g => { const h = C.who(g, {cls: ['chernets', 'obetnik']}); g.flags.veta = 'proved'; g.flags.oko_trust = 1;
-        giveFlask(g, `${h.name} поручился за Вету своим обетом. Дознаватель поморщился, но вычеркнул её из списка: «Слово брата по вере весит больше книжицы». Вета отдала склянку мёртвой воды.`); return 'veta'; }},
+        giveFlask(g, `${h.name} ${((h.sex || (h.ref && h.ref.sex)) === 'f') ? 'поручилась' : 'поручился'} за Вету своим обетом. Дознаватель поморщился, но вычеркнул её из списка: «Слово брата по вере весит больше книжицы». Вета отдала склянку мёртвой воды.`); return 'veta'; }},
     {t: 'Выдать Вету Оку', if: g => g.flags.dozn_here && !g.flags.veta, xp: 100,
       do: g => { g.flags.veta = 'given'; g.flags.veta_gone = 1; g.flags.faith += 10; g.flags.oko_trust = 1;
         if (C.hasMerc(g, 'ratsha')) { C.dropMerc(g, 'ratsha', 'не простил, что выдали знахарку'); g.flags.merc_left_ratsha = 1; }
@@ -7532,8 +7532,8 @@ S.pahom = {
       do: g => { const h = C.who(g, {cls: ['chernets', 'obetnik', 'volhv', 'zhrets']}); C.pass(g, 2); healPahom(g, `${h.name} полдня читал над стариком, держа ладонь у него на темени.`); return 'pahom'; }},
     {t: 'Снять с деда холодный оберег и отпаивать сбитнем (Мудрость, сложность 13)', if: g => !g.flags.pahom_healed && g.flags.pahom_try !== g.day,
       do: g => { g.flags.pahom_try = g.day; C.pass(g, 2); const r = check(g, 'wis', 'Медицина', 13);
-        if (r.ok) healPahom(g, `${r.hero.name} догадался: оберег-то из речки, из навьей воды. Камень в печь, деду — горячего сбитня.`);
-        else C.note(g, `${r.hero.name} отпаивал деда до вечера, но тот только плакал (${r.total} против ${r.dc}). Знахарка помогла бы.`);
+        if (r.ok) healPahom(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'догадалась' : 'догадался'}: оберег-то из речки, из навьей воды. Камень в печь, деду — горячего сбитня.`);
+        else C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'отпаивала' : 'отпаивал'} деда до вечера, но тот только плакал (${r.total} против ${r.dc}). Знахарка помогла бы.`);
         return 'pahom'; }},
     {t: 'Расспросить деда, как пройти под курган', if: g => g.flags.pahom_healed && st(g) >= 5 && !g.flags.key_put && !g.flags.pahom_put,
       do: g => { g.flags.pahom_put = 1; g.flags.heard_melnitsa = 1; C.note(g, 'Пахом нарисовал углём на лавке: мельница, ручей, три камня у воды, а за ними — сухой водоносный ход под курган. «Днём ищите, пока утопленники спят».'); return 'pahom'; }},
@@ -7572,7 +7572,7 @@ S.evstafiy = {
       do: g => { const F = g.flags; F.notes_to_oko = 1; C.pass(g, 2); readNotes(g, 'Евстафий читал, бледнея: «Сие велесский, язык колдовских книг». Записи он оставил себе — для суда.'); return 'evstafiy'; }},
     {t: 'Спорить: мёртвые встают не от ведьмы (Интеллект, сложность 12)', if: g => !g.flags.evst_argue && (g.flags.pogost_inside || g.flags.lipovka_well),
       do: g => { g.flags.evst_argue = 1; const r = check(g, 'int', 'Грамота', 12);
-        if (r.ok) { g.flags.evst_doubt = 1; C.giveXP(g, 60, 'дознаватель усомнился'); C.note(g, `${r.hero.name} выложил всё: гробы проломлены изнутри, в колодце Липовки — чёрная вода. Евстафий долго молчал: «Ведьма или нет — я запишу и это».`); }
+        if (r.ok) { g.flags.evst_doubt = 1; C.giveXP(g, 60, 'дознаватель усомнился'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'выложила' : 'выложил'} всё: гробы проломлены изнутри, в колодце Липовки — чёрная вода. Евстафий долго молчал: «Ведьма или нет — я запишу и это».`); }
         else C.note(g, `Евстафий выслушал и покачал головой: «Порча хитра. Она и вам глаза отводит» (${r.total} против ${r.dc}).`);
         return 'evstafiy'; }},
     {t: 'Уйти', go: 'olshanka'},
@@ -7591,7 +7591,7 @@ S.bezhentsy = {
       do: g => { g.purse -= 300; g.flags.bezhentsy = 'taken'; g.flags.side_bezh = 1; C.note(g, 'Липовских приютили по дворам. Ольшанка запомнила, кто за них просил.'); return 'olshanka'; }},
     {t: 'Уговорить Ждана даром (Очарование, сложность 12)', if: g => g.purse < 300 && !g.flags.bezh_try,
       do: g => { g.flags.bezh_try = 1; const r = check(g, 'cha', 'Дипломатия', 12);
-        if (r.ok) { g.flags.bezhentsy = 'taken'; g.flags.side_bezh = 1; C.giveXP(g, 100, 'погорельцы приючены'); C.note(g, `${r.hero.name} уговорил старосту: липовских разобрали по дворам.`); }
+        if (r.ok) { g.flags.bezhentsy = 'taken'; g.flags.side_bezh = 1; C.giveXP(g, 100, 'погорельцы приючены'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'уговорила' : 'уговорил'} старосту: липовских разобрали по дворам.`); }
         else { g.flags.bezhentsy = 'gone'; C.note(g, 'Ждан развёл руками. Погорельцы ушли к Таррену просить милостыню.'); }
         return 'olshanka'; }},
     {t: 'Не вмешиваться', do: g => { g.flags.bezhentsy = 'gone'; C.note(g, 'Наутро погорельцы увязали узлы и побрели к Таррену. Корову они вели за собой, а дети всё оглядывались на ольшанские крыши.'); return 'olshanka'; }},
@@ -7616,7 +7616,7 @@ S.osada = {
     {t: 'Встать на околице с мужиками', do: g => { untilNight(g); return osadaBattle(g); }},
     {t: 'Обнести село кругом с солью и огнём (Мудрость, сложность 13)', need: {cls: ['volhv', 'zhrets', 'chernets', 'vedmak']}, if: g => !g.flags.osada_rite,
       do: g => { g.flags.osada_rite = 1; untilNight(g); const r = check(g, 'wis', 'Знахарство', 13);
-        if (r.ok) { C.giveXP(g, 200, 'обережный круг выстоял'); C.note(g, `${r.hero.name} вёл мужиков кругом по селу с солью и горящей головнёй. Мёртвые дошли до черты — и встали. До рассвета стояли, а с первым петухом легли.`); return 'osada_after'; }
+        if (r.ok) { C.giveXP(g, 200, 'обережный круг выстоял'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'вела' : 'вёл'} мужиков кругом по селу с солью и горящей головнёй. Мёртвые дошли до черты — и встали. До рассвета стояли, а с первым петухом легли.`); return 'osada_after'; }
         C.note(g, `Соли не хватило на последний двор (${r.total} против ${r.dc}). Мёртвые нашли прореху.`); return osadaBattle(g); }},
   ],
 };
@@ -7716,12 +7716,12 @@ S.brod_kurier = {
   choices: [
     {t: 'Соврать: товар в лесу, деньги вперёд (Очарование, сложность 12)', if: g => !g.flags.kurier_lie,
       do: g => { g.flags.kurier_lie = 1; const r = check(g, 'cha', 'Обман', 12);
-        if (r.ok) { g.flags.kurier = 'lie'; g.flags.know_kozh = 1; g.purse += 300; C.giveXP(g, 130, 'обвели покупателей'); C.note(g, `${r.hero.name} врал так складно, что рябой отсчитал 3 зм задатка и проболтался: «Везите на Кожевенную, к Гордею, в подвал. Стучать трижды».`); return 'brod'; }
+        if (r.ok) { g.flags.kurier = 'lie'; g.flags.know_kozh = 1; g.purse += 300; C.giveXP(g, 130, 'обвели покупателей'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'врала' : 'врал'} так складно, что рябой отсчитал 3 зм задатка и проболтался: «Везите на Кожевенную, к Гордею, в подвал. Стучать трижды».`); return 'brod'; }
         C.note(g, `Рябой прищурился (${r.total} против ${r.dc}): «Брешешь». И потянулся за дубинкой.`);
         return {battle: {title: 'Покупатели у брода', foes: pack(g, ['naemnik_gordeya', 'grobokop', 'razboynik', 'grobokop', 'naemnik_gordeya'], DIFF.kurier), field: C.fieldFor('ford', false), xpBonus: 100, win: 'brod_kurier_win', lose: 'brod'}}; }},
     {t: 'Отпустить их и проследить, куда поедут', need: {cls: ['lovchiy', 'tat', 'dushegub']}, if: g => !g.flags.kurier_tail,
       do: g => { g.flags.kurier_tail = 1; const r = check(g, 'dex', 'Скрытность', 11);
-        if (r.ok) { g.flags.kurier = 'tail'; g.flags.know_kozh = 1; C.pass(g, 2); C.giveXP(g, 130, 'выследили покупателей'); C.note(g, `${r.hero.name} шёл за телегой до самого Таррена: Кожевенная улица, добротный дом со ставнями, подвальное окно светится.`); return 'brod'; }
+        if (r.ok) { g.flags.kurier = 'tail'; g.flags.know_kozh = 1; C.pass(g, 2); C.giveXP(g, 130, 'выследили покупателей'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'шла' : 'шёл'} за телегой до самого Таррена: Кожевенная улица, добротный дом со ставнями, подвальное окно светится.`); return 'brod'; }
         C.note(g, 'Телега свернула в лес, и след потерялся в темноте.'); return 'brod'; }},
     {t: 'Взять их силой', do: g => ({battle: {title: 'Покупатели у брода', foes: pack(g, ['naemnik_gordeya', 'grobokop', 'razboynik', 'grobokop', 'naemnik_gordeya'], DIFF.kurier), field: C.fieldFor('ford', false), xpBonus: 100, win: 'brod_kurier_win', lose: 'brod'}})},
     {t: 'Уйти', go: 'brod'},
@@ -7765,7 +7765,7 @@ S.kapishche = {
       do: g => ({battle: {title: 'Анчутки у ключа', foes: pack(g, ['anchutka', 'anchutka', 'anchutka', 'anchutka_zavodila', 'anchutka', 'anchutka', 'anchutka_zavodila', 'anchutka'], DIFF.kap, 2), field: C.fieldFor('shrine'), xpBonus: 160, win: 'kapishche_clean', lose: 'map'}})},
     {t: 'Самому провести обряд очищения у камня (на рассвете)', need: {cls: ['volhv', 'zhrets']}, if: g => !g.flags.kapishche && !g.flags.rite_tried,
       do: g => { g.flags.rite_tried = 1; untilMorning(g); const r = check(g, 'wis', 'Знахарство', 12);
-        if (r.ok) { C.giveXP(g, 200, 'обряд у камня Мокоши'); C.note(g, `${r.hero.name} омыл камень, назвал Пряху по имени. Анчутки с визгом ушли в болото.`); return 'kapishche_clean'; }
+        if (r.ok) { C.giveXP(g, 200, 'обряд у камня Мокоши'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'омыла' : 'омыл'} камень, назвал Пряху по имени. Анчутки с визгом ушли в болото.`); return 'kapishche_clean'; }
         C.note(g, `Слова обряда сбились на середине, и камень будто вздохнул. Из-под него с визгом полезли анчутки — мелкие, злые, без имени.`);
         return {battle: {title: 'Анчутки у ключа', foes: pack(g, ['anchutka', 'anchutka', 'anchutka', 'anchutka_zavodila', 'anchutka', 'anchutka', 'anchutka_zavodila', 'anchutka'], DIFF.kap, 2), field: C.fieldFor('shrine'), xpBonus: 160, win: 'kapishche_clean', lose: 'map'}}; }},
     {t: 'Спрятать Вету у Добрыни: пусть лес её укроет', who: 'veta', if: g => g.flags.veta_fled && !g.flags.veta && !['razoreno', 'cerkov'].includes(g.flags.kapishche), xp: 130,
@@ -7890,7 +7890,7 @@ S.seryi = {
   choices: [
     {t: 'Уйти, а ночью проследить за ним (Ловкость, сложность 12)', if: g => !g.flags.seryi_tail,
       do: g => { g.flags.seryi_tail = 1; untilNight(g); const r = check(g, 'dex', 'Скрытность', 12);
-        if (r.ok) { g.flags.seryi_trail = 1; g.flags.heard_smol = 1; g.flags.side_seryi = 1; C.giveXP(g, 100, 'выследили серого'); C.note(g, `${r.hero.name} держался в тени до самых ворот. Серый выехал в бор, к старой смолокурне. Там горят огни и стоят телеги.`); }
+        if (r.ok) { g.flags.seryi_trail = 1; g.flags.heard_smol = 1; g.flags.side_seryi = 1; C.giveXP(g, 100, 'выследили серого'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'держалась' : 'держался'} в тени до самых ворот. Серый выехал в бор, к старой смолокурне. Там горят огни и стоят телеги.`); }
         else { g.flags.heard_smol = 1; C.note(g, `Серый обернулся у ворот — ровно туда, где стоял ${r.hero.name}, — и улыбнулся. Утром его конь стоял на месте, но конюх шепнул: ночами он ездит в бор, к смолокурне.`); }
         return 'taren'; }},
     {t: 'Спросить прямо: зачем ему бочки', if: g => !g.flags.seryi_ask,
@@ -7989,12 +7989,12 @@ S.kurgan = {
     {t: 'Спуститься к провалу сейчас, оставив Ольшанку на её мужиков', if: g => st(g) >= 5 && st(g) < 7 && camp.ready(g) && g.flags.osada === 'call', go: 'kurgan_spusk'},
     {t: 'Откопать заваленный лаз Торвальда (полдня, Сила)', if: g => st(g) >= 5 && st(g) < 7 && g.flags.heard_laz && !g.flags.key_put && g.flags.laz_dig !== g.day,
       do: g => { g.flags.laz_dig = g.day; C.pass(g, 2); const r = check(g, 'str', 'Атлетика', 10);
-        if (r.ok) { g.flags.used_laz = 1; C.giveXP(g, 100, 'откопали лаз'); giveKey(g, 'key_put', 'laz', `${r.hero.name} выворотил последний камень. Из лаза пахнуло холодом и старой медью.`); }
+        if (r.ok) { g.flags.used_laz = 1; C.giveXP(g, 100, 'откопали лаз'); giveKey(g, 'key_put', 'laz', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'выворотила' : 'выворотил'} последний камень. Из лаза пахнуло холодом и старой медью.`); }
         else C.note(g, `Глина плывёт, камни не поддаются (${r.total} против ${r.dc}). Завтра — с новыми силами.`);
         return 'kurgan'; }},
     {t: 'Обойти курган и поискать другой вход', need: {cls: ['lovchiy'], ppl: ['gorets', 'loss']}, if: g => st(g) >= 5 && st(g) < 7 && !g.flags.key_put && !g.flags.laz_search && !g.flags.heard_laz,
       do: g => { g.flags.laz_search = 1; C.pass(g, 2); const r = check(g, 'wis', 'Выживание', 13);
-        if (r.ok) { g.flags.heard_laz = 1; g.flags.used_laz = 1; giveKey(g, 'key_put', 'sled', `${r.hero.name} заметил: с северного склона из-под упавшей сосны тянет холодом. Лаз завален наспех — к вечеру отряд его разобрал.`); C.pass(g, 1); }
+        if (r.ok) { g.flags.heard_laz = 1; g.flags.used_laz = 1; giveKey(g, 'key_put', 'sled', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'заметила' : 'заметил'}: с северного склона из-под упавшей сосны тянет холодом. Лаз завален наспех — к вечеру отряд его разобрал.`); C.pass(g, 1); }
         else C.note(g, 'Склоны заросли малинником, а из-под корней тянет только сыростью. Другого входа не нашли.');
         return 'kurgan'; }},
     {t: 'Сунуться в главный ход, как есть', if: g => st(g) >= 5 && st(g) < 7 && !camp.ready(g) && !g.flags.kg_cold,
@@ -8096,14 +8096,14 @@ S.melnitsa = {
   choices: [
     {t: 'Найти по Пахомовым приметам три камня у ручья (днём)', if: g => g.flags.pahom_put && !g.flags.key_put && !C.isNight(g) && g.flags.mill_stones !== g.day,
       do: g => { g.flags.mill_stones = g.day; C.pass(g, 1); const r = check(g, 'wis', 'Поиск', 10);
-        if (r.ok) { C.giveXP(g, 100, 'нашли старый водоносный ход'); giveKey(g, 'key_put', 'pahom', `${r.hero.name} нашёл три камня, обросших мхом, а за ними — сухую галерею под берегом. Утопленники спят в омуте и не шелохнулись.`); }
+        if (r.ok) { C.giveXP(g, 100, 'нашли старый водоносный ход'); giveKey(g, 'key_put', 'pahom', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'нашла' : 'нашёл'} три камня, обросших мхом, а за ними — сухую галерею под берегом. Утопленники спят в омуте и не шелохнулись.`); }
         else C.note(g, `Камней у ручья — сотни (${r.total} против ${r.dc}). Завтра поищем ещё.`);
         return 'melnitsa'; }},
     {t: 'Ждать ночи у запруды', if: g => !g.flags.mill_done,
       do: g => { untilNight(g); return {battle: {title: 'Мельничный омут', foes: pack(g, ['dw_utoplennik', 'dw_utoplennik', 'mertvyak_svezhiy', 'dw_mertvets', 'dw_utoplennik', 'mertvyak_svezhiy', 'dw_utoplennik'], DIFF.mill, 2, 0, 'mertvyak'), field: C.fieldFor('ford', true), xpBonus: 160, win: 'melnitsa_after', lose: 'map'}}; }},
     {t: 'Заговорить воду в запруде (Мудрость, сложность 12)', need: {cls: ['volhv', 'zhrets', 'vedmak']}, if: g => !g.flags.mill_done && !g.flags.mill_rite,
       do: g => { g.flags.mill_rite = 1; untilNight(g); const r = check(g, 'wis', 'Знахарство', 12);
-        if (r.ok) { C.giveXP(g, 160, 'заговорили мельничный омут'); C.note(g, `${r.hero.name} бросил в запруду соль и полынь и говорил с водой до полуночи. Утопленники вышли на берег, постояли — и легли.`); return 'melnitsa_after'; }
+        if (r.ok) { C.giveXP(g, 160, 'заговорили мельничный омут'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'бросила' : 'бросил'} в запруду соль и полынь и говорил с водой до полуночи. Утопленники вышли на берег, постояли — и легли.`); return 'melnitsa_after'; }
         C.note(g, 'Вода вспенилась. Из-под плотины полезли утопленники.');
         return {battle: {title: 'Мельничный омут', foes: pack(g, ['dw_utoplennik', 'dw_utoplennik', 'mertvyak_svezhiy', 'dw_mertvets', 'dw_utoplennik', 'mertvyak_svezhiy', 'dw_utoplennik'], DIFF.mill, 2, 0, 'mertvyak'), field: C.fieldFor('ford', true), xpBonus: 160, win: 'melnitsa_after', lose: 'map'}}; }},
     fledEnd,
@@ -8132,7 +8132,7 @@ S.smolokurnya = {
   choices: [
     {t: 'Обойти смолокурню лесом и выйти на колею к кургану (Ловкость, сложность 12)', if: g => !g.flags.smol_done && g.day <= 12 && !g.flags.kurgan_way && !g.flags.smol_around,
       do: g => { g.flags.smol_around = 1; C.pass(g, 1); const r = check(g, 'dex', 'Скрытность', 12);
-        if (r.ok) { smolWay(g); C.note(g, `${r.hero.name} вывел отряд в обход, по мху. Люди серого так и не подняли голов от бочек.`); return 'smolokurnya'; }
+        if (r.ok) { smolWay(g); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'вывела' : 'вывел'} отряд в обход, по мху. Люди серого так и не подняли голов от бочек.`); return 'smolokurnya'; }
         C.note(g, 'Сорока застрекотала над головой. «Кто там?!»');
         return {battle: {title: 'Смолокурня', foes: pack(g, ['dw_seryi', 'grobokop', 'dw_seryi', 'razboynik', 'dw_seryi', 'grobokop'], DIFF.smol), field: C.fieldFor('forest'), ambush: 'foe', xpBonus: 160, win: 'smol_after', lose: 'map'}}; }},
     {t: 'Напасть на людей серого', if: g => !g.flags.smol_done && g.day <= 12,
@@ -8220,7 +8220,7 @@ S.kurgan_hall = {
     {t: 'Заговорить с ним на велесском — о его записях', need: {cls: ['knizhnik'], ppl: ['parnass']}, if: g => !g.flags.gordey_beaten && !g.flags.velesk_tried && g.flags.gordey_notes,
       do: g => { g.flags.velesk_tried = 1; const r = check(g, 'int', 'Знание языков', 11);
         if (r.ok) { g.flags.gordey_beaten = 'surrender'; g.flags.gordey_side = 1; lukaSees(g); C.giveXP(g, 260, 'колдун поверил'); C.note(g, `Гордей вздрогнул, услышав велесскую речь. «Ты читал. Ты понял». Он опустил посох.`); return 'kurgan_knyaz'; }
-        C.note(g, `${r.hero.name} спутал слово. Гордей криво усмехнулся: «Не тот падеж. Не тот человек».`); return 'kurgan_hall'; }},
+        C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'спутала' : 'спутал'} слово. Гордей криво усмехнулся: «Не тот падеж. Не тот человек».`); return 'kurgan_hall'; }},
     {t: 'Уговорить его сдаться (Очарование, сложность 14; легче, если знаете о дыре)', if: g => !g.flags.gordey_beaten && !g.flags.parley_tried,
       do: g => { g.flags.parley_tried = 1; const r = check(g, 'cha', 'Дипломатия', (g.flags.gordey_notes || g.flags.knows_gordey) ? 11 : 14);
         if (r.ok) { g.flags.gordey_beaten = 'surrender'; g.flags.gordey_side = 1; lukaSees(g); C.giveXP(g, 260, 'колдун сдался'); return 'kurgan_knyaz'; }
@@ -14293,7 +14293,7 @@ S.veta_cep = {title: 'Женщина в цепи', bg: 'road', art: 'lager',
     L('veta', 'Знаете, зачем я им? Не дорогу они у меня спрашивают, а как огонь с камня снять. Я молчу. Пока ещё молчу.')],
   choices: [
     {t: 'Снять цепь тихо, пока серые у костра', do: g => { g.flags.veta_cep = 1; const r = check(g, 'dex', 'Скрытность', 14);
-      if (r.ok) return 'veta_svob'; C.trust(g, 'oko', -1); g.flags.silvestr_suspects = 1; C.note(g, `Цепь звякнула. Серые подняли головы. ${r.hero.name} успел отойти, но Сильвестр теперь смотрит на отряд иначе (${r.total} против ${r.dc}).`); return 'lager'; }},
+      if (r.ok) return 'veta_svob'; C.trust(g, 'oko', -1); g.flags.silvestr_suspects = 1; C.note(g, `Цепь звякнула. Серые подняли головы. ${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'успела' : 'успел'} отойти, но Сильвестр теперь смотрит на отряд иначе (${r.total} против ${r.dc}).`); return 'lager'; }},
     {t: 'Отмычкой — и цепь падает без звука', need: {cls: ['tat', 'dushegub']}, xp: 300, do: g => { g.flags.veta_cep = 1; return 'veta_svob'; }},
     {t: 'Обещать ей свободу, когда дело будет сделано', do: g => { g.flags.veta_cep = 1; g.flags.veta_promise = 1; C.note(g, 'Вета выслушала обещание и только кивнула: свободу ей вернут, когда дело на болоте будет сделано.'); return 'lager'; }},
   ]};
@@ -15258,7 +15258,7 @@ S.ev_ogni = {title: 'Огни над топью', bg: 'road', art: 'road',
   choices: [
     {t: 'Поклониться огням по-лесному и пройти', need: {cls: ['volhv', 'lovchiy'], ppl: ['loss']}, xp: 200, do: g => { C.note(g, 'Огни качнулись в ответ — и разошлись, открыв твёрдую тропу.'); return 'map'; }},
     {t: 'Не смотреть на огни', do: g => { const r = check(g, 'wis', 'Выживание', 13);
-      if (r.ok) { C.giveXP(g, 150, 'мимо огней'); C.note(g, 'Шли, глядя только под ноги и не поднимая глаз, пока огни не отстали.'); } else { C.pass(g, 2); C.alive(g).forEach(h => { h.hp = Math.max(1, h.hp - R.roll(1, 6)); }); C.note(g, `${r.hero.name} засмотрелся — и отряд полдня выбирался из трясины (${r.total} против ${r.dc}).`); }
+      if (r.ok) { C.giveXP(g, 150, 'мимо огней'); C.note(g, 'Шли, глядя только под ноги и не поднимая глаз, пока огни не отстали.'); } else { C.pass(g, 2); C.alive(g).forEach(h => { h.hp = Math.max(1, h.hp - R.roll(1, 6)); }); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'засмотрелась' : 'засмотрелся'} — и отряд полдня выбирался из трясины (${r.total} против ${r.dc}).`); }
       return 'map'; }},
     {t: 'Погасить огни', do: g => ({battle: {title: 'Блуждающие огни', foes: C.fit(g, ['bluzhdayuschiy_ogon', 'bluzhdayuschiy_ogon', 'bolotnik', 'bluzhdayuschiy_ogon', 'bolotnik'], 0.8, 2), field: C.fieldFor('swamp', true), xpBonus: 200, win: 'map', lose: 'otstup_griva'}})},
   ]};
@@ -17440,7 +17440,7 @@ S.nav_tiho = g => {
         if (r.ok) { g.flags.ushli = (g.flags.ushli || 40) + 20; C.note(g, `Ночь ${n + 1}: ватага ушла под землю незамеченной.`); return 'nav_tiho'; }
         g.flags.ushli = (g.flags.ushli || 40) + 8; g.flags.nav_lost = (g.flags.nav_lost || 0) + 1;
         const mercs = (g.mercs || []).filter(m => m && !m.dead && m.hp > 0), hs = heroesOf(g);
-        if (mercs.length && R.rand() < 0.5) { const m = mercs[Math.floor(R.rand() * mercs.length)]; m.dead = true; m.hp = 0; C.note(g, `Ночь ${n + 1}: псы учуяли ватагу. ${m.name} остался прикрывать отход — и не вернулся.`); }
+        if (mercs.length && R.rand() < 0.5) { const m = mercs[Math.floor(R.rand() * mercs.length)]; m.dead = true; m.hp = 0; C.note(g, `Ночь ${n + 1}: псы учуяли ватагу. ${m.name} ${((m.sex || (m.ref && m.ref.sex)) === 'f') ? 'осталась' : 'остался'} прикрывать отход — и не вернулся.`); }
         else if (hs.length) { const h = hs[Math.floor(R.rand() * hs.length)]; h.hp = 1; C.note(g, `Ночь ${n + 1}: псы учуяли ватагу. ${h.name} прикрыл${h.sex === 'f' ? 'а' : ''} отход и еле ушёл${h.sex === 'f' ? 'а' : ''}, весь в крови. Не все из ватаги дошли.`); }
         return 'nav_tiho'; }},
       {t: 'Вернуться к воротам', go: 'vorota'}]};
@@ -18427,7 +18427,7 @@ S.miroslav = {
       do: g => { giveKey(g, 'key_lyudi', 'selo', 'Сход гудел до темноты. Потом Мирослав сказал: «Отец за чужих стоял — и мы постоим». Двадцать мужиков с вилами и факелами пойдут к бору.'); C.pass(g, 2); return 'miroslav'; }},
     {t: 'Уговорить сход, хоть дел за отрядом и немного (Очарование, сложность 14)', if: g => st(g) >= 4 && st(g) < 5 && !g.flags.key_lyudi && g.flags.surge !== 'lost' && seloDeeds(g) === 1 && g.flags.shod_day !== g.day,
       do: g => { g.flags.shod_day = g.day; C.pass(g, 2); const r = check(g, 'cha', 'Дипломатия', 14);
-        if (r.ok) { C.giveXP(g, 300, 'сход поверил'); giveKey(g, 'key_lyudi', 'selo', `${r.hero.name} говорил на сходе просто и долго. Мужики переглянулись — и пошли за вилами.`); }
+        if (r.ok) { C.giveXP(g, 300, 'сход поверил'); giveKey(g, 'key_lyudi', 'selo', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'говорила' : 'говорил'} на сходе просто и долго. Мужики переглянулись — и пошли за вилами.`); }
         else C.note(g, `${r.hero.name} не убедил сход (${r.total} против ${r.dc}). «Своих дел невпроворот», — бурчат мужики. Завтра можно попробовать снова.`);
         return 'miroslav'; }},
     {t: 'Взять награду за дело', if: g => st(g) >= 7 && !g.flags.paid, do: g => { g.flags.paid = 1; g.purse += 4000; C.note(g, 'Мирослав отсчитал сорок золотых, собранных со всех дворов, и поклонился отряду в пояс.'); return 'miroslav'; }},
@@ -18501,10 +18501,10 @@ S.vasilka = {
   lines: [L('n', 'За печкой лежит девочка лет десяти. Рука замотана холстом, холст мокрый и тёмный. Жар. Мать сидит рядом и не плачет — уже не может.'), L('lo_milava', 'Не берёт её ни отвар, ни заговор: на пустой воде и снадобье пустое выходит. Помогите, коли умеете, — я уж не знаю, чем ещё.')],
   choices: [
     {t: 'Отмолить, положив ладонь на рану', need: {cls: healer}, xp: 0, do: g => { const h = C.who(g, {cls: healer}); C.pass(g, 2); healVasilka(g, `${h.name} полдня просидел у постели, держа ладонь на ране и шепча — своему богу, не воде.`); return 'milava'; }},
-    {t: 'Отдать зелье лечения из сумы', if: g => hasInv(g, 'zele_lecheniya'), do: g => { const h = takeInv(g, 'zele_lecheniya'); healVasilka(g, `${h.name} отдал склянку. Зелье варено не на здешней воде — и берёт.`); return 'milava'; }},
+    {t: 'Отдать зелье лечения из сумы', if: g => hasInv(g, 'zele_lecheniya'), do: g => { const h = takeInv(g, 'zele_lecheniya'); healVasilka(g, `${h.name} ${((h.sex || (h.ref && h.ref.sex)) === 'f') ? 'отдала' : 'отдал'} склянку. Зелье варено не на здешней воде — и берёт.`); return 'milava'; }},
     {t: 'Выхаживать всю ночь вместе с Милавой (Мудрость, сложность 14)', if: g => g.flags.vas_try !== g.day,
       do: g => { g.flags.vas_try = g.day; untilMorning(g); const r = check(g, 'wis', 'Медицина', 14);
-        if (r.ok) healVasilka(g, `${r.hero.name} догадался прижечь рану и не мочить её водой вовсе — только мёдом и золой.`);
+        if (r.ok) healVasilka(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'догадалась' : 'догадался'} прижечь рану и не мочить её водой вовсе — только мёдом и золой.`);
         else C.note(g, `Всю ночь отряд просидел у постели, а жар спал лишь ненадолго (${r.total} против ${r.dc}). Завтра можно попробовать снова.`);
         return 'milava'; }},
     {t: 'Назад', go: 'milava'},
@@ -18526,7 +18526,7 @@ S.ulyana = {
     {t: g => `Отвести ${ulName(g) === 'старая Ульяна' ? 'Ульяну' : 'Агафью'} в Липовку, к пепелищу`, if: g => st(g) >= 4 && !g.flags.ulyana_done && !g.flags.key_imya, do: g => { g.flags.heard_lipovka = 1; C.escortStart(g, 'lo_ulyana'); return 'olshanka'; }},
     {t: 'Помочь вспомнить: спрашивать по слову, напевать (Мудрость, сложность 14, полдня)', if: g => st(g) >= 4 && !g.flags.ulyana_done && !g.flags.key_imya && g.flags.ul_try !== g.day,
       do: g => { g.flags.ul_try = g.day; C.pass(g, 2); const r = check(g, 'wis', 'Медицина', 14);
-        if (r.ok) { ulyanaRemembers(g, `${r.hero.name} напевал вполголоса, подбирая слово за словом, пока старуха не подхватила сама.`); return 'olshanka'; }
+        if (r.ok) { ulyanaRemembers(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'напевала' : 'напевал'} вполголоса, подбирая слово за словом, пока старуха не подхватила сама.`); return 'olshanka'; }
         C.note(g, `Старуха путает слова и плачет (${r.total} против ${r.dc}). На Липовке, может, вспомнит легче.`); return 'ulyana'; }},
     {t: 'Уйти', go: 'olshanka'},
   ],
@@ -18564,7 +18564,7 @@ S.pogost = {
       do: g => { g.flags.pogost_buried = 1; C.pass(g, 2); C.note(g, 'Отряд с Федотом засыпал ямы и положил в каждую горсть соли. Ольшанка это видела.'); return 'pogost'; }},
     {t: 'Спросить мёртвых, кто лежит под курганом (ночью, Мудрость, сложность 13)', if: g => st(g) >= 4 && !g.flags.key_imya && C.isNight(g) && (navi(g) || C.who(g, {cls: ['volhv', 'zhrets', 'vedmak']})) && g.flags.dead_try !== g.day,
       do: g => { g.flags.dead_try = g.day; const r = check(g, 'wis', 'Знахарство', 13);
-        if (r.ok) { C.giveXP(g, 300, 'мёртвые ответили'); giveKey(g, 'key_imya', 'dead', `${r.hero.name} позвал над старой могилой — и пар над ней сложился в шёпот: «Святобор... Велемирович... он лежит на воде... вода уходит...»`); }
+        if (r.ok) { C.giveXP(g, 300, 'мёртвые ответили'); giveKey(g, 'key_imya', 'dead', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'позвала' : 'позвал'} над старой могилой — и пар над ней сложился в шёпот: «Святобор... Велемирович... он лежит на воде... вода уходит...»`); }
         else C.note(g, `Пар над могилами дрогнул и рассеялся (${r.total} против ${r.dc}). Мёртвые молчат — им самим уже трудно помнить.`);
         return 'pogost'; }},
     {t: 'Дождаться ночи', if: g => st(g) >= 4 && !g.flags.key_imya && !C.isNight(g) && (navi(g) || C.who(g, {cls: ['volhv', 'zhrets', 'vedmak']})), do: g => { untilNight(g); return 'pogost'; }},
@@ -18664,7 +18664,7 @@ S.luka_first = {
   choices: [
     {t: 'Обещать передать Ермолаю волю Ока', xp: 150, do: g => { g.flags.luka_errand = 1; g.flags.oko_trust = 1; C.note(g, 'Отряд взялся передать Ермолаю волю Ока. Лука кивнул: «Око помнит усердных»'); return 'taren'; }},
     {t: 'Назваться братом по вере и спросить прямо: что станет с мёртвыми', need: {cls: ['chernets', 'obetnik']}, xp: 200,
-      do: g => { const h = C.who(g, {cls: ['chernets', 'obetnik']}); g.flags.oko_trust = 1; C.note(g, `${h.name} спросил прямо. Лука долго молчал: «Ничего, брат. Им будет всё равно. Это нам будет не всё равно. Нам — одним»`); return 'taren'; }},
+      do: g => { const h = C.who(g, {cls: ['chernets', 'obetnik']}); g.flags.oko_trust = 1; C.note(g, `${h.name} ${((h.sex || (h.ref && h.ref.sex)) === 'f') ? 'спросила' : 'спросил'} прямо. Лука долго молчал: «Ничего, брат. Им будет всё равно. Это нам будет не всё равно. Нам — одним»`); return 'taren'; }},
     {t: 'Ничего не обещать', do: g => { C.note(g, 'Лука проводил отряд взглядом: «Как знаете. Око терпеливо»'); return 'taren'; }},
   ],
 };
@@ -18714,7 +18714,7 @@ S.arhiv = {
     {t: 'Сунуть писарю 8 зм', if: g => g.purse >= 800, do: g => { g.purse -= 800; C.pass(g, 1); kniga(g, 'Писарь отвернулся к окну и считал монеты, пока отряд листал полки.'); return 'taren'; }},
     {t: 'Пробраться ночью (Ловкость, сложность 13)', need: {cls: ['tat', 'dushegub', 'lovchiy']}, if: g => !g.flags.arhiv_try,
       do: g => { g.flags.arhiv_try = 1; untilNight(g); const r = check(g, 'dex', 'Скрытность', 13);
-        if (r.ok) { kniga(g, `${r.hero.name} вынул песенник с полки и поставил на его место травник — того же цвета.`); return 'taren'; }
+        if (r.ok) { kniga(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'вынула' : 'вынул'} песенник с полки и поставил на его место травник — того же цвета.`); return 'taren'; }
         g.flags.oko_suspect = 1; C.note(g, `Под ногой скрипнула ступень (${r.total} против ${r.dc}), и сверху, с лестницы, крикнули: «Стой! Кто идёт?!»`); return arhivBattle(g); }},
     {t: 'Взять силой', do: g => { g.flags.oko_suspect = 1; return arhivBattle(g); }},
     {t: 'Уйти', go: 'taren'},
@@ -18763,17 +18763,17 @@ S.kurgan = {
       do: g => { g.flags.seal_pass = 'word'; C.note(g, 'Десятник прочёл записку брата Луки и отступил: «Проходите. Последнее — Оку, так он велел»'); return 'kurgan'; }},
     {t: 'Обойти заставу ночью (Ловкость, сложность 14)', if: g => st(g) >= 4 && st(g) < 6 && sealBlocks(g) && camp.ready(g) && lowWater(g) && g.flags.seal_try !== g.day,
       do: g => { g.flags.seal_try = g.day; untilNight(g); const r = check(g, 'dex', 'Скрытность', 14);
-        if (r.ok) { g.flags.seal_pass = 'sneak'; C.giveXP(g, 300, 'обошли заставу'); C.note(g, `${r.hero.name} провёл отряд меж костров, пока ратники грели руки.`); return 'kurgan'; }
+        if (r.ok) { g.flags.seal_pass = 'sneak'; C.giveXP(g, 300, 'обошли заставу'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'провела' : 'провёл'} отряд меж костров, пока ратники грели руки.`); return 'kurgan'; }
         C.note(g, `Ратник оглянулся (${r.total} против ${r.dc}): «Стой! Кто там?»`); return sealBattle(g); }},
     {t: 'Прорубиться сквозь заставу Ока', if: g => st(g) >= 4 && st(g) < 6 && sealBlocks(g) && camp.ready(g) && lowWater(g), do: g => { g.flags.oko_suspect = 1; return sealBattle(g); }},
     {t: 'Откопать заваленный лаз (полдня, Сила, сложность 12)', if: g => st(g) >= 4 && st(g) < 6 && g.flags.heard_laz && !g.flags.key_put && g.flags.laz_dig !== g.day,
       do: g => { g.flags.laz_dig = g.day; C.pass(g, 2); const r = check(g, 'str', 'Атлетика', 12);
-        if (r.ok) { C.giveXP(g, 250, 'откопали лаз'); giveKey(g, 'key_put', 'laz', `${r.hero.name} выворотил последний камень. Из лаза пахнуло сухим холодом и старой медью.`); }
+        if (r.ok) { C.giveXP(g, 250, 'откопали лаз'); giveKey(g, 'key_put', 'laz', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'выворотила' : 'выворотил'} последний камень. Из лаза пахнуло сухим холодом и старой медью.`); }
         else C.note(g, `Глина осыпается, а корни держат камни мёртвой хваткой (${r.total} против ${r.dc}). Придётся вернуться завтра, с новыми силами.`);
         return 'kurgan'; }},
     {t: 'Обойти курган и поискать другой вход', need: {cls: ['lovchiy'], ppl: ['gorets', 'loss']}, if: g => st(g) >= 4 && st(g) < 6 && !g.flags.key_put && !g.flags.heard_laz && !g.flags.laz_search,
       do: g => { g.flags.laz_search = 1; C.pass(g, 2); const r = check(g, 'wis', 'Выживание', 13);
-        if (r.ok) { g.flags.heard_laz = 1; giveKey(g, 'key_put', 'sled', `${r.hero.name} заметил: с северного склона, из-под упавшей сосны, тянет холодом. Лаз завален наспех — к вечеру отряд его разобрал.`); C.pass(g, 1); }
+        if (r.ok) { g.flags.heard_laz = 1; giveKey(g, 'key_put', 'sled', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'заметила' : 'заметил'}: с северного склона, из-под упавшей сосны, тянет холодом. Лаз завален наспех — к вечеру отряд его разобрал.`); C.pass(g, 1); }
         else C.note(g, 'Склоны заросли малинником, а из-под корней тянет только сыростью.');
         return 'kurgan'; }},
     {t: 'К землянке Ермолая', if: g => st(g) >= 4 && st(g) < 6 && !g.flags.erm_drank && !g.flags.erm_beaten, go: 'ermolay'},
@@ -18843,7 +18843,7 @@ S.melnitsa = {
     {t: 'Выгнать полоза из сухого русла', if: g => !g.flags.mill_done, do: g => millBattle(g)},
     {t: 'Пройти руслом тихо, мимо гнезда (Ловкость, сложность 13)', need: {cls: ['lovchiy', 'tat', 'vedmak']}, if: g => !g.flags.mill_done && st(g) >= 4 && !g.flags.key_put && !g.flags.mill_sneak,
       do: g => { g.flags.mill_sneak = 1; C.pass(g, 1); const r = check(g, 'dex', 'Скрытность', 13);
-        if (r.ok) { C.giveXP(g, 300, 'прошли руслом'); giveKey(g, 'key_put', 'ruchey', `${r.hero.name} провёл отряд по сухим камням, пока полоз грелся на плотине. Русло уходит на север, под бор, — к самому порогу.`); return 'melnitsa'; }
+        if (r.ok) { C.giveXP(g, 300, 'прошли руслом'); giveKey(g, 'key_put', 'ruchey', `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'провела' : 'провёл'} отряд по сухим камням, пока полоз грелся на плотине. Русло уходит на север, под бор, — к самому порогу.`); return 'melnitsa'; }
         C.note(g, 'Камень сорвался из-под ноги и покатился по руслу. Из-под плотины медленно поднялась плоская голова.'); return millBattle(g); }},
     {t: 'Спуститься сухим руслом к кургану', if: g => g.flags.mill_done && st(g) >= 4 && !g.flags.key_put,
       do: g => { C.pass(g, 1); giveKey(g, 'key_put', 'ruchey', 'Сухое русло под плотиной уходит на север, под бор. По нему воду к князю носили — по нему и пройти мимо кольца.'); return 'melnitsa'; }},
@@ -18872,7 +18872,7 @@ S.lipovka = {
     {t: 'Выгнать болотника из Девичьего ключа', if: g => !g.flags.spring_clean, do: g => springBattle(g)},
     {t: 'Заговорить ключ (Мудрость, сложность 13)', need: {cls: ['volhv', 'zhrets', 'vedmak']}, if: g => !g.flags.spring_clean && !g.flags.spring_rite,
       do: g => { g.flags.spring_rite = 1; C.pass(g, 2); const r = check(g, 'wis', 'Знахарство', 13);
-        if (r.ok) { C.giveXP(g, 400, 'заговорили ключ'); C.note(g, `${r.hero.name} бросил в ключ соль и полынь и говорил с водой до заката. Болотник ушёл в тину — глубже, в бор.`); return 'spring_after'; }
+        if (r.ok) { C.giveXP(g, 400, 'заговорили ключ'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'бросила' : 'бросил'} в ключ соль и полынь и говорил с водой до заката. Болотник ушёл в тину — глубже, в бор.`); return 'spring_after'; }
         C.note(g, 'Вода в ключе вспенилась, словно закипела, и из тины поднялся болотник: заговор его только разозлил.'); return springBattle(g); }},
     {t: 'Набрать кувшин из Девичьего ключа', if: g => g.flags.spring_clean && !g.flags.devichiy && st(g) >= 4,
       do: g => { g.flags.devichiy = 1; g.flags.mil_asked = 1; C.pass(g, 1); C.note(g, 'Кувшин полон. Вода тёплая, как парное молоко, — последняя живая вода в округе. Милава сварит из неё, что сможет.'); return 'lipovka'; }},
@@ -18900,7 +18900,7 @@ S.kapishche = {
     {t: 'Встать у идола против людей Ока', if: g => !g.flags.iva_trust && !g.flags.idol_done, do: g => idolBattle(g)},
     {t: 'Уговорить десятника уйти: идола, мол, нет (Очарование, сложность 14)', if: g => !g.flags.iva_trust && !g.flags.idol_talk,
       do: g => { g.flags.idol_talk = 1; const r = check(g, 'cha', 'Обман', g.flags.oko_trust ? 12 : 14);
-        if (r.ok) { idolSaved(g, `${r.hero.name} повёл десятника по ложной тропе до самого болота. Ратники ушли ни с чем.`); return 'kapishche'; }
+        if (r.ok) { idolSaved(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'повела' : 'повёл'} десятника по ложной тропе до самого болота. Ратники ушли ни с чем.`); return 'kapishche'; }
         C.note(g, `Десятник прищурился (${r.total} против ${r.dc}): «Лесная ложь. Взять их!»`); return idolBattle(g); }},
     {t: 'Провести у сожжённого камня последний обряд', need: {cls: ['volhv', 'zhrets']}, if: g => !g.flags.iva_trust, xp: 300,
       do: g => { const h = C.who(g, {cls: ['volhv', 'zhrets']}); untilMorning(g); idolSaved(g, `${h.name} до рассвета пел над чёрным кругом. Ива плакала. Лес слушал — и, кажется, впервые за три месяца ответил: ветер прошёл по верхушкам.`); return 'kapishche'; }},
@@ -18944,7 +18944,7 @@ S.lorenzo = {
       do: g => { g.purse -= lorPrice(g); giveKey(g, 'key_voda', 'lorenzo', 'Лоренцо обернул склянку в шёлк: «Не разбейте. Второй такой нет во всём краю»'); return 'lorenzo'; }},
     {t: 'Уговорить Лоренцо уйти и не брать больше воды (Очарование, сложность 14)', if: g => !g.flags.lor_talk,
       do: g => { g.flags.lor_talk = 1; const r = check(g, 'cha', 'Дипломатия', nikoFriend(g) ? 11 : 14);
-        if (r.ok) { const F = g.flags; F.lor_gone = 'left'; F.ebb_slow = 1; C.giveXP(g, 300, 'Лоренцо ушёл'); C.note(g, `${r.hero.name} говорил о том, чем кончаются такие торги. Лоренцо долго считал на пальцах, потом махнул рукой: «Ладно. Отец бы послушал вас. Ухожу». Бочки он вылил в смоляные ямы. Вода будет уходить медленнее.`); return 'smolokurnya'; }
+        if (r.ok) { const F = g.flags; F.lor_gone = 'left'; F.ebb_slow = 1; C.giveXP(g, 300, 'Лоренцо ушёл'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'говорила' : 'говорил'} о том, чем кончаются такие торги. Лоренцо долго считал на пальцах, потом махнул рукой: «Ладно. Отец бы послушал вас. Ухожу». Бочки он вылил в смоляные ямы. Вода будет уходить медленнее.`); return 'smolokurnya'; }
         C.note(g, `Лоренцо рассмеялся (${r.total} против ${r.dc}): «Друг мой, вы торгуетесь хуже моего отца»`); return 'lorenzo'; }},
     {t: 'Уйти', go: 'smolokurnya'},
   ],
@@ -19021,7 +19021,7 @@ S.hall = {
       do: g => { g.flags.erm_ally = 1; C.note(g, 'Ермолай кивнул: «Вы мне не враги. Это я понял ещё наверху»'); return 'knyaz'; }},
     {t: 'Уговорить Ермолая встать рядом (Очарование, сложность 13)', if: g => !g.flags.erm_drank && !g.flags.erm_beaten && !g.flags.erm_ally && !g.flags.erm_trust && !g.flags.erm_parley,
       do: g => { g.flags.erm_parley = 1; const r = check(g, 'cha', 'Дипломатия', g.flags.erm_warn ? 15 : 13);
-        if (r.ok) { g.flags.erm_ally = 1; C.giveXP(g, 400, 'Ермолай встал рядом'); C.note(g, `${r.hero.name} сказал старику то, что никто не говорил ему двадцать лет: «Ты сторожил хорошо». Ермолай отвернулся и поднял посох — против князя.`); return 'knyaz'; }
+        if (r.ok) { g.flags.erm_ally = 1; C.giveXP(g, 400, 'Ермолай встал рядом'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'сказала' : 'сказал'} старику то, что никто не говорил ему двадцать лет: «Ты сторожил хорошо». Ермолай отвернулся и поднял посох — против князя.`); return 'knyaz'; }
         C.note(g, `Ермолай покачал головой (${r.total} против ${r.dc}): «Чашу вы мне не отдадите. Значит — нет»`); return 'hall'; }},
     {t: 'Сразиться с Ермолаем', if: g => !g.flags.erm_drank && !g.flags.erm_beaten && !g.flags.erm_ally, do: g => ermBattle(g, false)},
   ],
@@ -19050,7 +19050,7 @@ S.knyaz = {
   choices: [
     {t: 'Назвать князя по имени-отчеству (Очарование, сложность 12)', if: g => g.flags.key_imya && !g.flags.imya_tried,
       do: g => { const F = g.flags; F.imya_tried = 1; const r = check(g, 'cha', 'Дипломатия', named0(g) ? 9 : 12);
-        if (r.ok) { F.knyaz_named = 1; C.giveXP(g, 400, 'князь услышал имя'); C.note(g, `${r.hero.name} назвал его — и князь остановился. Узнал. Но вода зовёт громче имени: он поднимает меч — устало, без ярости.`); }
+        if (r.ok) { F.knyaz_named = 1; C.giveXP(g, 400, 'князь услышал имя'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'назвала' : 'назвал'} его — и князь остановился. Узнал. Но вода зовёт громче имени: он поднимает меч — устало, без ярости.`); }
         else C.note(g, `Голос дрогнул на отчестве (${r.total} против ${r.dc}), и князь не услышал своего имени: идёт дальше, к воде.`);
         return knyazBattle(g); }},
     {t: 'Встретить князя мечом', do: g => knyazBattle(g)},
@@ -22856,7 +22856,7 @@ S.griva = g => ({
     {t: 'Спеть сонным, чтобы вернулись', need: {cls: ['guslyar', 'volhv', 'zhrets']}, if: g => st(g) >= 1 && !g.flags.budit && !g.flags.pesnya_tried, do: g => { g.flags.pesnya_tried = 1; C.pass(g, 3);
       const r = check(g, 'wis', 'Знахарство', g.flags.zarubki ? 13 : 15);
       if (r.ok) { budit(g, 'pesnya'); C.giveXP(g, 600, 'песнь для сонных'); return 'lb_budit'; }
-      C.note(g, `${r.hero.name} пел до рассвета. Двое сонных перестали считать — и начали снова, с девяти (${r.total} против ${r.dc}). Песня не перекричала того, кто зовёт снизу.`); return 'griva'; }},
+      C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'пела' : 'пел'} до рассвета. Двое сонных перестали считать — и начали снова, с девяти (${r.total} против ${r.dc}). Песня не перекричала того, кто зовёт снизу.`); return 'griva'; }},
     {t: 'Отдать Ярине светлую воду для отвара', if: g => has(g, 'lb_voda') && !g.flags.budit && yarFree(g), xp: 700, do: g => { take(g, 'lb_voda'); C.pass(g, 4); budit(g, 'otvar'); return 'lb_budit'; }},
     {t: 'Сварить отвар из светлой воды самим', need: {cls: ['volhv', 'zhrets', 'charovnik']}, if: g => has(g, 'lb_voda') && !g.flags.budit && !yarFree(g), do: g => { take(g, 'lb_voda'); C.pass(g, 4); const r = check(g, 'int', 'Знахарство', 14);
       if (r.ok) { budit(g, 'otvar'); C.giveXP(g, 700, 'отвар из светлой воды'); return 'lb_budit'; }
@@ -23001,7 +23001,7 @@ S.lb_son = g => ({title: 'Сон с открытыми глазами', bg: 'hut
   choices: [
     {t: 'Спуститься по лестнице и спросить её имя', do: g => { g.flags.son_tried = (g.flags.son_tried || 0) + 1; C.pass(g, 4); const r = check(g, 'wis', 'Воля', g.flags.agn_puls ? 13 : 15);
       if (r.ok) { g.flags.imya = 'son'; C.giveXP(g, 600, 'имя из сна'); return 'lb_imya'; }
-      hurtAll(g, 2, 6); C.note(g, `${r.hero.name} считал во сне до трёх, когда Ракита опрокинула на него ковш (${r.total} против ${r.dc}). Сутки потом руки не грелись. Имени не услышали — только смех, добрый, будто над ребёнком.`); return 'griva'; }},
+      hurtAll(g, 2, 6); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'считала' : 'считал'} во сне до трёх, когда Ракита опрокинула на него ковш (${r.total} против ${r.dc}). Сутки потом руки не грелись. Имени не услышали — только смех, добрый, будто над ребёнком.`); return 'griva'; }},
     {t: 'Проснуться', do: g => { C.pass(g, 1); return 'griva'; }},
   ]});
 S.lb_imya = g => ({title: 'Имя', bg: 'cellar', art: 'kurgan_hall',
@@ -23035,7 +23035,7 @@ S.lb_zastava = g => ({title: 'Застава у гати', bg: 'road', art: 'ash
       C.note(g, `Сухая жердь хрустнула под ножом (${r.total} против ${r.dc}), и на вышке тут же ударили в било.`); return zastBattle(g); }},
     {t: 'Отбить Ярину силой', if: g => g.flags.yar === 'captive', do: g => zastBattle(g)},
     {t: 'Выкупить Ярину у писаря (8 зм)', if: g => g.flags.yar === 'captive' && g.purse >= 800 && !g.flags.yar_vykup, do: g => { g.flags.yar_vykup = 1; const r = check(g, 'cha', 'Торговля', 12);
-      if (r.ok) { g.purse -= 800; C.note(g, `Писарь пересчитал серебро дважды и записал: «Ведьма умерла в клетке от лихорадки». ${r.hero.name} вывел Ярину за частокол в сумерках.`); return 'lb_yar_free'; }
+      if (r.ok) { g.purse -= 800; C.note(g, `Писарь пересчитал серебро дважды и записал: «Ведьма умерла в клетке от лихорадки». ${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'вывела' : 'вывел'} Ярину за частокол в сумерках.`); return 'lb_yar_free'; }
       C.note(g, `Писарь побледнел и отказался: «Книжник считает её каждое утро» (${r.total} против ${r.dc}).`); return 'lb_zastava'; }},
     {t: 'Отдохнуть у костра стражи', do: g => { C.restStory(g, true); C.note(g, 'Ночь у костра заставы. Ратники спят по очереди, привязав себя к лавкам. На всякий случай.'); return 'lb_zastava'; }},
     {t: 'Уйти', go: 'map'},
@@ -23094,7 +23094,7 @@ S.lb_akropol = g => ({title: 'Акрополь', bg: 'kurgan', art: 'edvin_nizh'
   choices: [
     {t: 'Спуститься в сухой колодец', if: g => !g.flags.kolodets, do: g => ({battle: {title: 'Сухой колодец', foes: fitM(g, ['lb_med', 'lb_kamen', 'lb_golova', 'lb_kamen', 'lb_golova', 'lb_kamen', 'lb_med'], 1.1), field: C.fieldFor('kurgan'), setupKey: 'lb_solo', xpBonus: 600, win: 'lb_kolodets', lose: 'lb_otstup_griva'}})},
     {t: 'Прочесть надписи на ступенях', if: g => !g.flags.nadpis_tried, do: g => { g.flags.nadpis_tried = 1; C.pass(g, 2); const r = check(g, 'int', 'Грамота', 14);
-      if (r.ok) { g.flags.nadpis = 1; C.giveXP(g, 300, 'надписи Акрополя'); C.note(g, `${r.hero.name} снял со ступеней оттиск на бересту: «...и девятую, младшую, вымолили...» — дальше стёсано. Учёный, может, прочёл бы больше.`); }
+      if (r.ok) { g.flags.nadpis = 1; C.giveXP(g, 300, 'надписи Акрополя'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'сняла' : 'снял'} со ступеней оттиск на бересту: «...и девятую, младшую, вымолили...» — дальше стёсано. Учёный, может, прочёл бы больше.`); }
       else C.note(g, `Буквы знакомые, слова чужие (${r.total} против ${r.dc}). Оттиск сняли, но что на нём — не понять.`); g.flags.nadpis = g.flags.nadpis || 'ottisk'; return 'lb_akropol'; }},
     {t: 'Вывести сонных от колодца', if: g => g.day >= 3 && !g.flags.sonnye, go: 'lb_sonnye'},
     {t: 'Дождаться ночи и пойти следом за сонными вниз', if: g => st(g) >= 4 && !g.flags.hod && !g.flags.trop_tried, do: g => { g.flags.trop_tried = 1; while (!C.isNight(g)) C.pass(g, 1); const r = check(g, 'dex', 'Скрытность', 14);
@@ -23121,7 +23121,7 @@ S.lb_sonnye = g => ({title: 'Сонные у колодца', bg: 'kurgan', art:
       if (r.ok) { g.flags.sonnye = 'vyveli'; C.giveXP(g, 400, 'сонные выведены'); C.note(g, `Семеро сонных отвезены в Гриву и привязаны к лавкам. ${C.hasMerc(g, 'zhihar') ? 'Жихарь сидел у жены до утра.' : 'Ракита записала имена углём на печи.'}`); return 'lb_akropol'; }
       C.note(g, `Сонные не сопротивляются — они просто встают и идут назад, к колодцу, сколько ни вяжи (${r.total} против ${r.dc}). Довезли пятерых. Двоих приняла ночь.`); g.flags.sonnye = 'vyveli'; hurtAll(g, 1, 6); return 'lb_akropol'; }},
     {t: 'Разбудить их наговором на холодную воду', need: {cls: ['volhv', 'zhrets', 'vedmak', 'guslyar']}, do: g => { C.pass(g, 2); const r = check(g, 'wis', 'Знахарство', 14);
-      if (r.ok) { g.flags.sonnye = 'vyveli'; C.giveXP(g, 500, 'сонные разбужены'); C.note(g, `${r.hero.name} брызгал им в лица холодной водой и звал по именам — девчонка с выселок проснулась первой и разревелась. К вечеру все семеро шли в Гриву своими ногами.`); return 'lb_akropol'; }
+      if (r.ok) { g.flags.sonnye = 'vyveli'; C.giveXP(g, 500, 'сонные разбужены'); C.note(g, `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'брызгала' : 'брызгал'} им в лица холодной водой и звал по именам — девчонка с выселок проснулась первой и разревелась. К вечеру все семеро шли в Гриву своими ногами.`); return 'lb_akropol'; }
       C.note(g, `Вода шипит на их лбах, как на печи (${r.total} против ${r.dc}). Наговор не берёт: сонные даже не моргают.`); return 'lb_sonnye'; }},
     {t: 'Оставить их', do: g => { g.flags.sonnye = 'ostavili'; C.note(g, 'Сонных оставили у колодца. К утру у бронзового оклада сидело меньше, чем вечером.'); return 'lb_akropol'; }},
   ]});
@@ -32312,7 +32312,7 @@ C.meetDo = function (g, spec, k) {
   if (k === 'pick') {
     const r = meetCheck(g, spec, 'dex', 'Скрытность', dc + 1, C.isNight(g) ? 2 : 0, ['tat']);
     if (r.ok) { const m = (R.d(6) + 2) * 10 * foeMons(spec).reduce((s, x) => s + (x.level || 1), 0); g.purse += m; M.text = `${r.hero.name} возвращается с тяжёлым кошелём: ${R.priceText(m)}. Там ещё ничего не заметили.`; C.note(g, M.text); return {again: true}; }
-    return fight(`${r.hero.name} попался на горячем — крик, топот, бой!`, null);
+    return fight(`${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'попалась' : 'попался'} на горячем — крик, топот, бой!`, null);
   }
   if (k === 'talk') {
     const r = meetCheck(g, spec, 'cha', 'Дипломатия', dc + 1, 0);
@@ -33358,7 +33358,7 @@ B.fromHero = function (h) { const u = fh0.apply(this, arguments); if (h && h.spi
 const tk0 = B.takeHook;
 B.takeHook = function (S, u, d, src, by) { const r = tk0 ? tk0.apply(this, arguments) : d;
   if (u && u.side === 'party' && u.spirit != null && u.spirit <= -3 && !u.shook && u.hp > 0 && u.hp - (typeof r === 'number' ? r : d) < u.hpMax / 2) { u.shook = true;
-    if (!B.saveRoll(u, 'will', 12)) { u.conds.fear = {n: 1, each: true, save: 'Воля', dc: 12}; B.log(S, `${u.name} дрогнул — дух сломлен.`, 'ctrl', 'страх на ход: дух сломлен'); } }
+    if (!B.saveRoll(u, 'will', 12)) { u.conds.fear = {n: 1, each: true, save: 'Воля', dc: 12}; B.log(S, `${u.name} ${((u.sex || (u.ref && u.ref.sex)) === 'f') ? 'дрогнула' : 'дрогнул'} — дух сломлен.`, 'ctrl', 'страх на ход: дух сломлен'); } }
   return r; };
 /* голод больше не даёт прямого −1: он идёт через дух */
 C.HUNGER_VIA_SPIRIT = true;
@@ -33764,7 +33764,7 @@ B.startTurn = function (S, u) {
     if (c && c.hvor && B.active(u)) { const hv = c.hvor;
       (S.units || []).filter(x => x !== u && x.side === u.side && B.active(x) && x.c != null && B.dist(x, u) <= 1 && !(x.conds && x.conds.hvor) && !sick0(x)).forEach(x => {
         if (!B.saveRoll(x, 'Стойкость', hv.dc || 12)) infect(S, x, Math.max(2, hv.n - 1), hv.dc, u); });
-      hv.n--; if (hv.n <= 0) { delete c.hvor; B.log(S, `${u.name} откашлялся: хворь отпускает.`); } } } catch (e) {}
+      hv.n--; if (hv.n <= 0) { delete c.hvor; B.log(S, `${u.name} ${((u.sex || (u.ref && u.ref.sex)) === 'f') ? 'откашлялась' : 'откашлялся'}: хворь отпускает.`); } } } catch (e) {}
   return st0.apply(this, arguments);
 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -40065,7 +40065,7 @@ SC.find_pepel = g => ({title: 'Пепелище', bg: 'village', art: 'village',
     {t: lbl('Прочесть следы поджигателей', 'wis', 'Выживание', 12), do: g2 => { const r = chk(g2, 'wis', 'Выживание', 12);
       if (!r.ok) return done(g2, 'Пепелище', 'Следов много, но ночью прошёл дождь и всё перемешал. Куда ушли поджигатели, уже не понять.');
       return fight(g2, {title: 'Поджигатели', foes: ['razboynik', 'razboynik', 'tat', 'naemnik', 'razboynik', 'varvar_severyanin'], ambush: 'party', terr: 'forest', xp: 60, gold: Math.round(gold(g2) * 1.3), fame: 1,
-        winTitle: 'Пепелище', winText: `${r.hero.name} вывел отряд по следам к стоянке в овраге. Поджигатели делили хуторское добро — тут их и взяли.`}); }},
+        winTitle: 'Пепелище', winText: `${r.hero.name} ${((r.hero.sex || (r.hero.ref && r.hero.ref.sex)) === 'f') ? 'вывела' : 'вывел'} отряд по следам к стоянке в овраге. Поджигатели делили хуторское добро — тут их и взяли.`}); }},
     {t: 'Поискать выживших (четверть дня)', do: g2 => { pass(g2, 1);
       if (R.rand() < 0.5) { fame(g2, 1); xp(g2, 40, 'выживший с пепелища');
         if (Q && Q.meet && Q.busyN(g2) < 5 && R.rand() < 0.5) { C.note(g2, 'В погребе нашёлся живой — старик-хуторянин. Он плачет, цепляется за рукава и просит, чтобы за его хутор кто-нибудь спросил с виноватых.'); return Q.meet(g2); }
@@ -46513,7 +46513,7 @@ let curU = null, curS = null;
 const heal = (S, x, h, why) => { if (curU && S_.healHook && !x.noHolyHeal) h += S_.healHook(curU, curS) || 0; x.hp = Math.min(x.hpMax, Math.max(x.hp, 0) + h); if (x.hp > 0 && x.down && !x.dead) { x.down = false; x.bleed = 0; } say(S, `${x.name}: ${why} — +${h} хитов.`, 'heal'); };
 const ally1 = (u, t) => (t && t.side === u.side && live(t) ? t : u);
 const atkRoll = (u, t) => { const r = R.d(20), tot = r + Math.max(0, u.spellMod || 0) + Math.floor((u.level || 1) / 2); return {ok: r === 20 || (r !== 1 && tot >= t.def), r, tot}; };
-const cantrip = (after) => (S, u, s, t) => { if (!t || t.side === u.side) return; const a = atkRoll(u, t); if (!a.ok) { B.log(S, `«${s.name}» проходит мимо — ${t.name} цел.`, 'miss', `${a.r}+${a.tot - a.r} против ${t.def}`); return; }
+const cantrip = (after) => (S, u, s, t) => { if (!t || t.side === u.side) return; const a = atkRoll(u, t); if (!a.ok) { B.log(S, `«${s.name}» проходит мимо — ${t.name} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'цела' : 'цел'}.`, 'miss', `${a.r}+${a.tot - a.r} против ${t.def}`); return; }
   const d = S_.cantrip(s, u.level || 1, u.spellMod || 0); hit(S, u, t, d, s, false); if (!t.dead && after) after(S, u, s, t); };
 /* общие обряды и защиты — как у Ока */
 DATA.spells.filter(s => s.alias).forEach(s => { if (FX[s.alias] && !FX[s.id]) FX[s.id] = FX[s.alias]; if (C.OUTCAST && C.OUTCAST[s.alias] && !C.OUTCAST[s.id]) C.OUTCAST[s.id] = C.OUTCAST[s.alias]; });
@@ -46605,7 +46605,7 @@ FX.druid_gromovoy_udar = (S, u, s, t) => { if (!t || t.side === u.side) return; 
 /* Удар Бога (01.11.2026): по описанию — удар вплотную по броску атаки, по любому врагу, по нечисти вдвое.
    Раньше общий движок бил без броска и только нечисть (S_.vsUnholy отсеивал прочих — по разбойнику чары уходили впустую). */
 FX.holy_udar_boga = (S, u, s, t) => { if (!t || t.side === u.side || B.dist(u, t) > 1) { say(S, 'Рядом нет врага — удар уходит в пустоту.', ''); return; } const a = atkRoll(u, t);
-  if (!a.ok) { B.log(S, `«${s.name}» проходит мимо — ${t.name} цел.`, 'miss', `${a.r}+${a.tot - a.r} против ${t.def}`); return; }
+  if (!a.ok) { B.log(S, `«${s.name}» проходит мимо — ${t.name} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'цела' : 'цел'}.`, 'miss', `${a.r}+${a.tot - a.r} против ${t.def}`); return; }
   const L = u.level || 1, mod = u.spellMod || 0; let d = R.dice('2d6+мод', {L, mod}) + R.roll(S_.circleDice(2), 6) + (S_.dmgHook ? S_.dmgHook(u, s, t) : 0); if (unholy(t)) d *= 2;
   hit(S, u, t, Math.max(1, d), s, false); };
 FX.holy_nastavlenie = (S, u, s, t) => { const x = ally1(u, t); add(x, 'guided', 3, {}); say(S, `${x.name}: наставление — следующий спасбросок +2.`); };
@@ -46632,7 +46632,7 @@ FX.stribog_vdohnut_duh = (S, u, s, t) => { if (u.duhUsed) { say(S, 'Дух вд�
   if (!x) { say(S, 'Рядом нет павшего — ветер уходит впустую.', ''); return; } u.duhUsed = 1; x.dead = false; x.down = false; x.bleed = 0; x.hp = Math.max(1, x.hp > 0 ? x.hp : 1);
   say(S, `Стрибог вдыхает дух: ${x.name} встаёт с 1 хитом.`, 'heal'); };
 FX.chernobog_durnoy_glaz = (S, u, s, t) => { if (!t || t.side === u.side) return; if (B.saveRoll(t, 'Воля', dcOf(s, u))) { say(S, `${t.name} отводит взгляд.`, ''); return; } add(t, 'evilEye', 1, {save: -1}); say(S, `${t.name}: дурной глаз — −1 к спасброскам до своего хода.`, 'ctrl'); };
-FX.chernobog_nemota = (S, u, s, t) => { if (!t || t.side === u.side) return; const dc = dcOf(s, u); if (B.saveRoll(t, 'Воля', dc)) { say(S, `${t.name}: голос при нём.`, ''); return; } add(t, 'silence', 2); say(S, `${t.name} онемел — 2 хода не колдует.`, 'ctrl'); };
+FX.chernobog_nemota = (S, u, s, t) => { if (!t || t.side === u.side) return; const dc = dcOf(s, u); if (B.saveRoll(t, 'Воля', dc)) { say(S, `${t.name}: голос при нём.`, ''); return; } add(t, 'silence', 2); say(S, `${t.name} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'онемела' : 'онемел'} — 2 хода не колдует.`, 'ctrl'); };
 FX.chernobog_holod_mogily = (S, u, s, t) => { if (!t || t.side === u.side) return; if (B.saveRoll(t, 'Стойкость', dcOf(s, u))) { say(S, `${t.name} стряхивает могильный холод.`, ''); return; } t.conds.defDown = Math.max(t.conds.defDown || 0, 3); say(S, `${t.name}: холод могилы — −2 к Защите 3 хода.`, 'ctrl'); };
 FX.chernobog_pir_krovi = (S, u, s) => { const dc = dcOf(s, u); let pool = 0; foes(S, u, u, 2).forEach(t => { const sv = B.saveRoll(t, 'Стойкость', dc); let d = R.dice('2d6'); if (sv) d = Math.floor(d / 2); if (!undead(t)) pool += Math.min(d, Math.max(0, t.hp)); hit(S, u, t, d, s, sv); });
   const us = allies(S, u, u, 3).filter(x => !x.dead); if (pool && us.length) { const each = Math.max(1, Math.floor(pool / us.length)); us.forEach(x => heal(S, x, each, 'пир крови')); } };
@@ -49135,7 +49135,7 @@ A.hive = [{id: 'drop', label: 'Сбить борть', cost: 'a', ok: (S, u, p) 
 A.net = [{id: 'drop', label: 'Обрушить сеть', cost: 'a', ok: (S, u, p) => p.st ? 'Сеть уже упала.' : !enemiesNear(S, u, p, 1).length ? 'Под сетью нет врагов.' : '', run(S, u, p) {
   p.st = 'down'; const hit = unitsIn(S, cellsAround(S, p, 1)).filter(t => t.side !== u.side);
   B.log(S, `${nameOf(u)} дёргает верёвку — сеть падает сверху!`, 'buff');
-  hit.forEach(t => { if (B.saveRoll(t, 'refl', 13)) B.log(S, `${nameOf(t)} успевает выскользнуть.`, ''); else { t.conds.rooted = 2; B.log(S, `${nameOf(t)} запутался в сети.`, 'ctrl', 'в сети: стоит, по нему бьют с преимуществом'); } }); }}];
+  hit.forEach(t => { if (B.saveRoll(t, 'refl', 13)) B.log(S, `${nameOf(t)} успевает выскользнуть.`, ''); else { t.conds.rooted = 2; B.log(S, `${nameOf(t)} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'запуталась' : 'запутался'} в сети.`, 'ctrl', 'в сети: стоит, по нему бьют с преимуществом'); } }); }}];
 A.pit = [{id: 'push', label: 'Столкнуть в яму', cost: 'a', ck: u => BF.ck(u, 'str', 'Атлетика', 12), ok: (S, u, p) => !BF.pitTarget(S, u, p) ? 'Нужен враг вплотную к тебе и к яме.' : '', run(S, u, p) {
   const t = BF.pitTarget(S, u, p), dc = 10 + Math.floor((t.level || 1) / 2);
   if (!BF.roll(u, 'str', 'Атлетика', dc)) { B.log(S, `${nameOf(u)} толкает ${nameOf(t)}, но тот упирается.`, ''); return; }
@@ -51238,7 +51238,7 @@ BF.tackle = function (S, u, t, chase) {
   }
   // вырвался: бежит дальше, догнавший теряет равновесие
   if (a + 5 <= d) { u.conds.prone = 1; B.log(S, `${nameOf(u)} кидается на ${nameOf(t)}, промахивается и сам летит наземь.`, 'miss', 'повалить не вышло: сам упал'); }
-  else { u.conds.atkDown = Math.max(u.conds.atkDown || 0, 1); B.log(S, pick([`${nameOf(t)} выворачивается из рук ${nameOf(u)} и бежит дальше.`, `${nameOf(u)} хватает воздух: ${nameOf(t)} увернулся.`]), 'miss', 'повалить не вышло: равновесие потеряно, следующий удар хуже'); }
+  else { u.conds.atkDown = Math.max(u.conds.atkDown || 0, 1); B.log(S, pick([`${nameOf(t)} выворачивается из рук ${nameOf(u)} и бежит дальше.`, `${nameOf(u)} хватает воздух: ${nameOf(t)} ${((t.sex || (t.ref && t.ref.sex)) === 'f') ? 'увернулась' : 'увернулся'}.`]), 'miss', 'повалить не вышло: равновесие потеряно, следующий удар хуже'); }
   return '';
 };
 /* «Стой!»: крикнуть бегущему человеку — Запугивание, может сдаться (малое действие) */
@@ -53461,7 +53461,7 @@ C.battleEnd = function (g, S, spec) {
   const res = beH.apply(this, arguments);
   try { hs.forEach(h => { const ow = S.units.find(x => x.id === h.horse.owner), hero = ow && ow.ref;
     if (h.horse.stolen && hero && hero.inv) { const i = hero.inv.indexOf(h.horse.id); if (i >= 0) { hero.inv.splice(i, 1); if (C.horseGone) C.horseGone(g, h.horse.id); } C.note(g, `${hero.name}: коня увели.`); }
-    else if (!h.dead && !h.removed && ow && ow.c != null && B.dist(h, ow) > 8) C.note(g, `${h.name} отбежал далеко — изловили не сразу, но изловили.`); }); } catch (e) {}
+    else if (!h.dead && !h.removed && ow && ow.c != null && B.dist(h, ow) > 8) C.note(g, `${h.name} ${((h.sex || (h.ref && h.ref.sex)) === 'f') ? 'отбежала' : 'отбежал'} далеко — изловили не сразу, но изловили.`); }); } catch (e) {}
   return res;
 };
 BF.horseDraw = function (X, u, p, s, img, A, isCur) {
@@ -53837,7 +53837,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612251036"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612251036"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612251036"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612251036"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612251036"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612251102"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612251102"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612251102"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612251102"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612251102"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.

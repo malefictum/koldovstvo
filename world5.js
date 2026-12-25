@@ -3375,7 +3375,7 @@ function jfSense(S, g, j, step) {
     const noiseOf = h => { try { return Math.max(1, (C.walkNoiseR ? C.walkNoiseR(S, h) : 3) + (C.gearNoise && h.ref ? (C.gearNoise(h.ref) || 0) : 0)); } catch (e) { return 3; } };
     const seer = h => campU.filter(u => (B.dist(u, h) <= K.CAMP_EYE && (BF.sees ? BF.sees(S, u, h) : B.dist(u, h) <= K.CAMP_SEE)) || (!h.crouch && B.dist(u, h) <= noiseOf(h) + 2)).sort((a, b) => B.dist(a, h) - B.dist(b, h))[0];
     for (const h of hs) { const u = seer(h); if (!u) { delete h._jfCampD; continue; } const d = B.dist(u, h);
-      if (!h.crouch) { hostileGrp(S, 'camp', h, `${nameOf(u)} замечает ${D(nameOf(h), h.ref && h.ref.sex).a} издали — ${u.undead || /нав|упыр|мертв|умрун|костя|скелет|вурдал/i.test(u.name || '') ? 'и разворачивается навстречу' : 'крик, в стане хватаются за оружие'}!`); break; }
+      if (!h.crouch) { hostileGrp(S, 'camp', h, `${nameOf(u)} замечает ${D(nameOf(h), h.ref && h.ref.sex).a} издали — ${u.undead || /нав|упыр|мертв|умрун|костя|скелет|вурдал/i.test(u.name || '') ? 'и разворачивается навстречу' : /волк|медвед|кабан|вепр|рыс|пёс|пес|зверь|паук|змей|лис/i.test(u.name || '') && !/песьеглав/i.test(u.name || '') ? 'рык — и звери поднимаются навстречу' : 'крик, в стане хватаются за оружие'}!`); break; }
       if (step) { if (h._jfCampD != null && d >= h._jfCampD) continue; h._jfCampD = d; } /* на шаге — только подойдя ближе */
       if (sneak(S, h) < (d <= K.CAMP_CLOSE ? 16 : 11) + Math.floor(lv / 2)) { hostileGrp(S, 'camp', h, d <= K.CAMP_CLOSE ? `${nameOf(h)} — заметили! В стане кричат, хватаются за оружие.` : `Под ногой у ${D(nameOf(h), h.ref && h.ref.sex).g} хрустит ветка — в стане оборачиваются!`); break; } } }
   /* чужие ловушки */
@@ -3466,7 +3466,19 @@ C.walkDoX.jfPay = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!
 C.walkDoX.jfPress = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; const c = ck(u, 'cha', 'Запугивание', dc(g, j));
   if (c.ok) { t.civ.caught = 1; tell(S, u, t, g, j, 'ok'); } else { lg(S, `${nameOf(t)} пятится — и бегом прочь, только пятки сверкают. Спросить больше некого.`, 'bad'); t.gone = true; t.c = null; } return ''; };
 C.walkDoX.jfFree = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.acted = true; t.jfTied = 0; S.walk.jfDone = 'rescue'; t.civ.jfFollow = u.id; if (t.conds) ['held', 'sleep', 'charm', 'fear'].forEach(k => delete t.conds[k]); if (t.side === 'foe') { t.side = 'civ'; if (t.civ) t.civ.hostile = 0; }
-  lg(S, `${nameOf(u)} режет верёвки. ${nameOf(t)} — ${t.civ.sex === 'f' ? 'живая' : 'живой'}, только ${t.civ.sex === 'f' ? 'бледная' : 'бледный'} и трясётся: «Вы… за мной?» Теперь — увести ${t.civ.sex === 'f' ? 'её' : 'его'} домой.`, 'buff'); return ''; };
+  lg(S, `${nameOf(u)} режет верёвки. ${nameOf(t)} — ${t.civ.sex === 'f' ? 'живая' : 'живой'}, только ${t.civ.sex === 'f' ? 'бледная' : 'бледный'} и трясётся: «Вы… за мной?» Теперь — увести ${t.civ.sex === 'f' ? 'её' : 'его'} домой.`, 'buff');
+  try { kinMeet(S, g, j, t); } catch (e) { if (C.BF_DEBUG) console.error(e); } return ''; };
+/* Ник 25.12: спасли родню спутника — а он ни слова. Встреча: пара строк, написанных рукой, и память на пару дней для разговоров у костра */
+const KIN_MEET = [
+  (M, V, mf, vf) => `${M.n} подходит первым и замирает в шаге, будто боится, что ${V.n} растает. ${V.n} сам${vf ? 'а' : ''} кидается ${mf ? 'ей' : 'ему'} на шею. «${V.n}… — только и может выговорить ${M.n}. — ${vf ? 'Живая. Живая же' : 'Живой. Живой же'}».`,
+  (M, V, mf, vf) => `${M.n} опускается на колени прямо в траву и обнимает ${V.a}, покачиваясь, как над малым. Потом поднимает мокрое лицо: «Я этого не забуду. Слышите? Никогда».`,
+  (M, V, mf, vf) => `${V.n} узнаёт ${M.a} не сразу, а когда узнаёт — плачет в голос. ${M.n} гладит ${vf ? 'её' : 'его'} по голове неловкой, тяжёлой рукой: «Ну всё, всё. Домой пойдём. Я теперь рядом».`];
+const kinMeet = (S, g, j, t) => { const mid = j.personal || (j.mtAsk && j.mtAsk.m); if (!mid) return;
+  const mu = (S.units || []).find(x => x.side === 'party' && x.ref && x.ref.id === mid && !x.dead && !x.gone); const mh = (mu && mu.ref) || null; if (!mh) return;
+  const mf = mh.sex === 'f', vf = t.civ.sex === 'f', M = D(mh.name, mh.sex), V = D(nameOf(t), t.civ.sex);
+  let k = 0; for (const ch of String(j.id || '') + mh.name) k = (k * 31 + ch.charCodeAt(0)) >>> 0;
+  lg(S, KIN_MEET[k % KIN_MEET.length](M, V, mf, vf), 'buff');
+  g.kinSaved = {id: mid, day: g.day, n: nameOf(t), sex: t.civ.sex}; };
 C.walkDoX.jfGive = (S, u, a, t, g) => { g = g || G_(); const j = JOB(g, S); if (!t || !j) return ''; S.walk.jfDone = 'deliver'; t.civ.told = 1;
   lg(S, j.kind === 'message' ? `${nameOf(t)} слушает, не перебивая, кивает: «Понял. Передам, кому надо. А вас тут не было».` : `${nameOf(t)} принимает ${(j.v.item && j.v.item.a) || 'груз'}, развязывает, проверяет — и выдыхает: «Дошло. Цело. Спасибо вам».`, 'buff'); return ''; };
 /* Ник 10.12: «если хотел сделать детектив — не получилось: не понимаю, что я спросил и о чём они говорят».
@@ -3532,7 +3544,9 @@ C.walkFinish = function (g, S) { const Wk = S && S.walk; const id = Wk && Wk.jf;
 /* слова развязки — и для окна «Дело сделано» на поле (ui.js) */
 const jfTxt = j => {
     const T = Q.THREAT[j.thr] || {}, v = j.v || {};
-    const TXT = {kill: `${(T.n || 'Враг').charAt(0).toUpperCase() + (T.n || 'враг').slice(1)} — всё. Больше тут некому вредить.`, rescue: `${v.vic ? v.vic.n : 'Пропавший'} — ${v.vic && v.vic.sex === 'f' ? 'жива' : 'жив'} и при вас. Дома будут слёзы и пироги.`,
+    /* Ник 25.12: упокоили покойницу, что спрашивала «почему», — а развязка «Мертвяки — всё» */
+    const hauntVic = j.kind === 'haunt' && v.vic && v.vic.n, hvF = hauntVic && v.vic.sex === 'f';
+    const TXT = {kill: hauntVic ? `${v.vic.n} больше не приходит и ни о чём не спрашивает. Тихо стало — по-хорошему тихо. Перехоронить бы ${hvF ? 'её' : 'его'} по-людски, да это уж родне.` : `${(T.n || 'Враг').charAt(0).toUpperCase() + (T.n || 'враг').slice(1)} — всё. Больше тут некому вредить.`, rescue: `${v.vic ? v.vic.n : 'Пропавший'} — ${v.vic && v.vic.sex === 'f' ? 'жива' : 'жив'} и при вас. Дома будут слёзы и пироги.`,
       deliver: 'Дошло, отдано из рук в руки.', take: `${v.item ? v.item.n.charAt(0).toUpperCase() + v.item.n.slice(1) : 'Вещь'} — при вас. Те, кто её унёс, остались ни с чем.`, herb: 'Разрыв-трава — с корнем, при силе.', herbHalf: 'Разрыв-трава — взяли, хоть и неловко.',
       accuse: 'Виноватый найден и сознался при людях.', cure: 'Источник хвори вычищен. Жар спадёт, люди встанут.', peace: 'Два двора помирились — при людях, по-честному.', peaceHalf: 'Помирились — под угрозой. Надолго ли — неизвестно.',
       peaceFail: 'Мира не вышло: дворы сошлись стенка на стенку. За такое и платить не за что.', escort: `${v.vic ? v.vic.n : 'Путник'} — дошли. Цел${v.vic && v.vic.sex === 'f' ? 'а' : ''}.`, escLost: `${v.vic ? v.vic.n : 'Путник'} — не уберегли.`, wrong: 'Обвинили не того. Настоящий виноватый ушёл, а люди ещё долго будут об этом шептаться.'};
@@ -7359,7 +7373,7 @@ const tgtTalk = (S, g, j) => { const Wk = S.walk; if (!Wk.jfT || Wk.fight) retur
   const hs = S.units.filter(x => x.side === 'party' && x.ref && B.active(x) && x.c != null); if (!hs.length) return; const d = Math.min(...hs.map(x => B.dist(x, Wk.jfT))); if (d > 8 || d < 2) return;
   const kk = ['hunt', 'clear'].includes(j.kind) ? (ttype(j) === 'human' ? 'human' : 'beast') : j.kind === 'bandits' ? 'human' : j.kind;
   /* звери сторожат пропавшего — людская брань «Цыц!» не к месту (Звенислава, 25.12) */
-  const kk2 = kk === 'missing' && S.units.some(x => x.kind === 'monster' && !x.dead && x.side !== 'party' && x.c != null && B.dist(x, Wk.jfT) <= 6) ? 'missingBeast' : kk; const L = TGT[kk2]; if (!L || !L.length) return;
+  const kk2 = kk === 'missing' && S.units.some(x => x.kind === 'monster' && !x.dead && x.side !== 'party' && x.c != null && B.dist(x, Wk.jfT) <= 6) ? 'missingBeast' : kk; const vv = j.v && j.v.vic; const L = kk2 === 'haunt' && vv && vv.n ? [`Голос — ${vv.sex === 'f' ? 'женский' : 'мужской'}, тихий, усталый: «Почему?.. Почему не по-людски?..» И снова тишина.`] : TGT[kk2]; if (!L || !L.length) return;
   V.said.tgt = 1; try { B.log(S, pk(L, j.id + 'tgt'), 'round'); } catch (e) {} };
 C.jfVoiceTick = function (S) { try { const Wk = S && S.walk; if (!Wk || !Wk.jf || S.over) return; const g = G_(); const j = g && Q.byId(g, Wk.jf); if (!j) return; roadTalk(S, g, j); tgtTalk(S, g, j); } catch (e) { if (C.BF_DEBUG) console.error(e); } };
 const wt0 = C.walkTick; C.walkTick = function (S) { const r = wt0.apply(this, arguments); C.jfVoiceTick(S); return r; };
@@ -8849,8 +8863,16 @@ if (C.Q && C.Q.resolve) { const rs0 = C.Q.resolve; C.Q.resolve = function (g, j,
 const C = G.C, B = G.B; if (!C || !B || !C.walkTick) return;
 const NM = {held: 'оковы', sleep: 'сон', fear: 'страх', charm: 'очарование'};
 C.walkWake = S => { try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) return;
-  (S.units || []).forEach(u => { if (u.side === 'party' && u.down && !u.dead && !u.gone) { u.down = false; u.hp = Math.max(1, u.hp || 0); u.bleed = 0; u.stable = true; u.pose = 'stand'; try { B.log(S, `${u.name} приходит в себя: ${((u.ref && u.ref.sex) || u.sex) === 'f' ? 'живая' : 'живой'}, хоть и еле стоит на ногах.`, 'heal'); } catch (e) {} }
-      if (u.side === 'foe' && !u.dead && u.conds && u.conds.running) { u.gone = true; u.c = null; } }); } catch (e) {} };
+  const woke = []; /* Ник 25.12: три одинаковые строки подряд — одна строка на всех */
+  (S.units || []).forEach(u => { if (u.side === 'party' && u.down && !u.dead && !u.gone) { u.down = false; u.hp = Math.max(1, u.hp || 0); u.bleed = 0; u.stable = true; u.pose = 'stand'; woke.push(u); }
+      if (u.side === 'foe' && !u.dead && u.conds && u.conds.running) { u.gone = true; u.c = null; } });
+  /* Ник 25.12: кто устоял, пока свои лежали, — запомнить на пару дней, чтобы ссоры и разговоры это знали */
+  try { if (woke.length) { const g = C.__g || (C._walkG && C._walkG()); const up = (S.units || []).filter(u => u.side === 'party' && !u.dead && !u.gone && !woke.includes(u) && u.ref);
+    if (g && up.length === 1 && woke.length >= 2) g.stoodAlone = {id: up[0].ref.id || up[0].id, name: up[0].name, day: g.day}; } } catch (e) {}
+  try { if (woke.length) { const fem = u => ((u.ref && u.ref.sex) || u.sex) === 'f';
+    if (woke.length === 1) { const u = woke[0]; B.log(S, `${u.name} приходит в себя: ${fem(u) ? 'живая' : 'живой'}, хоть и еле стоит на ногах.`, 'heal'); }
+    else { const names = woke.map(u => u.name), list = names.slice(0, -1).join(', ') + ' и ' + names[names.length - 1];
+      B.log(S, `${list} приходят в себя — живые, хоть и еле стоят на ногах.`, 'heal'); } } } catch (e) {} } catch (e) {} };
 const wt0 = C.walkTick;
 C.walkTick = function (S) { const r = wt0.apply(this, arguments);
   try { const Wk = S && S.walk; if (!Wk || Wk.fight || S.over) { if (Wk && Wk.fight) Wk._wasFight = 1; return r; }

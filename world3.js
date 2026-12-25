@@ -2740,6 +2740,8 @@ const K = () => C.MERCTALK;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
 const pickH = (a, key) => (a && a.length ? a[hsh(key) % a.length] : null);
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/* Звенислава 25.12: ответ на просьбу уже прозвучал в разговоре — второе окно «Слово наёмника» с той же фразой не нужно; строка в журнале остаётся */
+const shownNow = (g, it) => { try { if (!it || !g || !g.compTalk) return; g.compTalk = g.compTalk.filter(x => x !== it); if (C.compTalkShown) C.compTalkShown(g, it); } catch (e) {} };
 const lc = s => (!s ? s : /^(Око|Оку|Ока|Оком|Мокош|Велес|Перун|\{)/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n, sex) : {n, g: n, d: n, a: n, i: n, p: n});
 const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead);
@@ -3524,6 +3526,10 @@ const answerRaw = (g, h, hero, q) => {
   if (nq) { raw = pickH(namedAns(nq, b), salt); if (raw) return {raw, mood: (nq && nq.mood) || mood, V, tp: q.base}; }
   if (!N && C.mtBio) { const bio = C.mtBio(g, h, q.base, b, salt, {seedOf, pickH, hsh, nameFor, decl, REL, storyVars, mercs, mtOf}); if (bio) return Object.assign({mood: q.base === 'strah' ? 'sad' : mood, V: {}, tp: q.base}, bio); }
   if (q.base === 'about') { const r = aboutRaw(g, h, hero, q.tgt, salt); try { const x = r && r.tp !== 'about:clash' ? aboutDeed(g, q.tgt, salt) : ''; if (x && r.raw) r.raw = r.raw + ' ' + x; } catch (e) {} return r; }
+  if (q.base === 'trev' && g.kinSaved && g.kinSaved.id === h.id && (g.day || 0) - g.kinSaved.day <= 2) { const ks = g.kinSaved, vf = ks.sex === 'f';
+    /* Ник 25.12: в день, когда спасли сестру, «тревожит всё, темнота» — мимо. Сначала о ней */
+    const P = [`Сейчас? Ничего. Впервые за всю весну — ничего. ${ks.n} ${vf ? 'цела' : 'цел'}, а я… я просто дышу.`, `Одно только: что не успели бы. Закрою глаза — и вижу, как вы режете верёвки, а ${ks.n} смотрит и не верит. Пройдёт, наверное.`, `Да что меня теперь тревожить. ${ks.n} ${vf ? 'жива' : 'жив'}. Остальное — переживём.`];
+    return {raw: pickH(P, salt + 'kin'), mood: 'warm', V, ev: 'kinsaved', tp: 'trev:kinsaved'}; }
   if (q.base === 'trev') { const k = trevKind(g, h); if (k) { const T = C.MT_TREV[k], P = T[nr] && (hsh(salt + k) % 3 || !T.any) ? T[nr] : T.any || T[nr];
       if (k === 'dead') { const d = recentDead(g); V.x = Object.assign(decl(d.n, d.sex), {sex: d.sex}); }
       return {raw: pickH(P, salt + k + (g.day || 0)), mood: T.m || 'sad', V, ev: k, tp: 'trev:' + k}; } }
@@ -3683,7 +3689,7 @@ C.mtAskAnswer = function (g, h, yes) {
   const key = O.key, A = mtOf(h).asks, slot = SLOT_OF[key], hero = talkerOf(g, h), top = slot >= 2, nr = nravOf(h);
   const T = tplFor(g, h, key) || {};
   if (!yes) { A[key] = Object.assign(A[key], {st: 'no', dayNo: dayOf(g)}); bump(g, h, K().NO, 'отказали в его просьбе');
-    const t = fillM(g, h, hero, T.hurt || pickH(HURT[nr], h.id + key), {}, top); if (C.compTalkPush) C.compTalkPush(g, h, t, {up: false, code: 'mtno', force: true}); return {ok: true, text: t, words: t}; }
+    const t = fillM(g, h, hero, T.hurt || pickH(HURT[nr], h.id + key), {}, top); if (C.compTalkPush) shownNow(g, C.compTalkPush(g, h, t, {up: false, code: 'mtno', force: true})); return {ok: true, text: t, words: t}; }
   if (!Q || askOff(g)) return {err: 'здесь это дело не сделать'};
   if (Q.busyN(g) >= 4) return {err: 'дел на руках и так через край — сперва управьтесь'};
   const V = Object.assign(pieceVars(g, h, slot), {m: Object.assign(decl(h.name, h.sex), {sex: h.sex})});
@@ -3704,7 +3710,7 @@ C.mtAskAnswer = function (g, h, yes) {
   A[key] = Object.assign(A[key], {st: 'open', job: j.id, dl: j.dl, thank: T.thank || '', title: j.ptitle});
   bump(g, h, 0.5, 'обещали помочь');
   const t = fillM(g, h, hero, ACCEPT[nr], {}, top);
-  if (C.compTalkPush) C.compTalkPush(g, h, t, {up: true, code: 'mtyes', force: true});
+  if (C.compTalkPush) shownNow(g, C.compTalkPush(g, h, t, {up: true, code: 'mtyes', force: true}));
   return {ok: true, text: `${t} Новое дело: ${lc(j.ptitle)}.`, words: t, job: j.id};
 };
 const slowed = h => { const ks = reached(h); const k = ks[ks.length - 1]; const a = k && mtOf(h).asks[k]; return !!(a && (a.st === 'no' || a.st === 'late')); };
@@ -5157,14 +5163,18 @@ function councilPick(g, P, k) {
   P.pick[ROLES[P.step].k] = c.id; P.step++;
   if (P.step < ROLES.length) return {ok: true, next: true};
   const hero = heroesOf(g).find(x => x.id === P.hero) || heroesOf(g)[0], out = [];
+  const said = new Set();
   ROLES.forEach(Rl => { const id = P.pick[Rl.k], m = mercs(g).find(x => x.id === id), hr = !m && heroesOf(g).find(x => x.id === id);
     if (hr) { if (Rl.k !== 'slovo') hr.msRole = {k: Rl.k, ok: Rl.k === 'tyl' ? 1 : 0, n: K().ROLE_N}; return; }
     if (!m) return; const X = C.msHeroX(g, hero, m), a = aptOf(m, Rl.k), fear = a <= -2, ok = a >= 1;
-    const t = say(X, m, reactOf(X, m, ok ? 'ok' : fear ? 'fear' : 'bad')); if (t) out.push({who: 'm', id: m.id, name: m.name, face: m.portrait || '', text: t});
+    const rk = ok ? 'ok' : fear ? 'fear' : 'bad'; let r0 = reactOf(X, m, rk);
+    /* Ник 25.12: двое подряд — одна и та же фраза; второй берёт другую из запаса или молча кивает */
+    if (said.has(r0)) { const P = REACT[rk], L = (P[nravOf(m)] != null ? P[nravOf(m)] : P._); r0 = (Array.isArray(L) ? L : [L]).find(x => !said.has(x)) || ''; } if (r0) said.add(r0);
+    const t = r0 ? say(X, m, r0) : ''; if (t) out.push({who: 'm', id: m.id, name: m.name, face: m.portrait || '', text: t});
     C.msTrust(g, m, ok ? 1 : fear ? -1 - (msOf(m).tr <= -2 ? 1 : 0) : 0, ok ? 'поставили по силам' : 'поставили не по силам');
     if (Rl.k !== 'slovo') m.msRole = {k: Rl.k, ok: ok ? 1 : 0, fear: fear ? 1 : 0, n: K().ROLE_N}; });
   /* кто хотел вперёд и не попал никуда — скажет */
-  mercs(g).filter(m => P.who.includes(m.id) && !Object.values(P.pick).includes(m.id)).forEach(m => { const X = C.msHeroX(g, hero, m), t = reactOf(X, m, 'none'); if (t) out.push({who: 'm', id: m.id, name: m.name, face: m.portrait || '', text: say(X, m, t)}); });
+  mercs(g).filter(m => P.who.includes(m.id) && !Object.values(P.pick).includes(m.id)).forEach(m => { const X = C.msHeroX(g, hero, m), r1 = reactOf(X, m, 'none'), t = said.has(r1) ? '' : (said.add(r1), r1); if (t) out.push({who: 'm', id: m.id, name: m.name, face: m.portrait || '', text: say(X, m, t)}); });
   out.forEach(l => C.note(g, `${l.name}: «${l.text}»`));
   SP(g).pend = null;
   return {ok: true, lines: out, done: true};
@@ -5792,7 +5802,8 @@ T({id: 'gen_mend_plata', tpl: anyMend('zhadny'), pair: pairN('chestny'), kind: '
 T({id: 'gen_mend_strah', tpl: anyMend('lihoy'), pair: pairN('trus'), kind: 'mend', min: 0,
   t: 'Что ты к {o_d} привязал<ся|ась>?',
   s: {
-    a: {m: 'А чего ^он|она^ в бою за спинами прячется? Пусть знает, что все видят.',
+    a: {m: X => { const st = X && X.g && X.g.stoodAlone, o = X && X.o; /* Ник 25.12: не попрекать того, кто вчера один стоял */
+        return st && o && st.id === o.id && (X.g.day - st.day) <= 2 ? 'Ну, стоял ^он|она^ один, когда мы все легли, — признаю, видел. А до того всё за спинами! Пусть знает, что все видят.' : 'А чего ^он|она^ в бою за спинами прячется? Пусть знает, что все видят.'; },
       o: 'Я не прячусь. Я… я сбоку захожу.',
       opts: [{h: 'Правильно говоришь. Пусть знает, что все видят.', end: 'a'},
         {h: 'Отстань от ^него|неё^. Каждый бьётся как умеет.', end: 'b'},
@@ -32515,7 +32526,7 @@ const sc = function (g) {
       if (band.length >= 2 && band.includes(r)) { g.kvUlt = g.kvUlt || {}; g.kvUlt[r.at] = d; const nm = band.map(x => x.n.split(' ')[0]);
         const lines = out.lines.concat([['n', `В горнице у ${decl(nm[0], 'f').g} — ${nm.slice(1).join(' и ')}. Сидят рядком, руки сложили. ${nm[0]}: «Мы тут поговорили. Выбирай одну. А не выберешь — ни одной не будет. И всё село узнает, каков ты»`]]);
         const ch = band.map(x => ({own: h.id, t: `Выбрать ${decl(x.n.split(' ')[0], 'f').a}`, do: g2 => { band.forEach(y => { const yy = C.kvLocOf(g2, y.id); if (!yy) return; if (yy.id === x.id) { yy.rel = Math.min(C.kvRelMax(yy), yy.rel + 10); yy.promise = day(g2) + K.PROMISE; delete yy.knowsNew; } else { yy.st = 'gone'; yy.goneDay = day(g2); yy.rel = 0; } });
-          g2.kvLast = `Остальные молча встают и уходят. ${x.n.split(' ')[0]} смотрит строго: «Теперь — сватов. Месяц»`; C.note(g2, `${h.name} выбрал ${x.n}; прочие ушли.`); return 'kv_local'; }}));
+          g2.kvLast = `Остальные молча встают и уходят. ${x.n.split(' ')[0]} смотрит строго: «Теперь — сватов. Месяц»`; C.note(g2, `${h.name} ${((h.sex || (h.ref && h.ref.sex)) === 'f') ? 'выбрала' : 'выбрал'} ${x.n}; прочие ушли.`); return 'kv_local'; }}));
         ch.push({own: h.id, t: 'Не выбирать', do: g2 => { band.forEach(y => { const yy = C.kvLocOf(g2, y.id); if (yy) { yy.st = 'gone'; yy.goneDay = day(g2); yy.rel = 0; } }); if (C.repAdd) C.repAdd(g2, r.at, -3, 'скандал: ходок'); C.note(g2, `${h.name} не выбрал — и потерял всех разом. Село гудит.`); g2.kvLast = null; return nodeScene(g2); }});
         return Object.assign({}, out, {lines, choices: ch}); } }
     if (forestW(r)) { if (r.knowsNew) { r.joyNew = r.knowsNew; delete r.knowsNew; } delete r.scared; delete r.wedPush; delete r.demand; delete r.fightOk;
