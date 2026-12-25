@@ -975,6 +975,10 @@ if (B) {
   if (B.start) { const st0 = B.start; B.start = function () { const S = st0.apply(this, arguments);
     try { if (S && S.units) { const s = bst(S); if (s.has) { const u = someMerc(S, s.id + 'st'); if (u) C.banterShout(S, u, 'start'); } } } catch (e) {} return S; }; }
   let inAtk = null;
+  /* Звенислава 25.12: Видмантас над костями собственного деда кричал «Один есть!» — в своём деле упокоения родни наёмник молчит */
+  { const sh0 = C.banterShout; if (sh0) C.banterShout = function (S, u, kind) { try { if (kind === 'kill' && S && S.walk && (S.walk.jf || S.walk.tq) && u && u.ref) {
+      const g = C.__g || (G.__kldv && G.__kldv.g && G.__kldv.g()); const j = g && (g.jobs || []).find(x => x.id === (S.walk.jf || S.walk.tq));
+      if (j && j.mtAsk && j.mtAsk.m === u.ref.id && j.kind === 'haunt') return; } } catch (e) {} return sh0.apply(this, arguments); }; }
   if (B.attack) { const at0 = B.attack; B.attack = function (S, u) {
     if (!S || !isMercU(u) || inAtk || !bst(S).has) return at0.apply(this, arguments);
     const lastE = S.log.length ? S.log[S.log.length - 1] : null; inAtk = {u, kill: null};
