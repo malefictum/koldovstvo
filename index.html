@@ -30846,7 +30846,8 @@ C.dailyMeal = function (g) {
       else { ate = C.eatOne(h);
         /* Звенислава 18–23: у Ника сума пустая, у неё харча на две седмицы — а он голодал. Свои делятся: пустой ест из сумы спутника, у кого больше. */
         if (!ate) { const donor = C.alive(g).filter(x => x !== h && C.foodDays(x) > 0).sort((a, b) => C.foodDays(b) - C.foodDays(a))[0]; if (donor) ate = C.eatOne(donor); } } }
-    if (ate) { h.hunger = 0; } else {
+    if (ate) { h.hunger = 0; h.fedDay = Math.max(h.fedDay || 0, prev); /* 979: поел — так и записать (fedDay у наёмников застывал на дне найма) */
+      if (h.kind === 'merc' && !C.isWifeMerc(h)) h.mealQ = Math.max(h.mealQ || 0, 3); /* на жалованье ест по-людски — не «пал духом» после оплаты */ } else {
       h.hunger = (h.hunger || 0) + 1;
       /* наёмник голодает не от пустых котлов, а от неплаченого жалованья — так и сказать */
       if (h.kind === 'merc' && !C.isWifeMerc(h) && h.hunger === 1) { const f = h.sex === 'f'; C.note(g, `${h.name} ${f ? 'осталась' : 'остался'} без ужина: жалованья не ${f ? 'видела' : 'видел'} давно, купить еды не на что. Расплатиться — в «Отряде».`); }
@@ -53846,7 +53847,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612262155"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612262155"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612262155"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612262155"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612262155"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612262222"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612262222"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612262222"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612262222"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612262222"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
