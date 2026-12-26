@@ -3041,7 +3041,7 @@ const mainSig = g => { try { const cp = C.CAMPS[g.camp], G0 = cp && cp.goals ? c
   return [(g.quests && g.quests.main && g.quests.main.stage) || 0, G0 ? G0.list.filter(x => x.done).length : 0, Object.keys(fl).filter(k => /^(clue_|prep_|key_|k_)/.test(k) && fl[k]).length].join('|'); } catch (e) { return ''; } };
 C.mainSig = mainSig;
 C.note = (g, t) => { const e = {day: g.day, t}; try { const sg = mainSig(g); if (g._mSig != null && sg !== g._mSig) { e.main = 1; (g.mainLog = g.mainLog || []).push({day: g.day, t}); } g._mSig = sg; } catch (x) {}
-  g.journal.push(e); if (g.journal.length > 200) g.journal.shift(); };
+  g.journal.push(e); if (g.journal.length > 800) g.journal.splice(0, g.journal.length - 800); }; /* 979: было 200 — это неделя пути, «Записи» обрывались (Звенислава, день 22) */
 C.alive = g => g.heroes.filter(h => !h.dead);
 /* кому достаётся вещь из сцены: герою того, кто сделал выбор (в сети), иначе — кому по ремеслу, иначе — у кого сума легче */
 C.recipient = function (g, id) {
@@ -53846,7 +53846,7 @@ C.iaApplyNotes = function () {
 };
 C.iaApplyNotes();
 })(typeof window !== 'undefined' ? window : globalThis);
-</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612252024"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612252024"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612252024"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612252024"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612252024"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
+</script><script>__boot(3, 'Сказания и подземелья…')</script><script src="world.js?v=202612262155"></script><script>__boot(4, 'Люди сёл и городов…')</script><script src="world2.js?v=202612262155"></script><script>__boot(5, 'Дорога и вести…')</script><script src="world3.js?v=202612262155"></script><script>__boot(6, 'Мир оживает…')</script><script src="world4.js?v=202612262155"></script><script>__boot(7, 'Последние страницы…')</script><script src="world5.js?v=202612262155"></script><script>__boot(9 - 1, 'Окна и кнопки…')</script><script>
 /* net.js */
 /* Колдовство — сетевой стол.
    Связь напрямую (WebRTC) через публичный брокер PeerJS; своего сервера нет, игра остаётся страницей на itch.io.
@@ -58936,7 +58936,8 @@ function restShow() {
   // шапка: место, время, погода, сытость, ночь
   const here = W.pos ? W.pos(g) : null, T0 = here && W.T ? W.T[here.t] || W.T.meadow : null;
   const foodH = C.foodDays && !C.FOOD_OFF ? heroes : [], fmin = foodH.length ? Math.min(...foodH.map(h => C.foodDays(h))) : null, hungry = foodH.some(h => h.hunger > 0);
-  const fw = fmin == null ? '' : hungry ? 'Отряд голодает.' : fmin < 1 ? 'Еды в сумах — на донышке.' : fmin < 3 ? `Еды осталось дня на ${Math.max(1, Math.floor(fmin))}.` : 'Сумы с едой не пусты.';
+  const favg = foodH.length ? foodH.reduce((s0, h) => s0 + C.foodDays(h), 0) / foodH.length : null, fpoor = foodH.length ? foodH.reduce((a, h) => (C.foodDays(h) < C.foodDays(a) ? h : a), foodH[0]) : null; /* 979: считало по самой пустой суме — «на 1 день» при запасе на неделю */
+  const fw = fmin == null ? '' : hungry ? 'Отряд голодает.' : favg < 1 ? 'Еды в сумах — на донышке.' : favg < 3 ? `Еды осталось дня на ${Math.max(1, Math.floor(favg))}.` : fmin < 1.5 && fpoor ? `Сумы с едой не пусты, но у ${C.Q && C.Q.decl ? C.Q.decl(fpoor.name, fpoor.sex === 'f' ? 'f' : 'm').g : fpoor.name} почти ничего — поделитесь.` : 'Сумы с едой не пусты.';
   const rk = night && C.campRisk ? C.campRisk(g) : null;
   const rw = rk ? `${rk.why[0].toUpperCase() + rk.why.slice(1)}: ночь ${rk.p >= 0.25 ? 'обещает быть опасной' : rk.p >= 0.15 ? 'будет неспокойной' : 'обещает быть тихой'}.` : '';
   const place = here ? (here.road ? 'У дороги' : T0 ? T0.word[0].toUpperCase() + T0.word.slice(1) : '') : (CAMP_OF().map.nodes[g.loc] || {}).name || '';

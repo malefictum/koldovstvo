@@ -2417,7 +2417,7 @@ const tick = g => { const s = S(g); if (s.tickD === day(g)) return; s.tickD = da
   const nm = gone.filter(x => x.k === 'node').length, jb = gone.filter(x => x.k === 'job').length, mn = gone.filter(x => x.k === 'main').length;
   const parts = []; if (nm) parts.push(nm > 1 ? 'где были услышанные места' : 'где было услышанное место'); if (jb) parts.push(jb > 1 ? 'как идти к взятым делам' : 'как идти к взятому делу'); if (mn) parts.push('кое-что важное из сказанного');
   if (parts.length) jn(g, `Прошла неделя — и из памяти стёрлось: ${parts.join(', ')}. Не записали.`); };
-const jn = (g, t) => { try { g.journal.push({day: day(g), t}); if (g.journal.length > 200) g.journal.shift(); } catch (e) {} };
+const jn = (g, t) => { try { g.journal.push({day: day(g), t}); if (g.journal.length > 800) g.journal.splice(0, g.journal.length - 800); } catch (e) {} };
 
 /* ---------- имена тайных мест: настоящее — если слышал или записал ---------- */
 let CUR = null;
@@ -16739,3 +16739,43 @@ const askOf = (g, p) => ASK.find(a => a.who(p) && !((g.tfAsk || {})[key(g, g.loc
       } } catch (e) {} return s; }; }
 C.TF_ASK = ASK;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* talk_tidy.js */
+/* talk_tidy.js — один разговор, один голос (979, Веда по прохождению Звениславы).
+   К разговору с жителем каждый модуль добавлял свою строчку: память о делах, просьба, семья, похвала, поговорка —
+   выходило по пять реплик подряд из разных ртов одного человека. Здесь — последний проход по сцене tf_talk:
+   повествования не больше двух строк (чем занят и как выглядит), представление «Имя, роль.» — первым или вовсе,
+   если человек уже назван; речи — не больше двух: первая (то, с чем подошёл) и одна сверху,
+   причём просьба или вопрос важнее похвалы и поговорки. */
+(function () {
+  const so0 = C.sceneOf;
+  C.sceneOf = function (g, id) {
+    const sc = so0.apply(this, arguments);
+    try {
+      if (!sc || id !== 'tf_talk' || !g.tfCur || !Array.isArray(sc.lines)) return sc;
+      const p = C.tfPeople(g, g.loc).find(x => x.id === g.tfCur); if (!p) return sc;
+      const nm = p.n, intro = `${p.n}, ${p.t}.`;
+      const isSpeech = l => l[0] === nm || (l[0] === 'n' && typeof l[1] === 'string' && l[1].startsWith(nm + ': «'));
+      const narr = [], speech = []; let hasIntro = false;
+      for (const l of sc.lines) {
+        if (!Array.isArray(l) || typeof l[1] !== 'string') { narr.push(l); continue; }
+        if (l[0] === 'n' && l[1].trim() === intro) { hasIntro = true; continue; }
+        (isSpeech(l) ? speech : narr).push(l);
+      }
+      const named = narr.some(l => l[0] === 'n' && String(l[1]).startsWith(nm));
+      const out = [];
+      if (hasIntro && !named) out.push(['n', intro]);
+      out.push(...narr.slice(0, 2));
+      if (speech.length) {
+        out.push(speech[0]);
+        const rest = speech.slice(1);
+        const ask = rest.find(l => /\?|Помоги|Постоишь|Подсоби|Не поможешь|выручи/i.test(l[1]));
+        const mem = rest.find(l => /Про вас|про тебя|Говорят|Слыхал|Сказывают|похоронил|помогли/i.test(l[1]));
+        const extra = ask || mem || rest[0];
+        if (extra) out.push(extra);
+      }
+      sc.lines = out;
+    } catch (e) {}
+    return sc;
+  };
+})();
