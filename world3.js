@@ -28,7 +28,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r10 = v => Math.max(10, Math.round(v / 10) * 10);
 const bySex = (t, sex) => String(t).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, m, f) => (sex === 'f' ? f : m));
 const alive = g => (g && g.heroes ? C.alive(g) : []);
-const mercsOf = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercsOf = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const lvl = g => Math.max(1, C.partyLevel ? C.partyLevel(g) : 1);
 const price = v => (R.priceText ? R.priceText(v) : v + ' мм');
 const isFree = g => !!(g && g.camp === 'free');
@@ -745,7 +745,7 @@ C.BANTER_W = {
 };
 
 const isMerc = h => !!h && h.kind === 'merc';
-const live = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const live = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const heroes = g => (g && g.heroes ? C.alive(g).filter(h => !isMerc(h)) : []);
 const decl = (n, sex) => (C.Q && C.Q.decl ? C.Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
 C.TALK_MEM = Object.assign({GAP: 4, OLD: 2, BATCH: 2}, C.TALK_MEM || {});
@@ -943,8 +943,8 @@ const bst = S => { let s = BS.get(S); if (!s) { s = {id: ++bSerial, has: !!(S &&
 const up = u => B.active(u) && !(u.conds && (u.conds.sleep || u.conds.held));
 const shoutText = (u, reason, n, salt) => {
   const P = C.BANTER_SHOUTS[reason]; if (!P) return null; const h = u.ref;
-  let pool = (P.all || []).concat(P[h.nrav] || []);
-  if (P.ppl && P.ppl[h.people]) pool = pool.concat(P.ppl[h.people], P.ppl[h.people]);
+  let pool = h.vedaComp ? (P.veda || []) : (P.all || []).concat(P[h.nrav] || []); /* Веда — своими словами */
+  if (!h.vedaComp && P.ppl && P.ppl[h.people]) pool = pool.concat(P.ppl[h.people], P.ppl[h.people]);
   if (h.cls === 'yaryi' && P.yaryi) pool = pool.concat(P.yaryi, P.yaryi);
   const sub = t => { let x = t.replace(/\{n(?::([ngdaip]))?\}/g, (_, c) => (n ? (c ? decl(n.name, n.sex)[c] || n.name : n.name) : ''));
     return sexF(x, h.sex, /\[([^|\]]*)\|([^\]]*)\]/g); };
@@ -2437,7 +2437,7 @@ const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul
 C.MERCASK = Object.assign({REACT_P: 0.5, GAP: 2, ASK_P: 0.6, NO_DAYS: 30, STREAK: 3, MEM: 40, off: false}, C.MERCASK || {});
 const K = () => C.MERCASK;
 const S = g => { const s = g.mercAsk = (g.mercAsk && typeof g.mercAsk === 'object') ? g.mercAsk : {}; s.said = s.said || []; s.no = s.no || {}; s.dec = s.dec || 0; return s; };
-const mercsOf = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercsOf = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const hostHero = (g, h) => (C.heroLocal ? C.heroLocal(g, h) : (!(g && g.net && g.net.own) || g.net.own[h.id] === 'p0')); // герои этого мира (net_world.js)
 const heroesOf = g => ((g && g.heroes) || []).filter(h => h && !h.dead && h.kind !== 'merc' && hostHero(g, h));
 const name = id => ((R.item(id) || {}).name || id);
@@ -2748,7 +2748,7 @@ const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const shownNow = (g, it) => { try { if (!it || !g || !g.compTalk) return; g.compTalk = g.compTalk.filter(x => x !== it); if (C.compTalkShown) C.compTalkShown(g, it); } catch (e) {} };
 const lc = s => (!s ? s : /^(Око|Оку|Ока|Оком|Мокош|Велес|Перун|\{)/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n, sex) : {n, g: n, d: n, a: n, i: n, p: n});
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && !m.vedaComp); /* Веда — сама по себе */
 const hostHero = (g, h) => (C.heroLocal ? C.heroLocal(g, h) : (!(g && g.net && g.net.own) || g.net.own[h.id] === 'p0')); // герои этого мира (net_world.js)
 const heroesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && hostHero(g, h));
 const askOff = g => { const c = g && C.CAMPS[g.camp]; return !Q || !c || !!c.noJobs; };
@@ -4785,7 +4785,7 @@ const pickH = (a, key) => (a && a.length ? a[hsh(key) % a.length] : null);
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const hostHero = (g, h) => (C.heroLocal ? C.heroLocal(g, h) : (!(g && g.net && g.net.own) || g.net.own[h.id] === 'p0')); // герои этого мира (net_world.js)
 const heroesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && hostHero(g, h));
 const dayOf = g => (g && g.day) || 1;
@@ -5972,7 +5972,7 @@ const pickH = (a, key) => (a && a.length ? a[hsh(key) % a.length] : null);
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const decl = (n, sex) => (Q && Q.decl ? Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
 const dayOf = g => (g && g.day) || 1;
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && !m.vedaComp); /* Веда — сама по себе */
 const hostHero = (g, h) => (C.mwHostHero ? C.mwHostHero(g, h) : !(g && g.net && g.net.own) || g.net.own[h.id] === 'p0');
 const heroesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && hostHero(g, h));
 const heroById = (g, id) => heroesOf(g).find(h => h.id === id) || null;
@@ -6416,7 +6416,7 @@ const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const decl = (n, sex) => (Q.decl ? Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
 const dayOf = g => (g && g.day) || 1;
 const arr = x => (x == null ? [] : [].concat(x));
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && !m.vedaComp); /* Веда — сама по себе */
 const hostHero = (g, h) => (C.mwHostHero ? C.mwHostHero(g, h) : true);
 const heroesOf = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc' && hostHero(g, h));
 const talker = (g, m) => { const hs = heroesOf(g), M = (m && m.mw) || {}; return hs.find(x => x.id === M.who) || hs.find(x => x.id === M.eye) || hs[0] || null; };
@@ -10124,7 +10124,7 @@ const pickH = (a, key) => a[hsh(key) % a.length];
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const lc = s => (!s ? s : /^(Око|Оку|Ока|Оком|Святобор|Перун|Велес|Мокош|Свет)/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 const alive = g => (g && g.heroes ? C.alive(g) : []);
-const mercsOf = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercsOf = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 C.W2VOICE = Object.assign({off: false, MERC_GAP: 4, MERC_P: 60, MERC_EXTRA: 3, MEM_GAP: 3, MEM_KEEP: 6, TONE: true}, C.W2VOICE || {});
 const K = () => C.W2VOICE;
 const ST = g => { const s = g.w2voice = (g.w2voice && typeof g.w2voice === 'object') ? g.w2voice : {};
@@ -21392,7 +21392,7 @@ const pick = a => (a && a.length ? a[Math.floor(R.rand() * a.length)] : '');
 const day = g => (g && g.day) || 1;
 const heroes = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
 const heroById = (g, id) => heroes(g).find(x => x.id === id) || null;
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const VOW = ['chernets', 'obetnik'];
 const placeName = (g, at) => { const ns = (C.CAMPS[g.camp] && C.CAMPS[g.camp].map && C.CAMPS[g.camp].map.nodes) || {}; return (ns[at == null ? g.loc : at] || {}).name || 'дорога'; };
 

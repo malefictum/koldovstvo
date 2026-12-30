@@ -11343,7 +11343,7 @@ C.SOUL_CFG.veda = Object.assign({DAY0: 3, MOVE: [7, 12], TR_FRIEND: 25, TR_CLOSE
   STORY_DC: 12, STORY_OK: 4, STORY_BAD: 2, STORY_LV: 3, ARG: 3, ARG_SAME_LV: 4, ARG_DIFF_LV: 3, FLAT_DC: 15, FLAT_BAD: -3,
   HELP_DC: 13, HELP_OK: 4, HELP_BAD: 2, HELP_LV: 2, ILL_P: 0.45, ASK_P: 0.4, LIE: -15, TRUTH: 4, PUSH_MAX: 3, CRUEL_MAX: 2,
   CRUEL_TR: -6, MERCY_TR: 3, LETTER: 12, LETTER_P: 0.5, LIFE: 10, NIGHT_GAP: 2, KN_LV: 1.25, KN_DC: 2, WRITE_TR: 1,
-  COPY_DC: 12, COPY_TR: 8, COPY_LV: 5, CHARM_TR: -5, MONEY_TR: -1, BOOK_TR: 5, BOOK_LV: 5, LIFE_TR: 2, BATTLE_STORY: 8, EVE_LV: 3, EVE_TR: 1, SPARK_P: 0.15, TROUBLE_DC: 14, TROUBLE_P: 0.04, TROUBLE_DAY: 25, TROUBLE_WAIT: 10, JOIN_GAP: 30, JOIN_BACK: 20, ROAM_D: 40, ROAM_P: 0.03, ROAM_AWAY: [7, 10], MEND: 0.2, KID_WISH: 30, KID_AGAIN: 60, KID_BORN: 60, KID_TWO: 120, KID_GO: 100}, C.SOUL_CFG.veda);
+  COPY_DC: 12, COPY_TR: 8, COPY_LV: 5, CHARM_TR: -5, MONEY_TR: -1, BOOK_TR: 5, BOOK_LV: 5, LIFE_TR: 2, BATTLE_STORY: 8, EVE_LV: 3, EVE_TR: 1, SPARK_P: 0.15, TROUBLE_DC: 14, TROUBLE_P: 0.04, TROUBLE_DAY: 25, TROUBLE_WAIT: 10, JOIN_GAP: 30, JOIN_BACK: 20, ROAM_D: 40, ROAM_P: 0.03, ROAM_AWAY: [7, 10], MEND: 0.2, KID_WISH: 30, KID_AGAIN: 60, KID_BORN: 60, KID_TWO: 120, KID_GO: 100, KID_ROAD: 60}, C.SOUL_CFG.veda);
 const K = () => C.SOUL_CFG.veda;
 const day = g => (g && g.day) || 1;
 const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
@@ -11510,6 +11510,8 @@ const T = {
   fearA: {remind: ['Пообещать, что напомнишь', '— Напомнишь. — Веда долго смотрит на тебя, и что-то в её лице отпускает. — Тогда я спокойна. Ты будешь моей второй книгой. Той, которую не надо носить в суме.'],
     anew: ['Сказать, что тогда вы познакомитесь заново', '— Заново. — Она тихо смеётся. — А ведь это нестрашно, если так. Я бы снова спросила, что ты смотришь. А ты бы снова не ушёл.'],
     hold: ['Ничего не говорить — просто обнять', 'Веда замирает, а потом прячет лицо у тебя на плече. Писало выпадает у неё из пальцев, и она не поднимает его до утра.']},
+  joinAskKids: '— Мы засиделись. — Веда стоит в дверях с сумой, а за подол её держится Ясна и смотрит на дорогу так, будто дорога ей что-то обещала. — Я думала, с детьми нельзя. А потом вспомнила, где нашли меня. Дорога мне не чужая. И им не должна быть. — Она поднимает на тебя глаза. — Повозка, сено, ты впереди. Поедем все?',
+  joinYesKids: 'Веда выдыхает и смеётся — громко, невовремя. Собираетесь полдня: травы, пелёнки, береста, Писарь на возу. — Только уговор, — говорит она, уже сидя на сене. — Когда драка — я с детьми, за возом. Перевяжу потом. А запирать избу не стану: пусть кто озябнет — погреется.',
   joinAsk: 'Веда долго молчит, крутя в пальцах писало, а потом говорит — быстро, чтобы не передумать: — Возьми меня с собой. Не ради тебя — ради книги. Мне нужны твои дороги: одна я за всю жизнь столько не пройду. — Она поднимает глаза. — Ладно. Не только ради книги.',
   joinYes: 'Веда собирается быстрее, чем ты успеваешь передумать: сума с травами, связка бересты, нож, кусок хлеба. — Я не воин, — предупреждает она. — Но перевязать умею так, что ваш лекарь обзавидуется. И платы не беру — даже не начинай.',
   joinNo: '— Опасно. — Веда усмехается. — Я сама решу, что мне опасно. Но ладно. Спрошу ещё раз — потом.',
@@ -11682,11 +11684,20 @@ C.vedaNight = vedaNight;
 const HUG = ['Веда видит тебя издалека, бросает всё и идёт навстречу — быстро, почти бегом. Обнимает крепко, ненадолго, по-своему. — Живой. — И отступает, будто ничего не было.',
   'Она обнимает тебя молча, уткнувшись лбом в плечо, и стоит так дольше, чем нужно. Потом отстраняется и ворчит, что от тебя пахнет дорогой.',
   'Веда обнимает тебя одной рукой — в другой писало, не выпустила. — Не уходи так надолго, — говорит она в плечо. — Мне не с кем спорить.'];
-SC.veda = g => {
+/* Сцена строится заново на каждый показ и на каждое нажатие, а её события раньше гасили себя при первом же показе — и кнопка
+   срабатывала не та («Взять её с собой» спрашивало про бересту). Теперь событие держится, пока не выбран ответ (v.evt),
+   а сказанное один раз — пока не сделан выбор (v.shot). Ник 30.12: «её роль порезана». */
+const holdFin = sc => { (sc && sc.choices || []).forEach(c => { const f = c.do; if (f) c.do = function (g2) { const vv = V(g2); delete vv.evt; delete vv.shot; return f.apply(this, arguments); }; }); return sc; };
+SC.veda = g => holdFin(vedaScene(g));
+const vedaScene = g => {
   const v = V(g), h = speaker(g);
   if (!h || !hereNow(g)) return {title: 'Веда', bg: 'village', lines: [['n', 'Веды здесь уже нет: ушла дальше по своей дороге.']], choices: [{t: 'Уйти', do: g2 => nodeScene(g2)}]};
   const hv = HV(g, h.id), s = stage(g, hv), d = day(g), lines = [], ch = [];
   const back = g2 => { V(g2).last = null; return nodeScene(g2); };
+  const mine = x => !!x && x.d === d && x.h === h.id && !v.last;
+  if (v.evt && !mine(v.evt)) delete v.evt; if (v.shot && !mine(v.shot)) delete v.shot;
+  const E = v.evt || null, on = (k, c) => (E ? E.k === k : !!c), mark = (k, x) => { if (!E) v.evt = Object.assign({k, d, h: h.id}, x || {}); };
+  const say1 = t => { lines.push(['n', t]); v.shot = {d, h: h.id, L: ((v.shot && v.shot.L) || []).concat(t)}; };
   const P = {name: h.name, place: v.party ? placeName(g, g.loc) : placeName(g, v.at)};
   const out = (g2, txt) => { V(g2).last = txt; return 'veda'; };
   if (!hv.met) {
@@ -11702,12 +11713,13 @@ SC.veda = g => {
   if (v.union && v.union.hid === h.id && !hv.shareEnd && otherRecent(g, h, 0, v.union.day)) { hv.shareEnd = 1; hv.love = 0; delete v.union; v.until = d + rint(3, 6); v.last = T.shareEnd; }
   const md = moodOf(g, hv); HV(g, h.id); const gapS = hv.seen ? d - hv.seen : 0; hv.seen = d;
   lines.push(['n', !M(h) && s >= 3 ? T.greetSis[0] : pk(T.greet[Math.max(1, s)], h.id + d)]);
-  if (s >= 2 && hv.hugD !== d && (gapS >= 10 || (h.hpMax && h.hp < h.hpMax / 2))) { hv.hugD = d; lines.push(['n', pk(HUG, h.id + d).replace('Живой.', h.sex === 'f' ? 'Живая.' : 'Живой.')]); }
+  if (s >= 2 && hv.hugD !== d && (gapS >= 10 || (h.hpMax && h.hp < h.hpMax / 2))) { hv.hugD = d; if (!v.last) say1(pk(HUG, h.id + d).replace('Живой.', h.sex === 'f' ? 'Живая.' : 'Живой.')); else lines.push(['n', pk(HUG, h.id + d).replace('Живой.', h.sex === 'f' ? 'Живая.' : 'Живой.')]); }
   if (!v.last) lines.push(['n', md.line]);
   if (v.last) lines.push(['n', v.last]);
+  if (v.shot) v.shot.L.forEach(t => lines.push(['n', t]));
   if (!v.last && s >= 2 && (hv.sparkD || 0) !== d) { hv.sparkD = d; if (R.rand() < K().SPARK_P) {
     const open = !closedWhy(g, h, hv) && s >= 3, L = ['herb', 'drag', 'scar', 'laugh', 'word'].concat(v.song ? ['hum'] : []).concat(md.k === 'fire' || md.k === 'tired' ? ['snap'] : [], open && s === 3 && (hv.kiss || 0) < 2 ? ['kiss', 'kiss'] : [], s >= 4 ? ['palm', 'palm', 'stars'] : []); const k = L[Math.floor(R.rand() * L.length)];
-    lines.push(['n', fillT(Array.isArray(SPARK[k]) ? SPARK[k][Math.floor(R.rand() * SPARK[k].length)] : SPARK[k], {song: v.song || ''})]);
+    say1(fillT(Array.isArray(SPARK[k]) ? SPARK[k][Math.floor(R.rand() * SPARK[k].length)] : SPARK[k], {song: v.song || ''}));
     if (k === 'kiss') { hv.kiss = (hv.kiss || 0) + 1; lvAdd(g, h, hv, 5); } else trAdd(hv, k === 'snap' ? 1 : 2); } }
   const ws = closedWhy(g, h, hv);
   const pendC = (v.cruelQ || []).find(x => !(hv.cq || {})[x.id]);
@@ -11727,53 +11739,53 @@ SC.veda = g => {
     if (C.MERC_ROOM && C.MERC_ROOM(g) > 0) ch.push({own: h.id, t: 'Увести её с собой', do: g2 => { const vv = V(g2); vv.trouble.done = 'take'; vv.trouble.hid = h.id; trAdd(HV(g2, h.id), 6); join(g2, h, T2.trTake); return 'veda'; }});
     ch.push({own: h.id, t: 'Не вмешиваться', do: g2 => fin(g2, 'stand', T2.trStand, -15, 0)});
     return EX(); }
-  if (v.trouble && v.trouble.done === 'alone' && !v.trouble.told && !v.last) { v.trouble.told = d; lines.push(['n', v.trouble.tale]); }
+  if (v.trouble && v.trouble.done === 'alone' && !v.trouble.told && !v.last) { v.trouble.told = d; say1(v.trouble.tale); }
   /* она замечает героя: павший товарищ, раны */
-  const fl = (g.fallen || []).filter(f => f && f.day != null && d - f.day <= 10 && !(hv.mourn || {})[f.id] && f.id !== 'merc_veda');
-  if (fl.length && !v.last) { const f = fl[fl.length - 1]; hv.mourn = hv.mourn || {}; hv.mourn[f.id] = d; lines.push(['n', T2.fallen]);
+  const fl = (g.fallen || []).filter(f => f && f.day != null && d - f.day <= 10 && (E && E.k === 'fallen' ? f.id === E.id : !(hv.mourn || {})[f.id]) && f.id !== 'merc_veda');
+  if (fl.length && !v.last && on('fallen', true)) { const f = fl[fl.length - 1]; mark('fallen', {id: f.id}); hv.mourn = hv.mourn || {}; hv.mourn[f.id] = d; lines.push(['n', T2.fallen]);
     ch.push({own: h.id, t: `Рассказать ей о павшем: ${f.name}`, do: g2 => { const x = HV(g2, h.id); trAdd(x, 3); lvAdd(g2, heroById(g2, h.id) || h, x, 3); return out(g2, fillT(T2.fallenTell, {name: f.name})); }});
     ch.push({own: h.id, t: 'Промолчать', do: g2 => { trAdd(HV(g2, h.id), 2); return out(g2, T2.fallenNo); }});
     return EX(); }
-  if (h.hpMax && h.hp < h.hpMax / 2 && !v.last && (hv.hurtD || 0) !== d) { hv.hurtD = d; lines.push(['n', T2.hurt]);
+  if (on('hurt', h.hpMax && h.hp < h.hpMax / 2 && !v.last && (hv.hurtD || 0) !== d)) { mark('hurt'); hv.hurtD = d; lines.push(['n', T2.hurt]);
     ch.push({own: h.id, t: 'Сесть и дать ей перевязать', do: g2 => { const hh = heroById(g2, h.id) || h; hh.hp = Math.min(hh.hpMax, hh.hp + Math.ceil(hh.hpMax / 2)); trAdd(HV(g2, h.id), 1); return out(g2, T2.hurtFix); }});
     return EX(); }
   /* обещание: сдержал или нет */
   if (hv.prom && !v.last) { const pr = hv.prom, P2 = T2.prom[pr.k];
     const kept = pr.k === 'back' ? d <= pr.until && d - pr.d >= 5 : pr.k === 'fern' ? !!pr.got : pr.k === 'mercy' ? d >= pr.until && (v.cruel || 0) === pr.cruel : false;
     const broke = pr.k === 'back' ? d > pr.until : pr.k === 'fern' ? d > pr.until && !pr.got : pr.k === 'mercy' ? (v.cruel || 0) > pr.cruel : false;
-    if (kept) { delete hv.prom; hv.kept = (hv.kept || 0) + 1; trAdd(hv, 6); lvAdd(g, h, hv, 4); lines.push(['n', P2.ok]); }
-    else if (broke) { delete hv.prom; hv.broke = (hv.broke || 0) + 1; trAdd(hv, -8); lines.push(['n', P2.bad]); } }
+    if (kept) { delete hv.prom; hv.kept = (hv.kept || 0) + 1; trAdd(hv, 6); lvAdd(g, h, hv, 4); say1(P2.ok); }
+    else if (broke) { delete hv.prom; hv.broke = (hv.broke || 0) + 1; trAdd(hv, -8); say1(P2.bad); } }
   /* ответ на её грамотку */
-  if (hv.letterD && hv.letterD > (hv.letAns || 0) && !v.last && !v.party) { hv.letAns = d; lines.push(['n', T2.letterQ]);
+  if (on('letter', hv.letterD && hv.letterD > (hv.letAns || 0) && !v.last && !v.party)) { mark('letter'); hv.letAns = d; lines.push(['n', T2.letterQ]);
     Object.values(T2.letterA).forEach(a => ch.push({own: h.id, t: a[0], do: g2 => { trAdd(HV(g2, h.id), 3); lvAdd(g2, heroById(g2, h.id) || h, HV(g2, h.id), 2); return out(g2, a[1]); }}));
     return EX(); }
   const pendM = (v.mercyQ || []).find(x => !(hv.mq || {})[x.id]);
-  if (pendM && !v.last) { hv.mq = hv.mq || {}; hv.mq[pendM.id] = 1; trAdd(hv, K().MERCY_TR); lines.push(['n', fillT(T.mercy, {why: pendM.why})]); }
-  if (s >= 3 && !hv.myst && !v.last) { hv.myst = d; lines.push(['n', T.mystery]); }
+  if (pendM && !v.last) { hv.mq = hv.mq || {}; hv.mq[pendM.id] = 1; trAdd(hv, K().MERCY_TR); say1(fillT(T.mercy, {why: pendM.why})); }
+  if (s >= 3 && !hv.myst && !v.last) { hv.myst = d; say1(T.mystery); }
   else if (s >= 3 && hv.myst && d - hv.myst >= 10 && (hv.clue || 0) < 3 && !v.last && d - (hv.clueD || 0) >= 10) { hv.clueD = d; const c = hv.clue || 0; hv.clue = c + 1;
-    lines.push(['n', c < 2 ? T.clue[c] : (s >= 4 ? T.clueEnd.love : T.clueEnd.friend)]); trAdd(hv, 2); }
-  if (s >= 3 && hv.myst && !hv.fear && !v.last && d - hv.myst >= 5) { hv.fear = d; lines.push(['n', T.fear]);
+    say1(c < 2 ? T.clue[c] : (s >= 4 ? T.clueEnd.love : T.clueEnd.friend)); trAdd(hv, 2); }
+  if (on('fear', s >= 3 && hv.myst && !hv.fear && !v.last && d - hv.myst >= 5)) { mark('fear'); hv.fear = d; lines.push(['n', T.fear]);
     Object.entries(T.fearA).forEach(([k, a]) => { if (k === 'hold' && !M(h)) return; ch.push({own: h.id, t: a[0], do: g2 => { const x = HV(g2, h.id), hh = heroById(g2, h.id) || h; x.fearA = k; trAdd(x, 4); lvAdd(g2, hh, x, 4); return out(g2, a[1]); }}); });
     return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
-  if (s >= 2 && !hv.nameWhy && !v.last && d - (hv.metD || d) >= 7) { hv.nameWhy = d; lines.push(['n', T.nameWhy]); }
-  if (s === 5 && !v.last && v.union && !v.party) { const ud = v.union.day, kd = v.kids = v.kids || {};
-    if (!kd.yes && d - ud >= K().KID_WISH && d - (kd.ask || -999) >= K().KID_AGAIN) { kd.ask = d; lines.push(['n', T.kidWish]);
+  if (s >= 2 && !hv.nameWhy && !v.last && d - (hv.metD || d) >= 7) { hv.nameWhy = d; say1(T.nameWhy); }
+  if (s === 5 && !v.last && v.union && !v.party && (!E || E.k === 'kid')) { const ud = v.union.day, kd = v.kids = v.kids || {};
+    if (on('kid', !kd.yes && d - ud >= K().KID_WISH && d - (kd.ask || -999) >= K().KID_AGAIN)) { mark('kid'); kd.ask = d; lines.push(['n', T.kidWish]);
       ch.push({own: h.id, t: 'Сказать, что тоже хочешь', do: g2 => { const k2 = V(g2).kids; k2.yes = day(g2); lvAdd(g2, h, HV(g2, h.id), 5); return out(g2, T.kidYes); }});
       ch.push({own: h.id, t: 'Честно сказать: не сейчас', do: g2 => out(g2, T.kidNo)});
       return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
-    if (kd.yes && !kd.yasna && d - kd.yes >= K().KID_BORN) { kd.yasna = d; v.lifeD = d; lines.push(['n', T.yasna]); }
-    else if (kd.yasna && !kd.zhdan && d - kd.yasna >= K().KID_TWO) { kd.zhdan = d; v.lifeD = d; lines.push(['n', T.zhdan]); }
-    else if (kd.zhdan && !kd.go && d - kd.zhdan >= K().KID_GO) { kd.go = d; v.lifeD = d; lines.push(['n', T.zhdanGo]); }
-    else if (kd.yasna && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; kd.n = (kd.n || 0) + 1; const L = kd.zhdan ? T.kidLife : T.kidLife.slice(0, 2).concat(T.kidLife[3]); lines.push(['n', L[(kd.n - 1) % L.length]]); trAdd(hv, K().LIFE_TR); } }
-  if (s === 5 && !v.last && !v.party && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; v.lifeN = (v.lifeN || 0) + 1; lines.push(['n', T.life[(v.lifeN - 1) % T.life.length]]); trAdd(hv, K().LIFE_TR); }
-  if (!v.party && !v.dead && !(v.kids && v.kids.yasna) && s >= 3 && !v.last && hv.myst && d - hv.myst >= 3 && (v.joinBlock || 0) <= d && d - (v.joinAsk || -999) >= K().JOIN_GAP) { v.joinAsk = d; lines.push(['n', T.joinAsk]);
-    ch.push({own: h.id, t: 'Взять её с собой', do: g2 => join(g2, h, T.joinYes)});
+    if (kd.yes && !kd.yasna && d - kd.yes >= K().KID_BORN) { kd.yasna = d; v.lifeD = d; say1(T.yasna); }
+    else if (kd.yasna && !kd.zhdan && d - kd.yasna >= K().KID_TWO) { kd.zhdan = d; v.lifeD = d; say1(T.zhdan); }
+    else if (kd.zhdan && !kd.go && d - kd.zhdan >= K().KID_GO) { kd.go = d; v.lifeD = d; say1(T.zhdanGo); }
+    else if (kd.yasna && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; kd.n = (kd.n || 0) + 1; const L = kd.zhdan ? T.kidLife : T.kidLife.slice(0, 2).concat(T.kidLife[3]); say1(L[(kd.n - 1) % L.length]); trAdd(hv, K().LIFE_TR); } }
+  if (s === 5 && !v.last && !v.party && !E && d - (v.lifeD || 0) >= K().LIFE) { v.lifeD = d; v.lifeN = (v.lifeN || 0) + 1; say1(T.life[(v.lifeN - 1) % T.life.length]); trAdd(hv, K().LIFE_TR); }
+  if (on('join', !v.party && !v.dead && !kidsHold(v, d) && s >= 3 && !v.last && hv.myst && d - hv.myst >= 3 && (v.joinBlock || 0) <= d && d - (v.joinAsk || -999) >= K().JOIN_GAP)) { mark('join'); v.joinAsk = d; const fam = hasKids(v); lines.push(['n', fam ? T.joinAskKids : T.joinAsk]);
+    ch.push({own: h.id, t: fam ? 'Ехать всей семьёй' : 'Взять её с собой', do: g2 => join(g2, h, fam ? T.joinYesKids : T.joinYes)});
     ch.push({own: h.id, t: 'Сказать: дорога слишком опасная', do: g2 => out(g2, T.joinNo)});
     return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch}; }
   /* её прямой вопрос — с ответом «правда/ложь» */
-  const ask = !v.last && s >= 1 && !used(g, hv, 'ask') && (hv.askD || 0) !== d ? ASKS.find(a => !hv.asked[a.id] && a.ok(g, h)) : null;
-  if (ask && hsh(h.id + d + ask.id) % 100 < K().ASK_P * 100) {
-    hv.askD = d; lines.push(['n', ask.q]); const tr = !!ask.truth(g, h);
+  const ask = E ? (E.k === 'ask' ? ASKS.find(a => a.id === E.id) : null) : !v.last && s >= 1 && !used(g, hv, 'ask') && (hv.askD || 0) !== d ? ASKS.find(a => !hv.asked[a.id] && a.ok(g, h)) : null;
+  if (ask && (E || hsh(h.id + d + ask.id) % 100 < K().ASK_P * 100)) {
+    mark('ask', {id: ask.id}); hv.askD = d; lines.push(['n', ask.q]); const tr = !!ask.truth(g, h);
     const ans = (says) => g2 => { const x = HV(g2, h.id), hh = heroById(g2, h.id) || h; x.asked[ask.id] = says ? 'y' : 'n'; use(g2, x, 'ask');
       if (says !== tr) { x.lie = (x.lie || 0) + 1; x.love = 0; trAdd(x, K().LIE); return out(g2, T.lie); }
       trAdd(x, K().TRUTH); return out(g2, ask.after(g2, hh, x, tr)); };
@@ -11837,7 +11849,7 @@ SC.veda = g => {
   const others = alive(g).filter(x => x.id !== h.id && (x.kind === 'hero' || !x.kind));
   if (others.length) ch.push({t: `Говорить будет: ${others[0].name}`, do: g2 => { V(g2).cur = others[0].id; V(g2).last = null; return 'veda'; }});
   if (v.party) ch.push({own: h.id, t: 'Отпустить её своей дорогой', do: g2 => { leave(g2, 'bye'); return nodeScene(g2); }});
-  else if (s >= 3 && !v.dead && !(v.kids && v.kids.yasna) && (v.joinBlock || 0) <= d) ch.push({own: h.id, t: 'Позвать её в дорогу с отрядом', do: g2 => join(g2, h, T.joinAgain)});
+  else if (s >= 3 && !v.dead && !kidsHold(v, d) && (v.joinBlock || 0) <= d) ch.push({own: h.id, t: hasKids(v) ? 'Позвать в дорогу всей семьёй' : 'Позвать её в дорогу с отрядом', do: g2 => join(g2, h, hasKids(v) ? T.joinYesKids : T.joinAgain)});
   ch.push({t: 'Уйти', do: back});
   return {title: P.place, bg: 'village', face: FACE, faceName: 'Веда', faceSub: stageWord(h, s), lines, choices: ch};
 };
@@ -11928,6 +11940,9 @@ const tick = g => { const v = g.veda; if (!v || v.dead) return; place(g); if (v.
 };
 if (C.KV_TICK) C.KV_TICK.push(tick);
 
+/* семья в дороге: пока младший совсем мал — дома; подрос — можно ехать всем вместе (Ник 30.12) */
+function hasKids(v) { return !!(v && v.kids && v.kids.yasna); }
+function kidsHold(v, d) { return hasKids(v) && d - Math.max(v.kids.yasna || 0, v.kids.zhdan || 0) < K().KID_ROAD; }
 /* в отряде: идёт сама, платы не берёт, перевязывает после боя, может уйти — своей волей */
 const STATS = {str: 9, dex: 12, con: 11, int: 15, wis: 14, cha: 13};
 function join(g, h, txt) { const v = V(g);
@@ -11936,17 +11951,18 @@ function join(g, h, txt) { const v = V(g);
   if (!m) { const lv = Math.max(1, ((h && h.level) || 1) - 1); const c = R.CLASSES.knizhnik || {}, st = Object.assign({}, STATS); Object.entries(c.req || {}).forEach(([k, x]) => { if ((st[k] || 0) < x) st[k] = x; });
     m = R.newHero({id: 'merc_veda', name: 'Веда', portrait: FACE, level: lv, cls: 'knizhnik', people: 'nolgrim', sex: 'f', stats: st}); m.gold = 0; }
   Object.assign(m, {kind: 'merc', loyal: true, askDone: true, bond: 2, bondAcc: 0, wageDay: day(g), mercId: 'veda', dead: false, age: 19, vedaComp: {hero: h.id, day: day(g)}});
+  m.nrav = 'chestny'; v.kidsRoad = hasKids(v) ? 1 : 0;
   m.name = 'Веда'; m.portrait = FACE; m.hp = m.hpMax || Math.max(1, m.hp || 1); if (R.powerMax) try { m.power = R.powerMax(m); } catch (e) {}
   g.mercs = (g.mercs || []).concat(m); v.party = day(g); v.camp = g.camp; delete v.leaveWhy; if (C.note) C.note(g, 'Веда идёт с отрядом.'); v.last = txt; return 'veda'; }
 function leave(g, why) { const v = V(g), i = (g.mercs || []).findIndex(m => m && m.vedaComp); if (i >= 0) { const m = g.mercs[i]; g.mercs.splice(i, 1); const c = JSON.parse(JSON.stringify(m)); delete c.vedaComp; c.dead = false; c.hp = c.hpMax || c.hp; v.hero = c; }
-  v.party = 0; v.camp = g.camp; v.at = v.union && v.union.camp === g.camp ? v.union.at : (spot(g, g.loc) || g.loc); v.until = day(g) + rint(K().MOVE[0], K().MOVE[1]);
+  v.party = 0; v.kidsRoad = 0; v.camp = g.camp; v.at = v.union && v.union.camp === g.camp ? v.union.at : (spot(g, g.loc) || g.loc); v.until = day(g) + rint(K().MOVE[0], K().MOVE[1]);
   const t = why === 'cruel' ? T.leaveCruel : why === 'roam' ? T.roam : T.bye;
   if (why === 'cruel') v.joinBlock = day(g) + K().JOIN_BACK; else if (why === 'roam') v.joinBlock = day(g) + rint(K().ROAM_AWAY[0], K().ROAM_AWAY[1]); else v.joinBlock = day(g);
   v.last = why === 'bye' ? null : null; if (C.note) C.note(g, t); return t; }
 const partyTick = g => { const v = g.veda; if (!v || !v.party || v.dead) return; const m = partyM(g);
   if (!m) { if (!(g.mercs || []).some(x => x && x.vedaComp)) { v.party = 0; v.camp = g.camp; v.at = spot(g, g.loc) || g.loc; v.until = day(g) + 7; } return; }
   if (v.leaveWhy === 'cruel') { leave(g, 'cruel'); return; }
-  if (day(g) - v.party >= K().ROAM_D && R.rand() < K().ROAM_P) leave(g, 'roam'); };
+  if (!v.kidsRoad && day(g) - v.party >= K().ROAM_D && R.rand() < K().ROAM_P) leave(g, 'roam'); };
 if (C.KV_TICK) C.KV_TICK.push(partyTick);
 if (C.battleEnd) { const be0 = C.battleEnd; C.battleEnd = function (g, S) { const res = be0.apply(this, arguments);
   try { if (g && g.heroes && S && ['win', 'fled'].includes(S.over)) { const m = partyM(g); if (m && m.hp > 0) { const L = alive(g).concat(g.mercs || []).filter(x => x && !x.dead && x.hp > 0 && x.hp < x.hpMax);
@@ -11976,7 +11992,7 @@ if (C.civDress) { const cd0 = C.civDress; C.civDress = function (u) { const r = 
 
 /* движок «живой души»: Веда — первая запись. Новое лицо — своя запись с текстами и числами. */
 C.SOUL = C.SOUL || {defs: {}};
-C.SOUL.defs.veda = {id: 'veda', name: 'Веда', face: FACE, state: V, hero: HV, stage, closedWhy, topics: TOPICS, asks: ASKS, texts: T, cfg: K};
+C.SOUL.defs.veda = {id: 'veda', name: 'Веда', face: FACE, state: V, hero: HV, stage, closedWhy, topics: TOPICS, asks: ASKS, texts: T, texts2: T2, moods: MOODS, cfg: K, trAdd, lvAdd, speaker, partyM, hasKids};
 C.vedaStage = (g, h) => { const hv = g && g.veda && g.veda.h && g.veda.h[h && h.id]; return hv ? stage(g, hv) : 0; };
 
 G.C = C;
@@ -13945,7 +13961,7 @@ Object.assign(C.NRAV_WHY, {V: 'храбрость', F: 'трусость', W: '�
 C.STAR = {
   RING: ['pravda', 'kontrol', 'lyubov', 'strast', 'otvaga', 'userdie'],
   NAME: {pravda: 'Правда', kontrol: 'Контроль', lyubov: 'Любовь', strast: 'Страсть', otvaga: 'Храбрость', userdie: 'Усердие'},
-  SHADOW: {pravda: 'Ложь', kontrol: 'Хаос', lyubov: 'Ненависть', strast: 'Бесчувствие', otvaga: 'Трусость', userdie: 'Лень'},
+  SHADOW: {pravda: 'Ложь', kontrol: 'Потеря пути', lyubov: 'Ненависть', strast: 'Бесчувствие', otvaga: 'Трусость', userdie: 'Лень'},
   /* буква → вершины звезды */
   V: {L: {pravda: -1}, C: {pravda: -1}, T: {pravda: 1}, M: {lyubov: 1}, H: {lyubov: -1}, G: {lyubov: -0.5, otvaga: -0.5}, U: {lyubov: 0.5, otvaga: 0.5}, V: {otvaga: 1}, F: {otvaga: -1},
     W: {userdie: 1}, Z: {userdie: -1}, K: {kontrol: 1}, X: {kontrol: -1}, P: {strast: 1}, N: {strast: -1}, Y: {}, B: {}, E: {}, Q: {}},
@@ -15795,7 +15811,7 @@ C.MPAST = Object.assign({off: false, P: 45, GAP: 5, FRESH: 20, TOPICS: ['camp', 
 const K = () => C.MPAST;
 const KEYS = ['tov', 'drug', 'b3', 'nev'], SLOT = {tov: 0, drug: 1, b3: 2, nev: 3};
 const isMerc = h => h && h.kind === 'merc';
-const live = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const live = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const heroes = g => (g && g.heroes && C.alive ? C.alive(g).filter(h => !isMerc(h)) : []);
 const nrOf = h => (isMerc(h) && C.NRAV && C.NRAV[h.nrav] ? h.nrav : null);
 const decl = (n, sex) => (C.Q && C.Q.decl ? C.Q.decl(n, sex) : null) || {n, g: n, d: n, a: n, i: n, p: n};
@@ -16093,7 +16109,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const first = n => String(n || '').split(/[ ,]/)[0];
 const day = g => (g && g.day) || 0;
 const alive = g => (g && g.heroes ? (C.alive ? C.alive(g) : g.heroes) : []).filter(h => h && !h.dead && h.kind !== 'merc');
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const bySex = (t, sex) => String(t).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, m, f) => (sex === 'f' ? f : m));
 C.LOVE_NRAV = Object.assign({K: 0.15, MIN: 0.55, MAX: 1.45, OPP: 5, OPP_K: 1.2, DUO_NEAR: 8, DUO_LOVE: 15, KID_GAP: 5, KID_P: 3, NO_TALK: -1.5, WARM: -0.3, off: false}, C.LOVE_NRAV || {});
 const K = () => C.LOVE_NRAV;
@@ -16779,3 +16795,281 @@ C.TF_ASK = ASK;
     return sc;
   };
 })();
+
+/* veda_road.js */
+/* Колдовство — veda_road: Веда в дороге, своим голосом (Ник 30.12: «там надо расширить роль Веды — она порезана… раскрой её роль
+   и возможности»). Поверх veda.js. Без DOM.
+   Что было не так: в отряде Веде выпадал случайный нрав наёмника, и она говорила чужими словами — о плате, о трофеях, заигрывала
+   с кем придётся. А своих слов в пути у неё не было вовсе.
+   • ТОЛЬКО СВОИ СЛОВА. Общие беседы наёмников её обходят (списки в w2_banter, w2_nrav, party_flirt и др. пропускают vedaComp).
+   • ДОРОГА: край, куда пришли впервые; погода и время года; село; подземелье; после боя; привал и корчма. По ступени близости.
+   • ЗВЕЗДА НАЧАЛ: каждый поступок (C.nravDeed) она слышит по-своему — на все шесть начал и их тени. Рядом — скажет сама;
+     далеко — слух дойдёт, и она заговорит об этом при встрече. Доверие меняется понемногу, не больше VR.CAP за день.
+   • СПУТНИКИ: свои беседы с наёмником каждого нрава.
+   • ПО ДУШАМ: кнопка у костра и в окне спутницы, раз в день; разговоры не повторяются, пока не сказаны все.
+   • ПРИМЕТЫ (SIGNS) — тайна мастера: не объяснять, не называть.
+   • БОЙ: свои выкрики. Чужой смерти не радуется.
+   • СЕМЬЯ В ДОРОГЕ (v.kidsRoad): в бою она с детьми за возом, после боя перевязывает.
+   • ДОМА: новые споры, вечера, дни, грамотки, вопросы к ней.
+   Метки в тексте: {n} — имя героя, <м|ж> — по полу героя, [м|ж] — по полу спутника, {b} — его имя.
+   Числа — C.VR. Состояние: g.veda.rd = {day, n, said, reg, heart, cap, talk}. */
+(function (G) {
+'use strict';
+const R = G.R, C = G.C, B = G.B, W = G.W;
+const D = C && C.SOUL && C.SOUL.defs && C.SOUL.defs.veda;
+if (!D || !R) return;
+C.VR = Object.assign({off: false, DAY: 2, CAP: 3, HEARD_P: 35, MATE_P: 30, SIGN_P: 12, SIGN_GAP: 12,
+  P: {region: 100, weather: 45, road: 35, town: 30, dungeon: 60, win: 25, heavy: 100, camp: 45, inn: 40, kids: 40}}, C.VR || {});
+const K = () => C.VR;
+const FACE = D.face, SUB = 'травница и писарь';
+const day = g => (g && g.day) || 1;
+const hsh = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return x >>> 0; };
+const inParty = g => { const v = g && g.veda; return !!(v && v.party && !v.dead && D.partyM(g)); };
+const RD = g => { const v = g.veda, r = v.rd = v.rd && typeof v.rd === 'object' ? v.rd : {}; r.said = r.said || {}; r.reg = r.reg || {}; if (r.day !== day(g)) { r.day = day(g); r.n = 0; r.cap = 0; } return r; };
+const heroOf = g => { try { return D.speaker(g); } catch (e) { return null; } };
+const stageOf = (g, h) => (h && g.veda && g.veda.h && g.veda.h[h.id] ? D.stage(g, g.veda.h[h.id]) : 0);
+const fill = (t, h, b) => String(t).replace(/\{n\}/g, h ? h.name : '').replace(/\{b\}/g, b ? b.name : '')
+  .replace(/<([^|<>]*)\|([^<>]*)>/g, (_, m, f) => (h && h.sex === 'f' ? f : m)).replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, m, f) => (b && b.sex === 'f' ? f : m));
+/* запас без повторов: пока не сказано всё — не повторяется */
+const fresh = (g, key, L, salt) => { const r = RD(g); let u = (r.said[key] || []).filter(i => i < L.length); if (u.length >= L.length) u = u.slice(-1);
+  let free = L.map((_, i) => i).filter(i => !u.includes(i)); if (!free.length) free = L.map((_, i) => i); const i = free[hsh(salt + '|' + key + '|' + day(g)) % free.length]; r.said[key] = u.concat(i); return {t: L[i], i}; };
+/* запас по ступени: строка или [ступень, строка]; ступень 4+ — только для любимого */
+const byStage = (L, s, sis) => L.map(x => (Array.isArray(x) ? x : [0, x])).filter(x => s >= x[0] && !(sis && x[0] >= 4)).map(x => x[1]);
+
+/* ================= слова ================= */
+const REG = {
+  dw: ['Ольшанские места. Тут я начинала. Вон та береста у меня самая корявая.', 'Здесь вода помнит больше, чем люди. Я у каждого колодца останавливаюсь, не ворчи.'],
+  as: ['Коровинские хлеба. Кормят всех, а сами жмутся, как бы не отняли. Записать бы, сколько раз отнимали.'],
+  ed: ['Эдвин. Стена высокая, а люди за ней говорят тише, чем в поле. Я при стенах всегда шёпотом пишу.', 'Тут при бересте лучше не ходить. Спросят, что записано. А я врать не умею.'],
+  tk: ['Горы. Я думала, они просто большие. А они молчат так, что хочется извиниться.', 'Здесь всё на камне пишут. Завидую. Бересту мыши едят.'],
+  sw: ['Болото. Не бойся его. Оно не злое, оно забывчивое: кого взяло, того и забыло. Ступай за мной, я кочки вижу.', 'Тут половина моих трав растёт. Вторую половину болото себе оставило.'],
+  wd: ['Пуща. Слышишь, замолчала? Это она на нас смотрит. Поздоровайся.', 'В такой чаще я бы и заблудилась с удовольствием. Дня на два.'],
+  ber: ['Соль на губах, чувствуешь? Это море. Оно слышно раньше, чем видно.', 'Хотела посмотреть, где море кончается. А у него, оказывается, только начало. Вот оно, у ног.'],
+  imp: ['Дороги тут ровные, как строка под линейку. А люди по ним ходят кривые, как везде. Мне от этого легче.', 'Всё пронумеровано. Даже колодцы. Интересно, счастье у них под каким номером.'],
+  step: ['Сколько неба. Мне писать не на чем станет: всё, что вижу, одно слово, и то короткое.', 'Степняки историй не пишут, они их поют. Я третий день пою. Извини.'],
+  par: ['Здесь умных больше, чем добрых. Ничего, я и таких лечила.', 'У них книги на цепях, видел<|а>? Чтоб не унесли. А по мне, книга и должна уходить.'],
+  pod: ['Под землёй всё слышно иначе. Своё сердце вот. Дай руку, а то я его пугаюсь.', 'Они солнца не видели. Я им рассказывала про рассвет, а они спросили: это больно?']};
+const WX = {
+  rain: ['Дождь. Береста промокнет. Дай плащ, не мне, ей.', 'Люблю, когда дождь. Все идут и молчат, и видно, кто какой.'],
+  downpour: ['Льёт, как будто кто-то наверху ведро опрокинул и ушёл. Стой, у тебя за ворот течёт.'],
+  fog: ['В тумане хорошо думать. И плохо идти. Держись за мой пояс.', 'Туман. Будто мир ещё не дописали.'],
+  heat: ['Пей. Нет, сейчас пей, а не на привале. Я потом тебя на себе не дотащу.', 'Жара. Полынь пахнет так, что голова кругом. Это она от радости.'],
+  snow: ['Снег. Смотри, никто ещё не ходил. Чистый лист. Жалко наступать.', [3, 'Ступни у меня ледяные. Просто говорю. Чтобы ты зна<л|ла>, что тебя вечером ждёт.']],
+  blizzard: ['Не разговаривай, ветру рот открывать нельзя. Кивни, если жив<|а>.', 'В такую метель я всегда свечку ставлю в окно. Вдруг кто идёт. Сегодня идём мы.']};
+const SEASON = {
+  spring: ['Весной пишется лучше всего. Всё само торопится, чтоб его записали.', 'Первая крапива пошла. Вечером щи. Не морщись.'],
+  summer: ['Зверобой зацвёл. Я на минутку. Ну, на две.', 'Лето короткое. Давай сегодня не будем спешить хотя бы до обеда.'],
+  autumn: ['Лист к сапогу прилип. Кленовый. Я заберу, закладкой будет.', 'Осенью люди больше рассказывают. Дела сделаны, а помирать ещё рано.'],
+  winter: ['Зимой дорога честная: каждый след виден.', 'Дышу на пальцы, чтоб писать. Пишу, чтоб не думать про пальцы.']};
+const ROAD = ['Я за утро три истории придумала, почему вон то дерево кривое. Хочешь, выбери настоящую.', 'Скажи мне слово, которого я не знаю. Любое. Мне до вечера хватит.',
+  'Ты ведь дорогу ногами помнишь, а я ушами. Вот тут вчера собака лаяла. Значит, село близко.', 'Старик на той развилке соврал. Не про дорогу. Про то, что ему не одиноко.',
+  'Нога стёрта? Ты хромаешь с самого мостка и думаешь, я не вижу.', 'Сегодня ничего не случилось. Так и запишу: «Ничего не случилось, и было хорошо».',
+  [2, 'Знаешь, раньше я одна ходила и думала, что люблю тишину. А я, оказывается, просто не слышала, как бывает по-другому.'], [2, 'Не оборачивайся. Я сейчас записываю, как ты идёшь.'],
+  [3, 'Если молчу долго, это не обида. Это я тебя внутри дописываю.'], [3, 'Можешь идти рядом, а не впереди. Волки подождут.'],
+  [4, 'Я тут подумала: мы ведь могли разминуться. Полдня разницы, и всё. Дай руку. Нет, просто так.'], [4, 'Ты вслух думаешь, знаешь? Не отучайся. Я люблю слушать.'],
+  [5, 'Дверь дома не заперта. А я иду и не боюсь за неё. Это ты меня испортил.']];
+const TOWN = ['Я к колодцу. Там всегда всё знают. А потом к старухам, те знают, что из этого правда.', 'Дым ровный, собаки сытые. Тут живут, а не прячутся.', 'Не говори сразу, кто мы. Дай людям самим придумать, это всегда интереснее.',
+  'Если кого лечить позовут, я задержусь. Предупреждаю, а не спрашиваю.', [3, 'Нас тут уже записали в разговоры. Глянь, как бабы у забора замолчали.']];
+const DUNG = ['Не нравится мне. Воздух стоит, как в избе, где давно никто не дышал.', 'Я по стене рукой веду. Камень помнит, кто тут шёл. Кто-то бежал.', 'Если погаснет, говори со мной. Всё равно о чём. Я на голос выйду.'];
+const WIN = ['Все целы? Покажите руки. Обе. Потом будете хвалиться.', 'Кончилось. Тихо как. Дайте я минуту просто постою.', 'У того, рыжего, мать, наверное, есть. Не говорите ничего. Я просто подумала.', 'Я воды нагрею. Кровь холодной отстирывается, а душа горячей.',
+  [3, 'Я всё время на тебя смотрела. Даже когда надо было смотреть под ноги.'], [4, 'Иди сюда. Не для перевязки. Просто иди сюда.']];
+const HEAVY = ['Дышит. Слышите? Дышит. Отойдите, не застите свет.', 'Я думала, не вытащу. Руки сами делали, а я думала: не вытащу. Не смейте так больше, никто.', [4, 'Я считала тебе удары. Сбилась на сороковом, начала снова. Больше не хочу считать.']];
+const CAMP = ['Сейчас допишу и лягу. Это я так говорю каждый вечер, не верьте.', 'Кто хочет, чтоб его записали, садитесь ближе к огню. Кто не хочет, тоже садитесь, я спрошу сперва.', 'Каша не подгорела. Это не я варила, это она сама.', 'Послушайте, как далеко слышно. Там, за лесом, кто-то поёт. Одному не страшно, значит.',
+  'Чабрец в кружки кинула. От тоски и просто так.', 'Звёзды сегодня низко. Бабка говорила, это мёртвые греются у нашего огня.',
+  [3, 'Подвинься. Ещё. Мне холодно, а ты <большой и тёплый|большая и тёплая>.'], [4, 'Посиди со мной молча. У тебя хорошо получается, без дырок.'], [5, 'Дома сейчас печь пустая, а я не скучаю. Чудно. Дом, оказывается, ходячий.']];
+const INN = ['Вон тот в углу второй час смотрит в одну кружку. Я к нему подсяду. Не за историей. Просто так.', 'Под крышей пишется хуже. Слишком много чужих слов в воздухе.', 'Мне бы воды горячей. И тишины. Ладно, хотя бы воды.', 'Хозяйка тут сама не ест, пока все не поедят. Вот про кого песни надо.', [3, 'Не бери мне отдельную лавку. Ну что ты так смотришь. Дует от двери.']];
+const KIDS = ['Ясна спросила у возницы, почему у коня четыре ноги, а у него две. Возница думает до сих пор.', 'Ясна поёт. Громко. Зато волки точно не подойдут.', 'Уснула на сене с горбушкой в кулаке. Не вынимай, проснётся. И будет «почему».', 'Она сегодня в первый раз увидела такое большое небо. Легла на воз и смотрела, пока не уснула. Я тоже.',
+  'Знаешь, меня ведь дорога нашла. А теперь я по ней своих везу. Круг какой-то вышел. Хороший.'];
+const KIDS2 = ['Ждан карту рисует. Говорит, мы свернули не там. Я проверила: не там.', 'Ждан молчал весь день, а вечером сказал: «Тут хорошо». Всё, привал. Человек сказал.'];
+
+/* звезда начал: буквы поступков → доверие и слова рядом; heard — если слух дошёл издалека */
+const STAR = {
+  T: {d: 1, L: ['Сказа<л|ла> как есть. Я видела, чего это стоило. Записала, не спросив.', 'Правда. Неудобная, колется. Зато подпирать её не надо.', 'Ну вот. А ведь мог<|ла> соврать, и никто бы не узнал. Кроме тебя.'], H: 'говоришь людям правду, даже когда невыгодно. Мне это рассказали как дурость. А я полдня улыбалась'},
+  L: {d: -1.5, L: ['Ты сейчас сказа<л|ла> не то, что думаешь. Я не спорю. Я просто слышала.', 'Один раз соврать легко. Тяжело потом помнить, кому что.', 'Может, и надо было. Только не говори мне, что это была правда. Мне — не говори.'], H: 'слово у тебя бывает кривое. Я сказала, что не верю. А сама вот стою и думаю'},
+  C: {d: -0.5, L: ['Поймали. Стыдно? Хорошо, что стыдно. Было бы хуже, если б нет.'], H: 'тебя поймали на вранье. Мне за тебя было неловко, будто за себя'},
+  M: {d: 1.5, L: ['Отпусти<л|ла>. Я всё это время не дышала, оказывается.', 'Он сейчас бежит и не верит. А завтра поверит. И, может, сам кого-нибудь отпустит.', 'Пожалеть труднее, чем ударить. Рука-то уже летит.'], H: 'ты пощади<л|ла> того, кого мог<|ла> не щадить. Я это переписала начисто'},
+  H: {d: -2, L: ['Я не буду спрашивать, надо ли было. Я спрошу, как ты будешь спать.', 'Мне надо отойти. Не ходи за мной, просто дай отойти.', 'Перевязывать я буду всех. И их тоже, если успею. Не мешай мне сейчас.'], H: 'был<|а> ты жесток<|а>, и люди это запомнили крепче, чем за что'},
+  G: {d: -0.5, L: ['Лишнее тяжело нести. Я не про мешок.', 'Взя<л|ла>. Ладно. Посмотри только, у кого после этого пусто.'], H: 'ты своего не упустишь. Сказали с завистью. Мне не понравилось, что с завистью'},
+  U: {d: 1.5, L: ['Не взя<л|ла>. Даром сдела<л|ла>. Знаешь, даром это ведь самое дорогое, что бывает.', 'Они тебя теперь будут помнить дольше, чем если б заплатили.'], H: 'от платы отказа<лся|лась>. Старуха рассказывала и плакала. Я тоже немножко'},
+  V: {d: 0.5, L: ['Страшно было? Мне да. А ты стоишь и <пошёл|пошла>. Вот это она и есть, храбрость. С дрожью.', 'Храбро. И глупо, самую чуточку. Я обе половины записала.'], H: 'ты не отступи<л|ла>, где все отступали. Я гордилась. Молча, никому не показала'},
+  F: {d: 0.5, L: ['Убежали и живы. Не стыдись. Я мёртвых храбрецов перевязывать не умею.', 'Ноги умнее гордости. Сядь, отдышись.'], H: 'пришлось тебе бежать. Мне это говорили со смешком. Я не смеялась. Я обрадовалась'},
+  W: {d: 0.75, L: ['<Довёл|Довела> до конца. А ведь на середине хотелось бросить, я видела.', 'Вот это я люблю больше подвигов. Когда просто взяли и доделали.'], H: 'взя<лся|лась> за дело и <довёл|довела>. Простые слова, а мне понравились больше всех'},
+  Z: {d: -0.75, L: ['Бросили. Может, и правильно. Только человеку тому скажи сам<|а>, чтоб не ждал.', 'Недописанное хуже ненаписанного. Оно зовёт потом.'], H: 'дело ты броси<л|ла>, а там ждали. Я бы хотела, чтобы ты им хоть слово посла<л|ла>'},
+  K: {d: 0.5, L: ['Сдержа<лся|лась>. Я видела, как у тебя пальцы побелели. Молодец.', 'Вот так и держат поводья. Не рвут, а держат.'], H: 'тебя злили, а ты устоя<л|ла>. Рассказывали с досадой, хотели драки'},
+  X: {d: -0.5, L: ['Сорва<лся|лась>. Бывает. Попей воды и посмотри на меня. Вот. Верну<лся|лась>.', 'Когда мысли спутались, никуда не лезь. Ни в драку, ни на крышу. Сперва распутай.'], H: 'сорва<лся|лась> ты на людях. Я не ругаю. Я спрашиваю, что болело'},
+  P: {d: 1, L: ['Вот сейчас ты <живой|живая>. Прямо видно было, как внутри горит.', 'Не прячь это. Люди и так по полжизни ходят застёгнутые.'], H: 'у тебя сердце впереди головы бежит. Сказали с укором. По-моему, хвала'},
+  N: {d: -1.5, L: ['Там человек плакал, а ты мимо. Я не упрекаю. Я спрашиваю: ты где сейчас?', 'Холодно от тебя стало. Не снаружи. Вернись, а?'], H: 'мимо чужой беды ты <прошёл|прошла> как мимо забора. Я не поверила. Скажи, что правильно не поверила'},
+  Y: {d: 0.5, L: ['Не стал<|а> хвалиться. А я всё равно записала. Со всеми подробностями.'], H: 'о своём деле ты промолча<л|ла>. Пришлось мне у других выпытывать'},
+  B: {d: -0.5, L: ['Высоко взлете<л|ла>. Слезай, тут внизу каша стынет.'], H: 'нос у тебя выше шапки стал. Наклонись, я проверю'},
+  E: {d: 0.75, L: ['Все вместе стояли. Видели себя со стороны? Я видела. Такое хочется рисовать, а я не умею.'], H: 'вокруг тебя люди в кучу собираются. Это редкое, береги'},
+  Q: {d: -2, L: ['Своих. Своих нельзя. Всё остальное я пойму, а этого, наверное, нет.'], H: 'ты своих <подвёл|подвела>. Я три раза переспросила. Думала, ослышалась'}};
+
+/* беседы со спутниками: v — Веда, b — спутник; по нраву */
+const MATES = {
+  chestny: [[['b', 'Ты ведь и про меня пишешь, {v}? Пиши как было. Без прикрас.'], ['v', 'Я прикрас не умею. Хочешь, прочту? Там про то, как ты делишь хлеб и берёшь меньший кусок.'], ['b', 'Это… это можно и не писать.'], ['v', 'Поздно.']],
+    [['v', 'Почему ты никогда не говоришь «не знаю»?'], ['b', 'Потому что спрашивают, когда надо решать.'], ['v', 'А мне не надо решать. Мне просто интересно. Попробуй.'], ['b', 'Не знаю. …Хм. Полегчало.']]],
+  zhadny: [[['b', 'Сколько ты берёшь за лечение? Ничего?! Да на тебе разориться можно.'], ['v', 'На мне нельзя. Меня же не купишь.'], ['b', 'Вот я и говорю. Убыток ходячий.']],
+    [['v', 'Ты монету под подушку кладёшь. Зачем?'], ['b', 'Чтоб знать, что завтра будет что есть.'], ['v', 'Долго голода[л|ла]?'], ['b', 'Две зимы.'], ['v', 'Возьми мой сухарь. Не в долг.']]],
+  nabozhny: [[['b', 'Ты в храм не ходишь и у капищ не кланяешься. Кому же ты молишься?'], ['v', 'Никому. Я спрашиваю. Иногда отвечают люди.'], ['b', 'Я всё-таки помолюсь за тебя. Не обидишься?'], ['v', 'Обижусь, если не помолишься. Ты это от сердца.']],
+    [['v', 'Ты во сне прощения просишь. Уже третью ночь.'], ['b', 'Не слушай.'], ['v', 'Я не слушаю. Я чабреца тебе под голову положила.'], ['b', 'То-то сегодня легче спалось.']]],
+  star: [[['b', 'Траву-то ты верно рвёшь. С росой и не с той руки. Кто учил?'], ['v', 'Бабка. По рукам била, если с той.'], ['b', 'Хорошая бабка. Злая?'], ['v', 'Как крапива.'], ['b', 'Точно хорошая.']],
+    [['v', 'Расскажи, как у вас провожали старых. Я записываю, а то забудут.'], ['b', 'Это не пишут. Это помнят.'], ['v', 'А когда помнить станет некому?'], ['b', '…Садись. Доставай свою кору.']]],
+  lihoy: [[['b', 'Спорим, я через тот ручей с разбегу перемахну?'], ['v', 'Спорим. Я уже и подорожник приготовила.'], ['b', 'Ты в меня не веришь!'], ['v', 'Верю. Поэтому и подорожник, а не лубок.']],
+    [['b', 'Ты в бою чего глаза закрываешь?'], ['v', 'Чтоб не видеть, как ты щит бросаешь.'], ['b', 'Так веселее!'], ['v', 'Мне потом тебя шить. Мне не веселее.']]],
+  trus: [[['b', 'Веда, а бывает, чтоб человек от страха помер?'], ['v', 'Бывает. Но чаще от того, что постеснялся сказать, что ему страшно. Ты говори.'], ['b', 'Мне страшно.'], ['v', 'Вот. И мне. Уже вдвоём.']],
+    [['v', 'Ты вчера вперёд выш[ел|ла], когда {h} <упал|упала>.'], ['b', 'Я не заметил[|а], как.'], ['v', 'Я заметила. Записано.'], ['b', 'Можно мне… кусочек коры? С этой строчкой.']]]};
+
+/* по душам: [ступень, что она говорит]; по порядку, без повторов */
+const HEART = [
+  [2, 'Знаешь, почему я всё спрашиваю? Пока человек отвечает, он тут. А замолчит, и поди пойми, где он.'],
+  [2, 'Я сегодня думала, чем дверь отличается от стены. Стену ставят, чтоб не вошли. А дверь, чтоб входили, когда постучат. Я раньше путала.'],
+  [2, 'Меня учили: не плачь над больным, руки дрогнут. А я плачу. И ничего, руки привыкли.'],
+  [2, 'Ты заметил<|а>, что хорошие истории никогда не начинаются с «всё было хорошо»? А жить хочется именно в такой.'],
+  [3, 'Я тебе скажу одну вещь, а ты не утешай. Я иногда боюсь, что пишу людей, чтобы не жить самой. Всё. Сказала. Уже меньше.'],
+  [3, 'Самообман я так узнаю: его подпирать надо. Правда стоит сама, хоть и косо. А если всё время что-то подставляю, значит, вру.'],
+  [3, 'Если я вдруг заговорю с тобой гладко, как по писаному, стукни по столу. Скажи: «Веда, ты где?» Я услышу. Рассержусь, может, но услышу.'],
+  [3, 'Я раньше думала: своё «нет» надо прятать, а то уйдут. А ты вот слышишь «нет» и остаёшься. Я всё жду, где подвох.'],
+  [3, 'Горевать и быть правым можно одновременно. Я долго не знала. Думала, если правильно сдела<л|ла>, то и болеть не должно.'],
+  [4, 'Меня нельзя попросить любить. Тебя тоже. Это только даром. Я сегодня полдня хожу и удивляюсь, что ты взял и отдал.'],
+  [4, 'Я всё жду, что от «хорошо» до беды полчаса. А потом ты чешешь в затылке, и я забываю ждать.'],
+  [4, 'Попроси у меня что-нибудь. Не нужное. Просто так. Ты всё отдаёшь и молчишь, а я рядом с тобой богатая и слепая.'],
+  [4, 'Я одна могу. Правда могу, долго могла. Поэтому, когда говорю «останься», это не от страха. Это я выбрала.'],
+  [5, 'Смешное никто не подделает. Если нас когда-нибудь подменят, мы друг друга по смеху узнаем. Я проверяла, ты смеёшься неправильно, с хрипотцой.'],
+  [5, 'Я люблю, что ты встаёшь ночью к печи и думаешь, что я сплю. Я не сплю. Я лежу и радуюсь.'],
+  [5, 'Одна свеча от другой зажглась, и ни та ни другая не убыла. Я это про нас. Ладно, не смейся, я же писарь.']];
+const HEART_SIS = 'Посестра, а давай сегодня без умного. Расскажи, что ты ела в детстве, когда никто не видел. Я начну: сырое тесто.';
+
+/* приметы: то, чего она сама за собой не замечает и о чём никто не говорит вслух. Без имён и без разгадки (Ник 30.12: «она его не знает,
+   и его раскрытие — это секрет и тайна»). Только строка в журнале, редко, каждая — один раз. Объяснять их нигде нельзя. */
+const SIGNS = ['Ночью дождь залил все костры в округе, кроме вашего. Веда спала к нему спиной и ничего не видела.', 'Утром на том месте, где сидела Веда, из мёрзлой земли выглянула трава. К полудню её прихватило инеем.', 'Старый пёс у дороги, который ни к кому не подходит, подошёл к Веде, лёг ей на ноги и заснул. — Замёрз, — решила она.',
+  'Младенец в чужой избе плакал третьи сутки. Веда прошла мимо окна и даже не остановилась. Плач стих.', 'Умирающая старуха поглядела на Веду, улыбнулась и сказала: «А, это ты». Веда потом весь вечер гадала, с кем её спутали.', 'Лучина прогорела до конца, а светло было ещё долго. Никто этого не заметил: Веда как раз читала вслух.'];
+/* выкрики в бою */
+const SHOUT = {start: ['Живыми! Все — живыми!', 'Я сзади, с бинтами!', 'Может, поговорим?!'], kill: ['Прости.', 'Не хотела!', 'Лежи. Лежи…'], crit: ['Ой! Я сильно?', 'Сам подставился!'],
+  hurt: ['Ай! Потом, потом…', 'Жива я, жива!', 'Не смотри на меня, бей!'], down: ['{n}! Держись, иду!', '{n}, не смей!', 'Дыши, {n}!'], guard: ['За меня, {n}!'], aid: ['Терпи, {n}. Ещё чуть.', 'Тихо, {n}, я тут.', 'Дыши со мной, {n}!'],
+  miss: ['Мимо. И хорошо.', 'Косая я!'], poison: ['Яд! Полынь мне, скорей!', 'Горькое… знаю это!'], flee: ['Пусть бегут!', 'Не гонитесь!'], win: ['Кто ранен? Ко мне!', 'Всё. Всё. Дышим.']};
+if (C.BANTER_SHOUTS) Object.entries(SHOUT).forEach(([k, L]) => { if (C.BANTER_SHOUTS[k]) C.BANTER_SHOUTS[k].veda = L; });
+
+/* ================= речь ================= */
+const push = (g, t, o) => { const h = heroOf(g), text = fill(t, h); const it = {from: 'Веда', face: FACE, sex: 'f', sub: SUB, text, up: o.up == null ? null : !!o.up, day: day(g), code: 'vr' + o.code, vr: 1};
+  g.compTalk = (g.compTalk || []).concat(it).slice(-4); C.note(g, `Веда: «${text}»`); return it; };
+const TOPIC = {road: ROAD, town: TOWN, dungeon: DUNG, win: WIN, heavy: HEAVY, camp: CAMP, inn: INN};
+/* сказать на повод; force — мимо дневного предела */
+C.vedaSay = function (g, topic, o) {
+  o = o || {};
+  try {
+    if (K().off || !g || !inParty(g)) return null; const r = RD(g), h = heroOf(g); if (!h) return null; const s = stageOf(g, h), sis = h.sex === 'f';
+    if (!o.force && r.n >= K().DAY) return null;
+    const salt = [g.seed || 0, h.id, topic, o.salt || '', r.n].join('|'); if (!o.force && hsh(salt + '|' + day(g)) % 100 >= (K().P[topic] == null ? 30 : K().P[topic])) return null;
+    const L = byStage(o.L || TOPIC[topic] || [], s, sis); if (!L.length) return null;
+    const p = fresh(g, o.key || topic, L, salt); r.n++; return push(g, p.t, {code: (o.key || topic) + p.i, up: o.up});
+  } catch (e) { if (C.BF_DEBUG) console.error(e); return null; }
+};
+/* новый день в пути: край впервые → дети → непогода → время года → дорога */
+const dayTalk = g => { const r = RD(g), reg = String(g.loc || '').split('_')[0];
+  if (REG[reg] && !r.reg[reg]) { r.reg[reg] = day(g); return C.vedaSay(g, 'region', {L: [REG[reg][hsh(reg + (g.seed || 0)) % REG[reg].length]], key: 'reg_' + reg}); }
+  const v = g.veda; if (v.kidsRoad && v.kids && v.kids.yasna) { const x = C.vedaSay(g, 'kids', {L: v.kids.zhdan ? KIDS.concat(KIDS2) : KIDS}); if (x) return x; }
+  const wk = g.weather && g.weather.day === g.day ? g.weather.kind : null; if (wk && WX[wk]) { const x = C.vedaSay(g, 'weather', {L: WX[wk], key: 'wx_' + wk}); if (x) return x; }
+  const se = C.seasonOf ? C.seasonOf(g) : null; if (se && SEASON[se] && hsh('se' + day(g)) % 4 === 0) { const x = C.vedaSay(g, 'road', {L: SEASON[se], key: 'se_' + se, salt: 'se'}); if (x) return x; }
+  return C.vedaSay(g, 'road'); };
+/* беседа со спутником */
+const mateTalk = (g, topic) => { try { if (!inParty(g) || !(C.banterTry)) return null; const r = RD(g); if (r.talk != null && day(g) - r.talk < 3) return null; if ((g.compBanter || []).length) return null;
+  const L = (g.mercs || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp && !m.pet && !m.kid && MATES[m.nrav]); if (!L.length) return null;
+  const salt = [g.seed || 0, topic, day(g)].join('|'); if (hsh('mt' + salt) % 100 >= K().MATE_P) return null; const b = L[hsh('mw' + salt) % L.length], h = heroOf(g);
+  const left = MATES[b.nrav].map((_, i) => i).filter(i => !(r.said['m_' + b.id] || []).includes(i)); if (!left.length) return null; const i = left[hsh('mi' + salt) % left.length]; r.said['m_' + b.id] = (r.said['m_' + b.id] || []).concat(i); r.talk = day(g);
+  const items = MATES[b.nrav][i].map((l, j) => { const me = l[0] === 'v'; const text = fill(l[1].replace(/\{v\}/g, 'Веда').replace(/\{h\}/g, h ? h.name : 'он'), h, b); return {from: me ? 'Веда' : b.name, face: me ? FACE : b.portrait || '', sex: me ? 'f' : b.sex, sub: me ? SUB : '', text, up: null, day: day(g), ban: 'veda_' + b.nrav + i, mid: j > 0, hero: 0, vr: 1}; });
+  g.compBanter = (g.compBanter || []).concat(items); items.forEach(it => C.note(g, `${it.from}: «${it.text}»`)); return items; } catch (e) { return null; } };
+
+/* ================= поводы ================= */
+const after = (o, k, fn) => { if (!o || !o[k]) return; const f0 = o[k]; o[k] = function (g) { const a = arguments, pre = fn.pre ? fn.pre(g, a) : null, r = f0.apply(this, a); try { if (g && g.heroes && inParty(g)) fn(g, r, a, pre); } catch (e) { if (C.BF_DEBUG) console.error(e); } return r; }; };
+after(C, 'dailyMeal', g => { if (g.dungeon) return; if (!mateTalk(g, 'road')) dayTalk(g); });
+const sign = g => { const r = RD(g), left = SIGNS.map((_, i) => i).filter(i => !(r.said.sign || []).includes(i)); if (!left.length || (r.signD != null && day(g) - r.signD < K().SIGN_GAP) || hsh('sg' + (g.seed || 0) + day(g)) % 100 >= K().SIGN_P) return;
+  const i = left[hsh('si' + (g.seed || 0) + day(g)) % left.length]; r.said.sign = (r.said.sign || []).concat(i); r.signD = day(g); C.note(g, SIGNS[i]); };
+after(W, 'nightCamp', (g, r) => { if (!(r && r.enc)) sign(g); if (!(r && r.enc) && !mateTalk(g, 'camp')) C.vedaSay(g, 'camp'); });
+after(C, 'lodge', g => { if (!mateTalk(g, 'inn')) C.vedaSay(g, 'inn'); });
+after(C, 'dungeonEnter', g => { if (g.dungeon) C.vedaSay(g, 'dungeon'); });
+{ const TOWNK = ['город', 'село', 'подворье', 'торг', 'застава', 'хутор']; const at = g => { try { return TOWNK.includes(C.CAMPS[g.camp].map.nodes[g.loc].kind); } catch (e) { return false; } };
+  const arr = (g, r, a, l0) => { if (g.loc !== l0 && at(g) && !(r && (r.enc || r.fight))) C.vedaSay(g, 'town', {salt: g.loc}); }; arr.pre = g => g && g.loc; after(C, 'travel', arr); after(W, 'walk', arr); }
+{ const fn = (g, r, a) => { const S = a[1]; if (!S || S.over !== 'win') return; const down = (S.units || []).some(u => u.side === 'party' && u.ref && !u.dead && u.down); C.vedaSay(g, down ? 'heavy' : 'win', {salt: 'b' + g.battles}); }; after(C, 'battleEnd', fn); }
+
+/* у костра и за столом — вместо чужих слов её собственные */
+if (C.compLine) { const cl0 = C.compLine; C.compLine = function (g, h, where) { if (h && h.vedaComp && g && g.veda) { try { const he = heroOf(g), k = where === 'lodge' ? 'inn' : 'camp', L = byStage(TOPIC[k], stageOf(g, he), he && he.sex === 'f'); return `Веда: «${fill(fresh(g, k, L, 'fire').t, he)}»`; } catch (e) {} } return cl0.apply(this, arguments); }; }
+
+/* звезда начал: она слышит каждый поступок */
+if (C.nravDeed) { const nd0 = C.nravDeed; C.nravDeed = function (g, codes, o) { const r = nd0.apply(this, arguments);
+  try { const v = g && g.veda; if (!K().off && v && !v.dead && codes && g.heroes) {
+    const near = inParty(g), rd = RD(g); let best = null;
+    String(codes).split('').forEach(ch => { const s = STAR[ch.toUpperCase()]; if (!s) return; const d = s.d * (ch === ch.toUpperCase() ? 1 : 0.5) * ((o && o.w) || 1); if (!best || Math.abs(d) > Math.abs(best.d)) best = {c: ch.toUpperCase(), d}; });
+    if (best) { const known = Object.entries(v.h || {}).filter(([, x]) => x && x.met);
+      if (near) { const room = K().CAP - Math.abs(rd.cap || 0); const d = Math.sign(best.d) * Math.min(Math.abs(best.d), Math.max(0, room)); if (d) { rd.cap = (rd.cap || 0) + Math.abs(d); known.forEach(([, x]) => D.trAdd(x, d)); }
+        if (Math.abs(best.d) >= 0.5 && !(rd.star && day(g) - rd.star.d < 2 && rd.star.c === best.c) && !(rd.starD === day(g))) { rd.star = {c: best.c, d: day(g)}; rd.starD = day(g); C.vedaSay(g, 'star', {L: STAR[best.c].L, key: 'st_' + best.c, force: 1, up: best.d > 0}); } }
+      else if (Math.abs(best.d) >= 1 && known.length && !v.heard && hsh('hr' + (g.seed || 0) + day(g) + best.c) % 100 < K().HEARD_P) v.heard = {c: best.c, d: best.d, day: day(g)}; } } } catch (e) { if (C.BF_DEBUG) console.error(e); }
+  return r; }; }
+/* слух дошёл — она скажет при встрече, раньше всего остального */
+if (C.sceneOf) { const so0 = C.sceneOf; C.sceneOf = function (g, id) {
+  try { const v = g && id === 'veda' && g.veda; if (v && v.heard && !v.last && !v.evt && !v.party && !v.dead && day(g) - v.heard.day >= 1) { const h = heroOf(g), x = h && v.h[h.id];
+    if (x && x.met && v.at === g.loc) { const s = STAR[v.heard.c]; v.shot = {d: day(g), h: h.id, L: ((v.shot && v.shot.d === day(g) && v.shot.h === h.id && v.shot.L) || []).concat('— Слышала про тебя, — говорит Веда вместо приветствия. — Говорят, ' + fill(s.H, h) + '.')}; D.trAdd(x, v.heard.d); delete v.heard; } } } catch (e) {}
+  return so0.apply(this, arguments); }; }
+
+/* по душам — у костра и в окне спутницы, раз в день */
+if (C.abilOpts && C.abil) { const ao0 = C.abilOpts, ab0 = C.abil;
+  C.abilOpts = function (g, h) { const out = ao0.apply(this, arguments); try { if (h && h.vedaComp && Array.isArray(out) && !out.some(x => x.arg === 'mw_talk')) out.push({t: 'Поговорить по душам', arg: 'mw_talk', why: RD(g).heartD === day(g) ? 'сегодня уже говорили' : ''}); } catch (e) {} return out; };
+  C.abil = function (g, h, arg) { if (!(h && h.vedaComp && arg === 'mw_talk')) return ab0.apply(this, arguments);
+    const r = RD(g); if (r.heartD === day(g)) return {err: 'сегодня уже говорили'}; const he = heroOf(g), s = stageOf(g, he), sis = he && he.sex === 'f'; r.heartD = day(g);
+    let L = byStage(HEART, s, sis); if (sis) L = L.concat(HEART_SIS); if (!L.length) L = byStage(ROAD, 1);
+    let u = (r.said.heart || []).filter(t => L.some(x => x.slice(0, 16) === t)); let left = L.filter(x => !u.includes(x.slice(0, 16))); if (!left.length) { u = u.slice(-1); left = L.filter(x => !u.includes(x.slice(0, 16))); }
+    const t0 = left[0]; r.said.heart = u.concat(t0.slice(0, 16)); const t = fill(t0, he); C.note(g, `Веда: «${t}»`);
+    try { const x = he && g.veda.h[he.id]; if (x) { D.trAdd(x, 1); D.lvAdd(g, he, x, 1); } if (C.passH) C.passH(g, 0.5); } catch (e) {}
+    return {ok: true, text: `Веда: «${t}»`, talk: {from: 'Веда', face: FACE, sex: 'f', text: t, hero: 0}}; }; }
+
+/* семья в дороге: в драку она не идёт — она с детьми, за возом */
+if (C.battleStart) { const bs0 = C.battleStart; C.battleStart = function (g) { const v = g && g.veda;
+  if (!(v && v.kidsRoad && inParty(g))) return bs0.apply(this, arguments);
+  const all = g.mercs, i = all.findIndex(m => m && m.vedaComp), me = all[i]; if (i < 0) return bs0.apply(this, arguments);
+  all.splice(i, 1); try { return bs0.apply(this, arguments); } finally { if (!(g.mercs || []).includes(me)) (g.mercs = g.mercs || []).splice(Math.min(i, g.mercs.length), 0, me); } }; }
+
+/* ================= дома: больше жизни ================= */
+const T = D.texts, T2 = D.texts2, add = (k, L) => { if (Array.isArray(T[k])) T[k].push(...L); };
+add('write', ['— Про то, как в этом селе здороваются. Не смейся. В каждом по-своему. Тут сперва смотрят на сапоги, потом в глаза.', '— Про колыбельную без слов. Мать забыла слова, а поёт. Я спросила, про что. Говорит: «Про то, чтоб спал».', '— Переписываю старое. Одну запись мыши съели наполовину. Теперь там свадьба без жениха.', '— Про вдову, которая до сих пор ставит на стол две миски. Я спросила зачем. Она сказала: «А вдруг я овдовела понарошку».', '— Ошибку. Свою. Поставила не ту припарку, обошлось. Записала, чтоб не повторить. И чтоб не зазнаться.']);
+add('write2', ['— Список вопросов, на которые ты не ответил. Он длинный. Я не тороплю, я коплю.', '— Про смех. Как у кого звучит. Твой я записала три раза и всё три раза неправильно.']);
+add('write3', ['— Про стену. Как одна женщина разобрала её по брёвнышку и сколотила из неё кадку. На двоих. Хорошая сказка, да?', '— Про то, что бывает, если долго смотреть на огонь вдвоём. Пока одно слово: «тепло». Думаю над вторым.']);
+add('life', ['Веда затеяла печь хлеб сама. Первый вышел камнем. Второй подмётка. Третий вы съели горячим прямо у печи, обжигаясь, и она записала в книгу: «Получилось».', 'С крыши капает. Веда подставила ведро и полдня слушает. — Ты заметил, оно капает не ровно? Будто думает. — Крышу ты чинишь на другой день, а ведро она убирать не хочет.',
+  'Веда спорит с соседкой через забор, сажать ли горох рядом с луком. К вечеру обе сидят у вас на крыльце, пьют отвар и ругают уже погоду.', 'Возвращаешься затемно, а в окне свеча. — Я не ждала, — говорит Веда. — Я просто не ложилась. — На столе две миски, и обе горячие.',
+  'К вам постучался путник, озябший, злой, ничего не говорит. Веда уложила его у печи и ни о чём не спросила. Утром он ушёл, а на лавке остался вырезанный из липы конь.', 'Веда сегодня «отстань». Так и сказала. Хлопнула дверью и ушла к реке. Вернулась к ужину, мокрая по колено, с охапкой мяты. — Проветрилась, — говорит. — Спасибо, что не пошёл следом.',
+  'Ты строгал полку, она держала доску. Полка вышла косая. — Зато книги не соскучатся, — решила Веда. — Будут потихоньку съезжать друг к другу.', 'Всю ночь мело. Утром Веда выбежала во двор раньше тебя и легла в сугроб, раскинув руки. — Иди сюда! Рядом! Пусть соседи гадают, кто приходил.']);
+add('eve', ['Веда просит рассказать, как ты был маленьким. Ты говоришь, что нечего рассказывать, и рассказываешь до полуночи.', 'Вы перебираете её травы: она называет, ты нюхаешь. Полынь ты узнаёшь с закрытыми глазами. — Это потому, что я ею пахну, — говорит Веда. — Учила руками, вот и пропахла.', 'Она рисует на песке у крыльца шесть лучей: правда, контроль, любовь, страсть, храбрость, усердие. — Гляди, два стоят не дома, а в гостях. Нарочно. Чтоб половинки не раззнакомились. — Дождь смывает рисунок, она не жалеет.', 'Сидите у воды, бросаете камешки. Её тонут сразу, твои скачут. — Нечестно, — говорит Веда и набирает камней побольше.', 'Вечером приходят соседские дети за сказкой. Веда рассказывает, а на самом страшном месте замолкает и смотрит на тебя: дальше, мол, ты. Приходится придумывать.']);
+add('eveWarm', ['Ты плетёшь ей косу. Выходит криво. Веда трогает её на ощупь и заявляет, что так и пойдёт завтра к старосте. И идёт.', 'Она суёт ледяные ступни тебе под бок, без спроса и предупреждения, и на твой вопль отвечает спокойно: — Это доверие. Терпи.', 'Веда пишет пальцем у тебя на спине слово. Ты угадываешь с третьего раза. Слово было «верю».', 'Вы идёте смотреть, как ложится первый туман. Обратно идёте долго, хотя идти два шага.']);
+add('kidLife', ['Ясна сегодня прошла через всю горницу сама. Восемь шагов, а потом села на пол и удивилась. Веда записала каждый шаг отдельно.', 'Ясна принесла тебе лист, камень и жука. — Это тебе. Это маме. А это Писарю. — Писарь от жука отказался.', 'Вечером все на одной лавке под одним одеялом. Веда читает вслух, но не из книги, а что придёт. Конца никто не слышал: уснули все, и она тоже.']);
+if (Array.isArray(T.lettersSis)) T.lettersSis.push('Посестра, я сегодня сказала старосте «нет» и не извинилась. Сижу, гордая, ем пирог. Приходи, оставлю половину. В.');
+if (T.letters) { (T.letters[2] || []).push('Мне сегодня сказали слово, которого я не знала: «околесица». Хожу и пробую. Привези мне ещё одно. В.', 'У здешних баб есть примета: кто первый увидит журавлей, тому дорога. Я видела первая. Как думаешь, к кому? В.');
+  (T.letters[3] || []).push('Сломала писало. Пишу щепкой, прости за почерк. Хотела подождать с письмом, но подумала: а вдруг завтра будет другое настроение. Сегодня хорошее. В.', 'Тут за околицей есть камень, на нём хорошо сидеть вдвоём. Проверяла одна. Неудобно. В.');
+  (T.letters[4] || []).push('Я сегодня просто так, без новостей. Проснулась и подумала про тебя раньше, чем про хлеб. Веда.', 'Если тебе там плохо, не пиши, что хорошо. Напиши как есть. Я тоже так буду. Сегодня у меня средне. Веда.');
+  (T.letters[5] || []).push('Крыша держит. Ведро пустое. Я вышла ночью послушать, как не капает. Хорошо не капает. В.', 'Соседка спросила, не скучно ли мне ждать. Я сказала: я не жду, я живу, а ты возвращаешься. Она не поняла. Ты поймёшь. В.'); }
+/* новые споры */
+if (Array.isArray(D.topics)) D.topics.push(
+  {id: 'stena', q: '— Чем дверь отличается от стены? Не смейся. Я серьёзно спрашиваю.', her: 'knock', o: [
+    {k: 'open', t: 'Дверь всегда можно открыть', mem: ', что дверь всегда можно открыть', say: '— Всегда? — Веда качает головой. — Нет. Иногда я её прикрою. Но ты услышишь, как я за ней дышу.'},
+    {k: 'knock', t: 'В дверь можно постучать, а о стену только стукнуться', mem: ', что в дверь можно постучать, а о стену только стукнуться', say: '— Вот! — Веда хлопает ладонью по колену. — И за дверью слышно, что там живые. А за стеной тихо.'},
+    {k: 'same', t: 'Ничем: что закрыто, то закрыто', mem: ', что закрытая дверь всё равно что стена', say: '— Это тебя кто-то долго не пускал, — говорит Веда негромко. И не спрашивает кто.'}]},
+  {id: 'obman', q: '— Что хуже: обмануть другого или самого себя?', her: 'self', o: [
+    {k: 'other', t: 'Другого: он тебе верил', mem: ', что хуже обмануть того, кто тебе верил', say: '— Верил, да. — Веда кивает. — Но он хоть может узнать и уйти. А от себя куда уйдёшь?'},
+    {k: 'self', t: 'Себя: некому поймать', mem: ', что хуже обмануть самого себя', say: '— Глаз сам себя не видит. — Она смотрит на тебя. — Поэтому пусть рядом будет кто-то, кто скажет. Прямо. Пусть я и надуюсь.'},
+    {k: 'none', t: 'Бывает ложь, без которой не выжить', mem: ', что бывает ложь, без которой не выжить', say: '— Бывает. — Веда не спорит. — Костыль тоже бывает нужен. Плохо, когда нога зажила, а с ним всё ходят.'}]},
+  {id: 'prosit', q: '— Можно ли попросить, чтобы тебя любили?', her: 'free', o: [
+    {k: 'ask', t: 'Можно: не попросишь — не узнают', mem: ', что о любви можно попросить', say: '— Ласку можно попросить. Правду. Помощь. — Веда загибает пальцы. — А любовь… Попросишь, и дадут из жалости. Похоже будет. А не то.'},
+    {k: 'free', t: 'Нельзя: её только отдают, по своей воле', mem: ', что любовь только отдают, по своей воле', say: '— И значит, задолжать её тоже нельзя. — Веда вдруг улыбается, будто сбросила мешок с плеч. — Ох, как хорошо-то.'},
+    {k: 'earn', t: 'Её надо заслужить', mem: ', что любовь надо заслужить', say: '— Младенец ещё ничего не заслужил. Чихает только. Его что, не любить? — Она качает головой. — Это не жалованье.'}]},
+  {id: 'braid', q: '— Порядок лучше или хаос? Только не отвечай сразу.', her: 'braid', o: [
+    {k: 'order', t: 'Порядок: на нём всё держится', mem: ', что всё держится на порядке', say: '— Держится. — Веда кивает. — И в сундуке всё держится. Только в сундуке не живут.'},
+    {k: 'chaos', t: 'Хаос: без него ничего бы не родилось', mem: ', что без хаоса ничего бы не родилось', say: '— Роды я принимала. — Веда смеётся. — Там и того и другого по горло.'},
+    {k: 'braid', t: 'Ни то ни другое: они переплетены нарочно', mem: ', что порядок и хаос переплетены нарочно', say: '— Как коса! — Веда хватает свою за кончик. — Расчеши ровно, она и рассыплется.'}]},
+  {id: 'zhertva', q: '— Любовь — это жертва? Мне так сказали сегодня. Хожу и думаю.', her: 'both', o: [
+    {k: 'yes', t: 'Да: отдаёшь и не считаешь', mem: ', что в любви отдают и не считают', say: '— Не считаешь, да. — Веда вздыхает. — Но если ты молчишь и всё отдаёшь, я рядом с тобой богатая и слепая. Скажи хоть иногда, чего хочется.'},
+    {k: 'no', t: 'Нет: жертва — это когда беда, а любят каждый день', mem: ', что жертва нужна в беде, а любят каждый день', say: '— В обычный вторник любовь — это «почеши мне спину», — говорит Веда. — Левее. Вот там.'},
+    {k: 'both', t: 'Отдавать и уметь брать', mem: ', что любить — это отдавать и уметь брать', say: '— Брать я долго не умела. — Она смотрит на свои руки. — Отдавать легко. А взять, значит, поверить, что не отнимут.'}]});
+/* новые вопросы к ней самой */
+if (T2 && T2.ask) Object.assign(T2.ask, {
+  laugh: {t: 'Почему она смеётся невовремя', s: 1, a: '— Не знаю. — Веда уже фыркает. — Оно само. На похоронах один раз, представляешь? Старика хоронили, хорошего. А у старосты шапка… — Она зажимает рот. — Вдова на меня посмотрела и тоже засмеялась. Потом сказала: он бы первый.'},
+  angry: {t: 'Что её злит', s: 2, a: '— Когда говорят «так надо» и не говорят кому. — Веда отвечает сразу, не думая. — Когда больного стыдят. Когда при мне решают за меня. Я тогда громкая. Предупреждаю заранее.'},
+  no: {t: 'Легко ли ей говорить «нет»', s: 2, a: '— Раньше совсем не могла. Кивала, а потом уходила из села ночью. — Она пожимает плечами. — Теперь учусь говорить тепло. «Не сейчас». «Дай одной побыть». Кто остаётся после «нет», тот и слышит «да» по-настоящему.'},
+  alone: {t: 'Каково ей было одной', s: 3, a: '— Спокойно. Я думала, что спокойно. — Веда крутит писало. — Ставила стену и говорила себе: мне хорошо, у меня книга. И ведь верила. Самое хитрое враньё, оно всегда уютное.'}});
+})(typeof window !== 'undefined' ? window : globalThis);

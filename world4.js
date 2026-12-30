@@ -21334,7 +21334,7 @@ const S = g => { const s = g.pv = (g.pv && typeof g.pv === 'object') ? g.pv : {}
 const cap = t => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const labOf = c => String((c && (c.label || (typeof c.t === 'string' ? c.t : ''))) || '');
 const base = t => String(t || '').replace(/\s*\([^()]*\)\s*$/, '').trim();
-const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0);
+const mercs = g => ((g && g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.vedaComp); /* Веда говорит только своими словами — veda_road.js */
 const heroes = g => (g && g.heroes ? C.alive(g) : []).filter(h => h.kind !== 'merc');
 
 /* ---------- нрав говорящего ---------- */
@@ -33333,7 +33333,7 @@ if (C.banterTry) { const bt0 = C.banterTry; C.BANTER = C.BANTER || {};
     try { if (!C.PFLIRT.off && g && !o.X && ['camp', 'road', 'inn', 'win', 'town'].includes(topic) && !(C.BANTER && C.BANTER.off)) {
       const s = g.w2ban = (g.w2ban && typeof g.w2ban === 'object') ? g.w2ban : {}; s.seen = s.seen || []; if (s.day !== g.day) { s.day = g.day; s.n = 0; }
       const pend = (g.compBanter || []).filter(x => !x.mid).length;
-      const ms = ((g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.fwComp && C.pfTarget(g, m));
+      const ms = ((g.mercs) || []).filter(m => m && !m.dead && m.hp > 0 && !m.fwComp && !m.vedaComp && C.pfTarget(g, m));
       const salt = [g.seed || 0, g.day, g.time || 0, g.loc || '', topic, s.cnt || 0, 'pf'].join('|');
       if (ms.length && s.n < (C.BANTER.DAY || 2) && pend < (C.BANTER.PEND || 2) && hsh(salt) % 100 < C.PFLIRT.TALK) {
         const m = ms[hsh(salt + 'm') % ms.length], h = C.pfTarget(g, m), tr = tierOf(g, m);
